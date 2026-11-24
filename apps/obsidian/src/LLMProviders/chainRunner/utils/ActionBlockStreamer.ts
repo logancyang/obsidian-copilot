@@ -1,5 +1,5 @@
 import { ToolManager } from "@/tools/toolManager";
-import { ToolResultFormatter } from "@/tools/ToolResultFormatter";
+import { ToolResultFormatter } from "@/components/chat-components/utils/ToolResultFormatter";
 
 export class ActionBlockStreamer {
   private buffer = "";

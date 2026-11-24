@@ -3,7 +3,10 @@ import { Root } from "react-dom/client";
 
 import { ErrorBlock } from "@/components/chat-components/ErrorBlock";
 import { ToolCallBanner } from "@/components/chat-components/ToolCallBanner";
-import type { ErrorMarker, ToolCallMarker } from "@/LLMProviders/chainRunner/utils/toolCallParser";
+import type {
+  ErrorMarker,
+  ToolCallMarker,
+} from "@/components/chat-components/utils/toolCallParser";
 import { logWarn } from "@/logger";
 import { createPluginRoot } from "@/utils/react/createPluginRoot";
 import type { App } from "obsidian";

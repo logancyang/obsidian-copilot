@@ -22,7 +22,7 @@ import {
 } from "@/system-prompts/systemPromptBuilder";
 import { createWriteFileTool } from "@/tools/ComposerTools";
 import { ToolManager } from "@/tools/toolManager";
-import { ToolResultFormatter } from "@/tools/ToolResultFormatter";
+import { ToolResultFormatter } from "@/components/chat-components/utils/ToolResultFormatter";
 import { ToolRegistry } from "@/tools/ToolRegistry";
 import { initializeBuiltinTools } from "@/tools/builtinTools";
 import { createLocalSearchTool, webSearchTool } from "@/tools/SearchTools";

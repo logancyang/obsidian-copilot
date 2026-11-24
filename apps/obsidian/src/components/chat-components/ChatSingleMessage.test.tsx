@@ -38,7 +38,7 @@ jest.mock("@/aiParams", () => ({
   useModelKey: jest.fn(() => ["test-model|test-provider", jest.fn()]),
 }));
 
-jest.mock("@/LLMProviders/chainRunner/utils/toolCallParser", () => ({
+jest.mock("@/components/chat-components/utils/toolCallParser", () => ({
   parseToolCallMarkers: jest.fn((message: string) => ({
     segments: [{ type: "text", content: message }],
   })),

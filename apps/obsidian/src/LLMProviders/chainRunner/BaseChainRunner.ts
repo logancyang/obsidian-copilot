@@ -92,7 +92,8 @@ export abstract class BaseChainRunner implements ChainRunner {
 
     const MAX_LOG_LENGTH = 2000;
     try {
-      const { parseToolCallMarkers } = await import("./utils/toolCallParser");
+      const { parseToolCallMarkers } =
+        await import("@/components/chat-components/utils/toolCallParser");
       const parsed = parseToolCallMarkers(fullAIResponse);
       let textOnly = (parsed.segments as { type: string; content: string }[])
         .map((seg) => (seg.type === "text" ? seg.content : ""))
