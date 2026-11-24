@@ -36,7 +36,7 @@ import { USER_SENDER } from "@/constants";
 import { cn } from "@/lib/utils";
 import { parseToolCallMarkers } from "@/components/chat-components/utils/toolCallParser";
 import { parseReasoningBlock } from "@/components/chat-components/utils/reasoningBlockParser";
-import { processInlineCitations } from "@/LLMProviders/chainRunner/utils/citationUtils";
+import { processInlineCitations } from "@/components/chat-components/utils/inlineCitations";
 import { logError } from "@/logger";
 import { ChatMessage } from "@/types/message";
 import { extractYoutubeVideoId, insertAtCursor } from "@/utils";

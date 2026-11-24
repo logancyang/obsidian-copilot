@@ -44,7 +44,7 @@ jest.mock("@/components/chat-components/utils/toolCallParser", () => ({
   })),
 }));
 
-jest.mock("@/LLMProviders/chainRunner/utils/citationUtils", () => ({
+jest.mock("@/components/chat-components/utils/inlineCitations", () => ({
   processInlineCitations: jest.fn((content: string) => content),
 }));
 
