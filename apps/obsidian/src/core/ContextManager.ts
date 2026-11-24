@@ -1,5 +1,5 @@
 import { getSelectedTextContexts } from "@/selection/selectionStore";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { processPrompt } from "@/commands/customCommandUtils";
 import { LOADING_MESSAGES } from "@/constants";
 import { PromptContextEngine } from "@/context/PromptContextEngine";

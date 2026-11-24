@@ -1,6 +1,6 @@
 import { compareSemver } from "@/utils/semver";
 
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import {
   ALLOWED_NOTE_CONTEXT_EXTENSIONS,
   ModelCapability,

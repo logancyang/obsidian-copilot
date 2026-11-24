@@ -1,4 +1,4 @@
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 
 import { ModelCapability, ReasoningEffort } from "@/constants";
 import { settingsAtom, settingsStore } from "@/settings/model";

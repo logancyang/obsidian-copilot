@@ -1,6 +1,6 @@
 import { PromptContextEnvelope } from "@/context/PromptContextTypes";
 import { App, TFile, Vault } from "obsidian";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { ContextManager } from "@/core/ContextManager";
 import { MessageRepository } from "@/core/MessageRepository";
 import { FileParserManager } from "@/tools/FileParserManager";

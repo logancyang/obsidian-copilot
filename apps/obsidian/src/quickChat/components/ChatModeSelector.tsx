@@ -1,4 +1,4 @@
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DropdownMenu, DropdownMenuTrigger } from "@radix-ui/react-dropdown-menu";

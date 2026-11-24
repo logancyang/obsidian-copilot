@@ -34,7 +34,7 @@ import { TextInsertionPlugin } from "./plugins/TextInsertionPlugin";
 import { useChatInput } from "@/context/ChatInputContext";
 import { logError } from "@/logger";
 import { ActiveFileProvider } from "./context/ActiveFileContext";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { useSettingsValue } from "@/settings/model";
 
 interface LexicalEditorProps {

@@ -1,5 +1,5 @@
 import { SelectedTextContext } from "@/types/message";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { RESTRICTION_MESSAGES } from "@/constants";
 import { logWarn, logInfo, logError } from "@/logger";
 import { escapeXml } from "@/LLMProviders/chainRunner/utils/xmlParsing";

@@ -1,4 +1,4 @@
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import {
   COPILOT_FOLDER_ROOT,
   DEFAULT_QA_EXCLUSIONS_SETTING,

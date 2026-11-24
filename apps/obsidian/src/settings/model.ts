@@ -9,7 +9,7 @@ import {
   isCustomConnectorConfig,
   type CustomConnectorConfig,
 } from "@/connectors/custom/customConnectorConfig";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import type {
   BackendConfig,
   BackendType,

@@ -40,7 +40,7 @@ import { ContextManager } from "./ContextManager";
 import type { App } from "obsidian";
 import type ChainManager from "@/LLMProviders/chainManager";
 import type { FileParserManager } from "@/tools/FileParserManager";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { AI_SENDER, DEFAULT_SYSTEM_PROMPT, USER_SENDER } from "@/constants";
 import { getWebViewerService } from "@/services/webViewerService/webViewerServiceSingleton";
 import { ChatMessage, MessageContext } from "@/types/message";
