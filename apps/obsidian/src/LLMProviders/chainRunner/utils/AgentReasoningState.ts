@@ -1,10 +1,10 @@
+import type { ReasoningStatus } from "@/components/chat-components/utils/reasoningBlockParser";
+
 export interface ReasoningStep {
   timestamp: number;
   summary: string;
   toolName?: string;
 }
-
-export type ReasoningStatus = "idle" | "reasoning" | "collapsed" | "complete";
 
 export interface AgentReasoningState {
   status: ReasoningStatus;
@@ -29,38 +29,6 @@ export function serializeReasoningBlock(state: AgentReasoningState): string {
 
   const stepsJson = JSON.stringify(state.steps.map((s) => s.summary));
   return `<!--AGENT_REASONING:${state.status}:${state.elapsedSeconds}:${stepsJson}-->`;
-}
-
-export interface ParsedReasoningBlock {
-  hasReasoning: boolean;
-  status: ReasoningStatus;
-  elapsedSeconds: number;
-  steps: string[];
-  contentAfter: string;
-}
-
-export function parseReasoningBlock(content: string): ParsedReasoningBlock | null {
-  const match = content.match(/<!--AGENT_REASONING:(\w+):(\d+):(.+?)-->/);
-  if (!match) {
-    return null;
-  }
-
-  const [fullMatch, status, elapsed, stepsJson] = match;
-
-  let steps: string[] = [];
-  try {
-    steps = JSON.parse(stepsJson) as string[];
-  } catch {
-    steps = [];
-  }
-
-  return {
-    hasReasoning: true,
-    status: status as ReasoningStatus,
-    elapsedSeconds: parseInt(elapsed, 10),
-    steps,
-    contentAfter: content.replace(fullMatch, "").trim(),
-  };
 }
 
 export interface QueryExpansionInfo {
