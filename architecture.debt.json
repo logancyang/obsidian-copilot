@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 702,
+    "imports": 689,
     "clientAccess": 150
   },
   "imports": {
@@ -653,7 +653,6 @@
       "@/agents/CustomAgentStore",
       "@/agents/presetFaces"
     ],
-    "apps/obsidian/src/aiParams.ts": ["@/chainType"],
     "apps/obsidian/src/commands/CustomCommandChatModal.tsx": [
       "@/commands/customCommandUtils",
       "@/commands/type",
@@ -682,9 +681,6 @@
       "@/agents/ui/chatAgents",
       "@/agents/ui/testing/rosterFixtures"
     ],
-    "apps/obsidian/src/components/chat-components/AgentReasoningBlock.tsx": [
-      "@/LLMProviders/chainRunner/utils/AgentReasoningState"
-    ],
     "apps/obsidian/src/components/chat-components/ChatHistoryPopover.tsx": ["@/settings/model"],
     "apps/obsidian/src/components/chat-components/ChatInput.tsx": ["@/agentMode", "@/aiParams"],
     "apps/obsidian/src/components/chat-components/ChatModeInput.tsx": [
@@ -692,21 +688,14 @@
       "@/settings/model"
     ],
     "apps/obsidian/src/components/chat-components/ChatSingleMessage.tsx": [
-      "@/LLMProviders/chainRunner/utils/AgentReasoningState",
-      "@/LLMProviders/chainRunner/utils/citationUtils",
-      "@/LLMProviders/chainRunner/utils/toolCallParser",
       "@/agents/ui/agentMentionPills",
       "@/components/modals/SourcesModal",
       "@/settings/model"
     ],
-    "apps/obsidian/src/components/chat-components/ChatToolControls.tsx": [
-      "@/chainType",
-      "@/settings/model"
-    ],
+    "apps/obsidian/src/components/chat-components/ChatToolControls.tsx": ["@/settings/model"],
     "apps/obsidian/src/components/chat-components/InlineMessageEditor.tsx": ["@/aiParams"],
     "apps/obsidian/src/components/chat-components/LexicalEditor.tsx": [
       "@/agents/ui/AgentMentionPillNode",
-      "@/chainType",
       "@/settings/model"
     ],
     "apps/obsidian/src/components/chat-components/RelevantNotes.tsx": [
@@ -720,9 +709,6 @@
       "@/miyo/useMiyoStatus",
       "@/settings/model",
       "@/settings/openSettings"
-    ],
-    "apps/obsidian/src/components/chat-components/ToolCallBanner.tsx": [
-      "@/tools/ToolResultFormatter"
     ],
     "apps/obsidian/src/components/chat-components/TypeaheadMenuContent.stories.tsx": [
       "@/agents/ui/agentMentionOptions",
@@ -750,9 +736,6 @@
       "@/settings/model",
       "@/state/vaultDataAtoms"
     ],
-    "apps/obsidian/src/components/chat-components/hooks/useAtMentionSearch.ts": [
-      "@/tools/toolManager"
-    ],
     "apps/obsidian/src/components/chat-components/hooks/useOpenWebTabs.ts": [
       "@/services/webViewerService/webViewerServiceSingleton"
     ],
@@ -772,9 +755,6 @@
       "@/agentMode",
       "@/commands/compactCommand",
       "@/commands/type"
-    ],
-    "apps/obsidian/src/components/chat-components/toolCallRootManager.tsx": [
-      "@/LLMProviders/chainRunner/utils/toolCallParser"
     ],
     "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.stories.tsx": [
       "@/miyo/findRelevantNotes"
@@ -881,7 +861,6 @@
     "apps/obsidian/src/connectors/ui/testing/serviceTools.ts": ["@/connectors/connectorTools"],
     "apps/obsidian/src/connectors/ui/useConnectorsSnapshot.ts": ["@/connectors/connectionManager"],
     "apps/obsidian/src/constants.ts": [
-      "./chainType",
       "./types",
       "@/builtinSkills/builtinSkills",
       "@/settings/model"
@@ -1035,7 +1014,6 @@
     "apps/obsidian/src/settings/model.ts": [
       "@/agentMode",
       "@/builtinSkills/builtinSkills",
-      "@/chainType",
       "@/connectors/connectionManager",
       "@/connectors/custom/customConnectorConfig"
     ],
@@ -1076,7 +1054,7 @@
     "apps/obsidian/src/system-prompts/systemPromptBuilder.ts": ["@/instructions/agentsFile"],
     "apps/obsidian/src/tools/FileParserManager.ts": ["@/miyo/miyoDocParsers"],
     "apps/obsidian/src/types/message.ts": ["@/context/PromptContextTypes"],
-    "apps/obsidian/src/utils.ts": ["./aiParams", "@/chainType", "@/error"],
+    "apps/obsidian/src/utils.ts": ["./aiParams", "@/error"],
     "apps/obsidian/src/utils/chatDeepLink.ts": ["@/settings/copilotFolder"],
     "apps/obsidian/src/utils/chatHistoryUtils.ts": [
       "@/components/chat-components/ChatHistoryPopover",
