@@ -1,5 +1,6 @@
 import { logError, logInfo, logWarn } from "@/logger";
 import { err2String } from "@/utils";
+import { formatUsageCapError } from "@/utils/usageCapError";
 import {
   client as createClient,
   type ClientConnection,
@@ -414,6 +415,9 @@ export class AcpBackendProcess implements BackendProcess {
         prompt: promptContentToAcp(params.prompt),
       })
       .catch(async (err: unknown) => {
+        // A cap error is the one failure that moves the meters without a successful turn to re-read them.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1051
+        if (formatUsageCapError(err2String(err))) void this.refreshPlanUsage();
         throw agentReportedOr(await this.serviceStoppedOr(err));
       })
       .finally(() => this.manualCompactSessions.delete(params.sessionId));

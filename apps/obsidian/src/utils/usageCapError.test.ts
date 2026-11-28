@@ -45,4 +45,52 @@ describe("formatUsageCapError", () => {
     a.self = a;
     expect(formatUsageCapError(a)).toBeNull();
   });
+
+  describe("an agent's plain-text provider error", () => {
+    const RESET_AT = 1795895999;
+    const capBody = (window: string, resetAt: number) =>
+      JSON.stringify({
+        detail: {
+          error: {
+            type: "token_limit_error",
+            cap_window: window,
+            reset_at: resetAt,
+            dashboard_url: DASH,
+          },
+        },
+      });
+    const agentMessage = (body: string) =>
+      `Internal error: Provider request failed with HTTP 429: ${body}`;
+    const time = { hour: "numeric", minute: "2-digit" } as const;
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1051 names the 5-hour window and the local reset time, and links the dashboard", () => {
+      const message = agentMessage(capBody("5h", RESET_AT));
+      const sameDay = new Date(RESET_AT * 1000 - 1000);
+
+      const formatted = formatUsageCapError(`${message}\nmore message: ${message}`, sameDay);
+
+      expect(formatted).toBe(
+        `You've reached your 5-hour usage cap. It resets at ${new Date(1795896000 * 1000).toLocaleTimeString([], time)}. ` +
+          `To keep going beyond your plan's limit, purchase credits on your usage dashboard: ${DASH}`
+      );
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1051 names the weekly window and the weekday when the reset is on another day", () => {
+      const resetAt = Math.floor(new Date(2026, 10, 30, 16, 0).getTime() / 1000);
+      const earlier = new Date(2026, 10, 28, 9, 0);
+
+      const formatted = formatUsageCapError(agentMessage(capBody("weekly", resetAt)), earlier);
+
+      expect(formatted).toContain("You've reached your weekly usage cap.");
+      expect(formatted).toContain(
+        `It resets at ${new Date(resetAt * 1000).toLocaleString([], { weekday: "short", ...time })}.`
+      );
+    });
+
+    it("returns null for a plain-text error that is not a cap error", () => {
+      expect(
+        formatUsageCapError("Internal error: Provider request failed with HTTP 429: {}")
+      ).toBeNull();
+    });
+  });
 });
