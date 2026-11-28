@@ -32,6 +32,9 @@ export async function runChatCommand(
   command: ChatCommand
 ): Promise<CommandResult> {
   if (!chat) return refuse("unknown_chat", "That chat is not open.");
+  if (typeof command !== "object" || command === null) {
+    return refuse("invalid", "That is not a command.");
+  }
   try {
     return await run(chat, command);
   } catch (error) {

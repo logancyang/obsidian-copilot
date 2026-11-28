@@ -214,5 +214,14 @@ describe("chatCommands", () => {
         INVALID
       );
     });
+
+    it.each([null, undefined])(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 answers a frame whose command is %p with one invalid result instead of leaving its sender waiting",
+      async (command) => {
+        const { chat } = fakeCommandChat();
+
+        await expect(runChatCommand(chat, command as never)).resolves.toMatchObject(INVALID);
+      }
+    );
   });
 });
