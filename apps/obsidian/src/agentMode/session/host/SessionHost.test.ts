@@ -408,6 +408,20 @@ describe("SessionHost", () => {
         for (const frame of received) expect(findNonPlainField(frame)).toBeNull();
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 turns the notes of messages a chat already holds into plain paths and basenames in a newcomer's snapshot", () => {
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const chat = new FakeHostChat();
+        chat.store.addMessage({ ...userMessage("prompt-1"), context: contextWith(note) });
+        const { client, received } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+
+        client.watch("chat-1");
+
+        expect(client.getState("chat-1")?.transcript[0].context?.notes).toEqual([
+          { path: "Projects/Plan.md", basename: "Plan" },
+        ]);
+        expect(findNonPlainField(received[0])).toBeNull();
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 sends a pending question without its abort signal", () => {
         const question = {
           sessionId: "acp-1",
@@ -467,13 +481,24 @@ describe("SessionHost", () => {
         });
       });
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 sends nothing when a chat hands out a fresh list of the same pending prompts or a fresh record of the same card states", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 sends nothing when a chat hands out a fresh list of the same pending permissions, questions and queued prompts with notes, or a fresh record of the same card states", () => {
         const permission = {
           sessionId: "acp-1",
           toolCall: { toolCallId: "call-1", title: "Run ls" },
           options: [{ optionId: "allow", name: "Allow", kind: "allow_once" as const }],
         };
-        const chat = new FakeHostChat(null, null, { toolPermissions: [permission] });
+        const question = {
+          sessionId: "acp-1",
+          requestId: "ask-1",
+          questions: [{ question: "Which file?", options: [{ label: "Plan.md" }] }],
+          signal: new AbortController().signal,
+        };
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const chat = new FakeHostChat(null, null, {
+          toolPermissions: [permission],
+          questions: [question],
+          queuedPrompts: [{ id: "queued-1", text: "next", context: contextWith(note) }],
+        });
         const { client, received } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
         client.watch("chat-1");
 
@@ -573,6 +598,67 @@ describe("SessionHost", () => {
         }
         expect(client.getState("chat-1")?.transcript).toEqual(session.store.getMessages());
       });
+
+      it("sends a permission request after the tool call it asks about, in the same frame, so its card never shows without the call", () => {
+        let handler: SessionUpdateHandler | null = null;
+        const backend = {
+          registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+            handler = h;
+            return () => {};
+          },
+        } as unknown as BackendProcess;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "acp-1",
+          internalId: "chat-1",
+          backendId: "claude",
+        });
+        const reply = session.store.addMessage(aiMessage("reply-1"));
+        const { client, received } = wire(
+          new SessionHost(new FakeHostChats({ "chat-1": session }))
+        );
+        client.watch("chat-1");
+        const toolCall = { toolCallId: "call-1", title: "Run ls", kind: "execute" as const };
+
+        handler!({
+          sessionId: "acp-1",
+          update: { sessionUpdate: "tool_call", ...toolCall, status: "pending" },
+          messageId: reply,
+        } as never);
+        void session.handleToolPermission({
+          sessionId: "acp-1",
+          toolCall,
+          options: [{ optionId: "deny", name: "Deny", kind: "reject_once" }],
+        });
+
+        const ops = received.flatMap((frame) => (frame.type === "ops" ? frame.ops : []));
+        const callAt = ops.findIndex(
+          (op) => op.type === "transcript" && op.op.type === "upsertPart"
+        );
+        const cardAt = ops.findIndex(
+          (op) => op.type === "slice" && op.key === "pendingToolPermissions"
+        );
+        expect(received.filter((frame) => frame.type === "ops")).toHaveLength(1);
+        expect(callAt).toBeGreaterThanOrEqual(0);
+        expect(cardAt).toBeGreaterThan(callAt);
+      });
+
+      it("keeps delivering a frame to the other clients when one unsubscribes as it receives it", () => {
+        const chat = new FakeHostChat();
+        const host = new SessionHost(new FakeHostChats({ "chat-1": chat }));
+        const leaving = rawConnection(host);
+        const send = host.connect((frame) => {
+          if (frame.type === "ops") send({ type: "unsubscribe", liveChatId: "chat-1" });
+        });
+        send({ type: "subscribe", liveChatId: "chat-1" });
+        leaving.send({ type: "subscribe", liveChatId: "chat-1" });
+
+        chat.change({ usage: usage(5_000) });
+        chat.change({ usage: usage(6_000) });
+
+        expect(leaving.received.map((frame) => frame.type)).toEqual(["snapshot", "ops", "ops"]);
+        expect(chat.listeners.size).toBe(1);
+      });
     });
 
     describe("dispose()", () => {
@@ -584,6 +670,21 @@ describe("SessionHost", () => {
         host.dispose();
 
         expect(chat.listeners.size).toBe(0);
+      });
+
+      it("sends nothing for what a chat streams after the plugin unloads mid-reply", () => {
+        const chat = new FakeHostChat();
+        const host = new SessionHost(new FakeHostChats({ "chat-1": chat }));
+        const { client, received } = wire(host);
+        client.watch("chat-1");
+        const reply = chat.store.addMessage(aiMessage("reply-1"));
+        chat.store.appendAgentText(reply, "Half a");
+
+        host.dispose();
+        chat.store.appendAgentText(reply, " reply");
+        chat.notify();
+
+        expect(received.map((frame) => frame.type)).toEqual(["snapshot"]);
       });
     });
   });
