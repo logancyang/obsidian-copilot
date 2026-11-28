@@ -117,9 +117,12 @@ export function markFeedbackReported(
   return offer?.status === "open" ? { ...offer, status: "reported", report } : offer;
 }
 
+// The card draws the issue link for the user to click, and the report can come from another device, so only a web link is kept. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
 function readFeedbackReport(args: unknown): { reportId: string; issueUrl: string } | null {
   const { reportId, issueUrl } = (args ?? {}) as Record<string, unknown>;
-  return typeof reportId === "string" && typeof issueUrl === "string"
+  return typeof reportId === "string" &&
+    typeof issueUrl === "string" &&
+    issueUrl.startsWith("https://")
     ? { reportId, issueUrl }
     : null;
 }

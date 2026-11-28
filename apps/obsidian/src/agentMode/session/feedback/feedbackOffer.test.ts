@@ -284,6 +284,14 @@ describe("feedbackOffer", () => {
         ["no report", undefined],
         ["a report without its issue link", { reportId: "r1" }],
         ["a report ID that is not text", { reportId: 1, issueUrl: "https://example.com" }],
+        [
+          "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 an issue link that would run a script",
+          { reportId: "r1", issueUrl: "javascript:alert(1)" },
+        ],
+        [
+          "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 an issue link to a local file",
+          { reportId: "r1", issueUrl: "file:///Applications/Calculator.app" },
+        ],
       ])("refuses %s as arguments", (_case, args) => {
         expect(reported(offer(""), args)).toBe(INVALID_CARD_ARGS);
       });
