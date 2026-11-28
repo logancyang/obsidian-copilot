@@ -196,10 +196,13 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
   const containerRef = useRef<HTMLDivElement>(null);
   const lexicalEditorRef = useRef<LexicalEditorType | null>(null);
   const [currentChain] = useChainType();
-  const [currentActiveNote, setCurrentActiveNote] = useState<NoteRef | null>(() => {
-    const activeFile = app.workspace.getActiveFile();
-    return activeFile && isAllowedFileForNoteContext(activeFile) ? toNoteRef(activeFile) : null;
+  const [activeFile, setActiveFile] = useState<TFile | null>(() => {
+    const file = app.workspace.getActiveFile();
+    return isAllowedFileForNoteContext(file) ? file : null;
   });
+  // Obsidian renames the open note in place without a leaf change, so its reference is read on every render to show the new name.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1008
+  const currentActiveNote = activeFile && toNoteRef(activeFile);
   const [mentionedNotes, setMentionedNotes] = useState<
     { mentionPath: string; text: string; file: TFile }[]
   >([]);
@@ -439,9 +442,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
 
       timeoutId = window.setTimeout(() => {
         const activeNote = app.workspace.getActiveFile();
-        setCurrentActiveNote(
-          activeNote && isAllowedFileForNoteContext(activeNote) ? toNoteRef(activeNote) : null
-        );
+        setActiveFile(isAllowedFileForNoteContext(activeNote) ? activeNote : null);
       }, 100);
     };
 

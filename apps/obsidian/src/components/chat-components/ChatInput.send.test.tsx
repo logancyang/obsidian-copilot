@@ -338,6 +338,24 @@ describe("ChatInput", () => {
       }
     });
 
+    it("shows the open note's new path and basename on the active note chip once the note is renamed in place (https://github.com/Brevilabs/obsidian-copilot-private/issues/1008)", () => {
+      const plan = new (TFile as unknown as new (path: string) => TFile)("Notes/Untitled.md");
+      const app = {
+        workspace: { getActiveFile: () => plan, on: jest.fn(), offref: jest.fn() },
+        vault: { getAbstractFileByPath: () => null },
+        metadataCache: { getFirstLinkpathDest: () => null },
+      } as unknown as ChatInputProps["app"];
+      const { rerender } = render(composer("", [], { app }).node);
+
+      Object.assign(plan, { path: "Notes/Plan.md", basename: "Plan" });
+      rerender(composer("P", [], { app }).node);
+
+      expect(JSON.parse(screen.getByTestId("active-note").textContent!)).toStrictEqual({
+        path: "Notes/Plan.md",
+        basename: "Plan",
+      });
+    });
+
     it("leaves the message text as typed when a badge is removed (https://github.com/Brevilabs/obsidian-copilot-private/issues/932)", () => {
       const { node } = composer("compare", [], {
         contextFolders: ["Research"],
