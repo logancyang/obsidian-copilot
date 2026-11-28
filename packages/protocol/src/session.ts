@@ -53,20 +53,26 @@ export const EMPTY_SESSION_STATE: SessionState<never> = Object.freeze({
   hasPendingPlanPermission: false,
 });
 
+export type SliceOp<S> = {
+  [K in keyof S]: { type: "slice"; key: K; value: S[K] };
+}[keyof S];
+
+export function applySliceOp<S extends object>(state: S, op: SliceOp<S>): S {
+  if (Object.is(state[op.key], op.value)) return state;
+  return { ...state, [op.key]: op.value };
+}
+
 export type SliceKey = Exclude<keyof SessionState, "transcript">;
 
 export type SessionOp<M extends TranscriptMessage = TranscriptMessage> =
-  | { [K in SliceKey]: { type: "slice"; key: K; value: SessionState<M>[K] } }[SliceKey]
+  | SliceOp<Omit<SessionState<M>, "transcript">>
   | { type: "transcript"; op: TranscriptOp<M> };
 
 export function applySessionOp<M extends TranscriptMessage>(
   state: SessionState<M>,
   op: SessionOp<M>
 ): SessionState<M> {
-  if (op.type === "transcript") {
-    const transcript = applyTranscriptOp(state.transcript, op.op);
-    return transcript === state.transcript ? state : { ...state, transcript };
-  }
-  if (Object.is(state[op.key], op.value)) return state;
-  return { ...state, [op.key]: op.value };
+  if (op.type === "slice") return applySliceOp<SessionState<M>>(state, op);
+  const transcript = applyTranscriptOp(state.transcript, op.op);
+  return transcript === state.transcript ? state : { ...state, transcript };
 }

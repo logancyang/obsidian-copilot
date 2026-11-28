@@ -12,7 +12,10 @@ import type { MessageContext } from "@/types/message";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import type { QueuedPrompt as PlainQueuedPrompt } from "@copilot/protocol/messages";
 import type { NoteRef } from "@copilot/protocol/messageContext";
+import type { HostOp, HostState } from "@copilot/protocol/host";
+import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import {
+  applySliceOp,
   EMPTY_SESSION_STATE,
   type LiveChatId,
   type SessionOp,
@@ -141,23 +144,40 @@ export interface HostChats {
   getSession(id: string): HostChat | null;
 }
 
+export interface HostSliceSource<T> {
+  read(): T;
+  subscribe(onChange: () => void): () => void;
+}
+
 type Connection = (frame: HostFrame<LiveChatMessage>) => void;
 
 type LiveChatOp = SessionOp<LiveChatMessage>;
 
-interface LiveChat {
-  chat: HostChat;
-  slices: LiveChatSlices;
-  transcriptOps: AgentTranscriptOp[];
+interface Feed<S> {
+  state: S;
   seq: number;
   subscribers: Set<Connection>;
   stopListening: () => void;
 }
 
+// The chat's store already holds the transcript, so a live chat's host state is its whole slices, and a snapshot reads the transcript from the store. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+interface LiveChat extends Feed<LiveChatSlices> {
+  chat: HostChat;
+  transcriptOps: AgentTranscriptOp[];
+}
+
+function applyToSlices(slices: LiveChatSlices, op: LiveChatOp): LiveChatSlices {
+  return op.type === "slice" ? applySliceOp(slices, op) : slices;
+}
+
 export class SessionHost {
   private readonly liveChats = new Map<LiveChatId, LiveChat>();
+  private hostFeed: Feed<HostState> | null = null;
 
-  constructor(private readonly chats: HostChats) {}
+  constructor(
+    private readonly chats: HostChats,
+    private readonly pickerCatalog: HostSliceSource<PickerCatalog>
+  ) {}
 
   connect(connection: Connection): (frame: ClientFrame) => void {
     return (frame) => this.receive(connection, frame);
@@ -166,23 +186,38 @@ export class SessionHost {
   dispose(): void {
     for (const live of this.liveChats.values()) live.stopListening();
     this.liveChats.clear();
+    this.hostFeed?.stopListening();
+    this.hostFeed = null;
   }
 
   private receive(connection: Connection, frame: ClientFrame): void {
+    if (frame.feed === "host") {
+      if (frame.type === "subscribe") this.subscribeHost(connection);
+      else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
+      return;
+    }
     switch (frame.type) {
       case "subscribe":
         this.subscribe(connection, frame.liveChatId);
         return;
-      case "unsubscribe":
-        this.unsubscribe(connection, frame.liveChatId);
+      case "unsubscribe": {
+        const live = this.liveChats.get(frame.liveChatId);
+        if (live && leave(live, connection)) this.liveChats.delete(frame.liveChatId);
         return;
+      }
     }
   }
 
   private subscribe(connection: Connection, liveChatId: LiveChatId): void {
     const live = this.liveChats.get(liveChatId) ?? this.open(liveChatId);
     if (!live) {
-      connection({ type: "snapshot", liveChatId, seq: 0, state: EMPTY_SESSION_STATE });
+      connection({
+        type: "snapshot",
+        feed: "chat",
+        liveChatId,
+        seq: 0,
+        state: EMPTY_SESSION_STATE,
+      });
       return;
     }
     // The snapshot is read from the chat itself, so changes still waiting for the chat's next notification go out first or the newcomer would apply them twice. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
@@ -190,19 +225,17 @@ export class SessionHost {
     live.subscribers.add(connection);
     connection({
       type: "snapshot",
+      feed: "chat",
       liveChatId,
       seq: live.seq,
-      state: { ...live.slices, transcript: live.chat.store.getMessages().map(plainMessage) },
+      state: { ...live.state, transcript: live.chat.store.getMessages().map(plainMessage) },
     });
   }
 
-  private unsubscribe(connection: Connection, liveChatId: LiveChatId): void {
-    const live = this.liveChats.get(liveChatId);
-    if (!live) return;
-    live.subscribers.delete(connection);
-    if (live.subscribers.size > 0) return;
-    live.stopListening();
-    this.liveChats.delete(liveChatId);
+  private subscribeHost(connection: Connection): void {
+    const feed = this.hostFeed ?? this.openHost();
+    feed.subscribers.add(connection);
+    connection({ type: "snapshot", feed: "host", seq: feed.seq, state: feed.state });
   }
 
   private open(liveChatId: LiveChatId): LiveChat | null {
@@ -210,7 +243,7 @@ export class SessionHost {
     if (!chat) return null;
     const live: LiveChat = {
       chat,
-      slices: readLiveChatSlices(chat),
+      state: readLiveChatSlices(chat),
       transcriptOps: [],
       seq: 0,
       subscribers: new Set(),
@@ -234,20 +267,59 @@ export class SessionHost {
     return live;
   }
 
+  private openHost(): Feed<HostState> {
+    const feed: Feed<HostState> = {
+      state: { pickerCatalog: this.pickerCatalog.read() },
+      seq: 0,
+      subscribers: new Set(),
+      stopListening: () => {},
+    };
+    feed.stopListening = this.pickerCatalog.subscribe(() => this.publishHost(feed));
+    this.hostFeed = feed;
+    return feed;
+  }
+
   private publish(liveChatId: LiveChatId, live: LiveChat): void {
     const ops: LiveChatOp[] = live.transcriptOps
       .splice(0)
       .map((op) => ({ type: "transcript", op: plainTranscriptOp(op) }));
     const slices = readLiveChatSlices(live.chat);
-    for (const key of changedSliceKeys(live.slices, slices)) {
+    for (const key of changedSliceKeys(live.state, slices)) {
       ops.push({ type: "slice", key, value: slices[key] } as LiveChatOp);
-      live.slices = { ...live.slices, [key]: slices[key] };
     }
-    if (ops.length === 0) return;
-    const from = live.seq + 1;
-    live.seq += ops.length;
-    for (const connection of live.subscribers) {
-      connection({ type: "ops", liveChatId, from, ops });
-    }
+    broadcast(live, ops, applyToSlices, (from) => ({
+      type: "ops",
+      feed: "chat",
+      liveChatId,
+      from,
+      ops,
+    }));
   }
+
+  private publishHost(feed: Feed<HostState>): void {
+    const pickerCatalog = this.pickerCatalog.read();
+    if (pickerCatalog === feed.state.pickerCatalog) return;
+    const ops: HostOp[] = [{ type: "slice", key: "pickerCatalog", value: pickerCatalog }];
+    broadcast(feed, ops, applySliceOp, (from) => ({ type: "ops", feed: "host", from, ops }));
+  }
+}
+
+function leave<S>(feed: Feed<S>, connection: Connection): boolean {
+  feed.subscribers.delete(connection);
+  if (feed.subscribers.size > 0) return false;
+  feed.stopListening();
+  return true;
+}
+
+function broadcast<S, O>(
+  feed: Feed<S>,
+  ops: O[],
+  apply: (state: S, op: O) => S,
+  toFrame: (from: number) => HostFrame<LiveChatMessage>
+): void {
+  if (ops.length === 0) return;
+  const frame = toFrame(feed.seq + 1);
+  feed.state = ops.reduce(apply, feed.state);
+  feed.seq += ops.length;
+  for (const connection of feed.subscribers) connection(frame);
 }

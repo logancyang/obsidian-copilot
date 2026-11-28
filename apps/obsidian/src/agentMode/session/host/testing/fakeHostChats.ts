@@ -1,7 +1,7 @@
 import type { AgentSessionListener, AgentTask } from "@/agentMode/session/AgentSession";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
 import { EMPTY_CHAT_STATES, type ChatStates } from "@/agentMode/session/chatExtension";
-import type { HostChat, HostChats } from "@/agentMode/session/host/SessionHost";
+import type { HostChat, HostChats, HostSliceSource } from "@/agentMode/session/host/SessionHost";
 import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
 import type {
   AskUserQuestionPrompt,
@@ -118,5 +118,25 @@ export class FakeHostChats implements HostChats {
 
   getSession(id: string): HostChat | null {
     return this.chats[id] ?? null;
+  }
+}
+
+export class FakeHostSlice<T> implements HostSliceSource<T> {
+  readonly listeners = new Set<() => void>();
+
+  constructor(private value: T) {}
+
+  read(): T {
+    return this.value;
+  }
+
+  subscribe(onChange: () => void): () => void {
+    this.listeners.add(onChange);
+    return () => this.listeners.delete(onChange);
+  }
+
+  change(next: T): void {
+    this.value = next;
+    for (const listener of this.listeners) listener();
   }
 }

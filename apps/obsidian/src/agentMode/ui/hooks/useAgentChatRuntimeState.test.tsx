@@ -1,6 +1,11 @@
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
-import { FakeHostChat, FakeHostChats } from "@/agentMode/session/host/testing/fakeHostChats";
+import {
+  FakeHostChat,
+  FakeHostChats,
+  FakeHostSlice,
+} from "@/agentMode/session/host/testing/fakeHostChats";
+import { EMPTY_PICKER_CATALOG } from "@copilot/protocol/pickerCatalog";
 import { AgentSession, type AgentTask } from "@/agentMode/session/AgentSession";
 import type {
   AgentChatMessage,
@@ -60,7 +65,10 @@ interface LandingFrame {
 
 function renderLanding(session: AgentSession): LandingFrame[] {
   const client = connectInProcess(
-    new SessionHost(new FakeHostChats({ [session.internalId]: session }))
+    new SessionHost(
+      new FakeHostChats({ [session.internalId]: session }),
+      new FakeHostSlice(EMPTY_PICKER_CATALOG)
+    )
   );
   const frames: LandingFrame[] = [];
   function Pane() {
@@ -178,7 +186,12 @@ describe("useAgentChatRuntimeState", () => {
           parts: [],
         });
       }
-      const client = connectInProcess(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+      const client = connectInProcess(
+        new SessionHost(
+          new FakeHostChats({ "chat-1": chat }),
+          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+        )
+      );
       const rowRenders = new Map<string, number>();
       const Row = memo(function Row({ message }: { message: LiveChatMessage }) {
         rowRenders.set(message.id, (rowRenders.get(message.id) ?? 0) + 1);

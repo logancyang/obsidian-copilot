@@ -1,14 +1,20 @@
 import {
   SessionClientContext,
+  useHostSlice,
   useLiveChatState,
   useSessionSlice,
 } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
-import { FakeHostChat, FakeHostChats } from "@/agentMode/session/host/testing/fakeHostChats";
+import {
+  FakeHostChat,
+  FakeHostChats,
+  FakeHostSlice,
+} from "@/agentMode/session/host/testing/fakeHostChats";
 import type { LiveChatClient } from "@/agentMode/session/types";
 import { SessionClient } from "@copilot/protocol/client";
 import type { ClientFrame } from "@copilot/protocol/frames";
+import { EMPTY_PICKER_CATALOG, type PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 import { act, renderHook } from "@testing-library/react";
@@ -19,6 +25,9 @@ const PLAN_USAGE: PlanUsage = {
   windows: [{ id: "weekly", label: "Weekly", percent: 4 }],
   updatedAt: 1,
 };
+
+const CATALOG: PickerCatalog = { defaultAgent: "claude", agents: [] };
+const LATER_CATALOG: PickerCatalog = { defaultAgent: "codex", agents: [] };
 
 function withClient(client: LiveChatClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
@@ -184,7 +193,10 @@ describe("useSessionSlice", () => {
         timestamp: null,
         isVisible: true,
       });
-      const host = new SessionHost(new FakeHostChats({ "chat-1": chat }));
+      const host = new SessionHost(
+        new FakeHostChats({ "chat-1": chat }),
+        new FakeHostSlice(EMPTY_PICKER_CATALOG)
+      );
       const sent: ClientFrame["type"][] = [];
       const client: LiveChatClient = new SessionClient((frame) => {
         sent.push(frame.type);
@@ -211,6 +223,45 @@ describe("useSessionSlice", () => {
 
       expect(result.current).not.toBe(before);
       expect(result.current.isReplyRunning).toBe(true);
+    });
+  });
+
+  describe("useHostSlice()", () => {
+    it("returns the host's slice on its very first render and follows each op", () => {
+      const fake = fakeSessionClient({}, { pickerCatalog: CATALOG });
+      const seen: PickerCatalog[] = [];
+
+      renderHook(
+        () => {
+          const value = useHostSlice("pickerCatalog");
+          seen.push(value);
+          return value;
+        },
+        { wrapper: withClient(fake.client) }
+      );
+      act(() => fake.setHostState({ pickerCatalog: LATER_CATALOG }));
+
+      expect(seen[0]).toEqual(CATALOG);
+      expect(seen.at(-1)).toEqual(LATER_CATALOG);
+    });
+
+    it("watches the host feed while mounted and releases it on unmount", () => {
+      const fake = fakeSessionClient({}, { pickerCatalog: CATALOG });
+      const { unmount } = renderHook(() => useHostSlice("pickerCatalog"), {
+        wrapper: withClient(fake.client),
+      });
+
+      expect(fake.watchesHost()).toBe(true);
+      unmount();
+      expect(fake.watchesHost()).toBe(false);
+    });
+
+    it("throws when no session client is provided", () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(() => renderHook(() => useHostSlice("pickerCatalog"))).toThrow(
+        "useHostSlice needs a SessionClientContext provider above it."
+      );
     });
   });
 });

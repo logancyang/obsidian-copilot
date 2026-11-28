@@ -1,47 +1,55 @@
-import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
+import type { ChatFeed, ClientFrame, HostFeed, HostFrame } from "@copilot/protocol/frames";
+import type { HostState } from "@copilot/protocol/host";
 import type { TranscriptMessage } from "@copilot/protocol/messages";
 import {
   applySessionOp,
+  applySliceOp,
   type LiveChatId,
-  type SessionOp,
   type SessionState,
 } from "@copilot/protocol/session";
 
-interface Replica<M extends TranscriptMessage> {
-  state: SessionState<M>;
-  seq: number;
-  awaitingSnapshot: boolean;
+interface Feed<S> {
+  watchers: number;
+  replica: { state: S; seq: number; awaitingSnapshot: boolean } | null;
 }
 
+type FeedFrame<S, O> =
+  | { type: "snapshot"; seq: number; state: S }
+  | { type: "ops"; from: number; ops: readonly O[] };
+
 export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
-  private readonly watchers = new Map<LiveChatId, number>();
-  private readonly replicas = new Map<LiveChatId, Replica<M>>();
+  private readonly chats = new Map<LiveChatId, Feed<SessionState<M>>>();
+  private readonly host: Feed<HostState> = { watchers: 0, replica: null };
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly send: (frame: ClientFrame) => void) {}
 
   receive(frame: HostFrame<M>): void {
-    switch (frame.type) {
-      case "snapshot":
-        if (!this.watchers.has(frame.liveChatId)) return;
-        this.replicas.set(frame.liveChatId, {
-          state: frame.state,
-          seq: frame.seq,
-          awaitingSnapshot: false,
-        });
-        this.notify();
-        return;
-      case "ops":
-        this.applyOps(frame.liveChatId, frame.from, frame.ops);
-        return;
+    if (frame.feed === "host") {
+      this.receiveFeed(this.host, { feed: "host" }, frame, applySliceOp);
+      return;
     }
+    const chat = this.chats.get(frame.liveChatId);
+    if (!chat) return;
+    this.receiveFeed(
+      chat,
+      { feed: "chat", liveChatId: frame.liveChatId },
+      frame,
+      applySessionOp<M>
+    );
   }
 
   watch(liveChatId: LiveChatId): () => void {
-    const watchers = this.watchers.get(liveChatId) ?? 0;
-    this.watchers.set(liveChatId, watchers + 1);
-    if (watchers === 0) this.send({ type: "subscribe", liveChatId });
-    return () => this.release(liveChatId);
+    let chat = this.chats.get(liveChatId);
+    if (!chat) {
+      chat = { watchers: 0, replica: null };
+      this.chats.set(liveChatId, chat);
+    }
+    return this.watchFeed(chat, { feed: "chat", liveChatId }, () => this.chats.delete(liveChatId));
+  }
+
+  watchHost(): () => void {
+    return this.watchFeed(this.host, { feed: "host" }, () => {});
   }
 
   subscribe(listener: () => void): () => void {
@@ -50,30 +58,46 @@ export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
   }
 
   getState(liveChatId: LiveChatId): SessionState<M> | null {
-    return this.replicas.get(liveChatId)?.state ?? null;
+    return this.chats.get(liveChatId)?.replica?.state ?? null;
   }
 
-  private release(liveChatId: LiveChatId): void {
-    const watchers = (this.watchers.get(liveChatId) ?? 0) - 1;
-    if (watchers > 0) {
-      this.watchers.set(liveChatId, watchers);
+  getHostState(): HostState | null {
+    return this.host.replica?.state ?? null;
+  }
+
+  private watchFeed<S>(feed: Feed<S>, target: ChatFeed | HostFeed, forget: () => void): () => void {
+    feed.watchers += 1;
+    if (feed.watchers === 1) this.send({ type: "subscribe", ...target });
+    return () => {
+      feed.watchers -= 1;
+      if (feed.watchers > 0) return;
+      feed.replica = null;
+      forget();
+      this.send({ type: "unsubscribe", ...target });
+    };
+  }
+
+  private receiveFeed<S, O>(
+    feed: Feed<S>,
+    target: ChatFeed | HostFeed,
+    frame: FeedFrame<S, O>,
+    apply: (state: S, op: O) => S
+  ): void {
+    if (feed.watchers === 0) return;
+    if (frame.type === "snapshot") {
+      feed.replica = { state: frame.state, seq: frame.seq, awaitingSnapshot: false };
+      this.notify();
       return;
     }
-    this.watchers.delete(liveChatId);
-    this.replicas.delete(liveChatId);
-    this.send({ type: "unsubscribe", liveChatId });
-  }
-
-  private applyOps(liveChatId: LiveChatId, from: number, ops: readonly SessionOp<M>[]): void {
-    const replica = this.replicas.get(liveChatId);
+    const replica = feed.replica;
     if (!replica || replica.awaitingSnapshot) return;
-    if (from !== replica.seq + 1) {
+    if (frame.from !== replica.seq + 1) {
       replica.awaitingSnapshot = true;
-      this.send({ type: "subscribe", liveChatId });
+      this.send({ type: "subscribe", ...target });
       return;
     }
-    replica.state = ops.reduce<SessionState<M>>(applySessionOp, replica.state);
-    replica.seq += ops.length;
+    replica.state = frame.ops.reduce(apply, replica.state);
+    replica.seq += frame.ops.length;
     this.notify();
   }
 
