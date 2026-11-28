@@ -38,8 +38,9 @@ export async function runChatCommand(
   try {
     return await run(chat, command);
   } catch (error) {
+    // An exception's text can name local paths, and a result can cross to another device, so the error stays in the host's log. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
     logError(`[AgentMode] ${command.name} failed`, error);
-    return refuse("failed", error instanceof Error ? error.message : String(error));
+    return refuse("failed", "The host could not run this command.");
   }
 }
 
