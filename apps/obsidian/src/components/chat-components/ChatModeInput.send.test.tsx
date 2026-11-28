@@ -11,6 +11,7 @@ interface MockEditorProps {
   onEditorReady: (editor: LexicalEditor) => void;
   onNotesChange: (notes: { path: string; basename: string }[]) => void;
   onFoldersChange: (folders: string[]) => void;
+  onURLsChange?: (urls: string[]) => void;
 }
 let mockEditorProps: MockEditorProps | undefined;
 jest.mock("@/components/chat-components/LexicalEditor", () => ({
@@ -36,18 +37,12 @@ jest.mock("@/components/chat-components/LexicalEditor", () => ({
     );
   },
 }));
+const MENU_PLAN = { category: "notes", data: { path: "Notes/Plan.md", basename: "Plan" } };
+let mockMenuPick: unknown = MENU_PLAN;
 jest.mock("@/components/chat-components/ContextControl", () => ({
   ContextControl: (props: { onAddToContext: (selection: unknown) => void }) => (
-    <button
-      type="button"
-      onClick={() =>
-        props.onAddToContext({
-          category: "notes",
-          data: { path: "Notes/Plan.md", basename: "Plan" },
-        })
-      }
-    >
-      pick Plan from the menu
+    <button type="button" onClick={() => props.onAddToContext(mockMenuPick)}>
+      pick from the menu
     </button>
   ),
 }));
@@ -128,6 +123,7 @@ function sentNotes(handler: jest.Mock | undefined): unknown[] {
 describe("ChatModeInput", () => {
   beforeEach(() => {
     mockChain = "llm_chain";
+    mockMenuPick = MENU_PLAN;
   });
 
   describe("ChatModeInput() through the real composer, which its unit suite mocks", () => {
@@ -207,6 +203,39 @@ describe("ChatModeInput", () => {
       expect(notes[0]).toBe(attached);
     });
 
+    it(`hands Copilot Plus a web tab picked from the menu and a URL pill with the message (${ISSUE})`, () => {
+      mockChain = "copilot_plus";
+      mockMenuPick = {
+        category: "webTabs",
+        data: {
+          url: "https://example.com/guide",
+          title: "Guide",
+          faviconUrl: "https://example.com/icon.png",
+        },
+      };
+      const { app } = fakeVault([], []);
+      const props = renderInput(app, { inputMessage: "Compare these https://example.com/spec" });
+      fireEvent.click(screen.getByText("pick from the menu"));
+      act(() => mockEditorProps!.onURLsChange!(["https://example.com/spec"]));
+
+      pressEnter();
+
+      expect(props.handleSendMessage).toHaveBeenCalledWith({
+        contextNotes: [],
+        urls: ["https://example.com/spec"],
+        contextFolders: [],
+        webTabs: [
+          {
+            url: "https://example.com/guide",
+            title: "Guide",
+            faviconUrl: "https://example.com/icon.png",
+            isLoaded: undefined,
+            isActive: undefined,
+          },
+        ],
+      });
+    });
+
     it(`stores a note picked from the menu in Quick Chat's draft as the vault file at its path (${ISSUE})`, () => {
       const attached = vaultFile("Projects/Attached.md");
       const plan = vaultFile("Notes/Plan.md");
@@ -217,7 +246,7 @@ describe("ChatModeInput", () => {
       });
       renderInput(app, { contextNotes: notes, setContextNotes });
 
-      fireEvent.click(screen.getByText("pick Plan from the menu"));
+      fireEvent.click(screen.getByText("pick from the menu"));
 
       expect(notes).toHaveLength(2);
       expect(notes[0]).toBe(attached);
