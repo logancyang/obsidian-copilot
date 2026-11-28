@@ -1,18 +1,20 @@
 import { useChainType } from "@/aiParams";
 import { useSettingsValue } from "@/settings/model";
+import type { MessageContext } from "@/types/message";
 import { isPlusChain } from "@/utils";
 import { Notice } from "obsidian";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toVaultFiles, vaultFileSetter } from "./attachToChat";
 import ChatInput, { type ChatInputHandle, type ChatInputProps } from "./ChatInput";
 import { ChatToolControls } from "./ChatToolControls";
 
 type ChatModeInputProps = Omit<
-  ChatInputProps,
+  ChatInputProps<MessageContext["notes"][number]>,
   "toolControls" | "onToolPillsChange" | "onTagSelected"
 >;
 
 const ChatModeInput: React.FC<ChatModeInputProps> = (props) => {
-  const { handleSendMessage, inputMessage } = props;
+  const { app, handleSendMessage, inputMessage, setContextNotes, onEditSave } = props;
   const [currentChain] = useChainType();
   const settings = useSettingsValue();
   const isCopilotPlus = isPlusChain(currentChain);
@@ -61,8 +63,25 @@ const ChatModeInput: React.FC<ChatModeInputProps> = (props) => {
     }
   }, [isCopilotPlus, autonomousAgentToggle, vaultToggle]);
 
+  const setContextNoteRefs = useMemo(
+    () => vaultFileSetter(app, setContextNotes),
+    [app, setContextNotes]
+  );
+
+  const handleEditSave = useMemo<ChatInputProps["onEditSave"]>(
+    () =>
+      onEditSave &&
+      ((text, context) =>
+        onEditSave(text, { ...context, notes: toVaultFiles(app, context.notes) })),
+    [app, onEditSave]
+  );
+
   const wrappedHandleSendMessage: ChatInputProps["handleSendMessage"] = useCallback(
-    (metadata: Parameters<ChatInputProps["handleSendMessage"]>[0]) => {
+    (sent: Parameters<ChatInputProps["handleSendMessage"]>[0]) => {
+      const metadata: Parameters<ChatModeInputProps["handleSendMessage"]>[0] = sent && {
+        ...sent,
+        contextNotes: sent.contextNotes && toVaultFiles(app, sent.contextNotes),
+      };
       if (!isCopilotPlus || autonomousAgentToggle) {
         handleSendMessage(metadata);
         return;
@@ -85,6 +104,7 @@ const ChatModeInput: React.FC<ChatModeInputProps> = (props) => {
       handleSendMessage({ ...metadata, toolCalls });
     },
     [
+      app,
       handleSendMessage,
       inputMessage,
       isCopilotPlus,
@@ -128,6 +148,8 @@ const ChatModeInput: React.FC<ChatModeInputProps> = (props) => {
     <ChatInput
       {...props}
       ref={chatInputRef}
+      setContextNotes={setContextNoteRefs}
+      onEditSave={handleEditSave}
       handleSendMessage={wrappedHandleSendMessage}
       toolControls={toolControls}
       onToolPillsChange={handleToolPillsChange}

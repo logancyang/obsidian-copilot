@@ -10,11 +10,11 @@ import {
   TextQuote,
   TextSelect,
 } from "lucide-react";
-import { TFile } from "obsidian";
 import { TruncatedText } from "@/components/TruncatedText";
 import { getDomainFromUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import { ContextBadgeWrapper } from "./ContextBadgeWrapper";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import {
   type ChatSelectedTextContext,
   SelectedTextContext,
@@ -29,7 +29,7 @@ interface BaseContextBadgeProps {
 }
 
 interface ContextNoteBadgeProps extends BaseContextBadgeProps {
-  note: TFile;
+  note: NoteRef;
 }
 
 interface ContextUrlBadgeProps extends BaseContextBadgeProps {
@@ -53,7 +53,7 @@ interface ContextSelectedTextBadgeProps extends BaseContextBadgeProps {
 }
 
 interface ContextActiveNoteBadgeProps extends BaseContextBadgeProps {
-  currentActiveFile: TFile | null;
+  currentActiveFile: NoteRef | null;
 }
 
 interface FaviconOrGlobeProps {
@@ -106,8 +106,9 @@ export function ContextActiveNoteBadge({
   }
 
   const tooltipContent = <div className="tw-text-left">{currentActiveFile.path}</div>;
-  const isPdf = currentActiveFile.extension === "pdf";
-  const isCanvas = currentActiveFile.extension === "canvas";
+  const extension = noteExtension(currentActiveFile);
+  const isPdf = extension === "pdf";
+  const isCanvas = extension === "canvas";
 
   return (
     <ContextBadgeWrapper
@@ -158,8 +159,15 @@ export function ContextActiveWebTabBadge({
   );
 }
 
+// A note's extension is what its file name has past its basename, the same split Obsidian makes, so a plain note reference shows the same badge as the vault file. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+function noteExtension({ path, basename }: NoteRef): string {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return name.slice(basename.length + 1);
+}
+
 export function ContextNoteBadge({ note, onRemove, onClick }: ContextNoteBadgeProps) {
   const tooltipContent = <div className="tw-text-left">{note.path}</div>;
+  const extension = noteExtension(note);
 
   return (
     <ContextBadgeWrapper
@@ -171,9 +179,7 @@ export function ContextNoteBadge({ note, onRemove, onClick }: ContextNoteBadgePr
       <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
         {note.basename}
       </TruncatedText>
-      {note.extension !== "md" && (
-        <span className="tw-text-xs tw-text-faint">{note.extension}</span>
-      )}
+      {extension !== "md" && <span className="tw-text-xs tw-text-faint">{extension}</span>}
     </ContextBadgeWrapper>
   );
 }

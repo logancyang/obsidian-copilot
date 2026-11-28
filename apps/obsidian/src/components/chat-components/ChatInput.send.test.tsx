@@ -30,17 +30,32 @@ jest.mock("@/components/ui/ModelSelector", () => ({
 jest.mock("@/components/chat-components/ContextControl", () => ({
   ContextControl: ({
     contextFolders,
+    activeNote,
     onAddToContext,
     onRemoveFromContext,
   }: {
     contextFolders: string[];
-    onAddToContext: (selection: { category: "folders"; data: string }) => void;
+    activeNote: { path: string; basename: string } | null;
+    onAddToContext: (
+      selection:
+        | { category: "folders"; data: string }
+        | { category: "notes"; data: { path: string; basename: string } }
+    ) => void;
     onRemoveFromContext: (category: string, data: string) => void;
   }) => (
     <>
       <span data-testid="folder-badges">{contextFolders.join("|")}</span>
+      <span data-testid="active-note">{JSON.stringify(activeNote)}</span>
       <button type="button" onClick={() => onAddToContext({ category: "folders", data: "Daily" })}>
         add Daily folder
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onAddToContext({ category: "notes", data: { path: "Notes/Plan.md", basename: "Plan" } })
+        }
+      >
+        add Plan note
       </button>
       <button type="button" onClick={() => onRemoveFromContext("folders", "Research")}>
         remove Research folder
@@ -235,6 +250,92 @@ describe("ChatInput", () => {
         contextNotes: [plan],
         contextFolders: ["Research"],
       });
+    });
+
+    it("adds a note picked from the menu to the draft as its path and basename, once (https://github.com/Brevilabs/obsidian-copilot-private/issues/1008)", () => {
+      const spec = { path: "Notes/Spec.md", basename: "Spec" };
+      let notes: { path: string; basename: string }[] = [spec];
+      const setContextNotes = jest.fn((update: React.SetStateAction<typeof notes>) => {
+        notes = typeof update === "function" ? update(notes) : update;
+      });
+      render(composer("", [], { contextNotes: notes, setContextNotes }).node);
+
+      fireEvent.click(screen.getByText("add Plan note"));
+      fireEvent.click(screen.getByText("add Plan note"));
+
+      expect(notes).toEqual([spec, { path: "Notes/Plan.md", basename: "Plan" }]);
+    });
+
+    it("turns on the active note chip instead of attaching the open note a second time when it is picked from the menu (https://github.com/Brevilabs/obsidian-copilot-private/issues/1008)", () => {
+      const plan = new (TFile as unknown as new (path: string) => TFile)("Notes/Plan.md");
+      const setContextNotes = jest.fn();
+      const setIncludeActiveNote = jest.fn();
+      const { node } = composer("", [], {
+        app: {
+          workspace: { getActiveFile: () => plan, on: jest.fn(), offref: jest.fn() },
+          vault: { getAbstractFileByPath: () => null },
+          metadataCache: { getFirstLinkpathDest: () => null },
+        } as unknown as ChatInputProps["app"],
+        setContextNotes,
+        setIncludeActiveNote,
+      });
+      render(node);
+
+      fireEvent.click(screen.getByText("add Plan note"));
+
+      expect(setIncludeActiveNote).toHaveBeenCalledWith(true);
+      const update = setContextNotes.mock.calls[0][0] as (prev: { path: string }[]) => unknown;
+      expect(update([{ path: "Notes/Plan.md" }, { path: "Notes/Spec.md" }])).toEqual([
+        { path: "Notes/Spec.md" },
+      ]);
+    });
+
+    it("shows the open note as the active note chip by path and basename, and follows a switch to another note (https://github.com/Brevilabs/obsidian-copilot-private/issues/1008)", () => {
+      jest.useFakeTimers();
+      try {
+        let active: TFile | null = new (TFile as unknown as new (path: string) => TFile)(
+          "Notes/Plan.md"
+        );
+        let onLeafChange: () => void = () => {};
+        const { node } = composer("", [], {
+          app: {
+            workspace: {
+              getActiveFile: () => active,
+              on: (_name: string, listener: () => void) => {
+                onLeafChange = listener;
+                return {};
+              },
+              offref: jest.fn(),
+            },
+            vault: { getAbstractFileByPath: () => null },
+            metadataCache: { getFirstLinkpathDest: () => null },
+          } as unknown as ChatInputProps["app"],
+        });
+        render(node);
+        expect(JSON.parse(screen.getByTestId("active-note").textContent!)).toStrictEqual({
+          path: "Notes/Plan.md",
+          basename: "Plan",
+        });
+
+        active = new (TFile as unknown as new (path: string) => TFile)("Media/Paper.pdf");
+        act(() => {
+          onLeafChange();
+          jest.advanceTimersByTime(100);
+        });
+        expect(JSON.parse(screen.getByTestId("active-note").textContent!)).toStrictEqual({
+          path: "Media/Paper.pdf",
+          basename: "Paper",
+        });
+
+        active = null;
+        act(() => {
+          onLeafChange();
+          jest.advanceTimersByTime(100);
+        });
+        expect(screen.getByTestId("active-note").textContent).toBe("null");
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("leaves the message text as typed when a badge is removed (https://github.com/Brevilabs/obsidian-copilot-private/issues/932)", () => {

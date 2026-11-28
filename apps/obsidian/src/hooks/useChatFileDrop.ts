@@ -1,4 +1,4 @@
-import { attachToChat } from "@/components/chat-components/attachToChat";
+import { attachToChat, vaultFileSetter } from "@/components/chat-components/attachToChat";
 import { splitByVault } from "@/utils/splitByVault";
 import { App, TFile } from "obsidian";
 import { RefObject, useEffect, useState } from "react";
@@ -83,7 +83,7 @@ export function useChatFileDrop(props: UseChatFileDropProps): UseChatFileDropRet
         contextNotes,
         selectedImages,
         onAddImage,
-        setContextNotes,
+        setContextNotes: vaultFileSetter(app, setContextNotes),
         acceptAnyFileType,
         projectFolderPath,
         onAddFolders,

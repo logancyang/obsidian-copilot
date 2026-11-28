@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
+  ContextActiveNoteBadge,
   ContextNoteBadge,
   ContextSelectedTextBadge,
 } from "@/components/chat-components/ContextBadges";
@@ -59,6 +60,23 @@ describe("ContextBadges", () => {
       expect(screen.getByText(type)).toBeTruthy();
       expect(screen.getByRole("tooltip").textContent).toBe(path);
     });
+
+    it.each([
+      ["Projects/Plan.md", "Plan", ""],
+      ["Plan.md", "Plan", ""],
+      ["attachments/report.final.pdf", "report.final", "pdf"],
+      ["Inbox/README", "README", ""],
+      ["v1.2/README", "README", ""],
+    ])(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 labels a note given only as path %s and basename by the same name and file type as its vault file",
+      (path, basename, type) => {
+        const { container } = render(<ContextNoteBadge note={{ path, basename }} />);
+
+        expect(screen.getByTestId("label").textContent).toBe(basename);
+        expect(screen.getByRole("tooltip").textContent).toBe(path);
+        expect(container.textContent).toBe(`${basename}${path}${type}`);
+      }
+    );
 
     it("labels a Markdown note by its name alone", () => {
       renderBadge("Research/plan.md");
@@ -155,5 +173,23 @@ describe("ContextBadges", () => {
       fireEvent.keyDown(screen.getByTestId("label").parentElement!, { key: "Enter" });
       expect(onRemove).toHaveBeenCalledTimes(1);
     });
+  });
+
+  describe("ContextActiveNoteBadge()", () => {
+    it.each([
+      ["Daily/Today.md", "Today", "TodayDaily/Today.mdCurrent"],
+      ["Media/Paper.pdf", "Paper", "PaperMedia/Paper.pdfCurrentpdf"],
+      ["Boards/Map.canvas", "Map", "MapBoards/Map.canvasCurrentcanvas"],
+    ])(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/1008 labels the open note %s by its name, Current, and its file type unless it is Markdown",
+      (path, basename, text) => {
+        const { container } = render(
+          <ContextActiveNoteBadge currentActiveFile={{ path, basename }} />
+        );
+
+        expect(screen.getByTestId("label").textContent).toBe(basename);
+        expect(container.textContent).toBe(text);
+      }
+    );
   });
 });

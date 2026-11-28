@@ -4,12 +4,13 @@ import { copyIntoProjectSources } from "@/projects/projectLinks";
 import type { VaultSplit } from "@/utils/splitByVault";
 import type { NoteRef } from "@copilot/protocol/messageContext";
 import { App, Notice, TFile, TFolder } from "obsidian";
+import type React from "react";
 
 export interface AttachToChatOptions {
-  contextNotes: readonly TFile[];
+  contextNotes: readonly NoteRef[];
   selectedImages: readonly File[];
   onAddImage: (files: File[]) => void;
-  setContextNotes: (update: (prev: TFile[]) => TFile[]) => void;
+  setContextNotes: (update: (prev: NoteRef[]) => NoteRef[]) => void;
   acceptAnyFileType?: boolean;
   projectFolderPath?: string;
   onAddFolders?: (folderPaths: string[]) => void;
@@ -29,6 +30,14 @@ export function toVaultFiles(app: App, notes: readonly NoteRef[]): TFile[] {
     const file = note instanceof TFile ? note : app.vault.getAbstractFileByPath(note.path);
     return file instanceof TFile ? [file] : [];
   });
+}
+
+export function vaultFileSetter(
+  app: App,
+  setFiles: (update: (prev: TFile[]) => TFile[]) => void
+): React.Dispatch<React.SetStateAction<NoteRef[]>> {
+  return (update) =>
+    setFiles((prev) => toVaultFiles(app, typeof update === "function" ? update(prev) : update));
 }
 
 function getExtension(name: string): string {

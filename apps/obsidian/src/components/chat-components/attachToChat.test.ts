@@ -1,6 +1,12 @@
 import { Notice, TFile, TFolder, type App } from "obsidian";
 import type { VaultSplit } from "@/utils/splitByVault";
-import { attachToChat, toVaultFiles, type AttachToChatOptions } from "./attachToChat";
+import type { NoteRef } from "@copilot/protocol/messageContext";
+import {
+  attachToChat,
+  toVaultFiles,
+  vaultFileSetter,
+  type AttachToChatOptions,
+} from "./attachToChat";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1008";
 
@@ -47,7 +53,7 @@ function makeTargets({
   images = [] as File[],
   acceptAnyFileType = false,
 } = {}) {
-  let notes = initialNotes;
+  let notes: NoteRef[] = initialNotes;
   const added: File[] = [];
   const folders: string[] = [];
   const options: AttachToChatOptions = {
@@ -356,6 +362,42 @@ describe("attachToChat", () => {
       ]);
 
       expect(files).toEqual([]);
+    });
+  });
+
+  describe("vaultFileSetter()", () => {
+    it(`applies a composer update to the vault files it was given and stores vault files for the notes the update added (${ISSUE})`, () => {
+      const attached = vaultFile("Projects/Attached.md");
+      const plan = vaultFile("Projects/Plan.md");
+      const app = {
+        vault: { getAbstractFileByPath: (path: string) => (path === plan.path ? plan : null) },
+      } as unknown as App;
+      let stored: TFile[] = [attached];
+      const setter = vaultFileSetter(app, (update) => {
+        stored = update(stored);
+      });
+
+      setter((prev) => [...prev, { path: "Projects/Plan.md", basename: "Plan" }]);
+
+      expect(stored).toHaveLength(2);
+      expect(stored[0]).toBe(attached);
+      expect(stored[1]).toBe(plan);
+    });
+
+    it(`stores a plain list of references as the vault files at their paths (${ISSUE})`, () => {
+      const plan = vaultFile("Projects/Plan.md");
+      const app = {
+        vault: { getAbstractFileByPath: (path: string) => (path === plan.path ? plan : null) },
+      } as unknown as App;
+      let stored: TFile[] = [vaultFile("Projects/Old.md")];
+      const setter = vaultFileSetter(app, (update) => {
+        stored = update(stored);
+      });
+
+      setter([{ path: "Projects/Plan.md", basename: "Plan" }]);
+
+      expect(stored).toEqual([plan]);
+      expect(stored[0]).toBe(plan);
     });
   });
 });

@@ -4,15 +4,9 @@ import { GalleryChatInputProvider } from "@/components/gallery-hosts.fixtures";
 import { useApp } from "@/context";
 import { Button } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@/lib/story";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 
-const noteFixture: unknown = Object.create(TFile.prototype);
-if (!(noteFixture instanceof TFile)) throw new Error("Expected a TFile fixture");
-const note = Object.assign(noteFixture, {
-  path: "Research notes.md",
-  basename: "Research notes",
-  extension: "md",
-});
+const note: NoteRef = { path: "Research notes.md", basename: "Research notes" };
 const screenshot = new File(
   [
     new Uint8Array([
@@ -29,7 +23,7 @@ function RestoredComposer() {
   const app = useApp();
   const ref = React.useRef<ChatInputHandle>(null);
   const [input, setInput] = React.useState("Also compare the conclusions.");
-  const [notes, setNotes] = React.useState<TFile[]>([]);
+  const [notes, setNotes] = React.useState<NoteRef[]>([]);
   const [images, setImages] = React.useState<File[]>([]);
   const [stopped, setStopped] = React.useState(false);
   return (
@@ -83,7 +77,7 @@ export const StoppedQueue: StoryObj = {};
 function RunningComposer({ draft }: { draft: string }) {
   const app = useApp();
   const [input, setInput] = React.useState(draft);
-  const [notes, setNotes] = React.useState<TFile[]>([]);
+  const [notes, setNotes] = React.useState<NoteRef[]>([]);
   const [images, setImages] = React.useState<File[]>([]);
   return (
     <GalleryChatInputProvider>
@@ -122,7 +116,7 @@ export const RunningWithoutDraft: StoryObj = {
 function MentionedAndAttachedComposer() {
   const app = useApp();
   const [input, setInput] = React.useState("Compare [[Research notes]] with last week's summary.");
-  const [notes, setNotes] = React.useState<TFile[]>([note]);
+  const [notes, setNotes] = React.useState<NoteRef[]>([note]);
   const [images, setImages] = React.useState<File[]>([]);
   return (
     <GalleryChatInputProvider>
