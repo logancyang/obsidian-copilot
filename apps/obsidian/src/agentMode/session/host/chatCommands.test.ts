@@ -351,6 +351,10 @@ describe("chatCommands", () => {
       ["an unknown card key", { cardKey: "poll", action: "add", args: { by: 1 } }],
       ["an unknown action", { cardKey: "counter", action: "reset", args: undefined }],
       ["an action name only its prototype has", { cardKey: "counter", action: "toString" }],
+      ["the prototype's own key as an action", { cardKey: "counter", action: "__proto__" }],
+      ["the constructor as an action", { cardKey: "counter", action: "constructor" }],
+      ["an action that is not text", { cardKey: "counter", action: 1 as unknown as string }],
+      ["a card key that is not text", { cardKey: null as unknown as string, action: "add" }],
       [
         "arguments the card kind's action refuses",
         { cardKey: "counter", action: "add", args: { by: "1" } },
