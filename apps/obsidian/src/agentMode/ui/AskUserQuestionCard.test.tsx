@@ -47,6 +47,23 @@ describe("AskUserQuestionCard", () => {
       expect(screen.getByText("Question for you")).toBeTruthy();
     });
 
+    it("answers once and keeps Submit and Cancel disabled after submitting, since the question stays on screen until the host's update removes it", () => {
+      const onResolve = jest.fn();
+      renderCard(
+        makeRequest([{ question: "Which?", options: [{ label: "A" }, { label: "B" }] }]),
+        onResolve
+      );
+
+      clickWithPointer(screen.getByRole("radio", { name: "A" }));
+      fireEvent.click(submitButton());
+      fireEvent.click(submitButton());
+      fireEvent.click(cancelButton());
+
+      expect(onResolve.mock.calls).toEqual([[REQUEST_ID, { "Which?": "A" }]]);
+      expect(submitButton()).toHaveProperty("disabled", true);
+      expect(cancelButton()).toHaveProperty("disabled", true);
+    });
+
     it("single-select 'Other' → the trimmed typed text is the answer", () => {
       const onResolve = jest.fn();
       const request = makeRequest([
