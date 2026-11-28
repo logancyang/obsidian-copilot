@@ -56,7 +56,7 @@ describe("lexicalTextUtils", () => {
         {
           type: "note-pill",
           content: "Valid Note",
-          file: expect.any(TFile) as unknown,
+          note: { path: "Valid Note.md", basename: "Valid Note" },
           isActive: false,
         },
         text(" for more info"),
@@ -84,11 +84,7 @@ describe("lexicalTextUtils", () => {
     it("turns an existing folder reference into a folder pill between its surrounding text", () => {
       expect(
         parseTextForPills(app, "Files in {Projects} folder", { includeCustomTemplates: true })
-      ).toEqual([
-        text("Files in "),
-        { type: "folder-pill", content: "Projects", folder: expect.any(Object) as unknown },
-        text(" folder"),
-      ]);
+      ).toEqual([text("Files in "), { type: "folder-pill", content: "Projects" }, text(" folder")]);
     });
 
     it("matches a folder whose name contains spaces", () => {

@@ -34,12 +34,12 @@ jest.mock("@/components/chat-components/ContextControl", () => ({
     onRemoveFromContext,
   }: {
     contextFolders: string[];
-    onAddToContext: (category: string, data: { path: string }) => void;
+    onAddToContext: (selection: { category: "folders"; data: string }) => void;
     onRemoveFromContext: (category: string, data: string) => void;
   }) => (
     <>
       <span data-testid="folder-badges">{contextFolders.join("|")}</span>
-      <button type="button" onClick={() => onAddToContext("folders", { path: "Daily" })}>
+      <button type="button" onClick={() => onAddToContext({ category: "folders", data: "Daily" })}>
         add Daily folder
       </button>
       <button type="button" onClick={() => onRemoveFromContext("folders", "Research")}>

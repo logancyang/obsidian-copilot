@@ -49,7 +49,7 @@ const LEDGER_NOTE: AtMentionOption = {
   key: "note-ledger",
   title: "Ledger rules",
   category: "notes",
-  data: "Finance/Ledger rules.md",
+  data: { path: "Finance/Ledger rules.md", basename: "Ledger rules" },
 };
 jest.mock("@/components/chat-components/hooks/useAtMentionSearch", () => ({
   useAtMentionSearch: jest.fn(
@@ -189,6 +189,19 @@ describe("AtMentionCommandPlugin", () => {
         });
       }
     );
+
+    it("puts a note picked under Notes in the message as a note pill naming its path (https://github.com/Brevilabs/obsidian-copilot-private/issues/1008)", () => {
+      renderInChat(COCO.slug);
+      choose("Notes");
+
+      choose(LEDGER_NOTE.title);
+
+      expect($replaceTriggeredTextWithPill).toHaveBeenCalledWith("@", {
+        type: "notes",
+        title: "Ledger rules",
+        data: { path: "Finance/Ledger rules.md", basename: "Ledger rules" },
+      });
+    });
 
     it(`greys an agent whose model can't run on this device and opens its profile with nothing inserted when it is chosen (${SETUP_ISSUE})`, () => {
       const openProfile = jest.fn();

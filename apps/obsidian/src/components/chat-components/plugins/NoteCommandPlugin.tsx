@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { useApp } from "@/context";
 import { TypeaheadMenuPortal } from "@/components/chat-components/TypeaheadMenuPortal";
 import { useNoteSearch, NoteSearchOption } from "@/components/chat-components/hooks/useNoteSearch";
@@ -8,14 +8,11 @@ import {
   useTypeaheadPlugin,
   TypeaheadState,
 } from "@/components/chat-components/hooks/useTypeaheadPlugin";
-import {
-  $replaceTriggeredTextWithPill,
-  PillData,
-} from "@/components/chat-components/utils/lexicalTextUtils";
+import { $replaceTriggeredTextWithPill } from "@/components/chat-components/utils/lexicalTextUtils";
 import { NotePreviewCache } from "@/components/chat-components/utils/notePreviewUtils";
 
 interface NoteCommandPluginProps {
-  currentActiveFile?: TFile | null;
+  currentActiveFile?: NoteRef | null;
 }
 
 export function NoteCommandPlugin({
@@ -29,7 +26,7 @@ export function NoteCommandPlugin({
   const [previewContent, setPreviewContent] = useState<Map<string, string>>(() => new Map());
 
   const loadNoteContent = useCallback(
-    async (file: TFile): Promise<string> => {
+    async (file: NoteRef): Promise<string> => {
       try {
         const content = await previewCache.getOrLoadContent(file);
         setPreviewContent((prev) => {
@@ -65,14 +62,12 @@ export function NoteCommandPlugin({
           $replaceTriggeredTextWithPill("[[", { type: "active-note" });
         });
       } else {
-        const pillData: PillData = {
-          type: "notes",
-          title: option.title,
-          data: option.file,
-        };
-
         editor.update(() => {
-          $replaceTriggeredTextWithPill("[[", pillData);
+          $replaceTriggeredTextWithPill("[[", {
+            type: "notes",
+            title: option.title,
+            data: option.file,
+          });
         });
       }
     },

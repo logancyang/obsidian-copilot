@@ -1,24 +1,21 @@
 import React, { useCallback, useState } from "react";
-import { TFile, TFolder } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { TypeaheadMenuPopover } from "./TypeaheadMenuPopover";
 import {
   useAtMentionCategories,
   AtMentionCategory,
   AtMentionOption,
+  AtMentionSelection,
   CategoryOption,
 } from "./hooks/useAtMentionCategories";
 import { useAtMentionSearch } from "./hooks/useAtMentionSearch";
-import type { WebTabContext } from "@/types/message";
 
 interface AtMentionTypeaheadProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (
-    category: AtMentionCategory,
-    data: TFile | string | TFolder | WebTabContext | null
-  ) => void;
+  onSelect: (selection: AtMentionSelection) => void;
   showTools?: boolean;
-  currentActiveFile?: TFile | null;
+  currentActiveFile?: NoteRef | null;
 }
 
 function isAtMentionOption(option: CategoryOption | AtMentionOption): option is AtMentionOption {
@@ -64,7 +61,7 @@ export function AtMentionTypeahead({
 
       if (extendedState.mode === "category" && isCategoryOption(option) && !searchQuery) {
         if (option.isAction) {
-          onSelect(option.category, null);
+          if (option.category === "files") onSelect({ category: "files" });
           onClose();
           return;
         }
@@ -79,7 +76,7 @@ export function AtMentionTypeahead({
       }
 
       if (isAtMentionOption(option)) {
-        onSelect(option.category, option.data);
+        onSelect(option);
         onClose();
       }
     },

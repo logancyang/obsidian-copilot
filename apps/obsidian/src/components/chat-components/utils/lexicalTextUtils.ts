@@ -8,7 +8,9 @@ import {
   LexicalCommand,
 } from "lexical";
 import { TFile, TFolder, App } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import type { WebTabContext } from "@/types/message";
+import { toNoteRef } from "@/components/chat-components/noteRef";
 import { $createNotePillNode } from "@/components/chat-components/pills/NotePillNode";
 import { $createActiveNotePillNode } from "@/components/chat-components/pills/ActiveNotePillNode";
 import { $createURLPillNode } from "@/components/chat-components/pills/URLPillNode";
@@ -20,15 +22,6 @@ import { $createAgentMentionPillNode } from "@/agents/ui/AgentMentionPillNode";
 import { logInfo } from "@/logger";
 import { AVAILABLE_TOOLS } from "@/components/chat-components/constants/tools";
 
-export type PillType =
-  | "notes"
-  | "tools"
-  | "folders"
-  | "active-note"
-  | "webTabs"
-  | "activeWebTab"
-  | "customAgent";
-
 export type ParsedContentType =
   | "text"
   | "note-pill"
@@ -39,60 +32,43 @@ export type ParsedContentType =
 
 export type PatternType = "notes" | "urls" | "tools" | "customTemplates";
 
-export type PillDataValue = TFile | TFolder | string | WebTabContext;
-
-export interface PillData {
-  type: PillType;
-  title?: string;
-  data?: PillDataValue;
-}
+export type PillData =
+  | { type: "active-note" | "activeWebTab" }
+  | { type: "notes"; title: string; data: NoteRef }
+  | { type: "customAgent"; title: string; data: string }
+  | { type: "tools" | "folders"; data: string }
+  | { type: "webTabs"; data: WebTabContext };
 
 function $createPillNode(pillData: PillData) {
-  const { type, title, data } = pillData;
-
-  switch (type) {
+  switch (pillData.type) {
     case "active-note":
       return $createActiveNotePillNode();
-    case "notes":
-      if (data instanceof TFile && title) {
-        return $createNotePillNode(title, data.path);
-      }
-      break;
-    case "tools":
-      if (typeof data === "string") {
-        return $createToolPillNode(data);
-      }
-      break;
-    case "folders":
-      if (data instanceof TFolder) {
-        return $createFolderPillNode(data.path);
-      }
-      break;
-    case "webTabs":
-      if (data && typeof data === "object" && "url" in data) {
-        return $createWebTabPillNode(data.url, data.title, data.faviconUrl);
-      }
-      break;
     case "activeWebTab":
       return $createActiveWebTabPillNode();
+    case "notes":
+      return $createNotePillNode(pillData.title, pillData.data.path);
     case "customAgent":
-      if (typeof data === "string" && title) {
-        return $createAgentMentionPillNode(data, title);
-      }
-      break;
+      return $createAgentMentionPillNode(pillData.data, pillData.title);
+    case "tools":
+      return $createToolPillNode(pillData.data);
+    case "folders":
+      return $createFolderPillNode(pillData.data);
+    case "webTabs":
+      return $createWebTabPillNode(
+        pillData.data.url,
+        pillData.data.title,
+        pillData.data.faviconUrl
+      );
   }
-
-  throw new Error(`Invalid pill data: ${JSON.stringify(pillData)}`);
 }
 
 export interface ParsedContent {
   type: ParsedContentType;
   content: string;
-  file?: TFile;
+  note?: NoteRef;
   url?: string;
   toolName?: string;
   tagName?: string;
-  folder?: TFolder;
   isActive?: boolean;
 }
 
@@ -334,14 +310,14 @@ export function parseTextForPills(
       const noteName = match[matchedPattern.startIndex + 1].trim();
       const file = resolveNoteReference(app, noteName);
 
-      if (file && file instanceof TFile) {
+      if (file) {
         const activeNote = app.workspace.getActiveFile();
         const isActive = activeNote?.path === file.path;
 
         segments.push({
           type: "note-pill",
           content: file.basename,
-          file: file,
+          note: toNoteRef(file),
           isActive: isActive,
         });
       } else {
@@ -395,7 +371,6 @@ export function parseTextForPills(
           segments.push({
             type: "folder-pill",
             content: resolvedFolder.path,
-            folder: resolvedFolder,
           });
         } else {
           segments.push({
@@ -430,14 +405,14 @@ export function createNodesFromSegments(segments: ParsedContent[]): LexicalNode[
       nodes.push($createTextNode(segment.content));
     } else if (segment.type === "active-note-pill") {
       nodes.push($createActiveNotePillNode());
-    } else if (segment.type === "note-pill" && segment.file) {
-      nodes.push($createNotePillNode(segment.content, segment.file.path));
+    } else if (segment.type === "note-pill" && segment.note) {
+      nodes.push($createNotePillNode(segment.content, segment.note.path));
     } else if (segment.type === "url-pill" && segment.url) {
       nodes.push($createURLPillNode(segment.url));
     } else if (segment.type === "tool-pill" && segment.toolName) {
       nodes.push($createToolPillNode(segment.toolName));
-    } else if (segment.type === "folder-pill" && segment.folder) {
-      nodes.push($createFolderPillNode(segment.folder.path));
+    } else if (segment.type === "folder-pill") {
+      nodes.push($createFolderPillNode(segment.content));
     }
   }
 

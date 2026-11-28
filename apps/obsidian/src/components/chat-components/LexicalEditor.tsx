@@ -6,7 +6,7 @@ import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import type { WebTabContext } from "@/types/message";
 import { SlashCommandPlugin } from "./plugins/SlashCommandPlugin";
 import { NoteCommandPlugin } from "./plugins/NoteCommandPlugin";
@@ -51,7 +51,7 @@ interface LexicalEditorProps {
   onImagePaste?: (files: File[]) => void;
   onTagSelected?: () => void;
   showTools?: boolean;
-  currentActiveFile?: TFile | null;
+  currentActiveFile?: NoteRef | null;
   currentChain?: ChainType;
   onEscape?: () => void;
   onShiftTab?: () => void;

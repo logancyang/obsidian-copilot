@@ -1,7 +1,7 @@
 {
   "counts": {
     "imports": 709,
-    "clientAccess": 151
+    "clientAccess": 140
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -1158,8 +1158,6 @@
     "apps/obsidian/src/commands/CustomCommandChatModal.tsx",
     "apps/obsidian/src/commands/CustomCommandSettingsModal.tsx",
     "apps/obsidian/src/components/Markdown.tsx",
-    "apps/obsidian/src/components/chat-components/AddContextButton.tsx",
-    "apps/obsidian/src/components/chat-components/AtMentionTypeahead.tsx",
     "apps/obsidian/src/components/chat-components/ChatButtons.tsx",
     "apps/obsidian/src/components/chat-components/ChatContextMenu.tsx",
     "apps/obsidian/src/components/chat-components/ChatHistoryPopover.tsx",
@@ -1172,20 +1170,11 @@
     "apps/obsidian/src/components/chat-components/ContextBadges.tsx",
     "apps/obsidian/src/components/chat-components/ContextControl.tsx",
     "apps/obsidian/src/components/chat-components/InlineMessageEditor.tsx",
-    "apps/obsidian/src/components/chat-components/LexicalEditor.tsx",
     "apps/obsidian/src/components/chat-components/RelevantNotes.tsx",
     "apps/obsidian/src/components/chat-components/attachChatViewLayoutObservers.ts",
     "apps/obsidian/src/components/chat-components/attachToChat.ts",
-    "apps/obsidian/src/components/chat-components/context/ActiveFileContext.tsx",
-    "apps/obsidian/src/components/chat-components/hooks/useAllFolders.ts",
-    "apps/obsidian/src/components/chat-components/hooks/useAllNotes.ts",
-    "apps/obsidian/src/components/chat-components/hooks/useAtMentionCategories.tsx",
-    "apps/obsidian/src/components/chat-components/hooks/useAtMentionSearch.ts",
-    "apps/obsidian/src/components/chat-components/hooks/useNoteSearch.ts",
     "apps/obsidian/src/components/chat-components/hooks/useOpenWebTabs.ts",
     "apps/obsidian/src/components/chat-components/mentionsInText.ts",
-    "apps/obsidian/src/components/chat-components/plugins/AtMentionCommandPlugin.tsx",
-    "apps/obsidian/src/components/chat-components/plugins/NoteCommandPlugin.tsx",
     "apps/obsidian/src/components/chat-components/toolCallRootManager.tsx",
     "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.stories.tsx",
     "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.tsx",

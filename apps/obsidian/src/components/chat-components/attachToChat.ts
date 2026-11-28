@@ -2,6 +2,7 @@ import { ALLOWED_NOTE_CONTEXT_EXTENSIONS } from "@/constants";
 import { logError } from "@/logger";
 import { copyIntoProjectSources } from "@/projects/projectLinks";
 import type { VaultSplit } from "@/utils/splitByVault";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { App, Notice, TFile, TFolder } from "obsidian";
 
 export interface AttachToChatOptions {
@@ -20,6 +21,15 @@ export const CONTEXT_FILE_ACCEPT = [
 ].join(",");
 
 const CHAT_IMAGE_EXTENSIONS = ["png", "gif", "jpeg", "jpg", "webp"];
+
+// The composer hands back the vault files it was given, so a note renamed or deleted after it was attached still reaches the chat as the file the user picked; a plain reference from the vault index is looked up by its path.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1008
+export function toVaultFiles(app: App, notes: readonly NoteRef[]): TFile[] {
+  return notes.flatMap((note) => {
+    const file = note instanceof TFile ? note : app.vault.getAbstractFileByPath(note.path);
+    return file instanceof TFile ? [file] : [];
+  });
+}
 
 function getExtension(name: string): string {
   const dot = name.lastIndexOf(".");

@@ -61,7 +61,9 @@ describe("AtMentionTypeahead", () => {
       render(<AtMentionTypeahead {...defaultProps} />);
       fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
 
-      expect(defaultProps.onSelect).toHaveBeenCalledWith("notes", "file1");
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ category: "notes", data: "file1" })
+      );
       expect(defaultProps.onClose).toHaveBeenCalled();
     });
 
@@ -87,7 +89,9 @@ describe("AtMentionTypeahead", () => {
       fireEvent.keyDown(searchInput, { key: "ArrowDown" });
       fireEvent.keyDown(searchInput, { key: "Enter" });
 
-      expect(defaultProps.onSelect).toHaveBeenCalledWith("notes", "file3");
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ category: "notes", data: "file3" })
+      );
     });
 
     it("skips a disabled option when navigating up", () => {
@@ -103,7 +107,9 @@ describe("AtMentionTypeahead", () => {
       fireEvent.keyDown(searchInput, { key: "ArrowUp" });
       fireEvent.keyDown(searchInput, { key: "Enter" });
 
-      expect(defaultProps.onSelect).toHaveBeenCalledWith("notes", "file1");
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ category: "notes", data: "file1" })
+      );
     });
 
     it("keeps the highlight in place when only disabled options follow", () => {
@@ -118,7 +124,9 @@ describe("AtMentionTypeahead", () => {
       fireEvent.keyDown(searchInput, { key: "ArrowDown" });
       fireEvent.keyDown(searchInput, { key: "Enter" });
 
-      expect(defaultProps.onSelect).toHaveBeenCalledWith("notes", "file1");
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ category: "notes", data: "file1" })
+      );
     });
 
     it("keeps the highlight in place when only disabled options precede it", () => {
@@ -134,7 +142,9 @@ describe("AtMentionTypeahead", () => {
       fireEvent.keyDown(searchInput, { key: "ArrowUp" });
       fireEvent.keyDown(searchInput, { key: "Enter" });
 
-      expect(defaultProps.onSelect).toHaveBeenCalledWith("notes", "file3");
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ category: "notes", data: "file3" })
+      );
     });
 
     it.each(["Enter", "Tab"])("does not select a disabled option on %s", (key) => {

@@ -1,4 +1,4 @@
-import { TFile, TFolder } from "obsidian";
+import { TFile } from "obsidian";
 import React, { useRef, useState } from "react";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { logError } from "@/logger";
 import { openFileInTab } from "@/utils/openVaultPath";
 import { mergeWebTabContexts } from "@/utils/urlNormalization";
 import { AtMentionTypeahead } from "./AtMentionTypeahead";
+import type { AtMentionSelection } from "./hooks/useAtMentionCategories";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const EMPTY_SELECTED_TEXT_CONTEXTS: SelectedTextContext[] = [];
@@ -32,10 +33,7 @@ interface ChatContextMenuProps {
   contextWebTabs: WebTabContext[];
   selectedTextContexts?: SelectedTextContext[];
   onRemoveContext: (category: string, data: string) => void;
-  onTypeaheadSelect: (
-    category: string,
-    data: TFile | string | TFolder | WebTabContext | null
-  ) => void;
+  onTypeaheadSelect: (selection: AtMentionSelection) => void;
   lexicalEditorRef?: React.RefObject<{ focus: () => void }>;
   hideAddContextButton?: boolean;
   isAgentMode?: boolean;
@@ -65,11 +63,8 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
     setShowTypeahead(false);
   };
 
-  const handleTypeaheadSelect = (
-    category: string,
-    data: TFile | string | TFolder | WebTabContext
-  ) => {
-    onTypeaheadSelect(category, data);
+  const handleTypeaheadSelect = (selection: AtMentionSelection) => {
+    onTypeaheadSelect(selection);
 
     window.setTimeout(() => {
       if (lexicalEditorRef?.current) {
