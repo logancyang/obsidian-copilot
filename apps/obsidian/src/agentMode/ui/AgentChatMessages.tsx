@@ -1,7 +1,7 @@
 import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
 import { AskUserQuestionCard } from "@/agentMode/ui/AskUserQuestionCard";
 import { PlanProposalCard } from "@/agentMode/ui/PlanProposalCard";
-import { placeChatCards } from "@/agentMode/ui/chatCards";
+import { placeChatCards, type ActOnChatCard } from "@/agentMode/ui/chatCards";
 import { CHAT_CARD_SLOTS } from "@/agentMode/ui/chatCardSlots";
 import type CopilotPlugin from "@/main";
 import { ToolPermissionCard } from "@/agentMode/ui/ToolPermissionCard";
@@ -27,7 +27,6 @@ import { useTailPaging } from "@/hooks/useTailPaging";
 import { cn } from "@/lib/utils";
 import { groupResponses, joinResponseText, type ChatMessageRole } from "@/lib/chatResponses";
 import { agentResponseText } from "@/agentMode/ui/agentTrail";
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import { useChatCommand } from "@/agentMode/ui/hooks/useSessionSlice";
 import type {
   AgentMessagePart,
@@ -54,7 +53,6 @@ interface AgentChatMessagesProps {
   pendingToolPermissions: readonly PermissionPrompt[];
   pendingAskUserQuestions: readonly QuestionPrompt[];
   liveChatId: LiveChatId;
-  chatBackend: AgentChatBackend;
   isLoading: boolean;
   chatStates: ChatStateRecord;
   onContinueFrom?: (messageId: string) => Promise<unknown>;
@@ -233,7 +231,6 @@ const AgentChatMessages = memo(
     pendingToolPermissions,
     pendingAskUserQuestions,
     liveChatId,
-    chatBackend,
     isLoading,
     chatStates,
     onContinueFrom,
@@ -248,6 +245,10 @@ const AgentChatMessages = memo(
     const answerQuestion = useCallback(
       (requestId: string, answers: AgentQuestionAnswers) =>
         void command({ name: "answerQuestion", requestId, answers }),
+      [command]
+    );
+    const actOnCard = useCallback<ActOnChatCard>(
+      (cardKey, action, args) => void command({ name: "actOnChatCard", cardKey, action, args }),
       [command]
     );
     const visible = useMemo(() => messages.filter((m) => m.isVisible), [messages]);
@@ -313,15 +314,8 @@ const AgentChatMessages = memo(
         : null;
 
     const chatCards = useMemo(
-      () =>
-        placeChatCards(
-          visible,
-          messages,
-          chatStates,
-          { plugin, chat: chatBackend },
-          CHAT_CARD_SLOTS
-        ),
-      [visible, messages, chatStates, plugin, chatBackend]
+      () => placeChatCards(visible, messages, chatStates, plugin, actOnCard, CHAT_CARD_SLOTS),
+      [visible, messages, chatStates, plugin, actOnCard]
     );
 
     const latestAssistant = useMemo(() => lastAssistant(visible), [visible]);

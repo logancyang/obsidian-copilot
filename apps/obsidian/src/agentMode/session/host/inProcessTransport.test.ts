@@ -11,9 +11,9 @@ import type { SessionClient } from "@copilot/protocol/client";
 import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
+import { defineChatExtension } from "@/agentMode/session/chatExtension";
 import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
 import { writePermissionRequest } from "@/agentMode/session/testing/permissionPrompts";
-import type { CurrentPlan } from "@/agentMode/session/types";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
@@ -33,17 +33,11 @@ const EVERY_COMMAND: readonly ChatCommand[] = [
   { name: "resolvePermission", toolCallId: "tc-write", optionId: "allow_always" },
   { name: "answerQuestion", requestId: "q-1", answers: { "Which?": "a" } },
   { name: "resolvePlan", proposalId: "plan-1", decision: "feedback", feedbackText: "Shorter" },
+  { name: "stopTask", taskId: "task-1" },
+  { name: "withdrawMessage", promptId: "p-1" },
+  { name: "sendWaitingNow" },
+  { name: "actOnChatCard", cardKey: "note", action: "set", args: { text: "Hi", tags: ["a"] } },
 ];
-
-const PENDING_PLAN: CurrentPlan = {
-  id: "plan-1",
-  revision: 1,
-  body: "# Plan",
-  title: "Plan",
-  permissionGated: true,
-  pendingToolCallId: "plan-call",
-  decision: "pending",
-};
 
 function asProductionBuild<T>(run: () => T): T {
   const nodeEnv = process.env.NODE_ENV;
@@ -117,13 +111,13 @@ describe("inProcessTransport", () => {
     it("carries every chat command and each kind of result as plain data a JSON round trip leaves unchanged", async () => {
       const { chat } = fakeCommandChat({
         permissions: [writePermissionRequest()],
-        plan: PENDING_PLAN,
-        planPermission: true,
+        canWithdraw: false,
       });
-      chat.resolvePlanProposal.mockRejectedValue(new Error("plan decision failed"));
+      chat.sendWaitingNow.mockRejectedValue(new Error("cancel failed"));
       const host = new SessionHost(
         new FakeHostChats({}, { "chat-1": chat }),
-        new FakeHostSlice(EMPTY_PICKER_CATALOG)
+        new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        [defineChatExtension({ key: { id: "note", initial: "" }, actions: { set: () => "Hi" } })]
       );
       const crossed: (ClientFrame | HostFrame)[] = [];
       const client = connectInProcess({
@@ -139,11 +133,11 @@ describe("inProcessTransport", () => {
 
       const results: CommandResult[] = await Promise.all([
         ...EVERY_COMMAND.map((command) => client.command("chat-1", command)),
-        client.command("chat-closed", EVERY_COMMAND[0]),
+        client.command("chat-closed", { name: "sendWaitingNow" }),
       ]);
 
       expect(new Set(results.map((result) => (result.ok ? "ok" : result.code)))).toEqual(
-        new Set(["ok", "invalid", "not_pending", "failed", "unknown_chat"])
+        new Set(["ok", "invalid", "not_pending", "unsupported", "failed", "unknown_chat"])
       );
       expect(crossed).toHaveLength(2 * (EVERY_COMMAND.length + 1));
       for (const frame of crossed) {
@@ -174,11 +168,12 @@ describe("inProcessTransport", () => {
 
       await expect(
         client.command("chat-1", {
-          name: "answerQuestion",
-          requestId: "q-1",
-          answers: { when: new Date(0) } as never,
+          name: "actOnChatCard",
+          cardKey: "note",
+          action: "set",
+          args: { at: new Date(0) },
         })
-      ).rejects.toThrow('holds Date at "command.answers.when"');
+      ).rejects.toThrow('holds Date at "command.args.at"');
     });
 
     it("outside production, rejects a snapshot holding a class instance before the client sees it", () => {

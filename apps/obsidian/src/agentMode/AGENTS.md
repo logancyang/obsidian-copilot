@@ -168,7 +168,10 @@ Then in either case:
 - "A feature's state on a chat, or a card it shows after a turn" → a
   `ChatStateKey` and `ChatExtension` (`session/chatExtension.ts`) plus a
   `ChatCardSlot` (`ui/chatCards.tsx`) in the feature's module; list the
-  extension in `index.ts` and the slot in `ui/chatCardSlots.ts`. Never add
+  extension in `index.ts` and the slot in `ui/chatCardSlots.ts`. A card
+  changes its state only through the named `actions` its extension declares,
+  which the slot calls with `act(name, args)`; each action checks its
+  arguments and returns `INVALID_CARD_ARGS` for bad ones. Never add
   feature methods to `AgentSession`, `AgentChatBackend` or `AgentChatMessages`.
 - "Plugin-level wiring" → `index.ts` only
 

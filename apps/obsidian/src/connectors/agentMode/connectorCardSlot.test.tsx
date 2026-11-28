@@ -1,6 +1,11 @@
+import { cardActionsOn } from "@/agentMode/session/host/testing/cardActions";
 import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import type { AgentChatMessage } from "@/agentMode/session/types";
-import { CONNECTOR_CARDS, type ConnectorCard } from "@/connectors/agentMode/connectorCards";
+import {
+  CONNECTOR_CARDS,
+  createConnectorCardsExtension,
+  type ConnectorCard,
+} from "@/connectors/agentMode/connectorCards";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import type CopilotPlugin from "@/main";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -56,12 +61,16 @@ describe("connectorCardSlot", () => {
   });
 
   describe("render()", () => {
-    it(`${ISSUE} draws the service's card and dismisses it through the chat`, () => {
+    it(`${ISSUE} draws the service's card and dismisses it through the host's card action`, () => {
       const chat = fakeChat();
       chat.updateChatState(CONNECTOR_CARDS, () => [card("notion")]);
       const plugin = { connectionManager: {} } as unknown as CopilotPlugin;
+      const act = cardActionsOn(
+        chat,
+        createConnectorCardsExtension(() => false)
+      );
 
-      render(<>{connectorCardSlot.render([card("notion")], "notion", { plugin, chat })}</>);
+      render(<>{connectorCardSlot.render([card("notion")], "notion", { plugin, act })}</>);
       fireEvent.click(screen.getByRole("button", { name: "Connect card notion" }));
 
       expect(chat.readChatState(CONNECTOR_CARDS)).toEqual([card("notion", { dismissed: true })]);
@@ -71,7 +80,7 @@ describe("connectorCardSlot", () => {
       const plugin = {} as CopilotPlugin;
 
       expect(
-        connectorCardSlot.render([card("notion")], "notion", { plugin, chat: fakeChat() })
+        connectorCardSlot.render([card("notion")], "notion", { plugin, act: jest.fn() })
       ).toBeNull();
     });
   });

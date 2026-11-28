@@ -1,8 +1,6 @@
 import {
-  dismissFeedbackOffer,
   FEEDBACK_OFFER,
   formatFeedbackNote,
-  markFeedbackReported,
   type FeedbackOffer,
 } from "@/agentMode/session/feedback/feedbackOffer";
 import { defineChatCardSlot, NO_PLACED_CHAT_CARDS } from "@/agentMode/ui/chatCards";
@@ -88,7 +86,7 @@ export const feedbackCardSlot = defineChatCardSlot({
     offer && offer.status !== "dismissed"
       ? [{ id: "offer", afterUserMessageId: offer.afterUserMessageId }]
       : NO_PLACED_CHAT_CARDS,
-  render: (offer, _cardId, { plugin, chat }) =>
+  render: (offer, _cardId, { plugin, act }) =>
     offer && (
       <FeedbackCard
         offer={offer}
@@ -97,18 +95,15 @@ export const feedbackCardSlot = defineChatCardSlot({
             activeBackend: offer.evidence.backendId,
             initialNote: formatFeedbackNote(offer),
             preselectAllSources: true,
-            onReported: (report) =>
-              chat.updateChatState(FEEDBACK_OFFER, (current) =>
-                markFeedbackReported(current, report)
-              ),
+            onReported: ({ reportId, issueUrl }) => act("reported", { reportId, issueUrl }),
           })
         }
-        onDismiss={() => chat.updateChatState(FEEDBACK_OFFER, dismissFeedbackOffer)}
+        onDismiss={() => act("dismiss")}
         onTurnOff={() => {
           setSettings((cur) => ({
             agentMode: { ...cur.agentMode, offerFeedbackCards: false },
           }));
-          chat.updateChatState(FEEDBACK_OFFER, dismissFeedbackOffer);
+          act("dismiss");
         }}
       />
     ),

@@ -1,5 +1,6 @@
 import {
   defineChatExtension,
+  INVALID_CARD_ARGS,
   type ChatStateHost,
   type ChatStateKey,
   type ChatView,
@@ -116,8 +117,22 @@ export function markFeedbackReported(
   return offer?.status === "open" ? { ...offer, status: "reported", report } : offer;
 }
 
+function readFeedbackReport(args: unknown): { reportId: string; issueUrl: string } | null {
+  const { reportId, issueUrl } = (args ?? {}) as Record<string, unknown>;
+  return typeof reportId === "string" && typeof issueUrl === "string"
+    ? { reportId, issueUrl }
+    : null;
+}
+
 export const FEEDBACK_OFFER_EXTENSION = defineChatExtension({
   key: FEEDBACK_OFFER,
+  actions: {
+    dismiss: dismissFeedbackOffer,
+    reported: (offer, args) => {
+      const report = readFeedbackReport(args);
+      return report ? markFeedbackReported(offer, report) : INVALID_CARD_ARGS;
+    },
+  },
   // A failed reply leaves no agent turn to raise the card, so the session raises it with the error.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/762
   onTurnFailed: (offer, chat, { errorText, error }) => {

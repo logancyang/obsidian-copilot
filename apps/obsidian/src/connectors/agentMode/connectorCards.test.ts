@@ -10,6 +10,7 @@ import {
   takeConnectorCardOutcomes,
   type ConnectorCard,
 } from "@/connectors/agentMode/connectorCards";
+import { INVALID_CARD_ARGS } from "@/agentMode/session/chatExtension";
 import { fakeChat, fakeChatView, type FakeChat } from "@/agentMode/session/testing/fakeChat";
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import { USER_SENDER } from "@/constants";
@@ -245,6 +246,24 @@ describe("connectorCards", () => {
   describe("createConnectorCardsExtension()", () => {
     it(`${ISSUE} keeps a chat's cards across Reload`, () => {
       expect(createConnectorCardsExtension(() => false).keepOnReload).toBe(true);
+    });
+
+    describe("actions", () => {
+      const { dismiss } = createConnectorCardsExtension(() => false).actions!;
+
+      it(`${ISSUE} dismisses the card of the service the client names`, () => {
+        expect(dismiss([card("notion"), card("linear")], { serviceId: "linear" })).toEqual([
+          card("notion"),
+          card("linear", { dismissed: true }),
+        ]);
+      });
+
+      it.each([
+        ["no service", undefined],
+        ["a service that is not text", { serviceId: 7 }],
+      ])("refuses %s as arguments", (_case, args) => {
+        expect(dismiss([card("notion")], args)).toBe(INVALID_CARD_ARGS);
+      });
     });
 
     describe("beforePrompt()", () => {

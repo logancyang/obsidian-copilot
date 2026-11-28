@@ -1,3 +1,4 @@
+import { cardActionsOn } from "@/agentMode/session/host/testing/cardActions";
 import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
@@ -5,6 +6,7 @@ import type { AgentChatMessage } from "@/agentMode/session/types";
 import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 import {
   AGENT_DRAFT_CARD,
+  AGENT_DRAFT_CARD_EXTENSION,
   type AgentDraftCard as AgentDraftCardState,
 } from "@/agents/agentMode/agentDraftCard";
 import { AgentDraftCard, agentDraftCardSlot } from "@/agents/agentMode/ui/AgentDraftCard";
@@ -94,7 +96,10 @@ function renderSlot(card: AgentDraftCardState, { plugin, store } = fakeAgentChat
       <CustomAgentStoreContext.Provider value={store}>
         <ChatInputProvider>
           <ComposerFocus onFocus={focusComposer} />
-          {agentDraftCardSlot.render(card, "draft", { plugin, chat })}
+          {agentDraftCardSlot.render(card, "draft", {
+            plugin,
+            act: cardActionsOn(chat, AGENT_DRAFT_CARD_EXTENSION),
+          })}
         </ChatInputProvider>
       </CustomAgentStoreContext.Provider>
     </SessionClientContext.Provider>

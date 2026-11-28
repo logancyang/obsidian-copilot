@@ -1,5 +1,6 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentTranscriptOp } from "@/agentMode/session/AgentMessageStore";
+import { EMPTY_CHAT_EXTENSIONS, type ChatExtension } from "@/agentMode/session/chatExtension";
 import { runChatCommand, type CommandChat } from "@/agentMode/session/host/chatCommands";
 import type {
   AgentChatMessage,
@@ -39,6 +40,8 @@ export type HostChat = Pick<
   | "getTasks"
   | "getQueuedPrompts"
   | "getChatStates"
+  | "canStopTasks"
+  | "canWithdrawPrompts"
 >;
 
 type LiveChatSlices = Omit<LiveChatState, "transcript">;
@@ -115,6 +118,8 @@ function readLiveChatSlices(chat: HostChat): LiveChatSlices {
     tasks: chat.getTasks(),
     queuedPrompts: chat.getQueuedPrompts().map(plainQueuedPrompt),
     chatStates: Object.fromEntries(chat.getChatStates()),
+    canStopTasks: chat.canStopTasks(),
+    canWithdrawMessages: chat.canWithdrawPrompts(),
     isStarting: status === "starting",
     isTurnInFlight: status === "running" || status === "awaiting_permission",
     isReplyRunning: chat.isReplyRunning(),
@@ -178,7 +183,8 @@ export class SessionHost {
 
   constructor(
     private readonly chats: HostChats,
-    private readonly pickerCatalog: HostSliceSource<PickerCatalog>
+    private readonly pickerCatalog: HostSliceSource<PickerCatalog>,
+    private readonly cardKinds: readonly ChatExtension<unknown>[] = EMPTY_CHAT_EXTENSIONS
   ) {}
 
   connect(connection: Connection): (frame: ClientFrame) => void {
@@ -210,7 +216,7 @@ export class SessionHost {
       case "command": {
         const { liveChatId, id, command } = frame;
         const chat = this.chats.getChatUIState(liveChatId);
-        void runChatCommand(chat, command).then((result) =>
+        void runChatCommand(chat, command, this.cardKinds).then((result) =>
           connection({ type: "result", feed: "chat", liveChatId, id, result })
         );
         return;

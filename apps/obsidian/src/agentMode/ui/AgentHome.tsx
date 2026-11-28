@@ -54,7 +54,7 @@ import { useComposerFocusAfterLandingSend } from "@/agentMode/ui/hooks/useCompos
 import { useComposerFocusAfterTaskView } from "@/agentMode/ui/hooks/useComposerFocusAfterTaskView";
 import { useRefreshEmptyLandingOnContextSourceChange } from "@/projects/hooks/useRefreshEmptyLandingOnContextSourceChange";
 import { useAgentModelPicker } from "@/agentMode/ui/useAgentModelPicker";
-import { useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
+import { useChatCommand, useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
 import { useAgentModePicker } from "@/agentMode/ui/useAgentModePicker";
 import { useSessionBackendDescriptor } from "@/agentMode/ui/useBackendDescriptor";
 import { pickRandomGreeting } from "@/agentMode/ui/landingGreetings";
@@ -110,7 +110,7 @@ import { AppContext } from "@/context";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { useChatFileDrop } from "@/hooks/useChatFileDrop";
 import { cn } from "@/lib/utils";
-import { logError, logWarn } from "@/logger";
+import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { ProjectFileManager } from "@/projects/ProjectFileManager";
 import { getProjectLandingCaptureSignature } from "@/projects/projectContextSignature";
@@ -193,7 +193,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     queuedPrompts,
     tasks,
     isReplyRunning,
+    canStopTasks,
+    canWithdrawMessages,
   } = useAgentChatRuntimeState(sessionId);
+  const command = useChatCommand(sessionId);
   const isLoading = draft.loading || isTurnInFlight;
   const replyRunning = draft.loading || isReplyRunning;
 
@@ -207,10 +210,8 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     [sessionId]
   );
   const handleStopTask = useCallback(
-    (taskId: string) => {
-      backend.stopTask(taskId).catch((e: unknown) => logWarn("[AgentMode] stop task failed", e));
-    },
-    [backend]
+    (taskId: string) => void command({ name: "stopTask", taskId }),
+    [command]
   );
   const detailTask =
     openedTask?.sessionId === sessionId
@@ -842,14 +843,13 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     [setHeldMessages]
   );
   const handleWithdrawMessage = useCallback(
-    (id: string) => {
-      backend.withdrawMessage(id).catch((e: unknown) => logError("[AgentMode] withdraw failed", e));
-    },
-    [backend]
+    (promptId: string) => void command({ name: "withdrawMessage", promptId }),
+    [command]
   );
-  const handleSendWaitingNow = useCallback(() => {
-    backend.sendWaitingNow().catch((e: unknown) => logError("[AgentMode] send now failed", e));
-  }, [backend]);
+  const handleSendWaitingNow = useCallback(
+    () => void command({ name: "sendWaitingNow" }),
+    [command]
+  );
   // The controls bar sits directly above the composer, so pending messages list above both. https://github.com/Brevilabs/obsidian-copilot-private/issues/749
   const queuedMessagesNode =
     queuedPrompts.length > 0 || heldMessages.length > 0 ? (
@@ -857,7 +857,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         delivering={queuedPrompts}
         held={heldMessages}
         onRemove={handleRemoveHeldMessage}
-        onWithdraw={backend.canWithdrawMessages() ? handleWithdrawMessage : undefined}
+        onWithdraw={canWithdrawMessages ? handleWithdrawMessage : undefined}
         onSendNow={replyRunning ? handleSendWaitingNow : undefined}
       />
     ) : null;
@@ -1152,7 +1152,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                             pendingToolPermissions={pendingToolPermissions}
                             pendingAskUserQuestions={pendingQuestions}
                             liveChatId={sessionId}
-                            chatBackend={backend}
                             isLoading={isLoading}
                             chatStates={chatStates}
                             onContinueFrom={handleContinueFrom}
@@ -1185,7 +1184,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                             tasks={tasks}
                             permissions={pendingToolPermissions}
                             onOpenTask={handleOpenTask}
-                            onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
+                            onStopTask={canStopTasks ? handleStopTask : undefined}
                             container={rootEl}
                             runs={runningAgents}
                           />

@@ -3,7 +3,6 @@ import type { AgentChatMessage } from "@/agentMode/session/types";
 import {
   AGENT_DRAFT_CARD,
   AGENT_DRAFT_CARD_EXTENSION,
-  dismissAgentDraft,
   readAgentDraft,
   showAgentDraft,
 } from "@/agents/agentMode/agentDraftCard";
@@ -86,18 +85,19 @@ describe("agentDraftCard", () => {
     });
   });
 
-  describe("dismissAgentDraft()", () => {
-    it(`removes the card, leaving nothing for the chat or its note to show (${ISSUE})`, () => {
+  describe("AGENT_DRAFT_CARD_EXTENSION", () => {
+    it(`dismisses the card through its host action, leaving nothing for the chat or its note to show (${ISSUE})`, () => {
       const chat = fakeChat(fakeChatView(TWO_TURNS));
       showAgentDraft(chat, NORA, "coco");
 
-      dismissAgentDraft(chat);
+      const dismissed = AGENT_DRAFT_CARD_EXTENSION.actions!.dismiss(
+        chat.readChatState(AGENT_DRAFT_CARD),
+        undefined
+      );
 
-      expect(chat.readChatState(AGENT_DRAFT_CARD)).toBeNull();
+      expect(dismissed).toBeNull();
     });
-  });
 
-  describe("AGENT_DRAFT_CARD_EXTENSION", () => {
     it(`keeps the card across Reload and reads it back from the chat's note (${ISSUE})`, () => {
       const saved = JSON.parse(
         JSON.stringify({ draft: NORA, draftedBy: "coco", afterUserTurn: 1 })

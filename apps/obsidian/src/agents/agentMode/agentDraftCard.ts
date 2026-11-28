@@ -27,6 +27,7 @@ export const AGENT_DRAFT_CARD: ChatStateKey<AgentDraftCard | null> = Object.free
 export const AGENT_DRAFT_CARD_EXTENSION = defineChatExtension({
   key: AGENT_DRAFT_CARD,
   keepOnReload: true,
+  actions: { dismiss: () => null },
   readFromNote: readAgentDraftCard,
 });
 
@@ -58,8 +59,4 @@ export function showAgentDraft(
     afterUserTurn: view.getDisplayMessages().filter((message) => message.sender === USER_SENDER)
       .length,
   }));
-}
-
-export function dismissAgentDraft(chat: ChatStateHost): void {
-  chat.updateChatState(AGENT_DRAFT_CARD, () => null);
 }

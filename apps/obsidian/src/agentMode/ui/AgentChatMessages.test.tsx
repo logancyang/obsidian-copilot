@@ -2,7 +2,6 @@ import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { readOpencodeCopilotTools } from "@/agentMode/backends/opencode/opencodeCopilotToolCalls";
 import { directCopilotToolUse } from "@/agentMode/session/copilotToolCalls";
 import { makeTask } from "@/agentMode/ui/testing/taskFixtures";
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import {
   fakeSessionClient,
@@ -230,8 +229,6 @@ function assistantMessage(
   };
 }
 
-const chatBackend = { updateChatState: jest.fn() } as unknown as AgentChatBackend;
-
 const OPEN_OFFER: FeedbackOffer = {
   trigger: "agent",
   draft: {
@@ -291,7 +288,6 @@ function messagesProps(
     pendingToolPermissions: [],
     pendingAskUserQuestions: [],
     liveChatId: "chat-1",
-    chatBackend,
     isLoading,
     chatStates: NO_CHAT_STATES,
     ...overrides,
@@ -979,6 +975,21 @@ describe("AgentChatMessages", () => {
         {
           liveChatId: "chat-1",
           command: { name: "answerQuestion", requestId: "tone", answers: { tone: "Yes" } },
+        },
+      ]);
+    });
+
+    it("acts on a chat card by sending its chat an actOnChatCard command that names the card's key", () => {
+      const { fake } = renderMessages(FEEDBACK_TRANSCRIPT, false, {
+        chatStates: { [FEEDBACK_OFFER.id]: OPEN_OFFER },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+      expect(fake.commands).toEqual([
+        {
+          liveChatId: "chat-1",
+          command: { name: "actOnChatCard", cardKey: FEEDBACK_OFFER.id, action: "dismiss" },
         },
       ]);
     });

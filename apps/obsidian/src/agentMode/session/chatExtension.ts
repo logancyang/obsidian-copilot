@@ -1,10 +1,8 @@
 import type { FeedbackEvidence } from "@/agentMode/session/feedback/feedbackOffer";
 import type { AgentChatMessage, BackendId } from "@/agentMode/session/types";
+import type { ChatStateKey } from "@copilot/protocol/session";
 
-export interface ChatStateKey<S> {
-  readonly id: string;
-  readonly initial: S;
-}
+export type { ChatStateKey };
 
 export interface ChatView {
   readonly backendId: BackendId;
@@ -27,8 +25,13 @@ export interface PromptNote<S> {
   delivered: (latest: S) => S;
 }
 
+export const INVALID_CARD_ARGS: unique symbol = Symbol("invalid chat card arguments");
+
+export type ChatCardAction<S> = (state: S, args: unknown) => S | typeof INVALID_CARD_ARGS;
+
 export interface ChatExtension<S> {
   readonly key: ChatStateKey<S>;
+  readonly actions?: Readonly<Record<string, ChatCardAction<S>>>;
   readonly keepOnReload?: boolean;
   // A card the user can still act on must come back with the chat, so its state is saved in the chat's note and read back here; the note is the user's file, so this checks what it reads.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/941
