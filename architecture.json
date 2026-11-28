@@ -187,10 +187,10 @@
     {
       "box": "core",
       "files": [
-        "apps/obsidian/src/{utils,lib,hooks,styles,__tests__}/**",
+        "apps/obsidian/src/{constants,utils,lib,hooks,styles,__tests__}/**",
         "apps/obsidian/src/components/ui/**",
         "apps/obsidian/src/components/gallery-hosts.*",
-        "apps/obsidian/src/{constants,context,errorFormat,logger,utils}.ts",
+        "apps/obsidian/src/{context,errorFormat,logger,utils}.ts",
         "apps/obsidian/src/**/*.test.{ts,tsx}",
         "packages/core/**"
       ]
