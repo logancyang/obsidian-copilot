@@ -302,14 +302,18 @@ describe("chatCommands", () => {
       expect(cards.readChatState(COUNTER)).toBe(2);
     });
 
-    it("reports a chat method that throws as failed with its message, and logs the error", async () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 reports a chat method that throws as failed without the error's text, which stays in the host's log", async () => {
       const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
-      const error = new Error("plan request timed out");
+      const error = new Error("ENOENT: no such file '/Users/someone/vault/Plan.md'");
       chat.resolvePlanProposal.mockRejectedValue(error);
 
       const result = await runChatCommand(chat, REJECT_PLAN);
 
-      expect(result).toEqual({ ok: false, code: "failed", message: "plan request timed out" });
+      expect(result).toEqual({
+        ok: false,
+        code: "failed",
+        message: "The host could not run this command.",
+      });
       expect(logError).toHaveBeenCalledWith("[AgentMode] resolvePlan failed", error);
     });
 
