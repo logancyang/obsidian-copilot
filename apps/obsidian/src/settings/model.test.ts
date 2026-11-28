@@ -1,3 +1,4 @@
+import { DEFAULT_BUILTIN_PREFERENCES } from "@/builtinSkills/builtinSkills";
 import { ChainType } from "@/chainType";
 import {
   COPILOT_FOLDER_ROOT,
@@ -33,7 +34,150 @@ function sanitizeClaudeSlice(autoModePermission: unknown): CopilotSettings {
   } as unknown as CopilotSettings);
 }
 
+const FRESH_VAULT_DEFAULTS = {
+  userId: expect.stringMatching(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+  ) as string,
+  isPaidUser: false,
+  isPlusUser: false,
+  entitlementToken: "",
+  entitlementExpiresAt: 0,
+  plusLicenseKey: "",
+  openAIApiKey: "",
+  openAIOrgId: "",
+  huggingfaceApiKey: "",
+  cohereApiKey: "",
+  anthropicApiKey: "",
+  googleApiKey: "",
+  openRouterAiApiKey: "",
+  xaiApiKey: "",
+  mistralApiKey: "",
+  deepseekApiKey: "",
+  siliconflowApiKey: "",
+  defaultChainType: "llm_chain",
+  defaultModelKey: "",
+  contextTurns: 15,
+  userSystemPrompt: "",
+  openAIProxyBaseUrl: "",
+  stream: true,
+  copilotFolder: "copilot",
+  copilotRootHistory: [],
+  upgradedToV8FromLegacy: false,
+  defaultSaveFolder: "copilot/copilot-conversations",
+  defaultConversationTag: "copilot-conversation",
+  autosaveChat: true,
+  autoAttachActiveNote: true,
+  defaultOpenArea: "view",
+  defaultSendShortcut: "enter",
+  customPromptsFolder: "copilot/copilot-custom-prompts",
+  qaExclusions: "copilot",
+  qaInclusions: "",
+  chatNoteContextPath: "",
+  chatNoteContextTags: [],
+  debug: false,
+  maxSourceChunks: 30,
+  enableInlineCitations: true,
+  groqApiKey: "",
+  activeModels: [],
+  lexicalSearchRamLimit: 100,
+  promptUsageTimestamps: {},
+  promptSortStrategy: "timestamp",
+  chatHistorySortStrategy: "recent",
+  projectsFolder: "copilot/projects",
+  defaultConversationNoteName: "{$topic}@{$date}_{$time}",
+  inlineEditCommands: [],
+  projectList: [],
+  lastDismissedVersion: null,
+  lastShownStartupVersion: null,
+  passMarkdownImages: true,
+  enableAutonomousAgent: true,
+  enableCustomPromptTemplating: true,
+  enableSelfHostMode: false,
+  enableMiyo: false,
+  enableMiyoSearchSkill: true,
+  miyoSearchAll: false,
+  miyoExtraSearchFolders: [],
+  miyoSearchMaxResults: 20,
+  miyoSearchMaxVariants: 2,
+  relevantNotesLiveUpdate: true,
+  miyoServerUrl: "",
+  selfHostSearchProvider: "firecrawl",
+  firecrawlApiKey: "",
+  perplexityApiKey: "",
+  parallelApiKey: "",
+  exaApiKey: "",
+  supadataApiKey: "",
+  enableMiyoDocumentProcessing: true,
+  enableLexicalBoosts: true,
+  suggestedDefaultCommands: false,
+  autonomousAgentEnabledToolIds: [
+    "localSearch",
+    "readNote",
+    "webSearch",
+    "pomodoro",
+    "youtubeTranscription",
+    "writeFile",
+    "editFile",
+    "updateMemory",
+  ],
+  reasoningEffort: "low",
+  verbosity: "medium",
+  memoryFolderName: "copilot/memory",
+  enableRecentConversations: true,
+  maxRecentConversations: 30,
+  enableSavedMemory: true,
+  quickCommandModelKey: undefined,
+  quickCommandIncludeNoteContext: true,
+  autoAcceptEdits: false,
+  diffViewMode: "split",
+  userSystemPromptsFolder: "copilot/system-prompts",
+  defaultSystemPromptTitle: "",
+  autoCompactThreshold: 128000,
+  convertedDocOutputFolder: "",
+  agentMode: {
+    byok: {},
+    activeBackend: "opencode",
+    backends: {},
+    debugFullFrames: true,
+    offerFeedbackCards: true,
+    notificationSound: true,
+    notificationSoundId: "piano",
+    skills: {
+      folder: "copilot/skills",
+      builtinPreferences: {
+        "copilot-web-search": { disabled: true },
+        "copilot-web-fetch": { disabled: true },
+        "json-canvas": { disabledAgents: ["claude", "codex"] },
+      },
+    },
+  },
+  providers: {},
+  configuredModels: [],
+  backends: {},
+  copilotPlusCatalog: { models: [], defaultEnabledIds: [] },
+  connectors: [],
+  customConnectors: [],
+};
+
 describe("model", () => {
+  describe("DEFAULT_SETTINGS", () => {
+    it("gives a fresh vault exactly these settings, in this key order, with a random v4 user id", () => {
+      expect(DEFAULT_SETTINGS).toStrictEqual(FRESH_VAULT_DEFAULTS);
+      expect(Object.keys(DEFAULT_SETTINGS)).toEqual(Object.keys(FRESH_VAULT_DEFAULTS));
+    });
+
+    it("shares the built-in skills' frozen default preferences instead of a copy", () => {
+      const { builtinPreferences } = DEFAULT_SETTINGS.agentMode.skills;
+
+      expect(builtinPreferences).toBe(DEFAULT_BUILTIN_PREFERENCES);
+      expect(Object.isFrozen(builtinPreferences)).toBe(true);
+    });
+
+    it("is the value the settings store starts from", () => {
+      expect(settingsAtom.init).toBe(DEFAULT_SETTINGS);
+    });
+  });
+
   describe("sanitizeQaExclusions()", () => {
     it("defaults to copilot root when value is not a string", () => {
       expect(sanitizeQaExclusions(undefined)).toBe(
