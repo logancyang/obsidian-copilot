@@ -106,7 +106,7 @@ describe("logger", () => {
       expect(replacement.write.mock.calls).toEqual([["info", ["after"]]]);
     });
 
-    it("drops entries without throwing while no sink is installed", () => {
+    it("drops entries without throwing while no sink is installed https://github.com/Brevilabs/obsidian-copilot-private/issues/994", () => {
       setLogSink(null);
 
       expect(() => {

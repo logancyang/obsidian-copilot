@@ -5,6 +5,7 @@ export interface LogSink {
   writeMarkdownBlock(lines: string[]): void;
 }
 
+// Each shell installs its sink first thing at startup, so where none is installed (unit tests, the gallery) entries drop instead of reaching the console. https://github.com/Brevilabs/obsidian-copilot-private/issues/994
 let installedSink: LogSink | null = null;
 
 export function setLogSink(sink: LogSink | null): void {
