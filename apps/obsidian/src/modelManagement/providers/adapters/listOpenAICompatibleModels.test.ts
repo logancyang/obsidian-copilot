@@ -142,5 +142,64 @@ describe("listOpenAICompatibleModels", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.message).not.toMatch(/add it to the base URL/);
     });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 returns the num_ctx an Ollama server reports through /api/show for models its /v1 list leaves without a context window", async () => {
+      const parameters: Record<string, string> = {
+        "qwen:gen": 'num_ctx                        262144\nstop                           "<|im_end|>"',
+        "bonsai:dev": "num_ctx                        90112",
+        "gemma4:12b": "draft_num_predict              3",
+      };
+      mockSafeFetch.mockImplementation(async (url, init) => {
+        if (url === "http://localhost:11434/v1/models") {
+          return fakeResponse(200, {
+            data: [{ id: "qwen:gen" }, { id: "bonsai:dev" }, { id: "gemma4:12b" }],
+          });
+        }
+        if (url === "http://localhost:11434/api/version") {
+          return fakeResponse(200, { version: "0.13.0" });
+        }
+        const { model } = JSON.parse(String(init?.body)) as { model: string };
+        return fakeResponse(200, { parameters: parameters[model] });
+      });
+      const result = await listOpenAICompatibleModels("http://localhost:11434/v1");
+      expect(result).toEqual({
+        ok: true,
+        modelIds: ["qwen:gen", "bonsai:dev", "gemma4:12b"],
+        contextWindows: { "qwen:gen": 262144, "bonsai:dev": 90112 },
+      });
+      expect(mockSafeFetch).toHaveBeenCalledWith("http://localhost:11434/api/show", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "qwen:gen" }),
+      });
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 keeps the plain model list when the endpoint is not an Ollama server", async () => {
+      mockSafeFetch.mockImplementation(async (url) =>
+        url === "http://localhost:1234/v1/models"
+          ? fakeResponse(200, { data: [{ id: "plain-model" }] })
+          : fakeResponse(404, undefined, "Not Found")
+      );
+      const result = await listOpenAICompatibleModels("http://localhost:1234/v1");
+      expect(result).toEqual({ ok: true, modelIds: ["plain-model"] });
+      expect(mockSafeFetch).not.toHaveBeenCalledWith(
+        "http://localhost:1234/api/show",
+        expect.anything()
+      );
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 keeps the listed models when an Ollama /api/show call fails", async () => {
+      mockSafeFetch.mockImplementation(async (url) => {
+        if (url === "http://localhost:11434/v1/models") {
+          return fakeResponse(200, { data: [{ id: "qwen:gen" }] });
+        }
+        if (url === "http://localhost:11434/api/version") {
+          return fakeResponse(200, { version: "0.13.0" });
+        }
+        throw new Error("ECONNRESET");
+      });
+      const result = await listOpenAICompatibleModels("http://localhost:11434/v1");
+      expect(result).toEqual({ ok: true, modelIds: ["qwen:gen"] });
+    });
   });
 });
