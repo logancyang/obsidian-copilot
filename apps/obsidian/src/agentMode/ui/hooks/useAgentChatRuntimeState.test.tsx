@@ -1,8 +1,15 @@
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
 import { FakeHostChat, FakeHostChats } from "@/agentMode/session/host/testing/fakeHostChats";
-import type { AgentTask } from "@/agentMode/session/AgentSession";
-import type { LiveChatClient, LiveChatMessage } from "@/agentMode/session/types";
+import { AgentSession, type AgentTask } from "@/agentMode/session/AgentSession";
+import type {
+  AgentChatMessage,
+  BackendProcess,
+  LiveChatClient,
+  LiveChatMessage,
+  SessionEvent,
+  SessionUpdateHandler,
+} from "@/agentMode/session/types";
 import { useAgentChatRuntimeState } from "@/agentMode/ui/hooks/useAgentChatRuntimeState";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
@@ -20,6 +27,56 @@ const RUNNING_TASK: AgentTask = {
 function msg(id: string, isVisible = true): LiveChatMessage {
   return { id, sender: "AI", message: id, timestamp: null, isVisible };
 }
+
+function saved(id: string, isVisible = true): AgentChatMessage {
+  return { id, sender: "user", message: id, timestamp: null, isVisible };
+}
+
+let liveSessions = 0;
+
+function liveSession(): { session: AgentSession; emit: (update: SessionEvent["update"]) => void } {
+  let handler: SessionUpdateHandler | null = null;
+  const backend = {
+    registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+      handler = h;
+      return () => {};
+    },
+    prompt: () => new Promise<never>(() => {}),
+  } as unknown as BackendProcess;
+  const session = new AgentSession({
+    backend,
+    backendSessionId: "acp-1",
+    internalId: `chat-${++liveSessions}`,
+    backendId: "claude",
+  });
+  session.completeResume(null);
+  return { session, emit: (update) => handler!({ sessionId: "acp-1", update }) };
+}
+
+interface LandingFrame {
+  landing: boolean;
+  chatHasVisibleMessage: boolean;
+}
+
+function renderLanding(session: AgentSession): LandingFrame[] {
+  const client = connectInProcess(
+    new SessionHost(new FakeHostChats({ [session.internalId]: session }))
+  );
+  const frames: LandingFrame[] = [];
+  function Pane() {
+    const { messages } = useAgentChatRuntimeState(session.internalId);
+    frames.push({
+      landing: messages.length === 0,
+      chatHasVisibleMessage: session.hasUserVisibleMessages(),
+    });
+    return null;
+  }
+  render(<Pane />, { wrapper: withClient(client) });
+  return frames;
+}
+
+const CONVERSATION: LandingFrame = { landing: false, chatHasVisibleMessage: true };
+const LANDING: LandingFrame = { landing: true, chatHasVisibleMessage: false };
 
 function withClient(client: LiveChatClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
@@ -149,6 +206,72 @@ describe("useAgentChatRuntimeState", () => {
 
       expect(container.textContent).toBe("Hello there");
       expect(rowRenders).toEqual(new Map([["m-2", 3]]));
+    });
+
+    describe("whether the chat has a visible message, which picks the landing screen or the conversation", () => {
+      afterEach(() => jest.useRealTimers());
+
+      it("shows a new chat as landing on its first render", () => {
+        const frames = renderLanding(liveSession().session);
+
+        expect(frames.length).toBeGreaterThan(0);
+        expect(frames).toEqual(frames.map(() => LANDING));
+      });
+
+      it("never renders the landing screen over a first message, from the send through the streamed reply", () => {
+        jest.useFakeTimers();
+        const { session, emit } = liveSession();
+        const frames = renderLanding(session);
+        const beforeSend = frames.length;
+
+        act(() => {
+          session.sendPrompt("Hi");
+        });
+        for (const text of ["Hel", "lo"]) {
+          act(() => {
+            emit({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+            jest.runOnlyPendingTimers();
+          });
+        }
+
+        const sent = frames.slice(beforeSend);
+        expect(frames.slice(0, beforeSend)).toEqual(frames.slice(0, beforeSend).map(() => LANDING));
+        expect(sent.length).toBeGreaterThan(2);
+        expect(sent).toEqual(sent.map(() => CONVERSATION));
+      });
+
+      it("shows a chat reopened with its saved messages as a conversation from its first render", () => {
+        const { session } = liveSession();
+        session.loadDisplayMessages([saved("Earlier question")]);
+
+        const frames = renderLanding(session);
+
+        expect(frames.length).toBeGreaterThan(0);
+        expect(frames).toEqual(frames.map(() => CONVERSATION));
+      });
+
+      it("shows a conversation on the first render after a shown chat loads its saved messages", () => {
+        const { session } = liveSession();
+        const frames = renderLanding(session);
+        const beforeLoad = frames.length;
+
+        act(() => session.loadDisplayMessages([saved("Earlier question")]));
+
+        expect(frames.slice(0, beforeLoad)).toEqual(frames.slice(0, beforeLoad).map(() => LANDING));
+        expect(frames.slice(beforeLoad)).toEqual([CONVERSATION]);
+      });
+
+      it("keeps a chat whose only messages are hidden on the landing screen", () => {
+        const { session } = liveSession();
+        const frames = renderLanding(session);
+
+        act(() =>
+          session.loadDisplayMessages([saved("hidden-1", false), saved("hidden-2", false)])
+        );
+
+        expect(frames).toEqual(frames.map(() => LANDING));
+        expect(session.store.getMessages()).toHaveLength(2);
+      });
     });
 
     it("releases the previous chat on a chat change and the last chat on unmount", () => {
