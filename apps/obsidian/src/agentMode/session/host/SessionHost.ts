@@ -132,13 +132,8 @@ function changedSliceKeys(before: LiveChatSlices, after: LiveChatSlices): SliceK
     const b: unknown = after[key];
     if (Object.is(a, b)) return false;
     // A chat hands out a fresh list of the same prompts, or a fresh record of the same card states, on every read, and only a real change may cost the pane a render. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
-    const sameShape =
-      typeof a === "object" &&
-      typeof b === "object" &&
-      a !== null &&
-      b !== null &&
-      Array.isArray(a) === Array.isArray(b);
-    return !(sameShape && sameEntries(a, b));
+    const bothObjects = typeof a === "object" && typeof b === "object" && a !== null && b !== null;
+    return !(bothObjects && sameEntries(a, b));
   });
 }
 
