@@ -1,3 +1,4 @@
+import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
 import type { ChatFeed, ClientFrame, HostFeed, HostFrame } from "@copilot/protocol/frames";
 import type { HostState } from "@copilot/protocol/host";
 import type { TranscriptMessage } from "@copilot/protocol/messages";
@@ -17,14 +18,44 @@ type FeedFrame<S, O> =
   | { type: "snapshot"; seq: number; state: S }
   | { type: "ops"; from: number; ops: readonly O[] };
 
+const DISCONNECTED: CommandResult = Object.freeze({
+  ok: false,
+  code: "disconnected",
+  message: "The chat client closed before the host answered.",
+});
+
 export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
   private readonly chats = new Map<LiveChatId, Feed<SessionState<M>>>();
   private readonly host: Feed<HostState> = { watchers: 0, replica: null };
   private readonly listeners = new Set<() => void>();
+  private readonly inFlight = new Map<number, (result: CommandResult) => void>();
+  private lastCommandId = 0;
+  private disposed = false;
 
   constructor(private readonly send: (frame: ClientFrame) => void) {}
 
+  command(liveChatId: LiveChatId, command: ChatCommand): Promise<CommandResult> {
+    if (this.disposed) return Promise.resolve(DISCONNECTED);
+    const id = ++this.lastCommandId;
+    return new Promise((settle) => {
+      this.inFlight.set(id, settle);
+      this.send({ type: "command", feed: "chat", liveChatId, id, command });
+    });
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    const settles = [...this.inFlight.values()];
+    this.inFlight.clear();
+    for (const settle of settles) settle(DISCONNECTED);
+  }
+
   receive(frame: HostFrame<M>): void {
+    if (frame.type === "result") {
+      this.inFlight.get(frame.id)?.(frame.result);
+      this.inFlight.delete(frame.id);
+      return;
+    }
     if (frame.feed === "host") {
       this.receiveFeed(this.host, { feed: "host" }, frame, applySliceOp);
       return;

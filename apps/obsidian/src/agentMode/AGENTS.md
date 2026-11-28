@@ -120,8 +120,8 @@ Then in either case:
 - "The chat protocol: frames, a chat's state, the host-wide state (the
   picker catalog), the ops that change them, the client replica
   (`SessionClient`) and the plain-data check" → `packages/protocol/src/`
-  (`frames.ts`, `session.ts`, `host.ts`, `pickerCatalog.ts`, `client.ts`,
-  `plainData.ts`)
+  (`frames.ts`, `commands.ts`, `session.ts`, `host.ts`, `pickerCatalog.ts`,
+  `client.ts`, `plainData.ts`)
 - "Turning a chat's changes and host-wide changes into numbered ops, building
   the picker catalog from settings and descriptors, and the in-process
   transport to the desktop panel's client" → `session/host/`; a value that
@@ -138,6 +138,12 @@ Then in either case:
   replica, never from `AgentChatBackend`, a session, settings or a backend
   descriptor; a message there is a `LiveChatMessage`, whose notes are
   `NoteRef`s; tests give it `fakeSessionClient` (`ui/testing/`)
+- "A chat UI component that acts on a chat" → send a `ChatCommand`
+  (`packages/protocol/src/commands.ts`) with `useChatCommand(liveChatId)`,
+  never a call into `AgentChatBackend` or a session; its effect arrives as
+  ops, and its one result says only whether the host ran it. The host checks
+  and runs it in `session/host/chatCommands.ts` with the chat's existing
+  methods
 - "Which chat id is which" → `SessionId` is the agent's own session id
   (`backendSessionId`, on backend events and permission prompts);
   `LiveChatId` is `AgentSession.internalId`, one per chat while it is live on

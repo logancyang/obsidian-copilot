@@ -1,9 +1,10 @@
 import { PlanProposalCard } from "@/agentMode/ui/PlanProposalCard";
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import type { CurrentPlan } from "@/agentMode/session/types";
+import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import type { Meta, StoryObj } from "@/lib/story";
 import type { App } from "obsidian";
-import type * as React from "react";
+import React from "react";
 
 type PlanProposalCardProps = React.ComponentProps<typeof PlanProposalCard>;
 
@@ -31,10 +32,18 @@ const meta = {
   args: {
     plan,
     app,
-    chatBackend: { resolvePlanProposal: async () => undefined } as unknown as AgentChatBackend,
+    liveChatId: "gallery-chat",
   },
   parameters: { gallery: { host: "leaf", layout: "padded" } },
 } satisfies Meta<PlanProposalCardProps>;
 export default meta;
 
-export const Pending: StoryObj<PlanProposalCardProps> = {};
+const galleryClient = fakeSessionClient().client;
+
+export const Pending: StoryObj<PlanProposalCardProps> = {
+  render: (props) => (
+    <SessionClientContext.Provider value={galleryClient}>
+      <PlanProposalCard {...meta.args} {...props} />
+    </SessionClientContext.Provider>
+  ),
+};

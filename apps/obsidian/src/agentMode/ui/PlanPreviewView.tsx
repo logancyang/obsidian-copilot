@@ -1,27 +1,35 @@
 import { Button } from "@/components/ui/button";
 import { PLAN_PREVIEW_VIEW_TYPE } from "@/constants";
 import { logWarn } from "@/logger";
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
-import type { CurrentPlan, PlanDecisionAction } from "@/agentMode/session/types";
+import type { LiveChatClient, PlanDecisionAction } from "@/agentMode/session/types";
+import {
+  SessionClientContext,
+  useChatCommand,
+  useSessionSlice,
+} from "@/agentMode/ui/hooks/useSessionSlice";
 import { createPluginRoot } from "@/utils/react/createPluginRoot";
 import { Check, FileText, X as XIcon } from "lucide-react";
 import { renderMarkdown } from "@/utils/renderMarkdown";
 import { App, Component, ItemView, WorkspaceLeaf } from "obsidian";
 import React, { useEffect, useRef, useState } from "react";
 import { Root } from "react-dom/client";
+import type { LiveChatId } from "@copilot/protocol/session";
 
 export interface PlanPreviewViewState {
   proposalId: string;
   planMarkdown: string;
   title?: string;
-  chatBackend?: AgentChatBackend;
+  liveChatId: LiveChatId;
 }
 
 export class PlanPreviewView extends ItemView {
   private root: Root | null = null;
   private state: PlanPreviewViewState | null = null;
 
-  constructor(leaf: WorkspaceLeaf) {
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly client: LiveChatClient
+  ) {
     super(leaf);
   }
 
@@ -70,7 +78,11 @@ export class PlanPreviewView extends ItemView {
       const rootEl = contentEl.createDiv();
       this.root = createPluginRoot(rootEl, this.app);
     }
-    this.root.render(<PlanPreviewRoot app={this.app} state={this.state} />);
+    this.root.render(
+      <SessionClientContext.Provider value={this.client}>
+        <PlanPreviewRoot app={this.app} state={this.state} />
+      </SessionClientContext.Provider>
+    );
   }
 }
 
@@ -83,19 +95,8 @@ const PlanPreviewRoot: React.FC<PlanPreviewRootProps> = ({ app, state }) => {
   const renderTargetRef = useRef<HTMLDivElement | null>(null);
   const [decided, setDecided] = useState(false);
 
-  const [currentPlan, setCurrentPlan] = useState<CurrentPlan | null>(
-    () => state.chatBackend?.getCurrentPlan() ?? null
-  );
-
-  useEffect(() => {
-    const backend = state.chatBackend;
-    if (!backend) return;
-    // eslint-disable-next-line @eslint-react/hooks-extra/no-direct-set-state-in-use-effect -- sync local snapshot with the new backend; backend exposes a getter, not a cached snapshot, so useSyncExternalStore would tear
-    setCurrentPlan(backend.getCurrentPlan());
-    return backend.subscribe(() => {
-      setCurrentPlan(backend.getCurrentPlan());
-    });
-  }, [state.chatBackend]);
+  const currentPlan = useSessionSlice(state.liveChatId, "currentPlan");
+  const command = useChatCommand(state.liveChatId);
 
   const planMarkdown = currentPlan ? currentPlan.body : state.planMarkdown;
   const title = currentPlan?.title?.trim() || state.title?.trim() || "Plan proposal";
@@ -126,21 +127,16 @@ const PlanPreviewRoot: React.FC<PlanPreviewRootProps> = ({ app, state }) => {
   }, [app, planMarkdown]);
 
   const decide = async (decision: PlanDecisionAction) => {
-    if (decided) return;
+    if (decided || !currentPlan) return;
     setDecided(true);
-    if (!state.chatBackend || !currentPlan) return;
     const proposalId = currentPlan.id;
-    try {
-      await state.chatBackend.resolvePlanProposal(proposalId, decision);
-      if (decision === "approve") closePlanPreview(app, proposalId);
-    } catch (e) {
-      logWarn("[PlanPreviewView] resolvePlanProposal failed", e);
-    }
+    await command({ name: "resolvePlan", proposalId, decision });
+    if (decision === "approve") closePlanPreview(app, proposalId);
   };
 
-  const canDecide = !decided && state.chatBackend && currentPlan && isPending;
+  const canDecide = !decided && currentPlan && isPending;
 
-  const showEmpty = state.chatBackend && !currentPlan;
+  const showEmpty = !currentPlan;
 
   return (
     <div className="tw-flex tw-h-full tw-flex-col">

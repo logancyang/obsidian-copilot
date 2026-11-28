@@ -551,7 +551,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         SESSIONS_SIDEBAR_VIEWTYPE,
         (leaf) => new SidebarView(leaf, this, customAgents)
       );
-      this.startedViewCreators.set(PLAN_PREVIEW_VIEW_TYPE, (leaf) => new PreviewView(leaf));
+      this.startedViewCreators.set(
+        PLAN_PREVIEW_VIEW_TYPE,
+        (leaf) => new PreviewView(leaf, chatClient)
+      );
       this.startedViewCreators.set(TURN_DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf));
     }
 

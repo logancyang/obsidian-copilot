@@ -6,6 +6,8 @@ import type {
   SessionId,
 } from "@/agentMode/session/types";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
+import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import type { FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
 import { relayedReply } from "@/agents/agentMode/ui/testing/relayedReply";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -82,35 +84,36 @@ const QueuedActionsDemo: React.FC<AgentChatMessagesProps> = (props) => {
   const [pendingAskUserQuestions, setPendingAskUserQuestions] = useState(
     props.pendingAskUserQuestions
   );
-  const chatBackend = useMemo(
-    () =>
-      ({
-        resolveToolPermission: (toolCallId: string) => {
-          setPendingToolPermissions((current) =>
-            current.filter((request) => request.toolCall.toolCallId !== toolCallId)
-          );
-        },
-        resolveAskUserQuestion: (requestId: string) => {
-          setPendingAskUserQuestions((current) =>
-            current.filter((request) => request.requestId !== requestId)
-          );
-        },
-      }) as unknown as AgentChatBackend,
-    []
-  );
+  const fake = useMemo(() => {
+    const client = fakeSessionClient();
+    client.answerCommands(({ command }) => {
+      if (command.name === "resolvePermission") {
+        setPendingToolPermissions((current) =>
+          current.filter((request) => request.toolCall.toolCallId !== command.toolCallId)
+        );
+      } else if (command.name === "answerQuestion") {
+        setPendingAskUserQuestions((current) =>
+          current.filter((request) => request.requestId !== command.requestId)
+        );
+      }
+      return { ok: true };
+    });
+    return client;
+  }, []);
 
   return (
-    <TooltipProvider>
-      <div className="tw-h-96 tw-overflow-hidden">
-        <AgentChatMessages
-          {...props}
-          plugin={{ ...props.plugin, app } as AgentChatMessagesProps["plugin"]}
-          pendingToolPermissions={pendingToolPermissions}
-          pendingAskUserQuestions={pendingAskUserQuestions}
-          chatBackend={chatBackend}
-        />
-      </div>
-    </TooltipProvider>
+    <SessionClientContext.Provider value={fake.client}>
+      <TooltipProvider>
+        <div className="tw-h-96 tw-overflow-hidden">
+          <AgentChatMessages
+            {...props}
+            plugin={{ ...props.plugin, app } as AgentChatMessagesProps["plugin"]}
+            pendingToolPermissions={pendingToolPermissions}
+            pendingAskUserQuestions={pendingAskUserQuestions}
+          />
+        </div>
+      </TooltipProvider>
+    </SessionClientContext.Provider>
   );
 };
 
@@ -120,6 +123,7 @@ const actionRailArgs: AgentChatMessagesProps = {
   currentPlan: null,
   pendingToolPermissions: permissions,
   pendingAskUserQuestions: questions,
+  liveChatId: "gallery-chat",
   chatBackend: {} as AgentChatBackend,
   isLoading: true,
   chatStates: NO_CHAT_STATES,

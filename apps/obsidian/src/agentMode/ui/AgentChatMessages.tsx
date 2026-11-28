@@ -28,8 +28,10 @@ import { cn } from "@/lib/utils";
 import { groupResponses, joinResponseText, type ChatMessageRole } from "@/lib/chatResponses";
 import { agentResponseText } from "@/agentMode/ui/agentTrail";
 import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
+import { useChatCommand } from "@/agentMode/ui/hooks/useSessionSlice";
 import type {
   AgentMessagePart,
+  AgentQuestionAnswers,
   CurrentPlan,
   LiveChatMessage,
   PermissionPrompt,
@@ -37,7 +39,7 @@ import type {
   TurnFileChange,
 } from "@/agentMode/session/types";
 import type { ChatMessage, NoteRef } from "@/types/message";
-import type { ChatStateRecord } from "@copilot/protocol/session";
+import type { ChatStateRecord, LiveChatId } from "@copilot/protocol/session";
 import { logError } from "@/logger";
 import { App } from "obsidian";
 import React, { memo, useCallback, useMemo, useRef } from "react";
@@ -51,6 +53,7 @@ interface AgentChatMessagesProps {
   currentPlan: CurrentPlan | null;
   pendingToolPermissions: readonly PermissionPrompt[];
   pendingAskUserQuestions: readonly QuestionPrompt[];
+  liveChatId: LiveChatId;
   chatBackend: AgentChatBackend;
   isLoading: boolean;
   chatStates: ChatStateRecord;
@@ -229,12 +232,24 @@ const AgentChatMessages = memo(
     currentPlan,
     pendingToolPermissions,
     pendingAskUserQuestions,
+    liveChatId,
     chatBackend,
     isLoading,
     chatStates,
     onContinueFrom,
   }: AgentChatMessagesProps) => {
     const { app } = plugin;
+    const command = useChatCommand(liveChatId);
+    const resolvePermission = useCallback(
+      (toolCallId: string, optionId: string) =>
+        void command({ name: "resolvePermission", toolCallId, optionId }),
+      [command]
+    );
+    const answerQuestion = useCallback(
+      (requestId: string, answers: AgentQuestionAnswers) =>
+        void command({ name: "answerQuestion", requestId, answers }),
+      [command]
+    );
     const visible = useMemo(() => messages.filter((m) => m.isVisible), [messages]);
     const adapted = useMemo(() => visible.map(toChatMessageView), [visible]);
     const isUserMessageAt = useCallback(
@@ -254,7 +269,7 @@ const AgentChatMessages = memo(
 
     const showPlanCard = currentPlan != null && currentPlan.decision === "pending";
     const inlinePlanCard = showPlanCard ? (
-      <PlanProposalCard plan={currentPlan} app={app} chatBackend={chatBackend} />
+      <PlanProposalCard plan={currentPlan} app={app} liveChatId={liveChatId} />
     ) : null;
     const pendingQuestion = pendingAskUserQuestions[0];
     const pendingPermission = pendingQuestion ? undefined : pendingToolPermissions[0];
@@ -416,16 +431,13 @@ const AgentChatMessages = memo(
           >
             <div key={pendingActionId} data-action-id={pendingActionId}>
               {pendingQuestion ? (
-                <AskUserQuestionCard
-                  request={pendingQuestion}
-                  onResolve={chatBackend.resolveAskUserQuestion.bind(chatBackend)}
-                />
+                <AskUserQuestionCard request={pendingQuestion} onResolve={answerQuestion} />
               ) : pendingRequest ? (
                 <ToolPermissionCard
                   request={pendingRequest}
                   toolName={pendingCopilotTool ? undefined : pendingToolCall?.title}
                   requester={pendingRequester}
-                  onResolve={chatBackend.resolveToolPermission.bind(chatBackend)}
+                  onResolve={resolvePermission}
                 />
               ) : null}
             </div>

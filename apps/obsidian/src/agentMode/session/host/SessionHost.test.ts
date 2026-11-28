@@ -4,16 +4,20 @@ import {
   type AgentSessionListener,
   type AgentTask,
 } from "@/agentMode/session/AgentSession";
+import { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
 import {
   FakeHostChat,
   FakeHostChats,
   FakeHostSlice,
 } from "@/agentMode/session/host/testing/fakeHostChats";
+import { writePermissionRequest } from "@/agentMode/session/testing/permissionPrompts";
 import { driveRecordedChat, reopenRecordedChat } from "@/agentMode/session/testing/recordedChat";
 import type {
   AgentChatMessage,
   BackendProcess,
+  CurrentPlan,
   LiveChatMessage,
   SessionUpdateHandler,
 } from "@/agentMode/session/types";
@@ -25,6 +29,7 @@ import {
   type PickerCatalog,
 } from "@copilot/protocol/pickerCatalog";
 import { SessionClient } from "@copilot/protocol/client";
+import type { ChatCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
@@ -86,6 +91,38 @@ function rawConnection(host: SessionHost): {
   const received: HostFrame[] = [];
   const send = host.connect((frame) => received.push(frame));
   return { send, received };
+}
+
+const WRITE_REQUEST = writePermissionRequest();
+
+const PENDING_PLAN: CurrentPlan = {
+  id: "plan-1",
+  revision: 1,
+  body: "# Plan",
+  title: "Plan",
+  permissionGated: true,
+  pendingToolCallId: "plan-call",
+  decision: "pending",
+};
+
+const REJECT_PLAN: ChatCommand = { name: "resolvePlan", proposalId: "plan-1", decision: "reject" };
+
+function permissionChat(): AgentSession {
+  const session = new AgentSession({
+    backend: { registerSessionHandler: () => () => {} } as unknown as BackendProcess,
+    backendSessionId: "acp-1",
+    internalId: "chat-1",
+    backendId: "claude",
+  });
+  session.completeResume(null);
+  return session;
+}
+
+function hostFor(session: AgentSession): SessionHost {
+  return new SessionHost(
+    new FakeHostChats({ "chat-1": session }, { "chat-1": new AgentChatUIState(session) }),
+    new FakeHostSlice(EMPTY_PICKER_CATALOG)
+  );
 }
 
 describe("SessionHost", () => {
@@ -850,6 +887,151 @@ describe("SessionHost", () => {
 
         expect(client.getHostState()).toEqual({ pickerCatalog: catalogNamed("second") });
         expect(client.getState("chat-1")?.usage).toEqual(usage(2_000));
+      });
+
+      it("answers a command with one result under its id, after the ops that carry its effect, so a card is gone before its command settles", async () => {
+        const session = permissionChat();
+        let pendingWhenAnswered: unknown;
+        const { client } = wire(hostFor(session), (frame) => {
+          if (frame.type === "result") {
+            pendingWhenAnswered = client.getState("chat-1")?.pendingToolPermissions;
+          }
+          return true;
+        });
+        client.watch("chat-1");
+        void session.handleToolPermission(WRITE_REQUEST);
+
+        const result = await client.command("chat-1", {
+          name: "resolvePermission",
+          toolCallId: "tc-write",
+          optionId: "allow_once",
+        });
+
+        expect(result).toEqual({ ok: true });
+        expect(pendingWhenAnswered).toEqual([]);
+      });
+
+      it("lets the first of two clients to answer a permission win; the second gets not_pending and changes nothing", async () => {
+        const session = permissionChat();
+        const host = hostFor(session);
+        const phone = wire(host);
+        const desktop = wire(host);
+        desktop.client.watch("chat-1");
+        const decision = session.handleToolPermission(WRITE_REQUEST);
+
+        const [first, second] = await Promise.all([
+          phone.client.command("chat-1", {
+            name: "resolvePermission",
+            toolCallId: "tc-write",
+            optionId: "reject_once",
+          }),
+          desktop.client.command("chat-1", {
+            name: "resolvePermission",
+            toolCallId: "tc-write",
+            optionId: "allow_once",
+          }),
+        ]);
+
+        expect(first).toEqual({ ok: true });
+        expect(second).toMatchObject({ ok: false, code: "not_pending" });
+        await expect(decision).resolves.toEqual({
+          outcome: { outcome: "selected", optionId: "reject_once" },
+        });
+      });
+
+      it("lets the first answer to a question win and refuses the second as not_pending", async () => {
+        const session = permissionChat();
+        const host = hostFor(session);
+        const answered = session.handleAskUserQuestion({
+          sessionId: "acp-1",
+          requestId: "ask-1",
+          questions: [{ question: "Which?", options: [{ label: "a" }, { label: "b" }] }],
+          signal: new AbortController().signal,
+        });
+
+        const first = await wire(host).client.command("chat-1", {
+          name: "answerQuestion",
+          requestId: "ask-1",
+          answers: { "Which?": "a" },
+        });
+        const second = await wire(host).client.command("chat-1", {
+          name: "answerQuestion",
+          requestId: "ask-1",
+          answers: { "Which?": "b" },
+        });
+
+        expect([first.ok, second]).toEqual([
+          true,
+          expect.objectContaining({ ok: false, code: "not_pending" }),
+        ]);
+        await expect(answered).resolves.toEqual({ "Which?": "a" });
+      });
+
+      it("refuses a command for a chat that closed as unknown_chat, and answers commands for chats still open", async () => {
+        const open = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({}, { "chat-open": open.chat }),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          )
+        );
+
+        const closed = await client.command("chat-closed", REJECT_PLAN);
+        const stillOpen = await client.command("chat-open", REJECT_PLAN);
+
+        expect(closed).toMatchObject({ ok: false, code: "unknown_chat" });
+        expect(stillOpen).toEqual({ ok: true });
+      });
+
+      it("matches each result to its command when a later command finishes first", async () => {
+        const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        let finishDecision = () => {};
+        chat.resolvePlanProposal.mockImplementation(
+          () => new Promise<void>((resolve) => (finishDecision = resolve))
+        );
+        const { client, received } = wire(
+          new SessionHost(
+            new FakeHostChats({}, { "chat-1": chat }),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          )
+        );
+
+        const decided = client.command("chat-1", REJECT_PLAN);
+        const missing = await client.command("chat-1", {
+          name: "resolvePermission",
+          toolCallId: "tc-write",
+          optionId: "allow_once",
+        });
+        finishDecision();
+
+        await expect(decided).resolves.toEqual({ ok: true });
+        expect(missing).toMatchObject({ ok: false, code: "not_pending" });
+        expect(received.map((frame) => frame.type === "result" && frame.id)).toEqual([2, 1]);
+      });
+
+      it("settles a command still in flight as disconnected when its client is disposed, and drops the host's later result", async () => {
+        const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        let finishDecision = () => {};
+        chat.resolvePlanProposal.mockImplementation(
+          () => new Promise<void>((resolve) => (finishDecision = resolve))
+        );
+        const host = new SessionHost(
+          new FakeHostChats({}, { "chat-1": chat }),
+          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+        );
+        let resultArrived = () => {};
+        const hostAnswered = new Promise<void>((resolve) => (resultArrived = resolve));
+        const { client } = wire(host, (frame) => {
+          if (frame.type === "result") resultArrived();
+          return true;
+        });
+
+        const decided = client.command("chat-1", REJECT_PLAN);
+        client.dispose();
+        finishDecision();
+        await hostAnswered;
+
+        await expect(decided).resolves.toMatchObject({ ok: false, code: "disconnected" });
       });
     });
 

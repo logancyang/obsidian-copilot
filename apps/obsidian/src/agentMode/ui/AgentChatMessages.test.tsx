@@ -3,6 +3,11 @@ import { readOpencodeCopilotTools } from "@/agentMode/backends/opencode/opencode
 import { directCopilotToolUse } from "@/agentMode/session/copilotToolCalls";
 import { makeTask } from "@/agentMode/ui/testing/taskFixtures";
 import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
+import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import {
+  fakeSessionClient,
+  type FakeSessionClient,
+} from "@/agentMode/ui/testing/fakeSessionClient";
 import type {
   AgentChatMessage,
   TurnFileChange,
@@ -154,22 +159,42 @@ jest.mock("@/agentMode/ui/ToolPermissionCard", () => ({
     request,
     toolName,
     requester,
+    onResolve,
   }: {
     request: PermissionPrompt;
     toolName?: string;
     requester?: React.ReactNode;
+    onResolve: (toolCallId: string, optionId: string) => void;
   }) => (
     <div title={request.toolCall.title}>
       Permission {request.toolCall.toolCallId}
       {toolName ? ` via ${toolName}` : ""}
       {requester ? <> from {requester}</> : null}
+      <button
+        type="button"
+        aria-label="Allow"
+        onClick={() => onResolve(request.toolCall.toolCallId, request.options[0].optionId)}
+      />
     </div>
   ),
 }));
 
 jest.mock("@/agentMode/ui/AskUserQuestionCard", () => ({
-  AskUserQuestionCard: ({ request }: { request: AskUserQuestionPrompt }) => (
-    <div>Question {request.requestId}</div>
+  AskUserQuestionCard: ({
+    request,
+    onResolve,
+  }: {
+    request: AskUserQuestionPrompt;
+    onResolve: (requestId: string, answers: Record<string, string>) => void;
+  }) => (
+    <div>
+      Question {request.requestId}
+      <button
+        type="button"
+        aria-label="Answer Yes"
+        onClick={() => onResolve(request.requestId, { [request.questions[0].question]: "Yes" })}
+      />
+    </div>
   ),
 }));
 
@@ -205,11 +230,7 @@ function assistantMessage(
   };
 }
 
-const chatBackend = {
-  resolveToolPermission: jest.fn(),
-  resolveAskUserQuestion: jest.fn(),
-  updateChatState: jest.fn(),
-} as unknown as AgentChatBackend;
+const chatBackend = { updateChatState: jest.fn() } as unknown as AgentChatBackend;
 
 const OPEN_OFFER: FeedbackOffer = {
   trigger: "agent",
@@ -269,10 +290,19 @@ function messagesProps(
     currentPlan: null,
     pendingToolPermissions: [],
     pendingAskUserQuestions: [],
+    liveChatId: "chat-1",
     chatBackend,
     isLoading,
     chatStates: NO_CHAT_STATES,
     ...overrides,
+  };
+}
+
+function withClient(fake: FakeSessionClient) {
+  return function Wrapper({ children }: { children: React.ReactNode }) {
+    return (
+      <SessionClientContext.Provider value={fake.client}>{children}</SessionClientContext.Provider>
+    );
   };
 }
 
@@ -282,7 +312,12 @@ function renderMessages(
   overrides: Partial<AgentChatMessagesProps> = {}
 ) {
   const props = messagesProps(messages, isLoading, overrides);
-  return { ...render(<AgentChatMessages {...props} />), props };
+  const fake = fakeSessionClient();
+  return {
+    ...render(<AgentChatMessages {...props} />, { wrapper: withClient(fake) }),
+    props,
+    fake,
+  };
 }
 
 function rowsOf(
@@ -878,17 +913,9 @@ describe("AgentChatMessages", () => {
 
       render(
         <AgentTasksProvider tasks={[makeTask()]} openTask={jest.fn()}>
-          <AgentChatMessages
-            messages={[]}
-            plugin={{ app: {}, manifest: { version: "4.1.0" } } as never}
-            currentPlan={null}
-            pendingToolPermissions={[request]}
-            pendingAskUserQuestions={[]}
-            chatBackend={chatBackend}
-            isLoading={false}
-            chatStates={NO_CHAT_STATES}
-          />
-        </AgentTasksProvider>
+          <AgentChatMessages {...messagesProps([], false, { pendingToolPermissions: [request] })} />
+        </AgentTasksProvider>,
+        { wrapper: withClient(fakeSessionClient()) }
       );
 
       expect(screen.getByRole("region", { name: "Pending actions" }).textContent).toBe(
@@ -928,6 +955,32 @@ describe("AgentChatMessages", () => {
 
       expect(screen.getByTestId("chat-messages").textContent).toContain("Plan plan-1");
       expect(screen.queryByTestId("agent-action-rail")).toBeNull();
+    });
+
+    it("answers the pending permission by sending its chat a resolvePermission command", () => {
+      const { fake } = renderMessages([], true, { pendingToolPermissions: [permission("edit-1")] });
+
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+
+      expect(fake.commands).toEqual([
+        {
+          liveChatId: "chat-1",
+          command: { name: "resolvePermission", toolCallId: "edit-1", optionId: "allow" },
+        },
+      ]);
+    });
+
+    it("answers the pending question by sending its chat an answerQuestion command", () => {
+      const { fake } = renderMessages([], true, { pendingAskUserQuestions: [question("tone")] });
+
+      fireEvent.click(screen.getByRole("button", { name: "Answer Yes" }));
+
+      expect(fake.commands).toEqual([
+        {
+          liveChatId: "chat-1",
+          command: { name: "answerQuestion", requestId: "tone", answers: { tone: "Yes" } },
+        },
+      ]);
     });
 
     describe("a reply relayed from an @-mentioned agent", () => {
@@ -978,7 +1031,8 @@ describe("AgentChatMessages", () => {
         render(
           <AppContext.Provider value={{} as App}>
             <AgentChatMessages {...messagesProps(messages, false)} />
-          </AppContext.Provider>
+          </AppContext.Provider>,
+          { wrapper: withClient(fakeSessionClient()) }
         );
 
         const replies = screen.getAllByTestId("agent-trail-timestamp");
@@ -998,7 +1052,8 @@ describe("AgentChatMessages", () => {
         const { container } = render(
           <AppContext.Provider value={{} as App}>
             <AgentChatMessages {...messagesProps([relayMessage], false)} />
-          </AppContext.Provider>
+          </AppContext.Provider>,
+          { wrapper: withClient(fakeSessionClient()) }
         );
 
         expect(screen.getByRole("button", { name: "Plans/Launch plan.md" })).toBeTruthy();
@@ -1019,7 +1074,8 @@ describe("AgentChatMessages", () => {
         const { container } = render(
           <AppContext.Provider value={{} as App}>
             <AgentChatMessages {...messagesProps([saved], false)} />
-          </AppContext.Provider>
+          </AppContext.Provider>,
+          { wrapper: withClient(fakeSessionClient()) }
         );
 
         const text = container.textContent ?? "";
@@ -1035,7 +1091,8 @@ describe("AgentChatMessages", () => {
         const { container } = render(
           <AppContext.Provider value={{} as App}>
             <AgentChatMessages {...messagesProps([relayMessage], false)} />
-          </AppContext.Provider>
+          </AppContext.Provider>,
+          { wrapper: withClient(fakeSessionClient()) }
         );
 
         expect(container.textContent).toContain("Message fromMaya");
@@ -1055,7 +1112,8 @@ describe("AgentChatMessages", () => {
         const { container } = render(
           <AppContext.Provider value={{} as App}>
             <AgentChatMessages {...messagesProps([asked], false)} />
-          </AppContext.Provider>
+          </AppContext.Provider>,
+          { wrapper: withClient(fakeSessionClient()) }
         );
 
         expect(container.textContent).not.toContain("Maya is working");
