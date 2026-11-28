@@ -179,8 +179,8 @@
       "files": [
         "apps/obsidian/src/settings/**",
         "apps/obsidian/src/{modelManagement,entitlement,services,selection,search}/**",
-        "apps/obsidian/src/{aiParams,plusUtils,logFileManager}.ts",
-        "apps/obsidian/src/{plusUtils,logFileManager}.*.ts",
+        "apps/obsidian/src/{aiParams,plusUtils,logFileManager,logSink}.ts",
+        "apps/obsidian/src/{plusUtils,logFileManager,logSink}.*.ts",
         "apps/obsidian/src/components/{modals,release-update}/**"
       ]
     },

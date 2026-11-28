@@ -55,7 +55,7 @@ export default [
     },
   },
   {
-    files: ["apps/obsidian/src/logger.ts"],
+    files: ["apps/obsidian/src/logSink.ts"],
     rules: {
       "obsidianmd/rule-custom-message": [
         "warn",

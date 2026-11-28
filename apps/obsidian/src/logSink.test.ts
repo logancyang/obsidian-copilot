@@ -16,9 +16,9 @@ jest.mock("@/logFileManager", () => ({
   },
 }));
 
-import { logError, logFatalError, logInfo, logMarkdownBlock, logWarn } from "@/logger";
+import { pluginLogSink } from "@/logSink";
 
-describe("logger", () => {
+describe("logSink", () => {
   let logSpy: jest.SpyInstance;
   let debugSpy: jest.SpyInstance;
   let warnSpy: jest.SpyInstance;
@@ -42,88 +42,78 @@ describe("logger", () => {
     jest.restoreAllMocks();
   });
 
-  describe("logInfo()", () => {
-    it("writes to console.debug rather than console.log when debug is enabled", () => {
-      setDebug(true);
+  describe("pluginLogSink", () => {
+    describe("write()", () => {
+      it("prints info entries with console.debug rather than console.log when debug is enabled", () => {
+        setDebug(true);
 
-      logInfo("retrieved chunks", 3);
+        pluginLogSink.write("info", ["retrieved chunks", 3]);
 
-      expect(debugSpy).toHaveBeenCalledWith("retrieved chunks", 3);
-      expect(logSpy).not.toHaveBeenCalled();
+        expect(debugSpy).toHaveBeenCalledWith("retrieved chunks", 3);
+        expect(logSpy).not.toHaveBeenCalled();
+      });
+
+      it("prints warn entries with console.warn and error entries with console.error when debug is enabled", () => {
+        const failure = new Error("boom");
+        setDebug(true);
+
+        pluginLogSink.write("warn", ["rate limited"]);
+        pluginLogSink.write("error", ["Request failed.", failure]);
+
+        expect(warnSpy).toHaveBeenCalledWith("rate limited");
+        expect(errorSpy).toHaveBeenCalledWith("Request failed.", failure);
+      });
+
+      it("leaves the console untouched for info, warn and error entries when debug is disabled", () => {
+        setDebug(false);
+
+        pluginLogSink.write("info", ["retrieved chunks"]);
+        pluginLogSink.write("warn", ["rate limited"]);
+        pluginLogSink.write("error", [new Error("boom")]);
+
+        expect(debugSpy).not.toHaveBeenCalled();
+        expect(warnSpy).not.toHaveBeenCalled();
+        expect(errorSpy).not.toHaveBeenCalled();
+      });
+
+      it("prints fatal entries with console.error even when debug is disabled", () => {
+        const failure = new Error("settings unreadable");
+        setDebug(false);
+
+        pluginLogSink.write("fatal", ["Copilot failed to start.", failure]);
+
+        expect(errorSpy).toHaveBeenCalledWith("Copilot failed to start.", failure);
+      });
+
+      it("appends every entry to the rolling log file under its level, whether or not debug is enabled", () => {
+        const failure = new Error("boom");
+        setDebug(false);
+        pluginLogSink.write("info", ["first"]);
+        pluginLogSink.write("warn", ["second"]);
+        setDebug(true);
+        pluginLogSink.write("error", ["third", failure]);
+        pluginLogSink.write("fatal", ["fourth"]);
+
+        expect(mockAppend.mock.calls).toEqual([
+          ["INFO", "first"],
+          ["WARN", "second"],
+          ["ERROR", "third", failure],
+          ["ERROR", "fourth"],
+        ]);
+      });
     });
 
-    it("leaves the console untouched when debug is disabled", () => {
-      setDebug(false);
+    describe("writeMarkdownBlock()", () => {
+      it("appends the block to the rolling log file without writing to the console", () => {
+        setDebug(true);
+        const lines = ["", "| PATH | SCORE |", "| --- | ---: |", ""];
 
-      logInfo("retrieved chunks");
+        pluginLogSink.writeMarkdownBlock(lines);
 
-      expect(debugSpy).not.toHaveBeenCalled();
-    });
-
-    it("appends an INFO entry to the rolling log file whether or not debug is enabled", () => {
-      setDebug(false);
-      logInfo("first");
-      setDebug(true);
-      logInfo("second");
-
-      expect(mockAppend).toHaveBeenNthCalledWith(1, "INFO", "first");
-      expect(mockAppend).toHaveBeenNthCalledWith(2, "INFO", "second");
-    });
-  });
-
-  describe("logWarn()", () => {
-    it("writes to console.warn when debug is enabled and appends a WARN entry either way", () => {
-      setDebug(false);
-      logWarn("rate limited");
-      expect(warnSpy).not.toHaveBeenCalled();
-
-      setDebug(true);
-      logWarn("rate limited");
-
-      expect(warnSpy).toHaveBeenCalledWith("rate limited");
-      expect(mockAppend).toHaveBeenNthCalledWith(1, "WARN", "rate limited");
-      expect(mockAppend).toHaveBeenNthCalledWith(2, "WARN", "rate limited");
-    });
-  });
-
-  describe("logError()", () => {
-    it("writes to console.error when debug is enabled and appends an ERROR entry either way", () => {
-      const failure = new Error("boom");
-
-      setDebug(false);
-      logError(failure);
-      expect(errorSpy).not.toHaveBeenCalled();
-
-      setDebug(true);
-      logError(failure);
-
-      expect(errorSpy).toHaveBeenCalledWith(failure);
-      expect(mockAppend).toHaveBeenNthCalledWith(1, "ERROR", failure);
-      expect(mockAppend).toHaveBeenNthCalledWith(2, "ERROR", failure);
-    });
-  });
-
-  describe("logFatalError()", () => {
-    it("writes to console.error and appends an ERROR entry even when debug is disabled", () => {
-      const failure = new Error("settings unreadable");
-      setDebug(false);
-
-      logFatalError("Copilot failed to start.", failure);
-
-      expect(errorSpy).toHaveBeenCalledWith("Copilot failed to start.", failure);
-      expect(mockAppend).toHaveBeenCalledWith("ERROR", "Copilot failed to start.", failure);
-    });
-  });
-
-  describe("logMarkdownBlock()", () => {
-    it("appends the block to the rolling log file without writing to the console", () => {
-      setDebug(true);
-      const lines = ["", "| PATH | SCORE |", "| --- | ---: |", ""];
-
-      logMarkdownBlock(lines);
-
-      expect(mockAppendMarkdownBlock).toHaveBeenCalledWith(lines);
-      expect(debugSpy).not.toHaveBeenCalled();
+        expect(mockAppendMarkdownBlock).toHaveBeenCalledWith(lines);
+        expect(debugSpy).not.toHaveBeenCalled();
+        expect(mockAppend).not.toHaveBeenCalled();
+      });
     });
   });
 });
