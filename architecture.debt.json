@@ -1,7 +1,7 @@
 {
   "counts": {
     "imports": 709,
-    "clientAccess": 151
+    "clientAccess": 139
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -1100,7 +1100,6 @@
     "apps/obsidian/src/__tests__/mockObsidian.ts",
     "apps/obsidian/src/agentMode/navigator/hooks/useSessionsSidebarOpen.ts",
     "apps/obsidian/src/agentMode/navigator/ui/NavigatorUpsell.tsx",
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebar.tsx",
     "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebarView.tsx",
     "apps/obsidian/src/agentMode/skills/ui/DeleteConfirmDialog.tsx",
     "apps/obsidian/src/agentMode/skills/ui/MigrateSkillConfirmModal.ts",
@@ -1145,7 +1144,6 @@
     "apps/obsidian/src/agents/agentMode/ui/AskedAgentView.tsx",
     "apps/obsidian/src/agents/agentMode/ui/useAgentProfileFacts.ts",
     "apps/obsidian/src/agents/ui/AgentDeleteModal.tsx",
-    "apps/obsidian/src/agents/ui/AgentFacePicker.tsx",
     "apps/obsidian/src/agents/ui/AgentPickerModal.ts",
     "apps/obsidian/src/agents/ui/CreateAgentModal.tsx",
     "apps/obsidian/src/agents/ui/CustomAgentsUpsell.tsx",
@@ -1153,7 +1151,6 @@
     "apps/obsidian/src/agents/ui/LockedAgentsUpsell.tsx",
     "apps/obsidian/src/agents/ui/lockedCustomAgents.tsx",
     "apps/obsidian/src/agents/ui/testing/fakeObsidianModal.ts",
-    "apps/obsidian/src/agents/ui/useAgentHomeSelection.ts",
     "apps/obsidian/src/agents/ui/usePresetFaces.ts",
     "apps/obsidian/src/commands/CustomCommandChatModal.tsx",
     "apps/obsidian/src/commands/CustomCommandSettingsModal.tsx",
@@ -1162,11 +1159,9 @@
     "apps/obsidian/src/components/chat-components/AtMentionTypeahead.tsx",
     "apps/obsidian/src/components/chat-components/ChatButtons.tsx",
     "apps/obsidian/src/components/chat-components/ChatContextMenu.tsx",
-    "apps/obsidian/src/components/chat-components/ChatHistoryPopover.tsx",
     "apps/obsidian/src/components/chat-components/ChatInput.stories.tsx",
     "apps/obsidian/src/components/chat-components/ChatInput.tsx",
     "apps/obsidian/src/components/chat-components/ChatMessages.tsx",
-    "apps/obsidian/src/components/chat-components/ChatModeInput.tsx",
     "apps/obsidian/src/components/chat-components/ChatSingleMessage.tsx",
     "apps/obsidian/src/components/chat-components/ContextBadges.stories.tsx",
     "apps/obsidian/src/components/chat-components/ContextBadges.tsx",
@@ -1191,13 +1186,6 @@
     "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.tsx",
     "apps/obsidian/src/components/chat-components/utils/lexicalTextUtils.ts",
     "apps/obsidian/src/components/chat-components/utils/notePreviewUtils.ts",
-    "apps/obsidian/src/components/command-ui/action-buttons.tsx",
-    "apps/obsidian/src/components/command-ui/menu-command-modal.tsx",
-    "apps/obsidian/src/components/ui/AssistantResponseFooter.tsx",
-    "apps/obsidian/src/components/ui/dropdown-menu.tsx",
-    "apps/obsidian/src/components/ui/help-tooltip.tsx",
-    "apps/obsidian/src/components/ui/popover.tsx",
-    "apps/obsidian/src/connectors/ui/ConnectorChatCard.tsx",
     "apps/obsidian/src/connectors/ui/CustomConnectorModal.tsx",
     "apps/obsidian/src/context.ts",
     "apps/obsidian/src/hooks/useActiveFile.ts",

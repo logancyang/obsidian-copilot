@@ -16,7 +16,7 @@ import { AGENT_CHAT_MODE } from "@/constants";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { useActiveProjects, useArchivedProjects } from "@/projects/state";
-import { Notice } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import React, { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { debounce } from "@/utils/debounce";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
@@ -32,6 +32,7 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   plugin,
   customAgents,
 }) => {
+  const shell = useUiShell();
   const {
     chatHistoryItems,
     archivedChatItems,
@@ -104,9 +105,9 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
       await plugin.activateAgentView();
     } catch (e) {
       logError("[AgentMode] sidebar new chat failed", e);
-      new Notice("Failed to start a new chat. Please try again.");
+      shell.notify("Failed to start a new chat. Please try again.");
     }
-  }, [manager, plugin]);
+  }, [manager, plugin, shell]);
 
   const handleOpenProject = useCallback(
     async (projectId: string) => {
@@ -115,10 +116,10 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
         await plugin.activateAgentView();
       } catch (e) {
         logError("[AgentMode] sidebar open project failed", e);
-        new Notice("Failed to open project. Please try again.");
+        shell.notify("Failed to open project. Please try again.");
       }
     },
-    [manager, plugin]
+    [manager, plugin, shell]
   );
 
   const handleCreateProject = useCallback(
@@ -135,12 +136,12 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
         await manager.closeChatSession(id);
       } catch (error) {
         logError("[AgentMode] close chat session failed", error);
-        new Notice(
+        shell.notify(
           `Could not shut down chat: ${error instanceof Error ? error.message : "Try again."}`
         );
       }
     },
-    [manager]
+    [manager, shell]
   );
 
   const actions = useMemo<RecentChatActions>(

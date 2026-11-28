@@ -1,6 +1,6 @@
 import { formatMessageClock, formatMessageDateTime } from "@/lib/messageTime";
 import { cn } from "@/lib/utils";
-import { Platform } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import React from "react";
 
 export interface AssistantResponseFooterProps {
@@ -23,13 +23,14 @@ export const AssistantResponseFooter: React.FC<AssistantResponseFooterProps> = (
   actions,
   shownAtRest = false,
 }) => {
+  const { platform } = useUiShell();
   const hasLeading = leading !== undefined && leading !== null && leading !== false;
   const hasTimestamp = !hasLeading && timestampMs !== undefined;
   const hasActions = actions !== undefined && actions !== null && actions !== false;
   const hasMetadata = hasLeading || hasTimestamp;
   // A phone has no pointer to hover with, so its rows stay at full strength.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/971
-  const rests = !shownAtRest && !Platform.isMobile;
+  const rests = !shownAtRest && !platform.isMobile;
 
   return (
     <div

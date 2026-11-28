@@ -1,3 +1,5 @@
+import { obsidianUiShell } from "@/services/obsidianUiShell";
+import { setPluginRootShell } from "@/utils/react/createPluginRoot";
 import { mountPluginViewRoot, type PluginViewRootHandle } from "@/utils/react/mountPluginViewRoot";
 import { ItemView, Plugin, type WorkspaceLeaf } from "obsidian";
 import * as React from "react";
@@ -402,6 +404,7 @@ export default class GalleryPlugin extends Plugin {
   private initialization: Promise<void> = Promise.resolve();
 
   onload(): void {
+    setPluginRootShell(obsidianUiShell);
     this.initialization = this.initialize();
   }
 

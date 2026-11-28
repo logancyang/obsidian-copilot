@@ -1,4 +1,6 @@
 import { ChatHistoryPopover } from "@/components/chat-components/ChatHistoryPopover";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
@@ -119,6 +121,37 @@ describe("ChatHistoryPopover", () => {
       fireEvent.click(screen.getByText("History"));
       expect(screen.getByLabelText("Responding")).toBeTruthy();
       expect(screen.getAllByLabelText("Running")).toHaveLength(2);
+    });
+
+    function openRowActionsOn(isMobile: boolean): HTMLElement {
+      render(
+        <UiShellContext.Provider value={createFakeUiShell({ isMobile })}>
+          <ChatHistoryPopover
+            chatHistory={history}
+            onUpdateTitle={async () => {}}
+            onDeleteChat={async () => {}}
+          >
+            <button type="button">History</button>
+          </ChatHistoryPopover>
+        </UiShellContext.Provider>
+      );
+      fireEvent.click(screen.getByText("History"));
+      return screen.getAllByTitle("Delete file")[0].parentElement as HTMLElement;
+    }
+
+    it("shows each chat's row actions at rest on a phone, which has no pointer to hover with", () => {
+      const rowActions = openRowActionsOn(true);
+
+      expect(rowActions.classList.contains("tw-flex")).toBe(true);
+      expect(rowActions.classList.contains("tw-hidden")).toBe(false);
+    });
+
+    it("shows each chat's row actions on desktop only while the pointer or keyboard focus is on the row", () => {
+      const rowActions = openRowActionsOn(false);
+
+      expect(rowActions.classList.contains("tw-hidden")).toBe(true);
+      expect(rowActions.classList.contains("group-hover:tw-flex")).toBe(true);
+      expect(rowActions.classList.contains("group-focus-within:tw-flex")).toBe(true);
     });
   });
 });

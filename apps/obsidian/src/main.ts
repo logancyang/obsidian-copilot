@@ -112,6 +112,8 @@ import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { getElectronShell } from "@/utils/electronShell";
 import { disposeNotificationSound } from "@/utils/notificationSound";
 import { installRendererEventsShim } from "@/utils/rendererEventsShim";
+import { setPluginRootShell } from "@/utils/react/createPluginRoot";
+import { obsidianUiShell } from "@/services/obsidianUiShell";
 import { ContextProcessor } from "@/contextProcessor";
 import { CustomCommandManager } from "@/commands/customCommandManager";
 import { ChatManagerChatUIState } from "@/state/ChatUIState";
@@ -230,6 +232,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     this.brevilabsClient = BrevilabsClient.getInstance();
     this.brevilabsClient.setPluginVersion(this.manifest.version);
     installRendererEventsShim();
+    setPluginRootShell(obsidianUiShell);
     this.initialization = this.initialize().catch((error) => {
       // logError prints only when the debug setting is on, which a failed settings load never
       // reads, and this catch keeps Obsidian from logging the failure itself.

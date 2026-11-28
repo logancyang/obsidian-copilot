@@ -19,7 +19,7 @@ import { ChatIconWithAttention } from "@/components/chat-components/ChatIconWith
 import { logError } from "@/logger";
 import { useSettingsValue } from "@/settings/model";
 import { sortByStrategy } from "@/utils/recentUsageManager";
-import { Platform } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 const PAGE_SIZE = 50;
@@ -85,7 +85,7 @@ export function ChatHistoryPopover({
   const [displayCount, setDisplayCount] = useState(PAGE_SIZE);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const deleteTimeoutRef = useRef<number | null>(null);
-  const isMobile = Platform.isMobile;
+  const isMobile = useUiShell().platform.isMobile;
   const settings = useSettingsValue();
 
   const filteredHistory = useMemo(() => {

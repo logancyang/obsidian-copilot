@@ -9,6 +9,8 @@ import { ConnectorChatCard, type ConnectorChatCardProps } from "@/connectors/ui/
 import { AppContext } from "@/context";
 import { navigateToPlusPage } from "@/plusUtils";
 import { setSettings } from "@/settings/model";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
@@ -56,12 +58,15 @@ function renderCard(
   props: Partial<ConnectorChatCardProps> & Pick<ConnectorChatCardProps, "manager">
 ) {
   const onDismiss = jest.fn();
+  const shell = createFakeUiShell();
   const view = render(
     <AppContext.Provider value={new App()}>
-      <ConnectorChatCard serviceId="notion" onDismiss={onDismiss} {...props} />
+      <UiShellContext.Provider value={shell}>
+        <ConnectorChatCard serviceId="notion" onDismiss={onDismiss} {...props} />
+      </UiShellContext.Provider>
     </AppContext.Provider>
   );
-  return { ...view, onDismiss };
+  return { ...view, onDismiss, notices: shell.notices };
 }
 
 function button(name: string): HTMLElement {
@@ -129,6 +134,19 @@ describe("ConnectorChatCard", () => {
       fireEvent.click(button("Connect"));
 
       await waitFor(() => expect(mockedEnsure).toHaveBeenCalled());
+      expect(auth.login).not.toHaveBeenCalled();
+    });
+
+    it(`${ISSUE} shows why in a notice, and connects nothing, when the login cannot start`, async () => {
+      mockedEnsure.mockRejectedValue(new Error("Copilot couldn't check your license."));
+      const { manager, auth } = fakeServices();
+      const { notices } = renderCard({ manager });
+
+      fireEvent.click(button("Connect"));
+
+      await waitFor(() =>
+        expect(notices).toEqual([{ message: "Copilot couldn't check your license." }])
+      );
       expect(auth.login).not.toHaveBeenCalled();
     });
 

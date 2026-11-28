@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Platform } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import { ArrowBigUp, Command, CornerDownLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -7,8 +7,8 @@ type ActionState = "idle" | "loading" | "result";
 
 const ICON_CLS = "tw-size-3";
 
-const ReplaceShortcutHint = () =>
-  Platform.isMacOS ? (
+const ReplaceShortcutHint = ({ isMacOS }: { isMacOS: boolean }) =>
+  isMacOS ? (
     <span className="tw-ml-1 tw-hidden tw-items-center tw-gap-0.5 tw-opacity-80 @lg/command-footer:tw-inline-flex">
       <Command className={ICON_CLS} />
       <CornerDownLeft className={ICON_CLS} />
@@ -20,8 +20,8 @@ const ReplaceShortcutHint = () =>
     </span>
   );
 
-const InsertShortcutHint = () =>
-  Platform.isMacOS ? (
+const InsertShortcutHint = ({ isMacOS }: { isMacOS: boolean }) =>
+  isMacOS ? (
     <span className="tw-ml-1 tw-hidden tw-items-center tw-gap-0.5 tw-opacity-80 @lg/command-footer:tw-inline-flex">
       <Command className={ICON_CLS} />
       <ArrowBigUp className={ICON_CLS} />
@@ -50,6 +50,7 @@ export function ActionButtons({
   onInsert,
   onReplace,
 }: ActionButtonsProps) {
+  const { isMacOS } = useUiShell().platform;
   return (
     <div className="tw-flex tw-items-center tw-gap-2">
       {state === "loading" && (
@@ -70,18 +71,18 @@ export function ActionButtons({
             size="sm"
             variant="secondary"
             onClick={onInsert}
-            title={`Insert below selection (${Platform.isMacOS ? "⌘" : "Ctrl"}+Shift+Enter)`}
+            title={`Insert below selection (${isMacOS ? "⌘" : "Ctrl"}+Shift+Enter)`}
           >
             Insert
-            <InsertShortcutHint />
+            <InsertShortcutHint isMacOS={isMacOS} />
           </Button>
           <Button
             size="sm"
             onClick={onReplace}
-            title={`Replace selection (${Platform.isMacOS ? "⌘" : "Ctrl"}+Enter)`}
+            title={`Replace selection (${isMacOS ? "⌘" : "Ctrl"}+Enter)`}
           >
             Replace
-            <ReplaceShortcutHint />
+            <ReplaceShortcutHint isMacOS={isMacOS} />
           </Button>
         </>
       )}

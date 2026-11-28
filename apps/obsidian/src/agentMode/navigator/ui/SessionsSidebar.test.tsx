@@ -15,6 +15,8 @@ import type { ProjectFileRecord } from "@/projects/type";
 import { resetSettings } from "@/settings/model";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AppContext } from "@/context";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { type App, Notice } from "obsidian";
 import React from "react";
 
@@ -149,16 +151,19 @@ function renderSidebar(
       return null;
     }),
   };
+  const shell = createFakeUiShell();
   render(
     <AppContext.Provider value={plugin.app as unknown as App}>
-      <SessionsSidebar
-        manager={manager as unknown as AgentSessionManager}
-        plugin={plugin as unknown as CopilotPlugin}
-        customAgents={customAgents}
-      />
+      <UiShellContext.Provider value={shell}>
+        <SessionsSidebar
+          manager={manager as unknown as AgentSessionManager}
+          plugin={plugin as unknown as CopilotPlugin}
+          customAgents={customAgents}
+        />
+      </UiShellContext.Provider>
     </AppContext.Provider>
   );
-  return plugin;
+  return { ...plugin, notices: shell.notices };
 }
 
 function rowTitles(): string[] {
@@ -365,13 +370,13 @@ describe("SessionsSidebar", () => {
       manager.items = [chat("a.md", "Alpha", 1_000)];
       manager.open = new Set(["a.md"]);
       manager.closeChatSession.mockRejectedValueOnce(new Error("Agent is busy."));
-      renderSidebar(manager);
+      const { notices } = renderSidebar(manager);
 
       openMenuIn((await screen.findByRole("button", { name: /^Alpha/ })).parentElement!);
       fireEvent.click(screen.getByRole("menuitem", { name: "Shut down" }));
 
       await waitFor(() =>
-        expect(Notice).toHaveBeenCalledWith("Could not shut down chat: Agent is busy.")
+        expect(notices).toEqual([{ message: "Could not shut down chat: Agent is busy." }])
       );
     });
 
@@ -392,7 +397,7 @@ describe("SessionsSidebar", () => {
       manager.items = [chat("a.md", "Alpha", 1_000)];
       const failure = new Error("spawn failed");
       manager.openGlobalLanding.mockRejectedValueOnce(failure);
-      renderSidebar(manager);
+      const { notices } = renderSidebar(manager);
       await screen.findByRole("button", { name: "Alpha" });
 
       fireEvent.click(screen.getByRole("button", { name: "New chat" }));
@@ -400,7 +405,7 @@ describe("SessionsSidebar", () => {
       await waitFor(() =>
         expect(logError).toHaveBeenCalledWith("[AgentMode] sidebar new chat failed", failure)
       );
-      expect(Notice).toHaveBeenCalledWith("Failed to start a new chat. Please try again.");
+      expect(notices).toEqual([{ message: "Failed to start a new chat. Please try again." }]);
     });
 
     it("reloads the list when a chat opens or finishes so new chats appear for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
@@ -719,14 +724,14 @@ describe("SessionsSidebar", () => {
       const manager = new FakeManager();
       const failure = new Error("spawn failed");
       manager.openProjectLanding.mockRejectedValueOnce(failure);
-      renderSidebar(manager);
+      const { notices } = renderSidebar(manager);
 
       fireEvent.click(await screen.findByRole("button", { name: "New chat in Garden plans" }));
 
       await waitFor(() =>
         expect(logError).toHaveBeenCalledWith("[AgentMode] sidebar open project failed", failure)
       );
-      expect(Notice).toHaveBeenCalledWith("Failed to open project. Please try again.");
+      expect(notices).toEqual([{ message: "Failed to open project. Please try again." }]);
     });
 
     it("highlights the folder of the open project landing for https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
