@@ -17,6 +17,13 @@ export type PromptContent =
   | { type: "image"; mimeType: string; data: string }
   | { type: "resource_link"; uri: string; name?: string };
 
+export interface QueuedPrompt<TContext = unknown> {
+  readonly id: string;
+  readonly text: string;
+  readonly context?: TContext;
+  readonly promptContent?: PromptContent[];
+}
+
 export type StopReason = "end_turn" | "cancelled" | "refusal" | "max_tokens" | "max_turn_requests";
 
 export type AgentCancelCause = "permission_declined" | "unspecified";

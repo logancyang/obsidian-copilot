@@ -1,5 +1,11 @@
+import type { QueuedPrompt, TranscriptMessage } from "@copilot/protocol/messages";
+import type { PermissionPrompt } from "@copilot/protocol/permissions";
+import type { CurrentPlan } from "@copilot/protocol/plan";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
+import type { QuestionPrompt } from "@copilot/protocol/questions";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
+import type { AgentTask } from "@copilot/protocol/tasks";
+import { applyTranscriptOp, type TranscriptOp } from "@copilot/protocol/transcript";
 
 export type SessionId = string;
 
@@ -13,18 +19,54 @@ export type AgentSessionStatus =
   | "error"
   | "closed";
 
-export interface SessionState {
+export type ChatStateRecord = Readonly<Record<string, unknown>>;
+
+export interface SessionState<M extends TranscriptMessage = TranscriptMessage> {
   usage: SessionUsage | null;
   planUsage: PlanUsage | null;
+  transcript: readonly M[];
+  pendingToolPermissions: readonly PermissionPrompt[];
+  pendingQuestions: readonly QuestionPrompt[];
+  currentPlan: CurrentPlan | null;
+  tasks: readonly AgentTask[];
+  queuedPrompts: readonly QueuedPrompt<M["context"]>[];
+  chatStates: ChatStateRecord;
+  isStarting: boolean;
+  isTurnInFlight: boolean;
+  isReplyRunning: boolean;
+  hasPendingPlanPermission: boolean;
 }
 
-export const EMPTY_SESSION_STATE: SessionState = Object.freeze({ usage: null, planUsage: null });
+export const EMPTY_SESSION_STATE: SessionState<never> = Object.freeze({
+  usage: null,
+  planUsage: null,
+  transcript: Object.freeze([]),
+  pendingToolPermissions: Object.freeze([]),
+  pendingQuestions: Object.freeze([]),
+  currentPlan: null,
+  tasks: Object.freeze([]),
+  queuedPrompts: Object.freeze([]),
+  chatStates: Object.freeze({}),
+  isStarting: false,
+  isTurnInFlight: false,
+  isReplyRunning: false,
+  hasPendingPlanPermission: false,
+});
 
-export type SessionOp = {
-  [K in keyof SessionState]: { type: "slice"; key: K; value: SessionState[K] };
-}[keyof SessionState];
+export type SliceKey = Exclude<keyof SessionState, "transcript">;
 
-export function applySessionOp(state: SessionState, op: SessionOp): SessionState {
+export type SessionOp<M extends TranscriptMessage = TranscriptMessage> =
+  | { [K in SliceKey]: { type: "slice"; key: K; value: SessionState<M>[K] } }[SliceKey]
+  | { type: "transcript"; op: TranscriptOp<M> };
+
+export function applySessionOp<M extends TranscriptMessage>(
+  state: SessionState<M>,
+  op: SessionOp<M>
+): SessionState<M> {
+  if (op.type === "transcript") {
+    const transcript = applyTranscriptOp(state.transcript, op.op);
+    return transcript === state.transcript ? state : { ...state, transcript };
+  }
   if (Object.is(state[op.key], op.value)) return state;
   return { ...state, [op.key]: op.value };
 }

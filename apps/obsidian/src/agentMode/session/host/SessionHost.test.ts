@@ -1,10 +1,25 @@
-import { AgentSession } from "@/agentMode/session/AgentSession";
+import { mockTFile } from "@/__tests__/mockObsidian";
+import {
+  AgentSession,
+  type AgentSessionListener,
+  type AgentTask,
+} from "@/agentMode/session/AgentSession";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
 import { FakeHostChat, FakeHostChats } from "@/agentMode/session/host/testing/fakeHostChats";
-import type { BackendProcess, SessionUpdateHandler } from "@/agentMode/session/types";
+import { driveRecordedChat, reopenRecordedChat } from "@/agentMode/session/testing/recordedChat";
+import type {
+  AgentChatMessage,
+  BackendProcess,
+  LiveChatMessage,
+  SessionUpdateHandler,
+} from "@/agentMode/session/types";
+import type { MessageContext } from "@/types/message";
+import type { TFile } from "obsidian";
 import { SessionClient } from "@copilot/protocol/client";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
+import { findNonPlainField } from "@copilot/protocol/plainData";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
+import { EMPTY_SESSION_STATE } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
@@ -21,14 +36,29 @@ const PLAN_USAGE: PlanUsage = {
   updatedAt: 1,
 };
 
-interface Wired {
-  client: SessionClient;
-  received: HostFrame[];
+function aiMessage(id: string): AgentChatMessage {
+  return { id, message: "", sender: "AI", timestamp: null, isVisible: true, parts: [] };
 }
 
-function wire(host: SessionHost, deliver: (frame: HostFrame) => boolean = () => true): Wired {
-  const received: HostFrame[] = [];
-  const client = new SessionClient((frame) => send(frame));
+function userMessage(id: string): AgentChatMessage {
+  return { id, message: "Look at [[Plan]]", sender: "user", timestamp: null, isVisible: true };
+}
+
+function contextWith(note: TFile): MessageContext {
+  return { notes: [note], urls: [], folders: ["Projects"] };
+}
+
+interface Wired {
+  client: SessionClient<LiveChatMessage>;
+  received: HostFrame<LiveChatMessage>[];
+}
+
+function wire(
+  host: SessionHost,
+  deliver: (frame: HostFrame<LiveChatMessage>) => boolean = () => true
+): Wired {
+  const received: HostFrame<LiveChatMessage>[] = [];
+  const client = new SessionClient<LiveChatMessage>((frame) => send(frame));
   const send = host.connect((frame) => {
     received.push(frame);
     if (deliver(frame)) client.receive(frame);
@@ -54,7 +84,11 @@ describe("SessionHost", () => {
 
         client.watch("chat-1");
 
-        expect(client.getState("chat-1")).toEqual({ usage: usage(1_000), planUsage: PLAN_USAGE });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: usage(1_000),
+          planUsage: PLAN_USAGE,
+        });
       });
 
       it("sends each usage and plan usage change of a subscribed chat as numbered ops", () => {
@@ -97,7 +131,11 @@ describe("SessionHost", () => {
         late.client.watch("chat-1");
 
         expect(client.getState("chat-1")).toEqual(late.client.getState("chat-1"));
-        expect(client.getState("chat-1")).toEqual({ usage: usage(20_000), planUsage: null });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: usage(20_000),
+          planUsage: null,
+        });
       });
 
       it("keeps a replica fed through JSON equal to one fed directly, reading a field set to undefined as a missing one", () => {
@@ -131,7 +169,7 @@ describe("SessionHost", () => {
             type: "snapshot",
             liveChatId: "chat-1",
             seq: 2,
-            state: { usage: usage(1_000), planUsage: PLAN_USAGE },
+            state: { ...EMPTY_SESSION_STATE, usage: usage(1_000), planUsage: PLAN_USAGE },
           },
         ]);
       });
@@ -166,11 +204,19 @@ describe("SessionHost", () => {
           type: "snapshot",
           liveChatId: "chat-1",
           seq: 3,
-          state: { usage: usage(2_000), planUsage: PLAN_USAGE },
+          state: { ...EMPTY_SESSION_STATE, usage: usage(2_000), planUsage: PLAN_USAGE },
         });
-        expect(client.getState("chat-1")).toEqual({ usage: usage(2_000), planUsage: PLAN_USAGE });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: usage(2_000),
+          planUsage: PLAN_USAGE,
+        });
         chat.change({ usage: usage(4_000) });
-        expect(client.getState("chat-1")).toEqual({ usage: usage(4_000), planUsage: PLAN_USAGE });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: usage(4_000),
+          planUsage: PLAN_USAGE,
+        });
       });
 
       it("stops sending a chat's ops to a client once it unsubscribes", () => {
@@ -206,8 +252,16 @@ describe("SessionHost", () => {
 
         second.change({ usage: usage(60_000) });
 
-        expect(client.getState("chat-1")).toEqual({ usage: usage(1_000), planUsage: null });
-        expect(client.getState("chat-2")).toEqual({ usage: usage(60_000), planUsage: PLAN_USAGE });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: usage(1_000),
+          planUsage: null,
+        });
+        expect(client.getState("chat-2")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: usage(60_000),
+          planUsage: PLAN_USAGE,
+        });
       });
 
       it("gives a subscribe to a chat it cannot find an empty snapshot", () => {
@@ -220,7 +274,7 @@ describe("SessionHost", () => {
             type: "snapshot",
             liveChatId: "missing",
             seq: 0,
-            state: { usage: null, planUsage: null },
+            state: { ...EMPTY_SESSION_STATE, usage: null, planUsage: null },
           },
         ]);
       });
@@ -255,7 +309,7 @@ describe("SessionHost", () => {
           type: "snapshot",
           liveChatId: "chat-1",
           seq: 0,
-          state: { usage: usage(2_000), planUsage: null },
+          state: { ...EMPTY_SESSION_STATE, usage: usage(2_000), planUsage: null },
         });
       });
 
@@ -285,7 +339,239 @@ describe("SessionHost", () => {
           update: { sessionUpdate: "plan_usage_update", planUsage: PLAN_USAGE },
         });
 
-        expect(client.getState("chat-1")).toEqual({ usage: usage(42_000), planUsage: PLAN_USAGE });
+        expect(client.getState("chat-1")).toMatchObject({
+          usage: usage(42_000),
+          planUsage: PLAN_USAGE,
+        });
+      });
+
+      it("sends the transcript changes a chat committed as ops on its next notification, and nothing before it", () => {
+        const chat = new FakeHostChat();
+        const { client, received } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+        client.watch("chat-1");
+        const reply = chat.store.addMessage(aiMessage("reply-1"));
+        const added = chat.store.getMessage(reply);
+
+        chat.store.appendAgentText(reply, "Hel");
+        chat.store.appendAgentText(reply, "lo");
+        expect(received).toHaveLength(1);
+
+        chat.notify();
+
+        expect(received.slice(1).map((frame) => frame.type === "ops" && frame.ops)).toEqual([
+          [
+            { type: "transcript", op: { type: "add", message: added } },
+            {
+              type: "transcript",
+              op: expect.objectContaining({ type: "appendText", text: "Hel" }),
+            },
+            { type: "transcript", op: expect.objectContaining({ type: "appendText", text: "lo" }) },
+          ],
+        ]);
+        expect(client.getState("chat-1")?.transcript).toEqual(chat.store.getMessages());
+      });
+
+      it("keeps a client's transcript equal to the chat's through a recorded chat and its reopen", () => {
+        const chat = new FakeHostChat();
+        const { client } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+        client.watch("chat-1");
+
+        driveRecordedChat(chat.store);
+        chat.notify();
+        const saved = chat.store.getMessages();
+        reopenRecordedChat(chat.store, saved);
+        chat.notify();
+
+        expect(client.getState("chat-1")?.transcript).toEqual(chat.store.getMessages());
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 turns each note a message or queued prompt carries into a plain path and basename before it leaves the host, leaving the chat's own message holding the file", () => {
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const chat = new FakeHostChat();
+        const { client, received } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+        client.watch("chat-1");
+
+        const id = chat.store.addMessage({
+          ...userMessage("prompt-1"),
+          context: contextWith(note),
+        });
+        chat.store.loadMessages([...chat.store.getMessages()]);
+        chat.store.adoptNoteRows([{ ...userMessage("prompt-1"), context: contextWith(note) }]);
+        chat.change({
+          queuedPrompts: [{ id: "queued-1", text: "next", context: contextWith(note) }],
+        });
+
+        const plainNote = { path: "Projects/Plan.md", basename: "Plan" };
+        expect(chat.store.getMessage(id)?.context?.notes[0]).toBe(note);
+        expect(client.getState("chat-1")?.transcript[0].context?.notes).toEqual([plainNote]);
+        expect(client.getState("chat-1")?.queuedPrompts[0].context?.notes).toEqual([plainNote]);
+        for (const frame of received) expect(findNonPlainField(frame)).toBeNull();
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 sends a pending question without its abort signal", () => {
+        const question = {
+          sessionId: "acp-1",
+          requestId: "ask-1",
+          questions: [{ question: "Which file?", options: [{ label: "Plan.md" }] }],
+          signal: new AbortController().signal,
+        };
+        const chat = new FakeHostChat();
+        const { client, received } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+        client.watch("chat-1");
+
+        chat.change({ questions: [question], status: "awaiting_permission" });
+
+        expect(client.getState("chat-1")?.pendingQuestions).toEqual([
+          { sessionId: "acp-1", requestId: "ask-1", questions: question.questions },
+        ]);
+        expect(client.getState("chat-1")?.isTurnInFlight).toBe(true);
+        for (const frame of received) expect(findNonPlainField(frame)).toBeNull();
+      });
+
+      it.each([
+        ["status", (l: AgentSessionListener) => l.onStatusChanged("idle")],
+        ["plan", (l: AgentSessionListener) => l.onCurrentPlanChanged?.()],
+        ["task", (l: AgentSessionListener) => l.onTasksChanged?.()],
+        ["queued prompt", (l: AgentSessionListener) => l.onQueuedPromptsChanged?.()],
+      ])(
+        "sends what changed when the chat reports it through its %s notification",
+        (_kind, notify) => {
+          const task: AgentTask = {
+            toolCallId: "call-1",
+            kind: "command",
+            description: "ls",
+            status: "running",
+          };
+          const chat = new FakeHostChat();
+          const { client } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+          client.watch("chat-1");
+          const reply = chat.store.addMessage(aiMessage("reply-1"));
+
+          Object.assign(chat, { getTasks: () => [task] });
+          for (const listener of chat.listeners) notify(listener);
+
+          expect(client.getState("chat-1")?.tasks).toEqual([task]);
+          expect(client.getState("chat-1")?.transcript.map((m) => m.id)).toEqual([reply]);
+        }
+      );
+
+      it("sends a chat's card states as a plain record", () => {
+        const chat = new FakeHostChat();
+        const { client } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+        client.watch("chat-1");
+
+        chat.change({ chatStates: new Map([["feedback-offer", { status: "open" }]]) });
+
+        expect(client.getState("chat-1")?.chatStates).toEqual({
+          "feedback-offer": { status: "open" },
+        });
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 sends nothing when a chat hands out a fresh list of the same pending prompts or a fresh record of the same card states", () => {
+        const permission = {
+          sessionId: "acp-1",
+          toolCall: { toolCallId: "call-1", title: "Run ls" },
+          options: [{ optionId: "allow", name: "Allow", kind: "allow_once" as const }],
+        };
+        const chat = new FakeHostChat(null, null, { toolPermissions: [permission] });
+        const { client, received } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat })));
+        client.watch("chat-1");
+
+        chat.change({ chatStates: new Map() });
+        chat.notify();
+
+        expect(received.map((frame) => frame.type)).toEqual(["snapshot"]);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 gives a client that subscribes before a chat's next notification its waiting changes once, in the snapshot", () => {
+        const chat = new FakeHostChat();
+        const host = new SessionHost(new FakeHostChats({ "chat-1": chat }));
+        const first = wire(host);
+        first.client.watch("chat-1");
+        const reply = chat.store.addMessage(aiMessage("reply-1"));
+        chat.store.appendAgentText(reply, "Hello");
+
+        const late = wire(host);
+        late.client.watch("chat-1");
+        chat.notify();
+
+        expect(late.client.getState("chat-1")?.transcript).toEqual(chat.store.getMessages());
+        expect(first.client.getState("chat-1")?.transcript).toEqual(chat.store.getMessages());
+      });
+
+      it("gives a chat shown again everything it streamed while no client watched it", () => {
+        const chat = new FakeHostChat();
+        const host = new SessionHost(new FakeHostChats({ "chat-1": chat }));
+        const { client } = wire(host);
+        const release = client.watch("chat-1");
+        const reply = chat.store.addMessage(aiMessage("reply-1"));
+        chat.store.appendAgentText(reply, "Counting: 1");
+        chat.notify();
+        release();
+
+        chat.store.appendAgentText(reply, ", 2, 3");
+        chat.store.markTurnComplete(reply, "end_turn", 900);
+        chat.notify();
+        expect(chat.listeners.size).toBe(0);
+
+        client.watch("chat-1");
+
+        expect(client.getState("chat-1")?.transcript).toEqual(chat.store.getMessages());
+        expect(client.getState("chat-1")?.transcript[0].message).toBe("Counting: 1, 2, 3");
+      });
+
+      it("sends only plain data, unchanged by a JSON round trip, for a real chat's streamed reply, tool call, plan and question", () => {
+        let handler: SessionUpdateHandler | null = null;
+        const backend = {
+          registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+            handler = h;
+            return () => {};
+          },
+        } as unknown as BackendProcess;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "acp-1",
+          internalId: "chat-1",
+          backendId: "claude",
+        });
+        const { client, received } = wire(
+          new SessionHost(new FakeHostChats({ "chat-1": session }))
+        );
+        client.watch("chat-1");
+        driveRecordedChat(session.store);
+        session.store.addMessage(aiMessage("reply-live"));
+        for (const update of [
+          { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Thinking" } },
+          { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done." } },
+          {
+            sessionUpdate: "tool_call",
+            toolCallId: "call-9",
+            title: "Read a.md",
+            kind: "read",
+            status: "pending",
+            rawInput: { path: "a.md" },
+          },
+          {
+            sessionUpdate: "plan",
+            entries: [{ content: "Read", priority: "high", status: "pending" }],
+          },
+          { sessionUpdate: "usage_update", usage: usage(42_000) },
+        ]) {
+          handler!({ sessionId: "acp-1", update: update as never });
+        }
+        void session.handleAskUserQuestion({
+          sessionId: "acp-1",
+          requestId: "ask-1",
+          questions: [{ question: "Which?", options: [{ label: "a" }] }],
+          signal: new AbortController().signal,
+        });
+
+        expect(received.length).toBeGreaterThan(1);
+        for (const frame of received) {
+          expect(findNonPlainField(frame)).toBeNull();
+          expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);
+        }
+        expect(client.getState("chat-1")?.transcript).toEqual(session.store.getMessages());
       });
     });
 

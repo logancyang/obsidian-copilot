@@ -1,15 +1,58 @@
-import type { AgentSessionListener } from "@/agentMode/session/AgentSession";
+import type { AgentSessionListener, AgentTask } from "@/agentMode/session/AgentSession";
+import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
+import { EMPTY_CHAT_STATES, type ChatStates } from "@/agentMode/session/chatExtension";
 import type { HostChat, HostChats } from "@/agentMode/session/host/SessionHost";
+import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
+import type {
+  AskUserQuestionPrompt,
+  CurrentPlan,
+  PermissionPrompt,
+  QueuedPrompt,
+} from "@/agentMode/session/types";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
+import type { AgentSessionStatus } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
+
+export interface FakeHostChatState {
+  usage: SessionUsage | null;
+  planUsage: PlanUsage | null;
+  status: AgentSessionStatus;
+  replyRunning: boolean;
+  pendingPlanPermission: boolean;
+  currentPlan: CurrentPlan | null;
+  toolPermissions: readonly PermissionPrompt[];
+  questions: readonly AskUserQuestionPrompt[];
+  tasks: readonly AgentTask[];
+  queuedPrompts: readonly QueuedPrompt[];
+  chatStates: ChatStates;
+}
+
+const IDLE_CHAT: FakeHostChatState = {
+  usage: null,
+  planUsage: null,
+  status: "idle",
+  replyRunning: false,
+  pendingPlanPermission: false,
+  currentPlan: null,
+  toolPermissions: [],
+  questions: [],
+  tasks: [],
+  queuedPrompts: [],
+  chatStates: EMPTY_CHAT_STATES,
+};
 
 export class FakeHostChat implements HostChat {
   readonly listeners = new Set<AgentSessionListener>();
+  readonly store = new AgentMessageStore(TEST_TRANSCRIPT_SOURCES);
+  private state: FakeHostChatState;
 
   constructor(
-    private usage: SessionUsage | null = null,
-    private planUsage: PlanUsage | null = null
-  ) {}
+    usage: SessionUsage | null = null,
+    planUsage: PlanUsage | null = null,
+    state: Partial<FakeHostChatState> = {}
+  ) {
+    this.state = { ...IDLE_CHAT, usage, planUsage, ...state };
+  }
 
   subscribe(listener: AgentSessionListener): () => void {
     this.listeners.add(listener);
@@ -17,16 +60,55 @@ export class FakeHostChat implements HostChat {
   }
 
   getSessionUsage(): SessionUsage | null {
-    return this.usage;
+    return this.state.usage;
   }
 
   getPlanUsage(): PlanUsage | null {
-    return this.planUsage;
+    return this.state.planUsage;
   }
 
-  change(next: { usage?: SessionUsage | null; planUsage?: PlanUsage | null }): void {
-    if (next.usage !== undefined) this.usage = next.usage;
-    if (next.planUsage !== undefined) this.planUsage = next.planUsage;
+  getStatus(): AgentSessionStatus {
+    return this.state.status;
+  }
+
+  isReplyRunning(): boolean {
+    return this.state.replyRunning;
+  }
+
+  hasPendingPlanPermission(): boolean {
+    return this.state.pendingPlanPermission;
+  }
+
+  getCurrentPlan(): CurrentPlan | null {
+    return this.state.currentPlan;
+  }
+
+  getPendingToolPermissions(): PermissionPrompt[] {
+    return [...this.state.toolPermissions];
+  }
+
+  getPendingAskUserQuestions(): AskUserQuestionPrompt[] {
+    return [...this.state.questions];
+  }
+
+  getTasks(): readonly AgentTask[] {
+    return this.state.tasks;
+  }
+
+  getQueuedPrompts(): readonly QueuedPrompt[] {
+    return this.state.queuedPrompts;
+  }
+
+  getChatStates(): ChatStates {
+    return this.state.chatStates;
+  }
+
+  change(next: Partial<FakeHostChatState>): void {
+    this.state = { ...this.state, ...next };
+    this.notify();
+  }
+
+  notify(): void {
     for (const listener of this.listeners) listener.onMessagesChanged();
   }
 }

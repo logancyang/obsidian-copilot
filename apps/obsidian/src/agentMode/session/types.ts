@@ -9,10 +9,13 @@ import type {
   ModelEntry,
   ModelSelection,
 } from "@copilot/protocol/backendState";
+import type { SessionClient } from "@copilot/protocol/client";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import type {
   AgentPlanEntry,
   CompactionSnapshot,
   PromptContent,
+  QueuedPrompt as ProtocolQueuedPrompt,
   StopReason,
   TranscriptMessage,
 } from "@copilot/protocol/messages";
@@ -22,9 +25,9 @@ import type {
   PermissionPrompt,
 } from "@copilot/protocol/permissions";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
-import type { AgentQuestion, AgentQuestionAnswers } from "@copilot/protocol/questions";
+import type { AgentQuestionAnswers, QuestionPrompt } from "@copilot/protocol/questions";
 import type { ProjectScopeId } from "@copilot/protocol/scope";
-import type { SessionId } from "@copilot/protocol/session";
+import type { SessionId, SessionState } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 import type { TaskEndStatus, TaskStart } from "@copilot/protocol/tasks";
 import type {
@@ -80,7 +83,11 @@ export type {
 } from "@copilot/protocol/permissions";
 export type { CurrentPlan, PlanDecisionAction, PlanProposalDecision } from "@copilot/protocol/plan";
 export type { PlanUsage, UsageWindow } from "@copilot/protocol/planUsage";
-export type { AgentQuestion, AgentQuestionAnswers } from "@copilot/protocol/questions";
+export type {
+  AgentQuestion,
+  AgentQuestionAnswers,
+  QuestionPrompt,
+} from "@copilot/protocol/questions";
 export type { SessionId } from "@copilot/protocol/session";
 export type { SessionUsage } from "@copilot/protocol/sessionUsage";
 export type { TaskEndStatus, TaskKind, TaskStart } from "@copilot/protocol/tasks";
@@ -280,10 +287,7 @@ export const PERMISSION_REJECT_KINDS: readonly PermissionOptionKind[] = [
   "reject_always",
 ];
 
-export interface AskUserQuestionPrompt {
-  sessionId: SessionId;
-  requestId: string;
-  questions: AgentQuestion[];
+export interface AskUserQuestionPrompt extends QuestionPrompt {
   signal?: AbortSignal;
 }
 
@@ -341,12 +345,7 @@ export interface PromptInput {
   prompt: PromptContent[];
 }
 
-export interface QueuedPrompt {
-  readonly id: string;
-  readonly text: string;
-  readonly context?: MessageContext;
-  readonly promptContent?: PromptContent[];
-}
+export type QueuedPrompt = ProtocolQueuedPrompt<MessageContext>;
 
 export interface TurnDiff {
   root: string;
@@ -418,9 +417,17 @@ export interface BackendProcess {
   shutdown(): Promise<void>;
 }
 
-export interface AgentChatMessage extends TranscriptMessage<MessageContext> {
+export interface AgentChatMessage<
+  TContext extends MessageContext<NoteRef> = MessageContext,
+> extends TranscriptMessage<TContext> {
   memorySaves?: readonly MemorySave[];
   agentMentions?: readonly AgentMention[];
 }
+
+export type LiveChatMessage = AgentChatMessage<MessageContext<NoteRef>>;
+
+export type LiveChatState = SessionState<LiveChatMessage>;
+
+export type LiveChatClient = SessionClient<LiveChatMessage>;
 
 export type NewAgentChatMessage = Omit<AgentChatMessage, "id"> & { id?: string };

@@ -1,12 +1,8 @@
-import {
-  readChatState,
-  type ChatStateHost,
-  type ChatStateKey,
-  type ChatStates,
-} from "@/agentMode/session/chatExtension";
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { ChatStateHost, ChatStateKey } from "@/agentMode/session/chatExtension";
+import type { LiveChatMessage } from "@/agentMode/session/types";
 import { USER_SENDER } from "@/constants";
 import type CopilotPlugin from "@/main";
+import type { ChatStateRecord } from "@copilot/protocol/session";
 import React from "react";
 
 export interface ChatCardContext {
@@ -21,7 +17,7 @@ export interface PlacedChatCard {
 
 export interface ChatCardSlot<S> {
   key: ChatStateKey<S>;
-  place(state: S, messages: ReadonlyArray<AgentChatMessage>): readonly PlacedChatCard[];
+  place(state: S, messages: ReadonlyArray<LiveChatMessage>): readonly PlacedChatCard[];
   render(state: S, cardId: string, ctx: ChatCardContext): React.ReactNode;
 }
 
@@ -32,7 +28,7 @@ export function defineChatCardSlot<S>(slot: ChatCardSlot<S>): ChatCardSlot<unkno
 }
 
 export function findTrailingCardIndex(
-  messages: ReadonlyArray<AgentChatMessage>,
+  messages: ReadonlyArray<LiveChatMessage>,
   afterUserMessageId: string | null
 ): number {
   const start = messages.findIndex((message) => message.id === afterUserMessageId);
@@ -44,15 +40,17 @@ export function findTrailingCardIndex(
 }
 
 export function placeChatCards(
-  visible: ReadonlyArray<AgentChatMessage>,
-  messages: ReadonlyArray<AgentChatMessage>,
-  states: ChatStates,
+  visible: ReadonlyArray<LiveChatMessage>,
+  messages: ReadonlyArray<LiveChatMessage>,
+  states: ChatStateRecord,
   ctx: ChatCardContext,
   slots: readonly ChatCardSlot<unknown>[]
 ): ReadonlyMap<number, readonly React.ReactNode[]> {
   const byIndex = new Map<number, React.ReactNode[]>();
   for (const slot of slots) {
-    const state = readChatState(states, slot.key);
+    const state = Object.prototype.hasOwnProperty.call(states, slot.key.id)
+      ? states[slot.key.id]
+      : slot.key.initial;
     for (const card of slot.place(state, messages)) {
       const index = findTrailingCardIndex(visible, card.afterUserMessageId);
       if (index === -1) continue;

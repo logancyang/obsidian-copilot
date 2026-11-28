@@ -2,7 +2,7 @@ import { startReleaseUpdateCheck } from "@/services/releaseUpdateNotice";
 import { releaseCursorAssociation } from "@/editor/releaseCursorAssociation";
 import { registerNoteHeaderAction } from "@/editor/registerNoteHeaderAction";
 import type { AgentSessionManager, HiddenAgentChats, SkillManager } from "@/agentMode";
-import type { SessionClient } from "@copilot/protocol/client";
+import type { LiveChatClient } from "@/agentMode/session/types";
 import { CustomAgentStore, runCustomAgentStoreWhileEnabled } from "@/agents/CustomAgentStore";
 import { registerStartAgentChatCommand } from "@/agents/startAgentChatCommand";
 import { isNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -387,7 +387,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
     let customAgents: CustomAgentStore | undefined;
     let hiddenAgentChats: HiddenAgentChats | undefined;
-    let sessionClient: SessionClient | undefined;
+    let sessionClient: LiveChatClient | undefined;
     if (agentMode) {
       const [
         {

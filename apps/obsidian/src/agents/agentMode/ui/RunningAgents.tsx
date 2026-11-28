@@ -1,5 +1,5 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { LiveChatMessage } from "@/agentMode/session/types";
 import {
   RunningRow,
   StopTaskButton,
@@ -62,7 +62,7 @@ export function runningAgentsSlot({
 }
 
 interface ChatRunningAgentsInput {
-  messages: readonly AgentChatMessage[];
+  messages: readonly LiveChatMessage[];
   chat: AgentSession | null;
   hiddenChats: HiddenAgentChats | undefined;
   agents: readonly CustomAgent[];

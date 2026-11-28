@@ -1,4 +1,4 @@
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { LiveChatMessage } from "@/agentMode/session/types";
 import type { AgentInputDraftControls } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { type ProjectConfig } from "@/aiParams";
 import { useSelectedTextContexts } from "@/selection/selectionStore";
@@ -23,7 +23,7 @@ export function useChatRelevantNotesContext(
   root: HTMLElement | null,
   id: string,
   draft: AgentInputDraftControls,
-  messages: AgentChatMessage[],
+  messages: readonly LiveChatMessage[],
   project?: ProjectConfig
 ): void {
   const store = getChatRelevantNotesStore(app);

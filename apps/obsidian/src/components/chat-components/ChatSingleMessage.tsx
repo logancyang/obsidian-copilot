@@ -38,7 +38,7 @@ import { parseToolCallMarkers } from "@/LLMProviders/chainRunner/utils/toolCallP
 import { parseReasoningBlock } from "@/LLMProviders/chainRunner/utils/AgentReasoningState";
 import { processInlineCitations } from "@/LLMProviders/chainRunner/utils/citationUtils";
 import { logError } from "@/logger";
-import { ChatMessage } from "@/types/message";
+import type { ChatMessage, NoteRef } from "@/types/message";
 import { extractYoutubeVideoId, insertAtCursor } from "@/utils";
 import { preprocessAIResponse } from "@/utils/markdownPreprocess";
 import { renderMarkdown } from "@/utils/renderMarkdown";
@@ -191,7 +191,7 @@ const linkInlineCitations = (root: HTMLElement): void => {
   });
 };
 
-function MessageContext({ message }: { message: ChatMessage }) {
+function MessageContext({ message }: { message: ChatMessage<NoteRef> }) {
   const context = message.context && attachedContext(message.context, message.message);
   if (
     !context ||
@@ -283,7 +283,7 @@ function MessageContext({ message }: { message: ChatMessage }) {
 }
 
 interface ChatSingleMessageProps {
-  message: ChatMessage;
+  message: ChatMessage<NoteRef>;
   app: App;
   sourcePath?: string;
   isStreaming: boolean;

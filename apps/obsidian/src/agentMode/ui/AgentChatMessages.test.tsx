@@ -12,7 +12,6 @@ import type {
 } from "@/agentMode/session/types";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
 import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
-import { EMPTY_CHAT_STATES, withChatState } from "@/agentMode/session/chatExtension";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import { AppContext } from "@/context";
@@ -26,6 +25,7 @@ import React from "react";
 
 type AgentChatMessagesProps = React.ComponentProps<typeof AgentChatMessages>;
 
+const NO_CHAT_STATES = Object.freeze({});
 const mockSingleMessageRender = jest.fn();
 const mockTrailRender = jest.fn();
 const mockScrollState = { paused: false, onResume: jest.fn() };
@@ -271,7 +271,7 @@ function messagesProps(
     pendingAskUserQuestions: [],
     chatBackend,
     isLoading,
-    chatStates: EMPTY_CHAT_STATES,
+    chatStates: NO_CHAT_STATES,
     ...overrides,
   };
 }
@@ -346,7 +346,7 @@ describe("AgentChatMessages", () => {
 
     it("shows the feedback card right after the reply of the turn that raised it", () => {
       const { container } = renderMessages(FEEDBACK_TRANSCRIPT, false, {
-        chatStates: withChatState(EMPTY_CHAT_STATES, FEEDBACK_OFFER, OPEN_OFFER),
+        chatStates: { [FEEDBACK_OFFER.id]: OPEN_OFFER },
       });
 
       const text = container.textContent ?? "";
@@ -361,25 +361,21 @@ describe("AgentChatMessages", () => {
 
     it("hides a dismissed feedback card", () => {
       renderMessages(FEEDBACK_TRANSCRIPT, false, {
-        chatStates: withChatState(EMPTY_CHAT_STATES, FEEDBACK_OFFER, {
-          ...OPEN_OFFER,
-          status: "dismissed",
-        }),
+        chatStates: { [FEEDBACK_OFFER.id]: { ...OPEN_OFFER, status: "dismissed" } },
       });
 
       expect(screen.queryByTestId("agent-feedback-card")).toBeNull();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/860 shows each connector card after the reply of the turn that asked for it, beside its feedback card, and hides dismissed ones", () => {
-      const chatStates = withChatState(
-        withChatState(EMPTY_CHAT_STATES, FEEDBACK_OFFER, OPEN_OFFER),
-        CONNECTOR_CARDS,
-        [
+      const chatStates = {
+        [FEEDBACK_OFFER.id]: OPEN_OFFER,
+        [CONNECTOR_CARDS.id]: [
           { serviceId: "notion", afterUserTurn: 1, dismissed: false, reported: null },
           { serviceId: "linear", afterUserTurn: 2, dismissed: false, reported: null },
           { serviceId: "todoist", afterUserTurn: 2, dismissed: true, reported: null },
-        ]
-      );
+        ],
+      };
 
       const { container } = renderMessages(FEEDBACK_TRANSCRIPT, false, {
         chatStates,
@@ -890,7 +886,7 @@ describe("AgentChatMessages", () => {
             pendingAskUserQuestions={[]}
             chatBackend={chatBackend}
             isLoading={false}
-            chatStates={EMPTY_CHAT_STATES}
+            chatStates={NO_CHAT_STATES}
           />
         </AgentTasksProvider>
       );

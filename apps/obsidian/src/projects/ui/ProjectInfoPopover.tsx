@@ -1,5 +1,5 @@
 import { buildChatFileChanges } from "@/agentMode/session/turnFileChanges";
-import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types";
+import type { LiveChatMessage, TurnFileChange } from "@/agentMode/session/types";
 import { FileChangeCounts } from "@/agentMode/ui/FileChangeSummary";
 import {
   FileDetailRow,
@@ -67,7 +67,7 @@ export function ProjectInfoPanel({
 interface ProjectInfoContentProps {
   app: App;
   projectId: string;
-  messages: readonly AgentChatMessage[];
+  messages: readonly LiveChatMessage[];
   onClose: () => void;
 }
 
@@ -96,7 +96,7 @@ function ProjectInfoContent({
 interface ProjectInfoPopoverProps {
   app: App;
   project: ProjectConfig;
-  messages: readonly AgentChatMessage[];
+  messages: readonly LiveChatMessage[];
   container?: HTMLElement | null;
 }
 

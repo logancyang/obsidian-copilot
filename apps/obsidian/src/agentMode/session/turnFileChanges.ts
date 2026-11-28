@@ -33,7 +33,7 @@ const EMPTY_CHAT_FILE_CHANGES: readonly TurnFileChange[] = Object.freeze([]);
 // A file changed in several turns reads as one change from before its first change to after its last, as a turn
 // folds its own edits, so a file the chat created stays new. https://github.com/Brevilabs/obsidian-copilot-private/issues/839
 export function buildChatFileChanges(
-  messages: readonly AgentChatMessage[]
+  messages: readonly Pick<AgentChatMessage, "fileChanges">[]
 ): readonly TurnFileChange[] {
   const spans = new Map<string, { first: TurnFileChange; last: TurnFileChange }>();
   for (const message of [...messages].reverse()) {

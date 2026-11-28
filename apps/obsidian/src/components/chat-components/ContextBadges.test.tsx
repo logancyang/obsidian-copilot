@@ -60,6 +60,22 @@ describe("ContextBadges", () => {
       expect(screen.getByRole("tooltip").textContent).toBe(path);
     });
 
+    it.each([
+      ["Projects/Plan.md", "Plan", null],
+      ["attachments/report.final.pdf", "report.final", "pdf"],
+      ["Inbox/README", "README", null],
+    ])(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 labels a note given only as path %s and basename by the same name and file type as its vault file",
+      (path, basename, type) => {
+        render(<ContextNoteBadge note={{ path, basename }} />);
+
+        expect(screen.getByTestId("label").textContent).toBe(basename);
+        expect(screen.getByRole("tooltip").textContent).toBe(path);
+        if (type) expect(screen.getByText(type)).toBeTruthy();
+        else expect(screen.queryByText("md")).toBeNull();
+      }
+    );
+
     it("labels a Markdown note by its name alone", () => {
       renderBadge("Research/plan.md");
 

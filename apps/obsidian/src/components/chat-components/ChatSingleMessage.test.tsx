@@ -298,6 +298,33 @@ describe("ChatSingleMessage", () => {
       );
     });
 
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 shows a chip for each attached note a message names by path and basename alone", () => {
+      render(
+        <TooltipProvider>
+          <ChatSingleMessage
+            message={{
+              ...baseMessage,
+              sender: "user",
+              context: {
+                notes: [
+                  { path: "Projects/Plan.md", basename: "Plan" },
+                  { path: "attachments/report.pdf", basename: "report" },
+                ],
+                urls: [],
+              },
+            }}
+            app={createAppStub()}
+            isStreaming={false}
+          />
+        </TooltipProvider>
+      );
+
+      expect(screen.getByText("Plan")).toBeTruthy();
+      expect(screen.getByText("report")).toBeTruthy();
+      expect(screen.getByText("pdf")).toBeTruthy();
+      expect(screen.queryByText("md")).toBeNull();
+    });
+
     describe("sent context selections", () => {
       it.each(["note", "web"] as const)(
         "shows one full-excerpt tooltip for a sent %s selection https://github.com/Brevilabs/obsidian-copilot-private/issues/465",

@@ -1,5 +1,5 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { LiveChatMessage } from "@/agentMode/session/types";
 import { ASK_AGENT_TOOL_NAME } from "@/agents/agentMentionPrompt";
 import { restoreAgentMentions, type AgentMention } from "@/agents/agentMentions";
 import { agentToolCall } from "@/agents/agentMode/agentToolCalls";
@@ -12,9 +12,9 @@ export interface RelayRun {
   run: AgentMention | undefined;
 }
 
-const parsed = new WeakMap<AgentChatMessage, AgentReply | null>();
+const parsed = new WeakMap<LiveChatMessage, AgentReply | null>();
 
-function relayOf(message: AgentChatMessage): AgentReply | null {
+function relayOf(message: LiveChatMessage): AgentReply | null {
   if (message.sender !== USER_SENDER) return null;
   if (!parsed.has(message)) parsed.set(message, readAgentReply(message.message));
   return parsed.get(message) ?? null;
@@ -22,7 +22,7 @@ function relayOf(message: AgentChatMessage): AgentReply | null {
 
 // A relayed reply is read from the plugin's marker on the message, never from an agent's own reply, and drawn from the run saved on the message that asked.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/947
-export function relayRuns(messages: readonly AgentChatMessage[]): ReadonlyMap<string, RelayRun> {
+export function relayRuns(messages: readonly LiveChatMessage[]): ReadonlyMap<string, RelayRun> {
   const runs = new Map<string, AgentMention>();
   for (const message of messages) {
     for (const mention of message.agentMentions ?? []) runs.set(mention.id, mention);
@@ -38,7 +38,7 @@ export function relayRuns(messages: readonly AgentChatMessage[]): ReadonlyMap<st
 // A saved ask_teammate call doesn't name the run it started, so its card finds the run its agent has on the nearest message at or before the call: an ask saves its run on the last message before it, and a message to an agent already working goes to that run.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/967
 export function findRun(
-  messages: readonly AgentChatMessage[],
+  messages: readonly LiveChatMessage[],
   ref: RunRef
 ): AgentMention | undefined {
   if ("runId" in ref) {
@@ -61,9 +61,9 @@ export function restoreRelayedRuns(
 ): void {
   const messages = chat.getDisplayMessages();
   const known = new Set(messages.flatMap((m) => m.agentMentions ?? []).map((run) => run.id));
-  const asking = new Map<string, AgentChatMessage>();
-  const relayed = new Map<string, { at: AgentChatMessage; marker: AgentReplyMarker }>();
-  let lastUser: AgentChatMessage | undefined;
+  const asking = new Map<string, LiveChatMessage>();
+  const relayed = new Map<string, { at: LiveChatMessage; marker: AgentReplyMarker }>();
+  let lastUser: LiveChatMessage | undefined;
   for (const message of messages) {
     for (const part of message.parts ?? []) {
       const call = part.kind === "tool_call" ? agentToolCall(part) : null;
@@ -80,7 +80,7 @@ export function restoreRelayedRuns(
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/976
     if (at && !known.has(marker.mention)) relayed.set(marker.mention, { at, marker });
   }
-  const runs = new Map<AgentChatMessage, AgentMention[]>();
+  const runs = new Map<LiveChatMessage, AgentMention[]>();
   for (const { at, marker } of relayed.values()) {
     const [run] = restoreAgentMentions([
       {

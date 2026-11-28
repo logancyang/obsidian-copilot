@@ -1,4 +1,4 @@
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { LiveChatMessage } from "@/agentMode/session/types";
 import type { ToolCardKind } from "@/agentMode/ui/activityGroups";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 import { codeStringField, copilotToolCall } from "@/agentMode/ui/copilotToolCall";
@@ -24,7 +24,7 @@ function savedRule(part: ToolCallPart): string | null {
   return typeof rule === "string" ? sameRule(rule) : null;
 }
 
-export function memorySaveTrail(message: AgentChatMessage): MemorySaveTrail | null {
+export function memorySaveTrail(message: LiveChatMessage): MemorySaveTrail | null {
   const saves = message.memorySaves;
   if (!saves?.length) return null;
   const calls = (message.parts ?? []).filter(

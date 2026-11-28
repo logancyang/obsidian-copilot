@@ -1,5 +1,5 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { AgentChatMessage, LiveChatMessage } from "@/agentMode/session/types";
 import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
 import { FilesChangedCard } from "@/agentMode/ui/FilesChangedCard";
 import { TaskDetailFrame, useStickToBottom } from "@/agentMode/ui/TaskDetailView";
@@ -99,7 +99,7 @@ interface ChatAskedAgentViewProps {
   run: AgentMention;
   chat: AgentSession | null;
   hiddenChats: HiddenAgentChats | undefined;
-  messages: readonly AgentChatMessage[];
+  messages: readonly LiveChatMessage[];
   agents: readonly CustomAgent[];
   app: App;
   onBack: () => void;

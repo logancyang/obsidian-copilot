@@ -1,6 +1,10 @@
-import { SessionClientContext, useSessionSlice } from "@/agentMode/ui/hooks/useSessionSlice";
+import {
+  SessionClientContext,
+  useLiveChatState,
+  useSessionSlice,
+} from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
-import type { SessionClient } from "@copilot/protocol/client";
+import type { LiveChatClient } from "@/agentMode/session/types";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 import { act, renderHook } from "@testing-library/react";
@@ -12,7 +16,7 @@ const PLAN_USAGE: PlanUsage = {
   updatedAt: 1,
 };
 
-function withClient(client: SessionClient) {
+function withClient(client: LiveChatClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return <SessionClientContext.Provider value={client}>{children}</SessionClientContext.Provider>;
   };
@@ -141,6 +145,43 @@ describe("useSessionSlice", () => {
       expect(() => renderHook(() => useSessionSlice("chat-1", "usage"))).toThrow(
         "useSessionSlice needs a SessionClientContext provider above it."
       );
+    });
+  });
+  describe("useLiveChatState()", () => {
+    it("returns the chat's whole state on its first render, transcript included", () => {
+      const reply = {
+        id: "reply-1",
+        sender: "AI",
+        message: "Hi",
+        timestamp: null,
+        isVisible: true,
+      };
+      const fake = fakeSessionClient({ "chat-1": { transcript: [reply], isTurnInFlight: true } });
+      const seen: unknown[] = [];
+
+      renderHook(
+        () => {
+          const state = useLiveChatState("chat-1");
+          seen.push(state.transcript);
+          return state;
+        },
+        { wrapper: withClient(fake.client) }
+      );
+
+      expect(seen[0]).toEqual([reply]);
+    });
+
+    it("returns a new state when any slice changes, the transcript included", () => {
+      const fake = fakeSessionClient({ "chat-1": {} });
+      const { result } = renderHook(() => useLiveChatState("chat-1"), {
+        wrapper: withClient(fake.client),
+      });
+      const before = result.current;
+
+      act(() => fake.setState("chat-1", { isReplyRunning: true }));
+
+      expect(result.current).not.toBe(before);
+      expect(result.current.isReplyRunning).toBe(true);
     });
   });
 });

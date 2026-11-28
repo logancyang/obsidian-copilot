@@ -1,3 +1,4 @@
+import { EMPTY_SESSION_STATE } from "@copilot/protocol/session";
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
 import { FakeHostChat, FakeHostChats } from "@/agentMode/session/host/testing/fakeHostChats";
@@ -33,7 +34,11 @@ describe("inProcessTransport", () => {
 
         client.watch("chat-1");
 
-        expect(client.getState("chat-1")).toEqual({ usage: USAGE, planUsage: null });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: USAGE,
+          planUsage: null,
+        });
       }
     );
 

@@ -122,11 +122,19 @@ Then in either case:
   check" → `packages/protocol/src/` (`frames.ts`, `session.ts`, `client.ts`,
   `plainData.ts`)
 - "Turning a chat's changes into numbered ops, and the
-  in-process transport to the desktop panel's client" → `session/host/`
+  in-process transport to the desktop panel's client" → `session/host/`;
+  a value that is not plain data (a `TFile` note, an `AbortSignal`, a `Map`)
+  becomes plain there (a note becomes a `NoteRef`), and the chat's own
+  messages keep their shape
+- "A new piece of chat state a chat UI shows" → a slice of `SessionState`
+  in `packages/protocol/src/session.ts`, read from the chat in
+  `session/host/SessionHost.ts`; it travels whole as a `slice` op
 - "A chat UI component that shows chat state the protocol carries" → read it
-  with `useSessionSlice(liveChatId, key)` (`ui/hooks/useSessionSlice.ts`)
-  from the client replica, never from `AgentChatBackend` or a session; tests
-  give it `fakeSessionClient` (`ui/testing/`)
+  with `useSessionSlice(liveChatId, key)` or `useLiveChatState(liveChatId)`
+  (`ui/hooks/useSessionSlice.ts`) from the client replica, never from
+  `AgentChatBackend` or a session; a message there is a `LiveChatMessage`,
+  whose notes are `NoteRef`s; tests give it `fakeSessionClient`
+  (`ui/testing/`)
 - "Which chat id is which" → `SessionId` is the agent's own session id
   (`backendSessionId`, on backend events and permission prompts);
   `LiveChatId` is `AgentSession.internalId`, one per chat while it is live on

@@ -1,4 +1,5 @@
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
+import type { TranscriptMessage } from "@copilot/protocol/messages";
 import {
   applySessionOp,
   type LiveChatId,
@@ -6,20 +7,20 @@ import {
   type SessionState,
 } from "@copilot/protocol/session";
 
-interface Replica {
-  state: SessionState;
+interface Replica<M extends TranscriptMessage> {
+  state: SessionState<M>;
   seq: number;
   awaitingSnapshot: boolean;
 }
 
-export class SessionClient {
+export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
   private readonly watchers = new Map<LiveChatId, number>();
-  private readonly replicas = new Map<LiveChatId, Replica>();
+  private readonly replicas = new Map<LiveChatId, Replica<M>>();
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly send: (frame: ClientFrame) => void) {}
 
-  receive(frame: HostFrame): void {
+  receive(frame: HostFrame<M>): void {
     switch (frame.type) {
       case "snapshot":
         if (!this.watchers.has(frame.liveChatId)) return;
@@ -48,7 +49,7 @@ export class SessionClient {
     return () => this.listeners.delete(listener);
   }
 
-  getState(liveChatId: LiveChatId): SessionState | null {
+  getState(liveChatId: LiveChatId): SessionState<M> | null {
     return this.replicas.get(liveChatId)?.state ?? null;
   }
 
@@ -63,7 +64,7 @@ export class SessionClient {
     this.send({ type: "unsubscribe", liveChatId });
   }
 
-  private applyOps(liveChatId: LiveChatId, from: number, ops: readonly SessionOp[]): void {
+  private applyOps(liveChatId: LiveChatId, from: number, ops: readonly SessionOp<M>[]): void {
     const replica = this.replicas.get(liveChatId);
     if (!replica || replica.awaitingSnapshot) return;
     if (from !== replica.seq + 1) {
@@ -71,7 +72,7 @@ export class SessionClient {
       this.send({ type: "subscribe", liveChatId });
       return;
     }
-    replica.state = ops.reduce(applySessionOp, replica.state);
+    replica.state = ops.reduce<SessionState<M>>(applySessionOp, replica.state);
     replica.seq += ops.length;
     this.notify();
   }

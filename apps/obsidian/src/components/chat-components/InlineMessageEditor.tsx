@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from "react";
 import { TFile, App } from "obsidian";
 import ChatInput from "./ChatModeInput";
-import { ChatMessage } from "@/types/message";
+import { ChatMessage, type MessageContext, type NoteRef } from "@/types/message";
 import { useActiveWebTabState } from "./hooks/useActiveWebTabState";
 import { appendUniqueFiles } from "@/utils/fileListUtils";
 import { useModelKey } from "@/aiParams";
@@ -9,7 +9,7 @@ import { useChatModelPicker } from "./useChatModelPicker";
 
 interface InlineMessageEditorProps {
   initialValue: string;
-  initialContext?: ChatMessage["context"];
+  initialContext?: MessageContext<NoteRef>;
   onSave: (newText: string, newContext: ChatMessage["context"]) => void;
   onCancel: () => void;
   app: App;

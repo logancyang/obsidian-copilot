@@ -6,13 +6,13 @@ import type {
   SessionId,
 } from "@/agentMode/session/types";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
-import type { ChatStates } from "@/agentMode/session/chatExtension";
 import type { FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
 import { relayedReply } from "@/agents/agentMode/ui/testing/relayedReply";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/context";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useMemo, useState } from "react";
+import type { ChatStateRecord } from "@copilot/protocol/session";
 
 type AgentChatMessagesProps = React.ComponentProps<typeof AgentChatMessages>;
 
@@ -68,10 +68,10 @@ const tallQuestion: AskUserQuestionPrompt = {
   ],
 };
 
-const NO_CHAT_STATES: ChatStates = new Map();
+const NO_CHAT_STATES: ChatStateRecord = Object.freeze({});
 
-function chatStatesWithOffer(offer: FeedbackOffer): ChatStates {
-  return new Map([["feedback-offer", offer]]);
+function chatStatesWithOffer(offer: FeedbackOffer): ChatStateRecord {
+  return { "feedback-offer": offer };
 }
 
 const QueuedActionsDemo: React.FC<AgentChatMessagesProps> = (props) => {

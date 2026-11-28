@@ -99,6 +99,7 @@ import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomA
 import { useAgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
 import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
+import type { AgentChatMessage } from "@/agentMode/session/types";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE } from "@copilot/protocol/scope";
 import { type ProjectConfig } from "@/aiParams";
@@ -122,7 +123,15 @@ import {
 import { getSettings, useSettingsValue } from "@/settings/model";
 import { FileSearch, Files, Folder, MessageSquare } from "lucide-react";
 import { Notice } from "obsidian";
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 interface AgentHomeProps {
@@ -138,6 +147,19 @@ interface AgentHomeProps {
 }
 
 const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
+
+const NO_TASK_MESSAGES: readonly AgentChatMessage[] = Object.freeze([]);
+
+// A task's own messages are not part of the chat the pane reads from the session client, so an open task's view follows the chat directly. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+function useTaskMessages(
+  backend: AgentChatBackend,
+  toolCallId: string | undefined
+): readonly AgentChatMessage[] {
+  const subscribe = useCallback((onChange: () => void) => backend.subscribe(onChange), [backend]);
+  return useSyncExternalStore(subscribe, () =>
+    toolCallId === undefined ? NO_TASK_MESSAGES : backend.getTaskMessages(toolCallId)
+  );
+}
 
 const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   backend,
@@ -165,12 +187,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     hasPendingPlanPermission,
     currentPlan,
     pendingToolPermissions,
-    pendingAskUserQuestions,
+    pendingQuestions,
     chatStates,
     queuedPrompts,
     tasks,
     isReplyRunning,
-  } = useAgentChatRuntimeState(backend);
+  } = useAgentChatRuntimeState(sessionId);
   const isLoading = draft.loading || isTurnInFlight;
   const replyRunning = draft.loading || isReplyRunning;
 
@@ -193,6 +215,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     openedTask?.sessionId === sessionId
       ? tasks.find((task) => task.toolCallId === openedTask.toolCallId)
       : undefined;
+  const detailTaskMessages = useTaskMessages(backend, detailTask?.toolCallId);
   const [openedRun, setOpenedRun] = useState<{ sessionId: string; run: RunRef } | null>(null);
   const handleOpenRun = useCallback((run: RunRef) => setOpenedRun({ sessionId, run }), [sessionId]);
   const detailRun =
@@ -440,7 +463,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     onAddFolders: addContextFolders,
   });
 
-  const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
+  const isLanding = messages.length === 0;
   const isProjectLanding = isLanding && isProjectScope;
   useComposerFocusAfterLandingSend(sessionId, isLanding);
 
@@ -1090,11 +1113,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                       <TaskDetailView
                         task={detailTask}
                         status={taskDisplayStatus(detailTask, pendingToolPermissions)}
-                        messages={backend.getTaskMessages(detailTask.toolCallId)}
+                        messages={detailTaskMessages}
                         app={app}
                         onBack={handleCloseTask}
                         chatAwaitsAnswer={
-                          pendingToolPermissions.length > 0 || pendingAskUserQuestions.length > 0
+                          pendingToolPermissions.length > 0 || pendingQuestions.length > 0
                         }
                       />
                     ) : detailRun ? (
@@ -1130,7 +1153,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                             plugin={plugin}
                             currentPlan={currentPlan}
                             pendingToolPermissions={pendingToolPermissions}
-                            pendingAskUserQuestions={pendingAskUserQuestions}
+                            pendingAskUserQuestions={pendingQuestions}
                             chatBackend={backend}
                             isLoading={isLoading}
                             chatStates={chatStates}
@@ -1140,21 +1163,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                       </ChatAgentsContext.Provider>
                       {queuedMessagesNode}
                       <AgentChatControls
-                        onCopyChatLink={
-                          activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
-                        }
-                        getChatBookmarkState={
-                          activeSession?.hasUserVisibleMessages()
-                            ? getActiveChatBookmarkState
-                            : undefined
-                        }
+                        onCopyChatLink={handleCopyChatLink}
+                        getChatBookmarkState={getActiveChatBookmarkState}
                         onSetChatBookmarked={handleSetActiveChatBookmarked}
                         chatArchived={activeChatArchived}
-                        onSetChatArchived={
-                          activeSession?.hasUserVisibleMessages()
-                            ? handleSetActiveChatArchived
-                            : undefined
-                        }
+                        onSetChatArchived={handleSetActiveChatArchived}
                         onOpenChatNote={handleOpenChatNote}
                         onReportError={handleReportError}
                         onNewChat={handleNewChat}

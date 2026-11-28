@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { ContextBadgeWrapper } from "./ContextBadgeWrapper";
 import {
   type ChatSelectedTextContext,
+  type NoteRef,
   SelectedTextContext,
   WebTabContext,
   isChatSelectedTextContext,
@@ -29,7 +30,7 @@ interface BaseContextBadgeProps {
 }
 
 interface ContextNoteBadgeProps extends BaseContextBadgeProps {
-  note: TFile;
+  note: NoteRef;
 }
 
 interface ContextUrlBadgeProps extends BaseContextBadgeProps {
@@ -158,8 +159,15 @@ export function ContextActiveWebTabBadge({
   );
 }
 
+// A note's extension is what its file name has past its basename, the same split Obsidian makes, so a plain note reference shows the same badge as the vault file. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+function noteExtension({ path, basename }: NoteRef): string {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return name.slice(basename.length + 1);
+}
+
 export function ContextNoteBadge({ note, onRemove, onClick }: ContextNoteBadgeProps) {
   const tooltipContent = <div className="tw-text-left">{note.path}</div>;
+  const extension = noteExtension(note);
 
   return (
     <ContextBadgeWrapper
@@ -171,9 +179,7 @@ export function ContextNoteBadge({ note, onRemove, onClick }: ContextNoteBadgePr
       <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
         {note.basename}
       </TruncatedText>
-      {note.extension !== "md" && (
-        <span className="tw-text-xs tw-text-faint">{note.extension}</span>
-      )}
+      {extension !== "md" && <span className="tw-text-xs tw-text-faint">{extension}</span>}
     </ContextBadgeWrapper>
   );
 }

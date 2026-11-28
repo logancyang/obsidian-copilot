@@ -1,11 +1,11 @@
 import { SessionClient } from "@copilot/protocol/client";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
-import type { SessionState } from "@copilot/protocol/session";
+import { EMPTY_SESSION_STATE, type SessionState } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 
 const USAGE: SessionUsage = { usedTokens: 1_000, contextWindow: 200_000, updatedAt: 1 };
 const LATER_USAGE: SessionUsage = { usedTokens: 9_000, contextWindow: 200_000, updatedAt: 2 };
-const STATE: SessionState = { usage: USAGE, planUsage: null };
+const STATE: SessionState = { ...EMPTY_SESSION_STATE, usage: USAGE, planUsage: null };
 
 function connectedClient(): { client: SessionClient; sent: ClientFrame[] } {
   const sent: ClientFrame[] = [];
@@ -70,7 +70,7 @@ describe("client", () => {
       it("applies ops that continue the replica's sequence, in order", () => {
         const { client } = connectedClient();
         client.watch("chat-1");
-        client.receive(snapshot(3, { usage: null, planUsage: null }));
+        client.receive(snapshot(3, { ...EMPTY_SESSION_STATE, usage: null, planUsage: null }));
 
         client.receive({
           type: "ops",
@@ -83,7 +83,11 @@ describe("client", () => {
         });
         client.receive(usageOps(6, USAGE));
 
-        expect(client.getState("chat-1")).toEqual({ usage: USAGE, planUsage: null });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: USAGE,
+          planUsage: null,
+        });
       });
 
       it("asks for a fresh snapshot on a sequence gap and keeps the last good state until it arrives", () => {
@@ -109,9 +113,15 @@ describe("client", () => {
         expect(client.getState("chat-1")).toEqual(STATE);
         expect(sent.filter((frame) => frame.type === "subscribe")).toHaveLength(2);
 
-        client.receive(snapshot(6, { usage: LATER_USAGE, planUsage: null }));
+        client.receive(
+          snapshot(6, { ...EMPTY_SESSION_STATE, usage: LATER_USAGE, planUsage: null })
+        );
         client.receive(usageOps(7, USAGE));
-        expect(client.getState("chat-1")).toEqual({ usage: USAGE, planUsage: null });
+        expect(client.getState("chat-1")).toEqual({
+          ...EMPTY_SESSION_STATE,
+          usage: USAGE,
+          planUsage: null,
+        });
       });
 
       it("treats ops that repeat sequence numbers it already applied as a gap", () => {
