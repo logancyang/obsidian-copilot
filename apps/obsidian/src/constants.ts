@@ -1,9 +1,3 @@
-import { DEFAULT_BUILTIN_PREFERENCES } from "@/builtinSkills/builtinSkills";
-import { type CopilotSettings } from "@/settings/model";
-import { v4 as uuidv4 } from "uuid";
-import { ChainType } from "./chainType";
-import { PromptSortStrategy } from "./types";
-
 export const USAGE_DASHBOARD_URL = "https://www.obsidiancopilot.com/en/dashboard/token-usage";
 export const COPILOT_OAUTH_CLIENT_METADATA_URL =
   "https://www.obsidiancopilot.com/oauth/client-metadata.json";
@@ -42,13 +36,7 @@ export const AI_SENDER = "ai";
 
 export const COPILOT_FOLDER_ROOT = "copilot";
 export const DEFAULT_COPILOT_FOLDER = COPILOT_FOLDER_ROOT;
-const DEFAULT_CHAT_HISTORY_FOLDER = `${COPILOT_FOLDER_ROOT}/copilot-conversations`;
-const DEFAULT_CUSTOM_PROMPTS_FOLDER = `${COPILOT_FOLDER_ROOT}/copilot-custom-prompts`;
-const DEFAULT_MEMORY_FOLDER = `${COPILOT_FOLDER_ROOT}/memory`;
-const DEFAULT_SYSTEM_PROMPTS_FOLDER = `${COPILOT_FOLDER_ROOT}/system-prompts`;
-const DEFAULT_PROJECTS_FOLDER = `${COPILOT_FOLDER_ROOT}/projects`;
 export const DEFAULT_SKILLS_FOLDER = `${COPILOT_FOLDER_ROOT}/skills`;
-const DEFAULT_CONVERTED_DOC_OUTPUT_FOLDER = "";
 export const COPILOT_CONVERSATION_TAG = "copilot-conversation";
 export const DEFAULT_QA_EXCLUSIONS_SETTING = COPILOT_FOLDER_ROOT;
 export const DEFAULT_SYSTEM_PROMPT = `You are Obsidian Copilot, a helpful assistant that integrates AI to Obsidian note-taking.
@@ -150,7 +138,6 @@ export const CHUNK_SIZE = 6000;
 export const TEXT_WEIGHT = 0.4;
 export const MAX_CHARS_FOR_LOCAL_SEARCH_CONTEXT = 448000;
 export const LLM_TIMEOUT_MS = 30000;
-const DEFAULT_MAX_SOURCE_CHUNKS = 30;
 export const AGENT_LOOP_TIMEOUT_MS = 5 * 60 * 1000;
 export const LOADING_MESSAGES = {
   DEFAULT: "",
@@ -322,20 +309,6 @@ export const ProviderInfo: Record<Provider, ProviderMetadata> = {
   },
 };
 
-export const ProviderSettingsKeyMap: Record<SettingKeyProviders, keyof CopilotSettings> = {
-  anthropic: "anthropicApiKey",
-  openai: "openAIApiKey",
-  google: "googleApiKey",
-  groq: "groqApiKey",
-  openrouterai: "openRouterAiApiKey",
-  cohereai: "cohereApiKey",
-  xai: "xaiApiKey",
-  "copilot-plus": "plusLicenseKey",
-  mistralai: "mistralApiKey",
-  deepseek: "deepseekApiKey",
-  siliconflow: "siliconflowApiKey",
-};
-
 export enum DEFAULT_OPEN_AREA {
   EDITOR = "editor",
   VIEW = "view",
@@ -447,124 +420,11 @@ export const RESTRICTION_MESSAGES = {
     `${extension.toUpperCase()} files are not supported in the current mode.`,
 } as const;
 
-export const DEFAULT_SETTINGS: CopilotSettings = {
-  userId: uuidv4(),
-  isPaidUser: false,
-  isPlusUser: false,
-  entitlementToken: "",
-  entitlementExpiresAt: 0,
-  plusLicenseKey: "",
-  openAIApiKey: "",
-  openAIOrgId: "",
-  huggingfaceApiKey: "",
-  cohereApiKey: "",
-  anthropicApiKey: "",
-  googleApiKey: "",
-  openRouterAiApiKey: "",
-  xaiApiKey: "",
-  mistralApiKey: "",
-  deepseekApiKey: "",
-  siliconflowApiKey: "",
-  defaultChainType: ChainType.LLM_CHAIN,
-  defaultModelKey: "",
-  contextTurns: 15,
-  userSystemPrompt: "",
-  openAIProxyBaseUrl: "",
-  stream: true,
-  copilotFolder: DEFAULT_COPILOT_FOLDER,
-  copilotRootHistory: [],
-  upgradedToV8FromLegacy: false,
-  defaultSaveFolder: DEFAULT_CHAT_HISTORY_FOLDER,
-  defaultConversationTag: "copilot-conversation",
-  autosaveChat: true,
-  autoAttachActiveNote: true,
-  defaultOpenArea: DEFAULT_OPEN_AREA.VIEW,
-  defaultSendShortcut: SEND_SHORTCUT.ENTER,
-  customPromptsFolder: DEFAULT_CUSTOM_PROMPTS_FOLDER,
-  qaExclusions: DEFAULT_QA_EXCLUSIONS_SETTING,
-  qaInclusions: "",
-  chatNoteContextPath: "",
-  chatNoteContextTags: [],
-  debug: false,
-  maxSourceChunks: DEFAULT_MAX_SOURCE_CHUNKS,
-  enableInlineCitations: true,
-  groqApiKey: "",
-  activeModels: [],
-  lexicalSearchRamLimit: 100,
-  promptUsageTimestamps: {},
-  promptSortStrategy: PromptSortStrategy.TIMESTAMP,
-  chatHistorySortStrategy: "recent",
-  projectsFolder: DEFAULT_PROJECTS_FOLDER,
-  defaultConversationNoteName: "{$topic}@{$date}_{$time}",
-  inlineEditCommands: [],
-  projectList: [],
-  lastDismissedVersion: null,
-  lastShownStartupVersion: null,
-  passMarkdownImages: true,
-  enableAutonomousAgent: true,
-  enableCustomPromptTemplating: true,
-  enableSelfHostMode: false,
-  enableMiyo: false,
-  enableMiyoSearchSkill: true,
-  miyoSearchAll: false,
-  miyoExtraSearchFolders: [],
-  miyoSearchMaxResults: 20,
-  miyoSearchMaxVariants: 2,
-  relevantNotesLiveUpdate: true,
-  miyoServerUrl: "",
-  selfHostSearchProvider: "firecrawl",
-  firecrawlApiKey: "",
-  perplexityApiKey: "",
-  parallelApiKey: "",
-  exaApiKey: "",
-  supadataApiKey: "",
-  enableMiyoDocumentProcessing: true,
-  enableLexicalBoosts: true,
-  suggestedDefaultCommands: false,
-  autonomousAgentEnabledToolIds: [
-    "localSearch",
-    "readNote",
-    "webSearch",
-    "pomodoro",
-    "youtubeTranscription",
-    "writeFile",
-    "editFile",
-    "updateMemory",
-  ],
-  reasoningEffort: DEFAULT_MODEL_SETTING.REASONING_EFFORT,
-  verbosity: DEFAULT_MODEL_SETTING.VERBOSITY,
-  memoryFolderName: DEFAULT_MEMORY_FOLDER,
-  enableRecentConversations: true,
-  maxRecentConversations: 30,
-  enableSavedMemory: true,
-  quickCommandModelKey: undefined,
-  quickCommandIncludeNoteContext: true,
-  autoAcceptEdits: false,
-  diffViewMode: "split",
-  userSystemPromptsFolder: DEFAULT_SYSTEM_PROMPTS_FOLDER,
-  defaultSystemPromptTitle: "",
-  autoCompactThreshold: 128000,
-  convertedDocOutputFolder: DEFAULT_CONVERTED_DOC_OUTPUT_FOLDER,
-  agentMode: {
-    byok: {},
-    activeBackend: "opencode",
-    backends: {},
-    debugFullFrames: true,
-    offerFeedbackCards: true,
-    notificationSound: true,
-    notificationSoundId: "piano",
-    skills: {
-      folder: DEFAULT_SKILLS_FOLDER,
-      builtinPreferences: DEFAULT_BUILTIN_PREFERENCES,
-    },
-  },
-  providers: {},
-  configuredModels: [],
-  backends: {},
-  copilotPlusCatalog: { models: [], defaultEnabledIds: [] },
-  connectors: [],
-  customConnectors: [],
-};
+export enum PromptSortStrategy {
+  TIMESTAMP = "timestamp",
+  ALPHABETICAL = "alphabetical",
+  MANUAL = "manual",
+}
 
 export const EVENT_NAMES = {
   CHAT_IS_VISIBLE: "chat-is-visible",

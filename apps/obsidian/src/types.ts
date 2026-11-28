@@ -48,10 +48,4 @@ declare module "obsidian" {
   function getFrontMatterInfo(content: string): FrontMatterInfo;
 }
 
-export enum PromptSortStrategy {
-  TIMESTAMP = "timestamp",
-  ALPHABETICAL = "alphabetical",
-  MANUAL = "manual",
-}
-
 export type ApplyViewResult = "accepted" | "rejected" | "aborted" | "failed";

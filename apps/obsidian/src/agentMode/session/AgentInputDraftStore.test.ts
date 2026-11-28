@@ -1,5 +1,5 @@
 import { AgentInputDraftStore } from "@/agentMode/session/AgentInputDraftStore";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { settingsAtom, settingsStore, updateSetting } from "@/settings/model";
 import type { App, TFile } from "obsidian";
 

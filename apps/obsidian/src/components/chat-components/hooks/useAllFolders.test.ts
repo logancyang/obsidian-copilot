@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { TFolder } from "obsidian";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { settingsAtom, settingsStore } from "@/settings/model";
 import { foldersAtom } from "@/state/vaultDataAtoms";
 import { useAllFolders } from "./useAllFolders";

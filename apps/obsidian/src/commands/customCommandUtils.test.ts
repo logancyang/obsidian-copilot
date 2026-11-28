@@ -10,9 +10,9 @@ import {
 } from "@/utils";
 import { App, Notice, TFile, Vault } from "obsidian";
 import * as settingsModelModule from "@/settings/model";
-import { PromptSortStrategy } from "@/types";
 import { sortSlashCommands } from "@/commands/customCommandUtils";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
+import { PromptSortStrategy } from "@/constants";
 import { logWarn } from "@/logger";
 import { mockTFile } from "@/__tests__/mockObsidian";
 

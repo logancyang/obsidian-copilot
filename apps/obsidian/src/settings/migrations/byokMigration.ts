@@ -3,7 +3,6 @@ import {
   ChatModelProviders,
   ProviderInfo,
   type ProviderMetadata,
-  ProviderSettingsKeyMap,
   type SettingKeyProviders,
 } from "@/constants";
 import { logError, logInfo } from "@/logger";
@@ -18,6 +17,20 @@ import type {
 import type { CopilotSettings } from "@/settings/model";
 
 const EMBEDDING_ID = /(^|[-_/.\s])embed(ding)?($|[-_/.\s])/i;
+
+const ProviderSettingsKeyMap: Record<SettingKeyProviders, keyof CopilotSettings> = {
+  anthropic: "anthropicApiKey",
+  openai: "openAIApiKey",
+  google: "googleApiKey",
+  groq: "groqApiKey",
+  openrouterai: "openRouterAiApiKey",
+  cohereai: "cohereApiKey",
+  xai: "xaiApiKey",
+  "copilot-plus": "plusLicenseKey",
+  mistralai: "mistralApiKey",
+  deepseek: "deepseekApiKey",
+  siliconflow: "siliconflowApiKey",
+};
 
 interface LegacyProviderMapping {
   providerType: ProviderType;

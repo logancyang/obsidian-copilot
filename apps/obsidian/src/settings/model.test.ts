@@ -1,12 +1,8 @@
 import { DEFAULT_BUILTIN_PREFERENCES } from "@/builtinSkills/builtinSkills";
 import { ChainType } from "@/chainType";
+import { COPILOT_FOLDER_ROOT, DEFAULT_QA_EXCLUSIONS_SETTING, SEND_SHORTCUT } from "@/constants";
 import {
-  COPILOT_FOLDER_ROOT,
-  DEFAULT_QA_EXCLUSIONS_SETTING,
   DEFAULT_SETTINGS,
-  SEND_SHORTCUT,
-} from "@/constants";
-import {
   normalizeMiyoFolderNames,
   normalizeRootFolders,
   resetSettings,

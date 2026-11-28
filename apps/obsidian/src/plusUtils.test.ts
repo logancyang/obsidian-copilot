@@ -1,5 +1,7 @@
-import { DEFAULT_SETTINGS } from "@/constants";
 import type { CopilotSettings } from "@/settings/model";
+
+const { DEFAULT_SETTINGS } =
+  jest.requireActual<typeof import("@/settings/model")>("@/settings/model");
 
 const mockGetSettings = jest.fn<CopilotSettings, []>();
 const mockSetSettings = jest.fn<void, [Partial<CopilotSettings>]>();

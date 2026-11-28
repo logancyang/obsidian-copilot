@@ -18,7 +18,6 @@ import {
   addPendingFileWrite,
   removePendingFileWrite,
 } from "./state";
-import { PromptSortStrategy } from "@/types";
 import {
   extractTemplateNoteFiles,
   getFileContent,
@@ -31,6 +30,7 @@ import {
 import { sortByStrategy } from "@/utils/recentUsageManager";
 import {
   NOTE_CONTEXT_PROMPT_TAG,
+  PromptSortStrategy,
   SELECTED_TEXT_TAG,
   VARIABLE_TAG,
   VARIABLE_NOTE_TAG,

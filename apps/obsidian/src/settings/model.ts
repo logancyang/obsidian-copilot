@@ -1,5 +1,5 @@
 import { CustomModel, ProjectConfig } from "@/aiParams";
-import { BUILTIN_SKILLS } from "@/builtinSkills/builtinSkills";
+import { BUILTIN_SKILLS, DEFAULT_BUILTIN_PREFERENCES } from "@/builtinSkills/builtinSkills";
 import { atom, createStore, useAtomValue } from "jotai";
 import { v4 as uuidv4 } from "uuid";
 
@@ -17,14 +17,17 @@ import type {
   PersistedCopilotPlusCatalog,
   Provider,
 } from "@/modelManagement";
-import { TOP_LEVEL_SECRET_FIELDS } from "@/services/settingsSecretTransforms";
+import { isSensitiveKey } from "@/services/settingsSecretTransforms";
 import { isNotificationSoundId, type NotificationSoundId } from "@/utils/notificationSoundCatalog";
 import { type SortStrategy, isSortStrategy } from "@/utils/recentUsageManager";
 import {
+  COPILOT_FOLDER_ROOT,
+  DEFAULT_COPILOT_FOLDER,
+  DEFAULT_MODEL_SETTING,
   DEFAULT_OPEN_AREA,
   DEFAULT_QA_EXCLUSIONS_SETTING,
-  DEFAULT_SETTINGS,
   DEFAULT_SKILLS_FOLDER,
+  PromptSortStrategy,
   SEND_SHORTCUT,
 } from "@/constants";
 
@@ -219,6 +222,137 @@ export interface DeviceAgentProfile {
     envOverrides?: Record<string, string>;
   };
 }
+
+const DEFAULT_CHAT_HISTORY_FOLDER = `${COPILOT_FOLDER_ROOT}/copilot-conversations`;
+const DEFAULT_CUSTOM_PROMPTS_FOLDER = `${COPILOT_FOLDER_ROOT}/copilot-custom-prompts`;
+const DEFAULT_MEMORY_FOLDER = `${COPILOT_FOLDER_ROOT}/memory`;
+const DEFAULT_SYSTEM_PROMPTS_FOLDER = `${COPILOT_FOLDER_ROOT}/system-prompts`;
+const DEFAULT_PROJECTS_FOLDER = `${COPILOT_FOLDER_ROOT}/projects`;
+const DEFAULT_CONVERTED_DOC_OUTPUT_FOLDER = "";
+const DEFAULT_MAX_SOURCE_CHUNKS = 30;
+
+export const DEFAULT_SETTINGS: CopilotSettings = {
+  userId: uuidv4(),
+  isPaidUser: false,
+  isPlusUser: false,
+  entitlementToken: "",
+  entitlementExpiresAt: 0,
+  plusLicenseKey: "",
+  openAIApiKey: "",
+  openAIOrgId: "",
+  huggingfaceApiKey: "",
+  cohereApiKey: "",
+  anthropicApiKey: "",
+  googleApiKey: "",
+  openRouterAiApiKey: "",
+  xaiApiKey: "",
+  mistralApiKey: "",
+  deepseekApiKey: "",
+  siliconflowApiKey: "",
+  defaultChainType: ChainType.LLM_CHAIN,
+  defaultModelKey: "",
+  contextTurns: 15,
+  userSystemPrompt: "",
+  openAIProxyBaseUrl: "",
+  stream: true,
+  copilotFolder: DEFAULT_COPILOT_FOLDER,
+  copilotRootHistory: [],
+  upgradedToV8FromLegacy: false,
+  defaultSaveFolder: DEFAULT_CHAT_HISTORY_FOLDER,
+  defaultConversationTag: "copilot-conversation",
+  autosaveChat: true,
+  autoAttachActiveNote: true,
+  defaultOpenArea: DEFAULT_OPEN_AREA.VIEW,
+  defaultSendShortcut: SEND_SHORTCUT.ENTER,
+  customPromptsFolder: DEFAULT_CUSTOM_PROMPTS_FOLDER,
+  qaExclusions: DEFAULT_QA_EXCLUSIONS_SETTING,
+  qaInclusions: "",
+  chatNoteContextPath: "",
+  chatNoteContextTags: [],
+  debug: false,
+  maxSourceChunks: DEFAULT_MAX_SOURCE_CHUNKS,
+  enableInlineCitations: true,
+  groqApiKey: "",
+  activeModels: [],
+  lexicalSearchRamLimit: 100,
+  promptUsageTimestamps: {},
+  promptSortStrategy: PromptSortStrategy.TIMESTAMP,
+  chatHistorySortStrategy: "recent",
+  projectsFolder: DEFAULT_PROJECTS_FOLDER,
+  defaultConversationNoteName: "{$topic}@{$date}_{$time}",
+  inlineEditCommands: [],
+  projectList: [],
+  lastDismissedVersion: null,
+  lastShownStartupVersion: null,
+  passMarkdownImages: true,
+  enableAutonomousAgent: true,
+  enableCustomPromptTemplating: true,
+  enableSelfHostMode: false,
+  enableMiyo: false,
+  enableMiyoSearchSkill: true,
+  miyoSearchAll: false,
+  miyoExtraSearchFolders: [],
+  miyoSearchMaxResults: 20,
+  miyoSearchMaxVariants: 2,
+  relevantNotesLiveUpdate: true,
+  miyoServerUrl: "",
+  selfHostSearchProvider: "firecrawl",
+  firecrawlApiKey: "",
+  perplexityApiKey: "",
+  parallelApiKey: "",
+  exaApiKey: "",
+  supadataApiKey: "",
+  enableMiyoDocumentProcessing: true,
+  enableLexicalBoosts: true,
+  suggestedDefaultCommands: false,
+  autonomousAgentEnabledToolIds: [
+    "localSearch",
+    "readNote",
+    "webSearch",
+    "pomodoro",
+    "youtubeTranscription",
+    "writeFile",
+    "editFile",
+    "updateMemory",
+  ],
+  reasoningEffort: DEFAULT_MODEL_SETTING.REASONING_EFFORT,
+  verbosity: DEFAULT_MODEL_SETTING.VERBOSITY,
+  memoryFolderName: DEFAULT_MEMORY_FOLDER,
+  enableRecentConversations: true,
+  maxRecentConversations: 30,
+  enableSavedMemory: true,
+  quickCommandModelKey: undefined,
+  quickCommandIncludeNoteContext: true,
+  autoAcceptEdits: false,
+  diffViewMode: "split",
+  userSystemPromptsFolder: DEFAULT_SYSTEM_PROMPTS_FOLDER,
+  defaultSystemPromptTitle: "",
+  autoCompactThreshold: 128000,
+  convertedDocOutputFolder: DEFAULT_CONVERTED_DOC_OUTPUT_FOLDER,
+  agentMode: {
+    byok: {},
+    activeBackend: "opencode",
+    backends: {},
+    debugFullFrames: true,
+    offerFeedbackCards: true,
+    notificationSound: true,
+    notificationSoundId: "piano",
+    skills: {
+      folder: DEFAULT_SKILLS_FOLDER,
+      builtinPreferences: DEFAULT_BUILTIN_PREFERENCES,
+    },
+  },
+  providers: {},
+  configuredModels: [],
+  backends: {},
+  copilotPlusCatalog: { models: [], defaultEnabledIds: [] },
+  connectors: [],
+  customConnectors: [],
+};
+
+export const TOP_LEVEL_SECRET_FIELDS: readonly string[] = Object.freeze(
+  Object.keys(DEFAULT_SETTINGS as unknown as Record<string, unknown>).filter(isSensitiveKey)
+);
 
 export const settingsStore = createStore();
 export const settingsAtom = atom<CopilotSettings>(DEFAULT_SETTINGS);

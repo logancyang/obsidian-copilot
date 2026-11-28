@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { TFile } from "obsidian";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { settingsAtom, settingsStore } from "@/settings/model";
 import { notesAtom } from "@/state/vaultDataAtoms";
 import { useAllNotes } from "./useAllNotes";

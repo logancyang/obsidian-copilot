@@ -43,6 +43,8 @@ async function loadModule(overrides: Record<string, unknown> = {}) {
   }));
   jest.doMock("@/logger", () => ({ logWarn: jest.fn() }));
   jest.doMock("@/settings/model", () => ({
+    DEFAULT_SETTINGS:
+      jest.requireActual<typeof import("@/settings/model")>("@/settings/model").DEFAULT_SETTINGS,
     sanitizeSettings: jest.fn((settings: CopilotSettings) => settings),
   }));
   jest.doMock("@/utils/deviceId", () => ({ getDeviceId: jest.fn(() => DEVICE_ID) }));

@@ -1,12 +1,12 @@
 import { type App, type SecretStorage, FileSystemAdapter } from "obsidian";
-import { type CopilotSettings, getModelKeyFromModel } from "@/settings/model";
+import {
+  type CopilotSettings,
+  getModelKeyFromModel,
+  TOP_LEVEL_SECRET_FIELDS,
+} from "@/settings/model";
 import { type CustomModel } from "@/aiParams";
 import type { Provider } from "@/modelManagement";
-import {
-  isSensitiveKey,
-  MODEL_SECRET_FIELDS,
-  TOP_LEVEL_SECRET_FIELDS,
-} from "@/services/settingsSecretTransforms";
+import { isSensitiveKey, MODEL_SECRET_FIELDS } from "@/services/settingsSecretTransforms";
 import { md5 } from "@/utils/hash";
 import { logWarn } from "@/logger";
 

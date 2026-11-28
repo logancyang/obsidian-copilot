@@ -2,7 +2,7 @@ import type { ChatSelectedTextContext } from "@/types/message";
 import type { QueuedAgentMessage } from "@/agentMode/session/AgentInputDraftStore";
 import { AgentInputDraftStore } from "@/agentMode/session/AgentInputDraftStore";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { settingsAtom, settingsStore, updateSetting } from "@/settings/model";
 import { act, renderHook } from "@testing-library/react";
 import type { App, TFile } from "obsidian";
