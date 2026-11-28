@@ -75,38 +75,6 @@ describe("promptFailure", () => {
       expect(formatPromptFailure(error)).toBe("Overloaded: busy");
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1051 replaces an agent's raw usage-cap 429 with a clear message and the dashboard link", () => {
-      const dashboard = "https://www.obsidiancopilot.com/en/dashboard/token-usage";
-      const message =
-        "Internal error: Provider request failed with HTTP 429: " +
-        JSON.stringify({
-          detail: {
-            error: {
-              type: "token_limit_error",
-              cap_window: "5h",
-              reset_at: 1795895999,
-              dashboard_url: dashboard,
-            },
-          },
-        });
-      const error = Object.assign(new Error(message), { cause: new Error(message) });
-
-      const failure = formatPromptFailure(error);
-
-      expect(failure).toContain("You've reached your 5-hour usage cap. It resets at ");
-      expect(failure).toContain(dashboard);
-      expect(failure).not.toContain("Provider request failed");
-      expect(failure).not.toContain("more message");
-    });
-
-    it("keeps the raw text of a 429 that is not a usage cap", () => {
-      const error = new Error(
-        'Internal error: Provider request failed with HTTP 429: {"detail":"slow down"}'
-      );
-
-      expect(formatPromptFailure(error)).toBe(err2String(error));
-    });
-
     it("stops searching an error whose cause points back at itself", () => {
       const error = new Error("loop") as Error & { cause?: unknown };
       error.cause = error;

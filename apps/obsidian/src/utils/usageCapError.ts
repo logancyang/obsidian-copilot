@@ -14,8 +14,6 @@ const CAP_WINDOW_LABELS: Record<string, string> = { "5h": "5-hour", weekly: "wee
 const CAP_TYPE = "token_limit_error";
 const MAX_SEARCH_DEPTH = 6;
 
-// An agent reports the provider's JSON body inside a plain-text message, one line per copy of it.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1051
 function parseEmbeddedJson(text: string): unknown {
   for (const line of text.split("\n")) {
     const start = line.indexOf("{");
@@ -69,8 +67,6 @@ function findCapFields(
 }
 
 function formatResetTime(resetAtSeconds: number, now: Date): string {
-  // The server's reset lands a second before the window boundary, which would read as 11:59 for a noon reset.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1051
   const reset = new Date(Math.round(resetAtSeconds / 60) * 60_000);
   const time = { hour: "numeric", minute: "2-digit" } as const;
   return reset.toDateString() === now.toDateString()
