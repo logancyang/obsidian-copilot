@@ -12,6 +12,7 @@ import {
   sanitizeSettings,
   settingsAtom,
   settingsStore,
+  TOP_LEVEL_SECRET_FIELDS,
   toVisibleCopilotFolder,
   validateCopilotFolder,
   CopilotSettings,
@@ -171,6 +172,32 @@ describe("model", () => {
 
     it("is the value the settings store starts from", () => {
       expect(settingsAtom.init).toBe(DEFAULT_SETTINGS);
+    });
+  });
+
+  describe("TOP_LEVEL_SECRET_FIELDS", () => {
+    it("names every default setting that holds a key, token or license, in settings order", () => {
+      expect(TOP_LEVEL_SECRET_FIELDS).toEqual([
+        "entitlementToken",
+        "plusLicenseKey",
+        "openAIApiKey",
+        "huggingfaceApiKey",
+        "cohereApiKey",
+        "anthropicApiKey",
+        "googleApiKey",
+        "openRouterAiApiKey",
+        "xaiApiKey",
+        "mistralApiKey",
+        "deepseekApiKey",
+        "siliconflowApiKey",
+        "groqApiKey",
+        "firecrawlApiKey",
+        "perplexityApiKey",
+        "parallelApiKey",
+        "exaApiKey",
+        "supadataApiKey",
+      ]);
+      expect(Object.isFrozen(TOP_LEVEL_SECRET_FIELDS)).toBe(true);
     });
   });
 
