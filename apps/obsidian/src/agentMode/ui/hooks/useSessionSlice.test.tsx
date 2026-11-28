@@ -4,7 +4,11 @@ import {
   useSessionSlice,
 } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
+import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { FakeHostChat, FakeHostChats } from "@/agentMode/session/host/testing/fakeHostChats";
 import type { LiveChatClient } from "@/agentMode/session/types";
+import { SessionClient } from "@copilot/protocol/client";
+import type { ClientFrame } from "@copilot/protocol/frames";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 import { act, renderHook } from "@testing-library/react";
@@ -169,6 +173,31 @@ describe("useSessionSlice", () => {
       );
 
       expect(seen[0]).toEqual([reply]);
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 asks the host for a newly shown chat once, however often React reads it before subscribing", () => {
+      const chat = new FakeHostChat();
+      chat.store.addMessage({
+        id: "reply-1",
+        sender: "AI",
+        message: "Hi",
+        timestamp: null,
+        isVisible: true,
+      });
+      const host = new SessionHost(new FakeHostChats({ "chat-1": chat }));
+      const sent: ClientFrame["type"][] = [];
+      const client: LiveChatClient = new SessionClient((frame) => {
+        sent.push(frame.type);
+        toHost(frame);
+      });
+      const toHost = host.connect((frame) => client.receive(frame));
+
+      const { result } = renderHook(() => useLiveChatState("chat-1"), {
+        wrapper: withClient(client),
+      });
+
+      expect(result.current.transcript.map((m) => m.id)).toEqual(["reply-1"]);
+      expect(sent).toEqual(["subscribe", "unsubscribe", "subscribe"]);
     });
 
     it("returns a new state when any slice changes, the transcript included", () => {

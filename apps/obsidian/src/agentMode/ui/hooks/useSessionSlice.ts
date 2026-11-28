@@ -1,6 +1,6 @@
 import type { LiveChatClient, LiveChatState } from "@/agentMode/session/types";
 import { EMPTY_SESSION_STATE, type LiveChatId } from "@copilot/protocol/session";
-import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
 
 export const SessionClientContext = createContext<LiveChatClient | null>(null);
 
@@ -18,7 +18,16 @@ function useLiveChatSnapshot<T>(liveChatId: LiveChatId, select: (state: LiveChat
     },
     [client, liveChatId]
   );
-  const getSnapshot = () => select(client.getState(liveChatId) ?? readOnce(client, liveChatId));
+  // React reads a snapshot more than once before it subscribes and needs the same value each time, so a chat not yet held is asked for once. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+  const firstRead = useRef<{ liveChatId: LiveChatId; state: LiveChatState } | null>(null);
+  const getSnapshot = () => {
+    const held = client.getState(liveChatId);
+    if (held) return select(held);
+    if (firstRead.current?.liveChatId !== liveChatId) {
+      firstRead.current = { liveChatId, state: readOnce(client, liveChatId) };
+    }
+    return select(firstRead.current.state);
+  };
   return useSyncExternalStore(subscribe, getSnapshot);
 }
 
