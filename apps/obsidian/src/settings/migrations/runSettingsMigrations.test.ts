@@ -267,6 +267,39 @@ describe("settingsMigrations", () => {
       expect(getSettings().enableMiyoSearchSkill).toBe(true);
     });
 
+    it("v17: records the on/off state of a v16 install's Copilot models (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)", async () => {
+      seedVault({
+        settingsVersion: 16,
+        providers: {
+          plus: {
+            providerId: "plus",
+            providerType: "openai-compatible",
+            displayName: "Copilot",
+            origin: { kind: "copilot-plus" },
+            addedAt: 0,
+          },
+        },
+        configuredModels: [
+          {
+            configuredModelId: "cm-glm",
+            providerId: "plus",
+            info: { id: "glm-5.2", displayName: "GLM-5.2" },
+            configuredAt: 0,
+          },
+        ],
+        backends: { chat: { enabledModels: ["cm-glm"] } },
+      });
+      const { api } = makeApi();
+
+      await runSettingsMigrations(api);
+
+      expect(getSettings().copilotPlusModelChoices).toEqual({
+        chat: { "glm-5.2": true },
+        opencode: { "glm-5.2": false },
+      });
+      expect(getSettings().settingsVersion).toBe(CURRENT_SETTINGS_VERSION);
+    });
+
     it.each([7, undefined])(
       "v8: seeds the Copilot root, its history, and the upgrade flag for a settingsVersion=%s vault",
       async (settingsVersion) => {

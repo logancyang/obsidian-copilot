@@ -14,6 +14,7 @@ import type {
   BackendConfig,
   BackendType,
   ConfiguredModel,
+  CopilotPlusModelChoices,
   PersistedCopilotPlusCatalog,
   Provider,
 } from "@/modelManagement";
@@ -163,6 +164,9 @@ export interface CopilotSettings {
   // One value because the lineup and which of it a license switches on must not disagree:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/319
   copilotPlusCatalog: PersistedCopilotPlusCatalog;
+  // Keyed by wire id, not configuredModelId, because a sign-out deletes the rows and a sign-in re-adds them under new ids:
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
+  copilotPlusModelChoices: CopilotPlusModelChoices;
   connectors: ConnectorConnection[];
   customConnectors: CustomConnectorConfig[];
 }
@@ -232,6 +236,8 @@ const EMPTY_COPILOT_PLUS_CATALOG = Object.freeze({
   models: Object.freeze([]),
   defaultEnabledIds: Object.freeze([]),
 }) as unknown as PersistedCopilotPlusCatalog;
+
+const EMPTY_COPILOT_PLUS_MODEL_CHOICES = Object.freeze({}) as unknown as CopilotPlusModelChoices;
 
 const EMPTY_COPILOT_ROOT_HISTORY = Object.freeze([]) as unknown as string[];
 
@@ -745,6 +751,12 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
     cachedCatalog.defaultEnabledIds.every((id) => typeof id === "string");
   if (!catalogIsUsable) {
     sanitizedSettings.copilotPlusCatalog = EMPTY_COPILOT_PLUS_CATALOG;
+  }
+  // Absent on every data.json written before choices were kept, and arbitrary on a synced or hand-edited one.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
+  const modelChoices = sanitizedSettings.copilotPlusModelChoices;
+  if (!modelChoices || typeof modelChoices !== "object" || Array.isArray(modelChoices)) {
+    sanitizedSettings.copilotPlusModelChoices = EMPTY_COPILOT_PLUS_MODEL_CHOICES;
   }
   if (
     !sanitizedSettings.backends ||

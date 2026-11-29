@@ -66,6 +66,41 @@ describe("BackendConfigRegistry", () => {
     });
   });
 
+  describe("setModelEnabled()", () => {
+    async function addModel(origin: "copilot-plus" | "byok", wireId: string): Promise<string> {
+      const providerId = await providers.add({
+        providerType: "openai-compatible",
+        displayName: origin,
+        origin: origin === "byok" ? { kind: "byok" } : { kind: "copilot-plus" },
+      });
+      return models.add({ providerId, info: { id: wireId, displayName: wireId } });
+    }
+
+    it("enables or disables the model for one backend", async () => {
+      const id = await addModel("byok", "gpt-5");
+      await registry.setModelEnabled(CHAT, id, true);
+      expect(registry.get(CHAT).enabledModels).toEqual([id]);
+      await registry.setModelEnabled(CHAT, id, false);
+      expect(registry.get(CHAT).enabledModels).toEqual([]);
+    });
+
+    it("remembers a Copilot model's on/off choice per backend by its service model id (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)", async () => {
+      const id = await addModel("copilot-plus", "glm-5.2");
+      await registry.setModelEnabled(CHAT, id, true);
+      await registry.setModelEnabled(OPENCODE, id, false);
+      expect(getSettings().copilotPlusModelChoices).toEqual({
+        chat: { "glm-5.2": true },
+        opencode: { "glm-5.2": false },
+      });
+    });
+
+    it("remembers no choice for a model from any other provider", async () => {
+      const id = await addModel("byok", "gpt-5");
+      await registry.setModelEnabled(CHAT, id, false);
+      expect(getSettings().copilotPlusModelChoices).toEqual({});
+    });
+  });
+
   describe("setEnabledModels()", () => {
     it("does not notify or replace the backends slice when the ordered ids are identical", async () => {
       await registry.setEnabledModels(CHAT, ["m1", "m2"]);

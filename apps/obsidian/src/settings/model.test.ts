@@ -749,6 +749,29 @@ describe("model", () => {
     );
 
     it.each([
+      ["a missing value, as every data.json written before choices were kept has", undefined],
+      ["a list", ["glm-5.2"]],
+      ["a string", "glm-5.2"],
+    ])(
+      "loads %s as no Copilot model choices (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)",
+      (_case, copilotPlusModelChoices) => {
+        const out = sanitizeSettings({
+          ...DEFAULT_SETTINGS,
+          copilotPlusModelChoices,
+        } as unknown as CopilotSettings);
+
+        expect(out.copilotPlusModelChoices).toEqual({});
+      }
+    );
+
+    it("keeps saved Copilot model choices", () => {
+      const copilotPlusModelChoices = { chat: { "glm-5.2": false } };
+      const out = sanitizeSettings({ ...DEFAULT_SETTINGS, copilotPlusModelChoices });
+
+      expect(out.copilotPlusModelChoices).toEqual(copilotPlusModelChoices);
+    });
+
+    it.each([
       ["a missing list, as every data.json written before connectors has", undefined],
       ["a non-list value", { id: "c1" }],
     ])(

@@ -78,10 +78,9 @@ export const ConfiguredModelEnableList: React.FC<ConfiguredModelEnableListProps>
 
   const handleToggle = React.useCallback(
     (id: string, enabled: boolean) => {
-      const run = enabled
-        ? api.backendConfigRegistry.enableModel(agentType, id)
-        : api.backendConfigRegistry.disableModel(agentType, id);
-      run.catch((err) => logError(`[AgentMode] toggle model ${id} for ${agentType} failed`, err));
+      api.backendConfigRegistry
+        .setModelEnabled(agentType, id, enabled)
+        .catch((err) => logError(`[AgentMode] toggle model ${id} for ${agentType} failed`, err));
     },
     [api, agentType]
   );

@@ -12,6 +12,7 @@ import { executeAzureRemoval } from "./azureRemovalMigration";
 import { executeBedrockRemoval } from "./bedrockRemovalMigration";
 import { executeByokMigration } from "./byokMigration";
 import { planCodexModelIdCollapse } from "./codexModelIdMigration";
+import { planCopilotPlusModelChoiceSeed } from "./copilotPlusModelChoicesMigration";
 import { executeGitHubCopilotRemoval } from "./githubCopilotRemovalMigration";
 import { planOptionalCustomProviderAuthMigration } from "./optionalCustomProviderAuthMigration";
 import { planRequiresApiKeyBackfill } from "./requiresApiKeyMigration";
@@ -101,6 +102,14 @@ export async function runSettingsMigrations(api: ModelManagementApi): Promise<vo
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/716
   if (fromVersion < 16 && getSettings().enableMiyo !== true) {
     setSettings({ enableMiyoSearchSkill: true });
+  }
+
+  // v17: record each Copilot model's current on/off state, so an install that upgrades keeps the models
+  // it turned off when a later sign-in re-adds them.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
+  if (fromVersion < 17) {
+    const seeded = planCopilotPlusModelChoiceSeed(getSettings());
+    if (seeded) setSettings({ copilotPlusModelChoices: seeded });
   }
 
   setSettings({ settingsVersion: CURRENT_SETTINGS_VERSION });
