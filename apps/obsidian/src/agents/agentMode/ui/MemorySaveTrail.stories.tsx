@@ -93,7 +93,7 @@ const TrailWithSave: React.FC<{ parts: AgentMessagePart[]; memorySaves: MemorySa
         timestampMs={new Date(2026, 10, 16, 14, 9, 31).getTime()}
         app={app}
         turnStopReason="end_turn"
-        memorySaves={memorySaves}
+        extras={{ memorySaves }}
       />
     </TooltipProvider>
   );

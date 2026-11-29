@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 709,
+    "imports": 703,
     "clientAccess": 151
   },
   "imports": {
@@ -292,10 +292,7 @@
       "@/agents/ui/AgentFace"
     ],
     "apps/obsidian/src/agentMode/ui/AgentTasksContext.tsx": ["@/agentMode/session/AgentSession"],
-    "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx": [
-      "@/agents/agentMode/memorySaveCards",
-      "@/miyo/agentMode/miyoSearchRun"
-    ],
+    "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx": ["@/miyo/agentMode/miyoSearchRun"],
     "apps/obsidian/src/agentMode/ui/ArchivedChatsModal.tsx": [
       "@/agentMode/session/AgentSessionManager",
       "@/aiParams",
@@ -354,7 +351,6 @@
       "@/agentMode/session/turnFileChanges",
       "@/selection/selectionStore"
     ],
-    "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
     "apps/obsidian/src/agentMode/ui/agentModePickerHelpers.ts": [
       "@/agentMode/session/AgentChatUIState",
       "@/agentMode/session/AgentSessionManager"
@@ -432,12 +428,6 @@
     "apps/obsidian/src/agentMode/ui/testing/taskFixtures.ts": [
       "@/agentMode/session/AgentSession",
       "@/agentMode/session/taskOutputTail"
-    ],
-    "apps/obsidian/src/agentMode/ui/toolCardKinds.tsx": [
-      "@/agents/agentMode/agentToolLineKind",
-      "@/agents/agentMode/memorySaveCards",
-      "@/excalidraw/agentMode/excalidrawCardKind",
-      "@/miyo/agentMode/miyoCardKind"
     ],
     "apps/obsidian/src/agentMode/ui/toolSummaries.ts": [
       "@/agentMode/session/copilotToolCalls",

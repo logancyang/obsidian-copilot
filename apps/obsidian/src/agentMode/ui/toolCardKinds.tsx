@@ -1,12 +1,8 @@
-import React from "react";
+import React, { createContext } from "react";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 import type { ToolCardKind } from "@/agentMode/ui/activityGroups";
 import type { AgentTasksContextValue } from "@/agentMode/ui/AgentTasksContext";
 import { TaskCard } from "@/agentMode/ui/TaskCard";
-import { excalidrawCardKind } from "@/excalidraw/agentMode/excalidrawCardKind";
-import { miyoCardKind } from "@/miyo/agentMode/miyoCardKind";
-import { memorySaveCardKind } from "@/agents/agentMode/memorySaveCards";
-import { agentToolLineKind } from "@/agents/agentMode/agentToolLineKind";
 
 function launchedTask(part: ToolCallPart, tasks: AgentTasksContextValue | null) {
   return tasks?.tasks.find((task) => task.toolCallId === part.id);
@@ -14,7 +10,7 @@ function launchedTask(part: ToolCallPart, tasks: AgentTasksContextValue | null) 
 
 // A task's work is shown in its own view, so its launching call is only a link there, never folded into "Ran N
 // commands". https://github.com/Brevilabs/obsidian-copilot-private/issues/749
-const taskLaunchCardKind: ToolCardKind = {
+export const taskLaunchCardKind: ToolCardKind = {
   place: (part, { tasks }) => (launchedTask(part, tasks) ? { joinKey: null } : null),
   render: ([launch], { tasks }) => {
     const task = launchedTask(launch, tasks);
@@ -36,16 +32,24 @@ function isInteractive(part: ToolCallPart): boolean {
   );
 }
 
-const interactiveCardKind: ToolCardKind = {
+export const interactiveCardKind: ToolCardKind = {
   place: (part) => (isInteractive(part) ? { joinKey: null } : null),
   render: ([part], { renderCall }) => renderCall(part),
 };
 
-export const TOOL_CARD_KINDS: readonly ToolCardKind[] = [
-  memorySaveCardKind,
-  agentToolLineKind,
-  taskLaunchCardKind,
-  excalidrawCardKind,
-  miyoCardKind,
-  interactiveCardKind,
-];
+// A trail without the app's card kinds would show every call as a plain row, so placing a call throws to surface the
+// missing provider. https://github.com/Brevilabs/obsidian-copilot-private/issues/995
+const UNPROVIDED_TOOL_CARD_KINDS: readonly ToolCardKind[] = Object.freeze([
+  Object.freeze({
+    place(): never {
+      throw new Error(
+        "No tool card kinds are provided to place a tool call. Render the trail under ToolCardKindsContext.Provider."
+      );
+    },
+    render: () => null,
+  }),
+]);
+
+export const ToolCardKindsContext = createContext<readonly ToolCardKind[]>(
+  UNPROVIDED_TOOL_CARD_KINDS
+);

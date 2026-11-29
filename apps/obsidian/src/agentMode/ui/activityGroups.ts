@@ -2,8 +2,6 @@ import type React from "react";
 import type { App } from "obsidian";
 import type { RenderNode, ThoughtPart, ToolCallPart } from "@/agentMode/ui/agentTrail";
 import type { AgentTasksContextValue } from "@/agentMode/ui/AgentTasksContext";
-import type { MemorySaveTrail } from "@/agents/agentMode/memorySaveCards";
-import { TOOL_CARD_KINDS } from "@/agentMode/ui/toolCardKinds";
 import { pluralize } from "@/agentMode/ui/toolSummaries";
 import { formatDuration } from "@/lib/duration";
 
@@ -17,12 +15,12 @@ export interface ActivityGroupNode {
   members: ActivityMember[];
 }
 
-export interface ToolCardContext {
+export interface ToolCardContext<TrailExtras = unknown> {
   tasks: AgentTasksContextValue | null;
-  memorySaves?: MemorySaveTrail | null;
+  extras?: TrailExtras;
 }
 
-export interface ToolCardRenderContext extends ToolCardContext {
+export interface ToolCardRenderContext<TrailExtras = unknown> extends ToolCardContext<TrailExtras> {
   app: App;
   open: boolean;
   onToggle: () => void;
@@ -33,9 +31,14 @@ export interface ToolCardPlacement {
   joinKey: string | null;
 }
 
-export interface ToolCardKind {
-  place: (part: ToolCallPart, ctx: ToolCardContext) => ToolCardPlacement | null;
-  render: (members: readonly ToolCallPart[], ctx: ToolCardRenderContext) => React.ReactNode;
+// A kind is written against the extras its feature reads, and the app lists every feature's kinds together, so the
+// methods take their context bivariantly. https://github.com/Brevilabs/obsidian-copilot-private/issues/995
+export interface ToolCardKind<TrailExtras = unknown> {
+  place(part: ToolCallPart, ctx: ToolCardContext<TrailExtras>): ToolCardPlacement | null;
+  render(
+    members: readonly ToolCallPart[],
+    ctx: ToolCardRenderContext<TrailExtras>
+  ): React.ReactNode;
 }
 
 export interface ToolCardNode {
@@ -47,8 +50,6 @@ export interface ToolCardNode {
 export type GroupedTrailNode = RenderNode | ActivityGroupNode | ToolCardNode;
 
 const EMPTY_GROUPED_TRAIL = Object.freeze([]) as unknown as GroupedTrailNode[];
-
-const NO_TOOL_CARD_CONTEXT: ToolCardContext = Object.freeze({ tasks: null });
 
 function placeToolCard(
   part: ToolCallPart,
@@ -64,8 +65,8 @@ function placeToolCard(
 
 export function foldActivityGroups(
   nodes: RenderNode[],
-  ctx: ToolCardContext = NO_TOOL_CARD_CONTEXT,
-  kinds: readonly ToolCardKind[] = TOOL_CARD_KINDS
+  ctx: ToolCardContext,
+  kinds: readonly ToolCardKind[]
 ): GroupedTrailNode[] {
   if (nodes.length === 0) return EMPTY_GROUPED_TRAIL;
   const out: GroupedTrailNode[] = [];

@@ -89,7 +89,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     errorText,
     agentCancelCause,
     fileChanges,
-    memorySaves,
+    extras,
     onOpenFileChange,
     onContinue,
   }: {
@@ -101,7 +101,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     errorText?: string;
     agentCancelCause?: string;
     fileChanges?: TurnFileChange[];
-    memorySaves?: { byCall: ReadonlyMap<string, unknown> } | null;
+    extras?: { memorySaves?: { byCall: ReadonlyMap<string, unknown> } | null };
     onOpenFileChange?: (change: TurnFileChange) => void;
     onContinue?: () => void;
   }) => {
@@ -114,9 +114,9 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
         data-duration={turnDurationMs}
       >
         {timestampMs}
-        {memorySaves ? (
+        {extras?.memorySaves ? (
           <span data-testid="agent-trail-memory-anchor">
-            {Array.from(memorySaves.byCall.keys()).join(",")}
+            {Array.from(extras.memorySaves.byCall.keys()).join(",")}
           </span>
         ) : null}
         {onContinue ? (

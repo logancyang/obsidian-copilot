@@ -424,7 +424,7 @@ export default [
               regex:
                 "^@/(?!(?:(?:.*/)?ui/|components/modals/ReactModal$|" +
                 "components/gallery-hosts\\.fixtures$|context$|lib/[^/]+$|" +
-                "utils/react/mountPluginViewRoot$)).*",
+                "utils/react/mountPluginViewRoot$|agentMode/toolCardKindOrder$)).*",
               allowTypeImports: true,
               message:
                 "The gallery may only import production values from UI primitives, " +

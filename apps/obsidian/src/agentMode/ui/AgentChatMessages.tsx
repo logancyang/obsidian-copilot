@@ -183,7 +183,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             agentCancelCause={message.agentCancelCause}
             errorText={message.isErrorMessage ? message.message : undefined}
             fileChanges={message.fileChanges}
-            memorySaves={memorySaves}
+            extras={{ memorySaves }}
             onContinue={onContinue}
             onOpenFileChange={openFileChange}
           />

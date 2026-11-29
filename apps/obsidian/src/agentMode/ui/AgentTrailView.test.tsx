@@ -9,6 +9,9 @@ import { miyoSearchCall } from "@/miyo/agentMode/testing/miyoSearchCall";
 import { excalidrawToolCall } from "@/excalidraw/agentMode/testing/excalidrawToolCall";
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { makeCommandTask, makeTask } from "@/agentMode/ui/testing/taskFixtures";
+import { ToolCardKindsContext } from "@/agentMode/ui/toolCardKinds";
+import type { ToolCardKind } from "@/agentMode/ui/activityGroups";
+import { TOOL_CARD_KINDS } from "@/agentMode/toolCardKindOrder";
 
 jest.mock("@/agentMode/ui/AgentMarkdownText", () => ({
   AgentMarkdownText: ({
@@ -68,13 +71,15 @@ function trailElement(app: TrailApp, props: TrailProps) {
   return (
     <AppContext.Provider value={app}>
       <TooltipProvider>
-        <AgentTrail
-          parts={[text("The final answer.  ")]}
-          isStreaming={false}
-          turnStopReason="end_turn"
-          app={app}
-          {...props}
-        />
+        <ToolCardKindsContext.Provider value={TOOL_CARD_KINDS}>
+          <AgentTrail
+            parts={[text("The final answer.  ")]}
+            isStreaming={false}
+            turnStopReason="end_turn"
+            app={app}
+            {...props}
+          />
+        </ToolCardKindsContext.Provider>
       </TooltipProvider>
     </AppContext.Provider>
   );
@@ -110,6 +115,42 @@ const LINT = toolCall("b1", {
 });
 
 describe("AgentTrail", () => {
+  it("draws each tool call with the card kind its provider hands it, passing the trail's extras to the kind (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+    const app = makeApp();
+    const NOTE_CARD: ToolCardKind<{ label: string }> = {
+      place: (part) => (part.vendorToolName === "note_tool" ? { joinKey: null } : null),
+      render: ([part], { extras }) => <p>{`${extras?.label ?? "no label"}: ${part.id}`}</p>,
+    };
+    render(
+      <AppContext.Provider value={app}>
+        <ToolCardKindsContext.Provider value={[NOTE_CARD]}>
+          <AgentTrail
+            parts={[toolCall("n1", { vendorToolName: "note_tool" }), text("Done.")]}
+            isStreaming
+            app={app}
+            extras={{ label: "Note card" }}
+          />
+        </ToolCardKindsContext.Provider>
+      </AppContext.Provider>
+    );
+
+    expect(screen.getByText("Note card: n1")).toBeTruthy();
+  });
+
+  it("throws, naming the missing provider, when it places a tool call with no card kinds provided, instead of showing every call as a plain row (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+    const app = makeApp();
+    const reactErrorLog = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(() =>
+      render(
+        <AppContext.Provider value={app}>
+          <AgentTrail parts={[READ_A, text("Done.")]} isStreaming={false} app={app} />
+        </AppContext.Provider>
+      )
+    ).toThrow("ToolCardKindsContext.Provider");
+    reactErrorLog.mockRestore();
+  });
+
   it("ends the live text lifecycle when the turn stops (https://github.com/Brevilabs/obsidian-copilot-private/issues/883)", () => {
     const parts = [text("Earlier"), text("Arriving")];
     const view = renderTrail({ parts, isStreaming: true });
@@ -793,7 +834,9 @@ describe("AgentTrail", () => {
     const saved = { agentName: "Coco", memoryPath: "copilot/teammates/coco/MEMORY.md", rule };
     const { container } = renderTrail({
       parts: [READ_A, save, text("Reworked the outline.")],
-      memorySaves: { saves: [saved], byCall: new Map([["save", [saved]]]), unplaced: [] },
+      extras: {
+        memorySaves: { saves: [saved], byCall: new Map([["save", [saved]]]), unplaced: [] },
+      },
     });
 
     const shown = container.textContent ?? "";
@@ -811,7 +854,7 @@ describe("AgentTrail", () => {
     });
     const { container } = renderTrail({
       parts: [save, text("Reworked the outline.")],
-      memorySaves: null,
+      extras: { memorySaves: null },
     });
 
     expect(container.textContent).toContain("MEMORY.md");
@@ -882,9 +925,11 @@ describe("AgentTrail", () => {
       render(
         <AppContext.Provider value={app}>
           <TooltipProvider>
-            <AgentTasksProvider tasks={tasks} openTask={openTask}>
-              <AgentTrail parts={parts} isStreaming={false} turnStopReason="end_turn" app={app} />
-            </AgentTasksProvider>
+            <ToolCardKindsContext.Provider value={TOOL_CARD_KINDS}>
+              <AgentTasksProvider tasks={tasks} openTask={openTask}>
+                <AgentTrail parts={parts} isStreaming={false} turnStopReason="end_turn" app={app} />
+              </AgentTasksProvider>
+            </ToolCardKindsContext.Provider>
           </TooltipProvider>
         </AppContext.Provider>
       );

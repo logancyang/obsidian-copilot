@@ -95,12 +95,17 @@ export const MemorySaveLines: React.FC<{ saves: readonly MemorySave[]; app: App 
   </>
 );
 
+interface MemorySaveTrailExtras {
+  memorySaves: MemorySaveTrail | null;
+}
+
 // A save replaces the generic card of the call that made it, so it reads in the turn's order.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/942
-export const memorySaveCardKind: ToolCardKind = {
-  place: (part, { memorySaves }) => (memorySaves?.byCall.has(part.id) ? { joinKey: null } : null),
-  render: ([part], { app, memorySaves }) => {
-    const saves = memorySaves?.byCall.get(part.id);
+export const memorySaveCardKind: ToolCardKind<MemorySaveTrailExtras> = {
+  place: (part, { extras }) =>
+    extras?.memorySaves?.byCall.has(part.id) ? { joinKey: null } : null,
+  render: ([part], { app, extras }) => {
+    const saves = extras?.memorySaves?.byCall.get(part.id);
     return saves ? <MemorySaveLines saves={saves} app={app} /> : null;
   },
 };

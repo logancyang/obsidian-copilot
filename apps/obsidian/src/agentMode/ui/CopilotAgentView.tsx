@@ -1,4 +1,6 @@
 import { AgentModeChat } from "@/agentMode/ui/AgentModeChat";
+import type { ToolCardKind } from "@/agentMode/ui/activityGroups";
+import { ToolCardKindsContext } from "@/agentMode/ui/toolCardKinds";
 import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { attachChatViewLayoutObservers } from "@/components/chat-components/attachChatViewLayoutObservers";
@@ -21,7 +23,8 @@ export default class CopilotAgentView extends ItemView {
     leaf: WorkspaceLeaf,
     private plugin: CopilotPlugin,
     private readonly customAgents: CustomAgentStore | undefined,
-    private readonly hiddenAgentChats: HiddenAgentChats | undefined
+    private readonly hiddenAgentChats: HiddenAgentChats | undefined,
+    private readonly toolCardKinds: readonly ToolCardKind[]
   ) {
     super(leaf);
     this.app = plugin.app;
@@ -64,15 +67,17 @@ export default class CopilotAgentView extends ItemView {
     return (
       <EventTargetContext.Provider value={this.eventTarget}>
         <Tooltip.Provider delayDuration={0}>
-          <AgentModeChat
-            plugin={this.plugin}
-            customAgents={this.customAgents}
-            hiddenAgentChats={this.hiddenAgentChats}
-            onSaveChat={(fn) => {
-              this.handleSaveAsNote = fn;
-            }}
-            updateUserMessageHistory={(msg) => this.plugin.updateUserMessageHistory(msg)}
-          />
+          <ToolCardKindsContext.Provider value={this.toolCardKinds}>
+            <AgentModeChat
+              plugin={this.plugin}
+              customAgents={this.customAgents}
+              hiddenAgentChats={this.hiddenAgentChats}
+              onSaveChat={(fn) => {
+                this.handleSaveAsNote = fn;
+              }}
+              updateUserMessageHistory={(msg) => this.plugin.updateUserMessageHistory(msg)}
+            />
+          </ToolCardKindsContext.Provider>
         </Tooltip.Provider>
       </EventTargetContext.Provider>
     );
