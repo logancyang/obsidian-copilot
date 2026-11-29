@@ -15,6 +15,8 @@ import type {
   PermissionPrompt,
 } from "@/agentMode/session/types";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
+import { chatCardSlots, type ChatCardServices } from "@/agentMode/chatCardSlotOrder";
+import { ChatCardSlotsContext, type ChatCardSlot } from "@/agentMode/ui/chatCards";
 import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import { AI_SENDER, USER_SENDER } from "@/constants";
@@ -294,10 +296,23 @@ function messagesProps(
   };
 }
 
-function withClient(fake: FakeSessionClient) {
+const CARD_SERVICES: ChatCardServices = {
+  openReportIssue: jest.fn(),
+  turnOffFeedbackOffers: jest.fn(),
+  connections: undefined,
+  openCreateTeammate: jest.fn(),
+  startTeammateChat: jest.fn(),
+};
+
+function withClient(
+  fake: FakeSessionClient,
+  slots: readonly ChatCardSlot<unknown>[] = chatCardSlots(CARD_SERVICES)
+) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <SessionClientContext.Provider value={fake.client}>{children}</SessionClientContext.Provider>
+      <SessionClientContext.Provider value={fake.client}>
+        <ChatCardSlotsContext.Provider value={slots}>{children}</ChatCardSlotsContext.Provider>
+      </SessionClientContext.Provider>
     );
   };
 }
@@ -408,10 +423,15 @@ describe("AgentChatMessages", () => {
         ],
       };
 
-      const { container } = renderMessages(FEEDBACK_TRANSCRIPT, false, {
-        chatStates,
-        plugin: { app: {}, manifest: { version: "4.1.0" }, connectionManager: {} } as never,
-      });
+      const { container } = render(
+        <AgentChatMessages {...messagesProps(FEEDBACK_TRANSCRIPT, false, { chatStates })} />,
+        {
+          wrapper: withClient(
+            fakeSessionClient(),
+            chatCardSlots({ ...CARD_SERVICES, connections: {} as ChatCardServices["connections"] })
+          ),
+        }
+      );
 
       const text = container.textContent ?? "";
       expect(text.indexOf("Report this to the Copilot team?")).toBeLessThan(

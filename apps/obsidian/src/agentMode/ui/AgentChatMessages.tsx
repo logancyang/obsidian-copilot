@@ -1,8 +1,7 @@
 import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
 import { AskUserQuestionCard } from "@/agentMode/ui/AskUserQuestionCard";
 import { PlanProposalCard } from "@/agentMode/ui/PlanProposalCard";
-import { placeChatCards, type ActOnChatCard } from "@/agentMode/ui/chatCards";
-import { CHAT_CARD_SLOTS } from "@/agentMode/ui/chatCardSlots";
+import { ChatCardSlotsContext, placeChatCards, type ActOnChatCard } from "@/agentMode/ui/chatCards";
 import type CopilotPlugin from "@/main";
 import { ToolPermissionCard } from "@/agentMode/ui/ToolPermissionCard";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
@@ -41,7 +40,7 @@ import type { ChatMessage, NoteRef } from "@/types/message";
 import type { ChatStateRecord, LiveChatId } from "@copilot/protocol/session";
 import { logError } from "@/logger";
 import { App } from "obsidian";
-import React, { memo, useCallback, useMemo, useRef } from "react";
+import React, { memo, useCallback, useContext, useMemo, useRef } from "react";
 
 const EMPTY_PARTS = Object.freeze([]) as unknown as AgentMessagePart[];
 
@@ -313,9 +312,10 @@ const AgentChatMessages = memo(
         ? `permission:${pendingPermission.toolCall.toolCallId}`
         : null;
 
+    const chatCardSlots = useContext(ChatCardSlotsContext);
     const chatCards = useMemo(
-      () => placeChatCards(visible, messages, chatStates, plugin, actOnCard, CHAT_CARD_SLOTS),
-      [visible, messages, chatStates, plugin, actOnCard]
+      () => placeChatCards(visible, messages, chatStates, actOnCard, chatCardSlots),
+      [visible, messages, chatStates, actOnCard, chatCardSlots]
     );
 
     const latestAssistant = useMemo(() => lastAssistant(visible), [visible]);
