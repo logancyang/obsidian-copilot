@@ -125,6 +125,7 @@ const actionRailArgs: AgentChatMessagesProps = {
   liveChatId: "gallery-chat",
   isLoading: true,
   chatStates: NO_CHAT_STATES,
+  views: { openTurnDiff: () => {}, openPlanPreview: () => {}, closePlanPreview: () => {} },
 };
 
 const meta = {
@@ -434,6 +435,7 @@ export const FeedbackAfterFileChanges: StoryObj<AgentChatMessagesProps> = {
             status: "completed",
             vendorToolName: "Edit",
             input: { file_path: "Projects/launch brief.md" },
+            targetPath: "Projects/launch brief.md",
           },
           { kind: "text", text: "Tightened the intro and fixed the headings." },
         ],
@@ -468,6 +470,7 @@ export const FeedbackAfterFileChanges: StoryObj<AgentChatMessagesProps> = {
             status: "completed",
             vendorToolName: "Edit",
             input: { file_path: "Projects/launch brief.md" },
+            targetPath: "Projects/launch brief.md",
           },
           { kind: "text", text: "Sorry, I removed it by mistake. The second section is back." },
         ],

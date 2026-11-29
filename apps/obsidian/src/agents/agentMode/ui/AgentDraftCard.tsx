@@ -1,24 +1,22 @@
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { defineChatCardSlot, NO_PLACED_CHAT_CARDS } from "@/agentMode/ui/chatCards";
 import { useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
-import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 import {
   AGENT_DRAFT_CARD,
   type AgentDraft,
   type AgentDraftCard as AgentDraftCardState,
 } from "@/agents/agentMode/agentDraftCard";
-import type { CustomAgentStore } from "@/agents/CustomAgentStore";
+import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { NEUTRAL_FACE_SRC } from "@/agents/customAgentFiles";
 import { useCustomAgentsGate } from "@/agents/customAgentsGate";
 import { AgentFace } from "@/agents/ui/AgentFace";
-import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
+import type { CreateAgentDialogOptions } from "@/agents/ui/CreateAgentModal";
 import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
 import { Button } from "@/components/ui/button";
 import { ClampedContent } from "@/components/ui/clamped-content";
 import { USER_SENDER } from "@/constants";
 import { useChatInput } from "@/context/ChatInputContext";
 import { logError } from "@/logger";
-import type CopilotPlugin from "@/main";
 import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import { UserPlus } from "lucide-react";
 import { Notice } from "obsidian";
@@ -72,13 +70,18 @@ export function AgentDraftCard({
   );
 }
 
+export interface AgentDraftCardServices {
+  openCreateTeammate: (options: CreateAgentDialogOptions) => void;
+  startTeammateChat: (agent: CustomAgent) => Promise<unknown>;
+}
+
 interface AgentDraftChatCardProps {
   card: AgentDraftCardState;
-  plugin: CopilotPlugin;
+  services: AgentDraftCardServices;
   dismiss: () => void;
 }
 
-function AgentDraftChatCard({ card, plugin, dismiss }: AgentDraftChatCardProps) {
+function AgentDraftChatCard({ card, services, dismiss }: AgentDraftChatCardProps) {
   const { focusInput } = useChatInput();
   const store = useContext(CustomAgentStoreContext);
   const pickerCatalog = useHostSlice("pickerCatalog");
@@ -87,7 +90,7 @@ function AgentDraftChatCard({ card, plugin, dismiss }: AgentDraftChatCardProps) 
     <AgentDraftCard
       draft={card.draft}
       onDismiss={dismiss}
-      onReview={() => openAgentDraft(plugin, store, dismiss, card, focusInput, pickerCatalog)}
+      onReview={() => openAgentDraft(services, store, dismiss, card, focusInput, pickerCatalog)}
     />
   );
 }
@@ -95,17 +98,16 @@ function AgentDraftChatCard({ card, plugin, dismiss }: AgentDraftChatCardProps) 
 // Only the user creates an agent and approves its instruction, so the draft opens the same dialog as "+", and Create lands on the new agent's home; the card goes only once its agent exists, so a dialog closed by accident can be opened again.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/941
 function openAgentDraft(
-  plugin: CopilotPlugin,
+  { openCreateTeammate, startTeammateChat }: AgentDraftCardServices,
   store: CustomAgentStore | undefined,
   dismiss: () => void,
   { draft, draftedBy }: AgentDraftCardState,
   focusInput: () => void,
   pickerCatalog: PickerCatalog
 ) {
-  const manager = plugin.agentSessionManager;
-  if (!store || !manager) return;
+  if (!store) return;
   const drafter = store.getAgents().find((agent) => agent.slug === draftedBy);
-  new CreateAgentModal(plugin.app, {
+  openCreateTeammate({
     store,
     models: buildAgentModelChoices(pickerCatalog),
     initialValues: draft,
@@ -114,25 +116,27 @@ function openAgentDraft(
       dismiss();
       const agent = store.getAgents().find((candidate) => candidate.slug === slug);
       if (!agent) return;
-      startCustomAgentChat(manager, agent)
+      startTeammateChat(agent)
         .then(focusInput)
         .catch((error: unknown) => {
           logError("[Custom agents] new chat with a drafted agent failed", error);
           new Notice(`Couldn't start a chat with ${agent.name}. Please try again.`);
         });
     },
-  }).open();
+  });
 }
 
-export const agentDraftCardSlot = defineChatCardSlot({
-  key: AGENT_DRAFT_CARD,
-  place: (card, messages) => {
-    if (!card) return NO_PLACED_CHAT_CARDS;
-    const userMessageIds = messages
-      .filter((message) => message.sender === USER_SENDER)
-      .map((message) => message.id);
-    return [{ id: "draft", afterUserMessageId: userMessageIds[card.afterUserTurn - 1] ?? null }];
-  },
-  render: (card, _cardId, { plugin, act }) =>
-    card && <AgentDraftChatCard card={card} plugin={plugin} dismiss={() => act("dismiss")} />,
-});
+export function agentDraftCardSlot(services: AgentDraftCardServices) {
+  return defineChatCardSlot({
+    key: AGENT_DRAFT_CARD,
+    place: (card, messages) => {
+      if (!card) return NO_PLACED_CHAT_CARDS;
+      const userMessageIds = messages
+        .filter((message) => message.sender === USER_SENDER)
+        .map((message) => message.id);
+      return [{ id: "draft", afterUserMessageId: userMessageIds[card.afterUserTurn - 1] ?? null }];
+    },
+    render: (card, _cardId, { act }) =>
+      card && <AgentDraftChatCard card={card} services={services} dismiss={() => act("dismiss")} />,
+  });
+}

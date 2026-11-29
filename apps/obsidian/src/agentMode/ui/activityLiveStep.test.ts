@@ -1,11 +1,12 @@
 import type { ActivityMember } from "@/agentMode/ui/activityGroups";
 import { activityLiveStep, isReasoningActive } from "@/agentMode/ui/activityLiveStep";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
+import { hostToolPart, TEST_VAULT_BASE } from "@/agentMode/session/testing/toolPartLabels";
 
 function action(id: string, overrides: Partial<ToolCallPart> = {}): ActivityMember {
   return {
     type: "action",
-    part: { kind: "tool_call", id, title: id, status: "completed", ...overrides },
+    part: hostToolPart({ kind: "tool_call", id, title: id, status: "completed", ...overrides }),
   };
 }
 
@@ -76,11 +77,11 @@ describe("activityLiveStep", () => {
         action("a", {
           vendorToolName: "Read",
           status: "in_progress",
-          input: { file_path: "/vault/Notes/Inbox.md" },
+          input: { file_path: `${TEST_VAULT_BASE}/Notes/Inbox.md` },
         }),
       ];
 
-      expect(activityLiveStep(members, true, { vaultBase: "/vault" })).toBe("Reading Inbox.md");
+      expect(activityLiveStep(members, true)).toBe("Reading Inbox.md");
     });
   });
 });

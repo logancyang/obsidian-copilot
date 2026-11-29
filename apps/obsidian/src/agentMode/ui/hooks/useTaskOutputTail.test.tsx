@@ -7,6 +7,13 @@ import {
 import { act, renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 
+jest.mock("@/utils/desktopRuntime", () => ({
+  ...jest.requireActual<object>("@/utils/desktopRuntime"),
+  requireNodeModule: () => {
+    throw new Error("Node is not available here");
+  },
+}));
+
 const ISSUE_749 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/749";
 const PATH = "/tmp/tasks/b1.output";
 
@@ -99,6 +106,15 @@ describe("useTaskOutputTail", () => {
 
       expect(result.current).toEqual({ text: "", truncated: false });
       expect(calls.size).toBe(0);
+    });
+
+    it("returns no output where the app hands no output reader, as on a phone, which has no Node to read files with (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      jest.useFakeTimers();
+      const { result } = renderHook(() => useTaskOutputTail(PATH, { live: true, maxBytes: 1024 }));
+
+      act(() => jest.advanceTimersByTime(TASK_OUTPUT_POLL_MS));
+
+      expect(result.current).toEqual({ text: "", truncated: false });
     });
   });
 });

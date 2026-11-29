@@ -8,7 +8,7 @@ import { openLinkClickProps } from "@/utils/openVaultPath";
 
 export interface FilesChangedCardProps {
   changes: TurnFileChange[];
-  onOpen: (change: TurnFileChange) => void;
+  onOpen?: (change: TurnFileChange) => void;
 }
 
 export const FilesChangedCard: React.FC<FilesChangedCardProps> = ({ changes, onOpen }) => {
@@ -41,7 +41,7 @@ export const FilesChangedCard: React.FC<FilesChangedCardProps> = ({ changes, onO
 
 interface FileRowProps {
   change: TurnFileChange;
-  onOpen: (change: TurnFileChange) => void;
+  onOpen?: (change: TurnFileChange) => void;
 }
 
 const FileRow: React.FC<FileRowProps> = ({ change, onOpen }) => {
@@ -52,12 +52,14 @@ const FileRow: React.FC<FileRowProps> = ({ change, onOpen }) => {
 
   return (
     <div className="tw-relative tw-flex tw-flex-col tw-gap-0.5 tw-px-3 tw-py-1.5 hover:tw-bg-modifier-hover">
-      <button
-        type="button"
-        title={change.path}
-        onClick={() => onOpen(change)}
-        className="tw-absolute tw-inset-0 tw-size-full tw-cursor-pointer !tw-rounded-none tw-border-none !tw-bg-transparent tw-p-0 !tw-shadow-none focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
-      />
+      {onOpen ? (
+        <button
+          type="button"
+          title={change.path}
+          onClick={() => onOpen(change)}
+          className="tw-absolute tw-inset-0 tw-size-full tw-cursor-pointer !tw-rounded-none tw-border-none !tw-bg-transparent tw-p-0 !tw-shadow-none focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+        />
+      ) : null}
       <span className="tw-pointer-events-none tw-relative tw-flex tw-w-full tw-items-center tw-gap-1.5">
         <FileText className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
         <span className="tw-flex tw-min-w-0 tw-flex-1 tw-text-sm">

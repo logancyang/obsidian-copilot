@@ -113,7 +113,6 @@ export const InTheChatControls: StoryObj<LineProps> = {
     <TooltipProvider>
       <AgentChatControls
         onNewChat={() => {}}
-        onSaveAsNote={() => {}}
         usageMeter={
           <UsageMeter
             usage={{ usedTokens: 48_000, contextWindow: 200_000, updatedAt: STARTED }}

@@ -66,6 +66,9 @@ jest.mock("@/utils/chatDeepLink", () => ({
 const mockSkillManagerDispose = jest.fn();
 const mockSkillManagerHasInstance = jest.fn(() => true);
 const mockHiddenAgentChats = {};
+const mockChatCardSlots = [{ key: { id: "card", initial: null } }];
+const mockChatCardServices = {};
+const mockCreateTaskOutputReader = jest.fn();
 jest.mock("@/agentMode", () => ({
   SkillManager: {
     hasInstance: () => mockSkillManagerHasInstance(),
@@ -86,13 +89,22 @@ jest.mock("@/agentMode", () => ({
   TurnDiffView: jest.fn(),
   startCustomAgentChat: jest.fn(),
   MAX_PROVIDED_TOOL_NAME_LENGTH: 41,
+  desktopChatCardServices: jest.fn(() => mockChatCardServices),
+  chatCardSlots: jest.fn(() => mockChatCardSlots),
+  createNodeTaskOutputReader: mockCreateTaskOutputReader,
 }));
 jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: jest.fn() }));
 jest.mock("@/connectors/connectionManager");
 jest.mock("@/connectors/custom/customConnectors");
 
 import CopilotPlugin from "@/main";
-import { CopilotAgentView, createAgentSessionManager, SessionsSidebarView } from "@/agentMode";
+import {
+  chatCardSlots,
+  CopilotAgentView,
+  createAgentSessionManager,
+  desktopChatCardServices,
+  SessionsSidebarView,
+} from "@/agentMode";
 import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import * as obsidianModule from "obsidian";
 import CopilotView from "@/components/CopilotView";
@@ -782,6 +794,26 @@ describe("main", () => {
         expect(agentViewArgs?.[2]).toBe(store);
         expect(agentViewArgs?.[3]).toBe(mockHiddenAgentChats);
         expect(jest.mocked(SessionsSidebarView).mock.lastCall?.[2]).toBe(store);
+      });
+
+      it("hands the Agent Chat view the chat card slots built on the plugin's services and the desktop's task output reader, since chat code may not import the features that own the cards or read files (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+        (isDesktopRuntime as jest.Mock).mockReturnValue(true);
+        (startActiveWebTabTracking as jest.Mock).mockReturnValue({
+          activeLeafRef: {},
+          layoutRef: {},
+        });
+        const { plugin, finishStartup, openRegisteredView } = createLoadingPlugin();
+
+        plugin.onload();
+        await finishStartup();
+        openRegisteredView(CHAT_AGENT_VIEWTYPE);
+
+        expect(desktopChatCardServices).toHaveBeenCalledWith(plugin, plugin.agentSessionManager);
+        expect(chatCardSlots).toHaveBeenCalledWith(mockChatCardServices);
+        expect(jest.mocked(CopilotAgentView).mock.lastCall?.[5]).toEqual({
+          chatCardSlots: mockChatCardSlots,
+          createTaskOutputReader: mockCreateTaskOutputReader,
+        });
       });
 
       it("starts no connection manager on mobile, where connector logins cannot run", async () => {

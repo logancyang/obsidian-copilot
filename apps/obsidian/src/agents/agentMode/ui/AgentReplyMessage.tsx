@@ -11,7 +11,7 @@ export interface AgentReplyMessageProps {
   reply: string;
   run?: AgentMention;
   fileChanges?: TurnFileChange[];
-  onOpenFileChange: (change: TurnFileChange) => void;
+  onOpenFileChange?: (change: TurnFileChange) => void;
   children?: React.ReactNode;
 }
 

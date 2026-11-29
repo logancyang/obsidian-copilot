@@ -268,6 +268,36 @@ describe("transcript", () => {
       expect(next).toBe(state);
     });
 
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 replaces a tool call whose label or target alone changed", () => {
+      const state = apply([message("reply")], {
+        type: "upsertPart",
+        id: "reply",
+        part: toolCall("search", { label: "obsidian-copilot · Acme search" }),
+        atMs: 10,
+      });
+
+      const relabelled = apply(state, {
+        type: "upsertPart",
+        id: "reply",
+        part: toolCall("search", { label: "Acme · Search" }),
+        atMs: 20,
+      });
+      const retargeted = apply(state, {
+        type: "upsertPart",
+        id: "reply",
+        part: toolCall("search", {
+          label: "obsidian-copilot · Acme search",
+          targetPath: "notes/a.md",
+        }),
+        atMs: 20,
+      });
+
+      expect(only(relabelled).parts).toEqual([toolCall("search", { label: "Acme · Search" })]);
+      expect(only(retargeted).parts).toEqual([
+        toolCall("search", { label: "obsidian-copilot · Acme search", targetPath: "notes/a.md" }),
+      ]);
+    });
+
     it("keeps one plan per message, replacing it with each new snapshot", () => {
       const plan = (status: "pending" | "completed"): AgentMessagePart => ({
         kind: "plan",

@@ -1,7 +1,5 @@
-import { backendRegistry } from "@/agentMode/backends/registry";
 import { ChatBookmarkMenuItem } from "@/agentMode/ui/ChatBookmarkMenuItem";
 import type { ChatBookmarkState } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import { describeChatDelete } from "@/lib/chatDeleteText";
 import {
   ChatHistoryItem,
   ChatHistoryPopover,
@@ -14,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useSettingsValue } from "@/settings/model";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import {
   Archive,
@@ -29,12 +26,6 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import React, { useCallback, useState } from "react";
-
-const resolveDeleteSummary = (item: ChatHistoryItem) =>
-  describeChatDelete(item.backendId ? backendRegistry[item.backendId] : undefined);
-
-const resolveHistoryIcon = (item: ChatHistoryItem) =>
-  item.backendId ? backendRegistry[item.backendId]?.Icon : undefined;
 
 // An empty chat has no note to link, bookmark, or archive, so its items stay visible but explain why they are off.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/702
@@ -61,6 +52,8 @@ interface AgentChatControlsProps {
   openChatIds?: ReadonlySet<string>;
   runningChatIds?: ReadonlySet<string>;
   onOpenSourceFile?: (id: string) => Promise<void>;
+  getHistoryIcon?: React.ComponentProps<typeof ChatHistoryPopover>["getIcon"];
+  getDeleteSummary?: (item: ChatHistoryItem) => string | undefined;
   onOpenChatNote?: () => void | Promise<void>;
   onCopyChatLink?: () => void | Promise<void>;
   getChatBookmarkState?: () => Promise<ChatBookmarkState>;
@@ -84,6 +77,8 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
   openChatIds,
   runningChatIds,
   onOpenSourceFile,
+  getHistoryIcon,
+  getDeleteSummary,
   onOpenChatNote,
   onCopyChatLink,
   getChatBookmarkState,
@@ -94,7 +89,6 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
   usageMeter,
   tasksIndicator,
 }) => {
-  const settings = useSettingsValue();
   const historyAvailable = Boolean(
     chatHistoryItems && onLoadChat && onUpdateChatTitle && onDeleteChat
   );
@@ -121,7 +115,7 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
             <TooltipContent>New chat</TooltipContent>
           </Tooltip>
         )}
-        {!settings.autosaveChat && onSaveAsNote && (
+        {onSaveAsNote && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -147,8 +141,8 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
               runningChatIds={runningChatIds}
               onLoadChat={onLoadChat}
               onOpenSourceFile={onOpenSourceFile}
-              getIcon={resolveHistoryIcon}
-              getDeleteSummary={resolveDeleteSummary}
+              getIcon={getHistoryIcon}
+              getDeleteSummary={getDeleteSummary}
             >
               <TooltipTrigger asChild>
                 <Button

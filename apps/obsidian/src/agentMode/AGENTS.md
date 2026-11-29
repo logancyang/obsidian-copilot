@@ -129,6 +129,12 @@ Then in either case:
   is not plain data (a `TFile` note, an `AbortSignal`, a `Map`) becomes
   plain there (a note becomes a `NoteRef`), and the chat's own messages keep
   their shape
+- "What a chat UI shows about a tool call that needs host data (its display
+  label, its target path relative to the vault)" → a field on the tool part
+  (`label`, `targetPath`), filled when `session/messageParts.ts` builds or
+  updates the part; a tool name's label comes from the composition
+  (`labelCopilotTool`). A pure helper the UI and the host share (such as
+  `diffTargetPaths` or `lastOutputLine`) → `packages/protocol/src/`
 - "A new piece of chat state a chat UI shows" → a slice of `SessionState`
   in `packages/protocol/src/session.ts`, read from the chat in
   `session/host/SessionHost.ts`; it travels whole as a `slice` op
@@ -191,12 +197,23 @@ Then in either case:
   `ui/toolCardKinds.tsx`
 - "A feature's state on a chat, or a card it shows after a turn" → a
   `ChatStateKey` and `ChatExtension` (`session/chatExtension.ts`) plus a
-  `ChatCardSlot` (`ui/chatCards.tsx`) in the feature's module; list the
-  extension in `index.ts` and the slot in `ui/chatCardSlots.ts`. A card
+  function that builds its `ChatCardSlot` (`ui/chatCards.tsx`) from the
+  services the card uses, in the feature's module; list the extension in
+  `index.ts` and the slot in the app's `chatCardSlotOrder.ts`, which sets the
+  order of cards placed after the same reply. The desktop's services come from
+  `desktopChatCardServices.ts`. The pane reads the list from
+  `ChatCardSlotsContext`, which the chat view, the component gallery and the
+  pane's tests provide. A card
   changes its state only through the named `actions` its extension declares,
   which the slot calls with `act(name, args)`; each action checks its
   arguments and returns `INVALID_CARD_ARGS` for bad ones. Never add
   feature methods to `AgentSession` or `AgentChatMessages`.
+- "The message pane opens an Obsidian view (a turn diff, a plan preview)" →
+  a callback on `ChatDesktopViews` (`ui/chatDesktopViews.ts`), which
+  `AgentHome` fills; the pane, the plan card and the task view hide the
+  affordance when they get none. A task's output file is read through the
+  reader the app hands `CopilotAgentView` (`TaskOutputReaderContext`), so
+  chat code never reads files itself
 - "Plugin-level wiring" → `index.ts` only
 
 ## Modals and dialogs

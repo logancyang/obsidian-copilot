@@ -8,19 +8,9 @@ import {
 } from "@/agentMode/session/feedback/feedbackOffer";
 import { cardActionsOn } from "@/agentMode/session/host/testing/cardActions";
 import { fakeChat } from "@/agentMode/session/testing/fakeChat";
-import type CopilotPlugin from "@/main";
 
-const mockOpenReportIssueModal = jest.fn();
-jest.mock("@/agentMode/ui/ReportIssueModal", () => ({
-  openReportIssueModal: (...args: unknown[]) => mockOpenReportIssueModal(...args),
-}));
-const mockSetSettings = jest.fn();
-jest.mock("@/settings/model", () => ({
-  ...jest.requireActual<Record<string, unknown>>("@/settings/model"),
-  setSettings: (...args: unknown[]) => mockSetSettings(...args),
-}));
-
-const PLUGIN = { manifest: { version: "4.1.0" } } as unknown as CopilotPlugin;
+const SERVICES = { openReportIssue: jest.fn(), turnOffFeedbackOffers: jest.fn() };
+const SLOT = feedbackCardSlot(SERVICES);
 
 const OPEN_OFFER: FeedbackOffer = {
   trigger: "agent",
@@ -87,18 +77,16 @@ describe("FeedbackCard", () => {
     });
   });
 
-  describe("feedbackCardSlot", () => {
+  describe("feedbackCardSlot()", () => {
     describe("place()", () => {
       it("places an open or sent card after the turn that raised it", () => {
-        expect(feedbackCardSlot.place(OPEN_OFFER, [])).toEqual([
-          { id: "offer", afterUserMessageId: "user-2" },
-        ]);
-        expect(feedbackCardSlot.place({ ...OPEN_OFFER, status: "reported" }, [])).toHaveLength(1);
+        expect(SLOT.place(OPEN_OFFER, [])).toEqual([{ id: "offer", afterUserMessageId: "user-2" }]);
+        expect(SLOT.place({ ...OPEN_OFFER, status: "reported" }, [])).toHaveLength(1);
       });
 
       it("places nothing when there is no offer or it was dismissed", () => {
-        expect(feedbackCardSlot.place(null, [])).toEqual([]);
-        expect(feedbackCardSlot.place({ ...OPEN_OFFER, status: "dismissed" }, [])).toEqual([]);
+        expect(SLOT.place(null, [])).toEqual([]);
+        expect(SLOT.place({ ...OPEN_OFFER, status: "dismissed" }, [])).toEqual([]);
       });
     });
 
@@ -108,8 +96,7 @@ describe("FeedbackCard", () => {
         chat.updateChatState(FEEDBACK_OFFER, () => OPEN_OFFER);
         render(
           <>
-            {feedbackCardSlot.render(OPEN_OFFER, "offer", {
-              plugin: PLUGIN,
+            {SLOT.render(OPEN_OFFER, "offer", {
               act: cardActionsOn(chat, FEEDBACK_OFFER_EXTENSION),
             })}
           </>
@@ -117,23 +104,20 @@ describe("FeedbackCard", () => {
         return chat;
       }
 
-      beforeEach(() => {
-        mockOpenReportIssueModal.mockClear();
-        mockSetSettings.mockClear();
-      });
+      beforeEach(() => jest.clearAllMocks());
 
-      it("opens the report dialog prefilled from the card with every source checked, and records the sent report on the chat's card through the host's card action", () => {
+      it("opens the app's report dialog prefilled from the card with every source checked, and records the sent report on the chat's card through the host's card action", () => {
         const chat = renderSlot();
 
         fireEvent.click(screen.getByRole("button", { name: "Review & report" }));
 
-        expect(mockOpenReportIssueModal).toHaveBeenCalledWith(PLUGIN, {
+        expect(SERVICES.openReportIssue).toHaveBeenCalledWith({
           activeBackend: "codex",
           initialNote: expect.stringMatching(/^Replied in Swedish to an English request\n/),
           preselectAllSources: true,
           onReported: expect.any(Function),
         });
-        const { onReported } = mockOpenReportIssueModal.mock.calls[0][1] as {
+        const { onReported } = SERVICES.openReportIssue.mock.calls[0][0] as {
           onReported: (report: { reportId: string; issueUrl: string }) => void;
         };
         onReported({ reportId: "r1", issueUrl: "https://example.com" });
@@ -149,21 +133,15 @@ describe("FeedbackCard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
         expect(chat.readChatState(FEEDBACK_OFFER)?.status).toBe("dismissed");
-        expect(mockOpenReportIssueModal).not.toHaveBeenCalled();
+        expect(SERVICES.openReportIssue).not.toHaveBeenCalled();
       });
 
-      it("turns feedback cards off and dismisses this one when the user opts out", () => {
+      it("turns feedback cards off through the app and dismisses this one when the user opts out", () => {
         const chat = renderSlot();
 
         fireEvent.click(screen.getByRole("button", { name: "Don't offer again" }));
 
-        const update = mockSetSettings.mock.calls[0][0] as (cur: {
-          agentMode: Record<string, unknown>;
-        }) => { agentMode: Record<string, unknown> };
-        expect(update({ agentMode: { debugFullFrames: true } }).agentMode).toEqual({
-          debugFullFrames: true,
-          offerFeedbackCards: false,
-        });
+        expect(SERVICES.turnOffFeedbackOffers).toHaveBeenCalledTimes(1);
         expect(chat.readChatState(FEEDBACK_OFFER)?.status).toBe("dismissed");
       });
     });

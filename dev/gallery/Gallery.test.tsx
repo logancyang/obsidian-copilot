@@ -1,4 +1,8 @@
 import * as agentHomeShelfStories from "@/agentMode/ui/AgentHomeShelf.stories";
+import { FEEDBACK_OFFER } from "@/agentMode/session/feedback/feedbackOffer";
+import { AGENT_DRAFT_CARD } from "@/agents/agentMode/agentDraftCard";
+import { ChatCardSlotsContext } from "@/agentMode/ui/chatCards";
+import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import * as galleryHostStories from "@/components/gallery-hosts.stories";
 import * as badgeStories from "@/components/ui/badge.stories";
 import * as buttonStories from "@/components/ui/button.stories";
@@ -598,6 +602,45 @@ describe("Gallery", () => {
 
       const modalContent = render(modal.renderContent());
       expect(modalContent.getByText("Hook-backed modal")).toBeTruthy();
+
+      modalContent.unmount();
+      gallery.unmount();
+    });
+
+    it("renders every host's story under the app's chat card slots, so a pane story shows the cards the plugin shows (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      function SlotsProbe(): React.ReactElement {
+        const keys = React.useContext(ChatCardSlotsContext).map((slot) => slot.key.id);
+        return <span>{keys.join(", ")}</span>;
+      }
+      const appSlots = [FEEDBACK_OFFER.id, CONNECTOR_CARDS.id, AGENT_DRAFT_CARD.id].join(", ");
+      const catalog = createGalleryCatalog(
+        [
+          {
+            componentId: null,
+            storyModule: { default: { title: "Agent Mode/Pane" }, Leaf: { render: SlotsProbe } },
+          },
+          {
+            componentId: null,
+            storyModule: {
+              default: {
+                title: "Agent Mode/Pane Modal",
+                parameters: { gallery: { host: "modal" } },
+              },
+              Modal: { render: SlotsProbe },
+            },
+          },
+        ],
+        0
+      );
+      const gallery = render(<GalleryHarness catalog={catalog} />);
+      expect(gallery.getByText(appSlots)).toBeTruthy();
+
+      selectStoryInTree(gallery, "Agent Mode/Pane Modal/Modal");
+      const modal = getGalleryModalMock().open.mock.calls[0][0] as unknown as {
+        renderContent(): React.ReactElement;
+      };
+      const modalContent = render(modal.renderContent());
+      expect(modalContent.getByText(appSlots)).toBeTruthy();
 
       modalContent.unmount();
       gallery.unmount();

@@ -29,34 +29,33 @@ describe("copilotToolCalls", () => {
     });
   });
   describe("toolUseLabel()", () => {
-    it("names a direct connector tool without repeating the service prefix (https://github.com/Brevilabs/obsidian-copilot-private/issues/875)", () => {
-      expect(toolUseLabel({ calls: [{ name: "notion_notion-create-pages", args: {} }] })).toBe(
-        "Notion · Create pages"
-      );
-    });
+    const labelTool = (name: string) => (name === "notion_search" ? "Notion · Search" : null);
 
-    it("reads older saved canonical calls in first-call order with duplicate names shown once (https://github.com/Brevilabs/obsidian-copilot-private/issues/875)", () => {
-      expect(
-        toolUseLabel({
-          wrapper: "Execute",
-          calls: [
-            { name: "notion_search", args: {} },
-            { name: "send_feedback", code: "legacy call" },
-            { name: "notion_search", args: { query: "Orion" } },
-          ],
-        })
-      ).toBe("Execute · Notion · Search, obsidian-copilot · Send feedback");
-    });
-
-    it("shows an unwrapped canonical tool label for a direct call (https://github.com/Brevilabs/obsidian-copilot-private/issues/875)", () => {
-      expect(toolUseLabel({ calls: [{ name: "notion_search", args: {} }] })).toBe(
+    it("shows the label the labeller gives a direct call", () => {
+      expect(toolUseLabel({ calls: [{ name: "notion_search", args: {} }] }, labelTool)).toBe(
         "Notion · Search"
       );
     });
 
+    it("reads older saved canonical calls in first-call order with duplicate names shown once, naming a tool the labeller doesn't know after Copilot's server (https://github.com/Brevilabs/obsidian-copilot-private/issues/875)", () => {
+      expect(
+        toolUseLabel(
+          {
+            wrapper: "Execute",
+            calls: [
+              { name: "notion_search", args: {} },
+              { name: "send_feedback", code: "legacy call" },
+              { name: "notion_search", args: { query: "Orion" } },
+            ],
+          },
+          labelTool
+        )
+      ).toBe("Execute · Notion · Search, obsidian-copilot · Send feedback");
+    });
+
     it("returns no label before metadata arrives or when no tool ran (https://github.com/Brevilabs/obsidian-copilot-private/issues/875)", () => {
-      expect(toolUseLabel(undefined)).toBeNull();
-      expect(toolUseLabel({ calls: [] })).toBeNull();
+      expect(toolUseLabel(undefined, labelTool)).toBeNull();
+      expect(toolUseLabel({ calls: [] }, labelTool)).toBeNull();
     });
   });
 });

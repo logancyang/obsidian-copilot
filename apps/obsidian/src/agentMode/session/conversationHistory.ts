@@ -1,6 +1,7 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import type { NoteRef } from "@copilot/protocol/messageContext";
-import { diffTargetPaths, editTargetPaths } from "@/agentMode/session/editTargets";
+import { editTargetPaths } from "@/agentMode/session/editTargets";
+import { diffTargetPaths } from "@copilot/protocol/editTargets";
 import { USER_SENDER } from "@/constants";
 import { escapeXml } from "@/LLMProviders/chainRunner/utils/xmlParsing";
 import { CHAT_IMAGE_EMBED } from "@/utils/chatImagePersistence";

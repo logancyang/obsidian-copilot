@@ -1,11 +1,9 @@
 import type { LiveChatMessage } from "@/agentMode/session/types";
 import { USER_SENDER } from "@/constants";
-import type CopilotPlugin from "@/main";
 import type { ChatStateKey, ChatStateRecord } from "@copilot/protocol/session";
-import React from "react";
+import React, { createContext } from "react";
 
 export interface ChatCardContext {
-  plugin: CopilotPlugin;
   act: (action: string, args?: unknown) => void;
 }
 
@@ -28,6 +26,24 @@ export function defineChatCardSlot<S>(slot: ChatCardSlot<S>): ChatCardSlot<unkno
   return Object.freeze(slot);
 }
 
+// A pane without the app's card slots would silently drop every card a chat raises, so placing cards throws to
+// surface the missing provider. https://github.com/Brevilabs/obsidian-copilot-private/issues/995
+const UNPROVIDED_CHAT_CARD_SLOTS: readonly ChatCardSlot<unknown>[] = Object.freeze([
+  defineChatCardSlot({
+    key: Object.freeze({ id: "unprovided-chat-card-slots", initial: null }),
+    place(): never {
+      throw new Error(
+        "No chat card slots are provided to place a chat's cards. Render the pane under ChatCardSlotsContext.Provider."
+      );
+    },
+    render: () => null,
+  }),
+]);
+
+export const ChatCardSlotsContext = createContext<readonly ChatCardSlot<unknown>[]>(
+  UNPROVIDED_CHAT_CARD_SLOTS
+);
+
 export function findTrailingCardIndex(
   messages: ReadonlyArray<LiveChatMessage>,
   afterUserMessageId: string | null
@@ -44,7 +60,6 @@ export function placeChatCards(
   visible: ReadonlyArray<LiveChatMessage>,
   messages: ReadonlyArray<LiveChatMessage>,
   states: ChatStateRecord,
-  plugin: CopilotPlugin,
   actOnCard: ActOnChatCard,
   slots: readonly ChatCardSlot<unknown>[]
 ): ReadonlyMap<number, readonly React.ReactNode[]> {
@@ -54,7 +69,6 @@ export function placeChatCards(
       ? states[slot.key.id]
       : slot.key.initial;
     const ctx: ChatCardContext = {
-      plugin,
       act: (action, args) => actOnCard(slot.key.id, action, args),
     };
     for (const card of slot.place(state, messages)) {

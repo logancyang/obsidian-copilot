@@ -1,6 +1,6 @@
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { readOpencodeCopilotTools } from "@/agentMode/backends/opencode/opencodeCopilotToolCalls";
-import { directCopilotToolUse } from "@/agentMode/session/copilotToolCalls";
+import { hostToolPart, TEST_TOOL_PART_LABELS } from "@/agentMode/session/testing/toolPartLabels";
 import { makeTask } from "@/agentMode/ui/testing/taskFixtures";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import {
@@ -15,16 +15,19 @@ import type {
   PermissionPrompt,
 } from "@/agentMode/session/types";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
+import { chatCardSlots, type ChatCardServices } from "@/agentMode/chatCardSlotOrder";
+import { ChatCardSlotsContext, type ChatCardSlot } from "@/agentMode/ui/chatCards";
 import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
+import { connectorToolLabel } from "@/connectors/connectorTools";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import { AppContext } from "@/context";
 import type { App } from "obsidian";
-import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
-import { logError } from "@/logger";
+import { fakeChatDesktopViews } from "@/agentMode/ui/testing/chatDesktopViews";
+import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { formatAgentReply } from "@/agents/agentReply";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 type AgentChatMessagesProps = React.ComponentProps<typeof AgentChatMessages>;
@@ -33,6 +36,8 @@ const NO_CHAT_STATES = Object.freeze({});
 const mockSingleMessageRender = jest.fn();
 const mockTrailRender = jest.fn();
 const mockScrollState = { paused: false, onResume: jest.fn() };
+
+const CONNECTOR_LABELS = { ...TEST_TOOL_PART_LABELS, labelCopilotTool: connectorToolLabel };
 
 jest.mock("@/hooks/useChatScrolling", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook; name must match the export
@@ -132,11 +137,15 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
         {agentCancelCause ? (
           <span data-testid="agent-trail-cancel-cause">{agentCancelCause}</span>
         ) : null}
-        {fileChanges?.map((change) => (
-          <button key={change.path} type="button" onClick={() => onOpenFileChange?.(change)}>
-            {change.path}
-          </button>
-        ))}
+        {fileChanges?.map((change) =>
+          onOpenFileChange ? (
+            <button key={change.path} type="button" onClick={() => onOpenFileChange(change)}>
+              {change.path}
+            </button>
+          ) : (
+            <span key={change.path}>{change.path}</span>
+          )
+        )}
       </div>
     );
   },
@@ -147,11 +156,6 @@ jest.mock("@/entitlement");
 jest.mock("@/agentMode/ui/AgentMarkdownText", () => ({
   AgentMarkdownText: ({ text }: { text: string }) => <div>{text}</div>,
 }));
-
-jest.mock("@/agentMode/ui/TurnDiffView", () => ({
-  openTurnDiff: jest.fn(() => Promise.resolve()),
-}));
-jest.mock("@/logger", () => ({ ...jest.requireActual("@/logger"), logError: jest.fn() }));
 
 jest.mock("@/agentMode/ui/ToolPermissionCard", () => ({
   ToolPermissionCard: ({
@@ -202,7 +206,16 @@ jest.mock("@/connectors/ui/ConnectorChatCard", () => ({
 }));
 
 jest.mock("@/agentMode/ui/PlanProposalCard", () => ({
-  PlanProposalCard: ({ plan }: { plan: CurrentPlan }) => <div>Plan {plan.id}</div>,
+  PlanProposalCard: ({ plan, views }: { plan: CurrentPlan; views?: ChatDesktopViews }) => (
+    <div>
+      Plan {plan.id}
+      {views ? (
+        <button type="button" onClick={() => views.closePlanPreview(plan.id)}>
+          Close preview
+        </button>
+      ) : null}
+    </div>
+  ),
 }));
 
 const FILE_CHANGE: TurnFileChange = {
@@ -290,14 +303,28 @@ function messagesProps(
     liveChatId: "chat-1",
     isLoading,
     chatStates: NO_CHAT_STATES,
+    views: fakeChatDesktopViews(),
     ...overrides,
   };
 }
 
-function withClient(fake: FakeSessionClient) {
+const CARD_SERVICES: ChatCardServices = {
+  openReportIssue: jest.fn(),
+  turnOffFeedbackOffers: jest.fn(),
+  connections: undefined,
+  openCreateTeammate: jest.fn(),
+  startTeammateChat: jest.fn(),
+};
+
+function withClient(
+  fake: FakeSessionClient,
+  slots: readonly ChatCardSlot<unknown>[] = chatCardSlots(CARD_SERVICES)
+) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <SessionClientContext.Provider value={fake.client}>{children}</SessionClientContext.Provider>
+      <SessionClientContext.Provider value={fake.client}>
+        <ChatCardSlotsContext.Provider value={slots}>{children}</ChatCardSlotsContext.Provider>
+      </SessionClientContext.Provider>
     );
   };
 }
@@ -408,10 +435,15 @@ describe("AgentChatMessages", () => {
         ],
       };
 
-      const { container } = renderMessages(FEEDBACK_TRANSCRIPT, false, {
-        chatStates,
-        plugin: { app: {}, manifest: { version: "4.1.0" }, connectionManager: {} } as never,
-      });
+      const { container } = render(
+        <AgentChatMessages {...messagesProps(FEEDBACK_TRANSCRIPT, false, { chatStates })} />,
+        {
+          wrapper: withClient(
+            fakeSessionClient(),
+            chatCardSlots({ ...CARD_SERVICES, connections: {} as ChatCardServices["connections"] })
+          ),
+        }
+      );
 
       const text = container.textContent ?? "";
       expect(text.indexOf("Report this to the Copilot team?")).toBeLessThan(
@@ -768,8 +800,8 @@ describe("AgentChatMessages", () => {
       expect(row?.className).not.toContain("content-visibility");
     });
 
-    it("opens the clicked file's diff against the turn that changed it", () => {
-      const app = {} as never;
+    it("opens the clicked file's diff against the turn that changed it through the app's views", () => {
+      const views = fakeChatDesktopViews();
       renderMessages(
         [
           assistantMessage("answer-1", 62_000, {
@@ -779,17 +811,24 @@ describe("AgentChatMessages", () => {
           }),
         ],
         false,
-        { plugin: { app, manifest: { version: "4.1.0" } } as never }
+        { views }
       );
 
       fireEvent.click(screen.getByRole("button", { name: "notes/diff-demo/alpha.md" }));
 
-      expect(openTurnDiff).toHaveBeenCalledWith(app, FILE_CHANGE, "answer-1");
+      expect(views.openTurnDiff).toHaveBeenCalledWith(FILE_CHANGE, "answer-1");
     });
 
-    it("logs a diff tab that fails to open instead of leaving the rejection unhandled", async () => {
-      const failure = new Error("leaf detached");
-      jest.mocked(openTurnDiff).mockRejectedValueOnce(failure);
+    it("hands the plan card the app's views, so its preview opens and closes in the app", () => {
+      const views = fakeChatDesktopViews();
+      renderMessages([], false, { currentPlan: plan("plan-1"), views });
+
+      fireEvent.click(screen.getByRole("button", { name: "Close preview" }));
+
+      expect(views.closePlanPreview).toHaveBeenCalledWith("plan-1");
+    });
+
+    it("renders a turn's changed files and a pending plan with no diff or preview to open where the chat has no desktop views, as on a phone (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
       renderMessages(
         [
           assistantMessage("answer-1", 62_000, {
@@ -798,17 +837,14 @@ describe("AgentChatMessages", () => {
             fileChanges: [FILE_CHANGE],
           }),
         ],
-        false
+        false,
+        { currentPlan: plan("plan-1"), views: undefined }
       );
 
-      fireEvent.click(screen.getByRole("button", { name: FILE_CHANGE.path }));
-
-      await waitFor(() =>
-        expect(logError).toHaveBeenCalledWith(
-          "[AgentChatMessages] failed to open the turn diff",
-          failure
-        )
-      );
+      expect(screen.getByText(FILE_CHANGE.path)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: FILE_CHANGE.path })).toBeNull();
+      expect(screen.getByTestId("chat-messages").textContent).toContain("Plan plan-1");
+      expect(screen.queryByRole("button", { name: "Close preview" })).toBeNull();
     });
 
     it("shows questions before permissions and reveals a permission after questions clear for https://github.com/logancyang/obsidian-copilot/issues/2948", () => {
@@ -857,16 +893,18 @@ describe("AgentChatMessages", () => {
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/857 names a connector tool's permission request by its service and readable tool name", () => {
       const toolTurn = assistantMessage("answer-1", 62_000, {
         parts: [
-          {
-            kind: "tool_call",
-            id: "create-1",
-            title: "notion_create_page",
-            status: "pending",
-            mcpServer: "obsidian-copilot",
-            vendorToolName: "notion_create_page",
-            copilotTools: directCopilotToolUse("obsidian-copilot", "notion_create_page", {}),
-          },
-        ] as AgentChatMessage["parts"],
+          hostToolPart(
+            {
+              kind: "tool_call",
+              id: "create-1",
+              title: "notion_create_page",
+              status: "pending",
+              mcpServer: "obsidian-copilot",
+              vendorToolName: "notion_create_page",
+            },
+            CONNECTOR_LABELS
+          ),
+        ],
       });
       const request = permission("create-1");
       request.toolCall.title = "notion_create_page";
@@ -883,15 +921,18 @@ describe("AgentChatMessages", () => {
       const args = { title: "Orion" };
       const toolTurn = assistantMessage("answer-1", 62_000, {
         parts: [
-          {
-            kind: "tool_call",
-            id: "direct-1",
-            title: name,
-            status: "in_progress",
-            toolKind: "other",
-            input: args,
-            copilotTools: readOpencodeCopilotTools(args, name) ?? undefined,
-          },
+          hostToolPart(
+            {
+              kind: "tool_call",
+              id: "direct-1",
+              title: name,
+              status: "in_progress",
+              toolKind: "other",
+              input: args,
+              copilotTools: readOpencodeCopilotTools(args, name) ?? undefined,
+            },
+            CONNECTOR_LABELS
+          ),
         ],
       });
       const request = permission("direct-1");

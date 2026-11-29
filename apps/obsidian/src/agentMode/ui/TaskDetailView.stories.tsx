@@ -95,6 +95,7 @@ const EDITING_MESSAGES: AgentChatMessage[] = [
         vendorToolName: "Edit",
         toolKind: "edit",
         locations: [{ path: "Projects/Launch plan.md" }],
+        targetPath: "Projects/Launch plan.md",
       },
       {
         kind: "tool_call",
@@ -104,6 +105,7 @@ const EDITING_MESSAGES: AgentChatMessage[] = [
         vendorToolName: "Write",
         toolKind: "edit",
         locations: [{ path: "Projects/Launch checklist.md" }],
+        targetPath: "Projects/Launch checklist.md",
       },
       {
         kind: "text",
@@ -138,6 +140,7 @@ const SUBAGENT = makeTask({
 });
 
 const NO_OP = () => {};
+const DESKTOP_VIEWS = { openTurnDiff: NO_OP, openPlanPreview: NO_OP, closePlanPreview: NO_OP };
 
 const Demo: React.FC<Partial<Props>> = ({
   task = SUBAGENT,
@@ -158,6 +161,7 @@ const Demo: React.FC<Partial<Props>> = ({
             app={app}
             onBack={onBack}
             chatAwaitsAnswer={chatAwaitsAnswer}
+            views={DESKTOP_VIEWS}
           />
         </div>
       </TooltipProvider>
