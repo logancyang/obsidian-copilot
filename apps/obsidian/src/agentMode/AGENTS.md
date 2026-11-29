@@ -118,10 +118,11 @@ Then in either case:
   host's ids and times and commits it. A feature's own message fields
   change through `patchExtension`, never a feature-named op
 - "The chat protocol: frames, a chat's state, the host-wide state (the
-  picker catalog and the tab set), the ops that change them, the client
-  replica (`SessionClient`) and the plain-data check" →
-  `packages/protocol/src/` (`frames.ts`, `commands.ts`, `session.ts`,
-  `host.ts`, `pickerCatalog.ts`, `tabs.ts`, `client.ts`, `plainData.ts`)
+  picker catalog and the tab set), a connection's own view (the chat it
+  shows and its project), the ops that change them, the client replica
+  (`SessionClient`) and the plain-data check" → `packages/protocol/src/`
+  (`frames.ts`, `commands.ts`, `session.ts`, `host.ts`, `pickerCatalog.ts`,
+  `tabs.ts`, `view.ts`, `client.ts`, `plainData.ts`)
 - "Turning a chat's changes and host-wide changes into numbered ops, building
   the picker catalog from settings and descriptors, and the in-process
   transport to the desktop panel's client" → `session/host/`; a value that
@@ -148,8 +149,12 @@ Then in either case:
   `session/host/chatTabs.ts`; the app's `LiveChatTab` adds feature fields
   through `TabExtension`, filled by a function the composition
   (`agentMode/index.ts`) hands in. Creating a chat, closing a tab and renaming
-  are `HostCommand`s sent with `useHostCommand()`. Which tab is active is the
-  client's own: the tab strip takes it, and the client's project, as props
+  are `HostCommand`s sent with `useHostCommand()`
+- "Which chat a chat UI shows, and which project it is in" → the
+  connection's own view, read with `useClientView()`; the host keeps one per
+  connection and sends it to that connection only (`views` in
+  `session/host/chatTabs.ts`, the `view` feed in `SessionHost.ts`); a
+  connection's feeds and view end when its client is disposed
 - "A chat UI component that acts on a chat" → send a `ChatCommand`
   (`packages/protocol/src/commands.ts`) with `useChatCommand(liveChatId)`,
   never a call into a session; its effect arrives as ops, and its one

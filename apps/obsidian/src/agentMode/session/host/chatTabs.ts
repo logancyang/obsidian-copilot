@@ -8,7 +8,9 @@ import type {
   CommandResult,
   HostCommand,
 } from "@copilot/protocol/commands";
+import type { ProjectScopeId } from "@copilot/protocol/scope";
 import type { ChatTab, TabExtension } from "@copilot/protocol/tabs";
+import type { ClientView } from "@copilot/protocol/view";
 
 export type TabChat = Pick<
   AgentSession,
@@ -30,13 +32,27 @@ export interface TabsManager {
   createSession(): Promise<unknown>;
   detachSessionFromTab(id: string): void;
   renameSession(id: string, label: string | null): void;
+  getActiveSession(): { internalId: string } | null;
+  getActiveProjectId(): ProjectScopeId;
+}
+
+export type ViewId = string;
+
+export interface HostViews {
+  open(): ViewId;
+  close(view: ViewId): void;
+  read(view: ViewId): ClientView;
+  subscribe(onChange: () => void): () => void;
 }
 
 export interface HostTabs {
   readonly tabs: HostSliceSource<readonly LiveChatTab[]>;
   readonly isCreatingChat: HostSliceSource<boolean>;
+  readonly views: HostViews;
   run(command: HostCommand): Promise<CommandResult<never>>;
 }
+
+const SHARED_VIEW: ViewId = "shared";
 
 const EMPTY_TABS: readonly LiveChatTab[] = Object.freeze([]);
 
@@ -143,6 +159,15 @@ export function chatTabs(
     tabs,
     isCreatingChat: {
       read: () => manager.getIsStarting(),
+      subscribe: (onChange) => manager.subscribe(onChange),
+    },
+    views: {
+      open: () => SHARED_VIEW,
+      close: () => {},
+      read: () => ({
+        shown: manager.getActiveSession()?.internalId ?? null,
+        scopeId: manager.getActiveProjectId(),
+      }),
       subscribe: (onChange) => manager.subscribe(onChange),
     },
     run,

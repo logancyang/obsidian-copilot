@@ -4,7 +4,13 @@ import type {
   CommandResult,
   HostCommand,
 } from "@copilot/protocol/commands";
-import type { ChatFeed, ClientFrame, HostFeed, HostFrame } from "@copilot/protocol/frames";
+import type {
+  ChatFeed,
+  ClientFrame,
+  HostFeed,
+  HostFrame,
+  ViewFeed,
+} from "@copilot/protocol/frames";
 import type { HostState } from "@copilot/protocol/host";
 import type { TranscriptMessage } from "@copilot/protocol/messages";
 import {
@@ -14,6 +20,7 @@ import {
   type SessionState,
 } from "@copilot/protocol/session";
 import type { ChatTab } from "@copilot/protocol/tabs";
+import type { ClientView } from "@copilot/protocol/view";
 
 interface Feed<S> {
   watchers: number;
@@ -36,6 +43,7 @@ export class SessionClient<
 > {
   private readonly chats = new Map<LiveChatId, Feed<SessionState<M>>>();
   private readonly host: Feed<HostState<T>> = { watchers: 0, replica: null };
+  private readonly view: Feed<ClientView> = { watchers: 0, replica: null };
   private readonly listeners = new Set<() => void>();
   private readonly inFlight = new Map<
     number,
@@ -44,7 +52,10 @@ export class SessionClient<
   private lastCommandId = 0;
   private disposed = false;
 
-  constructor(private readonly send: (frame: ClientFrame<M>) => void) {}
+  constructor(
+    private readonly send: (frame: ClientFrame<M>) => void,
+    private readonly disconnect: () => void = () => {}
+  ) {}
 
   command(
     liveChatId: LiveChatId,
@@ -59,6 +70,7 @@ export class SessionClient<
 
   dispose(): void {
     this.disposed = true;
+    this.disconnect();
     const settles = [...this.inFlight.values()];
     this.inFlight.clear();
     for (const settle of settles) settle(DISCONNECTED);
@@ -72,6 +84,10 @@ export class SessionClient<
     }
     if (frame.feed === "host") {
       this.receiveFeed(this.host, { feed: "host" }, frame, applySliceOp<HostState<T>>);
+      return;
+    }
+    if (frame.feed === "view") {
+      this.receiveFeed(this.view, { feed: "view" }, frame, applySliceOp<ClientView>);
       return;
     }
     const chat = this.chats.get(frame.liveChatId);
@@ -97,6 +113,10 @@ export class SessionClient<
     return this.watchFeed(this.host, { feed: "host" }, () => {});
   }
 
+  watchView(): () => void {
+    return this.watchFeed(this.view, { feed: "view" }, () => {});
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -110,6 +130,10 @@ export class SessionClient<
     return this.host.replica?.state ?? null;
   }
 
+  getView(): ClientView | null {
+    return this.view.replica?.state ?? null;
+  }
+
   private request(
     frame: (id: number) => ClientFrame<M>
   ): Promise<CommandResult<Exclude<M["context"], undefined>>> {
@@ -121,7 +145,11 @@ export class SessionClient<
     });
   }
 
-  private watchFeed<S>(feed: Feed<S>, target: ChatFeed | HostFeed, forget: () => void): () => void {
+  private watchFeed<S>(
+    feed: Feed<S>,
+    target: ChatFeed | HostFeed | ViewFeed,
+    forget: () => void
+  ): () => void {
     feed.watchers += 1;
     if (feed.watchers === 1) this.send({ type: "subscribe", ...target });
     return () => {
@@ -135,7 +163,7 @@ export class SessionClient<
 
   private receiveFeed<S, O>(
     feed: Feed<S>,
-    target: ChatFeed | HostFeed,
+    target: ChatFeed | HostFeed | ViewFeed,
     frame: FeedFrame<S, O>,
     apply: (state: S, op: O) => S
   ): void {
