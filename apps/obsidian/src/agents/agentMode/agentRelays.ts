@@ -3,37 +3,9 @@ import type { LiveChatMessage } from "@/agentMode/session/types";
 import { ASK_AGENT_TOOL_NAME } from "@/agents/agentMentionPrompt";
 import { restoreAgentMentions, type AgentMention } from "@/agents/agentMentions";
 import { agentToolCall } from "@/agents/agentMode/agentToolCalls";
-import { readAgentReply, type AgentReply, type AgentReplyMarker } from "@/agents/agentReply";
+import { readAgentReply, type AgentReplyMarker } from "@/agents/agentReply";
 import type { RunRef } from "@/agents/ui/chatAgents";
 import { USER_SENDER } from "@/constants";
-
-export interface RelayRun {
-  relay: AgentReply;
-  run: AgentMention | undefined;
-}
-
-const parsed = new WeakMap<LiveChatMessage, AgentReply | null>();
-
-function relayOf(message: LiveChatMessage): AgentReply | null {
-  if (message.sender !== USER_SENDER) return null;
-  if (!parsed.has(message)) parsed.set(message, readAgentReply(message.message));
-  return parsed.get(message) ?? null;
-}
-
-// A relayed reply is read from the plugin's marker on the message, never from an agent's own reply, and drawn from the run saved on the message that asked.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/947
-export function relayRuns(messages: readonly LiveChatMessage[]): ReadonlyMap<string, RelayRun> {
-  const runs = new Map<string, AgentMention>();
-  for (const message of messages) {
-    for (const mention of message.agentMentions ?? []) runs.set(mention.id, mention);
-  }
-  const relays = new Map<string, RelayRun>();
-  for (const message of messages) {
-    const relay = relayOf(message);
-    if (relay) relays.set(message.id, { relay, run: runs.get(relay.marker.mention) });
-  }
-  return relays;
-}
 
 // A saved ask_teammate call doesn't name the run it started, so its card finds the run its agent has on the nearest message at or before the call: an ask saves its run on the last message before it, and a message to an agent already working goes to that run.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/967
@@ -70,7 +42,8 @@ export function restoreRelayedRuns(
       const asked = call?.tool === ASK_AGENT_TOOL_NAME ? call.agent?.toLowerCase() : undefined;
       if (asked && lastUser && !asking.has(asked)) asking.set(asked, lastUser);
     }
-    const marker = relayOf(message)?.marker;
+    const marker =
+      message.sender === USER_SENDER ? readAgentReply(message.message)?.marker : undefined;
     if (message.sender === USER_SENDER) lastUser = message;
     if (!marker) continue;
     const names = [marker.name.toLowerCase(), marker.agent];

@@ -34,7 +34,8 @@ file disagree, the file wins.
     modules even when the Navigator is their only caller.
 11. **`apps/obsidian/src/agents/agentMode/`** — Custom agents' pieces of the chat: the
     lines that show a rule an agent saved to its memory, the tool card
-    kind that puts them in place of the edit that wrote it, the tools an
+    kind that puts them in place of the edit that wrote it, the message row
+    kinds that draw a relayed reply and saved rules in the pane, the tools an
     agent calls (`ask_teammate`, `draft_teammate`), and the draft card.
 12. **`apps/obsidian/src/projects/ui/` and `apps/obsidian/src/projects/hooks/`** — the Projects feature's
     UI and hooks: the project home and its Files tab, the project header and
@@ -212,6 +213,15 @@ Then in either case:
   which the slot calls with `act(name, args)`; each action checks its
   arguments and returns `INVALID_CARD_ARGS` for bad ones. Never add
   feature methods to `AgentSession` or `AgentChatMessages`.
+- "A feature draws a message its own way in the pane (a relayed reply, lines
+  above a reply, extras for the reply's trail, who asked for a permission)" →
+  a `MessageRowKind` (`ui/messageRowKinds.tsx`) in the feature's module that
+  claims messages from their plain data and returns what to draw; list it in
+  the app's `messageRowKindOrder.ts`, whose order decides which kind draws a
+  message two kinds could claim. The pane draws every message no kind claims
+  exactly as core chat does, and reads the list from `MessageRowKindsContext`,
+  which the chat view, the component gallery and the pane's tests provide.
+  Never add a feature branch to `AgentChatMessages`.
 - "The message pane opens an Obsidian view (a turn diff, a plan preview)" →
   a callback on `ChatDesktopViews` (`ui/chatDesktopViews.ts`), which
   `AgentHome` fills; the pane, the plan card and the task view hide the

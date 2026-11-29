@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 639,
+    "imports": 631,
     "clientAccess": 149
   },
   "imports": {
@@ -171,15 +171,6 @@
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.stories.tsx": [
       "@/agentMode/session/feedback/feedbackOffer",
       "@/agents/agentMode/ui/testing/relayedReply"
-    ],
-    "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx": [
-      "@/agents/agentMentions",
-      "@/agents/agentMode/agentRelays",
-      "@/agents/agentMode/memorySaveCards",
-      "@/agents/agentMode/ui/AgentReplyMessage",
-      "@/agents/agentMode/ui/AskedAgentRequester",
-      "@/agents/agentReply",
-      "@/main"
     ],
     "apps/obsidian/src/agentMode/ui/AgentHome.tsx": [
       "@/agentMode/backends/registry",
@@ -441,7 +432,6 @@
       "@/agentMode/session/AgentSession",
       "@/agents/CustomAgentStore",
       "@/agents/agentMentions",
-      "@/agents/agentMode/agentRelays",
       "@/agents/agentMode/hiddenAgentChats"
     ],
     "apps/obsidian/src/agents/agentMode/ui/MemorySaveTrail.stories.tsx": ["@/agents/memorySaves"],

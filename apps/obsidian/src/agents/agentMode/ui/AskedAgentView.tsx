@@ -5,13 +5,13 @@ import { FilesChangedCard } from "@/agentMode/ui/FilesChangedCard";
 import { TaskDetailFrame, useStickToBottom } from "@/agentMode/ui/TaskDetailView";
 import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
 import type { AgentMention } from "@/agents/agentMentions";
-import { relayRuns } from "@/agents/agentMode/agentRelays";
 import {
   readAskedMessage,
   type AskedAgentChat,
   type HiddenAgentChats,
 } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
+import { relayRuns } from "@/agents/agentMode/ui/AgentReplyMessage";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import ChatSingleMessage from "@/components/chat-components/ChatSingleMessage";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";

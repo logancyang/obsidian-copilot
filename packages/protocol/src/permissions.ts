@@ -10,13 +10,13 @@ export interface PermissionOption {
   kind: PermissionOptionKind;
 }
 
-export interface AskedAgentRequester {
+export interface RequesterProfile {
   slug: string;
   name: string;
   faceSrc: string;
 }
 
-export type PermissionRequester = "main" | { taskId: string } | { agent: AskedAgentRequester };
+export type PermissionRequester = "main" | { taskId: string } | { agent: RequesterProfile };
 
 export interface PermissionPrompt {
   sessionId: SessionId;

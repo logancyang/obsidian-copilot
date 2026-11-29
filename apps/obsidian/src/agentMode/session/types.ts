@@ -82,12 +82,12 @@ export type {
   TurnFileChange,
 } from "@copilot/protocol/messages";
 export type {
-  AskedAgentRequester,
   PermissionDecision,
   PermissionOption,
   PermissionOptionKind,
   PermissionPrompt,
   PermissionRequester,
+  RequesterProfile,
 } from "@copilot/protocol/permissions";
 export type { CurrentPlan, PlanDecisionAction, PlanProposalDecision } from "@copilot/protocol/plan";
 export type { PlanUsage, UsageWindow } from "@copilot/protocol/planUsage";

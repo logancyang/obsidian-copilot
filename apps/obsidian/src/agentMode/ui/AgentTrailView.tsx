@@ -48,6 +48,8 @@ interface AgentTrailProps {
   onContinue?: () => void;
 }
 
+export type AgentTrailExtras = Pick<AgentTrailProps, "memorySaves">;
+
 // A turn that ends early without an error leaves a reply that looks finished. https://github.com/Brevilabs/obsidian-copilot-private/issues/739
 const EARLY_STOP_CAUSES: Partial<Record<StopReason, string>> = {
   max_tokens: "the model hit its output limit",

@@ -412,6 +412,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           setFrameSinkVaultBasePath,
           SkillManager,
           chatCardSlots,
+          messageRowKinds,
           desktopChatCardServices,
           createNodeTaskOutputReader,
         },
@@ -482,6 +483,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         chatCardSlots: chatCardSlots(
           desktopChatCardServices(this, agentSessionManager, desktopView)
         ),
+        messageRowKinds: messageRowKinds(this.app),
         createTaskOutputReader: createNodeTaskOutputReader,
       };
       this.agentSessionClient = sessionClient;

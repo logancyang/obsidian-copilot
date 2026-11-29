@@ -17,6 +17,12 @@ import type {
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
 import { chatCardSlots, type ChatCardServices } from "@/agentMode/chatCardSlotOrder";
 import { ChatCardSlotsContext, type ChatCardSlot } from "@/agentMode/ui/chatCards";
+import { messageRowKinds } from "@/agentMode/messageRowKindOrder";
+import {
+  defineMessageRowKind,
+  MessageRowKindsContext,
+  type MessageRowKind,
+} from "@/agentMode/ui/messageRowKinds";
 import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import { connectorToolLabel } from "@/connectors/connectorTools";
@@ -35,6 +41,7 @@ type AgentChatMessagesProps = React.ComponentProps<typeof AgentChatMessages>;
 const NO_CHAT_STATES = Object.freeze({});
 const mockSingleMessageRender = jest.fn();
 const mockTrailRender = jest.fn();
+const mockAgentMessageCardRender = jest.fn();
 const mockScrollState = { paused: false, onResume: jest.fn() };
 
 const CONNECTOR_LABELS = { ...TEST_TOOL_PART_LABELS, labelCopilotTool: connectorToolLabel };
@@ -150,6 +157,16 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     );
   },
 }));
+
+jest.mock("@/agents/agentMode/ui/AgentMessageCard", () => {
+  const actual = jest.requireActual("@/agents/agentMode/ui/AgentMessageCard");
+  return {
+    AgentMessageCard: (props: { name?: string }) => {
+      mockAgentMessageCardRender(props.name);
+      return React.createElement(actual.AgentMessageCard, props);
+    },
+  };
+});
 
 jest.mock("@/entitlement");
 
@@ -296,7 +313,7 @@ function messagesProps(
 ): AgentChatMessagesProps {
   return {
     messages,
-    plugin: { app: {}, manifest: { version: "4.1.0" } } as never,
+    app: {} as App,
     currentPlan: null,
     pendingToolPermissions: [],
     pendingAskUserQuestions: [],
@@ -316,14 +333,21 @@ const CARD_SERVICES: ChatCardServices = {
   startTeammateChat: jest.fn(),
 };
 
+const APP_ROW_KINDS = messageRowKinds({} as App);
+
 function withClient(
   fake: FakeSessionClient,
-  slots: readonly ChatCardSlot<unknown>[] = chatCardSlots(CARD_SERVICES)
+  slots: readonly ChatCardSlot<unknown>[] = chatCardSlots(CARD_SERVICES),
+  rowKinds: readonly MessageRowKind<unknown>[] = APP_ROW_KINDS
 ) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <SessionClientContext.Provider value={fake.client}>
-        <ChatCardSlotsContext.Provider value={slots}>{children}</ChatCardSlotsContext.Provider>
+        <ChatCardSlotsContext.Provider value={slots}>
+          <MessageRowKindsContext.Provider value={rowKinds}>
+            {children}
+          </MessageRowKindsContext.Provider>
+        </ChatCardSlotsContext.Provider>
       </SessionClientContext.Provider>
     );
   };
@@ -1035,6 +1059,122 @@ describe("AgentChatMessages", () => {
       ]);
     });
 
+    describe("a message a row kind from the composition claims", () => {
+      const NOTE_KIND = defineMessageRowKind({
+        claim: (messages) =>
+          new Map(
+            messages.filter((m) => m.message.startsWith("note:")).map((m) => [m.id, m.message])
+          ),
+        render: (_message, text, row) => ({
+          above: <span>above {text}</span>,
+          body: (
+            <button type="button" onClick={() => row.openFileChange?.(FILE_CHANGE)}>
+              body {text}
+            </button>
+          ),
+        }),
+        typedByUser: false,
+      });
+      const TRAIL_KIND = defineMessageRowKind({
+        claim: (messages) =>
+          new Map(messages.filter((m) => m.sender === AI_SENDER).map((m) => [m.id, m.id])),
+        render: (_message, id) => ({
+          trail: { memorySaves: { saves: [], byCall: new Map([[id, []]]), unplaced: [] } },
+        }),
+      });
+
+      function renderWithKinds(
+        messages: AgentChatMessage[],
+        kinds: readonly MessageRowKind<unknown>[],
+        overrides: Partial<AgentChatMessagesProps> = {}
+      ) {
+        const props = messagesProps(messages, false, overrides);
+        return render(<AgentChatMessages {...props} />, {
+          wrapper: withClient(fakeSessionClient(), chatCardSlots(CARD_SERVICES), kinds),
+        });
+      }
+
+      it("draws the kind's lines above and its body in place of core chat's row, keeps the row's trailing card, and opens a file change through the row's turn diff (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+        const views = fakeChatDesktopViews();
+        const { container } = renderWithKinds(
+          [assistantMessage("user-1", 1, { sender: USER_SENDER, message: "note:hi" })],
+          [NOTE_KIND],
+          {
+            views,
+            chatStates: {
+              [FEEDBACK_OFFER.id]: { ...OPEN_OFFER, afterUserMessageId: "user-1" },
+            },
+          }
+        );
+
+        expect(container.textContent).toMatch(/^above note:hibody note:hi[\s\S]*Dismiss/);
+        expect(screen.queryByTestId("single-message")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "body note:hi" }));
+        expect(views.openTurnDiff).toHaveBeenCalledWith(FILE_CHANGE, "user-1");
+      });
+
+      it("hands the claimed reply's trail the extras the kind gives it", () => {
+        renderWithKinds(
+          [assistantMessage("reply", 1, { parts: [{ kind: "text", text: "Done." }] })],
+          [TRAIL_KIND]
+        );
+
+        expect(screen.getByTestId("agent-trail-memory-anchor").textContent).toBe("reply");
+      });
+
+      it("keeps a user message the kind says the user did not type inside the response around it, so the response's buttons show once at its last reply (https://github.com/Brevilabs/obsidian-copilot-private/issues/971)", () => {
+        renderWithKinds(
+          [
+            assistantMessage("user-1", 1, { sender: USER_SENDER, message: "Ask Maya" }),
+            assistantMessage("reply-a", 2, { parts: [{ kind: "text", text: "I asked." }] }),
+            assistantMessage("relay", 3, { sender: USER_SENDER, message: "note:relay" }),
+            assistantMessage("reply-b", 4, { parts: [{ kind: "text", text: "She agrees." }] }),
+          ],
+          [NOTE_KIND]
+        );
+
+        expect(rowsOf(screen.getAllByTestId("agent-trail-timestamp"))).toEqual([
+          ["none", undefined, undefined],
+          ["shown", "I asked.\n\nShe agrees.", undefined],
+        ]);
+      });
+
+      it("draws a relayed reply, a reply that saved a rule and an asked agent's permission request as plain rows with an empty kind list, as a chat without teammates gets", () => {
+        const relayed = formatAgentReply({
+          agent: "maya",
+          name: "Maya",
+          mention: "mention-1",
+          reply: "BIGGEST RISK: the intro is too slow.",
+          changed: [],
+        });
+        const request = {
+          ...permission("leo-edit"),
+          requester: { agent: { slug: "leo", name: "Leo", faceSrc: "data:image/webp;base64,leo" } },
+        };
+
+        const { container } = renderWithKinds(
+          [
+            assistantMessage("relay", 1, { sender: USER_SENDER, message: relayed }),
+            assistantMessage("reply", 2, {
+              message: "Got it.",
+              memorySaves: [{ agentName: "Coco", memoryPath: "m.md", rule: "Lead with value." }],
+            }),
+          ],
+          [],
+          { pendingToolPermissions: [request] }
+        );
+
+        expect(screen.getAllByTestId("single-message").map((row) => row.textContent)).toEqual([
+          expect.stringContaining("BIGGEST RISK"),
+          expect.stringContaining("Got it."),
+        ]);
+        expect(container.textContent).not.toContain("remembered");
+        expect(screen.getByRole("region", { name: "Pending actions" }).textContent).toBe(
+          "Permission leo-edit"
+        );
+      });
+    });
+
     describe("a reply relayed from an @-mentioned agent", () => {
       const relayed = formatAgentReply({
         agent: "maya",
@@ -1171,6 +1311,44 @@ describe("AgentChatMessages", () => {
         expect(container.textContent).not.toContain("Maya is working");
         expect(screen.queryByRole("link")).toBeNull();
       });
+
+      it("keeps a relay card and a reply that saved a rule from rendering again while a later reply streams https://github.com/logancyang/obsidian-copilot/issues/3343", async () => {
+        await setCustomAgentsAccess("team");
+        const asked = assistantMessage("asked", 0, {
+          sender: USER_SENDER,
+          message: "@Maya check the plan",
+          agentMentions: [
+            { id: "mention-1", agent: "maya", name: "Maya", status: "finished", startedAt: 0 },
+          ],
+        });
+        const saved = assistantMessage("saved", 2, {
+          parts: [{ kind: "text", text: "Noted." }],
+          memorySaves: [{ agentName: "Coco", memoryPath: "m.md", rule: "Lead with user value." }],
+        });
+        const relay = { ...relayMessage, fileChanges: undefined };
+        const live = assistantMessage("live", 4, { parts: [{ kind: "text", text: "First" }] });
+        const { rerender, props } = renderMessages([asked, relay, saved, live], true);
+        mockAgentMessageCardRender.mockClear();
+        mockTrailRender.mockClear();
+
+        rerender(
+          <AgentChatMessages
+            {...props}
+            messages={[
+              asked,
+              relay,
+              saved,
+              { ...live, parts: [{ kind: "text", text: "First and second" }] },
+            ]}
+          />
+        );
+
+        expect(mockAgentMessageCardRender).not.toHaveBeenCalled();
+        expect(mockTrailRender.mock.calls).toEqual([
+          [[{ kind: "text", text: "First and second" }]],
+        ]);
+        expect(screen.getByText("Message from")).toBeTruthy();
+      });
     });
 
     describe("a custom agent's saved rules", () => {
@@ -1198,6 +1376,20 @@ describe("AgentChatMessages", () => {
 
         expect(screen.getByTestId("agent-trail-memory-anchor").textContent).toBe("save");
         expect(screen.queryByText("Coco remembered")).toBeNull();
+      });
+
+      it("keeps a live reply's trail mounted when a rule it saved lands mid-turn, and draws the rule above it (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+        await setCustomAgentsAccess("team");
+        const live = assistantMessage("live", 1, { parts: [{ kind: "text", text: "Saving" }] });
+        const { rerender, props, container } = renderMessages([live], true);
+        const trail = screen.getByTestId("agent-trail-timestamp");
+
+        rerender(<AgentChatMessages {...props} messages={[{ ...live, memorySaves }]} />);
+
+        expect(screen.getByTestId("agent-trail-timestamp")).toBe(trail);
+        const text = container.textContent ?? "";
+        expect(text.indexOf("Coco remembered")).toBeGreaterThan(-1);
+        expect(text.indexOf("Coco remembered")).toBeLessThan(text.indexOf(trail.textContent ?? ""));
       });
 
       it("shows the saves above a reply opened from its note, which has no edit to stand in for (https://github.com/Brevilabs/obsidian-copilot-private/issues/942)", async () => {

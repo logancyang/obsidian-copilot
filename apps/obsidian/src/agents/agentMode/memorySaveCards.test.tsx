@@ -1,9 +1,11 @@
 import {
   MemorySaveLines,
   memorySaveCardKind,
+  memorySaveRowKind,
   memorySaveTrail,
   openAgentFile,
   openMemoryRule,
+  savedRuleLines,
 } from "@/agents/agentMode/memorySaveCards";
 import type { AgentChatMessage, AgentMessagePart } from "@/agentMode/session/types";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -245,6 +247,50 @@ describe("memorySaveCards", () => {
       );
       expect(screen.getByText("Coco remembered")).toBeTruthy();
       expect(screen.getByText(`“${RULE}”`)).toBeTruthy();
+    });
+  });
+
+  describe("memorySaveRowKind()", () => {
+    it(`claims only the messages that saved a rule (${ISSUE_988})`, () => {
+      const kind = memorySaveRowKind(fakeApp().app);
+      const claimed = kind.claim([
+        reply({ id: "saved", memorySaves: [SAVE] }),
+        reply({ id: "plain" }),
+        reply({ id: "empty", memorySaves: [] }),
+      ]);
+
+      expect([...claimed.keys()]).toEqual(["saved"]);
+    });
+
+    it(`hands the reply's trail its saves to draw in place of the save_memory call, with nothing above the reply (${ISSUE_988})`, () => {
+      const kind = memorySaveRowKind(fakeApp().app);
+      const saved = reply({ parts: [saveCall("save", RULE)], memorySaves: [SAVE] });
+
+      const draw = kind.render(saved, [SAVE], {});
+
+      expect(draw.trail?.memorySaves?.byCall.get("save")).toEqual([SAVE]);
+      expect(draw.above).toBeNull();
+      expect(draw.body).toBeUndefined();
+    });
+
+    it("draws the saves above a reply opened from its note, which has no call to put them in place of (https://github.com/Brevilabs/obsidian-copilot-private/issues/942)", () => {
+      const kind = memorySaveRowKind(fakeApp().app);
+
+      render(<>{kind.render(reply({ memorySaves: [SAVE] }), [SAVE], {}).above}</>);
+
+      expect(screen.getByText("Coco remembered")).toBeTruthy();
+    });
+  });
+
+  describe("savedRuleLines()", () => {
+    it("draws one line per rule a message saved, and nothing for a message that saved none", () => {
+      const lines = savedRuleLines(fakeApp().app);
+
+      const { container } = render(<>{lines(reply({ memorySaves: [SAVE] }))}</>);
+
+      expect(screen.getByText("Coco remembered")).toBeTruthy();
+      expect(lines(reply({}))).toBeNull();
+      expect(container.textContent).toContain(RULE);
     });
   });
 });
