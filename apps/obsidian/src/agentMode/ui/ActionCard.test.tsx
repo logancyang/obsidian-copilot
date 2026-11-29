@@ -1,22 +1,24 @@
 import { mergeToolCallUpdate, toolCallToPart } from "@/agentMode/session/messageParts";
+import {
+  hostToolPart,
+  TEST_TOOL_PART_LABELS,
+  TEST_VAULT_BASE as VAULT,
+} from "@/agentMode/session/testing/toolPartLabels";
 import type { ToolCallDelta, ToolCallSnapshot } from "@/agentMode/session/types";
 import { ActionCard } from "@/agentMode/ui/ActionCard";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
-import { useApp } from "@/context";
+import { connectorToolLabel } from "@/connectors/connectorTools";
 import { openVaultPath } from "@/utils/openVaultPath";
-import { __resetVaultBaseCache } from "@/utils/vaultPath";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { FileSystemAdapter } from "obsidian";
 import React from "react";
 
 jest.mock("@/context", () => ({ useApp: jest.fn().mockReturnValue({}) }));
 
-const VAULT = "/Users/me/vault";
-const VaultAdapter = FileSystemAdapter as unknown as new (basePath: string) => FileSystemAdapter;
+const LABELS = { ...TEST_TOOL_PART_LABELS, labelCopilotTool: connectorToolLabel };
 
 function hostPart(call: ToolCallSnapshot, update?: ToolCallDelta): ToolCallPart {
-  const part = toolCallToPart(call);
-  return (update ? mergeToolCallUpdate(part, update) : part) as ToolCallPart;
+  const part = toolCallToPart(call, LABELS);
+  return (update ? mergeToolCallUpdate(part, update, LABELS) : part) as ToolCallPart;
 }
 
 function renderedLine(container: HTMLElement): string {
@@ -250,7 +252,7 @@ jest.mock("@/utils/openVaultPath", () => ({
 }));
 
 function readTool(overrides: Partial<ToolCallPart> = {}): ToolCallPart {
-  return {
+  return hostToolPart({
     kind: "tool_call",
     id: "read-1",
     title: "Read notes/today.md",
@@ -258,7 +260,7 @@ function readTool(overrides: Partial<ToolCallPart> = {}): ToolCallPart {
     input: { file_path: "notes/today.md" },
     status: "completed",
     ...overrides,
-  };
+  });
 }
 
 describe("ActionCard", () => {
@@ -266,25 +268,15 @@ describe("ActionCard", () => {
     it.each(HOST_BUILT_CALLS)(
       "renders %s as the host built it, linking its vault-relative path when it has one",
       (_name, part, line, linkPath) => {
-        const app = { vault: { adapter: new VaultAdapter(VAULT) } };
-        jest.mocked(useApp).mockReturnValue(app as never);
-        __resetVaultBaseCache();
-        try {
-          const { container } = render(
-            <ActionCard part={part} open={false} onToggle={jest.fn()} />
-          );
+        const { container } = render(<ActionCard part={part} open={false} onToggle={jest.fn()} />);
 
-          expect(renderedLine(container)).toBe(line);
-          const link = screen.queryByRole("link");
-          if (linkPath === null) {
-            expect(link).toBeNull();
-          } else {
-            fireEvent.click(link!);
-            expect(openVaultPath).toHaveBeenLastCalledWith(app, linkPath, { pane: false });
-          }
-        } finally {
-          jest.mocked(useApp).mockReturnValue({} as never);
-          __resetVaultBaseCache();
+        expect(renderedLine(container)).toBe(line);
+        const link = screen.queryByRole("link");
+        if (linkPath === null) {
+          expect(link).toBeNull();
+        } else {
+          fireEvent.click(link!);
+          expect(openVaultPath).toHaveBeenLastCalledWith({}, linkPath, { pane: false });
         }
       }
     );

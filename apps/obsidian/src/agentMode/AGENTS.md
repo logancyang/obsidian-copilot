@@ -128,6 +128,12 @@ Then in either case:
   is not plain data (a `TFile` note, an `AbortSignal`, a `Map`) becomes
   plain there (a note becomes a `NoteRef`), and the chat's own messages keep
   their shape
+- "What a chat UI shows about a tool call that needs host data (its display
+  label, its target path relative to the vault)" → a field on the tool part
+  (`label`, `targetPath`), filled when `session/messageParts.ts` builds or
+  updates the part; a tool name's label comes from the composition
+  (`labelCopilotTool`). A pure helper the UI and the host share (such as
+  `diffTargetPaths` or `lastOutputLine`) → `packages/protocol/src/`
 - "A new piece of chat state a chat UI shows" → a slice of `SessionState`
   in `packages/protocol/src/session.ts`, read from the chat in
   `session/host/SessionHost.ts`; it travels whole as a `slice` op

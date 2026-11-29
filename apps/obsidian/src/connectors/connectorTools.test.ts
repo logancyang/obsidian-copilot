@@ -7,6 +7,7 @@ import { ConnectionManager, type ConnectorAuthPort } from "@/connectors/connecti
 import {
   bearerHeader,
   ConnectorTools,
+  connectorToolLabel,
   describeConnectorTool,
   NeedsLoginError,
 } from "@/connectors/connectorTools";
@@ -1008,5 +1009,16 @@ describe("connectorTools", () => {
         expect(describeConnectorTool(name)).toBeNull();
       }
     );
+  });
+
+  describe("connectorToolLabel()", () => {
+    it("names a catalog connector tool by its service and readable tool name without repeating the service prefix (https://github.com/Brevilabs/obsidian-copilot-private/issues/875)", () => {
+      expect(connectorToolLabel("notion_search")).toBe("Notion · Search");
+      expect(connectorToolLabel("notion_notion-create-pages")).toBe("Notion · Create pages");
+    });
+
+    it("returns null for a Copilot tool that is not a connector tool", () => {
+      expect(connectorToolLabel("miyo_search")).toBeNull();
+    });
   });
 });

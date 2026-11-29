@@ -178,6 +178,7 @@ export interface AgentSessionManagerOptions {
   sessionIndex?: AgentSessionIndex;
   copilotMcpServer?: CopilotMcpServer;
   chatExtensions?: readonly ChatExtension<unknown>[];
+  labelCopilotTool?: (name: string) => string | null;
   resolveAgent?: (slug: string) => Promise<SessionAgent | null>;
   onChatReopened?: (chat: AgentSession) => void;
 }
@@ -826,6 +827,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(resolvedId),
       getDisplayName: (backendId) => this.resolveDescriptor(backendId).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       chatExtensions: this.opts.chatExtensions,
       mcpServers,
       agentSlug,
@@ -933,6 +935,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(resolvedId),
       getDisplayName: (id: BackendId) => this.resolveDescriptor(id).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       agentSlug: agent.slug,
       agent,
       observeSessionEvent,
@@ -2375,6 +2378,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(backendId),
       getDisplayName: (id) => this.resolveDescriptor(id).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       chatExtensions: this.opts.chatExtensions,
       agentSlug,
       agent,

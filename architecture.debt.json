@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 662,
+    "imports": 657,
     "clientAccess": 151
   },
   "imports": {
@@ -103,7 +103,6 @@
     "apps/obsidian/src/agentMode/session/conversationHistory.ts": [
       "@/LLMProviders/chainRunner/utils/xmlParsing"
     ],
-    "apps/obsidian/src/agentMode/session/copilotToolCalls.ts": ["@/connectors/connectorTools"],
     "apps/obsidian/src/agentMode/session/expandCustomCommandPrefix.ts": [
       "@/commands/compactCommand",
       "@/commands/resolveCustomCommandPrefix",
@@ -178,7 +177,6 @@
       "@/agents/agentMode/ui/testing/relayedReply"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx": [
-      "@/agentMode/session/copilotToolCalls",
       "@/agents/agentMentions",
       "@/agents/agentMode/agentRelays",
       "@/agents/agentMode/memorySaveCards",
@@ -313,9 +311,6 @@
       "@/logFileManager",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agentMode/ui/RunningTasksIndicator.tsx": [
-      "@/agentMode/session/taskOutputTail"
-    ],
     "apps/obsidian/src/agentMode/ui/ToolPermissionCard.stories.tsx": [
       "@/agents/agentMode/ui/AskedAgentRequester",
       "@/agents/ui/testing/rosterFixtures"
@@ -388,10 +383,6 @@
       "@/agents/agentMode/memorySaveCards",
       "@/excalidraw/agentMode/excalidrawCardKind",
       "@/miyo/agentMode/miyoCardKind"
-    ],
-    "apps/obsidian/src/agentMode/ui/toolSummaries.ts": [
-      "@/agentMode/session/copilotToolCalls",
-      "@/agentMode/session/editTargets"
     ],
     "apps/obsidian/src/agentMode/ui/trackTabStripShown.ts": [
       "@/agentMode/navigator/hooks/useSessionsSidebarOpen",

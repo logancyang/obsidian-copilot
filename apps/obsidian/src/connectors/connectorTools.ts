@@ -6,6 +6,7 @@ import { nodeFetch } from "@/connectors/nodeFetch";
 import type { AccessTokenResult } from "@/connectors/oauth/connectorAuth";
 import { ServiceUnreachableError } from "@/connectors/oauth/requestUrlFetch";
 import { err2String } from "@/errorFormat";
+import { serviceToolName } from "@/lib/toolName";
 import { logWarn } from "@/logger";
 import { withTimeout } from "@/utils";
 import { requireNodeModule } from "@/utils/desktopRuntime";
@@ -59,6 +60,11 @@ export function describeConnectorTool(agentName: string): ConnectorToolDescripti
   return service
     ? { serviceName: service.name, toolName: agentName.slice(service.id.length + 1) }
     : null;
+}
+
+export function connectorToolLabel(agentName: string): string | null {
+  const tool = describeConnectorTool(agentName);
+  return tool && `${tool.serviceName} · ${serviceToolName(tool.serviceName, tool.toolName)}`;
 }
 
 export interface ServiceToolInfo {

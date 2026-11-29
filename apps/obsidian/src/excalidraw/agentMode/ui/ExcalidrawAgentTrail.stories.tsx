@@ -35,9 +35,15 @@ const say = (text: string): AgentMessagePart => ({ kind: "text", text });
 
 const DRAW: AgentMessagePart[] = [
   tool("glob-1", "Glob", { input: { pattern: "**/Investigation playbook*" } }),
-  tool("read-1", "Read", { locations: [{ path: "Incidents/Investigation playbook.md" }] }),
+  tool("read-1", "Read", {
+    locations: [{ path: "Incidents/Investigation playbook.md" }],
+    targetPath: "Incidents/Investigation playbook.md",
+  }),
   excalidraw("write-1", "excalidraw_write", { path: DRAWING, elements: [] }),
-  tool("edit-1", "Edit", { locations: [{ path: "Incidents/Investigation playbook.md" }] }),
+  tool("edit-1", "Edit", {
+    locations: [{ path: "Incidents/Investigation playbook.md" }],
+    targetPath: "Incidents/Investigation playbook.md",
+  }),
   excalidraw("render-1", "excalidraw_render", { path: DRAWING }),
   say(
     "I drew the four steps of [[Investigation playbook]] as a top-to-bottom flowchart and added it to the top of that note."
@@ -45,7 +51,10 @@ const DRAW: AgentMessagePart[] = [
 ];
 
 const DRAWING_NOW: AgentMessagePart[] = [
-  tool("read-1", "Read", { locations: [{ path: "Incidents/Investigation playbook.md" }] }),
+  tool("read-1", "Read", {
+    locations: [{ path: "Incidents/Investigation playbook.md" }],
+    targetPath: "Incidents/Investigation playbook.md",
+  }),
   excalidraw(
     "write-1",
     "excalidraw_write",
@@ -95,16 +104,19 @@ const FIX_LOOP: AgentMessagePart[] = [
   excalidraw("write-3", "excalidraw_write", { path: BOARD, operations: [] }),
   excalidraw("render-1", "excalidraw_render", { path: BOARD }),
   excalidraw("write-4", "excalidraw_write", { path: BOARD, operations: [] }),
-  tool("read-1", "Read", { locations: [{ path: BOARD }] }),
+  tool("read-1", "Read", { locations: [{ path: BOARD }], targetPath: BOARD }),
   excalidraw("write-5", "excalidraw_write", { path: BOARD, operations: [] }),
-  tool("edit-1", "Edit", { locations: [{ path: BOARD }] }),
+  tool("edit-1", "Edit", { locations: [{ path: BOARD }], targetPath: BOARD }),
   excalidraw("write-6", "excalidraw_write", { path: BOARD, operations: [] }),
   tool("bash-1", "Bash", { input: { command: "head -5 'Boards/Launch board.excalidraw.md'" } }),
   say("The board is built and checked; adding it to the note now."),
 ];
 
 const QUESTION: AgentMessagePart[] = [
-  tool("read-1", "Read", { locations: [{ path: "Architecture/Order platform.md" }] }),
+  tool("read-1", "Read", {
+    locations: [{ path: "Architecture/Order platform.md" }],
+    targetPath: "Architecture/Order platform.md",
+  }),
   excalidraw("read-2", "excalidraw_read", { path: "Diagrams/Order platform.excalidraw.md" }),
   say(
     "Web and mobile orders go through the API gateway, which routes to the Auth, Cart and Checkout services. Checkout writes to the Orders DB and publishes an event that feeds email and analytics."

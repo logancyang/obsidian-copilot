@@ -2,17 +2,11 @@ import type { LucideIcon } from "lucide-react";
 import { Bot, MessageCircleQuestion } from "lucide-react";
 import { pickToolIcon } from "@/agentMode/ui/toolIcons";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
-import { toolUseLabel } from "@/agentMode/session/copilotToolCalls";
 import { formatDuration } from "@/lib/duration";
 import { humanizeToolName } from "@/lib/toolName";
-import { primaryEditTargetPath } from "@/agentMode/session/editTargets";
 import { diffTargetPaths } from "@copilot/protocol/editTargets";
 import { basename } from "@/utils/pathUtils";
 import { isAbsolutePath } from "@/utils/vaultPath";
-
-export interface ToolSummaryContext {
-  vaultBase: string | null;
-}
 
 export interface ToolTarget {
   path: string;
@@ -21,21 +15,21 @@ export interface ToolTarget {
 
 export interface ToolSummary {
   icon: LucideIcon;
-  collapsedLine: (part: ToolCallPart, ctx?: ToolSummaryContext) => string;
+  collapsedLine: (part: ToolCallPart) => string;
   outcome: (part: ToolCallPart) => string | null;
   expandedDetails?: (part: ToolCallPart) => string | null;
-  target?: (part: ToolCallPart, ctx?: ToolSummaryContext) => ToolTarget | null;
+  target?: (part: ToolCallPart) => ToolTarget | null;
 }
 
 export function lookupToolSummary(part: ToolCallPart): ToolSummary {
   const base = selectToolSummary(part);
-  const label = toolUseLabel(part.copilotTools);
+  const { label } = part;
   if (label) return { ...base, collapsedLine: () => label };
   if (!part.mcpServer) return base;
   const server = part.mcpServer;
   return {
     ...base,
-    collapsedLine: (p, ctx) => `${server} · ${base.collapsedLine(p, ctx)}`,
+    collapsedLine: (p) => `${server} · ${base.collapsedLine(p)}`,
   };
 }
 
@@ -116,11 +110,8 @@ function createsNewFile(part: ToolCallPart): boolean {
   return diffs.length > 0 && diffs.every((o) => o.oldText === null);
 }
 
-function fileTarget(part: ToolCallPart, ctx?: ToolSummaryContext): ToolTarget | null {
-  const path = primaryEditTargetPath(
-    { locations: part.locations, input: part.input, diffPaths: diffTargetPaths(part.output) },
-    ctx?.vaultBase ?? null
-  );
+function fileTarget(part: ToolCallPart): ToolTarget | null {
+  const path = part.targetPath;
   if (!path) return null;
   const name = basename(path);
   if (!isAbsolutePath(path)) return { path, label: name };
@@ -170,8 +161,8 @@ function approxTokens(part: ToolCallPart): number {
 
 const READ_SUMMARY: ToolSummary = {
   icon: pickToolIcon({ vendorToolName: "Read" }),
-  collapsedLine: (p, ctx) =>
-    `${verb(p, "Reading", "Read")} ${fileTarget(p, ctx)?.label ?? targetFromTitle(p)}`,
+  collapsedLine: (p) =>
+    `${verb(p, "Reading", "Read")} ${fileTarget(p)?.label ?? targetFromTitle(p)}`,
   outcome: (p) => {
     const t = approxTokens(p);
     return t > 0 ? `~${formatTokens(t)} tokens` : null;
@@ -181,9 +172,9 @@ const READ_SUMMARY: ToolSummary = {
 
 const LIST_SUMMARY: ToolSummary = {
   icon: pickToolIcon({ vendorToolName: "LS" }),
-  collapsedLine: (p, ctx) => {
+  collapsedLine: (p) => {
     const v = verb(p, "Listing", "Listed");
-    const folder = fileTarget(p, ctx)?.label;
+    const folder = fileTarget(p)?.label;
     return folder ? `${v} ${folder}` : `${v} vault root`;
   },
   outcome: () => null,
@@ -191,11 +182,11 @@ const LIST_SUMMARY: ToolSummary = {
 
 const EDIT_SUMMARY: ToolSummary = {
   icon: pickToolIcon({ vendorToolName: "Edit" }),
-  collapsedLine: (p, ctx) => {
+  collapsedLine: (p) => {
     const diffPathCount = diffTargetPaths(p.output).length;
     const lead = fileChangeVerb(p, "Editing", "Edited", createsNewFile(p) ? "create" : "edit");
     return `${lead} ${
-      diffPathCount > 1 ? pluralize(diffPathCount, "file") : (fileTarget(p, ctx)?.label ?? "files")
+      diffPathCount > 1 ? pluralize(diffPathCount, "file") : (fileTarget(p)?.label ?? "files")
     }`;
   },
   outcome: (p) => {
@@ -203,7 +194,7 @@ const EDIT_SUMMARY: ToolSummary = {
     if (added === 0 && removed === 0) return null;
     return `+${added} / −${removed} lines`;
   },
-  target: (p, ctx) => (diffTargetPaths(p.output).length > 1 ? null : fileTarget(p, ctx)),
+  target: (p) => (diffTargetPaths(p.output).length > 1 ? null : fileTarget(p)),
 };
 
 const BASH_SUMMARY: ToolSummary = {
@@ -371,14 +362,14 @@ const KIND_FETCH_SUMMARY: ToolSummary = {
 };
 const KIND_DELETE_SUMMARY: ToolSummary = {
   icon: pickToolIcon({ toolKind: "delete" }),
-  collapsedLine: (p, ctx) =>
-    `${fileChangeVerb(p, "Deleting", "Deleted", "delete")} ${fileTarget(p, ctx)?.label ?? targetFromTitle(p)}`,
+  collapsedLine: (p) =>
+    `${fileChangeVerb(p, "Deleting", "Deleted", "delete")} ${fileTarget(p)?.label ?? targetFromTitle(p)}`,
   outcome: () => null,
 };
 const KIND_MOVE_SUMMARY: ToolSummary = {
   icon: pickToolIcon({ toolKind: "move" }),
-  collapsedLine: (p, ctx) =>
-    `${verb(p, "Moving", "Moved")} ${fileTarget(p, ctx)?.label ?? targetFromTitle(p)}`,
+  collapsedLine: (p) =>
+    `${verb(p, "Moving", "Moved")} ${fileTarget(p)?.label ?? targetFromTitle(p)}`,
   outcome: () => null,
 };
 const KIND_SWITCH_MODE_SUMMARY: ToolSummary = {

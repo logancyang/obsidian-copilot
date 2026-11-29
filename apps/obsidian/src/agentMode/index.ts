@@ -23,6 +23,7 @@ import {
   isServiceConnected,
 } from "@/connectors/agentMode/connectorCards";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
+import { connectorToolLabel } from "@/connectors/connectorTools";
 import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
 import { backendRegistry, listBackendDescriptors } from "./backends/registry";
@@ -448,6 +449,7 @@ export function createAgentSessionManager(
     sessionIndex,
     chatExtensions,
     copilotMcpServer,
+    labelCopilotTool: connectorToolLabel,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
       return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;
