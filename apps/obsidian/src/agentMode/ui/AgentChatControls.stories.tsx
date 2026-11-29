@@ -54,7 +54,6 @@ const meta = {
   component: ControlsStory,
   args: {
     onNewChat: () => undefined,
-    onSaveAsNote: () => undefined,
     chatHistoryItems: CHAT_HISTORY,
     onLoadChat: async () => {},
     onUpdateChatTitle: async () => {},

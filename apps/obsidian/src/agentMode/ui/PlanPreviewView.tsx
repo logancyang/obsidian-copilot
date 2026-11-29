@@ -13,14 +13,9 @@ import { renderMarkdown } from "@/utils/renderMarkdown";
 import { App, Component, ItemView, WorkspaceLeaf } from "obsidian";
 import React, { useEffect, useRef, useState } from "react";
 import { Root } from "react-dom/client";
-import type { LiveChatId } from "@copilot/protocol/session";
+import type { PlanPreview } from "@/agentMode/ui/chatDesktopViews";
 
-export interface PlanPreviewViewState {
-  proposalId: string;
-  planMarkdown: string;
-  title?: string;
-  liveChatId: LiveChatId;
-}
+export type PlanPreviewViewState = PlanPreview;
 
 export class PlanPreviewView extends ItemView {
   private root: Root | null = null;

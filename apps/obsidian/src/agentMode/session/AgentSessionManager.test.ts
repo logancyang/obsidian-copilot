@@ -266,6 +266,7 @@ function makeMockSession(overrides: {
       labelSource = source;
     },
     setLabel: jest.fn(),
+    relabelCopilotTools: jest.fn(),
     loadDisplayMessages: jest.fn((messages) => {
       displayMessages = messages;
       hasUserVisibleMessages = messages.length > 0;
@@ -473,6 +474,7 @@ interface ManagerOptions {
   backendStartServices?: ManagerDeps["backendStartServices"];
   copilotMcpServer?: ManagerDeps["copilotMcpServer"];
   chatExtensions?: ManagerDeps["chatExtensions"];
+  labelCopilotTool?: ManagerDeps["labelCopilotTool"];
   resolveAgent?: ManagerDeps["resolveAgent"];
   onChatReopened?: ManagerDeps["onChatReopened"];
 }
@@ -510,6 +512,7 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
       options.chatHistoryLastAccessedAt ?? new RecentUsageManager<string>(),
     copilotMcpServer: options.copilotMcpServer,
     chatExtensions: options.chatExtensions,
+    labelCopilotTool: options.labelCopilotTool ?? (() => null),
     resolveAgent: options.resolveAgent ?? mockResolveAgent,
     onChatReopened: options.onChatReopened,
   });
@@ -1286,6 +1289,17 @@ describe("AgentSessionManager", () => {
         );
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 hands every new chat the composition's Copilot tool labeller", async () => {
+        const labelCopilotTool = (name: string) => `Label for ${name}`;
+        const mgr = buildManager({ labelCopilotTool });
+
+        await mgr.createSession(VIEW);
+
+        expect(sessionCreateSpy).toHaveBeenLastCalledWith(
+          expect.objectContaining({ labelCopilotTool })
+        );
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/672 still starts the chat when the feedback server cannot start", async () => {
         const copilotMcpServer = buildCopilotMcpServer({
           connect: jest.fn(async () => {
@@ -1941,6 +1955,24 @@ describe("AgentSessionManager", () => {
           ).toBeNull();
         }
       );
+    });
+
+    describe("relabelCopilotTools()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 has every open chat, an asked agent's included, relabel its Copilot tool calls", async () => {
+        const mgr = buildManager();
+        const listed = await mgr.createSession(VIEW);
+        const asked = await mgr.startUnlistedSession({
+          projectId: GLOBAL_SCOPE,
+          mode: null,
+          agent: { slug: "maya", prompt: "Maya" },
+          observeSessionEvent: jest.fn(),
+        });
+
+        mgr.relabelCopilotTools();
+
+        expect(listed.relabelCopilotTools).toHaveBeenCalledTimes(1);
+        expect(asked.relabelCopilotTools).toHaveBeenCalledTimes(1);
+      });
     });
 
     describe("isUnlistedSession()", () => {

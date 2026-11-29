@@ -1,15 +1,13 @@
 import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
 import { AskUserQuestionCard } from "@/agentMode/ui/AskUserQuestionCard";
 import { PlanProposalCard } from "@/agentMode/ui/PlanProposalCard";
-import { placeChatCards, type ActOnChatCard } from "@/agentMode/ui/chatCards";
-import { CHAT_CARD_SLOTS } from "@/agentMode/ui/chatCardSlots";
+import { ChatCardSlotsContext, placeChatCards, type ActOnChatCard } from "@/agentMode/ui/chatCards";
 import type CopilotPlugin from "@/main";
 import { ToolPermissionCard } from "@/agentMode/ui/ToolPermissionCard";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
-import { toolUseLabel } from "@/agentMode/session/copilotToolCalls";
 import { useAgentTasks } from "@/agentMode/ui/AgentTasksContext";
 import { permissionRequesterName } from "@/agentMode/ui/taskDisplay";
-import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
+import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
 import { MemorySaveLines, memorySaveTrail } from "@/agents/agentMode/memorySaveCards";
 import { AgentReplyMessage } from "@/agents/agentMode/ui/AgentReplyMessage";
 import { relayRuns } from "@/agents/agentMode/agentRelays";
@@ -39,9 +37,8 @@ import type {
 } from "@/agentMode/session/types";
 import type { ChatMessage, NoteRef } from "@/types/message";
 import type { ChatStateRecord, LiveChatId } from "@copilot/protocol/session";
-import { logError } from "@/logger";
 import { App } from "obsidian";
-import React, { memo, useCallback, useMemo, useRef } from "react";
+import React, { memo, useCallback, useContext, useMemo, useRef } from "react";
 
 const EMPTY_PARTS = Object.freeze([]) as unknown as AgentMessagePart[];
 
@@ -56,6 +53,7 @@ interface AgentChatMessagesProps {
   isLoading: boolean;
   chatStates: ChatStateRecord;
   onContinueFrom?: (messageId: string) => Promise<unknown>;
+  views?: ChatDesktopViews;
 }
 
 function toChatMessageView(m: LiveChatMessage): ChatMessage<NoteRef> {
@@ -113,6 +111,7 @@ interface AgentMessageRowProps {
   onContinueFrom?: (messageId: string) => void;
   agentReply?: AgentReply;
   relayRun?: AgentMention;
+  openTurnDiff?: ChatDesktopViews["openTurnDiff"];
 }
 
 // Completed messages retain their object identity across streaming updates, so
@@ -129,6 +128,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
   onContinueFrom,
   agentReply,
   relayRun,
+  openTurnDiff,
 }: AgentMessageRowProps) {
   const adaptedMessage = toChatMessageView(message);
   const isAssistant = message.sender !== USER_SENDER;
@@ -148,10 +148,9 @@ const AgentMessageRow = memo(function AgentMessageRow({
   const isStreamingPlaceholder = isAssistant && isStreaming && !hasParts && !message.message;
   const memorySaves = useMemo(() => memorySaveTrail(message), [message]);
   const onContinue = endsResponse && onContinueFrom ? () => onContinueFrom(message.id) : undefined;
-  const openFileChange = (change: TurnFileChange) =>
-    void openTurnDiff(app, change, message.id).catch((error: unknown) =>
-      logError("[AgentChatMessages] failed to open the turn diff", error)
-    );
+  const openFileChange = openTurnDiff
+    ? (change: TurnFileChange) => openTurnDiff(change, message.id)
+    : undefined;
 
   return (
     // Off-screen turns skip paint so scrolling a long chat costs what is on screen, not the whole transcript.
@@ -234,6 +233,7 @@ const AgentChatMessages = memo(
     isLoading,
     chatStates,
     onContinueFrom,
+    views,
   }: AgentChatMessagesProps) => {
     const { app } = plugin;
     const command = useChatCommand(liveChatId);
@@ -270,7 +270,7 @@ const AgentChatMessages = memo(
 
     const showPlanCard = currentPlan != null && currentPlan.decision === "pending";
     const inlinePlanCard = showPlanCard ? (
-      <PlanProposalCard plan={currentPlan} app={app} liveChatId={liveChatId} />
+      <PlanProposalCard plan={currentPlan} liveChatId={liveChatId} views={views} />
     ) : null;
     const pendingQuestion = pendingAskUserQuestions[0];
     const pendingPermission = pendingQuestion ? undefined : pendingToolPermissions[0];
@@ -281,7 +281,7 @@ const AgentChatMessages = memo(
           : undefined,
       [messages, pendingPermission]
     );
-    const pendingCopilotTool = toolUseLabel(pendingToolCall?.copilotTools);
+    const pendingCopilotTool = pendingToolCall?.label;
     // A connector tool's request names it by the service's id, which users don't know.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
     const pendingRequest = useMemo(
@@ -313,9 +313,10 @@ const AgentChatMessages = memo(
         ? `permission:${pendingPermission.toolCall.toolCallId}`
         : null;
 
+    const chatCardSlots = useContext(ChatCardSlotsContext);
     const chatCards = useMemo(
-      () => placeChatCards(visible, messages, chatStates, plugin, actOnCard, CHAT_CARD_SLOTS),
-      [visible, messages, chatStates, plugin, actOnCard]
+      () => placeChatCards(visible, messages, chatStates, actOnCard, chatCardSlots),
+      [visible, messages, chatStates, actOnCard, chatCardSlots]
     );
 
     const latestAssistant = useMemo(() => lastAssistant(visible), [visible]);
@@ -401,6 +402,7 @@ const AgentChatMessages = memo(
                         onContinueFrom={continueFrom}
                         agentReply={relays.get(message.id)?.relay}
                         relayRun={relays.get(message.id)?.run}
+                        openTurnDiff={views?.openTurnDiff}
                       />
                     </React.Fragment>
                   );

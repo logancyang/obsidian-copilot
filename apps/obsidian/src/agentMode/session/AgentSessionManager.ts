@@ -179,6 +179,7 @@ export interface AgentSessionManagerOptions {
   sessionIndex?: AgentSessionIndex;
   copilotMcpServer?: CopilotMcpServer;
   chatExtensions?: readonly ChatExtension<unknown>[];
+  labelCopilotTool: (name: string) => string | null;
   resolveAgent?: (slug: string) => Promise<SessionAgent | null>;
   onChatReopened?: (chat: AgentSession) => void;
 }
@@ -862,6 +863,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(resolvedId),
       getDisplayName: (backendId) => this.resolveDescriptor(backendId).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       chatExtensions: this.opts.chatExtensions,
       mcpServers,
       agentSlug,
@@ -972,6 +974,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(resolvedId),
       getDisplayName: (id: BackendId) => this.resolveDescriptor(id).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       agentSlug: agent.slug,
       agent,
       observeSessionEvent,
@@ -2021,15 +2024,23 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/945
   findCallingChat(backendId: BackendId, backendSessionId: string | null): AgentSession | null {
     if (!backendSessionId) return null;
-    const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
-      entry ? [entry.session] : []
-    );
     return (
-      [...this.sessions.values(), ...unlisted].find(
+      this.openSessions().find(
         (session) =>
           session.backendId === backendId && session.getBackendSessionId() === backendSessionId
       ) ?? null
     );
+  }
+
+  relabelCopilotTools(): void {
+    for (const session of this.openSessions()) session.relabelCopilotTools();
+  }
+
+  private openSessions(): AgentSession[] {
+    const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
+      entry ? [entry.session] : []
+    );
+    return [...this.sessions.values(), ...unlisted];
   }
 
   async shutdown(): Promise<void> {
@@ -2465,6 +2476,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(backendId),
       getDisplayName: (id) => this.resolveDescriptor(id).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       chatExtensions: this.opts.chatExtensions,
       agentSlug,
       agent,

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { agentResponseText, buildAgentTrail } from "@/agentMode/ui/agentTrail";
 import type {
   AgentCancelCause,
@@ -21,7 +21,6 @@ import { SubAgentCard } from "@/agentMode/ui/SubAgentCard";
 import { ReasoningBlock } from "@/agentMode/ui/ReasoningBlock";
 import { AgentMarkdownText } from "@/agentMode/ui/AgentMarkdownText";
 import { planEntryClass, planEntryIcon } from "@/agentMode/ui/planEntryStyles";
-import type { ToolSummaryContext } from "@/agentMode/ui/toolSummaries";
 import { miyoResultPaths } from "@/miyo/agentMode/miyoSearchRun";
 import { useThinkingClock } from "@/agentMode/ui/useThinkingClock";
 import { useTrailExpansion, type TrailExpansion } from "@/agentMode/ui/useTrailExpansion";
@@ -29,7 +28,6 @@ import { AgentTurnDurationIndicator } from "@/agentMode/ui/AgentTurnDurationIndi
 import type { MemorySaveTrail } from "@/agents/agentMode/memorySaveCards";
 import { useAgentTasks, type AgentTasksContextValue } from "@/agentMode/ui/AgentTasksContext";
 import { AssistantResponseFooter } from "@/components/ui/AssistantResponseFooter";
-import { getVaultBase } from "@/utils/vaultPath";
 import { App } from "obsidian";
 
 interface AgentTrailProps {
@@ -49,8 +47,6 @@ interface AgentTrailProps {
   onOpenFileChange?: (change: TurnFileChange) => void;
   onContinue?: () => void;
 }
-
-const noopOpenFileChange = () => {};
 
 // A turn that ends early without an error leaves a reply that looks finished. https://github.com/Brevilabs/obsidian-copilot-private/issues/739
 const EARLY_STOP_CAUSES: Partial<Record<StopReason, string>> = {
@@ -92,7 +88,7 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
   errorText,
   fileChanges,
   memorySaves,
-  onOpenFileChange = noopOpenFileChange,
+  onOpenFileChange,
   onContinue,
 }) => {
   const answer = agentResponseText(parts);
@@ -154,7 +150,6 @@ interface TrailContext {
   app: App;
   lastPart: AgentMessagePart | undefined;
   expansion: TrailExpansion;
-  summaryCtx: ToolSummaryContext;
   miyoPaths: readonly string[];
   tasks: AgentTasksContextValue | null;
   memorySaves: MemorySaveTrail | null;
@@ -168,12 +163,10 @@ const LinearTrail: React.FC<{
 }> = ({ parts, isStreaming, app, memorySaves }) => {
   const expansion = useTrailExpansion();
   const tasks = useAgentTasks();
-  const summaryCtx = useMemo(() => ({ vaultBase: getVaultBase(app) }), [app]);
   const ctx: TrailContext = {
     app,
     lastPart: parts.length > 0 ? parts[parts.length - 1] : undefined,
     expansion,
-    summaryCtx,
     miyoPaths: miyoResultPaths(parts),
     tasks,
     memorySaves,
@@ -328,7 +321,7 @@ const ActivityGroupRow: React.FC<ActivityGroupRowProps> = ({ group, atLiveEdge, 
           trailId
         )
       }
-      liveStep={activityLiveStep(group.members, groupAtLiveEdge, ctx.summaryCtx)}
+      liveStep={activityLiveStep(group.members, groupAtLiveEdge)}
     />
   );
 };

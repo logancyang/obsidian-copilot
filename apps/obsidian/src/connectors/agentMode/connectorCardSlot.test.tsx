@@ -7,17 +7,29 @@ import {
   type ConnectorCard,
 } from "@/connectors/agentMode/connectorCards";
 import { AI_SENDER, USER_SENDER } from "@/constants";
-import type CopilotPlugin from "@/main";
+import type { ConnectorChatCardProps } from "@/connectors/ui/ConnectorChatCard";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { connectorCardSlot } from "./connectorCardSlot";
 
+const mockCardManagers: unknown[] = [];
 jest.mock("@/connectors/ui/ConnectorChatCard", () => ({
-  ConnectorChatCard: ({ serviceId, onDismiss }: { serviceId: string; onDismiss: () => void }) => (
-    <button type="button" onClick={onDismiss}>
-      Connect card {serviceId}
-    </button>
-  ),
+  ConnectorChatCard: ({
+    serviceId,
+    manager,
+    onDismiss,
+  }: {
+    serviceId: string;
+    manager: unknown;
+    onDismiss: () => void;
+  }) => {
+    mockCardManagers.push(manager);
+    return (
+      <button type="button" onClick={onDismiss}>
+        Connect card {serviceId}
+      </button>
+    );
+  },
 }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/860";
@@ -32,56 +44,57 @@ const TRANSCRIPT = [
   message("u2", USER_SENDER),
 ];
 
+const MANAGER = {} as ConnectorChatCardProps["manager"];
+const SLOT = connectorCardSlot(MANAGER);
+
 function card(serviceId: string, overrides: Partial<ConnectorCard> = {}): ConnectorCard {
   return { serviceId, afterUserTurn: 1, dismissed: false, reported: null, ...overrides };
 }
 
 describe("connectorCardSlot", () => {
-  describe("place()", () => {
-    it(`${ISSUE} places each card after the user message of the turn that asked for it, counted by turn so a Reload that gives messages new IDs keeps it there`, () => {
-      expect(
-        connectorCardSlot.place([card("notion"), card("linear", { afterUserTurn: 2 })], TRANSCRIPT)
-      ).toEqual([
-        { id: "notion", afterUserMessageId: "u1" },
-        { id: "linear", afterUserMessageId: "u2" },
-      ]);
+  describe("connectorCardSlot()", () => {
+    describe("place()", () => {
+      it(`${ISSUE} places each card after the user message of the turn that asked for it, counted by turn so a Reload that gives messages new IDs keeps it there`, () => {
+        expect(
+          SLOT.place([card("notion"), card("linear", { afterUserTurn: 2 })], TRANSCRIPT)
+        ).toEqual([
+          { id: "notion", afterUserMessageId: "u1" },
+          { id: "linear", afterUserMessageId: "u2" },
+        ]);
+      });
+
+      it("places a card at the end when its turn is no longer in the transcript", () => {
+        expect(SLOT.place([card("notion", { afterUserTurn: 5 })], TRANSCRIPT)).toEqual([
+          { id: "notion", afterUserMessageId: null },
+        ]);
+      });
+
+      it("places nothing for dismissed cards", () => {
+        expect(SLOT.place([card("notion", { dismissed: true })], TRANSCRIPT)).toEqual([]);
+      });
     });
 
-    it("places a card at the end when its turn is no longer in the transcript", () => {
-      expect(connectorCardSlot.place([card("notion", { afterUserTurn: 5 })], TRANSCRIPT)).toEqual([
-        { id: "notion", afterUserMessageId: null },
-      ]);
-    });
+    describe("render()", () => {
+      it(`${ISSUE} draws the service's card on the app's connection manager and dismisses it through the host's card action`, () => {
+        const chat = fakeChat();
+        chat.updateChatState(CONNECTOR_CARDS, () => [card("notion")]);
+        const act = cardActionsOn(
+          chat,
+          createConnectorCardsExtension(() => false)
+        );
 
-    it("places nothing for dismissed cards", () => {
-      expect(connectorCardSlot.place([card("notion", { dismissed: true })], TRANSCRIPT)).toEqual(
-        []
-      );
-    });
-  });
+        render(<>{SLOT.render([card("notion")], "notion", { act })}</>);
+        fireEvent.click(screen.getByRole("button", { name: "Connect card notion" }));
 
-  describe("render()", () => {
-    it(`${ISSUE} draws the service's card and dismisses it through the host's card action`, () => {
-      const chat = fakeChat();
-      chat.updateChatState(CONNECTOR_CARDS, () => [card("notion")]);
-      const plugin = { connectionManager: {} } as unknown as CopilotPlugin;
-      const act = cardActionsOn(
-        chat,
-        createConnectorCardsExtension(() => false)
-      );
+        expect(mockCardManagers.at(-1)).toBe(MANAGER);
+        expect(chat.readChatState(CONNECTOR_CARDS)).toEqual([card("notion", { dismissed: true })]);
+      });
 
-      render(<>{connectorCardSlot.render([card("notion")], "notion", { plugin, act })}</>);
-      fireEvent.click(screen.getByRole("button", { name: "Connect card notion" }));
-
-      expect(chat.readChatState(CONNECTOR_CARDS)).toEqual([card("notion", { dismissed: true })]);
-    });
-
-    it("draws nothing where connectors aren't available", () => {
-      const plugin = {} as CopilotPlugin;
-
-      expect(
-        connectorCardSlot.render([card("notion")], "notion", { plugin, act: jest.fn() })
-      ).toBeNull();
+      it("draws nothing where the app has no connection manager, as on mobile", () => {
+        expect(
+          connectorCardSlot(undefined).render([card("notion")], "notion", { act: jest.fn() })
+        ).toBeNull();
+      });
     });
   });
 });

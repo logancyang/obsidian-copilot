@@ -4,9 +4,8 @@ import {
   type FeedbackOffer,
 } from "@/agentMode/session/feedback/feedbackOffer";
 import { defineChatCardSlot, NO_PLACED_CHAT_CARDS } from "@/agentMode/ui/chatCards";
-import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
+import type { OpenReportIssueOptions } from "@/agentMode/ui/ReportIssueModal";
 import { Button } from "@/components/ui/button";
-import { setSettings } from "@/settings/model";
 import { Check, MessageSquareWarning } from "lucide-react";
 import React from "react";
 
@@ -80,31 +79,36 @@ export const FeedbackCard: React.FC<FeedbackCardProps> = ({
   );
 };
 
-export const feedbackCardSlot = defineChatCardSlot({
-  key: FEEDBACK_OFFER,
-  place: (offer) =>
-    offer && offer.status !== "dismissed"
-      ? [{ id: "offer", afterUserMessageId: offer.afterUserMessageId }]
-      : NO_PLACED_CHAT_CARDS,
-  render: (offer, _cardId, { plugin, act }) =>
-    offer && (
-      <FeedbackCard
-        offer={offer}
-        onReview={() =>
-          openReportIssueModal(plugin, {
-            activeBackend: offer.evidence.backendId,
-            initialNote: formatFeedbackNote(offer),
-            preselectAllSources: true,
-            onReported: ({ reportId, issueUrl }) => act("reported", { reportId, issueUrl }),
-          })
-        }
-        onDismiss={() => act("dismiss")}
-        onTurnOff={() => {
-          setSettings((cur) => ({
-            agentMode: { ...cur.agentMode, offerFeedbackCards: false },
-          }));
-          act("dismiss");
-        }}
-      />
-    ),
-});
+export interface FeedbackCardServices {
+  openReportIssue: (options: OpenReportIssueOptions) => void;
+  turnOffFeedbackOffers: () => void;
+}
+
+export function feedbackCardSlot({ openReportIssue, turnOffFeedbackOffers }: FeedbackCardServices) {
+  return defineChatCardSlot({
+    key: FEEDBACK_OFFER,
+    place: (offer) =>
+      offer && offer.status !== "dismissed"
+        ? [{ id: "offer", afterUserMessageId: offer.afterUserMessageId }]
+        : NO_PLACED_CHAT_CARDS,
+    render: (offer, _cardId, { act }) =>
+      offer && (
+        <FeedbackCard
+          offer={offer}
+          onReview={() =>
+            openReportIssue({
+              activeBackend: offer.evidence.backendId,
+              initialNote: formatFeedbackNote(offer),
+              preselectAllSources: true,
+              onReported: ({ reportId, issueUrl }) => act("reported", { reportId, issueUrl }),
+            })
+          }
+          onDismiss={() => act("dismiss")}
+          onTurnOff={() => {
+            turnOffFeedbackOffers();
+            act("dismiss");
+          }}
+        />
+      ),
+  });
+}

@@ -44,8 +44,8 @@ import type { NoteRef } from "@copilot/protocol/messageContext";
 import { err2String, formatDateTime } from "@/utils";
 import { Notice, type App, type DataAdapter } from "obsidian";
 import { MethodUnsupportedError } from "@/agentMode/session/errors";
+import { diffTargetPaths } from "@copilot/protocol/editTargets";
 import {
-  diffTargetPaths,
   editTargetPaths,
   isCapturableVaultPath,
   toVaultTargetPath,
@@ -91,6 +91,7 @@ import {
   toolCallToPart,
   tryReadExitPlanModeCall,
   upsertCompactionPart,
+  type ToolPartLabels,
 } from "@/agentMode/session/messageParts";
 import { SessionHistoryReplay } from "@/agentMode/session/SessionHistoryReplay";
 import type { AgentMention } from "@/agents/agentMentions";
@@ -126,6 +127,7 @@ const SYSTEM_TRANSCRIPT_SOURCES: TranscriptSources = {
   now: () => Date.now(),
   newMessageId: () => `msg-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`,
 };
+const NO_TOOL_LABEL = (): null => null;
 const LAUNCH_CARD_STATUS: Record<TaskEndStatus, AgentToolStatus> = {
   completed: "completed",
   failed: "failed",
@@ -207,6 +209,7 @@ export interface AgentSessionStartOptions extends ProjectContextUpdatesHooks {
   getDescriptor?: () => BackendDescriptor | undefined;
   getDisplayName?: (backendId: BackendId) => string;
   getApp?: () => App;
+  labelCopilotTool?: (name: string) => string | null;
   getProjectContextBlock?: () => string;
   mcpServers?: ReadonlyArray<AgentMcpServer>;
   chatExtensions?: readonly ChatExtension<unknown>[];
@@ -228,6 +231,7 @@ export interface AgentSessionStateOptions extends ProjectContextUpdatesHooks {
   getDescriptor?: () => BackendDescriptor | undefined;
   getDisplayName?: (backendId: BackendId) => string;
   getApp?: () => App;
+  labelCopilotTool?: (name: string) => string | null;
   chatExtensions?: readonly ChatExtension<unknown>[];
   agentSlug?: string;
   agent?: SessionAgent | null;
@@ -253,6 +257,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private readonly getDescriptor: (() => BackendDescriptor | undefined) | null;
   private readonly getDisplayName: ((backendId: BackendId) => string) | null;
   private readonly getApp: (() => App) | null;
+  private readonly labelCopilotTool: (name: string) => string | null;
   private readonly getProjectContextUpdatesFn: (() => ProjectContextUpdates | null) | null;
   private readonly markProjectContextUpdatesDeliveredFn: ((epoch: number) => void) | null;
   private cachedStatus: AgentSessionStatus = "starting";
@@ -281,6 +286,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private readonly historyReplay = new SessionHistoryReplay({
     store: this.store,
     scheduleNotifyMessages: () => this.scheduleNotifyMessages(),
+    toolPartLabels: () => this.toolPartLabels(),
   });
   private readonly requests: InteractiveRequests;
   private readonly usageTracker: UsageTracker;
@@ -330,6 +336,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     this.getDescriptor = opts.getDescriptor ?? null;
     this.getDisplayName = opts.getDisplayName ?? null;
     this.getApp = opts.getApp ?? null;
+    this.labelCopilotTool = opts.labelCopilotTool ?? NO_TOOL_LABEL;
     this.getProjectContextUpdatesFn = opts.getProjectContextUpdates ?? null;
     this.markProjectContextUpdatesDeliveredFn = opts.markProjectContextUpdatesDelivered ?? null;
     this.chatExtensions = opts.chatExtensions ?? EMPTY_CHAT_EXTENSIONS;
@@ -658,6 +665,23 @@ export class AgentSession implements ChatStateHost, ChatView {
   loadDisplayMessages(messages: AgentChatMessage[]): void {
     this.store.loadMessages(messages);
     this.notifyMessages();
+  }
+
+  // A chat reopened before a service's tools were listed labels its calls by their raw names, which a later listing corrects. https://github.com/Brevilabs/obsidian-copilot-private/issues/609
+  relabelCopilotTools(): void {
+    let changed = false;
+    for (const message of this.store.getMessages()) {
+      for (const part of message.parts ?? []) {
+        if (part.kind !== "tool_call" || !part.copilotTools) continue;
+        const relabelled = mergeToolCallUpdate(
+          part,
+          { toolCallId: part.id },
+          this.toolPartLabels()
+        );
+        changed = this.store.upsertAgentPart(message.id, relabelled) || changed;
+      }
+    }
+    if (changed) this.notifyMessages();
   }
 
   resendSavedHistoryOnNextTurn(): void {
@@ -999,6 +1023,11 @@ export class AgentSession implements ChatStateHost, ChatView {
       onPushed();
       this.turns.endSend(signal);
     }
+  }
+
+  private toolPartLabels(): ToolPartLabels {
+    const app = this.getApp?.();
+    return { vaultBase: app ? getVaultBase(app) : null, labelCopilotTool: this.labelCopilotTool };
   }
 
   private priorHistoryBlock(userMessageId: string): ConversationHistoryBlock | null {
@@ -1421,19 +1450,30 @@ export class AgentSession implements ChatStateHost, ChatView {
         });
         if (exitPlan) {
           this.requests.publishGatedPlan(update.toolCallId, exitPlan);
-          if (this.store.upsertAgentPart(targetMessageId, toolCallToPart(update))) {
+          if (
+            this.store.upsertAgentPart(
+              targetMessageId,
+              toolCallToPart(update, this.toolPartLabels())
+            )
+          ) {
             this.scheduleNotifyMessages();
           }
           return;
         }
-        if (this.store.upsertAgentPart(targetMessageId, toolCallToPart(update))) {
+        if (
+          this.store.upsertAgentPart(targetMessageId, toolCallToPart(update, this.toolPartLabels()))
+        ) {
           this.scheduleNotifyMessages();
         }
         return;
       }
       case "tool_call_update": {
         const existing = this.findToolCallPart(targetMessageId, update.toolCallId);
-        const merged = mergeToolCallUpdate(existing, this.withEndedTaskStatus(update));
+        const merged = mergeToolCallUpdate(
+          existing,
+          this.withEndedTaskStatus(update),
+          this.toolPartLabels()
+        );
         // A late update to an earlier turn's call must not count as this turn's edit.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/347
         if (!isPriorToolUpdate) this.observeToolResult(this.turns.getTurnFiles(), merged, update);
@@ -1622,7 +1662,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     const launch = this.findLaunchCard(delta.toolCallId);
     if (!launch) return;
     const { store, messageId, card } = launch;
-    if (store.upsertAgentPart(messageId, mergeToolCallUpdate(card, delta))) {
+    if (store.upsertAgentPart(messageId, mergeToolCallUpdate(card, delta, this.toolPartLabels()))) {
       if (store === this.store) this.scheduleNotifyMessages();
     }
   }
@@ -1652,7 +1692,7 @@ export class AgentSession implements ChatStateHost, ChatView {
         break;
       case "tool_call":
         this.observeToolCall(this.filesOfTask(toolCallId), update.kind, toolCallTarget(update));
-        changed = store.upsertAgentPart(messageId, toolCallToPart(update));
+        changed = store.upsertAgentPart(messageId, toolCallToPart(update, this.toolPartLabels()));
         break;
       case "tool_call_update": {
         const existing = store
@@ -1665,7 +1705,8 @@ export class AgentSession implements ChatStateHost, ChatView {
           update.status === "failed";
         const merged = mergeToolCallUpdate(
           existing,
-          cutShort ? { ...update, status: "cancelled" } : this.withEndedTaskStatus(update)
+          cutShort ? { ...update, status: "cancelled" } : this.withEndedTaskStatus(update),
+          this.toolPartLabels()
         );
         this.observeToolResult(this.filesOfTask(toolCallId), merged, update);
         changed = store.upsertAgentPart(messageId, merged);

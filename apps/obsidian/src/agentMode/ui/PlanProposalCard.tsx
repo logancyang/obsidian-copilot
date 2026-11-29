@@ -1,14 +1,12 @@
 import { Button } from "@/components/ui/button";
-import { logWarn } from "@/logger";
+import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
 import { useChatCommand } from "@/agentMode/ui/hooks/useSessionSlice";
 import type {
   CurrentPlan,
   PlanDecisionAction,
   PlanProposalDecision,
 } from "@/agentMode/session/types";
-import { closePlanPreview, openPlanPreview } from "@/agentMode/ui/PlanPreviewView";
 import { Check, ClipboardList, FileText, Send, X as XIcon } from "lucide-react";
-import { App } from "obsidian";
 import React, { useEffect, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import type { LiveChatId } from "@copilot/protocol/session";
@@ -17,11 +15,11 @@ const FEEDBACK_PLACEHOLDER = "Give feedback to redirect the plan…";
 
 interface PlanProposalCardProps {
   plan: CurrentPlan;
-  app: App;
   liveChatId: LiveChatId;
+  views?: ChatDesktopViews;
 }
 
-export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, liveChatId }) => {
+export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, liveChatId, views }) => {
   const command = useChatCommand(liveChatId);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,25 +32,12 @@ export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, l
     setBusy(false);
   }, [plan.id]);
 
-  const handleOpen = async () => {
-    try {
-      await openPlanPreview(app, {
-        proposalId: plan.id,
-        planMarkdown: plan.body,
-        title: plan.title,
-        liveChatId,
-      });
-    } catch (e) {
-      logWarn("[PlanProposalCard] failed to open preview", e);
-    }
-  };
-
   const decide = async (decision: PlanDecisionAction, text?: string) => {
     if (busy) return;
     setBusy(true);
     try {
       await command({ name: "resolvePlan", proposalId: plan.id, decision, feedbackText: text });
-      if (decision === "approve") closePlanPreview(app, plan.id);
+      if (decision === "approve") views?.closePlanPreview(plan.id);
     } finally {
       setBusy(false);
     }
@@ -82,10 +67,23 @@ export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, l
       </div>
 
       <div className="copilot-divider-t tw-flex tw-flex-wrap tw-items-center tw-justify-end tw-gap-2 tw-px-3 tw-py-2">
-        <Button variant="secondary" size="sm" onClick={safeAsyncHandler(handleOpen)}>
-          <FileText className="tw-size-4" />
-          Open
-        </Button>
+        {views ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              views.openPlanPreview({
+                proposalId: plan.id,
+                planMarkdown: plan.body,
+                title: plan.title,
+                liveChatId,
+              })
+            }
+          >
+            <FileText className="tw-size-4" />
+            Open
+          </Button>
+        ) : null}
         {isPending ? (
           <>
             <Button

@@ -40,7 +40,10 @@ const miyoSearch = (overrides: ToolCallOverrides = {}, query = MIYO_QUERY): Agen
 
 const MIYO_FOLLOW_UP: AgentMessagePart[] = [
   tool("grep-1", "Grep", { input: { pattern: "standing desk|back pain" } }),
-  tool("read-1", "Read", { locations: [{ path: "notes/Standing desk setup.md" }] }),
+  tool("read-1", "Read", {
+    locations: [{ path: "notes/Standing desk setup.md" }],
+    targetPath: "notes/Standing desk setup.md",
+  }),
   say("You wrote that a monitor arm and a sit-stand rhythm fixed it. See [[Standing desk setup]]."),
 ];
 

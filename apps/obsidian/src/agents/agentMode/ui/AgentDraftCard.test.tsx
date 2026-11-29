@@ -3,23 +3,27 @@ import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import type { AgentChatMessage } from "@/agentMode/session/types";
-import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 import {
   AGENT_DRAFT_CARD,
   AGENT_DRAFT_CARD_EXTENSION,
   type AgentDraftCard as AgentDraftCardState,
 } from "@/agents/agentMode/agentDraftCard";
-import { AgentDraftCard, agentDraftCardSlot } from "@/agents/agentMode/ui/AgentDraftCard";
+import {
+  AgentDraftCard,
+  agentDraftCardSlot,
+  type AgentDraftCardServices,
+} from "@/agents/agentMode/ui/AgentDraftCard";
 import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import type { FakeObsidianModal } from "@/agents/ui/testing/fakeObsidianModal";
+import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
-import type CopilotPlugin from "@/main";
 import { resetSettings } from "@/settings/model";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as obsidian from "obsidian";
+import type { App } from "obsidian";
 import React from "react";
 
 jest.mock("obsidian", () => ({
@@ -36,9 +40,6 @@ jest.mock("@/agentMode/ui/agentModelPickerHelpers", () => ({
     effortOptionsByModelKey: {},
     initial: { baseModelId: "opus", effort: null },
   }),
-}));
-jest.mock("@/agents/agentMode/agentChats", () => ({
-  startCustomAgentChat: jest.fn(async () => ({})),
 }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/941";
@@ -73,13 +74,11 @@ function fakeAgentChat() {
       return NORA_AGENT.slug;
     }),
   } as unknown as CustomAgentStore;
-  const manager = {};
-  const plugin = {
-    app: { vault: {} },
-    agentSessionManager: manager,
-    agentDesktopView: "desktop",
-  } as unknown as CopilotPlugin;
-  return { plugin, store, manager };
+  const services: AgentDraftCardServices = {
+    openCreateTeammate: (options) => new CreateAgentModal({ vault: {} } as App, options).open(),
+    startTeammateChat: jest.fn(async () => ({})),
+  };
+  return { services, store };
 }
 
 function ComposerFocus({ onFocus }: { onFocus: () => void }) {
@@ -88,7 +87,7 @@ function ComposerFocus({ onFocus }: { onFocus: () => void }) {
   return null;
 }
 
-function renderSlot(card: AgentDraftCardState, { plugin, store } = fakeAgentChat()) {
+function renderSlot(card: AgentDraftCardState, { services, store } = fakeAgentChat()) {
   const chat = fakeChat();
   const focusComposer = jest.fn();
   chat.updateChatState(AGENT_DRAFT_CARD, () => card);
@@ -97,8 +96,7 @@ function renderSlot(card: AgentDraftCardState, { plugin, store } = fakeAgentChat
       <CustomAgentStoreContext.Provider value={store}>
         <ChatInputProvider>
           <ComposerFocus onFocus={focusComposer} />
-          {agentDraftCardSlot.render(card, "draft", {
-            plugin,
+          {agentDraftCardSlot(services).render(card, "draft", {
             act: cardActionsOn(chat, AGENT_DRAFT_CARD_EXTENSION),
           })}
         </ChatInputProvider>
@@ -130,7 +128,6 @@ describe("AgentDraftCard", () => {
   afterEach(() => {
     act(() => openedModals.splice(0).forEach((modal) => modal.onClose()));
     jest.restoreAllMocks();
-    jest.mocked(startCustomAgentChat).mockClear();
     document.body.innerHTML = "";
   });
 
@@ -181,7 +178,7 @@ describe("AgentDraftCard", () => {
     });
   });
 
-  describe("agentDraftCardSlot", () => {
+  describe("agentDraftCardSlot()", () => {
     describe("place()", () => {
       const transcript = [
         message("u1", USER_SENDER),
@@ -190,13 +187,16 @@ describe("AgentDraftCard", () => {
       ];
 
       it(`places the one draft after the user turn that asked for it, counted by turn so a Reload or reopened note keeps it there (${ISSUE})`, () => {
-        expect(agentDraftCardSlot.place(draftCard({ afterUserTurn: 2 }), transcript)).toEqual([
-          { id: "draft", afterUserMessageId: "u2" },
-        ]);
+        expect(
+          agentDraftCardSlot(fakeAgentChat().services).place(
+            draftCard({ afterUserTurn: 2 }),
+            transcript
+          )
+        ).toEqual([{ id: "draft", afterUserMessageId: "u2" }]);
       });
 
       it("places nothing once the draft is dismissed", () => {
-        expect(agentDraftCardSlot.place(null, transcript)).toEqual([]);
+        expect(agentDraftCardSlot(fakeAgentChat().services).place(null, transcript)).toEqual([]);
       });
     });
 
@@ -224,7 +224,7 @@ describe("AgentDraftCard", () => {
         expect(agentChat.store.createAgent).not.toHaveBeenCalled();
       });
 
-      it(`after Create, opens the new agent's home with it selected and the cursor in its chat input, and removes the card from the drafting chat (${ISSUE})`, async () => {
+      it(`after Create, starts a chat with the new agent through the app, opens its home with it selected and the cursor in its chat input, and removes the card from the drafting chat (${ISSUE})`, async () => {
         const agentChat = fakeAgentChat();
         const { chat, focusComposer } = renderSlot(draftCard(), agentChat);
         fireEvent.click(screen.getByRole("button", { name: "Review and create…" }));
@@ -232,7 +232,7 @@ describe("AgentDraftCard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
         await waitFor(() => expect(focusComposer).toHaveBeenCalled());
-        expect(startCustomAgentChat).toHaveBeenCalledWith(agentChat.manager, "desktop", NORA_AGENT);
+        expect(agentChat.services.startTeammateChat).toHaveBeenCalledWith(NORA_AGENT);
         expect(chat.readChatState(AGENT_DRAFT_CARD)).toBeNull();
       });
 

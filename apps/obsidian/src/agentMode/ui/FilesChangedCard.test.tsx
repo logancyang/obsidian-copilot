@@ -122,6 +122,14 @@ describe("FilesChangedCard", () => {
       expect(app.workspace.getLeaf).not.toHaveBeenCalled();
     });
 
+    it("offers no diff to open where the chat has no diff view, as on a phone, and still lists each file with its note link (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      jest.mocked(useApp).mockReturnValue(fakeApp());
+      render(<FilesChangedCard changes={[change("notes/beta.md")]} />);
+
+      expect(screen.queryByRole("button", { name: /beta\.md/ })).toBeNull();
+      expect(screen.getByRole("link", { name: "beta.md" })).toBeTruthy();
+    });
+
     it(`opens the note itself, skipping the diff, when its file name is chosen ${ISSUE_919}`, () => {
       const { onOpen, app } = renderCard(
         [change("notes/alpha.md"), change("notes/beta.md")],

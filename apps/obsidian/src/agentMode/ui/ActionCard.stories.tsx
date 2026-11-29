@@ -14,6 +14,7 @@ const meta = {
       vendorToolName: "Read",
       status: "completed",
       input: { file_path: "architecture.svg" },
+      targetPath: "architecture.svg",
       output: [{ type: "text", text: "Image read successfully" }],
     },
     open: false,
@@ -45,6 +46,7 @@ const nestedNoteEdit: Props["part"] = {
   vendorToolName: "Edit",
   status: "completed",
   input: { file_path: NESTED_NOTE_PATH },
+  targetPath: NESTED_NOTE_PATH,
   output: [
     {
       type: "diff",

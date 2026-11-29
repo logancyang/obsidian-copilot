@@ -1,7 +1,7 @@
 {
   "counts": {
-    "imports": 652,
-    "clientAccess": 151
+    "imports": 639,
+    "clientAccess": 149
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -103,7 +103,6 @@
     "apps/obsidian/src/agentMode/session/conversationHistory.ts": [
       "@/LLMProviders/chainRunner/utils/xmlParsing"
     ],
-    "apps/obsidian/src/agentMode/session/copilotToolCalls.ts": ["@/connectors/connectorTools"],
     "apps/obsidian/src/agentMode/session/expandCustomCommandPrefix.ts": [
       "@/commands/compactCommand",
       "@/commands/resolveCustomCommandPrefix",
@@ -156,10 +155,6 @@
       "@/settings/copilotFolder",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agentMode/ui/AgentChatControls.tsx": [
-      "@/agentMode/backends/registry",
-      "@/settings/model"
-    ],
     "apps/obsidian/src/agentMode/ui/AgentChatInput.tsx": [
       "@/agentMode/session/AgentInputDraftStore",
       "@/agentMode/session/expandCustomCommandPrefix",
@@ -178,7 +173,6 @@
       "@/agents/agentMode/ui/testing/relayedReply"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx": [
-      "@/agentMode/session/copilotToolCalls",
       "@/agents/agentMentions",
       "@/agents/agentMode/agentRelays",
       "@/agents/agentMode/memorySaveCards",
@@ -292,8 +286,7 @@
       "@/agentMode/session/feedback/feedbackOffer"
     ],
     "apps/obsidian/src/agentMode/ui/FeedbackCard.tsx": [
-      "@/agentMode/session/feedback/feedbackOffer",
-      "@/settings/model"
+      "@/agentMode/session/feedback/feedbackOffer"
     ],
     "apps/obsidian/src/agentMode/ui/QueuedMessageList.tsx": [
       "@/agentMode/session/AgentInputDraftStore"
@@ -309,9 +302,6 @@
       "@/logFileManager",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agentMode/ui/RunningTasksIndicator.tsx": [
-      "@/agentMode/session/taskOutputTail"
-    ],
     "apps/obsidian/src/agentMode/ui/ToolPermissionCard.stories.tsx": [
       "@/agents/agentMode/ui/AskedAgentRequester",
       "@/agents/ui/testing/rosterFixtures"
@@ -323,11 +313,6 @@
     "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
     "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": ["@/agents/ui/CreateAgentForm"],
     "apps/obsidian/src/agentMode/ui/chatBackendIcon.ts": ["@/agentMode/backends/registry"],
-    "apps/obsidian/src/agentMode/ui/chatCardSlots.ts": [
-      "@/agents/agentMode/ui/AgentDraftCard",
-      "@/connectors/agentMode/connectorCardSlot"
-    ],
-    "apps/obsidian/src/agentMode/ui/chatCards.tsx": ["@/main"],
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts": [
       "@/agentMode/backends/registry",
       "@/agentMode/session/AgentSessionManager",
@@ -378,10 +363,6 @@
       "@/excalidraw/agentMode/excalidrawCardKind",
       "@/miyo/agentMode/miyoCardKind"
     ],
-    "apps/obsidian/src/agentMode/ui/toolSummaries.ts": [
-      "@/agentMode/session/copilotToolCalls",
-      "@/agentMode/session/editTargets"
-    ],
     "apps/obsidian/src/agentMode/ui/trackTabStripShown.ts": [
       "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
       "@/agentMode/session/AgentSessionManager",
@@ -426,11 +407,9 @@
     ],
     "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.tsx": [
       "@/agents/CustomAgentStore",
-      "@/agents/agentMode/agentChats",
       "@/agents/agentMode/agentDraftCard",
       "@/agents/customAgentFiles",
-      "@/agents/customAgentsGate",
-      "@/main"
+      "@/agents/customAgentsGate"
     ],
     "apps/obsidian/src/agents/agentMode/ui/AgentProfile.tsx": [
       "@/agentMode/backends/registry",
@@ -1038,8 +1017,6 @@
     "apps/obsidian/src/agentMode/ui/ArchivedChatsModal.tsx",
     "apps/obsidian/src/agentMode/ui/CopilotAgentView.tsx",
     "apps/obsidian/src/agentMode/ui/PlanPreviewView.tsx",
-    "apps/obsidian/src/agentMode/ui/PlanProposalCard.stories.tsx",
-    "apps/obsidian/src/agentMode/ui/PlanProposalCard.tsx",
     "apps/obsidian/src/agentMode/ui/RenameChatModal.tsx",
     "apps/obsidian/src/agentMode/ui/ReportIssueModal.tsx",
     "apps/obsidian/src/agentMode/ui/SubAgentCard.tsx",

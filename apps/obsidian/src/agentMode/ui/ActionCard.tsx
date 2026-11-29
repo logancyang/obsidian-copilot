@@ -1,10 +1,9 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { CircleStop, Loader2, Check, X } from "lucide-react";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 import type { AgentToolStatus } from "@/agentMode/session/types";
 import { lookupToolSummary } from "@/agentMode/ui/toolSummaries";
 import { renderDiff } from "@/agentMode/ui/diffRender";
-import { getVaultBase } from "@/utils/vaultPath";
 import { openLinkClickProps, openVaultPath } from "@/utils/openVaultPath";
 import { useApp } from "@/context";
 import { AgentActivityCard } from "@/components/chat-components/AgentActivityCard";
@@ -18,14 +17,13 @@ interface ActionCardProps {
 export const ActionCard: React.FC<ActionCardProps> = ({ part, open, onToggle }) => {
   const app = useApp();
   const summary = lookupToolSummary(part);
-  const summaryCtx = useMemo(() => ({ vaultBase: getVaultBase(app) }), [app]);
   const Icon = summary.icon;
-  const line = summary.collapsedLine(part, summaryCtx);
+  const line = summary.collapsedLine(part);
   const outcome = summary.outcome(part);
   const outputs = part.output ?? [];
   const details = summary.expandedDetails?.(part) ?? null;
   const expandable = outputs.length > 0 || details !== null;
-  const link = part.status === "completed" ? (summary.target?.(part, summaryCtx) ?? null) : null;
+  const link = part.status === "completed" ? (summary.target?.(part) ?? null) : null;
 
   return (
     <AgentActivityCard
