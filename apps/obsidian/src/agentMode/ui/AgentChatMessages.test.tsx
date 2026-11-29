@@ -1380,6 +1380,20 @@ describe("AgentChatMessages", () => {
         expect(screen.queryByText("Coco remembered")).toBeNull();
       });
 
+      it("keeps a live reply's trail mounted when a rule it saved lands mid-turn, and draws the rule above it (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+        await setCustomAgentsAccess("team");
+        const live = assistantMessage("live", 1, { parts: [{ kind: "text", text: "Saving" }] });
+        const { rerender, props, container } = renderMessages([live], true);
+        const trail = screen.getByTestId("agent-trail-timestamp");
+
+        rerender(<AgentChatMessages {...props} messages={[{ ...live, memorySaves }]} />);
+
+        expect(screen.getByTestId("agent-trail-timestamp")).toBe(trail);
+        const text = container.textContent ?? "";
+        expect(text.indexOf("Coco remembered")).toBeGreaterThan(-1);
+        expect(text.indexOf("Coco remembered")).toBeLessThan(text.indexOf(trail.textContent ?? ""));
+      });
+
       it("shows the saves above a reply opened from its note, which has no edit to stand in for (https://github.com/Brevilabs/obsidian-copilot-private/issues/942)", async () => {
         await setCustomAgentsAccess("team");
 
