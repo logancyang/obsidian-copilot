@@ -1,5 +1,6 @@
 import type { LiveChatTab } from "@/agentMode/session/types";
-import type { TabFace } from "@/agentMode/ui/tabFaces";
+import type { AgentSessionStatus } from "@copilot/protocol/session";
+import { agentTabDot, type TabDot, type TabFace } from "@/agentMode/ui/tabFaces";
 import { teammateTabDot, teammateTabFace } from "@/agents/agentMode/ui/teammateTabFace";
 import { fakeAgentStore } from "@/agents/ui/testing/fakeAgentStore";
 import { COCO, LEO } from "@/agents/ui/testing/rosterFixtures";
@@ -61,6 +62,46 @@ describe("teammateTabFace", () => {
       expect(
         teammateTabDot(tab({ status: "awaiting_permission", needsAttention: true }), false)
       ).toBe("waiting");
+    });
+
+    it(`dots every combination of status, attention, asked-teammate wait and being on screen by one rule: none while running; orange on a background chat whose asked teammate waits for an OK; otherwise none or red once seen, orange while the chat or an asked teammate waits on the user, else green; and the agent's own dot wherever no teammate waits (${ISSUE})`, () => {
+      const statuses: readonly AgentSessionStatus[] = [
+        "starting",
+        "idle",
+        "running",
+        "awaiting_permission",
+        "error",
+        "closed",
+      ];
+      const rule = (
+        { status, needsAttention, askedAgentWaitsOn }: LiveChatTab,
+        active: boolean
+      ): TabDot | null => {
+        if (status === "running") return null;
+        if (!active && askedAgentWaitsOn === "permission") return "waiting";
+        if (!needsAttention) return status === "error" ? "error" : null;
+        return status === "awaiting_permission" || askedAgentWaitsOn !== null ? "waiting" : "done";
+      };
+      let combinations = 0;
+      for (const status of statuses) {
+        for (const needsAttention of [false, true]) {
+          for (const askedAgentWaitsOn of [null, "question", "permission"] as const) {
+            for (const active of [false, true]) {
+              const fields = tab({ status, needsAttention, askedAgentWaitsOn });
+              const at = `${status}, attention ${needsAttention}, waits ${askedAgentWaitsOn}, active ${active}`;
+              expect(`${at}: ${teammateTabDot(fields, active)}`).toBe(
+                `${at}: ${rule(fields, active)}`
+              );
+              if (askedAgentWaitsOn === null) {
+                expect(`${at}: ${agentTabDot(fields)}`).toBe(`${at}: ${rule(fields, active)}`);
+              }
+              combinations += 1;
+            }
+          }
+        }
+      }
+
+      expect(combinations).toBe(72);
     });
 
     it(`shows no dot while the chat responds, or once the user has seen it, apart from an error (${ISSUE})`, () => {
