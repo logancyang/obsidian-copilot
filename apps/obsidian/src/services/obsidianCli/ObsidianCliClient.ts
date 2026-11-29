@@ -7,7 +7,9 @@ const OBSIDIAN_CLI_MACOS_FALLBACK_BINARIES = [
   "/Applications/Obsidian.app/Contents/MacOS/Obsidian",
 ];
 
-const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 15_000;
+// A search on a large vault can need more than 15 s; 45 s still kills the call before Codex's 60 s default MCP tool limit, so the agent gets this error rather than Codex's.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
+const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 45_000;
 
 const DEFAULT_OBSIDIAN_CLI_MAX_BUFFER_BYTES = 1_048_576;
 
@@ -49,12 +51,16 @@ interface ExecFileOptions {
   windowsHide?: boolean;
 }
 
+interface ExecFileChild {
+  killed: boolean;
+}
+
 type ExecFileFn = (
   file: string,
   args: string[],
   options: ExecFileOptions,
   callback: ExecFileCallback
-) => void;
+) => ExecFileChild;
 
 interface ChildProcessModule {
   execFile?: ExecFileFn;
@@ -181,51 +187,39 @@ async function executeOnce(
   attemptedBinaries: string[]
 ): Promise<ObsidianCliProcessResult> {
   const startedAt = Date.now();
-
-  return await new Promise<ObsidianCliProcessResult>((resolve) => {
-    execFile(
+  let child!: ExecFileChild;
+  const [error, stdout, stderr] = await new Promise<Parameters<ExecFileCallback>>((resolve) => {
+    child = execFile(
       binary,
       args,
-      {
-        timeout: timeoutMs,
-        maxBuffer: maxBufferBytes,
-        windowsHide: true,
-      },
-      (error, stdout, stderr) => {
-        const durationMs = Date.now() - startedAt;
-        if (error) {
-          resolve({
-            command,
-            args,
-            binary,
-            attemptedBinaries: [...attemptedBinaries],
-            ok: false,
-            stdout: stdout || "",
-            stderr: stderr || "",
-            exitCode: toExitCode(error.code),
-            errorCode: error.code ?? null,
-            signal: error.signal ?? null,
-            durationMs,
-          });
-          return;
-        }
-
-        resolve({
-          command,
-          args,
-          binary,
-          attemptedBinaries: [...attemptedBinaries],
-          ok: true,
-          stdout: stdout || "",
-          stderr: stderr || "",
-          exitCode: 0,
-          errorCode: null,
-          signal: null,
-          durationMs,
-        });
-      }
+      { timeout: timeoutMs, maxBuffer: maxBufferBytes, windowsHide: true },
+      (...outcome) => resolve(outcome)
     );
   });
+  const outcome = {
+    command,
+    args,
+    binary,
+    attemptedBinaries: [...attemptedBinaries],
+    stdout: stdout || "",
+    stderr: stderr || "",
+    durationMs: Date.now() - startedAt,
+  };
+  if (error) {
+    return {
+      ...outcome,
+      ok: false,
+      exitCode: toExitCode(error.code),
+      errorCode: error.code ?? null,
+      signal: error.signal ?? null,
+    };
+  }
+  // On macOS the CLI exits 0 when the timeout's SIGTERM stops it, so execFile reports a killed call as a success.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
+  if (child.killed) {
+    return { ...outcome, ok: false, exitCode: null, errorCode: null, signal: "SIGTERM" };
+  }
+  return { ...outcome, ok: true, exitCode: 0, errorCode: null, signal: null };
 }
 
 export async function runObsidianCliCommand(
