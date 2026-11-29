@@ -1,133 +1,156 @@
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { AgentSessionStatus } from "@copilot/protocol/session";
-import type { AgentChatMessage } from "@/agentMode/session/types";
-import { AgentTabStrip } from "@/agentMode/ui/AgentTabStrip";
+import type { LiveChatTab } from "@/agentMode/session/types";
+import { AgentTabStrip, type AgentIcon } from "@/agentMode/ui/AgentTabStrip";
+import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import { COCO, LEO, MAYA, NORA } from "@/agents/ui/testing/rosterFixtures";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
+import type { PickerAgent } from "@copilot/protocol/pickerCatalog";
+import { Asterisk } from "lucide-react";
 import React from "react";
 
 type AgentTabStripProps = React.ComponentProps<typeof AgentTabStrip>;
 
-interface StoryChat {
-  label: string;
-  status?: AgentSessionStatus;
-  needsAttention?: boolean;
-  agentSlug?: string;
-  messages?: AgentChatMessage[];
+interface StoryProps extends AgentTabStripProps {
+  tabs: Array<Partial<LiveChatTab> & { label: string }>;
+  activeIndex?: number;
 }
 
-const LEO_WAITS: AgentChatMessage[] = [
-  {
-    id: "asked",
-    sender: "user",
-    timestamp: null,
-    isVisible: true,
-    message: "@Leo reconcile October",
-    agentMentions: [{ id: "run", agent: "leo", name: "Leo", status: "question", startedAt: 0 }],
-  },
-];
+const ICONS: Readonly<Record<string, AgentIcon>> = { claude: Asterisk };
 
-function makeManager(chats: StoryChat[], activeIndex = 0): AgentSessionManager {
-  const sessions = chats.map((chat, index) => ({
-    internalId: `chat-${index}`,
+const NO_TABS: StoryProps["tabs"] = [];
+
+const FACES = new Map([COCO, LEO, MAYA, NORA].map((agent) => [agent.slug, agent.faceSrc]));
+
+function faceOf(tab: LiveChatTab): string | undefined {
+  return tab.agentSlug ? FACES.get(tab.agentSlug) : undefined;
+}
+
+function liveTabs(tabs: StoryProps["tabs"]): LiveChatTab[] {
+  return tabs.map((tab, index) => ({
+    liveChatId: `chat-${index}`,
     backendId: "claude",
-    agentSlug: chat.agentSlug ?? null,
-    subscribe: () => () => {},
-    getLabel: () => chat.label,
-    getStatus: () => chat.status ?? "idle",
-    getNeedsAttention: () => chat.needsAttention ?? false,
-    store: { getDisplayMessages: () => chat.messages ?? [] },
+    projectId: "__global__",
+    status: "idle",
+    needsAttention: false,
+    agentSlug: null,
+    askedAgentWaitsOn: null,
+    ...tab,
   }));
-  return {
-    subscribe: () => () => {},
-    getSessionsForScope: () => sessions,
-    getActiveProjectId: () => null,
-    getActiveSession: () => sessions[activeIndex],
-    getIsStarting: () => false,
-  } as unknown as AgentSessionManager;
 }
 
-const WithTooltips: React.FC<Partial<AgentTabStripProps>> = (props) => (
-  <TooltipProvider>
-    <AgentTabStrip {...(props as AgentTabStripProps)} />
-  </TooltipProvider>
-);
+const TabStripStory: React.FC<Partial<StoryProps>> = ({
+  tabs = NO_TABS,
+  activeIndex = 0,
+  ...props
+}) => {
+  const client = React.useMemo(
+    () =>
+      fakeSessionClient(
+        {},
+        {
+          tabs: liveTabs(tabs),
+          pickerCatalog: {
+            defaultAgent: "claude",
+            agents: [{ id: "claude", displayName: "Claude" } as PickerAgent],
+          },
+        }
+      ).client,
+    [tabs]
+  );
+  return (
+    <SessionClientContext.Provider value={client}>
+      <TooltipProvider>
+        <AgentTabStrip
+          {...(props as AgentTabStripProps)}
+          activeLiveChatId={`chat-${activeIndex}`}
+          projectId="__global__"
+          agentIcons={ICONS}
+          onShow={() => {}}
+          onOpenSidebar={() => {}}
+        />
+      </TooltipProvider>
+    </SessionClientContext.Provider>
+  );
+};
 
 const meta = {
   title: "Agent Mode/Tab Strip",
-  component: AgentTabStrip,
-  args: { onOpenSidebar: () => {} },
+  component: TabStripStory,
   parameters: { gallery: { host: "leaf", layout: "padded" } },
-} satisfies Meta<AgentTabStripProps>;
+} satisfies Meta<Partial<StoryProps>>;
 export default meta;
 
-export const SingleChat: StoryObj<AgentTabStripProps> = {
-  render: WithTooltips,
-  args: { manager: makeManager([{ label: "Summarize the Q3 interview notes" }]) },
+export const SingleChat: StoryObj<Partial<StoryProps>> = {
+  args: { tabs: [{ label: "Summarize the Q3 interview notes" }] },
 };
 
-export const EveryStatus: StoryObj<AgentTabStripProps> = {
-  render: WithTooltips,
+export const EveryStatus: StoryObj<Partial<StoryProps>> = {
   args: {
-    manager: makeManager([
+    tabs: [
       { label: "Summarize the Q3 interview notes" },
       { label: "Refactor the reading list importer", status: "running" },
       { label: "Draft the release announcement", needsAttention: true },
       { label: "Clean up duplicate project notes", status: "error" },
       { label: "Plan the garden renovation" },
       { label: "Review the weekly template" },
-    ]),
+    ],
   },
 };
 
-export const AgentAndCopilotChats: StoryObj<AgentTabStripProps> = {
-  render: WithTooltips,
+export const AgentAndCopilotChats: StoryObj<Partial<StoryProps>> = {
   args: {
-    agents: [COCO, LEO, MAYA, NORA],
-    manager: makeManager([
+    faceOf,
+    tabs: [
       { label: "Launch video plan", agentSlug: "coco" },
       { label: "October books", agentSlug: "leo", status: "running" },
       { label: "What to cut from the launch video", agentSlug: "maya", needsAttention: true },
       { label: "Winter break schedule", agentSlug: "nora" },
       { label: "Release notes 4.0.21" },
-    ]),
+    ],
   },
 };
 
-export const RunningAgentChat: StoryObj<AgentTabStripProps> = {
-  render: WithTooltips,
+export const RunningAgentChat: StoryObj<Partial<StoryProps>> = {
   args: {
-    agents: [COCO, LEO],
-    manager: makeManager([
+    faceOf,
+    tabs: [
       { label: "October books", agentSlug: "leo", status: "running" },
       { label: "Release notes 4.0.21", status: "running" },
-    ]),
+    ],
   },
 };
 
-export const WaitingAndDoneDots: StoryObj<AgentTabStripProps> = {
-  render: WithTooltips,
+export const WaitingAndDoneDots: StoryObj<Partial<StoryProps>> = {
   args: {
-    agents: [COCO, LEO, MAYA, NORA],
-    manager: makeManager([
+    faceOf,
+    tabs: [
       { label: "Release notes 4.0.21" },
-      { label: "October books", agentSlug: "coco", needsAttention: true, messages: LEO_WAITS },
+      {
+        label: "October books",
+        agentSlug: "coco",
+        needsAttention: true,
+        askedAgentWaitsOn: "question",
+      },
       { label: "School pickup", agentSlug: "nora", needsAttention: true },
-    ]),
+    ],
   },
 };
 
-export const DotOnOverflow: StoryObj<AgentTabStripProps> = {
-  render: WithTooltips,
+export const DotOnOverflow: StoryObj<Partial<StoryProps>> = {
   args: {
-    agents: [COCO, LEO, MAYA, NORA],
-    manager: makeManager([
+    faceOf,
+    tabs: [
       { label: "Launch video plan", agentSlug: "coco" },
       { label: "Release notes 4.0.21" },
       { label: "Winter break schedule", agentSlug: "nora" },
-      { label: "October books", agentSlug: "coco", needsAttention: true, messages: LEO_WAITS },
+      {
+        label: "October books",
+        agentSlug: "coco",
+        needsAttention: true,
+        askedAgentWaitsOn: "question",
+      },
       { label: "What to cut from the launch video", agentSlug: "maya", needsAttention: true },
-    ]),
+    ],
   },
 };

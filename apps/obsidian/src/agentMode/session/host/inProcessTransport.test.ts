@@ -1,6 +1,13 @@
 import { EMPTY_SESSION_STATE } from "@copilot/protocol/session";
+import { chatTabs } from "@/agentMode/session/host/chatTabs";
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
+import {
+  FakeTabChat,
+  FakeTabsManager,
+  NO_HOST_TABS,
+} from "@/agentMode/session/host/testing/fakeTabsManager";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { NO_COMMAND_HOST } from "@/agentMode/session/host/chatCommands";
 import {
   FakeHostChat,
   FakeHostChats,
@@ -8,6 +15,7 @@ import {
 } from "@/agentMode/session/host/testing/fakeHostChats";
 import { EMPTY_PICKER_CATALOG } from "@copilot/protocol/pickerCatalog";
 import type { SessionClient } from "@copilot/protocol/client";
+import type { HostCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 import { defineChatExtension } from "@/agentMode/session/chatExtension";
@@ -24,7 +32,9 @@ const LATER_USAGE: SessionUsage = { usedTokens: 2_000, contextWindow: 200_000, u
 function hostWith(chat: FakeHostChat): SessionHost {
   return new SessionHost(
     new FakeHostChats({ "chat-1": chat }),
-    new FakeHostSlice(EMPTY_PICKER_CATALOG)
+    NO_COMMAND_HOST,
+    new FakeHostSlice(EMPTY_PICKER_CATALOG),
+    NO_HOST_TABS
   );
 }
 
@@ -95,7 +105,9 @@ describe("inProcessTransport", () => {
       const client = connectInProcess(
         new SessionHost(
           new FakeHostChats({ "chat-1": chat, "chat-2": other }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         )
       );
       client.watch("chat-1");
@@ -125,13 +137,14 @@ describe("inProcessTransport", () => {
       ]);
       const host = new SessionHost(
         new FakeHostChats({ "chat-1": chat }),
-        new FakeHostSlice(EMPTY_PICKER_CATALOG),
         {
           cardKinds: [
             defineChatExtension({ key: { id: "note", initial: "" }, actions: { set: () => "Hi" } }),
           ],
           findNote: (path) => (path === note.path ? note : null),
-        }
+        },
+        new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        NO_HOST_TABS
       );
       const crossed: (ClientFrame | HostFrame)[] = [];
       const client = connectInProcess({
@@ -154,6 +167,56 @@ describe("inProcessTransport", () => {
         new Set(["ok", "invalid", "not_pending", "unsupported", "failed", "unknown_chat"])
       );
       expect(crossed).toHaveLength(2 * (EVERY_COMMAND.length + 1));
+      for (const frame of crossed) {
+        expect(findNonPlainField(frame)).toBeNull();
+        expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);
+      }
+    });
+
+    it("carries the tab set, every host command and each kind of host result as plain data a JSON round trip leaves unchanged", async () => {
+      const manager = new FakeTabsManager([
+        new FakeTabChat("chat-1", { label: "Plan", agentSlug: "leo", status: "running" }),
+      ]);
+      manager.createSession = async () => {
+        throw new Error("no agent");
+      };
+      const host = new SessionHost(
+        new FakeHostChats(),
+        NO_COMMAND_HOST,
+        new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: "question" }))
+      );
+      const crossed: (ClientFrame | HostFrame)[] = [];
+      const client = connectInProcess({
+        connect: (toClient) => {
+          const toHost = host.connect((frame) => toClient(record(frame)));
+          return (frame) => toHost(record(frame));
+        },
+      });
+      function record<F extends ClientFrame | HostFrame>(frame: F): F {
+        crossed.push(frame);
+        return frame;
+      }
+      const commands: HostCommand[] = [
+        { name: "createChat" },
+        { name: "closeTab", liveChatId: "chat-1" },
+        { name: "renameChat", liveChatId: "gone", label: "Plan" },
+        { name: "renameChat", liveChatId: "chat-1", label: 7 as unknown as string },
+      ];
+
+      client.watchHost();
+      const results = await Promise.all(commands.map((command) => client.hostCommand(command)));
+
+      expect(client.getHostState()?.tabs[0]).toMatchObject({
+        liveChatId: "chat-1",
+        agentSlug: "leo",
+      });
+      expect(results.map((result) => (result.ok ? "ok" : result.code))).toEqual([
+        "failed",
+        "ok",
+        "unknown_chat",
+        "invalid",
+      ]);
       for (const frame of crossed) {
         expect(findNonPlainField(frame)).toBeNull();
         expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);

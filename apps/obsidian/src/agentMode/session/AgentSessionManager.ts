@@ -1035,6 +1035,14 @@ export class AgentSessionManager {
     return scoped.length === 0 ? EMPTY_SESSIONS : scoped;
   }
 
+  getTabbedSessions(): AgentSession[] {
+    const tabbed: AgentSession[] = [];
+    for (const session of this.sessions.values()) {
+      if (!this.detachedFromTabIds.has(session.internalId)) tabbed.push(session);
+    }
+    return tabbed.length === 0 ? EMPTY_SESSIONS : tabbed;
+  }
+
   private getSessionIdsForScope(projectId: ProjectScopeId): string[] {
     const ids: string[] = [];
     for (const session of this.sessions.values()) {

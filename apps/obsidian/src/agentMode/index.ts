@@ -36,6 +36,7 @@ import { AgentSessionManager } from "./session/AgentSessionManager";
 import { connectInProcess } from "./session/host/inProcessTransport";
 import { SessionHost } from "./session/host/SessionHost";
 import { pickerCatalogSource } from "./session/host/pickerCatalog";
+import { chatTabs } from "./session/host/chatTabs";
 import {
   createCopilotMcpServer,
   SEND_FEEDBACK_TOOL_NAME,
@@ -69,6 +70,7 @@ import {
 } from "@/agents/agentMode/agentChats";
 import { AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 import { restoreRelayedRuns } from "@/agents/agentMode/agentRelays";
+import { teammateTabFields } from "@/agents/agentMode/tabDot";
 import {
   createAnswerAgentTool,
   createAskAgentTool,
@@ -455,14 +457,15 @@ export function createAgentSessionManager(
   managerRef = manager;
   const sessionHost = new SessionHost(
     manager,
-    pickerCatalogSource(listBackendDescriptors(), manager),
     {
       cardKinds: chatExtensions,
       findNote: (path) => {
         const file = app.vault.getAbstractFileByPath(path);
         return file instanceof TFile ? file : null;
       },
-    }
+    },
+    pickerCatalogSource(listBackendDescriptors(), manager),
+    chatTabs(manager, teammateTabFields)
   );
   plugin.register(() => sessionHost.dispose());
   const sessionClient = connectInProcess(sessionHost);

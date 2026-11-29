@@ -1,6 +1,7 @@
 import type { PromptContent, QueuedPrompt } from "@copilot/protocol/messages";
 import type { PlanDecisionAction } from "@copilot/protocol/plan";
 import type { AgentQuestionAnswers } from "@copilot/protocol/questions";
+import type { LiveChatId } from "@copilot/protocol/session";
 
 export type ChatCommand<TContext = unknown> =
   | { name: "send"; text: string; context?: TContext; promptContent?: PromptContent[] }
@@ -18,6 +19,11 @@ export type ChatCommand<TContext = unknown> =
   | { name: "withdrawMessage"; promptId: string }
   | { name: "sendWaitingNow" }
   | { name: "actOnChatCard"; cardKey: string; action: string; args?: unknown };
+
+export type HostCommand =
+  | { name: "createChat" }
+  | { name: "closeTab"; liveChatId: LiveChatId }
+  | { name: "renameChat"; liveChatId: LiveChatId; label: string };
 
 export type CommandRefusalCode =
   | "unknown_chat"

@@ -1,4 +1,4 @@
-import type { AgentMention } from "@/agents/agentMentions";
+import type { AgentMention, AgentMentionStatus } from "@/agents/agentMentions";
 import type { MemorySave } from "@/agents/memorySaves";
 import type React from "react";
 import type { MessageContext } from "@/types/message";
@@ -30,6 +30,8 @@ import type { AgentQuestionAnswers, QuestionPrompt } from "@copilot/protocol/que
 import type { ProjectScopeId } from "@copilot/protocol/scope";
 import type { SessionId, SessionState } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
+import type { HostState } from "@copilot/protocol/host";
+import type { ChatTab } from "@copilot/protocol/tabs";
 import type { TaskEndStatus, TaskStart } from "@copilot/protocol/tasks";
 import type {
   AgentToolKind,
@@ -419,7 +421,14 @@ export type LiveChatMessage = AgentChatMessage<LiveChatContext>;
 
 export type LiveChatState = SessionState<LiveChatMessage>;
 
-export type LiveChatClient = SessionClient<LiveChatMessage>;
+export interface LiveChatTab extends ChatTab {
+  agentSlug: string | null;
+  askedAgentWaitsOn: Extract<AgentMentionStatus, "permission" | "question"> | null;
+}
+
+export type LiveHostState = HostState<LiveChatTab>;
+
+export type LiveChatClient = SessionClient<LiveChatMessage, LiveChatTab>;
 
 export type LiveChatContext = MessageContext<NoteRef>;
 

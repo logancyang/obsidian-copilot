@@ -1,4 +1,9 @@
-import type { ChatCommand, CommandRefusal, CommandResult } from "@copilot/protocol/commands";
+import type {
+  ChatCommand,
+  CommandRefusal,
+  CommandResult,
+  HostCommand,
+} from "@copilot/protocol/commands";
 import type { ChatFeed, ClientFrame, HostFeed, HostFrame } from "@copilot/protocol/frames";
 import type { HostState } from "@copilot/protocol/host";
 import type { TranscriptMessage } from "@copilot/protocol/messages";
@@ -8,6 +13,7 @@ import {
   type LiveChatId,
   type SessionState,
 } from "@copilot/protocol/session";
+import type { ChatTab } from "@copilot/protocol/tabs";
 
 interface Feed<S> {
   watchers: number;
@@ -24,9 +30,12 @@ const DISCONNECTED: CommandRefusal = Object.freeze({
   message: "The chat client closed before the host answered.",
 });
 
-export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
+export class SessionClient<
+  M extends TranscriptMessage = TranscriptMessage,
+  T extends ChatTab = ChatTab,
+> {
   private readonly chats = new Map<LiveChatId, Feed<SessionState<M>>>();
-  private readonly host: Feed<HostState> = { watchers: 0, replica: null };
+  private readonly host: Feed<HostState<T>> = { watchers: 0, replica: null };
   private readonly listeners = new Set<() => void>();
   private readonly inFlight = new Map<
     number,
@@ -41,12 +50,11 @@ export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
     liveChatId: LiveChatId,
     command: ChatCommand<Exclude<M["context"], undefined>>
   ): Promise<CommandResult<Exclude<M["context"], undefined>>> {
-    if (this.disposed) return Promise.resolve(DISCONNECTED);
-    const id = ++this.lastCommandId;
-    return new Promise((settle) => {
-      this.inFlight.set(id, settle);
-      this.send({ type: "command", feed: "chat", liveChatId, id, command });
-    });
+    return this.request((id) => ({ type: "command", feed: "chat", liveChatId, id, command }));
+  }
+
+  hostCommand(command: HostCommand): Promise<CommandResult> {
+    return this.request((id) => ({ type: "command", feed: "host", id, command }));
   }
 
   dispose(): void {
@@ -56,14 +64,14 @@ export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
     for (const settle of settles) settle(DISCONNECTED);
   }
 
-  receive(frame: HostFrame<M>): void {
+  receive(frame: HostFrame<M, T>): void {
     if (frame.type === "result") {
       this.inFlight.get(frame.id)?.(frame.result);
       this.inFlight.delete(frame.id);
       return;
     }
     if (frame.feed === "host") {
-      this.receiveFeed(this.host, { feed: "host" }, frame, applySliceOp);
+      this.receiveFeed(this.host, { feed: "host" }, frame, applySliceOp<HostState<T>>);
       return;
     }
     const chat = this.chats.get(frame.liveChatId);
@@ -98,8 +106,19 @@ export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
     return this.chats.get(liveChatId)?.replica?.state ?? null;
   }
 
-  getHostState(): HostState | null {
+  getHostState(): HostState<T> | null {
     return this.host.replica?.state ?? null;
+  }
+
+  private request(
+    frame: (id: number) => ClientFrame<M>
+  ): Promise<CommandResult<Exclude<M["context"], undefined>>> {
+    if (this.disposed) return Promise.resolve(DISCONNECTED);
+    const id = ++this.lastCommandId;
+    return new Promise((settle) => {
+      this.inFlight.set(id, settle);
+      this.send(frame(id));
+    });
   }
 
   private watchFeed<S>(feed: Feed<S>, target: ChatFeed | HostFeed, forget: () => void): () => void {

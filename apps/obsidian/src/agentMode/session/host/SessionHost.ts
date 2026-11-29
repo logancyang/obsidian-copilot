@@ -1,17 +1,19 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentTranscriptOp } from "@/agentMode/session/AgentMessageStore";
 import {
-  NO_COMMAND_HOST,
   runChatCommand,
   type CommandChat,
   type CommandHost,
 } from "@/agentMode/session/host/chatCommands";
+import type { HostTabs } from "@/agentMode/session/host/chatTabs";
 import type {
   AgentChatMessage,
   AskUserQuestionPrompt,
   LiveChatCommandResult,
   LiveChatMessage,
   LiveChatState,
+  LiveChatTab,
+  LiveHostState,
   QueuedPrompt,
   QuestionPrompt,
 } from "@/agentMode/session/types";
@@ -19,7 +21,7 @@ import type { MessageContext } from "@/types/message";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import type { QueuedPrompt as PlainQueuedPrompt } from "@copilot/protocol/messages";
 import type { NoteRef } from "@copilot/protocol/messageContext";
-import type { HostOp, HostState } from "@copilot/protocol/host";
+import type { HostOp } from "@copilot/protocol/host";
 import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import {
   applySliceOp,
@@ -173,7 +175,9 @@ export interface HostSliceSource<T> {
   subscribe(onChange: () => void): () => void;
 }
 
-type Connection = (frame: HostFrame<LiveChatMessage>) => void;
+type Connection = (frame: HostFrame<LiveChatMessage, LiveChatTab>) => void;
+
+type HostSlices = { [K in keyof LiveHostState]: HostSliceSource<LiveHostState[K]> };
 
 type LiveChatOp = SessionOp<LiveChatMessage>;
 
@@ -196,13 +200,17 @@ function applyToSlices(slices: LiveChatSlices, op: LiveChatOp): LiveChatSlices {
 
 export class SessionHost {
   private readonly liveChats = new Map<LiveChatId, LiveChat>();
-  private hostFeed: Feed<HostState> | null = null;
+  private hostFeed: Feed<LiveHostState> | null = null;
+  private readonly hostSlices: HostSlices;
 
   constructor(
     private readonly chats: HostChats,
-    private readonly pickerCatalog: HostSliceSource<PickerCatalog>,
-    private readonly commandHost: CommandHost = NO_COMMAND_HOST
-  ) {}
+    private readonly commandHost: CommandHost,
+    pickerCatalog: HostSliceSource<PickerCatalog>,
+    private readonly tabs: HostTabs
+  ) {
+    this.hostSlices = { pickerCatalog, tabs: tabs.tabs, isCreatingChat: tabs.isCreatingChat };
+  }
 
   connect(connection: Connection): (frame: ClientFrame<LiveChatMessage>) => void {
     return (frame) => this.receive(connection, frame);
@@ -218,7 +226,12 @@ export class SessionHost {
   private receive(connection: Connection, frame: ClientFrame<LiveChatMessage>): void {
     if (frame.feed === "host") {
       if (frame.type === "subscribe") this.subscribeHost(connection);
-      else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
+      else if (frame.type === "command") {
+        const { id, command } = frame;
+        void this.tabs
+          .run(command)
+          .then((result) => connection({ type: "result", feed: "host", id, result }));
+      } else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
       return;
     }
     switch (frame.type) {
@@ -301,14 +314,24 @@ export class SessionHost {
     return live;
   }
 
-  private openHost(): Feed<HostState> {
-    const feed: Feed<HostState> = {
-      state: { pickerCatalog: this.pickerCatalog.read() },
+  private openHost(): Feed<LiveHostState> {
+    const keys = Object.keys(this.hostSlices) as (keyof LiveHostState)[];
+    const feed: Feed<LiveHostState> = {
+      state: {
+        pickerCatalog: this.hostSlices.pickerCatalog.read(),
+        tabs: this.hostSlices.tabs.read(),
+        isCreatingChat: this.hostSlices.isCreatingChat.read(),
+      },
       seq: 0,
       subscribers: new Set(),
       stopListening: () => {},
     };
-    feed.stopListening = this.pickerCatalog.subscribe(() => this.publishHost(feed));
+    const stops = keys.map((key) =>
+      this.hostSlices[key].subscribe(() => this.publishHost(feed, key))
+    );
+    feed.stopListening = () => {
+      for (const stop of stops) stop();
+    };
     this.hostFeed = feed;
     return feed;
   }
@@ -330,10 +353,10 @@ export class SessionHost {
     }));
   }
 
-  private publishHost(feed: Feed<HostState>): void {
-    const pickerCatalog = this.pickerCatalog.read();
-    if (pickerCatalog === feed.state.pickerCatalog) return;
-    const ops: HostOp[] = [{ type: "slice", key: "pickerCatalog", value: pickerCatalog }];
+  private publishHost<K extends keyof LiveHostState>(feed: Feed<LiveHostState>, key: K): void {
+    const value = this.hostSlices[key].read();
+    if (Object.is(value, feed.state[key])) return;
+    const ops = [{ type: "slice", key, value }] as HostOp<LiveChatTab>[];
     broadcast(feed, ops, applySliceOp, (from) => ({ type: "ops", feed: "host", from, ops }));
   }
 }
@@ -349,7 +372,7 @@ function broadcast<S, O>(
   feed: Feed<S>,
   ops: O[],
   apply: (state: S, op: O) => S,
-  toFrame: (from: number) => HostFrame<LiveChatMessage>
+  toFrame: (from: number) => HostFrame<LiveChatMessage, LiveChatTab>
 ): void {
   if (ops.length === 0) return;
   const frame = toFrame(feed.seq + 1);

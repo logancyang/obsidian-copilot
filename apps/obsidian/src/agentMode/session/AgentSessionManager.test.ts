@@ -3275,6 +3275,28 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("getTabbedSessions()", () => {
+      it("lists every chat that has a tab in tab order and leaves out a live chat whose tab was closed", async () => {
+        const mgr = buildManager();
+        const worked = async () => {
+          const chat = await mgr.createSession();
+          getSessionTestHandle(chat).sendPrompt();
+          return chat;
+        };
+        const first = await worked();
+        const detached = await worked();
+        const last = await worked();
+
+        mgr.detachSessionFromTab(detached.internalId);
+
+        expect(mgr.getTabbedSessions().map(({ internalId }) => internalId)).toEqual([
+          first.internalId,
+          last.internalId,
+        ]);
+        expect(mgr.getSessions()).toContain(detached);
+      });
+    });
+
     describe("closeChatSession()", () => {
       it.each([
         ["saved note path", false],

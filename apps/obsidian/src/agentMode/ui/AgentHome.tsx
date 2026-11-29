@@ -15,7 +15,7 @@ import { ConnectorsAttentionBanner } from "@/agentMode/ui/ConnectorsAttentionBan
 import { AgentProjectHeader } from "@/projects/ui/AgentProjectHeader";
 import { ProjectFilesView } from "@/projects/ui/ProjectFilesView";
 import { ProjectInfoPopover } from "@/projects/ui/ProjectInfoPopover";
-import { AgentTabStrip } from "@/agentMode/ui/AgentTabStrip";
+import { AgentTabStrip, type AgentIcon } from "@/agentMode/ui/AgentTabStrip";
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { QueuedMessageList } from "@/agentMode/ui/QueuedMessageList";
 import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
@@ -99,7 +99,7 @@ import { agentComposerHint, useAgentHomeSelection } from "@/agents/ui/useAgentHo
 import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { useAgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { AgentChatMessage, LiveChatTab } from "@/agentMode/session/types";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE } from "@copilot/protocol/scope";
 import { type ProjectConfig } from "@/aiParams";
@@ -148,6 +148,10 @@ interface AgentHomeProps {
 const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
 
 const NO_TASK_MESSAGES: readonly AgentChatMessage[] = Object.freeze([]);
+
+const AGENT_ICONS: Readonly<Record<string, AgentIcon>> = Object.freeze(
+  Object.fromEntries(Object.values(backendRegistry).map(({ id, Icon }) => [id, Icon]))
+);
 
 // A task's own messages are not part of the chat the pane reads from the session client, so an open task's view follows the chat directly. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
 function useTaskMessages(
@@ -563,6 +567,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     markProfileClosedByUser();
     closeProfile();
   }, [markProfileClosedByUser, closeProfile]);
+  const showTab = useCallback((id: string) => manager.setActiveSession(id), [manager]);
+  const tabFaceOf = useCallback(
+    (tab: LiveChatTab) => agentHome.agents.find((agent) => agent.slug === tab.agentSlug)?.faceSrc,
+    [agentHome.agents]
+  );
   const selectedSlug = agentHome.selected?.slug ?? null;
   const startChatFromProfile = useCallback(
     (agent: CustomAgent) => {
@@ -996,9 +1005,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         </div>
       </div>
       <AgentTabStrip
-        manager={manager}
+        activeLiveChatId={sessionId}
+        projectId={activeProjectId}
+        agentIcons={AGENT_ICONS}
+        onShow={showTab}
         onOpenSidebar={handleOpenSessionsSidebar}
-        agents={agentHome.agents}
+        faceOf={tabFaceOf}
         onTabClick={profile.agent ? leaveProfile : undefined}
       />
       {createAnchor && (

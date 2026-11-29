@@ -1,12 +1,15 @@
 import {
   SessionClientContext,
   useChatCommand,
+  useHostCommand,
   useHostSlice,
   useLiveChatState,
   useSessionSlice,
 } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { NO_COMMAND_HOST } from "@/agentMode/session/host/chatCommands";
+import { NO_HOST_TABS } from "@/agentMode/session/host/testing/fakeTabsManager";
 import {
   FakeHostChat,
   FakeHostChats,
@@ -202,7 +205,9 @@ describe("useSessionSlice", () => {
       });
       const host = new SessionHost(
         new FakeHostChats({ "chat-1": chat }),
-        new FakeHostSlice(EMPTY_PICKER_CATALOG)
+        NO_COMMAND_HOST,
+        new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        NO_HOST_TABS
       );
       const sent: ClientFrame["type"][] = [];
       const client: LiveChatClient = new SessionClient((frame) => {
@@ -314,6 +319,44 @@ describe("useSessionSlice", () => {
       expect(result.current).toBe(first);
       rerender({ id: "chat-2" });
       expect(result.current).not.toBe(first);
+    });
+  });
+
+  describe("useHostCommand()", () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it("sends a host command through the client and settles with its result", async () => {
+      const fake = fakeSessionClient();
+      const { result } = renderHook(() => useHostCommand(), { wrapper: withClient(fake.client) });
+
+      const outcome = await result.current({ name: "closeTab", liveChatId: "chat-1" });
+
+      expect(outcome).toEqual({ ok: true });
+      expect(fake.hostCommands).toEqual([{ name: "closeTab", liveChatId: "chat-1" }]);
+      expect(logWarn).not.toHaveBeenCalled();
+    });
+
+    it("logs a refused host command with its name, code and reason, and still hands the refusal back", async () => {
+      const fake = fakeSessionClient();
+      fake.answerHostCommands(() => ({
+        ok: false,
+        code: "failed",
+        message: "The host could not start a chat.",
+      }));
+      const { result } = renderHook(() => useHostCommand(), { wrapper: withClient(fake.client) });
+
+      const outcome = await result.current({ name: "createChat" });
+
+      expect(outcome).toMatchObject({ ok: false, code: "failed" });
+      expect(logWarn).toHaveBeenCalledWith(
+        "[AgentMode] createChat refused (failed): The host could not start a chat."
+      );
+    });
+
+    it("throws when no session client is provided", () => {
+      expect(() => renderHook(() => useHostCommand())).toThrow(
+        "useHostCommand needs a SessionClientContext provider above it."
+      );
     });
   });
 });
