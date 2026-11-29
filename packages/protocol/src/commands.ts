@@ -1,8 +1,12 @@
+import type { PromptContent, QueuedPrompt } from "@copilot/protocol/messages";
 import type { PlanDecisionAction } from "@copilot/protocol/plan";
 import type { AgentQuestionAnswers } from "@copilot/protocol/questions";
 import type { LiveChatId } from "@copilot/protocol/session";
 
-export type ChatCommand =
+export type ChatCommand<TContext = unknown> =
+  | { name: "send"; text: string; context?: TContext; promptContent?: PromptContent[] }
+  | { name: "cancel" }
+  | { name: "takeWithdrawnPrompts" }
   | { name: "resolvePermission"; toolCallId: string; optionId: string }
   | { name: "answerQuestion"; requestId: string; answers: AgentQuestionAnswers }
   | {
@@ -29,4 +33,8 @@ export type CommandRefusalCode =
   | "failed"
   | "disconnected";
 
-export type CommandResult = { ok: true } | { ok: false; code: CommandRefusalCode; message: string };
+export type CommandRefusal = { ok: false; code: CommandRefusalCode; message: string };
+
+export type CommandResult<TContext = unknown> =
+  | { ok: true; withdrawnPrompts?: readonly QueuedPrompt<TContext>[] }
+  | CommandRefusal;

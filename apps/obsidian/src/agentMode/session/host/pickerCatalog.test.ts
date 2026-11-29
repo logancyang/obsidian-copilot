@@ -5,6 +5,7 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
 import { buildPickerCatalog, pickerCatalogSource } from "@/agentMode/session/host/pickerCatalog";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { NO_COMMAND_HOST } from "@/agentMode/session/host/chatCommands";
 import { NO_HOST_TABS } from "@/agentMode/session/host/testing/fakeTabsManager";
 import { FakeHostChats } from "@/agentMode/session/host/testing/fakeHostChats";
 import type {
@@ -472,6 +473,7 @@ describe("pickerCatalog", () => {
       const client = connectInProcess(
         new SessionHost(
           new FakeHostChats({}),
+          NO_COMMAND_HOST,
           pickerCatalogSource([descriptor()], models),
           NO_HOST_TABS
         )

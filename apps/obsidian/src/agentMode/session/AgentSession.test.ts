@@ -28,6 +28,7 @@ import type {
   BackendState,
   CopilotMode,
   EnabledModelEntry,
+  PermissionPrompt,
   PromptInput,
   SessionEvent,
   SessionUpdateHandler,
@@ -4729,6 +4730,23 @@ describe("AgentSession", () => {
       });
     });
 
+    describe("acceptsMidTurnPrompts()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/509 reports whether the backend takes a message while the agent works", () => {
+        const mock = makeMockBackend();
+
+        expect(
+          makeSession(mock, {
+            getDescriptor: () => ClaudeBackendDescriptor,
+          }).acceptsMidTurnPrompts()
+        ).toBe(true);
+        expect(
+          makeSession(mock, {
+            getDescriptor: () => OpencodeBackendDescriptor,
+          }).acceptsMidTurnPrompts()
+        ).toBe(false);
+      });
+    });
+
     describe("canStopTasks()", () => {
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/748 reports whether the backend can stop one task on its own", () => {
         const mock = makeMockBackend();
@@ -6214,6 +6232,254 @@ describe("AgentSession", () => {
         finishPrompt();
         await turn;
       });
+    });
+
+    describe("resolvePlanProposal()", () => {
+      function planReview(
+        feedbackDelivery?: "permission" | "next_turn",
+        { permissionArrived = true }: { permissionArrived?: boolean } = {}
+      ) {
+        let emitUpdate: SessionUpdateHandler | undefined;
+        let finishFirstTurn: ((result: { stopReason: "end_turn" }) => void) | undefined;
+        let failFirstTurn: ((error: Error) => void) | undefined;
+        const prompt = jest
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve, reject) => {
+                finishFirstTurn = resolve;
+                failFirstTurn = reject;
+              })
+          )
+          .mockResolvedValue({ stopReason: "end_turn" });
+        const backend = {
+          isRunning: () => true,
+          onExit: () => () => undefined,
+          registerSessionHandler: (_id: string, handler: SessionUpdateHandler) => {
+            emitUpdate = handler;
+            return () => undefined;
+          },
+          prompt: async (input: PromptInput) => {
+            const emit = (update: SessionEvent["update"]) =>
+              emitUpdate!({ sessionId: "codex-session", update });
+            emit({ sessionUpdate: "message_delivered", promptId: input.promptId });
+            emit({ sessionUpdate: "turn_started", turnId: input.promptId });
+            void prompt(input).then(
+              (outcome: { stopReason: "end_turn" }) =>
+                emit({ sessionUpdate: "turn_ended", turnId: input.promptId, ...outcome }),
+              (error: Error) =>
+                emit({
+                  sessionUpdate: "turn_ended",
+                  turnId: input.promptId,
+                  stopReason: "end_turn",
+                  error,
+                })
+            );
+          },
+        } as unknown as BackendProcess;
+        const descriptor = {
+          planFeedbackDelivery: feedbackDelivery,
+        } as unknown as BackendDescriptor;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "codex-session",
+          internalId: "plan-review",
+          backendId: "codex",
+          getDescriptor: () => descriptor,
+        });
+        session.completeResume({
+          model: null,
+          mode: { current: "plan", options: [{ value: "plan", label: "Plan" }], apply: {} },
+        });
+        const firstTurn = session.sendPrompt("Draft a plan").turn;
+        const request: PermissionPrompt = {
+          sessionId: "codex-session",
+          toolCall: {
+            toolCallId: "plan-review-tool",
+            title: "Implement this plan?",
+            kind: "switch_mode",
+            status: "pending",
+            rawInput: { plan: "# Draft plan" },
+            isPlanProposal: true,
+          },
+          options: [
+            { optionId: "implement_plan", name: "Implement", kind: "allow_once" },
+            { optionId: "revise_plan", name: "Revise", kind: "reject_once" },
+          ],
+        };
+        emitUpdate!({
+          sessionId: "codex-session",
+          update: { sessionUpdate: "tool_call", ...request.toolCall },
+        });
+        const permission = permissionArrived
+          ? session.handlePlanProposalPermission(request)
+          : new Promise<never>(() => undefined);
+        const plan = session.getCurrentPlan();
+        if (!plan) throw new Error("Expected a pending plan");
+        const sentTexts = () => session.store.getDisplayMessages().map((m) => m.message);
+        return {
+          session,
+          plan,
+          permission,
+          request,
+          prompt,
+          firstTurn,
+          sentTexts,
+          finishFirstTurn: () => finishFirstTurn!({ stopReason: "end_turn" }),
+          failFirstTurn: () => failFirstTurn!(new Error("ACP transport closed")),
+        };
+      }
+
+      it.each([
+        ["approve", "Approved plan"],
+        ["reject", "Rejected plan"],
+        ["feedback", "Requested plan changes: revise step two"],
+      ] as const)(
+        "records the user's %s decision on the plan's tool call (https://github.com/Brevilabs/obsidian-copilot-private/issues/41)",
+        async (decision, expected) => {
+          const review = planReview();
+          await review.session.resolvePlanProposal(review.plan.id, decision, "revise step two");
+          const part = review.session.store
+            .getDisplayMessages()
+            .flatMap((message) => message.parts ?? [])
+            .find((item) => item.kind === "tool_call" && item.id === "plan-review-tool");
+          expect(part?.kind === "tool_call" && part.userResponse).toBe(expected);
+          review.finishFirstTurn();
+          await review.firstTurn;
+        }
+      );
+
+      it("sends Codex feedback as a visible follow-up after its plan permission ends the turn (https://github.com/Brevilabs/obsidian-copilot-private/issues/41)", async () => {
+        const review = planReview("next_turn");
+        const resolution = review.session.resolvePlanProposal(
+          review.plan.id,
+          "feedback",
+          "  save it to a note  "
+        );
+
+        expect(await review.permission).toEqual({
+          outcome: { outcome: "selected", optionId: "revise_plan" },
+        });
+        expect(review.prompt).toHaveBeenCalledTimes(1);
+        review.finishFirstTurn();
+        await review.firstTurn;
+        await resolution;
+
+        expect(review.prompt).toHaveBeenCalledTimes(2);
+        expect(review.prompt.mock.calls[1][0].prompt[0].text).toContain("save it to a note");
+        expect(review.sentTexts()).toContain("save it to a note");
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/943 sends Codex feedback after a message the session held while the plan turn ran", async () => {
+        const review = planReview("next_turn");
+        review.session.sendPrompt("Maya says: ship it");
+        const resolution = review.session.resolvePlanProposal(
+          review.plan.id,
+          "feedback",
+          "save it to a note"
+        );
+        await review.permission;
+
+        review.finishFirstTurn();
+        await review.firstTurn;
+        await resolution;
+
+        expect(review.prompt.mock.calls.map(([input]) => input.prompt[0].text)).toEqual([
+          expect.stringContaining("Draft a plan"),
+          expect.stringContaining("Maya says: ship it"),
+          expect.stringContaining("save it to a note"),
+        ]);
+      });
+
+      it("keeps permission-message feedback in the original turn for adapters that consume it", async () => {
+        const review = planReview();
+        await review.session.resolvePlanProposal(review.plan.id, "feedback", "revise step two");
+        expect((await review.permission).denyMessage).toBe("revise step two");
+        review.finishFirstTurn();
+        await review.firstTurn;
+        expect(review.prompt).toHaveBeenCalledTimes(1);
+      });
+
+      it("does not send Codex feedback when the permission turn fails before a follow-up can begin", async () => {
+        const review = planReview("next_turn");
+        const resolution = review.session.resolvePlanProposal(
+          review.plan.id,
+          "feedback",
+          "save it"
+        );
+        await review.permission;
+        review.failFirstTurn();
+
+        await expect(resolution).rejects.toThrow("ACP transport closed");
+        expect(review.prompt).toHaveBeenCalledTimes(1);
+        expect(review.sentTexts()).not.toContain("save it");
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/551 ignores a decision made before the plan permission arrives and keeps the card reviewable", async () => {
+        const review = planReview("permission", { permissionArrived: false });
+        await review.session.resolvePlanProposal(review.plan.id, "approve");
+        expect(review.session.getCurrentPlan()?.id).toBe(review.plan.id);
+
+        const permission = review.session.handlePlanProposalPermission(review.request);
+        await review.session.resolvePlanProposal(review.plan.id, "approve");
+        expect((await permission).outcome).toEqual({
+          outcome: "selected",
+          optionId: "implement_plan",
+        });
+        review.finishFirstTurn();
+        await review.firstTurn;
+      });
+
+      it("keeps the chat working while an approved plan is implemented, and idle once that turn finishes (https://github.com/Brevilabs/obsidian-copilot-private/issues/41)", async () => {
+        const review = planReview("next_turn");
+        const working = () =>
+          ["running", "awaiting_permission"].includes(review.session.getStatus());
+        const before = working();
+
+        await review.session.resolvePlanProposal(review.plan.id, "approve");
+        await review.permission;
+        const implementing = working();
+        review.finishFirstTurn();
+        await review.firstTurn;
+
+        expect([before, implementing, working()]).toEqual([true, true, false]);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/943 keeps the chat working after an approved plan's turn ends while a message the session held runs next, so the composer sends its own held messages after that one", async () => {
+        const review = planReview("next_turn");
+        await review.session.resolvePlanProposal(review.plan.id, "approve");
+        await review.permission;
+        let finishRelay!: (outcome: { stopReason: "end_turn" }) => void;
+        review.prompt.mockImplementationOnce(
+          () => new Promise((resolve) => (finishRelay = resolve))
+        );
+        const relay = review.session.sendPrompt("Maya says: ship it");
+
+        review.finishFirstTurn();
+        await review.firstTurn;
+        expect(review.session.getStatus()).toBe("running");
+
+        await waitFor(() => expect(review.prompt).toHaveBeenCalledTimes(2));
+        finishRelay({ stopReason: "end_turn" });
+        await relay.turn;
+        expect(review.session.getStatus()).toBe("idle");
+      });
+
+      it.each(["approve", "reject"] as const)(
+        "settles %s without starting a follow-up turn",
+        async (decision) => {
+          const review = planReview("next_turn");
+          await review.session.resolvePlanProposal(review.plan.id, decision);
+          const permission = await review.permission;
+          expect(permission.outcome).toEqual({
+            outcome: "selected",
+            optionId: decision === "approve" ? "implement_plan" : "revise_plan",
+          });
+          review.finishFirstTurn();
+          await review.firstTurn;
+          expect(review.prompt).toHaveBeenCalledTimes(1);
+        }
+      );
     });
 
     describe("handleToolPermission()", () => {

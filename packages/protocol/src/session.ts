@@ -38,6 +38,10 @@ export interface SessionState<M extends TranscriptMessage = TranscriptMessage> {
   chatStates: ChatStateRecord;
   canStopTasks: boolean;
   canWithdrawMessages: boolean;
+  acceptsMidTurnMessages: boolean;
+  canSwitchModel: boolean | null;
+  canSwitchEffort: boolean | null;
+  canSwitchMode: boolean | null;
   isStarting: boolean;
   isTurnInFlight: boolean;
   isReplyRunning: boolean;
@@ -56,6 +60,10 @@ export const EMPTY_SESSION_STATE: SessionState<never> = Object.freeze({
   chatStates: Object.freeze({}),
   canStopTasks: false,
   canWithdrawMessages: false,
+  acceptsMidTurnMessages: false,
+  canSwitchModel: null,
+  canSwitchEffort: null,
+  canSwitchMode: null,
   isStarting: false,
   isTurnInFlight: false,
   isReplyRunning: false,

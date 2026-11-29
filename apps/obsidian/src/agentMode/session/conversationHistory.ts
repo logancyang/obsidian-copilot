@@ -1,4 +1,5 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { diffTargetPaths, editTargetPaths } from "@/agentMode/session/editTargets";
 import { USER_SENDER } from "@/constants";
 import { escapeXml } from "@/LLMProviders/chainRunner/utils/xmlParsing";
@@ -35,7 +36,7 @@ function attachedImages(content: readonly unknown[] | undefined): (string | null
   return images;
 }
 
-function renderMessageContext(context: MessageContext | undefined): string[] {
+function renderMessageContext(context: MessageContext<NoteRef> | undefined): string[] {
   if (!context) return [];
   const lines: string[] = [];
 

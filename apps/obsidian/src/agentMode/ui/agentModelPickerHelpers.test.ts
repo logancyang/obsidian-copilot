@@ -24,7 +24,6 @@ import type {
 import type { ModelActiveContext } from "./agentModelPickerHelpers";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import type { CopilotSettings } from "@/settings/model";
 import { buildPickerCatalog } from "@/agentMode/session/host/pickerCatalog";
 import type { PickerAgent, PickerCatalog } from "@copilot/protocol/pickerCatalog";
@@ -88,18 +87,6 @@ function makeModelState(currentBaseId: string, available: ModelEntry[]): ModelSt
 
 function makeCatalog(availableModels: ModelEntry[] | null): ModelCatalog {
   return { availableModels };
-}
-
-function makeUIState(opts: {
-  canSwitchModel?: boolean | null;
-  canSwitchEffort?: boolean | null;
-  canSwitchMode?: boolean | null;
-}): AgentChatUIState {
-  return {
-    canSwitchModel: () => opts.canSwitchModel ?? null,
-    canSwitchEffort: () => opts.canSwitchEffort ?? null,
-    canSwitchMode: () => opts.canSwitchMode ?? null,
-  } as unknown as AgentChatUIState;
 }
 
 function makeManager(opts: {
@@ -185,7 +172,8 @@ function everyAgent(): BackendDescriptor[] {
 function noSessionContext(): ModelActiveContext {
   return {
     activeSession: null,
-    activeChatUIState: null,
+    canSwitchModel: null,
+    canSwitchEffort: null,
     activeBackendId: null,
     activeChatTiedToAgent: false,
     activeModelState: null,
@@ -206,11 +194,12 @@ describe("agentModelPickerHelpers", () => {
           backendId: "codex",
           getState: () => activeState,
         }),
-        getActiveChatUIState: () => null,
         isTiedToAgent: () => false,
       } as unknown as AgentSessionManager;
 
-      expect(collectModelActiveContext(manager).activeModelState).toBe(activeState.model);
+      expect(collectModelActiveContext(manager, null, null).activeModelState).toBe(
+        activeState.model
+      );
     });
 
     it("returns no current model while the active session is starting", () => {
@@ -219,11 +208,10 @@ describe("agentModelPickerHelpers", () => {
           backendId: "codex",
           getState: () => null,
         }),
-        getActiveChatUIState: () => null,
         isTiedToAgent: () => false,
       } as unknown as AgentSessionManager;
 
-      expect(collectModelActiveContext(manager).activeModelState).toBeNull();
+      expect(collectModelActiveContext(manager, null, null).activeModelState).toBeNull();
     });
 
     it.each([
@@ -238,11 +226,10 @@ describe("agentModelPickerHelpers", () => {
             backendId: "codex",
             getState: () => null,
           }),
-          getActiveChatUIState: () => null,
           isTiedToAgent: (id: string) => id === "continued" && tied,
         } as unknown as AgentSessionManager;
 
-        expect(collectModelActiveContext(manager).activeChatTiedToAgent).toBe(tied);
+        expect(collectModelActiveContext(manager, null, null).activeChatTiedToAgent).toBe(tied);
       }
     );
   });
@@ -431,7 +418,8 @@ describe("agentModelPickerHelpers", () => {
       });
       const ctx: ModelActiveContext = {
         activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "codex",
         activeChatTiedToAgent: true,
         activeModelState: makeModelState("gpt-5", [codexEntry]),
@@ -453,7 +441,8 @@ describe("agentModelPickerHelpers", () => {
       });
       const ctx: ModelActiveContext = {
         activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState("ghost-model", [stranded]),
@@ -475,7 +464,8 @@ describe("agentModelPickerHelpers", () => {
       });
       const ctx: ModelActiveContext = {
         activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState("gpt-5", [entry]),
@@ -527,7 +517,8 @@ describe("agentModelPickerHelpers", () => {
           backendId: "opencode",
           getStatus: () => "idle",
         } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "opencode",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState(pushed.baseModelId, [pushed, enabled]),
@@ -563,7 +554,8 @@ describe("agentModelPickerHelpers", () => {
           backendId: "opencode",
           getStatus: () => "starting",
         } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "opencode",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState(agentDefault.baseModelId, [agentDefault]),
@@ -593,7 +585,8 @@ describe("agentModelPickerHelpers", () => {
           backendId: "codex",
           getStatus: () => "starting",
         } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState(agentDefault.baseModelId, [agentDefault]),
@@ -627,7 +620,8 @@ describe("agentModelPickerHelpers", () => {
       });
       const ctx: ModelActiveContext = {
         activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState("gpt-5", [entry]),
@@ -654,7 +648,8 @@ describe("agentModelPickerHelpers", () => {
       });
       const ctx: ModelActiveContext = {
         activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState("ghost", [stranded]),
@@ -710,7 +705,8 @@ describe("agentModelPickerHelpers", () => {
       });
       const ctx: ModelActiveContext = {
         activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState("ghost-model", [stranded]),
@@ -820,7 +816,8 @@ describe("agentModelPickerHelpers", () => {
     function ctxFor(backendId: "codex" | "claude" | "opencode"): ModelActiveContext {
       return {
         activeSession: { backendId, getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: null,
+        canSwitchModel: null,
+        canSwitchEffort: null,
         activeBackendId: backendId,
         activeChatTiedToAgent: false,
         activeModelState: null,
@@ -1018,7 +1015,8 @@ describe("agentModelPickerHelpers", () => {
       };
       return {
         activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
-        activeChatUIState: makeUIState({ canSwitchEffort: opts.canSwitchEffort }),
+        canSwitchModel: null,
+        canSwitchEffort: opts.canSwitchEffort ?? null,
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: makeModelState("m", [entry]),
@@ -1076,7 +1074,8 @@ describe("agentModelPickerHelpers", () => {
         : null;
       return {
         activeSession: session,
-        activeChatUIState: makeUIState({ canSwitchModel: true }),
+        canSwitchModel: true,
+        canSwitchEffort: null,
         activeBackendId,
         activeChatTiedToAgent: false,
         activeModelState: null,
@@ -1103,7 +1102,7 @@ describe("agentModelPickerHelpers", () => {
     it("same-backend pick with canSwitchModel === false does not call applySelection", () => {
       const applySelection = jest.fn().mockResolvedValue(undefined);
       const ctx = ctxFor("codex");
-      ctx.activeChatUIState = makeUIState({ canSwitchModel: false });
+      ctx.canSwitchModel = false;
       const manager = makeManager({ applySelection });
       const entries = [pickerEntry("codex", "gpt-5")];
       const onChange = buildModelOnChange(manager, catalogOf(manager, everyAgent()), ctx, entries);

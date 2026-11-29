@@ -99,7 +99,6 @@ import { agentComposerHint, useAgentHomeSelection } from "@/agents/ui/useAgentHo
 import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { useAgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import type { AgentChatMessage, LiveChatTab } from "@/agentMode/session/types";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE } from "@copilot/protocol/scope";
@@ -136,7 +135,6 @@ import React, {
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 interface AgentHomeProps {
-  backend: AgentChatBackend;
   sessionId: string;
   chatInputId: string;
   manager: AgentSessionManager;
@@ -157,17 +155,30 @@ const AGENT_ICONS: Readonly<Record<string, AgentIcon>> = Object.freeze(
 
 // A task's own messages are not part of the chat the pane reads from the session client, so an open task's view follows the chat directly. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
 function useTaskMessages(
-  backend: AgentChatBackend,
+  manager: AgentSessionManager,
+  sessionId: string,
   toolCallId: string | undefined
 ): readonly AgentChatMessage[] {
-  const subscribe = useCallback((onChange: () => void) => backend.subscribe(onChange), [backend]);
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      manager.getSession(sessionId)?.subscribe({
+        onMessagesChanged: onChange,
+        onStatusChanged: onChange,
+        onModelChanged: onChange,
+        onCurrentPlanChanged: onChange,
+        onQueuedPromptsChanged: onChange,
+        onTasksChanged: onChange,
+      }) ?? (() => {}),
+    [manager, sessionId]
+  );
   return useSyncExternalStore(subscribe, () =>
-    toolCallId === undefined ? NO_TASK_MESSAGES : backend.getTaskMessages(toolCallId)
+    toolCallId === undefined
+      ? NO_TASK_MESSAGES
+      : (manager.getSession(sessionId)?.getTaskMessages(toolCallId) ?? NO_TASK_MESSAGES)
   );
 }
 
 const AgentHomeInternal: React.FC<AgentHomeProps> = ({
-  backend,
   sessionId,
   chatInputId,
   manager,
@@ -199,6 +210,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     isReplyRunning,
     canStopTasks,
     canWithdrawMessages,
+    acceptsMidTurnMessages,
+    canSwitchModel,
+    canSwitchEffort,
+    canSwitchMode,
   } = useAgentChatRuntimeState(sessionId);
   const command = useChatCommand(sessionId);
   const isLoading = draft.loading || isTurnInFlight;
@@ -221,7 +236,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     openedTask?.sessionId === sessionId
       ? tasks.find((task) => task.toolCallId === openedTask.toolCallId)
       : undefined;
-  const detailTaskMessages = useTaskMessages(backend, detailTask?.toolCallId);
+  const detailTaskMessages = useTaskMessages(manager, sessionId, detailTask?.toolCallId);
   const [openedRun, setOpenedRun] = useState<{ sessionId: string; run: RunRef } | null>(null);
   const handleOpenRun = useCallback((run: RunRef) => setOpenedRun({ sessionId, run }), [sessionId]);
   const detailRun =
@@ -431,8 +446,8 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     if (isOrphanedProject) new Notice("This project no longer exists.");
   }, [isOrphanedProject]);
 
-  const modelPickerOverride = useAgentModelPicker(manager);
-  const modePickerOverride = useAgentModePicker(manager);
+  const modelPickerOverride = useAgentModelPicker(manager, canSwitchModel, canSwitchEffort);
+  const modePickerOverride = useAgentModePicker(manager, canSwitchMode);
 
   const handleCycleMode = useCallback(() => {
     if (!modePickerOverride || modePickerOverride.disabled) return;
@@ -810,16 +825,17 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const showProjectShelf = isProjectContextInline ? !isOrphanedProject : projectPlacement !== null;
 
   const hasChatMovedFrom = useCallback(
-    (from: AgentChatBackend) =>
-      manager.getActiveSession()?.chatInputId === chatInputId &&
-      manager.getActiveChatUIState() !== from,
+    (from: string) => {
+      const active = manager.getActiveSession();
+      return active?.chatInputId === chatInputId && active.internalId !== from;
+    },
     [manager, chatInputId]
   );
 
   const composerNode = (
     <ChatAgentsContext.Provider value={chatAgents}>
       <AgentChatInput
-        backend={backend}
+        liveChatId={sessionId}
         chatInputId={chatInputId}
         draft={draft}
         app={app}
@@ -830,7 +846,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         isLoading={isLoading}
         isReplyRunning={replyRunning}
         queuedPrompts={queuedPrompts}
-        acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
+        acceptsMidTurnMessages={acceptsMidTurnMessages}
         hasPendingPlanPermission={hasPendingPlanPermission}
         modelPickerOverride={modelPickerOverride ?? undefined}
         modePickerOverride={modePickerOverride ?? undefined}

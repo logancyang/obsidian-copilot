@@ -2,7 +2,12 @@ import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { HostSliceSource } from "@/agentMode/session/host/SessionHost";
 import type { LiveChatTab } from "@/agentMode/session/types";
 import { logError } from "@/logger";
-import type { CommandRefusalCode, CommandResult, HostCommand } from "@copilot/protocol/commands";
+import type {
+  CommandRefusal,
+  CommandRefusalCode,
+  CommandResult,
+  HostCommand,
+} from "@copilot/protocol/commands";
 import type { ChatTab, TabExtension } from "@copilot/protocol/tabs";
 
 export type TabChat = Pick<
@@ -30,14 +35,14 @@ export interface TabsManager {
 export interface HostTabs {
   readonly tabs: HostSliceSource<readonly LiveChatTab[]>;
   readonly isCreatingChat: HostSliceSource<boolean>;
-  run(command: HostCommand): Promise<CommandResult>;
+  run(command: HostCommand): Promise<CommandResult<never>>;
 }
 
 const EMPTY_TABS: readonly LiveChatTab[] = Object.freeze([]);
 
-const OK: CommandResult = Object.freeze({ ok: true });
+const OK: CommandResult<never> = Object.freeze({ ok: true });
 
-function refuse(code: CommandRefusalCode, message: string): CommandResult {
+function refuse(code: CommandRefusalCode, message: string): CommandRefusal {
   return { ok: false, code, message };
 }
 
@@ -106,7 +111,7 @@ export function chatTabs(
     },
   };
 
-  const run = async (command: HostCommand): Promise<CommandResult> => {
+  const run = async (command: HostCommand): Promise<CommandResult<never>> => {
     switch (command.name) {
       case "createChat":
         try {

@@ -4,7 +4,6 @@ import {
   type AgentSessionListener,
   type AgentTask,
 } from "@/agentMode/session/AgentSession";
-import { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import {
   defineChatExtension,
   INVALID_CARD_ARGS,
@@ -13,12 +12,12 @@ import {
 } from "@/agentMode/session/chatExtension";
 import { chatTabs } from "@/agentMode/session/host/chatTabs";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { NO_COMMAND_HOST } from "@/agentMode/session/host/chatCommands";
 import {
   FakeTabChat,
   FakeTabsManager,
   NO_HOST_TABS,
 } from "@/agentMode/session/host/testing/fakeTabsManager";
-import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
 import {
   FakeHostChat,
   FakeHostChats,
@@ -30,6 +29,7 @@ import type {
   AgentChatMessage,
   BackendProcess,
   CurrentPlan,
+  LiveChatCommand,
   LiveChatMessage,
   SessionUpdateHandler,
 } from "@/agentMode/session/types";
@@ -41,7 +41,6 @@ import {
   type PickerCatalog,
 } from "@copilot/protocol/pickerCatalog";
 import { SessionClient } from "@copilot/protocol/client";
-import type { ChatCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { EMPTY_HOST_STATE } from "@copilot/protocol/host";
 import { findNonPlainField } from "@copilot/protocol/plainData";
@@ -118,7 +117,13 @@ const PENDING_PLAN: CurrentPlan = {
   decision: "pending",
 };
 
-const REJECT_PLAN: ChatCommand = { name: "resolvePlan", proposalId: "plan-1", decision: "reject" };
+const PLAN_WAITING = { currentPlan: PENDING_PLAN, pendingPlanPermission: true };
+
+const REJECT_PLAN: LiveChatCommand = {
+  name: "resolvePlan",
+  proposalId: "plan-1",
+  decision: "reject",
+};
 
 const COUNTER: ChatStateKey<number> = Object.freeze({ id: "counter", initial: 0 });
 
@@ -134,7 +139,10 @@ const COUNTER_CARD = defineChatExtension({
 
 function permissionChat(chatExtensions: readonly ChatExtension<unknown>[] = []): AgentSession {
   const session = new AgentSession({
-    backend: { registerSessionHandler: () => () => {} } as unknown as BackendProcess,
+    backend: {
+      registerSessionHandler: () => () => {},
+      isSetSessionModelSupported: () => true,
+    } as unknown as BackendProcess,
     backendSessionId: "acp-1",
     internalId: "chat-1",
     backendId: "claude",
@@ -149,10 +157,10 @@ function hostFor(
   cardKinds: readonly ChatExtension<unknown>[] = []
 ): SessionHost {
   return new SessionHost(
-    new FakeHostChats({ "chat-1": session }, { "chat-1": new AgentChatUIState(session) }),
+    new FakeHostChats({ "chat-1": session }),
+    { cardKinds, findNote: () => null },
     new FakeHostSlice(EMPTY_PICKER_CATALOG),
-    NO_HOST_TABS,
-    cardKinds
+    NO_HOST_TABS
   );
 }
 
@@ -164,6 +172,7 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -183,6 +192,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -217,6 +227,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -241,6 +252,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat(usage(1_000), PLAN_USAGE);
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -261,6 +273,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -287,6 +300,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -302,6 +316,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -342,6 +357,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -358,6 +374,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -374,6 +391,7 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": first, "chat-2": second }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -399,6 +417,7 @@ describe("SessionHost", () => {
         const connection = rawConnection(
           new SessionHost(
             new FakeHostChats(),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -421,6 +440,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -440,6 +460,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat(usage(1_000));
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -477,6 +498,7 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -503,6 +525,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -535,6 +558,7 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -556,6 +580,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -586,6 +611,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -610,6 +636,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -643,6 +670,7 @@ describe("SessionHost", () => {
           const { client } = wire(
             new SessionHost(
               new FakeHostChats({ "chat-1": chat }),
+              NO_COMMAND_HOST,
               new FakeHostSlice(EMPTY_PICKER_CATALOG),
               NO_HOST_TABS
             )
@@ -658,11 +686,187 @@ describe("SessionHost", () => {
         }
       );
 
+      it("sends whether a chat takes messages mid-turn and whether it can switch model, effort and mode, and sends a change to them when the chat's model changes", () => {
+        const chat = new FakeHostChat(null, null, {
+          acceptsMidTurnPrompts: true,
+          canSwitchModel: true,
+          canSwitchEffort: null,
+          canSwitchMode: false,
+        });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
+          )
+        );
+        client.watch("chat-1");
+        const before = client.getState("chat-1");
+
+        chat.changeModel({ canSwitchModel: false, canSwitchEffort: true });
+
+        expect(before).toMatchObject({
+          acceptsMidTurnMessages: true,
+          canSwitchModel: true,
+          canSwitchEffort: null,
+          canSwitchMode: false,
+        });
+        expect(client.getState("chat-1")).toMatchObject({
+          canSwitchModel: false,
+          canSwitchEffort: true,
+          canSwitchMode: false,
+        });
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 hands the messages a chat withdrew back with each note as a plain path and basename, leaving the chat's own copy holding the file", async () => {
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const withdrawn = { id: "p-1", text: "Also this", context: { notes: [note], urls: [] } };
+        const chat = new FakeHostChat();
+        chat.takeWithdrawnPrompts.mockReturnValue([withdrawn]);
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
+          )
+        );
+
+        const result = await client.command("chat-1", { name: "takeWithdrawnPrompts" });
+
+        expect(result).toEqual({
+          ok: true,
+          withdrawnPrompts: [
+            {
+              id: "p-1",
+              text: "Also this",
+              context: { notes: [{ path: "Projects/Plan.md", basename: "Plan" }], urls: [] },
+            },
+          ],
+        });
+        expect(withdrawn.context.notes[0]).toBe(note);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 sends a message to a real chat with its notes found in the vault, shows it with plain notes and the turn in flight before the command settles, and settles once the turn ends", async () => {
+        let handler: SessionUpdateHandler | null = null;
+        let prompted: (promptId: string) => void = () => {};
+        const promptStarted = new Promise<string>((resolve) => (prompted = resolve));
+        const emit = (update: unknown) => handler!({ sessionId: "acp-1", update: update as never });
+        const backend = {
+          isRunning: () => true,
+          onExit: () => () => {},
+          registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+            handler = h;
+            return () => {};
+          },
+          isSetSessionModelSupported: () => true,
+          prompt: async ({ promptId }: { promptId: string }) => {
+            emit({ sessionUpdate: "message_delivered", promptId });
+            emit({ sessionUpdate: "turn_started", turnId: promptId });
+            prompted(promptId);
+          },
+        } as unknown as BackendProcess;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "acp-1",
+          internalId: "chat-1",
+          backendId: "claude",
+        });
+        session.completeResume(null);
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": session }),
+            { cardKinds: [], findNote: (path) => (path === note.path ? note : null) },
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
+          )
+        );
+        client.watch("chat-1");
+        const settled = jest.fn();
+
+        const sent = client
+          .command("chat-1", {
+            name: "send",
+            text: "Read this",
+            context: { notes: [{ path: "Projects/Plan.md", basename: "Plan" }], urls: [] },
+          })
+          .then(settled);
+        const shown = client.getState("chat-1");
+        const turnId = await promptStarted;
+        expect(settled).not.toHaveBeenCalled();
+        emit({ sessionUpdate: "turn_ended", turnId, stopReason: "end_turn" });
+        await sent;
+
+        expect(shown?.isTurnInFlight).toBe(true);
+        expect(shown?.transcript[0]).toMatchObject({
+          message: "Read this",
+          context: { notes: [{ path: "Projects/Plan.md", basename: "Plan" }] },
+        });
+        expect(session.store.getMessages()[0].context?.notes[0]).toBe(note);
+        expect(settled).toHaveBeenCalledWith({ ok: true });
+        expect(client.getState("chat-1")?.isTurnInFlight).toBe(false);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 tells the agent about a note deleted since it was attached under the path it was attached with, beside a note the vault still has", async () => {
+        const prompts: string[] = [];
+        let handler: SessionUpdateHandler | null = null;
+        const emit = (update: unknown) => handler!({ sessionId: "acp-1", update: update as never });
+        const backend = {
+          isRunning: () => true,
+          onExit: () => () => {},
+          registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+            handler = h;
+            return () => {};
+          },
+          prompt: async (input: { promptId: string; prompt: { text?: string }[] }) => {
+            prompts.push(input.prompt[0].text ?? "");
+            emit({ sessionUpdate: "message_delivered", promptId: input.promptId });
+            emit({ sessionUpdate: "turn_started", turnId: input.promptId });
+            emit({ sessionUpdate: "turn_ended", turnId: input.promptId, stopReason: "end_turn" });
+          },
+        } as unknown as BackendProcess;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "acp-1",
+          internalId: "chat-1",
+          backendId: "claude",
+        });
+        session.completeResume(null);
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": session }),
+            { cardKinds: [], findNote: (path) => (path === note.path ? note : null) },
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
+          )
+        );
+
+        await client.command("chat-1", {
+          name: "send",
+          text: "Compare these",
+          context: {
+            notes: [
+              { path: "Projects/Plan.md", basename: "Plan" },
+              { path: "Projects/Doomed.md", basename: "Doomed" },
+            ],
+            urls: [],
+          },
+        });
+
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]).toContain("Projects/Plan.md");
+        expect(prompts[0]).toContain("Projects/Doomed.md");
+      });
+
       it("sends a chat's card states as a plain record", () => {
         const chat = new FakeHostChat();
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -697,6 +901,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -713,6 +918,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -733,6 +939,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -771,6 +978,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -830,6 +1038,7 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -866,6 +1075,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -887,7 +1097,7 @@ describe("SessionHost", () => {
       it("answers a host subscribe with a snapshot of the picker catalog, and sends each new catalog as a numbered op", () => {
         const catalog = new FakeHostSlice(catalogNamed("first"));
         const connection = rawConnection(
-          new SessionHost(new FakeHostChats(), catalog, NO_HOST_TABS)
+          new SessionHost(new FakeHostChats(), NO_COMMAND_HOST, catalog, NO_HOST_TABS)
         );
 
         connection.send({ type: "subscribe", feed: "host" });
@@ -912,7 +1122,7 @@ describe("SessionHost", () => {
       it("sends nothing when the catalog source signals but hands back the catalog it already had", () => {
         const catalog = new FakeHostSlice(catalogNamed("first"));
         const connection = rawConnection(
-          new SessionHost(new FakeHostChats(), catalog, NO_HOST_TABS)
+          new SessionHost(new FakeHostChats(), NO_COMMAND_HOST, catalog, NO_HOST_TABS)
         );
         connection.send({ type: "subscribe", feed: "host" });
 
@@ -923,7 +1133,7 @@ describe("SessionHost", () => {
 
       it("listens to the catalog source once for every host subscriber, and stops once the last one leaves", () => {
         const catalog = new FakeHostSlice(catalogNamed("first"));
-        const host = new SessionHost(new FakeHostChats(), catalog, NO_HOST_TABS);
+        const host = new SessionHost(new FakeHostChats(), NO_COMMAND_HOST, catalog, NO_HOST_TABS);
         const leaving = rawConnection(host);
         const staying = rawConnection(host);
         leaving.send({ type: "subscribe", feed: "host" });
@@ -945,7 +1155,9 @@ describe("SessionHost", () => {
         manager.starting = true;
         const catalog = new FakeHostSlice(catalogNamed("first"));
         const tabs = chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }));
-        const connection = rawConnection(new SessionHost(new FakeHostChats(), catalog, tabs));
+        const connection = rawConnection(
+          new SessionHost(new FakeHostChats(), NO_COMMAND_HOST, catalog, tabs)
+        );
 
         connection.send({ type: "subscribe", feed: "host" });
         chat.setNeedsAttention(true);
@@ -981,6 +1193,7 @@ describe("SessionHost", () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
         const host = new SessionHost(
           new FakeHostChats(),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
         );
@@ -1003,7 +1216,12 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const catalog = new FakeHostSlice(catalogNamed("first"));
         const { client } = wire(
-          new SessionHost(new FakeHostChats({ "chat-1": chat }), catalog, NO_HOST_TABS)
+          new SessionHost(
+            new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
+            catalog,
+            NO_HOST_TABS
+          )
         );
         client.watch("chat-1");
         client.watchHost();
@@ -1098,10 +1316,11 @@ describe("SessionHost", () => {
       });
 
       it("refuses a command for a chat that closed as unknown_chat, and answers commands for chats still open", async () => {
-        const open = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        const open = new FakeHostChat(null, null, PLAN_WAITING);
         const { client } = wire(
           new SessionHost(
-            new FakeHostChats({}, { "chat-open": open.chat }),
+            new FakeHostChats({ "chat-open": open }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -1115,14 +1334,15 @@ describe("SessionHost", () => {
       });
 
       it("matches each result to its command when a later command finishes first", async () => {
-        const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        const chat = new FakeHostChat(null, null, PLAN_WAITING);
         let finishDecision = () => {};
         chat.resolvePlanProposal.mockImplementation(
           () => new Promise<void>((resolve) => (finishDecision = resolve))
         );
         const { client, received } = wire(
           new SessionHost(
-            new FakeHostChats({}, { "chat-1": chat }),
+            new FakeHostChats({ "chat-1": chat }),
+            NO_COMMAND_HOST,
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -1142,13 +1362,14 @@ describe("SessionHost", () => {
       });
 
       it("settles a command still in flight as disconnected when its client is disposed, and drops the host's later result", async () => {
-        const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        const chat = new FakeHostChat(null, null, PLAN_WAITING);
         let finishDecision = () => {};
         chat.resolvePlanProposal.mockImplementation(
           () => new Promise<void>((resolve) => (finishDecision = resolve))
         );
         const host = new SessionHost(
-          new FakeHostChats({}, { "chat-1": chat }),
+          new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -1205,6 +1426,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -1219,6 +1441,7 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
@@ -1239,7 +1462,7 @@ describe("SessionHost", () => {
         const chat = new FakeTabChat("chat-1");
         const manager = new FakeTabsManager([chat]);
         const tabs = chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }));
-        const host = new SessionHost(new FakeHostChats(), catalog, tabs);
+        const host = new SessionHost(new FakeHostChats(), NO_COMMAND_HOST, catalog, tabs);
         wire(host).client.watchHost();
 
         host.dispose();

@@ -1,4 +1,5 @@
 import type { NewAgentChatMessage, PromptContent } from "@/agentMode/session/types";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { agentMentionsBlock } from "@/agents/agentMentionPrompt";
 import { USER_SENDER, WEB_SELECTED_TEXT_TAG } from "@/constants";
 import { ContextProcessor } from "@/contextProcessor";
@@ -54,7 +55,7 @@ export function buildUserDisplayContent(
 export function buildUserMessage(
   id: string,
   text: string,
-  context: MessageContext | undefined,
+  context: MessageContext<NoteRef> | undefined,
   promptContent: PromptContent[] | undefined
 ): NewAgentChatMessage {
   return {
@@ -70,7 +71,7 @@ export function buildUserMessage(
 
 export function buildPromptBlocks(
   displayText: string,
-  context?: MessageContext,
+  context?: MessageContext<NoteRef>,
   content?: PromptContent[],
   webTabBlock?: string,
   projectContextBlock?: string | null,
@@ -96,13 +97,15 @@ export function buildPromptBlocks(
   return [{ type: "text", text: headText }, ...extras];
 }
 
-export async function serializeWebTabContext(context: MessageContext | undefined): Promise<string> {
+export async function serializeWebTabContext(
+  context: MessageContext<NoteRef> | undefined
+): Promise<string> {
   const webTabs = context?.webTabs;
   if (!webTabs || webTabs.length === 0) return "";
   return (await ContextProcessor.getInstance().processContextWebTabs(webTabs)).trim();
 }
 
-function buildWebSelectionBlocks(context: MessageContext | undefined): string | null {
+function buildWebSelectionBlocks(context: MessageContext<NoteRef> | undefined): string | null {
   const selections = (context?.selectedTextContexts ?? []).filter(isWebSelectedTextContext);
   if (selections.length === 0) return null;
   return selections
@@ -118,7 +121,7 @@ function buildWebSelectionBlocks(context: MessageContext | undefined): string | 
     .join("\n\n");
 }
 
-function buildChatQuoteBlock(context: MessageContext | undefined): string | null {
+function buildChatQuoteBlock(context: MessageContext<NoteRef> | undefined): string | null {
   const quotes = (context?.selectedTextContexts ?? []).filter(isChatSelectedTextContext);
   if (quotes.length === 0) return null;
   const lines = [
@@ -133,7 +136,7 @@ function buildChatQuoteBlock(context: MessageContext | undefined): string | null
   return lines.join("\n");
 }
 
-function buildContextEnvelope(context: MessageContext | undefined): string | null {
+function buildContextEnvelope(context: MessageContext<NoteRef> | undefined): string | null {
   if (!context) return null;
   const notePaths = (context.notes ?? []).map((n) => n.path).filter(Boolean);
   const excerpts = (context.selectedTextContexts ?? []).filter(isNoteSelectedTextContext);

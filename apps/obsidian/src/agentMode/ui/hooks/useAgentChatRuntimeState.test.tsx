@@ -1,5 +1,6 @@
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { NO_COMMAND_HOST } from "@/agentMode/session/host/chatCommands";
 import { NO_HOST_TABS } from "@/agentMode/session/host/testing/fakeTabsManager";
 import {
   FakeHostChat,
@@ -48,6 +49,7 @@ function liveSession(): { session: AgentSession; emit: (update: SessionEvent["up
       return () => {};
     },
     prompt: () => new Promise<never>(() => {}),
+    isSetSessionModelSupported: () => true,
   } as unknown as BackendProcess;
   const session = new AgentSession({
     backend,
@@ -68,6 +70,7 @@ function renderLanding(session: AgentSession): LandingFrame[] {
   const client = connectInProcess(
     new SessionHost(
       new FakeHostChats({ [session.internalId]: session }),
+      NO_COMMAND_HOST,
       new FakeHostSlice(EMPTY_PICKER_CATALOG),
       NO_HOST_TABS
     )
@@ -191,6 +194,7 @@ describe("useAgentChatRuntimeState", () => {
       const client = connectInProcess(
         new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         )

@@ -1,4 +1,4 @@
-import { type App, Platform } from "obsidian";
+import { type App, Platform, TFile } from "obsidian";
 import type CopilotPlugin from "@/main";
 import { logError } from "@/logger";
 import { MiyoClient } from "@/miyo/MiyoClient";
@@ -457,9 +457,15 @@ export function createAgentSessionManager(
   managerRef = manager;
   const sessionHost = new SessionHost(
     manager,
+    {
+      cardKinds: chatExtensions,
+      findNote: (path) => {
+        const file = app.vault.getAbstractFileByPath(path);
+        return file instanceof TFile ? file : null;
+      },
+    },
     pickerCatalogSource(listBackendDescriptors(), manager),
-    chatTabs(manager, teammateTabFields),
-    chatExtensions
+    chatTabs(manager, teammateTabFields)
   );
   plugin.register(() => sessionHost.dispose());
   const sessionClient = connectInProcess(sessionHost);

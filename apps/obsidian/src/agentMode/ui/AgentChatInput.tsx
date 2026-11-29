@@ -1,10 +1,15 @@
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import { expandCustomCommandPrefix } from "@/agentMode/session/expandCustomCommandPrefix";
 import { resolveActiveNoteToken } from "@/agentMode/session/resolveActiveNoteToken";
 import type { QueuedAgentMessage } from "@/agentMode/session/AgentInputDraftStore";
-import type { PromptContent } from "@/agentMode/session/types";
+import type {
+  LiveChatCommand,
+  LiveChatCommandResult,
+  LiveChatContext,
+  PromptContent,
+} from "@/agentMode/session/types";
 import type { QueuedPrompt } from "@copilot/protocol/messages";
 import type { AgentInputDraftControls } from "@/agentMode/ui/hooks/useAgentInputDrafts";
+import { useChatCommand } from "@/agentMode/ui/hooks/useSessionSlice";
 import { isCompactCommand } from "@/commands/compactCommand";
 import {
   clearSelection,
@@ -22,7 +27,7 @@ import { ACTIVE_NOTE_MENTION, ACTIVE_WEB_TAB_MARKER, EVENT_NAMES } from "@/const
 import { EventTargetContext } from "@/context";
 import { mentionedAgentNames } from "@/agents/agentMentionPrompt";
 import { useMentionableAgents } from "@/agents/ui/chatAgents";
-import { logError, logWarn } from "@/logger";
+import { logWarn } from "@/logger";
 import { buildWebTabsWithActiveSnapshot } from "@/services/webViewerService/activeWebTabSnapshot";
 import {
   isChatSelectedTextContext,
@@ -41,7 +46,7 @@ import { v4 as uuidv4 } from "uuid";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 interface AgentChatInputProps {
-  backend: AgentChatBackend;
+  liveChatId: string;
   chatInputId: string;
   draft: AgentInputDraftControls;
   app: App;
@@ -57,7 +62,7 @@ interface AgentChatInputProps {
   onCycleMode: () => void;
   disabled?: boolean;
   projectFolderPath?: string;
-  hasChatMovedFrom: (backend: AgentChatBackend) => boolean;
+  hasChatMovedFrom: (liveChatId: string) => boolean;
   placeholder?: string;
 }
 
@@ -133,6 +138,34 @@ const takeNextQueuedBatch = (
   return { batch: items.slice(0, end), rest: items.slice(end) };
 };
 
+// The host may run on another device, so a message's notes cross as plain paths and names, copied field by field from the vault files the composer holds. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+function sendCommand({ text, context, promptContent }: QueuedAgentMessage): LiveChatCommand {
+  return {
+    name: "send",
+    text,
+    context: context && {
+      ...context,
+      notes: context.notes.map((note) => ({ path: note.path, basename: note.basename })),
+    },
+    promptContent,
+  };
+}
+
+// The session client closes with the plugin while a sent message's turn runs, and the chat had already taken that message. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+function sendFailed(result: LiveChatCommandResult): boolean {
+  return !result.ok && result.code !== "disconnected";
+}
+
+function withVaultNotes(app: App, context: LiveChatContext): MessageContext {
+  return {
+    ...context,
+    notes: context.notes.flatMap((note) => {
+      const file = app.vault.getAbstractFileByPath(note.path);
+      return file instanceof TFile ? [file] : [];
+    }),
+  };
+}
+
 async function fileToImageBlock(file: File): Promise<PromptContent | null> {
   try {
     const buf = await file.arrayBuffer();
@@ -153,7 +186,7 @@ function imageBlockToFile(block: PromptContent, index: number): File | null {
 }
 
 export const AgentChatInput = memo(function AgentChatInput({
-  backend,
+  liveChatId,
   chatInputId,
   draft,
   app,
@@ -173,6 +206,7 @@ export const AgentChatInput = memo(function AgentChatInput({
   placeholder = "Ask anything • @ to add context • / for commands",
 }: AgentChatInputProps) {
   const eventTarget = useContext(EventTargetContext);
+  const command = useChatCommand(liveChatId);
   const mentionableAgents = useMentionableAgents();
   const chatInputRef = useRef<ChatInputHandle>(null);
 
@@ -287,50 +321,50 @@ export const AgentChatInput = memo(function AgentChatInput({
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/485
     setQueuedMessages([]);
     if (queuedMessages.length > 0) restoreToComposer(queuedMessages);
-    try {
-      await backend.cancel();
-    } catch (e) {
-      logError("[AgentMode] cancel failed", e);
-    }
-  }, [backend, queuedMessages, restoreToComposer, setQueuedMessages]);
+    await command({ name: "cancel" });
+  }, [command, queuedMessages, restoreToComposer, setQueuedMessages]);
 
   // A message withdrawn before the agent read it returns to the composer ahead of the draft. https://github.com/Brevilabs/obsidian-copilot-private/issues/747
   useEffect(() => {
-    const withdrawn = backend.takeWithdrawnPrompts();
-    if (withdrawn.length === 0) return;
-    restoreToComposer(withdrawn.map((p) => ({ ...p, rawInput: p.text })));
-  }, [backend, queuedPrompts, restoreToComposer]);
+    void command({ name: "takeWithdrawnPrompts" }).then((result) => {
+      if (!result.ok || !result.withdrawnPrompts?.length) return;
+      restoreToComposer(
+        result.withdrawnPrompts.map((p) => ({
+          ...p,
+          rawInput: p.text,
+          context: p.context && withVaultNotes(app, p.context),
+        }))
+      );
+    });
+  }, [app, command, queuedPrompts, restoreToComposer]);
 
   const runSend = useCallback(
     async (item: QueuedAgentMessage) => {
       setLoading(true);
       try {
-        const { turn } = backend.sendMessage(item.text, item.context, item.promptContent);
-        if (item.rawInput) updateUserMessageHistory(item.rawInput);
-        await turn;
-      } catch (error) {
-        logError("Error sending agent message:", error);
-        new Notice("Failed to send message. Please try again.");
+        const result = await command(sendCommand(item));
+        if (sendFailed(result)) new Notice("Failed to send message. Please try again.");
+        else if (item.rawInput) updateUserMessageHistory(item.rawInput);
       } finally {
         setLoading(false);
       }
     },
-    [backend, setLoading, updateUserMessageHistory]
+    [command, setLoading, updateUserMessageHistory]
   );
 
   // The session shows the message once it reaches the agent, so the composer neither waits nor holds it. https://github.com/Brevilabs/obsidian-copilot-private/issues/509
   const sendMidTurn = useCallback(
     (item: QueuedAgentMessage) => {
-      try {
-        backend.sendMessage(item.text, item.context, item.promptContent);
-        if (item.rawInput) updateUserMessageHistory(item.rawInput);
-      } catch (error) {
-        logError("Error sending agent message:", error);
+      void command(sendCommand(item)).then((result) => {
+        if (!sendFailed(result)) {
+          if (item.rawInput) updateUserMessageHistory(item.rawInput);
+          return;
+        }
         new Notice("Failed to send message. Please try again.");
         restoreToComposer([item]);
-      }
+      });
     },
-    [backend, restoreToComposer, updateUserMessageHistory]
+    [command, restoreToComposer, updateUserMessageHistory]
   );
 
   const handleSendMessage = useCallback(
@@ -422,7 +456,7 @@ export const AgentChatInput = memo(function AgentChatInput({
 
       // A chat moved to another agent while its images were read is closing, and a message sent to it would vanish. The composer remounts for the new chat, so the draft goes back through the store.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
-      if (hasChatMovedFrom(backend)) {
+      if (hasChatMovedFrom(liveChatId)) {
         setInputMessage((current) =>
           [rawInput, current].filter((part) => part.trim()).join("\n\n")
         );
@@ -469,7 +503,7 @@ export const AgentChatInput = memo(function AgentChatInput({
       resetCompose,
       runSend,
       setQueuedMessages,
-      backend,
+      liveChatId,
       hasChatMovedFrom,
       setInputMessage,
       setContextNotes,

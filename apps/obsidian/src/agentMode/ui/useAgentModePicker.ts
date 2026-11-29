@@ -31,11 +31,12 @@ function useAgentModeSignal(manager: AgentSessionManager | null): string {
 }
 
 export function useAgentModePicker(
-  manager: AgentSessionManager | null
+  manager: AgentSessionManager | null,
+  canSwitchMode: boolean | null
 ): AgentModePickerOverride | null {
   const signal = useAgentModeSignal(manager);
   return useMemo(() => {
     void signal;
-    return buildAgentModePicker({ manager });
-  }, [manager, signal]);
+    return buildAgentModePicker({ manager, canSwitchMode });
+  }, [manager, canSwitchMode, signal]);
 }

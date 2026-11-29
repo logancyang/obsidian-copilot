@@ -8,6 +8,7 @@ import {
 } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { NO_COMMAND_HOST } from "@/agentMode/session/host/chatCommands";
 import { NO_HOST_TABS } from "@/agentMode/session/host/testing/fakeTabsManager";
 import {
   FakeHostChat,
@@ -204,6 +205,7 @@ describe("useSessionSlice", () => {
       });
       const host = new SessionHost(
         new FakeHostChats({ "chat-1": chat }),
+        NO_COMMAND_HOST,
         new FakeHostSlice(EMPTY_PICKER_CATALOG),
         NO_HOST_TABS
       );

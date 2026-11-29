@@ -1,6 +1,12 @@
-import type { LiveChatClient, LiveChatState, LiveHostState } from "@/agentMode/session/types";
+import type {
+  LiveChatClient,
+  LiveChatCommand,
+  LiveChatCommandResult,
+  LiveChatState,
+  LiveHostState,
+} from "@/agentMode/session/types";
 import { logWarn } from "@/logger";
-import type { ChatCommand, CommandResult, HostCommand } from "@copilot/protocol/commands";
+import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
 import { EMPTY_HOST_STATE } from "@copilot/protocol/host";
 import { EMPTY_SESSION_STATE, type LiveChatId } from "@copilot/protocol/session";
 import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
@@ -47,7 +53,7 @@ export function useHostCommand(): (command: HostCommand) => Promise<CommandResul
 
 export function useChatCommand(
   liveChatId: LiveChatId
-): (command: ChatCommand) => Promise<CommandResult> {
+): (command: LiveChatCommand) => Promise<LiveChatCommandResult> {
   const client = useSessionClient("useChatCommand");
   return useCallback(
     async (command) => {

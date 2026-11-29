@@ -1,30 +1,32 @@
 import type {
   LiveChatClient,
+  LiveChatCommand,
+  LiveChatCommandResult,
   LiveChatMessage,
   LiveChatState,
   LiveChatTab,
   LiveHostState,
 } from "@/agentMode/session/types";
 import { SessionClient } from "@copilot/protocol/client";
-import type { ChatCommand, CommandResult, HostCommand } from "@copilot/protocol/commands";
+import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
 import type { ClientFrame } from "@copilot/protocol/frames";
 import { EMPTY_HOST_STATE, type HostOp } from "@copilot/protocol/host";
 import { EMPTY_SESSION_STATE, type SessionOp } from "@copilot/protocol/session";
 
 export interface SentCommand {
   liveChatId: string;
-  command: ChatCommand;
+  command: LiveChatCommand;
 }
 
-export type CommandScript = (sent: SentCommand) => CommandResult | null;
+export type CommandScript = (sent: SentCommand) => LiveChatCommandResult | null;
 
 export interface FakeSessionClient {
   client: LiveChatClient;
   commands: SentCommand[];
   hostCommands: HostCommand[];
   answerCommands(script: CommandScript): void;
-  answerHostCommands(script: (command: HostCommand) => CommandResult): void;
-  settleCommand(index: number, result: CommandResult): void;
+  answerHostCommands(script: (command: HostCommand) => CommandResult<never>): void;
+  settleCommand(index: number, result: LiveChatCommandResult): void;
   setState(liveChatId: string, state: Partial<LiveChatState>): void;
   setHostState(state: Partial<LiveHostState>): void;
   watchedLiveChats(): string[];
@@ -59,12 +61,12 @@ export function fakeSessionClient(
   const commandIds: number[] = [];
   let script: CommandScript = () => ({ ok: true });
   const hostCommands: HostCommand[] = [];
-  let hostScript = (_: HostCommand): CommandResult => ({ ok: true });
+  let hostScript = (_: HostCommand): CommandResult<never> => ({ ok: true });
   const entry = (liveChatId: string) => {
     if (!current.has(liveChatId)) current.set(liveChatId, { state: EMPTY_SESSION_STATE, seq: 0 });
     return current.get(liveChatId)!;
   };
-  const answer = (frame: ClientFrame): void => {
+  const answer = (frame: ClientFrame<LiveChatMessage>): void => {
     if (frame.feed === "host" && frame.type === "command") {
       hostCommands.push(frame.command);
       client.receive({
@@ -92,7 +94,7 @@ export function fakeSessionClient(
       if (result) settle(commands.length - 1, result);
     }
   };
-  const settle = (index: number, result: CommandResult): void => {
+  const settle = (index: number, result: LiveChatCommandResult): void => {
     const { liveChatId } = commands[index];
     client.receive({ type: "result", feed: "chat", liveChatId, id: commandIds[index], result });
   };

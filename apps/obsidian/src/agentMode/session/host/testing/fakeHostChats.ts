@@ -1,15 +1,25 @@
 import type { AgentSessionListener, AgentTask } from "@/agentMode/session/AgentSession";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
-import { EMPTY_CHAT_STATES, type ChatStates } from "@/agentMode/session/chatExtension";
-import type { CommandChat } from "@/agentMode/session/host/chatCommands";
+import {
+  EMPTY_CHAT_STATES,
+  readChatState,
+  withChatState,
+  type ChatStateKey,
+  type ChatStates,
+  type ChatView,
+} from "@/agentMode/session/chatExtension";
 import type { HostChat, HostChats, HostSliceSource } from "@/agentMode/session/host/SessionHost";
+import { fakeChatView } from "@/agentMode/session/testing/fakeChat";
 import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
 import type {
   AskUserQuestionPrompt,
   CurrentPlan,
   PermissionPrompt,
+  PromptContent,
   QueuedPrompt,
+  StopReason,
 } from "@/agentMode/session/types";
+import type { MessageContext } from "@/types/message";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import type { AgentSessionStatus } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
@@ -28,6 +38,10 @@ export interface FakeHostChatState {
   chatStates: ChatStates;
   canStopTasks: boolean;
   canWithdrawPrompts: boolean;
+  acceptsMidTurnPrompts: boolean;
+  canSwitchModel: boolean | null;
+  canSwitchEffort: boolean | null;
+  canSwitchMode: boolean | null;
 }
 
 const IDLE_CHAT: FakeHostChatState = {
@@ -44,11 +58,32 @@ const IDLE_CHAT: FakeHostChatState = {
   chatStates: EMPTY_CHAT_STATES,
   canStopTasks: false,
   canWithdrawPrompts: false,
+  acceptsMidTurnPrompts: false,
+  canSwitchModel: null,
+  canSwitchEffort: null,
+  canSwitchMode: null,
 };
 
 export class FakeHostChat implements HostChat {
   readonly listeners = new Set<AgentSessionListener>();
   readonly store = new AgentMessageStore(TEST_TRANSCRIPT_SOURCES);
+  readonly sendPrompt = jest.fn(
+    (
+      _text: string,
+      _context?: MessageContext,
+      _promptContent?: PromptContent[]
+    ): { userMessageId: string; turn: Promise<StopReason> } => ({
+      userMessageId: "sent-1",
+      turn: Promise.resolve("end_turn"),
+    })
+  );
+  readonly cancel = jest.fn(async (_options?: { keepUnread?: boolean }): Promise<void> => {});
+  readonly takeWithdrawnPrompts = jest.fn((): readonly QueuedPrompt[] => []);
+  readonly resolveToolPermission = jest.fn();
+  readonly resolveAskUserQuestion = jest.fn();
+  readonly resolvePlanProposal = jest.fn(async (): Promise<void> => {});
+  readonly stopTask = jest.fn(async (): Promise<void> => {});
+  readonly withdrawPrompt = jest.fn(async (): Promise<void> => {});
   private state: FakeHostChatState;
 
   constructor(
@@ -116,9 +151,39 @@ export class FakeHostChat implements HostChat {
     return this.state.canWithdrawPrompts;
   }
 
+  acceptsMidTurnPrompts(): boolean {
+    return this.state.acceptsMidTurnPrompts;
+  }
+
+  canSwitchModel(): boolean | null {
+    return this.state.canSwitchModel;
+  }
+
+  canSwitchEffort(): boolean | null {
+    return this.state.canSwitchEffort;
+  }
+
+  canSwitchMode(): boolean | null {
+    return this.state.canSwitchMode;
+  }
+
+  readChatState<S>(key: ChatStateKey<S>): S {
+    return readChatState(this.state.chatStates, key);
+  }
+
+  updateChatState<S>(key: ChatStateKey<S>, change: (state: S, view: ChatView) => S): void {
+    const next = change(this.readChatState(key), fakeChatView());
+    this.change({ chatStates: withChatState(this.state.chatStates, key, next) });
+  }
+
   change(next: Partial<FakeHostChatState>): void {
     this.state = { ...this.state, ...next };
     this.notify();
+  }
+
+  changeModel(next: Partial<FakeHostChatState>): void {
+    this.state = { ...this.state, ...next };
+    for (const listener of this.listeners) listener.onModelChanged?.();
   }
 
   notify(): void {
@@ -127,17 +192,10 @@ export class FakeHostChat implements HostChat {
 }
 
 export class FakeHostChats implements HostChats {
-  constructor(
-    private readonly chats: Record<string, HostChat> = {},
-    private readonly commandChats: Record<string, CommandChat> = {}
-  ) {}
+  constructor(private readonly chats: Record<string, HostChat> = {}) {}
 
   getSession(id: string): HostChat | null {
     return this.chats[id] ?? null;
-  }
-
-  getChatUIState(id: string): CommandChat | null {
-    return this.commandChats[id] ?? null;
   }
 }
 
