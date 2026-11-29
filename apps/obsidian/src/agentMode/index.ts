@@ -92,6 +92,7 @@ import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
 import { trackTabStripShown } from "@/agentMode/ui/trackTabStripShown";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
+import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
 import {
   createDefaultAskUserQuestionPrompter,
   createDefaultPermissionPrompter,
@@ -380,7 +381,8 @@ export function createAgentSessionManager(
           ]
         : []),
     ],
-    connectorTools
+    connectorTools,
+    runsRelaySkillScript
   );
   plugin.register(relistOnAgentsChange(customAgents, () => copilotMcpServer.notifyToolsChanged()));
   const backendStartServices: BackendStartServices = {
@@ -393,6 +395,8 @@ export function createAgentSessionManager(
       }
       return bridge.getChannel();
     },
+    findCallingChat: (backendId, backendSessionId) =>
+      managerRef?.findCallingChat(backendId, backendSessionId) ?? null,
   };
   const preloader = new AgentModelPreloader(
     app,
