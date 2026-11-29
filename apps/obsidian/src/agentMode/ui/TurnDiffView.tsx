@@ -9,7 +9,6 @@ import { markedSelectionText } from "@/agentMode/ui/renderedDiff/markedSelection
 import type { DiffRun } from "@/agentMode/ui/renderedDiff/mergeMarkdown";
 import { RenderedDiff } from "@/agentMode/ui/renderedDiff/RenderedDiff";
 import { revokeRun } from "@/agentMode/ui/renderedDiff/revokeRun";
-import { openChangedNote } from "@/agentMode/ui/openChangedNote";
 import { TurnDiffHeader } from "@/agentMode/ui/TurnDiffHeader";
 import { COMMAND_IDS, COMMAND_NAMES, TURN_DIFF_VIEW_TYPE } from "@/constants";
 import { useApp } from "@/context";
@@ -19,6 +18,7 @@ import { ensureFolderExists } from "@/utils";
 import { parentDir } from "@/utils/pathUtils";
 import { trashFile } from "@/utils/vaultAdapterUtils";
 import { mountPluginViewRoot, type PluginViewRootHandle } from "@/utils/react/mountPluginViewRoot";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import {
   App,
   ItemView,
@@ -225,6 +225,7 @@ const TurnDiffPane: React.FC<TurnDiffPaneProps> = ({
   onRevokeAll,
 }) => {
   const app = useApp();
+  const shell = useUiShell();
   const navigation = useChangeNavigation();
   const current = useNoteText(app, state.path);
   const total = navigation.layout.ticks.length;
@@ -254,7 +255,7 @@ const TurnDiffPane: React.FC<TurnDiffPaneProps> = ({
               }
         }
         onOpenNote={
-          state.after === null ? undefined : (pane) => openChangedNote(app, state.path, pane)
+          state.after === null ? undefined : (pane) => shell.openNote(state.path, { pane })
         }
       />
       <ChangeScroller navigation={navigation}>

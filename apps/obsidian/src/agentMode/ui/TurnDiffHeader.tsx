@@ -4,7 +4,8 @@ import type { ChangeStep } from "@/agentMode/ui/renderedDiff/ChangeScroller";
 import { RevokeButton } from "@/agentMode/ui/RevokeButton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { openLinkClickProps, type OpenPane } from "@/utils/openVaultPath";
+import { useOpenLinkClickProps } from "@copilot/core/openLinkClickProps";
+import type { OpenPane } from "@copilot/core/uiShell";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import React from "react";
 
@@ -47,19 +48,28 @@ export const TurnDiffHeader: React.FC<TurnDiffHeaderProps> = ({
       <FileChangeCounts additions={additions} deletions={deletions} />
       {changes && changes.total > 0 ? <ChangeStepper {...changes} /> : null}
       {revokeAll ? <RevokeAllButton {...revokeAll} /> : null}
-      {onOpenNote ? (
-        <Button
-          variant="link"
-          size="sm"
-          className="tw-ml-2 !tw-h-auto tw-shrink-0 !tw-border-0 !tw-bg-transparent !tw-px-0 !tw-text-accent !tw-shadow-none"
-          {...openLinkClickProps(onOpenNote)}
-        >
-          Open note
-        </Button>
-      ) : null}
+      {onOpenNote ? <OpenNoteButton onOpen={onOpenNote} /> : null}
     </div>
   </div>
 );
+
+interface OpenNoteButtonProps {
+  onOpen: (pane: OpenPane) => void;
+}
+
+const OpenNoteButton: React.FC<OpenNoteButtonProps> = ({ onOpen }) => {
+  const openLinkClickProps = useOpenLinkClickProps();
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      className="tw-ml-2 !tw-h-auto tw-shrink-0 !tw-border-0 !tw-bg-transparent !tw-px-0 !tw-text-accent !tw-shadow-none"
+      {...openLinkClickProps(onOpen)}
+    >
+      Open note
+    </Button>
+  );
+};
 
 const ChangeStepper: React.FC<ChangeStepperProps> = ({ current, total, onStep }) => (
   <span className="tw-ml-1 tw-flex tw-shrink-0 tw-items-center">

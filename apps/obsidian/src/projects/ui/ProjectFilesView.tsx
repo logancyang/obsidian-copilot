@@ -38,7 +38,9 @@ import {
   getPropertyLabel,
   getTagPattern,
 } from "@/search/searchUtils";
-import { openFileInTab, openLinkClickProps, type OpenPane } from "@/utils/openVaultPath";
+import { openFileInTab } from "@/utils/openVaultPath";
+import { useOpenLinkClickProps } from "@copilot/core/openLinkClickProps";
+import type { OpenPane } from "@copilot/core/uiShell";
 import {
   ChevronRight,
   File,
@@ -256,6 +258,7 @@ function ProjectRow({
   onDragFile,
   children,
 }: ProjectRowProps): React.ReactElement {
+  const openLinkClickProps = useOpenLinkClickProps();
   const isFolder = expanded !== undefined;
   const startDrag = isFolder ? undefined : onDragFile;
   return (

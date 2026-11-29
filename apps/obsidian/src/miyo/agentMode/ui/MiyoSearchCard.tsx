@@ -5,7 +5,8 @@ import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { AgentToolStatus } from "@/agentMode/session/types";
 import { ToolCard, ToolCardRowButton, toolCardRowClass } from "@/agentMode/ui/ToolCard";
 import { cn } from "@/lib/utils";
-import { openLinkClickProps, type OpenPane } from "@/utils/openVaultPath";
+import { useOpenLinkClickProps } from "@copilot/core/openLinkClickProps";
+import type { OpenPane } from "@copilot/core/uiShell";
 
 export interface MiyoSearchCardProps {
   status: AgentToolStatus;
@@ -73,6 +74,7 @@ interface MiyoNoteRowProps {
 }
 
 const MiyoNoteRow: React.FC<MiyoNoteRowProps> = ({ note, onOpen }) => {
+  const openLinkClickProps = useOpenLinkClickProps();
   const separator = note.path.lastIndexOf("/");
   const name = note.path.slice(separator + 1).replace(/\.md$/, "");
   const location = [note.folder, separator === -1 ? undefined : note.path.slice(0, separator)]

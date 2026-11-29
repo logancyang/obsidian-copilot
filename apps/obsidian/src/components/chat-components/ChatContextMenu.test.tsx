@@ -28,6 +28,8 @@ jest.mock("./AtMentionTypeahead", () => ({
 }));
 
 import { ChatContextMenu } from "./ChatContextMenu";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 
 const baseProps = {
   includeActiveNote: false,
@@ -180,5 +182,30 @@ describe("ChatContextMenu", () => {
         expect(screen.queryByText("L2-3")).toBeNull();
       }
     );
+
+    it("opens the note behind a note badge or the active-note badge when it is clicked", () => {
+      const shell = createFakeUiShell();
+      const note = (path: string, basename: string) =>
+        Object.assign(new TFile(), { path, basename, extension: "md" });
+      render(
+        <UiShellContext.Provider value={shell}>
+          <ChatContextMenu
+            {...baseProps}
+            includeActiveNote
+            currentActiveFile={note("Daily/Today.md", "Today")}
+            contextNotes={[note("Notes/Plan.md", "Plan")]}
+          />
+        </UiShellContext.Provider>
+      );
+
+      fireEvent.click(screen.getByText("Plan"));
+      fireEvent.click(screen.getByText("Today"));
+
+      expect(shell.openedNotes.map(({ path }) => path)).toEqual([
+        "Notes/Plan.md",
+        "Daily/Today.md",
+      ]);
+      expect(shell.openedNotes.every(({ options }) => options === undefined)).toBe(true);
+    });
   });
 });

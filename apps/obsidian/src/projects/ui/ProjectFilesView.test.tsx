@@ -94,6 +94,8 @@ import {
   TFolder,
 } from "obsidian";
 import React from "react";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 
 interface FakeMenuItem {
   title: string;
@@ -288,7 +290,9 @@ function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault
 function renderView(vault: FakeVault, { canLink = true } = {}) {
   return render(
     <AppContext.Provider value={vault.app}>
-      <ProjectFilesView projectId="q4" canLink={canLink} />
+      <UiShellContext.Provider value={createFakeUiShell()}>
+        <ProjectFilesView projectId="q4" canLink={canLink} />
+      </UiShellContext.Provider>
     </AppContext.Provider>
   );
 }
@@ -759,7 +763,11 @@ describe("ProjectFilesView", () => {
     });
 
     it("opens a clicked link by its full address", () => {
-      render(<LinkedSection rows={[]} matches={NO_MATCHES} urls={URLS} {...handlers} />);
+      render(
+        <UiShellContext.Provider value={createFakeUiShell()}>
+          <LinkedSection rows={[]} matches={NO_MATCHES} urls={URLS} {...handlers} />
+        </UiShellContext.Provider>
+      );
 
       fireEvent.click(screen.getByRole("button", { name: "youtu.be/dQw4w9WgXcQ" }));
 

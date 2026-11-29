@@ -11,7 +11,9 @@ import {
   type RecordedParse,
 } from "@/agentMode/ui/renderedDiff/testing/recordedParserApp";
 import { TURN_DIFF_VIEW_TYPE } from "@/constants";
-import { logError } from "@/logger";
+import { setPluginRootShell } from "@/utils/react/createPluginRoot";
+import { createFakeUiShell, type FakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UNPROVIDED_UI_SHELL } from "@copilot/core/uiShellContext";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { App, Command, Notice, Plugin, TFile, Workspace, WorkspaceLeaf } from "obsidian";
 
@@ -140,14 +142,19 @@ function header(view: TurnDiffView): HTMLElement {
 }
 
 describe("TurnDiffView", () => {
+  let shell: FakeUiShell;
+
   beforeEach(() => {
     HTMLElement.prototype.animate = jest.fn();
+    shell = createFakeUiShell();
+    setPluginRootShell(shell);
   });
 
   afterEach(async () => {
     await act(async () => {
       for (const view of openViews.splice(0)) await view.onClose();
     });
+    setPluginRootShell(UNPROVIDED_UI_SHELL);
     jest.restoreAllMocks();
   });
 
@@ -600,48 +607,17 @@ describe("TurnDiffView", () => {
     });
 
     describe("Open note", () => {
-      it("opens the changed file in its own tab, leaving the diff tab in place", async () => {
-        const file = Object.assign(new TFile(), { path: "notes/diff-demo/alpha.md" });
-        const app = fakeApp([file]);
-        const view = await openView(app);
+      it("opens the changed note, and in a new tab on a Ctrl-click", async () => {
+        const view = await openView();
         await hydrate(view, { ...change("notes/diff-demo/alpha.md"), turnId: "turn-1" });
 
         fireEvent.click(within(header(view)).getByText("Open note"));
+        fireEvent.click(within(header(view)).getByText("Open note"), { ctrlKey: true });
 
-        expect(app.workspace.getLeaf).toHaveBeenCalledWith("tab");
-        const leaf = jest.mocked(app.workspace.getLeaf).mock.results[0].value;
-        expect(leaf.openFile).toHaveBeenCalledWith(file);
-      });
-
-      it("tells the user the note is gone instead of creating an empty one when the file moved after the turn https://github.com/Brevilabs/obsidian-copilot-private/issues/348", async () => {
-        const app = fakeApp();
-        const view = await openView(app);
-        await hydrate(view, { ...change("notes/diff-demo/alpha.md"), turnId: "turn-1" });
-
-        fireEvent.click(within(header(view)).getByText("Open note"));
-
-        expect(app.workspace.getLeaf).not.toHaveBeenCalled();
-        expect(Notice).toHaveBeenCalledWith("notes/diff-demo/alpha.md no longer exists.");
-      });
-
-      it("logs the failure when Obsidian cannot open the note", async () => {
-        const file = Object.assign(new TFile(), { path: "notes/diff-demo/alpha.md" });
-        const app = fakeApp([file]);
-        const failure = new Error("view failed to load");
-        jest
-          .mocked(app.workspace.getLeaf)
-          .mockReturnValue({ openFile: jest.fn().mockRejectedValue(failure) } as never);
-        const view = await openView(app);
-        await hydrate(view, { ...change("notes/diff-demo/alpha.md"), turnId: "turn-1" });
-
-        fireEvent.click(within(header(view)).getByText("Open note"));
-
-        await waitFor(() =>
-          expect(logError).toHaveBeenCalledWith(
-            "[openChangedNote] failed to open the note",
-            failure
-          )
-        );
+        expect(shell.openedNotes).toEqual([
+          { path: "notes/diff-demo/alpha.md", options: { pane: false } },
+          { path: "notes/diff-demo/alpha.md", options: { pane: "tab" } },
+        ]);
       });
 
       it("offers no Open note for a deleted file, which the vault could only recreate", async () => {

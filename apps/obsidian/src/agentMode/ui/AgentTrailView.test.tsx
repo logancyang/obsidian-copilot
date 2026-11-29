@@ -9,6 +9,10 @@ import { miyoSearchCall } from "@/miyo/agentMode/testing/miyoSearchCall";
 import { excalidrawToolCall } from "@/excalidraw/agentMode/testing/excalidrawToolCall";
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { makeCommandTask, makeTask } from "@/agentMode/ui/testing/taskFixtures";
+import { createFakeUiShell, type FakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
+import { __resetVaultBaseCache } from "@/utils/vaultPath";
+import { FileSystemAdapter } from "obsidian";
 
 jest.mock("@/agentMode/ui/AgentMarkdownText", () => ({
   AgentMarkdownText: ({
@@ -28,13 +32,11 @@ jest.mock("@/agentMode/ui/AgentMarkdownText", () => ({
 
 jest.mock("@/utils", () => ({
   cleanMessageForCopy: (s: string) => s.trim(),
-  insertAtCursor: jest.fn(),
 }));
 
 jest.mock("obsidian", () => {
   class MarkdownView {}
   return {
-    Keymap: jest.requireActual<typeof import("obsidian")>("obsidian").Keymap,
     MarkdownView,
     Component: class {
       load() {}
@@ -50,8 +52,6 @@ jest.mock("obsidian", () => {
   };
 });
 
-const { insertAtCursor } = jest.requireMock<{ insertAtCursor: jest.Mock }>("@/utils");
-
 const SENT_AT = new Date(2026, 7, 7, 20, 31, 10).getTime();
 const SENT_CLOCK = formatMessageClock(SENT_AT);
 
@@ -64,29 +64,32 @@ function makeApp() {
 type TrailProps = Partial<React.ComponentProps<typeof AgentTrail>>;
 type TrailApp = React.ComponentProps<typeof AgentTrail>["app"];
 
-function trailElement(app: TrailApp, props: TrailProps) {
+function trailElement(app: TrailApp, shell: FakeUiShell, props: TrailProps) {
   return (
     <AppContext.Provider value={app}>
-      <TooltipProvider>
-        <AgentTrail
-          parts={[text("The final answer.  ")]}
-          isStreaming={false}
-          turnStopReason="end_turn"
-          app={app}
-          {...props}
-        />
-      </TooltipProvider>
+      <UiShellContext.Provider value={shell}>
+        <TooltipProvider>
+          <AgentTrail
+            parts={[text("The final answer.  ")]}
+            isStreaming={false}
+            turnStopReason="end_turn"
+            app={app}
+            {...props}
+          />
+        </TooltipProvider>
+      </UiShellContext.Provider>
     </AppContext.Provider>
   );
 }
 
 function renderTrail(props: TrailProps = {}) {
   const app = props.app ?? makeApp();
-  const result = render(trailElement(app, props));
+  const shell = createFakeUiShell();
+  const result = render(trailElement(app, shell, props));
   return {
     ...result,
-    app,
-    rerenderTrail: (next: TrailProps) => result.rerender(trailElement(app, next)),
+    shell,
+    rerenderTrail: (next: TrailProps) => result.rerender(trailElement(app, shell, next)),
   };
 }
 
@@ -133,7 +136,7 @@ describe("AgentTrail", () => {
   });
 
   it("renders both buttons under a completed message and wires each to the cleaned final text", () => {
-    const { app } = renderTrail();
+    const { shell } = renderTrail();
 
     expect(screen.getByTitle("Copy")).toBeTruthy();
     expect(screen.getByTitle("Insert / Replace at cursor")).toBeTruthy();
@@ -142,11 +145,11 @@ describe("AgentTrail", () => {
     expect(writeText).toHaveBeenCalledWith("The final answer.");
 
     fireEvent.click(screen.getByTitle("Insert / Replace at cursor"));
-    expect(insertAtCursor).toHaveBeenCalledWith(app, "The final answer.");
+    expect(shell.insertedTexts).toEqual(["The final answer."]);
   });
 
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 copies and inserts the whole response's text when the reply ends a response", () => {
-    const { app } = renderTrail({
+    const { shell } = renderTrail({
       parts: [text("Maya found one wrong year.")],
       responseText: "I asked Maya.\n\nMaya found one wrong year.",
     });
@@ -155,7 +158,7 @@ describe("AgentTrail", () => {
     expect(writeText).toHaveBeenCalledWith("I asked Maya.\n\nMaya found one wrong year.");
 
     fireEvent.click(screen.getByTitle("Insert / Replace at cursor"));
-    expect(insertAtCursor).toHaveBeenCalledWith(app, "I asked Maya.\n\nMaya found one wrong year.");
+    expect(shell.insertedTexts).toEqual(["I asked Maya.\n\nMaya found one wrong year."]);
   });
 
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 renders no row under a reply inside a response, whose row sits at the response's end", () => {
@@ -209,6 +212,29 @@ describe("AgentTrail", () => {
     fireEvent.click(screen.getByRole("button", { name: /alpha\.md/ }));
 
     expect(onOpenFileChange).toHaveBeenCalledWith(EDITED_NOTE);
+  });
+
+  it("names and opens a file the agent read by an absolute path inside the vault by its vault path", () => {
+    __resetVaultBaseCache();
+    const adapter = Object.assign(new FileSystemAdapter(), {
+      getBasePath: () => "/Users/me/vault",
+    });
+    const app = { workspace: { getActiveFile: () => null }, vault: { adapter } } as never;
+    const { shell } = renderTrail({
+      app,
+      parts: [
+        toolCall("r1", {
+          vendorToolName: "Read",
+          input: { file_path: "/Users/me/vault/notes/a.md" },
+        }),
+        text("Done."),
+      ],
+    });
+    __resetVaultBaseCache();
+
+    fireEvent.click(screen.getByRole("link", { name: "a.md" }));
+
+    expect(shell.openedPaths).toEqual([{ path: "notes/a.md", options: { pane: false } }]);
   });
 
   it("withholds the changed-files card until the turn has stopped", () => {

@@ -25,7 +25,6 @@ const ReplyDemo: React.FC<{ canContinue: boolean }> = ({ canContinue }) => {
         <AgentMarkdownText text={REPLY} app={app} />
         <AgentMessageActions
           text={REPLY}
-          app={app}
           durationMs={12_000}
           timestampMs={new Date(2026, 10, 11, 10, 2, 11).getTime()}
           onContinue={canContinue ? () => {} : undefined}

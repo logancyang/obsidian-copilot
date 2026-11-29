@@ -1,24 +1,24 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { CircleStop, Loader2, Check, X } from "lucide-react";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 import type { AgentToolStatus } from "@/agentMode/session/types";
-import { lookupToolSummary } from "@/agentMode/ui/toolSummaries";
+import { lookupToolSummary, type ToolSummaryContext } from "@/agentMode/ui/toolSummaries";
 import { renderDiff } from "@/agentMode/ui/diffRender";
-import { getVaultBase } from "@/utils/vaultPath";
-import { openLinkClickProps, openVaultPath } from "@/utils/openVaultPath";
-import { useApp } from "@/context";
 import { AgentActivityCard } from "@/components/chat-components/AgentActivityCard";
+import { useOpenLinkClickProps } from "@copilot/core/openLinkClickProps";
+import { useUiShell } from "@copilot/core/uiShellContext";
 
 interface ActionCardProps {
   part: ToolCallPart;
+  summaryCtx: ToolSummaryContext;
   open: boolean;
   onToggle: () => void;
 }
 
-export const ActionCard: React.FC<ActionCardProps> = ({ part, open, onToggle }) => {
-  const app = useApp();
+export const ActionCard: React.FC<ActionCardProps> = ({ part, summaryCtx, open, onToggle }) => {
+  const shell = useUiShell();
+  const openLinkClickProps = useOpenLinkClickProps();
   const summary = lookupToolSummary(part);
-  const summaryCtx = useMemo(() => ({ vaultBase: getVaultBase(app) }), [app]);
   const Icon = summary.icon;
   const line = summary.collapsedLine(part, summaryCtx);
   const outcome = summary.outcome(part);
@@ -39,7 +39,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({ part, open, onToggle }) 
             <a
               href="#"
               className="tw-min-w-0 tw-truncate tw-text-normal hover:tw-text-accent hover:tw-underline"
-              {...openLinkClickProps((pane) => openVaultPath(app, link.path, { pane }))}
+              {...openLinkClickProps((pane) => shell.openPath(link.path, { pane }))}
             >
               {link.label}
             </a>

@@ -37,10 +37,16 @@ deleted as one box.
 The **shell interface** is `UiShell` (`packages/core/src/uiShell.ts`), read
 with `useUiShell()` from `@copilot/core/uiShellContext`. Through it, UI code
 in any box asks the app it runs in for what that app or device owns: the
-platform facts (`platform.isMobile`, `platform.isMacOS`) and `notify()` for a
-notice. The plugin's `onload()` (and the component gallery's) installs the
-Obsidian shell (`apps/obsidian/src/services/obsidianUiShell.ts`) with
-`setPluginRootShell()`, and every root made by `createPluginRoot` provides it.
+platform facts (`platform.isMobile`, `platform.isMacOS`), `notify()` for a
+notice, `openNote()` and `openPath()` to open a vault note or a path,
+`insertAtCursor()` to put text in the open note, and `paneForClick()` to say
+which pane a link click opens in. `useOpenLinkClickProps()` from
+`@copilot/core/openLinkClickProps` hands `paneForClick()` the click's button
+and modifier keys as plain data and passes its answer to the open call, so no
+DOM event crosses the shell. The plugin's `onload()` (and the component
+gallery's) installs the Obsidian shell
+(`apps/obsidian/src/services/obsidianUiShell.ts`) with `setPluginRootShell()`,
+and every root made by `createPluginRoot` provides it.
 A member belongs on the shell only when a client caller needs it now and it
 is plain data or a call with plain arguments; add it in the change that
 converts its first caller. The shell never exposes the plugin, the `App`,

@@ -2,6 +2,8 @@ import type { MiyoNote } from "@/miyo/agentMode/miyoSearchRun";
 import { MiyoSearchCard, type MiyoSearchCardProps } from "@/miyo/agentMode/ui/MiyoSearchCard";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 
 const SHIMMER = ".copilot-shimmer-text";
 const SPARKLE = ".lucide-sparkle";
@@ -15,14 +17,16 @@ function renderCard(props: Partial<MiyoSearchCardProps> & Pick<MiyoSearchCardPro
   const onToggle = jest.fn();
   const onOpenNote = jest.fn();
   const result = render(
-    <MiyoSearchCard
-      query="q"
-      notes={null}
-      open={false}
-      onToggle={onToggle}
-      onOpenNote={onOpenNote}
-      {...props}
-    />
+    <UiShellContext.Provider value={createFakeUiShell()}>
+      <MiyoSearchCard
+        query="q"
+        notes={null}
+        open={false}
+        onToggle={onToggle}
+        onOpenNote={onOpenNote}
+        {...props}
+      />
+    </UiShellContext.Provider>
   );
   return { ...result, onToggle, onOpenNote };
 }

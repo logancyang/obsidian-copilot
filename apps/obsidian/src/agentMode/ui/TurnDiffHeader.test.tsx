@@ -1,6 +1,8 @@
 import { TurnDiffHeader } from "@/agentMode/ui/TurnDiffHeader";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 
 describe("TurnDiffHeader", () => {
   describe("TurnDiffHeader", () => {
@@ -36,13 +38,15 @@ describe("TurnDiffHeader", () => {
     it("runs the caller's handler when Open note is chosen", () => {
       const onOpenNote = jest.fn();
       render(
-        <TurnDiffHeader
-          path="notes/a.md"
-          status="modified"
-          additions={1}
-          deletions={1}
-          onOpenNote={onOpenNote}
-        />
+        <UiShellContext.Provider value={createFakeUiShell()}>
+          <TurnDiffHeader
+            path="notes/a.md"
+            status="modified"
+            additions={1}
+            deletions={1}
+            onOpenNote={onOpenNote}
+          />
+        </UiShellContext.Provider>
       );
 
       fireEvent.click(screen.getByText("Open note"));
