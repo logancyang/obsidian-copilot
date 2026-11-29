@@ -3839,6 +3839,20 @@ describe("AgentSessionManager", () => {
         expect(mgr.getView("phone")).toEqual({ shown: null, scopeId: GLOBAL_SCOPE });
       });
 
+      it(`releases the chat a view left behind when it closes showing no chat (${VIEWS_ISSUE})`, async () => {
+        const mgr = buildManager();
+        mgr.openView("phone");
+        await createWorkedSession(mgr);
+        const phoneChat = await mgr.createSession("phone");
+        mgr.showChat("phone", null);
+        const closed = untilClosed(mgr, phoneChat);
+
+        mgr.closeView("phone");
+        await closed;
+
+        expect(closedSessions()).toEqual([phoneChat]);
+      });
+
       it(`keeps a closed view's chat open while another view shows it or the user sent a message in it (${VIEWS_ISSUE})`, async () => {
         const mgr = buildManager();
         mgr.openView("phone");

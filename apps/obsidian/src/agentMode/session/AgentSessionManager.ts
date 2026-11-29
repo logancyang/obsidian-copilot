@@ -1074,7 +1074,8 @@ export class AgentSessionManager {
     const view = this.views.get(viewId);
     if (!view) return;
     this.views.delete(viewId);
-    if (!this.disposed && view.shown) this.closeSessionIfLeft(view.shown);
+    if (this.disposed) return;
+    for (const id of new Set([view.shown, view.lastShown])) if (id) this.closeSessionIfLeft(id);
   }
 
   getView(viewId: ViewId): ClientView {
