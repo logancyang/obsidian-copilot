@@ -1,6 +1,12 @@
-import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
+import { AgentModeStatus, signInCardSlot } from "@/agentMode/ui/AgentModeStatus";
+import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendAuth, BackendDescriptor } from "@/agentMode/session/types";
+import {
+  SIGN_IN_OFFER,
+  type BackendAuth,
+  type BackendDescriptor,
+  type SignInOffer,
+} from "@/agentMode/session/types";
 import type { BackendAuthUiState } from "@/agentMode/session/useBackendAuthState";
 import type CopilotPlugin from "@/main";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -16,6 +22,7 @@ let authState: BackendAuthUiState;
 let managedInstallState: ReturnType<NonNullable<BackendDescriptor["managedInstall"]>["getState"]>;
 
 jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
+  findBackendDescriptor: (id: string) => (descriptor.id === id ? descriptor : undefined),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
   useSessionBackendDescriptor: () => descriptor,
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
@@ -262,6 +269,86 @@ describe("AgentModeStatus", () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(manager.applyHeldConfigChange).toHaveBeenCalledWith("claude");
       expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+    });
+  });
+
+  const ISSUE_1029 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1029";
+  const OFFER: SignInOffer = { backendId: "codex", afterUserMessageId: "u2", signInStarted: false };
+
+  describe("signInCardSlot", () => {
+    describe("place()", () => {
+      it("places the card after the message whose reply was refused, and nothing without an offer", () => {
+        expect(signInCardSlot.place(OFFER, [])).toEqual([
+          { id: "sign-in", afterUserMessageId: "u2" },
+        ]);
+        expect(signInCardSlot.place(null, [])).toEqual([]);
+      });
+    });
+
+    describe("render()", () => {
+      beforeEach(() => {
+        descriptor = {
+          id: "codex",
+          displayName: "Codex",
+          auth: {} as BackendAuth,
+        } as BackendDescriptor;
+        authState = {
+          status: { signedIn: true },
+          checking: false,
+          signingIn: false,
+          signingOut: false,
+          url: null,
+          signIn: jest.fn(),
+          cancelSignIn: jest.fn(),
+          signOut: jest.fn(),
+          failed: false,
+        };
+      });
+
+      function renderSlot(offer: SignInOffer = OFFER) {
+        const chat = fakeChat();
+        chat.updateChatState(SIGN_IN_OFFER, () => offer);
+        const view = render(
+          <>{signInCardSlot.render(offer, "sign-in", { plugin: {} as CopilotPlugin, chat })}</>
+        );
+        return { chat, view };
+      }
+
+      it(`${ISSUE_1029} offers Sign in when the account check accepted the login the agent rejected, and records that sign-in started`, () => {
+        const { chat } = renderSlot();
+
+        fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+        expect(authState.signIn).toHaveBeenCalledTimes(1);
+        expect(chat.readChatState(SIGN_IN_OFFER)?.signInStarted).toBe(true);
+      });
+
+      it(`${ISSUE_1029} hides once a sign-in started from the card completes`, () => {
+        const { view } = renderSlot({ ...OFFER, signInStarted: true });
+
+        expect(view.container.textContent).toBe("");
+      });
+
+      it("keeps the card while a sign-in started from it is still in progress", () => {
+        authState = { ...authState, signingIn: true };
+        renderSlot({ ...OFFER, signInStarted: true });
+
+        expect(screen.getByText("Signing in to Codex…")).toBeTruthy();
+      });
+
+      it(`${ISSUE_1029} hides while the account check finds no login, because the chat's own sign-in card already offers it`, () => {
+        authState = { ...authState, status: { signedIn: false } };
+        const { view } = renderSlot();
+
+        expect(view.container.textContent).toBe("");
+      });
+
+      it("renders nothing for an agent Copilot has no sign-in for", () => {
+        descriptor = { ...descriptor, auth: undefined };
+        const { view } = renderSlot();
+
+        expect(view.container.textContent).toBe("");
+      });
     });
   });
 });

@@ -7,7 +7,7 @@ export class MethodUnsupportedError extends Error {
 
 export class AuthRequiredError extends Error {
   constructor(
-    message = "Not signed in. Use the Sign in button above to continue.",
+    message = "Not signed in. Use the Sign in button below to continue.",
     options?: { cause?: unknown }
   ) {
     super(message, options);

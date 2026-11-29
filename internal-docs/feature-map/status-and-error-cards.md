@@ -5,6 +5,7 @@ Cards in the conversation that report a problem with the chat's agent or a faile
 ## Sub-features
 
 - card-agent-status: when the chat's agent cannot run, a card offers `Install <agent>`, `Update`, `Configure <agent>`, or `Sign in` ([agent setup](agent-setup.md)).
+- card-sign-in: after a reply fails because Claude or Codex rejected its login, `<agent> not signed in` with `Sign in` shows right below that reply, and goes away once sign-in completes.
 - card-settings-changed: `<agent> settings changed` with `Reload`.
 - card-error: `<agent> ran into a problem` with the error and `Retry`.
 - card-connectors-attention: at the top of the chat, `You have connectors that need your attention` with `Manage`, which opens the [Connectors tab](connectors-tab.md).
@@ -20,6 +21,7 @@ Cards in the conversation that report a problem with the chat's agent or a faile
 ## Driving it
 
 - Agent status: with a chat open, sign the agent out from `Configure <agent>`. A card reads `<agent> not signed in` with `Sign in`.
+- Sign in after a rejected login: set the agent's API key to a revoked one under its `Environment variables` in Settings (for Codex, `CODEX_HOME` pointing at a folder whose `auth.json` holds a revoked key), open a new chat, and send a message. Below the agent's error, a card reads `<agent> not signed in` with `Sign in`, and no `Report this to the Copilot team?` card appears.
 - Settings changed: with a chat open on OpenCode or Codex, add a variable under that agent's `Environment variables` in Settings. A card reads `<agent> settings changed`; choose `Reload` and the card goes away.
 - Error: set `Default agent` to an agent that is not set up, then choose `New chat`. A card reads `<agent> ran into a problem`, says the agent isn't set up and where to set it up, and offers `Retry`.
 - Connectors attention: with a connected service showing `Needs login` in the [Connectors tab](connectors-tab.md), open Copilot Chat. `You have connectors that need your attention` shows above the conversation; `Manage` opens Settings on the Connectors tab. Reconnect the service and the banner goes away.
