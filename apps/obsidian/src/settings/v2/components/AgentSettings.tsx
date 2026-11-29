@@ -3,6 +3,7 @@ import {
   AgentDefaultModelSetting,
   backendDisplayOrder,
   backendNeedsSelfHostWarning,
+  SessionClientContext,
   useBackendInstallState,
   useBackendAuthState,
   useManagedInstallActionState,
@@ -191,8 +192,10 @@ const BackendPanel: React.FC<{
           destination={descriptor.dataDestination?.(settings, getVaultBase(plugin.app))}
         />
 
-        {installState.kind === "ready" && manager && (
-          <AgentDefaultModelSetting descriptor={descriptor} manager={manager} />
+        {installState.kind === "ready" && plugin.agentSessionClient && (
+          <SessionClientContext.Provider value={plugin.agentSessionClient}>
+            <AgentDefaultModelSetting backendId={descriptor.id} />
+          </SessionClientContext.Provider>
         )}
 
         {installState.kind === "ready" && (

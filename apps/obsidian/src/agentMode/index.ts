@@ -120,6 +120,7 @@ export { partitionOpencodeOnlyWireIds } from "./backends/opencode/opencodeProbeP
 export { mapProviderToOpencodeId } from "./backends/opencode/opencodeModelResolve";
 export type { CopilotMode, ModelSelection } from "./session/types";
 export { AgentDefaultModelSetting } from "./ui/AgentDefaultModelSetting";
+export { SessionClientContext } from "./ui/hooks/useSessionSlice";
 export { ModelEnableList } from "@/components/ui/ModelEnableList";
 export type { ModelEnableGroup } from "@/components/ui/ModelEnableList";
 export { PlanPreviewView } from "./ui/PlanPreviewView";
@@ -458,6 +459,7 @@ export function createAgentSessionManager(
   });
   managerRef = manager;
   plugin.register(subscribeToListedToolNames(() => manager.relabelCopilotTools()));
+  const pickerCatalog = pickerCatalogSource(listBackendDescriptors(), manager);
   const sessionHost = new SessionHost(
     manager,
     {
@@ -466,8 +468,9 @@ export function createAgentSessionManager(
         const file = app.vault.getAbstractFileByPath(path);
         return file instanceof TFile ? file : null;
       },
+      pickers: { catalog: pickerCatalog, manager },
     },
-    pickerCatalogSource(listBackendDescriptors(), manager),
+    pickerCatalog,
     chatTabs(manager, teammateTabFields)
   );
   plugin.register(() => sessionHost.dispose());

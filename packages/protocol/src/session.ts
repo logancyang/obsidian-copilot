@@ -1,6 +1,13 @@
+import type {
+  BackendId,
+  CopilotMode,
+  ModelSelection,
+  ModeOption,
+} from "@copilot/protocol/backendState";
 import type { QueuedPrompt, TranscriptMessage } from "@copilot/protocol/messages";
 import type { PermissionPrompt } from "@copilot/protocol/permissions";
 import type { CurrentPlan } from "@copilot/protocol/plan";
+import type { ReportedModel } from "@copilot/protocol/pickerCatalog";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import type { QuestionPrompt } from "@copilot/protocol/questions";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
@@ -26,7 +33,18 @@ export interface ChatStateKey<S> {
   readonly initial: S;
 }
 
+export interface ChatModelState {
+  current: ModelSelection;
+  currentEntry: ReportedModel | null;
+}
+
+export interface ChatModeState {
+  current: CopilotMode | null;
+  options: ModeOption[];
+}
+
 export interface SessionState<M extends TranscriptMessage = TranscriptMessage> {
+  backendId: BackendId | null;
   usage: SessionUsage | null;
   planUsage: PlanUsage | null;
   transcript: readonly M[];
@@ -42,6 +60,9 @@ export interface SessionState<M extends TranscriptMessage = TranscriptMessage> {
   canSwitchModel: boolean | null;
   canSwitchEffort: boolean | null;
   canSwitchMode: boolean | null;
+  canSwitchAgent: boolean;
+  model: ChatModelState | null;
+  mode: ChatModeState | null;
   isStarting: boolean;
   isTurnInFlight: boolean;
   isReplyRunning: boolean;
@@ -49,6 +70,7 @@ export interface SessionState<M extends TranscriptMessage = TranscriptMessage> {
 }
 
 export const EMPTY_SESSION_STATE: SessionState<never> = Object.freeze({
+  backendId: null,
   usage: null,
   planUsage: null,
   transcript: Object.freeze([]),
@@ -64,6 +86,9 @@ export const EMPTY_SESSION_STATE: SessionState<never> = Object.freeze({
   canSwitchModel: null,
   canSwitchEffort: null,
   canSwitchMode: null,
+  canSwitchAgent: false,
+  model: null,
+  mode: null,
   isStarting: false,
   isTurnInFlight: false,
   isReplyRunning: false,

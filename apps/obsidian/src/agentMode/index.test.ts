@@ -175,6 +175,7 @@ const mockManager = {
   findCallingChat: jest.fn((_backendId: string, _sessionId: string | null): unknown => null),
   getSession: jest.fn((_id: string): unknown => null),
   relabelCopilotTools: jest.fn(),
+  isTiedToAgent: jest.fn((_id: string) => false),
 };
 let plugin: CopilotPlugin;
 const chatHistoryLastAccessedAt = new RecentUsageManager<string>();

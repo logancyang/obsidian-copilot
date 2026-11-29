@@ -1,9 +1,8 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import { modeStateSignature } from "@/agentMode/session/translateBackendState";
+import { useMemo } from "react";
 import type { CopilotMode } from "@/agentMode/session/types";
+import { useChatCommand, useLiveChatState } from "@/agentMode/ui/hooks/useSessionSlice";
+import type { LiveChatId } from "@copilot/protocol/session";
 import { buildAgentModePicker } from "./agentModePickerHelpers";
-import { useManagerSubscribe } from "./useManagerSubscribe";
 
 export interface AgentModePickerOverride {
   options: { label: string; value: CopilotMode }[];
@@ -12,31 +11,11 @@ export interface AgentModePickerOverride {
   disabled?: boolean;
 }
 
-function useAgentModeSignal(manager: AgentSessionManager | null): string {
-  const subscribe = useManagerSubscribe(manager);
-
-  const getSnapshot = useCallback((): string => {
-    if (!manager) return "";
-    const session = manager.getActiveSession();
-    const state = session?.getState() ?? null;
-    return [
-      session?.internalId ?? "",
-      session?.backendId ?? "",
-      session?.getStatus() ?? "",
-      modeStateSignature(state),
-    ].join("|");
-  }, [manager]);
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-export function useAgentModePicker(
-  manager: AgentSessionManager | null,
-  canSwitchMode: boolean | null
-): AgentModePickerOverride | null {
-  const signal = useAgentModeSignal(manager);
-  return useMemo(() => {
-    void signal;
-    return buildAgentModePicker({ manager, canSwitchMode });
-  }, [manager, canSwitchMode, signal]);
+export function useAgentModePicker(liveChatId: LiveChatId): AgentModePickerOverride | null {
+  const { mode, canSwitchMode } = useLiveChatState(liveChatId);
+  const command = useChatCommand(liveChatId);
+  return useMemo(
+    () => buildAgentModePicker({ mode, canSwitchMode, command }),
+    [mode, canSwitchMode, command]
+  );
 }

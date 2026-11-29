@@ -1,70 +1,55 @@
 import { resolveEffort } from "@/lib/model-effort";
 import { SettingItem } from "@/components/ui/setting-item";
-import { logError } from "@/logger";
-import { useSettingsValue } from "@/settings/model";
-import React, { useSyncExternalStore } from "react";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendDescriptor, EnabledModelEntry } from "@/agentMode/session/types";
+import React from "react";
+import type { BackendId, EnabledModelEntry, ModelSelection } from "@/agentMode/session/types";
 import { AgentDefaultEffortSetting } from "@/agentMode/ui/AgentDefaultEffortSetting";
+import { useHostCommand, useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
 import {
   EMPTY_EFFORT_OPTIONS,
   MISSING_KEY_LABEL,
   resolveEffortOptions,
 } from "./agentModelPickerHelpers";
-import { useManagerSubscribe } from "./useManagerSubscribe";
 
 interface Props {
-  descriptor: BackendDescriptor;
-  manager: AgentSessionManager;
+  backendId: BackendId;
 }
 
 const AGENT_DEFAULT_VALUE = "__agent_default__";
 const AGENT_DEFAULT_LABEL = "Agent default";
 const EFFORT_NOT_SUPPORTED_LABEL = "Not supported";
 
-export const AgentDefaultModelSetting: React.FC<Props> = ({ descriptor, manager }) => {
-  const subscribe = useManagerSubscribe(manager);
-  useSyncExternalStore(
-    subscribe,
-    () => manager.getModelCacheSignature(descriptor.id),
-    () => manager.getModelCacheSignature(descriptor.id)
-  );
+export const AgentDefaultModelSetting: React.FC<Props> = ({ backendId }) => {
+  const agent = useHostSlice("pickerCatalog").agents.find(({ id }) => id === backendId);
+  const runHostCommand = useHostCommand();
+  const enabled = agent?.enabledModels ?? null;
 
-  const settings = useSettingsValue();
-  const enabled = descriptor.getEnabledModelEntries?.(settings) ?? null;
-
-  const current = manager.getDefaultSelection(descriptor.id);
+  const current = agent?.defaultSelection ?? null;
   const hasExplicitDefault = current !== null;
 
   if ((!enabled || enabled.length === 0) && !hasExplicitDefault) return null;
 
-  const selectedBaseId = current?.baseModelId ?? AGENT_DEFAULT_VALUE;
-  const effortSource = {
-    modelCatalog: manager.getCachedModelCatalog(descriptor.id),
-    effortCatalog: manager.getEffortCatalog(descriptor.id),
+  const save = (selection: ModelSelection | null): void => {
+    void runHostCommand({ name: "setDefaultModel", backendId, selection });
   };
-  const rawEffortOptions = hasExplicitDefault
-    ? resolveEffortOptions(effortSource, selectedBaseId)
+
+  const selectedBaseId = current?.baseModelId ?? AGENT_DEFAULT_VALUE;
+  const effortOptions = hasExplicitDefault
+    ? resolveEffortOptions(agent, selectedBaseId)
     : EMPTY_EFFORT_OPTIONS;
-  const effortOptions = rawEffortOptions;
   const onModelChange = (baseModelId: string): void => {
     if (baseModelId === AGENT_DEFAULT_VALUE) {
-      manager
-        .persistDefaultSelection(descriptor.id, null)
-        .catch((e) => logError(`[AgentMode] clear default model for ${descriptor.id} failed`, e));
+      save(null);
       return;
     }
-    const effort = resolveEffort(current?.effort, resolveEffortOptions(effortSource, baseModelId));
-    manager
-      .persistDefaultSelection(descriptor.id, { baseModelId, effort })
-      .catch((e) => logError(`[AgentMode] persist default model for ${descriptor.id} failed`, e));
+    save({
+      baseModelId,
+      effort: resolveEffort(current?.effort, resolveEffortOptions(agent, baseModelId)),
+    });
   };
 
   const onEffortChange = (effort: string | null): void => {
     if (!hasExplicitDefault) return;
-    manager
-      .persistDefaultSelection(descriptor.id, { baseModelId: selectedBaseId, effort })
-      .catch((e) => logError(`[AgentMode] persist default effort for ${descriptor.id} failed`, e));
+    save({ baseModelId: selectedBaseId, effort });
   };
 
   const enabledOptions = (enabled ?? []).map((e) => ({

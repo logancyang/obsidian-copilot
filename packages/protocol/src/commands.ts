@@ -1,3 +1,4 @@
+import type { BackendId, CopilotMode, ModelSelection } from "@copilot/protocol/backendState";
 import type { PromptContent, QueuedPrompt } from "@copilot/protocol/messages";
 import type { PlanDecisionAction } from "@copilot/protocol/plan";
 import type { AgentQuestionAnswers } from "@copilot/protocol/questions";
@@ -18,12 +19,16 @@ export type ChatCommand<TContext = unknown> =
   | { name: "stopTask"; taskId: string }
   | { name: "withdrawMessage"; promptId: string }
   | { name: "sendWaitingNow" }
-  | { name: "actOnChatCard"; cardKey: string; action: string; args?: unknown };
+  | { name: "actOnChatCard"; cardKey: string; action: string; args?: unknown }
+  | { name: "selectModel"; baseModelId?: string; effort?: string | null }
+  | { name: "selectMode"; mode: CopilotMode }
+  | { name: "switchAgent"; backendId: BackendId; baseModelId: string; effort: string | null };
 
 export type HostCommand =
   | { name: "createChat" }
   | { name: "closeTab"; liveChatId: LiveChatId }
-  | { name: "renameChat"; liveChatId: LiveChatId; label: string };
+  | { name: "renameChat"; liveChatId: LiveChatId; label: string }
+  | { name: "setDefaultModel"; backendId: BackendId; selection: ModelSelection | null };
 
 export type CommandRefusalCode =
   | "unknown_chat"

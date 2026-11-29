@@ -5,19 +5,25 @@ import {
   type CommandChat,
   type CommandHost,
 } from "@/agentMode/session/host/chatCommands";
+import { setDefaultModel } from "@/agentMode/session/host/chatPickers";
 import type { HostTabs } from "@/agentMode/session/host/chatTabs";
+import { toReportedModel } from "@/agentMode/session/host/pickerCatalog";
+import { findModelEntry } from "@/agentMode/session/translateBackendState";
 import type {
   AgentChatMessage,
   AskUserQuestionPrompt,
+  BackendState,
   LiveChatCommandResult,
   LiveChatMessage,
   LiveChatState,
   LiveChatTab,
   LiveHostState,
+  ModelState,
   QueuedPrompt,
   QuestionPrompt,
 } from "@/agentMode/session/types";
 import type { MessageContext } from "@/types/message";
+import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import type { QueuedPrompt as PlainQueuedPrompt } from "@copilot/protocol/messages";
 import type { NoteRef } from "@copilot/protocol/messageContext";
@@ -26,6 +32,8 @@ import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import {
   applySliceOp,
   EMPTY_SESSION_STATE,
+  type ChatModeState,
+  type ChatModelState,
   type LiveChatId,
   type SessionOp,
   type SliceKey,
@@ -123,9 +131,24 @@ function plainTranscriptOp(op: AgentTranscriptOp): TranscriptOp<LiveChatMessage>
   }
 }
 
-function readLiveChatSlices(chat: HostChat): LiveChatSlices {
+const chatModel = memoized((model: ModelState): ChatModelState => {
+  const { baseModelId, effort } = model.current;
+  const entry = findModelEntry(model, baseModelId);
+  return { current: { baseModelId, effort }, currentEntry: entry ? toReportedModel(entry) : null };
+});
+
+const chatMode = memoized(
+  ({ current, options }: NonNullable<BackendState["mode"]>): ChatModeState => ({
+    current,
+    options: options.map(({ value, label }) => ({ value, label })),
+  })
+);
+
+function readLiveChatSlices(chat: HostChat, tiedToAgent: boolean): LiveChatSlices {
   const status = chat.getStatus();
+  const state = chat.getState();
   return {
+    backendId: chat.backendId,
     usage: chat.getSessionUsage(),
     planUsage: chat.getPlanUsage(),
     pendingToolPermissions: chat.getPendingToolPermissions(),
@@ -140,6 +163,9 @@ function readLiveChatSlices(chat: HostChat): LiveChatSlices {
     canSwitchModel: chat.canSwitchModel(),
     canSwitchEffort: chat.canSwitchEffort(),
     canSwitchMode: chat.canSwitchMode(),
+    canSwitchAgent: !tiedToAgent,
+    model: state?.model ? chatModel(state.model) : null,
+    mode: state?.mode ? chatMode(state.mode) : null,
     isStarting: status === "starting",
     isTurnInFlight: status === "running" || status === "awaiting_permission",
     isReplyRunning: chat.isReplyRunning(),
@@ -168,6 +194,7 @@ function changedSliceKeys(before: LiveChatSlices, after: LiveChatSlices): SliceK
 
 export interface HostChats {
   getSession(id: string): HostChat | null;
+  isTiedToAgent(id: string): boolean;
 }
 
 export interface HostSliceSource<T> {
@@ -228,9 +255,9 @@ export class SessionHost {
       if (frame.type === "subscribe") this.subscribeHost(connection);
       else if (frame.type === "command") {
         const { id, command } = frame;
-        void this.tabs
-          .run(command)
-          .then((result) => connection({ type: "result", feed: "host", id, result }));
+        void this.runHostCommand(command).then((result) =>
+          connection({ type: "result", feed: "host", id, result })
+        );
       } else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
       return;
     }
@@ -252,6 +279,12 @@ export class SessionHost {
         return;
       }
     }
+  }
+
+  private runHostCommand(command: HostCommand): Promise<CommandResult<never>> {
+    return command.name === "setDefaultModel"
+      ? setDefaultModel(command, this.commandHost.pickers)
+      : this.tabs.run(command);
   }
 
   private subscribe(connection: Connection, liveChatId: LiveChatId): void {
@@ -289,7 +322,7 @@ export class SessionHost {
     if (!chat) return null;
     const live: LiveChat = {
       chat,
-      state: readLiveChatSlices(chat),
+      state: readLiveChatSlices(chat, this.chats.isTiedToAgent(liveChatId)),
       transcriptOps: [],
       seq: 0,
       subscribers: new Set(),
@@ -340,7 +373,7 @@ export class SessionHost {
     const ops: LiveChatOp[] = live.transcriptOps
       .splice(0)
       .map((op) => ({ type: "transcript", op: plainTranscriptOp(op) }));
-    const slices = readLiveChatSlices(live.chat);
+    const slices = readLiveChatSlices(live.chat, this.chats.isTiedToAgent(liveChatId));
     for (const key of changedSliceKeys(live.state, slices)) {
       ops.push({ type: "slice", key, value: slices[key] } as LiveChatOp);
     }

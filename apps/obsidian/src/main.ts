@@ -182,6 +182,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   settingsUnsubscriber?: () => void;
   chatUIState: ChatManagerChatUIState;
   agentSessionManager?: AgentSessionManager;
+  agentSessionClient?: LiveChatClient;
   connectionManager?: ConnectionManager;
   connectorTools?: ConnectorTools;
   customConnectors?: CustomConnectors;
@@ -466,6 +467,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       hiddenAgentChats = agentChat.hiddenAgentChats;
       sessionClient = agentChat.sessionClient;
       this.agentSessionManager = agentSessionManager;
+      this.agentSessionClient = sessionClient;
       this.skills = SkillManager.getInstance();
       this.register(runCustomAgentStoreWhileEnabled(customAgents));
       this.register(
