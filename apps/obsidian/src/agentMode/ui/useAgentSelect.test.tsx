@@ -64,11 +64,11 @@ function makeManager(startResult: Promise<unknown> = Promise.resolve({})) {
       listeners.forEach((listener) => listener());
     },
     setDefaultBackend: jest.fn(),
-    getOrCreateActiveSession: jest.fn().mockReturnValue(startResult),
+    getOrCreateShownSession: jest.fn().mockReturnValue(startResult),
   } as unknown as AgentSessionManager & {
     setStarting: (value: boolean) => void;
     setDefaultBackend: jest.Mock;
-    getOrCreateActiveSession: jest.Mock;
+    getOrCreateShownSession: jest.Mock;
   };
 }
 
@@ -77,7 +77,7 @@ function render(
   manager: ReturnType<typeof makeManager>
 ) {
   mockInstallStates.mockReturnValue(states as Record<BackendId, InstallState>);
-  return renderHook(() => useAgentSelect(plugin, manager));
+  return renderHook(() => useAgentSelect(plugin, manager, "desktop"));
 }
 
 describe("useAgentSelect", () => {
@@ -124,7 +124,7 @@ describe("useAgentSelect", () => {
       act(() => result.current.select("claude"));
 
       expect(manager.setDefaultBackend).not.toHaveBeenCalled();
-      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+      expect(manager.getOrCreateShownSession).not.toHaveBeenCalled();
     });
 
     it("persists the choice and spawns a session when starting an installed agent", () => {
@@ -135,7 +135,7 @@ describe("useAgentSelect", () => {
       act(() => result.current.runCta());
 
       expect(manager.setDefaultBackend).toHaveBeenCalledWith("claude");
-      expect(manager.getOrCreateActiveSession).toHaveBeenCalled();
+      expect(manager.getOrCreateShownSession).toHaveBeenCalled();
       expect(openInstallUI).not.toHaveBeenCalled();
     });
 
@@ -160,13 +160,13 @@ describe("useAgentSelect", () => {
       });
       act(() => result.current.runCta());
       expect(manager.setDefaultBackend).not.toHaveBeenCalled();
-      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+      expect(manager.getOrCreateShownSession).not.toHaveBeenCalled();
 
       act(() => manager.setStarting(false));
       expect(result.current.cta.action).toBe("start");
       act(() => result.current.runCta());
       expect(manager.setDefaultBackend).toHaveBeenCalledWith("claude");
-      expect(manager.getOrCreateActiveSession).toHaveBeenCalledTimes(1);
+      expect(manager.getOrCreateShownSession).toHaveBeenCalledTimes(1);
     });
 
     it("ignores a Start callback if a launch began since it rendered (https://github.com/Brevilabs/obsidian-copilot-private/issues/532)", () => {
@@ -178,7 +178,7 @@ describe("useAgentSelect", () => {
       act(() => start());
 
       expect(manager.setDefaultBackend).not.toHaveBeenCalled();
-      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+      expect(manager.getOrCreateShownSession).not.toHaveBeenCalled();
     });
 
     it("opens the selected backend's install dialog when it is not ready", () => {
@@ -201,7 +201,7 @@ describe("useAgentSelect", () => {
 
       expect(openInstallUI).not.toHaveBeenCalled();
       expect(manager.setDefaultBackend).not.toHaveBeenCalled();
-      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+      expect(manager.getOrCreateShownSession).not.toHaveBeenCalled();
     });
 
     it("configures a signed-out choice and starts an authenticated alternative (https://github.com/Brevilabs/obsidian-copilot-private/issues/532)", () => {
@@ -223,11 +223,11 @@ describe("useAgentSelect", () => {
       });
       act(() => result.current.runCta());
       expect(openInstallUI).toHaveBeenCalledWith(plugin.app, plugin.manifest);
-      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+      expect(manager.getOrCreateShownSession).not.toHaveBeenCalled();
       act(() => result.current.select("codex"));
       expect(result.current.cta.action).toBe("wait");
       act(() => result.current.runCta());
-      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+      expect(manager.getOrCreateShownSession).not.toHaveBeenCalled();
       mockAuthStatuses.codex = { signedIn: true };
       mockAuthChecking = true;
       rerender();
@@ -237,7 +237,7 @@ describe("useAgentSelect", () => {
       expect(result.current.cta.action).toBe("start");
       act(() => result.current.runCta());
       expect(manager.setDefaultBackend).toHaveBeenCalledWith("codex");
-      expect(manager.getOrCreateActiveSession).toHaveBeenCalledTimes(1);
+      expect(manager.getOrCreateShownSession).toHaveBeenCalledTimes(1);
     });
     it("preserves the binary error over authentication state (https://github.com/Brevilabs/obsidian-copilot-private/issues/532)", () => {
       mockSessionDescriptor.mockReturnValue(backendRegistry.claude);

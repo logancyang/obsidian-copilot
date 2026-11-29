@@ -52,9 +52,11 @@ export default class SessionsSidebarView extends ItemView {
 
   private renderTree(): React.ReactNode {
     const manager = this.plugin.agentSessionManager;
-    return manager ? (
+    const view = this.plugin.agentDesktopView;
+    return manager && view ? (
       <PreviewSessionsSidebar
         manager={manager}
+        view={view}
         plugin={this.plugin}
         customAgents={this.customAgents}
         onClose={() => this.leaf.detach()}

@@ -18,8 +18,10 @@ function makeManager() {
     setChatPinned: jest.fn(async (id: string) => ({ id, pinnedAt: 5_000 })),
     setChatArchived: jest.fn(async (id: string) => ({ id, archivedAt: 7_000 })),
     ensureChatNote: jest.fn(async (id: string) => id),
-    saveActiveSession: jest.fn(async () => ({ path: "chats/saved.md" })),
-    getActiveSession: jest.fn(() => null),
+    saveChat: jest.fn(async (_id: string) => ({ path: "chats/saved.md" })),
+    getSession: jest.fn((id: string) =>
+      id === SHOWN ? { internalId: SHOWN, getLabel: () => undefined } : null
+    ),
     getSessionSourcePath: jest.fn(() => "chats/saved.md"),
   } as unknown as AgentSessionManager & {
     getChatHistoryItems: jest.Mock;
@@ -28,13 +30,14 @@ function makeManager() {
     setChatPinned: jest.Mock;
     setChatArchived: jest.Mock;
     ensureChatNote: jest.Mock;
-    saveActiveSession: jest.Mock;
-    getActiveSession: jest.Mock;
+    saveChat: jest.Mock;
+    getSession: jest.Mock;
     getSessionSourcePath: jest.Mock;
   };
 }
 
 const NATIVE_ID = buildNativeChatId("opencode", "s1");
+const SHOWN = "live-1";
 const LINK_A = "obsidian://copilot-chat?vault=Notes&id=epoch%3A1000";
 const LINK_SAVED = "obsidian://copilot-chat?vault=Notes&id=epoch%3A3000";
 
@@ -105,7 +108,7 @@ function makeBookmarkingPlugin(bookmarks: ReturnType<typeof makeBookmarks> | nul
 const plugin = makeBookmarkingPlugin(null);
 
 const renderControls = (manager: AgentSessionManager, scope?: string) =>
-  renderHook(({ s }: { s?: string }) => useAgentHistoryControls(manager, plugin, s), {
+  renderHook(({ s }: { s?: string }) => useAgentHistoryControls(manager, plugin, s, SHOWN), {
     initialProps: { s: scope },
   });
 
@@ -638,7 +641,7 @@ describe("useAgentHistoryControls", () => {
       const manager = makeManager();
       manager.deleteChatHistory.mockRejectedValue(new Error("file is locked"));
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, SHOWN)
       );
 
       await act(async () => {
@@ -748,7 +751,7 @@ describe("useAgentHistoryControls", () => {
       manager.getChatHistoryItems.mockResolvedValue([{ id: NATIVE_ID }]);
       manager.ensureChatNote.mockResolvedValue("chats/saved.md");
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, SHOWN)
       );
       await act(async () => {
         await result.current.loadChatHistory();
@@ -768,7 +771,7 @@ describe("useAgentHistoryControls", () => {
       const manager = makeManager();
       manager.ensureChatNote.mockRejectedValue(new Error("backend is not installed"));
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, SHOWN)
       );
 
       await act(async () => {
@@ -783,14 +786,14 @@ describe("useAgentHistoryControls", () => {
       const bookmarks = makeBookmarks();
       const manager = makeManager();
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, SHOWN)
       );
 
       await act(async () => {
         await result.current.setActiveChatBookmarked(true);
       });
 
-      expect(manager.saveActiveSession).toHaveBeenCalledTimes(1);
+      expect(manager.saveChat).toHaveBeenCalledWith(SHOWN);
       expect(bookmarks.urlBookmarkLookup[LINK_SAVED]).toEqual(
         expect.objectContaining({ type: "url", url: LINK_SAVED, title: "Saved chat" })
       );
@@ -800,9 +803,9 @@ describe("useAgentHistoryControls", () => {
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/702 titles the open chat's bookmark with its session label, such as a renamed tab, over the note's title", async () => {
       const bookmarks = makeBookmarks();
       const manager = makeManager();
-      manager.getActiveSession.mockReturnValue({ getLabel: () => "Renamed chat" });
+      manager.getSession.mockReturnValue({ internalId: SHOWN, getLabel: () => "Renamed chat" });
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, SHOWN)
       );
 
       await act(async () => {
@@ -817,10 +820,9 @@ describe("useAgentHistoryControls", () => {
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/702 removes the open chat's bookmark through its saved note without resaving the chat", async () => {
       const bookmarks = makeBookmarks([LINK_SAVED]);
       const manager = makeManager();
-      manager.getActiveSession.mockReturnValue({ internalId: "live-1", getLabel: () => undefined });
-      manager.saveActiveSession.mockRejectedValue(new Error("read-only"));
+      manager.saveChat.mockRejectedValue(new Error("read-only"));
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, SHOWN)
       );
 
       await act(async () => {
@@ -828,7 +830,7 @@ describe("useAgentHistoryControls", () => {
       });
 
       expect(manager.getSessionSourcePath).toHaveBeenCalledWith("live-1");
-      expect(manager.saveActiveSession).not.toHaveBeenCalled();
+      expect(manager.saveChat).not.toHaveBeenCalled();
       expect(bookmarks.urlBookmarkLookup).toEqual({});
       expect(Notice).toHaveBeenCalledWith("Removed from bookmarks.");
     });
@@ -836,9 +838,9 @@ describe("useAgentHistoryControls", () => {
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/702 adds no bookmark and shows a notice when the open chat cannot be saved", async () => {
       const bookmarks = makeBookmarks();
       const manager = makeManager();
-      manager.saveActiveSession.mockResolvedValue(null);
+      manager.saveChat.mockResolvedValue(null);
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, SHOWN)
       );
 
       await act(async () => {
@@ -982,7 +984,7 @@ describe("useAgentHistoryControls", () => {
         await result.current.setActiveChatArchived(true);
       });
 
-      expect(manager.saveActiveSession).toHaveBeenCalledTimes(1);
+      expect(manager.saveChat).toHaveBeenCalledWith(SHOWN);
       expect(manager.setChatArchived).toHaveBeenCalledWith("chats/saved.md", true);
       expect(result.current.chatHistoryItems).toEqual([item("b")]);
       expect(result.current.archivedChatItems).toEqual([
@@ -992,7 +994,6 @@ describe("useAgentHistoryControls", () => {
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/968 unarchives the open chat through its saved note without resaving the chat", async () => {
       const manager = makeManager();
-      manager.getActiveSession.mockReturnValue({ internalId: "live-1" });
       manager.setChatArchived.mockImplementation(async (id: string) => ({
         id,
         archivedAt: undefined,
@@ -1004,13 +1005,29 @@ describe("useAgentHistoryControls", () => {
       });
 
       expect(manager.getSessionSourcePath).toHaveBeenCalledWith("live-1");
-      expect(manager.saveActiveSession).not.toHaveBeenCalled();
+      expect(manager.saveChat).not.toHaveBeenCalled();
       expect(manager.setChatArchived).toHaveBeenCalledWith("chats/saved.md", false);
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/968 archives nothing and rejects when no chat is shown", async () => {
+      const manager = makeManager();
+      const { result } = renderHook(() =>
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(makeBookmarks()))
+      );
+
+      await act(async () => {
+        await expect(result.current.setActiveChatArchived(true)).rejects.toThrow(
+          "The active chat has no saved note."
+        );
+      });
+
+      expect(manager.saveChat).not.toHaveBeenCalled();
+      expect(manager.setChatArchived).not.toHaveBeenCalled();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/968 archives nothing, shows a notice, and rejects when the open chat cannot be saved", async () => {
       const manager = makeManager();
-      manager.saveActiveSession.mockResolvedValue(null);
+      manager.saveChat.mockResolvedValue(null);
       const { result } = renderControls(manager);
       (Notice as unknown as jest.Mock).mockClear();
 

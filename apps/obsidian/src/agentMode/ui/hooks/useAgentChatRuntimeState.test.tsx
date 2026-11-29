@@ -67,7 +67,7 @@ interface LandingFrame {
 }
 
 function renderLanding(session: AgentSession): LandingFrame[] {
-  const client = connectInProcess(
+  const { client } = connectInProcess(
     new SessionHost(
       new FakeHostChats({ [session.internalId]: session }),
       NO_COMMAND_HOST,
@@ -191,7 +191,7 @@ describe("useAgentChatRuntimeState", () => {
           parts: [],
         });
       }
-      const client = connectInProcess(
+      const { client } = connectInProcess(
         new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
           NO_COMMAND_HOST,

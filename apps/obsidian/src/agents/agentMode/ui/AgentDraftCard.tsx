@@ -103,7 +103,8 @@ function openAgentDraft(
   pickerCatalog: PickerCatalog
 ) {
   const manager = plugin.agentSessionManager;
-  if (!store || !manager) return;
+  const view = plugin.agentDesktopView;
+  if (!store || !manager || !view) return;
   const drafter = store.getAgents().find((agent) => agent.slug === draftedBy);
   new CreateAgentModal(plugin.app, {
     store,
@@ -114,7 +115,7 @@ function openAgentDraft(
       dismiss();
       const agent = store.getAgents().find((candidate) => candidate.slug === slug);
       if (!agent) return;
-      startCustomAgentChat(manager, agent)
+      startCustomAgentChat(manager, view, agent)
         .then(focusInput)
         .catch((error: unknown) => {
           logError("[Custom agents] new chat with a drafted agent failed", error);

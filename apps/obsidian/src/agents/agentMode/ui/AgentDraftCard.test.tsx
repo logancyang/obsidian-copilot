@@ -77,6 +77,7 @@ function fakeAgentChat() {
   const plugin = {
     app: { vault: {} },
     agentSessionManager: manager,
+    agentDesktopView: "desktop",
   } as unknown as CopilotPlugin;
   return { plugin, store, manager };
 }
@@ -231,7 +232,7 @@ describe("AgentDraftCard", () => {
         fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
         await waitFor(() => expect(focusComposer).toHaveBeenCalled());
-        expect(startCustomAgentChat).toHaveBeenCalledWith(agentChat.manager, NORA_AGENT);
+        expect(startCustomAgentChat).toHaveBeenCalledWith(agentChat.manager, "desktop", NORA_AGENT);
         expect(chat.readChatState(AGENT_DRAFT_CARD)).toBeNull();
       });
 

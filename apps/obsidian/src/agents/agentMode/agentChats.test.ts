@@ -330,8 +330,8 @@ describe("agentChats", () => {
           id === "host"
             ? { agentSlug: host.agentSlug, hasUserVisibleMessages: () => host.hasMessages }
             : undefined,
-        startNewChatInPlace: jest.fn(async (id: string) => {
-          steps.push(`new chat in place of ${id}`);
+        startNewChatInPlace: jest.fn(async (view: string, id: string) => {
+          steps.push(`new chat in place of ${id} in ${view}`);
         }),
         closeChatSession: jest.fn(async (id: string) => {
           steps.push(`close ${id}`);
@@ -351,6 +351,7 @@ describe("agentChats", () => {
         deleteAgentAndArchiveChats({
           app: vault.app,
           manager,
+          view: "desktop",
           store,
           slug: "coco",
           hostSessionId: "host",
@@ -423,7 +424,7 @@ describe("agentChats", () => {
 
       await remove();
 
-      expect(steps[0]).toBe("new chat in place of host");
+      expect(steps[0]).toBe("new chat in place of host in desktop");
     });
 
     it(`still deletes the agent and archives its chats when the vault's default coding agent can't start the new chat (${SETUP_ISSUE})`, async () => {
@@ -444,7 +445,7 @@ describe("agentChats", () => {
 
       await remove();
 
-      expect(steps).not.toContain("new chat in place of host");
+      expect(steps).not.toContain("new chat in place of host in desktop");
     });
 
     it(`stops new chats from opening on the deleted agent (${ISSUE})`, async () => {

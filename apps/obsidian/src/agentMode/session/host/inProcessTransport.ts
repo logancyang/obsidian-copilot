@@ -1,9 +1,17 @@
 import type { SessionHost } from "@/agentMode/session/host/SessionHost";
-import type { LiveChatClient, LiveChatMessage, LiveChatTab } from "@/agentMode/session/types";
+import type {
+  LiveChatClient,
+  LiveChatMessage,
+  LiveChatTab,
+  ViewId,
+} from "@/agentMode/session/types";
 import { SessionClient } from "@copilot/protocol/client";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 
-export function connectInProcess(host: Pick<SessionHost, "connect">): LiveChatClient {
+export function connectInProcess(host: Pick<SessionHost, "connect">): {
+  client: LiveChatClient;
+  view: ViewId;
+} {
   // The in-process path hands objects over uncopied, so outside production it refuses what JSON could not carry and freezes what it hands over; the bundler folds this test so production ships neither. https://github.com/Brevilabs/obsidian-copilot-private/issues/1003
   const carry = process.env.NODE_ENV === "production" ? <F>(frame: F): F => frame : checkedFrame;
   const client = new SessionClient<LiveChatMessage, LiveChatTab>(
@@ -11,7 +19,7 @@ export function connectInProcess(host: Pick<SessionHost, "connect">): LiveChatCl
     () => connection.close()
   );
   const connection = host.connect((frame) => client.receive(carry(frame)));
-  return client;
+  return { client, view: connection.view };
 }
 
 function checkedFrame<F>(frame: F): F {

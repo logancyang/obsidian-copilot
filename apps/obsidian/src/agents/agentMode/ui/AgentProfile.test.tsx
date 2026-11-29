@@ -105,6 +105,7 @@ function ProfileHarness({ store, app, handlers, setupProblem }: ProfileHarnessPr
       agent={coco}
       app={app}
       manager={manager}
+      view="desktop"
       store={store}
       hiddenChats={hiddenChats}
       hostSessionId="host"

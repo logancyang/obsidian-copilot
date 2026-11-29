@@ -2,6 +2,7 @@ import type { BackendId, CopilotMode, ModelSelection } from "@copilot/protocol/b
 import type { PromptContent, QueuedPrompt } from "@copilot/protocol/messages";
 import type { PlanDecisionAction } from "@copilot/protocol/plan";
 import type { AgentQuestionAnswers } from "@copilot/protocol/questions";
+import type { ProjectScopeId } from "@copilot/protocol/scope";
 import type { LiveChatId } from "@copilot/protocol/session";
 
 export type ChatCommand<TContext = unknown> =
@@ -28,6 +29,8 @@ export type HostCommand =
   | { name: "createChat" }
   | { name: "closeTab"; liveChatId: LiveChatId }
   | { name: "renameChat"; liveChatId: LiveChatId; label: string }
+  | { name: "showChat"; liveChatId: LiveChatId | null }
+  | { name: "enterScope"; scopeId: ProjectScopeId }
   | { name: "setDefaultModel"; backendId: BackendId; selection: ModelSelection | null };
 
 export type CommandRefusalCode =
