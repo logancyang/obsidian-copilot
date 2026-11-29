@@ -800,7 +800,7 @@ describe("AcpBackendProcess", () => {
           expect(planEvents(later)).toHaveLength(0);
         });
 
-        it("re-reads the caps when a turn fails with a usage cap", async () => {
+        it("re-reads the caps when a turn fails with a usage cap (https://github.com/Brevilabs/obsidian-copilot-private/issues/1051)", async () => {
           const capError =
             "Internal error: Provider request failed with HTTP 429: " +
             JSON.stringify({

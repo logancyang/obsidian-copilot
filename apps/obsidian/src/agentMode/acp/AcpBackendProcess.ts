@@ -415,6 +415,7 @@ export class AcpBackendProcess implements BackendProcess {
         prompt: promptContentToAcp(params.prompt),
       })
       .catch(async (err: unknown) => {
+        // A cap error otherwise leaves the usage meter on its pre-cap reading: https://github.com/Brevilabs/obsidian-copilot-private/issues/1051
         if (formatUsageCapError(err2String(err))) void this.refreshPlanUsage();
         throw agentReportedOr(await this.serviceStoppedOr(err));
       })
