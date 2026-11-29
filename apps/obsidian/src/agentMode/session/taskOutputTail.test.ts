@@ -1,6 +1,5 @@
 import {
   createNodeTaskOutputReader,
-  lastOutputLine,
   TaskOutputTail,
   type TaskOutputReader,
 } from "@/agentMode/session/taskOutputTail";
@@ -131,16 +130,6 @@ describe("taskOutputTail", () => {
 
         expect(next).toEqual({ text: "new\n", truncated: false });
       });
-    });
-  });
-
-  describe("lastOutputLine()", () => {
-    it("returns the last line with text, ignoring trailing blank lines", () => {
-      expect(lastOutputLine("line 1\nline 2\n\n  \n")).toBe("line 2");
-    });
-
-    it("returns an empty string for empty output", () => {
-      expect(lastOutputLine("")).toBe("");
     });
   });
 

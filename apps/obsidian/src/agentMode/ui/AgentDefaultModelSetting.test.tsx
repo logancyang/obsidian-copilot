@@ -1,15 +1,13 @@
 import { AgentDefaultModelSetting } from "@/agentMode/ui/AgentDefaultModelSetting";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendDescriptor, EnabledModelEntry } from "@/agentMode/session/types";
-import { fireEvent, render, screen } from "@testing-library/react";
+import type { EnabledModelEntry, ModelSelection } from "@/agentMode/session/types";
+import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
+import type { PickerAgent, PickerCatalog } from "@copilot/protocol/pickerCatalog";
+import type { EffortOption } from "@copilot/core/modelEffort";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
-
-jest.mock("@/settings/model", () => ({
-  // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real `useSettingsValue` hook; the name must match the export
-  useSettingsValue: () => ({ agentMode: { backends: {} } }),
-}));
 
 const ENABLED: EnabledModelEntry[] = [
   { baseModelId: "opus", name: "Opus", credentialState: "ok" },
@@ -17,31 +15,36 @@ const ENABLED: EnabledModelEntry[] = [
   { baseModelId: "byok", name: "BYOK", credentialState: "missing_key" },
 ];
 
-function makeDescriptor(enabled: EnabledModelEntry[] = ENABLED): BackendDescriptor {
-  return {
+function catalogWith(opts: {
+  defaultSelection?: ModelSelection | null;
+  effortByModel?: Record<string, EffortOption[]>;
+  enabled?: EnabledModelEntry[];
+}): PickerCatalog {
+  const agent: PickerAgent = {
     id: "opencode",
     displayName: "opencode",
-    getEnabledModelEntries: () => enabled,
-  } as unknown as BackendDescriptor;
+    routesCopilotModels: true,
+    installKind: "ready",
+    preload: "ready",
+    selfHostWarning: false,
+    enabledModels: opts.enabled ?? ENABLED,
+    modelCatalog: null,
+    blockedModels: null,
+    effortCatalog: opts.effortByModel ?? {},
+    defaultSelection: opts.defaultSelection ?? null,
+    lockedPreview: [],
+  };
+  return { defaultAgent: "opencode", agents: [agent] };
 }
 
-function makeManager(opts: {
-  defaultSelection?: { baseModelId: string; effort: string | null } | null;
-  effortByModel?: Record<string, { value: string | null; label: string }[]>;
-  persist?: jest.Mock;
-}): AgentSessionManager {
-  const effortByModel = opts.effortByModel ?? {};
-  return {
-    getPreloadStatus: () => "ready",
-    getModelCacheSignature: () => "ready#",
-    subscribe: () => () => {},
-    subscribeModelCache: () => () => {},
-    getActiveSession: () => null,
-    getDefaultSelection: () => opts.defaultSelection ?? null,
-    getCachedModelCatalog: () => null,
-    getEffortCatalog: () => effortByModel,
-    persistDefaultSelection: opts.persist ?? jest.fn().mockResolvedValue(undefined),
-  } as unknown as AgentSessionManager;
+function renderSetting(opts: Parameters<typeof catalogWith>[0]) {
+  const fake = fakeSessionClient({}, { pickerCatalog: catalogWith(opts) });
+  const view = render(
+    <SessionClientContext.Provider value={fake.client}>
+      <AgentDefaultModelSetting backendId="opencode" />
+    </SessionClientContext.Provider>
+  );
+  return { fake, view };
 }
 
 function getSettingSelect(title: string): HTMLSelectElement {
@@ -53,8 +56,7 @@ function getSettingSelect(title: string): HTMLSelectElement {
 
 describe("AgentDefaultModelSetting", () => {
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/219 saves the lowest supported effort when the previous effort is unavailable", () => {
-    const persist = jest.fn().mockResolvedValue(undefined);
-    const manager = makeManager({
+    const { fake } = renderSetting({
       defaultSelection: { baseModelId: "opus", effort: "high" },
       effortByModel: {
         opus: [
@@ -66,108 +68,126 @@ describe("AgentDefaultModelSetting", () => {
           { value: "max", label: "Max" },
         ],
       },
-      persist,
     });
-    render(<AgentDefaultModelSetting descriptor={makeDescriptor()} manager={manager} />);
 
-    const modelSelect = screen.getByDisplayValue("Opus");
-    fireEvent.change(modelSelect, { target: { value: "sonnet" } });
-    expect(persist).toHaveBeenCalledWith("opencode", { baseModelId: "sonnet", effort: "medium" });
+    fireEvent.change(screen.getByDisplayValue("Opus"), { target: { value: "sonnet" } });
+    expect(fake.hostCommands).toEqual([
+      {
+        name: "setDefaultModel",
+        backendId: "opencode",
+        selection: { baseModelId: "sonnet", effort: "medium" },
+      },
+    ]);
   });
 
   it("resets effort to null when the new model has no effort options", () => {
-    const persist = jest.fn().mockResolvedValue(undefined);
-    const manager = makeManager({
+    const { fake } = renderSetting({
       defaultSelection: { baseModelId: "opus", effort: "high" },
       effortByModel: { opus: [{ value: "high", label: "High" }] },
-      persist,
     });
-    render(<AgentDefaultModelSetting descriptor={makeDescriptor()} manager={manager} />);
 
     fireEvent.change(screen.getByDisplayValue("Opus"), { target: { value: "sonnet" } });
-    expect(persist).toHaveBeenCalledWith("opencode", { baseModelId: "sonnet", effort: null });
+    expect(fake.hostCommands).toEqual([
+      {
+        name: "setDefaultModel",
+        backendId: "opencode",
+        selection: { baseModelId: "sonnet", effort: null },
+      },
+    ]);
   });
 
   it("flags a missing-key model in its option label", () => {
-    const manager = makeManager({ defaultSelection: { baseModelId: "opus", effort: null } });
-    render(<AgentDefaultModelSetting descriptor={makeDescriptor()} manager={manager} />);
+    renderSetting({ defaultSelection: { baseModelId: "opus", effort: null } });
     expect(screen.queryByText(/BYOK \(Add API key\)/)).not.toBeNull();
   });
 
   it("represents an unset default as 'Agent default' with a disabled effort row", () => {
-    const manager = makeManager({
+    renderSetting({
       defaultSelection: null,
       effortByModel: { opus: [{ value: "high", label: "High" }] },
     });
-    render(<AgentDefaultModelSetting descriptor={makeDescriptor()} manager={manager} />);
     expect(getSettingSelect("Default model").value).toBe("__agent_default__");
     expect(getSettingSelect("Default effort").disabled).toBe(true);
   });
 
   it("keeps the same effort row mounted while model support changes", () => {
-    const descriptor = makeDescriptor();
-    const supportedManager = makeManager({
+    const supported = catalogWith({
       defaultSelection: { baseModelId: "opus", effort: null },
       effortByModel: { opus: [{ value: "high", label: "High" }] },
     });
-    const unsupportedManager = makeManager({
-      defaultSelection: { baseModelId: "sonnet", effort: null },
+    const unsupported = catalogWith({ defaultSelection: { baseModelId: "sonnet", effort: null } });
+    const { fake } = renderSetting({
+      defaultSelection: { baseModelId: "opus", effort: null },
+      effortByModel: { opus: [{ value: "high", label: "High" }] },
     });
-    const { rerender } = render(
-      <AgentDefaultModelSetting descriptor={descriptor} manager={supportedManager} />
-    );
 
     const effortTitle = screen.getByText("Default effort");
     expect(getSettingSelect("Default effort").disabled).toBe(false);
 
-    rerender(<AgentDefaultModelSetting descriptor={descriptor} manager={unsupportedManager} />);
+    act(() => fake.setHostState({ pickerCatalog: unsupported }));
     expect(screen.getByText("Default effort")).toBe(effortTitle);
     expect(getSettingSelect("Default effort").disabled).toBe(true);
 
-    rerender(<AgentDefaultModelSetting descriptor={descriptor} manager={supportedManager} />);
+    act(() => fake.setHostState({ pickerCatalog: supported }));
     expect(screen.getByText("Default effort")).toBe(effortTitle);
     expect(getSettingSelect("Default effort").disabled).toBe(false);
   });
 
+  it("saves a new effort for the stored default model", () => {
+    const { fake } = renderSetting({
+      defaultSelection: { baseModelId: "opus", effort: null },
+      effortByModel: {
+        opus: [
+          { value: "low", label: "Low" },
+          { value: "high", label: "High" },
+        ],
+      },
+    });
+
+    fireEvent.change(getSettingSelect("Default effort"), { target: { value: "high" } });
+    expect(fake.hostCommands).toEqual([
+      {
+        name: "setDefaultModel",
+        backendId: "opencode",
+        selection: { baseModelId: "opus", effort: "high" },
+      },
+    ]);
+  });
+
   it("selecting 'Agent default' clears the stored default", () => {
-    const persist = jest.fn().mockResolvedValue(undefined);
-    const manager = makeManager({
+    const { fake } = renderSetting({
       defaultSelection: { baseModelId: "opus", effort: "high" },
       effortByModel: { opus: [{ value: "high", label: "High" }] },
-      persist,
     });
-    render(<AgentDefaultModelSetting descriptor={makeDescriptor()} manager={manager} />);
     fireEvent.change(screen.getByDisplayValue("Opus"), {
       target: { value: "__agent_default__" },
     });
-    expect(persist).toHaveBeenCalledWith("opencode", null);
+    expect(fake.hostCommands).toEqual([
+      { name: "setDefaultModel", backendId: "opencode", selection: null },
+    ]);
   });
 
   it("hides the control only when there are no enabled models and no stored default", () => {
-    const manager = makeManager({ defaultSelection: null });
-    const { container } = render(
-      <AgentDefaultModelSetting descriptor={makeDescriptor([])} manager={manager} />
-    );
-    expect(container.firstChild).toBeNull();
+    const { view } = renderSetting({ defaultSelection: null, enabled: [] });
+    expect(view.container.firstChild).toBeNull();
   });
 
   it("keeps a stored default visible (and clearable) after its model is disabled", () => {
-    const persist = jest.fn().mockResolvedValue(undefined);
-    const manager = makeManager({
+    const { fake } = renderSetting({
       defaultSelection: { baseModelId: "opus", effort: "high" },
-      persist,
+      enabled: [],
     });
-    render(<AgentDefaultModelSetting descriptor={makeDescriptor([])} manager={manager} />);
     expect(screen.getByDisplayValue("opus (disabled)")).not.toBeNull();
     fireEvent.change(screen.getByDisplayValue("opus (disabled)"), {
       target: { value: "__agent_default__" },
     });
-    expect(persist).toHaveBeenCalledWith("opencode", null);
+    expect(fake.hostCommands).toEqual([
+      { name: "setDefaultModel", backendId: "opencode", selection: null },
+    ]);
   });
 
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/219 keeps a supported effort when changing the default model", () => {
-    const persist = jest.fn().mockResolvedValue(undefined);
-    const manager = makeManager({
+    const { fake } = renderSetting({
       defaultSelection: { baseModelId: "opus", effort: "high" },
       effortByModel: {
         sonnet: [
@@ -175,10 +195,14 @@ describe("AgentDefaultModelSetting", () => {
           { value: "high", label: "High" },
         ],
       },
-      persist,
     });
-    render(<AgentDefaultModelSetting descriptor={makeDescriptor()} manager={manager} />);
     fireEvent.change(getSettingSelect("Default model"), { target: { value: "sonnet" } });
-    expect(persist).toHaveBeenCalledWith("opencode", { baseModelId: "sonnet", effort: "high" });
+    expect(fake.hostCommands).toEqual([
+      {
+        name: "setDefaultModel",
+        backendId: "opencode",
+        selection: { baseModelId: "sonnet", effort: "high" },
+      },
+    ]);
   });
 });

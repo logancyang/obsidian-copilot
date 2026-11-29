@@ -54,7 +54,6 @@ import {
 import { MethodUnsupportedError } from "./errors";
 import { replayPersistedMode } from "./replayPersistedMode";
 import { applyModeSpec } from "./modeApply";
-import { modelCatalogSignature } from "./translateBackendState";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@copilot/protocol/scope";
 import { OrphanedProjectError, pickScopeNeighbor, resolveScopeCwd } from "./sessionScope";
 import {
@@ -178,6 +177,7 @@ export interface AgentSessionManagerOptions {
   sessionIndex?: AgentSessionIndex;
   copilotMcpServer?: CopilotMcpServer;
   chatExtensions?: readonly ChatExtension<unknown>[];
+  labelCopilotTool: (name: string) => string | null;
   resolveAgent?: (slug: string) => Promise<SessionAgent | null>;
   onChatReopened?: (chat: AgentSession) => void;
 }
@@ -826,6 +826,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(resolvedId),
       getDisplayName: (backendId) => this.resolveDescriptor(backendId).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       chatExtensions: this.opts.chatExtensions,
       mcpServers,
       agentSlug,
@@ -933,6 +934,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(resolvedId),
       getDisplayName: (id: BackendId) => this.resolveDescriptor(id).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       agentSlug: agent.slug,
       agent,
       observeSessionEvent,
@@ -1365,12 +1367,11 @@ export class AgentSessionManager {
   }
 
   async applySelection(
-    patch: { baseModelId?: string; effort?: string | null },
-    opts?: { expectBackendId?: BackendId }
+    internalId: string,
+    patch: { baseModelId?: string; effort?: string | null }
   ): Promise<void> {
-    const session = this.getActiveSession();
+    const session = this.sessions.get(internalId);
     if (!session) return;
-    if (opts?.expectBackendId && session.backendId !== opts.expectBackendId) return;
     const current = session.getState()?.model?.current;
     if (!current) return;
     const descriptor = this.resolveDescriptor(session.backendId);
@@ -1382,9 +1383,10 @@ export class AgentSessionManager {
     this.repairDefaultEffort(session.backendId, session.getState());
   }
 
-  async applyMode(backendId: BackendId, mode: CopilotMode, spec: ModeApplySpec): Promise<void> {
-    const session = this.getActiveSession();
-    if (!session || session.backendId !== backendId) return;
+  async applyMode(internalId: string, mode: CopilotMode, spec: ModeApplySpec): Promise<void> {
+    const session = this.sessions.get(internalId);
+    if (!session) return;
+    const { backendId } = session;
     const latestMapping = this.resolveDescriptor(backendId).getModeMapping?.(null, null);
     const latestNativeId =
       latestMapping?.kind === "setMode" ? latestMapping.canonical[mode] : undefined;
@@ -1544,19 +1546,6 @@ export class AgentSessionManager {
 
   subscribeModelCache(listener: () => void): () => void {
     return this.preloader.subscribe(listener);
-  }
-
-  getModelCacheSignature(backendId: BackendId): string {
-    const status = this.getPreloadStatus(backendId);
-    const catalog = modelCatalogSignature(this.getCachedModelCatalog(backendId));
-    const effort = this.getEffortCatalog(backendId);
-    const effortSig = effort
-      ? Object.keys(effort)
-          .sort()
-          .map((id) => `${id}:${effort[id].map((o) => o.value ?? "").join(",")}`)
-          .join("|")
-      : "";
-    return `${status}#${catalog}#${effortSig}`;
   }
 
   preloadModels(backendId: BackendId): Promise<void> {
@@ -1942,15 +1931,23 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/945
   findCallingChat(backendId: BackendId, backendSessionId: string | null): AgentSession | null {
     if (!backendSessionId) return null;
-    const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
-      entry ? [entry.session] : []
-    );
     return (
-      [...this.sessions.values(), ...unlisted].find(
+      this.openSessions().find(
         (session) =>
           session.backendId === backendId && session.getBackendSessionId() === backendSessionId
       ) ?? null
     );
+  }
+
+  relabelCopilotTools(): void {
+    for (const session of this.openSessions()) session.relabelCopilotTools();
+  }
+
+  private openSessions(): AgentSession[] {
+    const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
+      entry ? [entry.session] : []
+    );
+    return [...this.sessions.values(), ...unlisted];
   }
 
   async shutdown(): Promise<void> {
@@ -2375,6 +2372,7 @@ export class AgentSessionManager {
       getDescriptor: () => this.opts.resolveDescriptor(backendId),
       getDisplayName: (id) => this.resolveDescriptor(id).displayName,
       getApp: () => this.app,
+      labelCopilotTool: this.opts.labelCopilotTool,
       chatExtensions: this.opts.chatExtensions,
       agentSlug,
       agent,

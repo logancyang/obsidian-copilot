@@ -95,6 +95,7 @@ const EDITING_MESSAGES: AgentChatMessage[] = [
         vendorToolName: "Edit",
         toolKind: "edit",
         locations: [{ path: "Projects/Launch plan.md" }],
+        targetPath: "Projects/Launch plan.md",
       },
       {
         kind: "tool_call",
@@ -104,6 +105,7 @@ const EDITING_MESSAGES: AgentChatMessage[] = [
         vendorToolName: "Write",
         toolKind: "edit",
         locations: [{ path: "Projects/Launch checklist.md" }],
+        targetPath: "Projects/Launch checklist.md",
       },
       {
         kind: "text",

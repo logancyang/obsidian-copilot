@@ -14,19 +14,19 @@ import { getModelKeyFromModel } from "@/settings/model";
 import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
 import type {
   BackendDescriptor,
-  BackendState,
   EffortOption,
   EnabledModelEntry,
   InstallState,
   ModelEntry,
-  ModelState,
 } from "@/agentMode/session/types";
 import type { ModelActiveContext } from "./agentModelPickerHelpers";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { CopilotSettings } from "@/settings/model";
 import { buildPickerCatalog } from "@/agentMode/session/host/pickerCatalog";
+import type { CommandResult } from "@copilot/protocol/commands";
 import type { PickerAgent, PickerCatalog } from "@copilot/protocol/pickerCatalog";
+import type { ChatModelState } from "@copilot/protocol/session";
+import { Notice } from "obsidian";
 
 type ModelCatalog = NonNullable<ReturnType<AgentSessionManager["getCachedModelCatalog"]>>;
 
@@ -35,23 +35,6 @@ jest.mock("obsidian", () => ({
   Modal: class {},
   App: class {},
 }));
-
-function makeState(modelId: string): BackendState {
-  const entry = {
-    baseModelId: modelId,
-    name: modelId,
-    provider: "anthropic",
-    effortOptions: [],
-  };
-  return {
-    model: {
-      current: { baseModelId: modelId, effort: null },
-      availableModels: [entry],
-      apply: { kind: "setModel" },
-    },
-    mode: null,
-  };
-}
 
 function makeDescriptor(
   id: "codex" | "claude" | "opencode",
@@ -77,11 +60,10 @@ function makeModelEntry(baseModelId: string, name?: string): ModelEntry {
   };
 }
 
-function makeModelState(currentBaseId: string, available: ModelEntry[]): ModelState {
+function makeModelState(currentBaseId: string, available: ModelEntry[]): ChatModelState {
   return {
     current: { baseModelId: currentBaseId, effort: null },
-    availableModels: available,
-    apply: { kind: "setModel" },
+    currentEntry: available.find((entry) => entry.baseModelId === currentBaseId) ?? null,
   };
 }
 
@@ -94,26 +76,16 @@ function makeManager(opts: {
   preloadStatusById?: Record<string, "pending" | "ready" | "error" | "absent">;
   effortCatalogById?: Record<string, Record<string, EffortOption[]>>;
   defaultSelectionById?: Record<string, { baseModelId: string; effort: string | null } | null>;
-  setDefaultBackend?: jest.Mock;
-  applySelection?: jest.Mock;
-  persistDefaultSelection?: jest.Mock;
-  createSession?: jest.Mock;
-  replaceSessionInPlace?: jest.Mock;
-  closeSession?: jest.Mock;
 }): AgentSessionManager {
   return {
     getCachedModelCatalog: (id: string) => opts.catalogById?.[id] ?? null,
     getPreloadStatus: (id: string) => opts.preloadStatusById?.[id] ?? "absent",
     getEffortCatalog: (id: string) => opts.effortCatalogById?.[id] ?? null,
     getDefaultSelection: (id: string) => opts.defaultSelectionById?.[id] ?? null,
-    setDefaultBackend: opts.setDefaultBackend ?? jest.fn(),
-    applySelection: opts.applySelection ?? jest.fn().mockResolvedValue(undefined),
-    persistDefaultSelection: opts.persistDefaultSelection ?? jest.fn().mockResolvedValue(undefined),
-    createSession: opts.createSession ?? jest.fn().mockResolvedValue(undefined),
-    replaceSessionInPlace: opts.replaceSessionInPlace ?? jest.fn().mockResolvedValue(undefined),
-    closeSession: opts.closeSession ?? jest.fn().mockResolvedValue(undefined),
   } as unknown as AgentSessionManager;
 }
+
+const OK: CommandResult = { ok: true };
 
 const emptySettings = {
   providers: {},
@@ -171,7 +143,7 @@ function everyAgent(): BackendDescriptor[] {
 
 function noSessionContext(): ModelActiveContext {
   return {
-    activeSession: null,
+    isStarting: false,
     canSwitchModel: null,
     canSwitchEffort: null,
     activeBackendId: null,
@@ -187,49 +159,48 @@ function managerWithSonnet(): AgentSessionManager {
 
 describe("agentModelPickerHelpers", () => {
   describe("collectModelActiveContext()", () => {
-    it("uses the active session's current model", () => {
-      const activeState = makeState("active-model");
-      const manager = {
-        getActiveSession: () => ({
+    it("reads the chat's agent, model, current model entry, start and switch flags from its client state", () => {
+      const model = {
+        current: { baseModelId: "active-model", effort: "low" },
+        currentEntry: { baseModelId: "active-model", name: "Active", effortOptions: [] },
+      };
+
+      expect(
+        collectModelActiveContext({
           backendId: "codex",
-          getState: () => activeState,
-        }),
-        isTiedToAgent: () => false,
-      } as unknown as AgentSessionManager;
-
-      expect(collectModelActiveContext(manager, null, null).activeModelState).toBe(
-        activeState.model
-      );
-    });
-
-    it("returns no current model while the active session is starting", () => {
-      const manager = {
-        getActiveSession: () => ({
-          backendId: "codex",
-          getState: () => null,
-        }),
-        isTiedToAgent: () => false,
-      } as unknown as AgentSessionManager;
-
-      expect(collectModelActiveContext(manager, null, null).activeModelState).toBeNull();
+          model,
+          isStarting: true,
+          canSwitchModel: false,
+          canSwitchEffort: null,
+          canSwitchAgent: true,
+        })
+      ).toEqual({
+        isStarting: true,
+        canSwitchModel: false,
+        canSwitchEffort: null,
+        activeBackendId: "codex",
+        activeChatTiedToAgent: false,
+        activeModelState: model,
+        activeCurrentEntry: model.currentEntry,
+      });
     });
 
     it.each([
-      ["before its first message is sent", false],
-      ["after its first message is sent", true],
+      ["before its first message is sent", true, false],
+      ["after its first message is sent", false, true],
     ])(
-      "https://github.com/Brevilabs/obsidian-copilot-private/issues/908 ties a continued chat with carried messages to its agent only %s",
-      (_when, tied) => {
-        const manager = {
-          getActiveSession: () => ({
-            internalId: "continued",
-            backendId: "codex",
-            getState: () => null,
-          }),
-          isTiedToAgent: (id: string) => id === "continued" && tied,
-        } as unknown as AgentSessionManager;
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/908 ties a continued chat with carried messages to its agent only %s, as the host reports",
+      (_when, canSwitchAgent, tied) => {
+        const chat = {
+          backendId: "codex",
+          model: null,
+          isStarting: false,
+          canSwitchModel: null,
+          canSwitchEffort: null,
+          canSwitchAgent,
+        };
 
-        expect(collectModelActiveContext(manager, null, null).activeChatTiedToAgent).toBe(tied);
+        expect(collectModelActiveContext(chat).activeChatTiedToAgent).toBe(tied);
       }
     );
   });
@@ -417,7 +388,7 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "codex",
@@ -440,7 +411,7 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "codex",
@@ -463,7 +434,7 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "codex",
@@ -513,10 +484,7 @@ describe("agentModelPickerHelpers", () => {
         catalogById: { opencode: makeCatalog([pushed, enabled]) },
       });
       const ctx: ModelActiveContext = {
-        activeSession: {
-          backendId: "opencode",
-          getStatus: () => "idle",
-        } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "opencode",
@@ -550,10 +518,7 @@ describe("agentModelPickerHelpers", () => {
       } as unknown as BackendDescriptor;
       const manager = makeManager({ catalogById: { opencode: makeCatalog([agentDefault]) } });
       const ctx: ModelActiveContext = {
-        activeSession: {
-          backendId: "opencode",
-          getStatus: () => "starting",
-        } as unknown as AgentSession,
+        isStarting: true,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "opencode",
@@ -581,10 +546,7 @@ describe("agentModelPickerHelpers", () => {
       const codex = makeDescriptor("codex");
       const manager = makeManager({ catalogById: { codex: makeCatalog([agentDefault]) } });
       const ctx: ModelActiveContext = {
-        activeSession: {
-          backendId: "codex",
-          getStatus: () => "starting",
-        } as unknown as AgentSession,
+        isStarting: true,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "codex",
@@ -619,7 +581,7 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "codex",
@@ -647,7 +609,7 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "codex",
@@ -704,7 +666,7 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: "codex",
@@ -800,7 +762,7 @@ describe("agentModelPickerHelpers", () => {
       const claude = claudeWithInstallState({ kind: "absent" });
       const ctx: ModelActiveContext = {
         ...noSessionContext(),
-        activeSession: { backendId: "claude", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         activeBackendId: "claude",
       };
 
@@ -815,7 +777,7 @@ describe("agentModelPickerHelpers", () => {
 
     function ctxFor(backendId: "codex" | "claude" | "opencode"): ModelActiveContext {
       return {
-        activeSession: { backendId, getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
         activeBackendId: backendId,
@@ -1014,7 +976,7 @@ describe("agentModelPickerHelpers", () => {
         effortOptions: opts.effortOptions,
       };
       return {
-        activeSession: { backendId: "codex", getStatus: () => "idle" } as unknown as AgentSession,
+        isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: opts.canSwitchEffort ?? null,
         activeBackendId: "codex",
@@ -1025,13 +987,16 @@ describe("agentModelPickerHelpers", () => {
     }
 
     it("returns undefined when the current entry has no effort options", () => {
-      const got = buildEffortSibling(makeManager({}), ctxWith({ effortOptions: [] }));
+      const got = buildEffortSibling(
+        jest.fn(async () => OK),
+        ctxWith({ effortOptions: [] })
+      );
       expect(got).toBeUndefined();
     });
 
     it("disabled mirrors canSwitchEffort() === false", () => {
       const got = buildEffortSibling(
-        makeManager({}),
+        jest.fn(async () => OK),
         ctxWith({
           effortOptions: [{ value: "low", label: "Low" }],
           canSwitchEffort: false,
@@ -1040,16 +1005,34 @@ describe("agentModelPickerHelpers", () => {
       expect(got?.disabled).toBe(true);
     });
 
+    it("asks the chat to switch its effort alone, and shows the notice for a switch it refuses", async () => {
+      const command = jest.fn(
+        async (): Promise<CommandResult> => ({ ok: false, code: "failed", message: "x" })
+      );
+      jest.mocked(Notice).mockClear();
+
+      buildEffortSibling(
+        command,
+        ctxWith({ effortOptions: [{ value: "low", label: "Low" }] })
+      )?.onChange("low");
+      await command.mock.results[0].value;
+
+      expect(command).toHaveBeenCalledWith({ name: "selectModel", effort: "low" });
+      expect(jest.mocked(Notice).mock.calls).toEqual([
+        ["Failed to switch effort. Check the Copilot log for details."],
+      ]);
+    });
+
     it("disabled is false when canSwitchEffort returns true or null", () => {
       expect(
         buildEffortSibling(
-          makeManager({}),
+          jest.fn(async () => OK),
           ctxWith({ effortOptions: [{ value: "low", label: "Low" }], canSwitchEffort: true })
         )?.disabled
       ).toBe(false);
       expect(
         buildEffortSibling(
-          makeManager({}),
+          jest.fn(async () => OK),
           ctxWith({ effortOptions: [{ value: "low", label: "Low" }], canSwitchEffort: null })
         )?.disabled
       ).toBe(false);
@@ -1069,11 +1052,8 @@ describe("agentModelPickerHelpers", () => {
     }
 
     function ctxFor(activeBackendId: string | null): ModelActiveContext {
-      const session = activeBackendId
-        ? ({ backendId: activeBackendId, internalId: "tab-1" } as unknown as AgentSession)
-        : null;
       return {
-        activeSession: session,
+        isStarting: false,
         canSwitchModel: true,
         canSwitchEffort: null,
         activeBackendId,
@@ -1083,83 +1063,77 @@ describe("agentModelPickerHelpers", () => {
       };
     }
 
-    it("same-backend pick calls setDefaultBackend then applySelection with the chosen base", () => {
-      const setDefaultBackend = jest.fn();
-      const applySelection = jest.fn().mockResolvedValue(undefined);
-      const manager = makeManager({ setDefaultBackend, applySelection });
-      const entries = [pickerEntry("codex", "gpt-5")];
-      const onChange = buildModelOnChange(
-        manager,
-        catalogOf(manager, everyAgent()),
-        ctxFor("codex"),
-        entries
-      );
-      onChange("codex:gpt-5|agent");
-      expect(setDefaultBackend).toHaveBeenCalledWith("codex");
-      expect(applySelection).toHaveBeenCalledWith({ baseModelId: "gpt-5" });
-    });
-
-    it("same-backend pick with canSwitchModel === false does not call applySelection", () => {
-      const applySelection = jest.fn().mockResolvedValue(undefined);
-      const ctx = ctxFor("codex");
-      ctx.canSwitchModel = false;
-      const manager = makeManager({ applySelection });
-      const entries = [pickerEntry("codex", "gpt-5")];
-      const onChange = buildModelOnChange(manager, catalogOf(manager, everyAgent()), ctx, entries);
-      onChange("codex:gpt-5|agent");
-      expect(applySelection).not.toHaveBeenCalled();
-    });
-
-    it("cross-backend pick seeds the new session transiently without persisting the default", async () => {
-      const persistDefaultSelection = jest.fn().mockResolvedValue(undefined);
-      const replaceSessionInPlace = jest.fn().mockResolvedValue(undefined);
-      const setDefaultBackend = jest.fn();
-      const closeSession = jest.fn().mockResolvedValue(undefined);
+    function picked(ctx: ModelActiveContext, entries: ModelSelectorEntry[], modelKey: string) {
+      const command = jest.fn(async (): Promise<CommandResult> => OK);
       const manager = makeManager({
-        persistDefaultSelection,
-        replaceSessionInPlace,
-        setDefaultBackend,
-        closeSession,
         defaultSelectionById: { claude: { baseModelId: "old", effort: "low" } },
       });
-      const entries = [pickerEntry("claude", "opus")];
-      const onChange = buildModelOnChange(
-        manager,
-        catalogOf(manager, everyAgent()),
-        ctxFor("codex"),
-        entries
-      );
-      onChange("claude:opus|agent");
-      await new Promise((r) => window.setTimeout(r, 0));
-      expect(persistDefaultSelection).not.toHaveBeenCalled();
-      expect(replaceSessionInPlace).toHaveBeenCalledWith("tab-1", "claude", {
-        seedSelection: { baseModelId: "opus", effort: "low" },
-      });
-      expect(setDefaultBackend).toHaveBeenCalledWith("claude");
-      expect(closeSession).not.toHaveBeenCalled();
+      buildModelOnChange(command, catalogOf(manager, everyAgent()), ctx, entries)(modelKey);
+      return command;
+    }
+
+    it("same-backend pick asks the chat to switch to the chosen base", () => {
+      const command = picked(ctxFor("codex"), [pickerEntry("codex", "gpt-5")], "codex:gpt-5|agent");
+
+      expect(command).toHaveBeenCalledWith({ name: "selectModel", baseModelId: "gpt-5" });
     });
 
+    it("same-backend pick on a chat that cannot switch model says so and asks the chat for nothing", () => {
+      const ctx = ctxFor("codex");
+      ctx.canSwitchModel = false;
+      jest.mocked(Notice).mockClear();
+
+      const command = picked(ctx, [pickerEntry("codex", "gpt-5")], "codex:gpt-5|agent");
+
+      expect(command).not.toHaveBeenCalled();
+      expect(jest.mocked(Notice).mock.calls).toEqual([
+        ["This agent doesn't support switching models mid-chat."],
+      ]);
+    });
+
+    it("cross-backend pick asks the chat to switch agent, seeded with the other agent's saved effort", () => {
+      const command = picked(ctxFor("codex"), [pickerEntry("claude", "opus")], "claude:opus|agent");
+
+      expect(command).toHaveBeenCalledWith({
+        name: "switchAgent",
+        backendId: "claude",
+        baseModelId: "opus",
+        effort: "low",
+      });
+    });
+
+    it.each<[string, CommandResult, string[]]>([
+      [
+        "a switch that failed",
+        { ok: false, code: "failed", message: "x" },
+        ["Failed to start claude. Check the Copilot log for details."],
+      ],
+      ["a chat tied to its agent", { ok: false, code: "unsupported", message: "x" }, []],
+      ["a switch that happened", { ok: true }, []],
+    ])(
+      "cross-backend pick shows the notice the desktop showed for %s",
+      async (_case, result, notices) => {
+        const command = jest.fn(async () => result);
+        const manager = makeManager({});
+        jest.mocked(Notice).mockClear();
+
+        buildModelOnChange(command, catalogOf(manager, everyAgent()), ctxFor("codex"), [
+          pickerEntry("claude", "opus"),
+        ])("claude:opus|agent");
+        await command.mock.results[0].value;
+
+        expect(jest.mocked(Notice).mock.calls.map(([text]) => text)).toEqual(notices);
+      }
+    );
+
     it("ignores entries with no _backendId or unresolvable baseModelId", () => {
-      const setDefaultBackend = jest.fn();
-      const applySelection = jest.fn();
-      const manager = makeManager({ setDefaultBackend, applySelection });
-      const entries = [
-        {
-          name: "no-backend",
-          provider: "agent",
-          enabled: true,
-          displayName: "x",
-        },
-      ];
-      const onChange = buildModelOnChange(
-        manager,
-        catalogOf(manager, everyAgent()),
+      const command = picked(
         ctxFor("codex"),
-        entries
+        [{ name: "no-backend", provider: "agent", enabled: true, displayName: "x" }],
+        "no-backend|agent"
       );
-      onChange("no-backend|agent");
-      expect(setDefaultBackend).not.toHaveBeenCalled();
-      expect(applySelection).not.toHaveBeenCalled();
+
+      expect(command).not.toHaveBeenCalled();
     });
   });
 

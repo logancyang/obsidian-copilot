@@ -5,7 +5,6 @@ import { ChatCardSlotsContext, placeChatCards, type ActOnChatCard } from "@/agen
 import type CopilotPlugin from "@/main";
 import { ToolPermissionCard } from "@/agentMode/ui/ToolPermissionCard";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
-import { toolUseLabel } from "@/agentMode/session/copilotToolCalls";
 import { useAgentTasks } from "@/agentMode/ui/AgentTasksContext";
 import { permissionRequesterName } from "@/agentMode/ui/taskDisplay";
 import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
@@ -282,7 +281,7 @@ const AgentChatMessages = memo(
           : undefined,
       [messages, pendingPermission]
     );
-    const pendingCopilotTool = toolUseLabel(pendingToolCall?.copilotTools);
+    const pendingCopilotTool = pendingToolCall?.label;
     // A connector tool's request names it by the service's id, which users don't know.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
     const pendingRequest = useMemo(

@@ -6,18 +6,6 @@ export interface EditTargetSource {
   diffPaths?: readonly string[];
 }
 
-export function diffTargetPaths(
-  outputs: ReadonlyArray<{ type: string; path?: string | null }> | null | undefined
-): string[] {
-  const paths = new Set<string>();
-  for (const output of outputs ?? []) {
-    if (output.type === "diff" && typeof output.path === "string" && output.path.length > 0) {
-      paths.add(output.path);
-    }
-  }
-  return [...paths];
-}
-
 // One file must map to one capture key, and backslashes must not slip hidden or outside paths past capture.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/347
 export function toVaultTargetPath(path: string, vaultBase: string | null): string {

@@ -1,5 +1,5 @@
 import type { ActivityMember } from "@/agentMode/ui/activityGroups";
-import { lookupToolSummary, type ToolSummaryContext } from "@/agentMode/ui/toolSummaries";
+import { lookupToolSummary } from "@/agentMode/ui/toolSummaries";
 
 const REASONING_LABEL = "Reasoning";
 
@@ -15,11 +15,7 @@ export function isReasoningActive(members: ActivityMember[], atLiveEdge: boolean
   );
 }
 
-export function activityLiveStep(
-  members: ActivityMember[],
-  atLiveEdge: boolean,
-  ctx?: ToolSummaryContext
-): string | null {
+export function activityLiveStep(members: ActivityMember[], atLiveEdge: boolean): string | null {
   if (!atLiveEdge) return null;
   if (isReasoningActive(members, atLiveEdge)) return REASONING_LABEL;
   for (let i = members.length - 1; i >= 0; i--) {
@@ -27,7 +23,7 @@ export function activityLiveStep(
     if (member.type !== "action") continue;
     const status = member.part.status;
     if (status === "pending" || status === "in_progress") {
-      return lookupToolSummary(member.part).collapsedLine(member.part, ctx);
+      return lookupToolSummary(member.part).collapsedLine(member.part);
     }
   }
   return null;
