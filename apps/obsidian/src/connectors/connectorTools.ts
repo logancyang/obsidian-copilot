@@ -52,6 +52,12 @@ export interface ConnectorToolDescription {
 // A name shortened to fit agents' length cap can't be read back, so the chat looks up the names Copilot listed, and reads a restored chat's not-yet-listed name by its catalog prefix.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
 const listedToolNames = new Map<string, ConnectorToolDescription>();
+const toolNameListeners = new Set<() => void>();
+
+export function subscribeToListedToolNames(listener: () => void): () => void {
+  toolNameListeners.add(listener);
+  return () => toolNameListeners.delete(listener);
+}
 
 export function describeConnectorTool(agentName: string): ConnectorToolDescription | null {
   const listed = listedToolNames.get(agentName);
@@ -480,6 +486,7 @@ export function defineTools(
   definitions.forEach(({ name }, i) =>
     listedToolNames.set(name, { serviceName: service.name, toolName: tools[i].name })
   );
+  toolNameListeners.forEach((listener) => listener());
   return {
     toolNames: new Map(definitions.map((definition, i) => [definition.name, tools[i].name])),
     definitions,

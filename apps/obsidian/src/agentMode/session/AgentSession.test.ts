@@ -4906,6 +4906,58 @@ describe("AgentSession", () => {
       });
     });
 
+    describe("relabelCopilotTools()", () => {
+      const acmeSearch: SessionEvent["update"] = {
+        sessionUpdate: "tool_call",
+        toolCallId: "search",
+        title: "acme_search",
+        kind: "other",
+        status: "completed",
+        mcpServer: "obsidian-copilot",
+        vendorToolName: "acme_search",
+      };
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 relabels a reopened chat's Copilot tool call once its service's tools are listed, and tells the chat's listeners", () => {
+        const mock = makeMockBackend();
+        let listed = false;
+        const session = makeAwaitingResumeSession(mock, {
+          labelCopilotTool: (name) => (listed && name === "acme_search" ? "Acme · Search" : null),
+        });
+        mock.emitUpdate(replayText("user_message_chunk", "search acme", "u1"));
+        mock.emitUpdate(acmeSearch);
+        session.completeResume(emptyState());
+        const onMessagesChanged = jest.fn();
+        subscribeTo(session, { onMessagesChanged });
+        expect(aiMessage(session)?.parts).toMatchObject([
+          { id: "search", label: "obsidian-copilot · Acme search" },
+        ]);
+
+        listed = true;
+        session.relabelCopilotTools();
+
+        expect(aiMessage(session)?.parts).toMatchObject([{ id: "search", label: "Acme · Search" }]);
+        expect(onMessagesChanged).toHaveBeenCalledTimes(1);
+      });
+
+      it("leaves the transcript and its listeners alone when every label is unchanged", () => {
+        const mock = makeMockBackend();
+        const session = makeAwaitingResumeSession(mock, {
+          labelCopilotTool: () => "Acme · Search",
+        });
+        mock.emitUpdate(replayText("user_message_chunk", "search acme", "u1"));
+        mock.emitUpdate(acmeSearch);
+        session.completeResume(emptyState());
+        const messages = session.store.getMessages();
+        const onMessagesChanged = jest.fn();
+        subscribeTo(session, { onMessagesChanged });
+
+        session.relabelCopilotTools();
+
+        expect(session.store.getMessages()).toBe(messages);
+        expect(onMessagesChanged).not.toHaveBeenCalled();
+      });
+    });
+
     describe("loadDisplayMessages()", () => {
       it("replaces the transcript and notifies subscribers so an open view re-renders", () => {
         const mock = makeMockBackend();

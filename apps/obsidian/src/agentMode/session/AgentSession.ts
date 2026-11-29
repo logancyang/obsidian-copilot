@@ -667,6 +667,23 @@ export class AgentSession implements ChatStateHost, ChatView {
     this.notifyMessages();
   }
 
+  // A chat reopened before a service's tools were listed labels its calls by their raw names, which a later listing corrects. https://github.com/Brevilabs/obsidian-copilot-private/issues/609
+  relabelCopilotTools(): void {
+    let changed = false;
+    for (const message of this.store.getMessages()) {
+      for (const part of message.parts ?? []) {
+        if (part.kind !== "tool_call" || !part.copilotTools) continue;
+        const relabelled = mergeToolCallUpdate(
+          part,
+          { toolCallId: part.id },
+          this.toolPartLabels()
+        );
+        changed = this.store.upsertAgentPart(message.id, relabelled) || changed;
+      }
+    }
+    if (changed) this.notifyMessages();
+  }
+
   resendSavedHistoryOnNextTurn(): void {
     this.resendSavedHistory = true;
   }

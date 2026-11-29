@@ -23,7 +23,7 @@ import {
   isServiceConnected,
 } from "@/connectors/agentMode/connectorCards";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
-import { connectorToolLabel } from "@/connectors/connectorTools";
+import { connectorToolLabel, subscribeToListedToolNames } from "@/connectors/connectorTools";
 import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
 import { backendRegistry, listBackendDescriptors } from "./backends/registry";
@@ -457,6 +457,7 @@ export function createAgentSessionManager(
     onChatReopened: restoreRelayedRuns,
   });
   managerRef = manager;
+  plugin.register(subscribeToListedToolNames(() => manager.relabelCopilotTools()));
   const sessionHost = new SessionHost(
     manager,
     {

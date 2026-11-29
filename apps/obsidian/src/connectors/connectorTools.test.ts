@@ -8,8 +8,10 @@ import {
   bearerHeader,
   ConnectorTools,
   connectorToolLabel,
+  defineTools,
   describeConnectorTool,
   NeedsLoginError,
+  subscribeToListedToolNames,
 } from "@/connectors/connectorTools";
 import { CustomConnectors } from "@/connectors/custom/customConnectors";
 import { FakeProcess } from "@/connectors/custom/testing/fakeCustomProcess";
@@ -1019,6 +1021,29 @@ describe("connectorTools", () => {
 
     it("returns null for a Copilot tool that is not a connector tool", () => {
       expect(connectorToolLabel("miyo_search")).toBeNull();
+    });
+  });
+
+  describe("subscribeToListedToolNames()", () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 tells the listener each time a service's tools are listed, after their labels can be read, until it unsubscribes", () => {
+      const labels: Array<string | null> = [];
+      const unsubscribe = subscribeToListedToolNames(() =>
+        labels.push(connectorToolLabel("acme_search"))
+      );
+
+      defineTools(
+        { id: "acme", name: "Acme" },
+        [{ name: "search" }],
+        MAX_PROVIDED_TOOL_NAME_LENGTH
+      );
+      unsubscribe();
+      defineTools(
+        { id: "acme", name: "Acme" },
+        [{ name: "search" }],
+        MAX_PROVIDED_TOOL_NAME_LENGTH
+      );
+
+      expect(labels).toEqual(["Acme · Search"]);
     });
   });
 });

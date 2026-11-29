@@ -266,6 +266,7 @@ function makeMockSession(overrides: {
       labelSource = source;
     },
     setLabel: jest.fn(),
+    relabelCopilotTools: jest.fn(),
     loadDisplayMessages: jest.fn((messages) => {
       displayMessages = messages;
       hasUserVisibleMessages = messages.length > 0;
@@ -1920,6 +1921,24 @@ describe("AgentSessionManager", () => {
           ).toBeNull();
         }
       );
+    });
+
+    describe("relabelCopilotTools()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 has every open chat, an asked agent's included, relabel its Copilot tool calls", async () => {
+        const mgr = buildManager();
+        const listed = await mgr.createSession();
+        const asked = await mgr.startUnlistedSession({
+          projectId: GLOBAL_SCOPE,
+          mode: null,
+          agent: { slug: "maya", prompt: "Maya" },
+          observeSessionEvent: jest.fn(),
+        });
+
+        mgr.relabelCopilotTools();
+
+        expect(listed.relabelCopilotTools).toHaveBeenCalledTimes(1);
+        expect(asked.relabelCopilotTools).toHaveBeenCalledTimes(1);
+      });
     });
 
     describe("isUnlistedSession()", () => {

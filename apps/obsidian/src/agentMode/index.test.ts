@@ -14,6 +14,7 @@ import { BackendConfigRegistry } from "@/modelManagement";
 import { isObsidianCliEnabled } from "@/services/obsidianCli/ObsidianCliClient";
 import { createCopilotMcpServer } from "./session/copilotMcpServer";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
+import { defineTools } from "@/connectors/connectorTools";
 import { createDefaultPermissionPrompter } from "./ui/permissionPrompter";
 import { fakeChat } from "./session/testing/fakeChat";
 import { FakeHostChat } from "./session/host/testing/fakeHostChats";
@@ -173,6 +174,7 @@ const mockManager = {
   onInstallStateChanged: jest.fn(async (_id: string) => {}),
   findCallingChat: jest.fn((_backendId: string, _sessionId: string | null): unknown => null),
   getSession: jest.fn((_id: string): unknown => null),
+  relabelCopilotTools: jest.fn(),
 };
 let plugin: CopilotPlugin;
 const chatHistoryLastAccessedAt = new RecentUsageManager<string>();
@@ -306,6 +308,22 @@ describe("agentMode", () => {
       for (const [cleanup] of jest.mocked(plugin.register).mock.calls) cleanup();
 
       expect(chat.listeners.size).toBe(0);
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 has open chats relabel their Copilot tool calls each time a service's tools are listed, until the plugin unloads", () => {
+      const listAcme = (): number => {
+        mockManager.relabelCopilotTools.mockClear();
+        defineTools({ id: "acme", name: "Acme" }, [{ name: "search" }], 64);
+        return mockManager.relabelCopilotTools.mock.calls.length;
+      };
+      const beforeLoad = listAcme();
+      createAgentSessionManager({} as App, plugin, customAgents);
+
+      const whileLoaded = listAcme();
+      for (const [cleanup] of jest.mocked(plugin.register).mock.calls) cleanup();
+      const afterUnload = listAcme();
+
+      expect([whileLoaded - beforeLoad, afterUnload - beforeLoad]).toEqual([1, 0]);
     });
 
     it("opens the plugin's current self-host web search channel each time a backend asks, and fails when the plugin has none", async () => {

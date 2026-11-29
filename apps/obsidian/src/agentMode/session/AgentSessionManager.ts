@@ -1945,15 +1945,23 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/945
   findCallingChat(backendId: BackendId, backendSessionId: string | null): AgentSession | null {
     if (!backendSessionId) return null;
-    const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
-      entry ? [entry.session] : []
-    );
     return (
-      [...this.sessions.values(), ...unlisted].find(
+      this.openSessions().find(
         (session) =>
           session.backendId === backendId && session.getBackendSessionId() === backendSessionId
       ) ?? null
     );
+  }
+
+  relabelCopilotTools(): void {
+    for (const session of this.openSessions()) session.relabelCopilotTools();
+  }
+
+  private openSessions(): AgentSession[] {
+    const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
+      entry ? [entry.session] : []
+    );
+    return [...this.sessions.values(), ...unlisted];
   }
 
   async shutdown(): Promise<void> {
