@@ -18,7 +18,6 @@ export interface MessageRowDraw {
 }
 
 export interface MessageRowKind<D> {
-  id: string;
   claim(messages: readonly LiveChatMessage[]): ReadonlyMap<string, D>;
   render(message: LiveChatMessage, data: D, row: MessageRowContext): MessageRowDraw;
   typedByUser?: boolean;
@@ -38,7 +37,6 @@ export function defineMessageRowKind<D>(kind: MessageRowKind<D>): MessageRowKind
 // throws to surface the missing provider. https://github.com/Brevilabs/obsidian-copilot-private/issues/995
 const UNPROVIDED_MESSAGE_ROW_KINDS: readonly MessageRowKind<unknown>[] = Object.freeze([
   defineMessageRowKind({
-    id: "unprovided-message-row-kinds",
     claim(): never {
       throw new Error(
         "No message row kinds are provided to draw a chat's messages. Render the pane under MessageRowKindsContext.Provider."

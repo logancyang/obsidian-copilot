@@ -19,12 +19,11 @@ const TRANSCRIPT = [
   message("both", "SHOUT and hello"),
 ];
 
-function wordKind(id: string, word: RegExp): MessageRowKind<unknown> {
+function wordKind(name: string, word: RegExp): MessageRowKind<unknown> {
   return defineMessageRowKind({
-    id,
     claim: (messages) =>
       new Map(messages.filter((m) => word.test(m.message)).map((m) => [m.id, m.message.length])),
-    render: (_message, length) => ({ body: <span>{`${id} ${length}`}</span> }),
+    render: (_message, length) => ({ body: <span>{`${name} ${length}`}</span> }),
   });
 }
 
@@ -53,7 +52,6 @@ describe("messageRowKinds", () => {
   describe("rowKindRequester()", () => {
     const TASKS = defineMessageRowKind({
       ...SHOUTS,
-      id: "tasks",
       requester: (requester) =>
         typeof requester === "object" && "taskId" in requester
           ? `task ${requester.taskId}`
@@ -74,8 +72,10 @@ describe("messageRowKinds", () => {
 
   describe("defineMessageRowKind()", () => {
     it("returns the kind unchanged and frozen", () => {
-      expect(SHOUTS.id).toBe("shouts");
-      expect(Object.isFrozen(SHOUTS)).toBe(true);
+      const kind = { claim: () => new Map(), render: () => ({}) };
+
+      expect(defineMessageRowKind(kind)).toBe(kind);
+      expect(Object.isFrozen(kind)).toBe(true);
     });
   });
 

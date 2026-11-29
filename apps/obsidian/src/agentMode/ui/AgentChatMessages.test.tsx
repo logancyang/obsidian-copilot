@@ -1061,7 +1061,6 @@ describe("AgentChatMessages", () => {
 
     describe("a message a row kind from the composition claims", () => {
       const NOTE_KIND = defineMessageRowKind({
-        id: "notes",
         claim: (messages) =>
           new Map(
             messages.filter((m) => m.message.startsWith("note:")).map((m) => [m.id, m.message])
@@ -1077,7 +1076,6 @@ describe("AgentChatMessages", () => {
         typedByUser: false,
       });
       const TRAIL_KIND = defineMessageRowKind({
-        id: "trail extras",
         claim: (messages) =>
           new Map(messages.filter((m) => m.sender === AI_SENDER).map((m) => [m.id, m.id])),
         render: (_message, id) => ({

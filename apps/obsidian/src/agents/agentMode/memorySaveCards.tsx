@@ -103,7 +103,6 @@ export function savedRuleLines(app: App): (message: LiveChatMessage) => React.Re
 
 export function memorySaveRowKind(app: App): MessageRowKind<unknown> {
   return defineMessageRowKind({
-    id: "memory-saves",
     claim: (messages) =>
       new Map(
         messages.flatMap((m) => (m.memorySaves?.length ? [[m.id, m.memorySaves] as const] : []))

@@ -2,7 +2,8 @@ import * as agentHomeShelfStories from "@/agentMode/ui/AgentHomeShelf.stories";
 import { FEEDBACK_OFFER } from "@/agentMode/session/feedback/feedbackOffer";
 import { AGENT_DRAFT_CARD } from "@/agents/agentMode/agentDraftCard";
 import { ChatCardSlotsContext } from "@/agentMode/ui/chatCards";
-import { MessageRowKindsContext } from "@/agentMode/ui/messageRowKinds";
+import { claimMessageRows, MessageRowKindsContext } from "@/agentMode/ui/messageRowKinds";
+import { formatAgentReply } from "@/agents/agentReply";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import * as galleryHostStories from "@/components/gallery-hosts.stories";
 import * as badgeStories from "@/components/ui/badge.stories";
@@ -648,9 +649,28 @@ describe("Gallery", () => {
     });
 
     it("renders a story in a host with an app under the app's message row kinds, so a pane story draws the rows the plugin draws (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      const relay = formatAgentReply({
+        agent: "maya",
+        name: "Maya",
+        mention: "m1",
+        reply: "Hi",
+        changed: [],
+      });
+      const rows = [
+        { id: "relay", sender: "user", message: relay, timestamp: null, isVisible: true },
+        { id: "typed", sender: "user", message: "Hi", timestamp: null, isVisible: true },
+        {
+          id: "saved",
+          sender: "ai",
+          message: "Noted.",
+          timestamp: null,
+          isVisible: true,
+          memorySaves: [{ agentName: "Maya", memoryPath: "m.md", rule: "Be brief." }],
+        },
+      ];
       function RowKindsProbe(): React.ReactElement {
-        const ids = React.useContext(MessageRowKindsContext).map((kind) => kind.id);
-        return <span>{ids.join(", ")}</span>;
+        const claimed = claimMessageRows(rows, React.useContext(MessageRowKindsContext));
+        return <span>{[...claimed.keys()].join(", ")}</span>;
       }
       const catalog = createGalleryCatalog(
         [
@@ -663,7 +683,7 @@ describe("Gallery", () => {
       );
       const gallery = render(<GalleryHarness catalog={catalog} />);
 
-      expect(gallery.getByText("asked-teammate, memory-saves")).toBeTruthy();
+      expect(gallery.getByText("relay, saved")).toBeTruthy();
 
       gallery.unmount();
     });

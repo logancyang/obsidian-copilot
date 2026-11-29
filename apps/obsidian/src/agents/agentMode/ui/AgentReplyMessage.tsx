@@ -91,7 +91,6 @@ export function askedTeammateRowKind(
   savedRules: (message: LiveChatMessage) => React.ReactNode
 ): MessageRowKind<unknown> {
   return defineMessageRowKind<RelayRun>({
-    id: "asked-teammate",
     claim: relayRuns,
     render: (message, { relay, run }, row) => ({
       body: (
