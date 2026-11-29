@@ -332,9 +332,9 @@ export const AgentChatInput = memo(function AgentChatInput({
     async (item: QueuedAgentMessage) => {
       setLoading(true);
       try {
-        const sent = command(sendCommand(item));
-        if (item.rawInput) updateUserMessageHistory(item.rawInput);
-        if (!(await sent).ok) new Notice("Failed to send message. Please try again.");
+        const result = await command(sendCommand(item));
+        if (!result.ok) new Notice("Failed to send message. Please try again.");
+        else if (item.rawInput) updateUserMessageHistory(item.rawInput);
       } finally {
         setLoading(false);
       }
@@ -346,11 +346,13 @@ export const AgentChatInput = memo(function AgentChatInput({
   const sendMidTurn = useCallback(
     (item: QueuedAgentMessage) => {
       void command(sendCommand(item)).then((result) => {
-        if (result.ok) return;
+        if (result.ok) {
+          if (item.rawInput) updateUserMessageHistory(item.rawInput);
+          return;
+        }
         new Notice("Failed to send message. Please try again.");
         restoreToComposer([item]);
       });
-      if (item.rawInput) updateUserMessageHistory(item.rawInput);
     },
     [command, restoreToComposer, updateUserMessageHistory]
   );

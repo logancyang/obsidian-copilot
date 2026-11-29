@@ -1255,6 +1255,31 @@ describe("AgentChatInput", () => {
       expect(draft.input).toBe("keep this text");
     });
 
+    it("adds a message the chat takes to the input history, and one it refuses to none, saying that send failed", async () => {
+      jest.mocked(Notice).mockClear();
+      const updateUserMessageHistory = jest.fn();
+      const refusing = {
+        sendMessage: jest.fn(() => {
+          throw new Error("Session is still starting");
+        }),
+        takeWithdrawnPrompts: () => [],
+      } as unknown as FakeComposerChat;
+      const { unmount } = renderInput(refusing, makeDraft({ input: "refused" }), {
+        updateUserMessageHistory,
+      });
+      fireEvent.click(screen.getByText("send"));
+      await waitFor(() =>
+        expect(Notice).toHaveBeenCalledWith("Failed to send message. Please try again.")
+      );
+      unmount();
+
+      renderInput(makeBackend(), makeDraft({ input: "taken" }), { updateUserMessageHistory });
+      fireEvent.click(screen.getByText("send"));
+
+      await waitFor(() => expect(updateUserMessageHistory).toHaveBeenCalledWith("taken"));
+      expect(updateUserMessageHistory).toHaveBeenCalledTimes(1);
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/788 shows Stop only while the main reply runs, not while the chat waits on background subagents", () => {
       const draft = makeDraft({ loading: false });
       const chat = makeBackend();
