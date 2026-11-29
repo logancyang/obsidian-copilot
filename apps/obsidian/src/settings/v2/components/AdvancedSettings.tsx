@@ -38,7 +38,8 @@ export const AdvancedSettings: React.FC = () => {
       const { openReportIssueModal } = await import("@/agentMode");
       openReportIssueModal(plugin, {
         activeBackend:
-          plugin.agentSessionManager?.getActiveSession()?.backendId ??
+          (plugin.agentDesktopView &&
+            plugin.agentSessionManager?.getShownSession(plugin.agentDesktopView)?.backendId) ??
           settings.agentMode.activeBackend,
       });
     })();

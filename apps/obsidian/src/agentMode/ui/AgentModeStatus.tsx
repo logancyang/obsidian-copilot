@@ -6,19 +6,29 @@ import {
   useSessionBackendDescriptor,
 } from "@/agentMode/ui/useBackendDescriptor";
 import { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import type { ViewId } from "@/agentMode/session/types";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { Notice } from "obsidian";
+import type { LiveChatId } from "@copilot/protocol/session";
 import React from "react";
 
 interface Props {
   manager?: AgentSessionManager;
+  view: ViewId;
+  liveChatId: LiveChatId | null;
   plugin: CopilotPlugin;
   onInstallClick: () => void;
 }
 
-export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallClick }) => {
-  const descriptor = useSessionBackendDescriptor(manager);
+export const AgentModeStatus: React.FC<Props> = ({
+  manager,
+  view,
+  liveChatId,
+  plugin,
+  onInstallClick,
+}) => {
+  const descriptor = useSessionBackendDescriptor(manager, liveChatId);
   const installState = useBackendInstallState(descriptor);
   const managedInstall = useManagedInstallActionState(descriptor, plugin);
   const auth = useBackendAuthState(descriptor);
@@ -170,7 +180,7 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/475
     const retry = heldConfigChange
       ? manager.applyHeldConfigChange(descriptor.id)
-      : manager.getOrCreateActiveSession();
+      : manager.getOrCreateShownSession(view);
     retry.catch((e) => {
       logError("[AgentMode] retry failed", e);
     });

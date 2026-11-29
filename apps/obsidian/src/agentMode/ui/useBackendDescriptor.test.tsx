@@ -53,7 +53,8 @@ function makeManager() {
       return () => listeners.delete(listener);
     },
     getStartingBackendId: () => startingBackendId,
-    getActiveSession: () => (activeBackendId ? { backendId: activeBackendId } : null),
+    getSession: (id: string) =>
+      id === "chat-1" && activeBackendId ? { backendId: activeBackendId } : null,
   } as unknown as AgentSessionManager;
 
   return {
@@ -121,7 +122,7 @@ describe("useBackendDescriptor", () => {
   });
 
   describe("useSessionBackendDescriptor()", () => {
-    it("tracks starting and active session backend changes", () => {
+    it("follows the starting agent while a chat starts, then the named chat's agent, then the default agent", () => {
       const fallback = descriptor("fallback");
       const claude = descriptor("claude");
       const codex = descriptor("codex");
@@ -129,7 +130,11 @@ describe("useBackendDescriptor", () => {
       registry.codex = codex;
       mockGetActiveBackendDescriptor.mockReturnValue(fallback);
       const fake = makeManager();
-      const { result } = renderHook(() => useSessionBackendDescriptor(fake.manager));
+      const { result, rerender } = renderHook(
+        ({ liveChatId }: { liveChatId: string | null }) =>
+          useSessionBackendDescriptor(fake.manager, liveChatId),
+        { initialProps: { liveChatId: "chat-1" } }
+      );
 
       expect(result.current).toBe(fallback);
       act(() => fake.emit({ active: "codex" }));
@@ -138,12 +143,14 @@ describe("useBackendDescriptor", () => {
       expect(result.current).toBe(claude);
       act(() => fake.emit({ starting: null }));
       expect(result.current).toBe(codex);
+      rerender({ liveChatId: null });
+      expect(result.current).toBe(fallback);
     });
 
     it("unsubscribes from manager changes on unmount", () => {
       mockGetActiveBackendDescriptor.mockReturnValue(descriptor("fallback"));
       const fake = makeManager();
-      const { unmount } = renderHook(() => useSessionBackendDescriptor(fake.manager));
+      const { unmount } = renderHook(() => useSessionBackendDescriptor(fake.manager, null));
 
       unmount();
 

@@ -33,6 +33,7 @@ function makeView(agentSessionManager: object | undefined, customAgents?: Custom
   const plugin = {
     app: {},
     agentSessionManager,
+    agentDesktopView: "desktop",
     register: jest.fn(),
   } as unknown as CopilotPlugin;
   const leaf = { app: plugin.app, detach: jest.fn() } as unknown as WorkspaceLeaf;

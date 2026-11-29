@@ -1,3 +1,4 @@
+import { EMPTY_CLIENT_VIEW } from "@copilot/protocol/view";
 import { chatTabs, type TabChat } from "@/agentMode/session/host/chatTabs";
 import { FakeTabChat, FakeTabsManager } from "@/agentMode/session/host/testing/fakeTabsManager";
 import type { LiveChatTab } from "@/agentMode/session/types";
@@ -143,14 +144,37 @@ describe("chatTabs", () => {
       });
     });
 
+    describe("views", () => {
+      it("opens a view of the manager's own for each connection, reads each one apart, and closes it when the connection ends", () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1"), new FakeTabChat("chat-2")]);
+        const { views } = tabsOf(manager);
+        const onChange = jest.fn();
+        const stop = views.subscribe(onChange);
+        const desktop = views.open();
+        const phone = views.open();
+
+        manager.showChat(desktop, "chat-1");
+        manager.setView(phone, { shown: "chat-2", scopeId: "garden" });
+
+        expect(desktop).not.toBe(phone);
+        expect(views.read(desktop)).toEqual({ shown: "chat-1", scopeId: "__global__" });
+        expect(views.read(phone)).toEqual({ shown: "chat-2", scopeId: "garden" });
+        expect(onChange).toHaveBeenCalledTimes(2);
+        views.close(phone);
+        expect(manager.closedViews).toEqual([phone]);
+        stop();
+        expect(manager.listeners.size).toBe(0);
+      });
+    });
+
     describe("run()", () => {
-      it("starts a chat for createChat and answers once the chat exists", async () => {
+      it("starts a chat shown in the asking connection's view for createChat and answers once the chat exists", async () => {
         const manager = new FakeTabsManager();
 
-        await expect(tabsOf(manager).run({ name: "createChat" })).resolves.toEqual({
+        await expect(tabsOf(manager).run({ name: "createChat" }, "phone")).resolves.toEqual({
           ok: true,
         });
-        expect(manager.created).toEqual([1]);
+        expect(manager.created).toEqual(["phone"]);
       });
 
       it(`answers createChat as failed without the error's text when the chat cannot start, and logs the error on the host (${ISSUE})`, async () => {
@@ -160,42 +184,98 @@ describe("chatTabs", () => {
           throw error;
         };
 
-        const result = await tabsOf(manager).run({ name: "createChat" });
+        const result = await tabsOf(manager).run({ name: "createChat" }, "desktop");
 
         expect(result).toMatchObject({ ok: false, code: "failed" });
         expect(JSON.stringify(result)).not.toContain("/Users/someone");
         expect(logError).toHaveBeenCalledWith("[AgentMode] createChat failed", error);
       });
 
-      it("takes a tab off the strip for closeTab without closing its chat", async () => {
+      it("takes a tab off the strip for closeTab without closing its chat, moving the asking connection's view", async () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
         await expect(
-          tabsOf(manager).run({ name: "closeTab", liveChatId: "chat-1" })
+          tabsOf(manager).run({ name: "closeTab", liveChatId: "chat-1" }, "phone")
         ).resolves.toEqual({ ok: true });
-        expect(manager.detached).toEqual(["chat-1"]);
+        expect(manager.detached).toEqual([["phone", "chat-1"]]);
       });
 
       it("renames a tabbed chat for renameChat", async () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
         await expect(
-          tabsOf(manager).run({ name: "renameChat", liveChatId: "chat-1", label: "Plan" })
+          tabsOf(manager).run(
+            { name: "renameChat", liveChatId: "chat-1", label: "Plan" },
+            "desktop"
+          )
         ).resolves.toEqual({ ok: true });
         expect(manager.renamed).toEqual([["chat-1", "Plan"]]);
+      });
+
+      it("shows the named chat, or no chat, in the asking connection's view for showChat", async () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
+        const tabs = tabsOf(manager);
+
+        await expect(
+          tabs.run({ name: "showChat", liveChatId: "chat-1" }, "phone")
+        ).resolves.toEqual({ ok: true });
+        expect(manager.getView("phone").shown).toBe("chat-1");
+        await tabs.run({ name: "showChat", liveChatId: null }, "phone");
+        expect(manager.getView("phone").shown).toBeNull();
+      });
+
+      it("enters the named project in the asking connection's view for enterScope and answers once it is entered", async () => {
+        const manager = new FakeTabsManager();
+
+        await expect(
+          tabsOf(manager).run({ name: "enterScope", scopeId: "garden" }, "phone")
+        ).resolves.toEqual({ ok: true });
+        expect(manager.entered).toEqual([["phone", "garden"]]);
+      });
+
+      it(`refuses enterScope for a project the host does not have as invalid (${ISSUE})`, async () => {
+        const manager = new FakeTabsManager();
+        manager.enterProject = async () => false;
+
+        await expect(
+          tabsOf(manager).run({ name: "enterScope", scopeId: "deleted" }, "phone")
+        ).resolves.toMatchObject({ ok: false, code: "invalid" });
+        expect(manager.getView("phone")).toEqual(EMPTY_CLIENT_VIEW);
+      });
+
+      it(`answers enterScope as failed without the error's text when the project cannot open, and logs the error on the host (${ISSUE})`, async () => {
+        const manager = new FakeTabsManager();
+        const error = new Error("spawn /Users/someone/.local/bin/claude ENOENT");
+        manager.enterProject = async () => {
+          throw error;
+        };
+
+        const result = await tabsOf(manager).run(
+          { name: "enterScope", scopeId: "garden" },
+          "desktop"
+        );
+
+        expect(result).toMatchObject({ ok: false, code: "failed" });
+        expect(JSON.stringify(result)).not.toContain("/Users/someone");
+        expect(logError).toHaveBeenCalledWith("[AgentMode] enterScope failed", error);
       });
 
       it.each([
         { name: "closeTab", liveChatId: "gone" },
         { name: "renameChat", liveChatId: "gone", label: "Plan" },
-      ] as const)("refuses $name for a chat that has no tab as unknown_chat", async (command) => {
+        { name: "showChat", liveChatId: "gone" },
+      ] as const)("refuses $name for a chat that is not open as unknown_chat", async (command) => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
-        await expect(tabsOf(manager).run(command)).resolves.toMatchObject({
+        await expect(tabsOf(manager).run(command, "desktop")).resolves.toMatchObject({
           ok: false,
           code: "unknown_chat",
         });
-        expect([manager.detached, manager.renamed]).toEqual([[], []]);
+        expect([manager.detached, manager.renamed, manager.getView("desktop").shown]).toEqual([
+          [],
+          [],
+          null,
+        ]);
       });
 
       it.each([
@@ -204,16 +284,19 @@ describe("chatTabs", () => {
           "renameChat with a label that is not text",
           { name: "renameChat", liveChatId: "chat-1", label: null },
         ],
+        ["showChat with a chat id that is not text", { name: "showChat", liveChatId: 7 }],
+        ["enterScope without a project id", { name: "enterScope" }],
         ["a command the host does not know", { name: "reorderTabs" }],
       ])(`refuses %s as invalid (${ISSUE})`, async (_, command) => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
         await expect(
           tabsOf(manager).run(
-            command as unknown as Parameters<ReturnType<typeof chatTabs>["run"]>[0]
+            command as unknown as Parameters<ReturnType<typeof chatTabs>["run"]>[0],
+            "desktop"
           )
         ).resolves.toMatchObject({ ok: false, code: "invalid" });
-        expect([manager.detached, manager.renamed]).toEqual([[], []]);
+        expect([manager.detached, manager.renamed, manager.entered]).toEqual([[], [], []]);
       });
     });
   });

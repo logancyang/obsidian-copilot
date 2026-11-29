@@ -5,6 +5,7 @@ import { AgentHome } from "@/agentMode/ui/AgentHome";
 import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
 import { AgentSelectPanel } from "@/agentMode/ui/AgentSelectPanel";
 import { AgentSelectPane } from "@/agentMode/ui/AgentSelectPane";
+import { useClientView } from "@/agentMode/ui/hooks/useSessionSlice";
 import {
   useBackendInstallState,
   useManagedInstallActionState,
@@ -32,7 +33,9 @@ export const AgentModeChat: React.FC<Props> = ({
   updateUserMessageHistory,
 }) => {
   const manager = plugin.agentSessionManager;
-  const descriptor = useSessionBackendDescriptor(manager);
+  const view = plugin.agentDesktopView;
+  const { shown, scopeId } = useClientView();
+  const descriptor = useSessionBackendDescriptor(manager, shown);
   const installState = useBackendInstallState(descriptor);
   const auth = useBackendAuthState(descriptor);
   const awaitingAuth = Boolean(
@@ -50,22 +53,24 @@ export const AgentModeChat: React.FC<Props> = ({
   const preloadReady = manager?.isPreloadReady(descriptor.id) ?? true;
 
   React.useEffect(() => {
-    if (!manager) return;
+    if (!manager || !view) return;
     if (!preloadReady || managedInstall.kind === "running" || awaitingAuth || signedOut) return;
-    if (manager.getSessionsForScope(manager.getActiveProjectId()).length > 0) return;
+    if (manager.getSessionsForScope(scopeId).length > 0) return;
     if (manager.getIsStarting()) return;
     if (manager.getLastError()) return;
     if (installState.kind !== "ready") return;
-    manager.getOrCreateActiveSession().catch((e) => {
+    manager.getOrCreateShownSession(view).catch((e) => {
       logError("[AgentMode] auto-start failed", e);
     });
   }, [
     manager,
+    view,
     installState.kind,
     preloadReady,
     managedInstall.kind,
     awaitingAuth,
     signedOut,
+    scopeId,
     tick,
   ]);
 
@@ -73,15 +78,16 @@ export const AgentModeChat: React.FC<Props> = ({
     descriptor.openInstallUI(plugin.app, plugin.manifest);
   }, [descriptor, plugin]);
 
-  if (!manager) return null;
+  if (!manager || !view) return null;
 
-  const activeSession = manager.getActiveSession();
-  if (activeSession) {
+  const shownChat = shown ? manager.getSession(shown) : null;
+  if (shownChat) {
     return (
       <AgentHome
-        sessionId={activeSession.internalId}
-        chatInputId={activeSession.chatInputId}
+        sessionId={shownChat.internalId}
+        chatInputId={shownChat.chatInputId}
         manager={manager}
+        view={view}
         plugin={plugin}
         customAgents={customAgents}
         hiddenAgentChats={hiddenAgentChats}
@@ -121,7 +127,7 @@ export const AgentModeChat: React.FC<Props> = ({
   if (cannotLaunch) {
     return (
       <AgentSelectPane controls={<AgentChatControls />}>
-        <AgentSelectPanel plugin={plugin} manager={manager} />
+        <AgentSelectPanel plugin={plugin} manager={manager} view={view} />
       </AgentSelectPane>
     );
   }
@@ -139,7 +145,13 @@ export const AgentModeChat: React.FC<Props> = ({
   return (
     <div className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
       <div className="tw-flex-1" />
-      <AgentModeStatus manager={manager} plugin={plugin} onInstallClick={handleInstall} />
+      <AgentModeStatus
+        manager={manager}
+        view={view}
+        liveChatId={null}
+        plugin={plugin}
+        onInstallClick={handleInstall}
+      />
       <AgentChatControls />
     </div>
   );

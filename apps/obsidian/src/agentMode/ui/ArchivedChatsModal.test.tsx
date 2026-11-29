@@ -218,7 +218,8 @@ describe("ArchivedChatsModal", () => {
     const manager = { enterProject: jest.fn(async () => {}) };
     const actions = createProjectArchiveActions(
       new App(),
-      manager as unknown as AgentSessionManager
+      manager as unknown as AgentSessionManager,
+      "desktop"
     );
 
     it("unarchives a project through the project file manager", async () => {
@@ -244,7 +245,7 @@ describe("ArchivedChatsModal", () => {
     it("opens a project by entering it in the session manager", async () => {
       await actions.onOpenProject("proj-old");
 
-      expect(manager.enterProject).toHaveBeenCalledWith("proj-old");
+      expect(manager.enterProject).toHaveBeenCalledWith("desktop", "proj-old");
     });
   });
 

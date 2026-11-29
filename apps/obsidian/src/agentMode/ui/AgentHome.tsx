@@ -60,7 +60,13 @@ import { useComposerFocusAfterLandingSend } from "@/agentMode/ui/hooks/useCompos
 import { useComposerFocusAfterTaskView } from "@/agentMode/ui/hooks/useComposerFocusAfterTaskView";
 import { useRefreshEmptyLandingOnContextSourceChange } from "@/projects/hooks/useRefreshEmptyLandingOnContextSourceChange";
 import { useAgentModelPicker } from "@/agentMode/ui/useAgentModelPicker";
-import { useChatCommand, useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
+import {
+  useChatCommand,
+  useClientView,
+  useHostCommand,
+  useHostSlice,
+  useViewReader,
+} from "@/agentMode/ui/hooks/useSessionSlice";
 import { useAgentModePicker } from "@/agentMode/ui/useAgentModePicker";
 import { useSessionBackendDescriptor } from "@/agentMode/ui/useBackendDescriptor";
 import { pickRandomGreeting } from "@/agentMode/ui/landingGreetings";
@@ -105,7 +111,7 @@ import { agentComposerHint, useAgentHomeSelection } from "@/agents/ui/useAgentHo
 import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { useAgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import type { AgentChatMessage, ViewId } from "@/agentMode/session/types";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE } from "@copilot/protocol/scope";
 import { type ProjectConfig } from "@/aiParams";
@@ -144,6 +150,7 @@ interface AgentHomeProps {
   sessionId: string;
   chatInputId: string;
   manager: AgentSessionManager;
+  view: ViewId;
   plugin: CopilotPlugin;
   customAgents: CustomAgentStore | undefined;
   hiddenAgentChats: HiddenAgentChats | undefined;
@@ -205,6 +212,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   sessionId,
   chatInputId,
   manager,
+  view,
   plugin,
   customAgents,
   hiddenAgentChats,
@@ -274,13 +282,13 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   useEffect(() => {
     onSaveChat(async () => {
-      await manager.saveActiveSession();
+      await manager.saveChat(sessionId);
     });
-  }, [onSaveChat, manager]);
+  }, [onSaveChat, manager, sessionId]);
 
   const handleSaveAsNote = useCallback(async () => {
     try {
-      const result = await manager.saveActiveSession();
+      const result = await manager.saveChat(sessionId);
       if (result) {
         new Notice("Chat saved as note.");
       } else {
@@ -290,33 +298,33 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       logError("[AgentMode] manual save failed", error);
       new Notice("Failed to save chat as note. Check the Copilot log for details.");
     }
-  }, [manager]);
+  }, [manager, sessionId]);
 
   const handleNewChat = useCallback(() => {
     if (manager.getIsStarting()) return;
-    const active = manager.getActiveSession();
+    const active = manager.getSession(sessionId);
     if (!active || !active.hasUserVisibleMessages()) return;
     const oldId = active.internalId;
     void (async () => {
       try {
-        await manager.startNewChatInPlace(oldId, active.backendId);
+        await manager.startNewChatInPlace(view, oldId, active.backendId);
       } catch (e) {
         logError("[AgentMode] new chat failed", e);
         new Notice("Failed to start a new chat. Please try again.");
       }
     })();
-  }, [manager]);
+  }, [manager, view, sessionId]);
 
   const handleContinueFrom = useCallback(
     (messageId: string) =>
-      manager.continueChatFrom(sessionId, messageId).catch((e) => {
+      manager.continueChatFrom(view, sessionId, messageId).catch((e) => {
         logError("[AgentMode] continue in a new chat failed", e);
         new Notice("Failed to continue in a new chat. Please try again.");
       }),
-    [manager, sessionId]
+    [manager, view, sessionId]
   );
 
-  const descriptor = useSessionBackendDescriptor(manager);
+  const descriptor = useSessionBackendDescriptor(manager, sessionId);
   const handleInstall = useCallback(() => {
     descriptor.openInstallUI(plugin.app, plugin.manifest);
   }, [descriptor, plugin]);
@@ -335,7 +343,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     [app]
   );
 
-  const activeProjectId = manager.getActiveProjectId();
+  const activeProjectId = useClientView().scopeId;
   const isProjectScope = activeProjectId !== GLOBAL_SCOPE;
   const activeProject = isProjectScope ? projects.find((p) => p.id === activeProjectId) : undefined;
   const isOrphanedProject = isProjectScope && !activeProject;
@@ -375,7 +383,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     getChatBookmarkState,
     setChatBookmarked: handleSetChatBookmarked,
     setActiveChatBookmarked: handleSetActiveChatBookmarked,
-  } = useAgentHistoryControls(manager, plugin, activeProjectId);
+  } = useAgentHistoryControls(manager, plugin, activeProjectId, sessionId);
 
   const handleCloseSession = useCallback(
     async (id: string) => {
@@ -398,11 +406,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       new ArchivedChatsModal(app, archivedChatItems, isProjectScope ? [] : archivedProjects, {
         onUnarchive: (id) => handleSetChatArchived(id, false),
         onOpen: handleLoadChat,
-        ...createProjectArchiveActions(app, manager),
+        ...createProjectArchiveActions(app, manager, view),
       }).open(),
     [
       app,
       manager,
+      view,
       isProjectScope,
       archivedChatItems,
       archivedProjects,
@@ -421,33 +430,36 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   const navigatorOpen = useSessionsSidebarOpen(app);
 
+  const hostCommand = useHostCommand();
   const handleExitProject = useCallback(() => {
-    manager.exitProject().catch((e) => {
-      logError("[AgentMode] exit project failed", e);
-      new Notice("Failed to leave project. Please try again.");
+    void hostCommand({ name: "enterScope", scopeId: GLOBAL_SCOPE }).then((result) => {
+      if (!result.ok && result.code === "failed") {
+        new Notice("Failed to leave project. Please try again.");
+      }
     });
-  }, [manager]);
+  }, [hostCommand]);
 
   const handleOpenProjectHome = useCallback(() => {
-    manager.openProjectLanding(manager.getActiveProjectId()).catch((e) => {
+    manager.openProjectLanding(view, activeProjectId).catch((e) => {
       logError("[AgentMode] open project home failed", e);
       new Notice("Failed to open project. Please try again.");
     });
-  }, [manager]);
+  }, [manager, view, activeProjectId]);
 
   const handleProjectDeleted = useCallback(
-    (deletedId: string) => leaveDeletedProject(manager, deletedId),
-    [manager]
+    (deletedId: string) => leaveDeletedProject(manager, view, deletedId),
+    [manager, view]
   );
 
   const handleSelectProject = useCallback(
     (project: ProjectConfig) => {
-      manager.enterProject(project.id).catch((e) => {
-        logError("[AgentMode] enter project failed", e);
-        new Notice("Failed to open project. Please try again.");
+      void hostCommand({ name: "enterScope", scopeId: project.id }).then((result) => {
+        if (!result.ok && result.code === "failed") {
+          new Notice("Failed to open project. Please try again.");
+        }
       });
     },
-    [manager]
+    [hostCommand]
   );
 
   const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
@@ -457,10 +469,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   const persistCreateProject = useCallback(
     async ({ name }: { name: string }) => {
-      await createProjectAndEnter(app, manager, name);
+      await createProjectAndEnter(app, manager, view, name);
       setCreateAnchor(null);
     },
-    [app, manager]
+    [app, manager, view]
   );
 
   useEffect(() => {
@@ -511,7 +523,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   const switchLandingAgent = useCallback(
     async (agent: CustomAgent | null) => {
-      const landing = manager.getActiveSession();
+      const landing = manager.getSession(sessionId);
       if (!landing) return;
       const { backendId, seed } = agent ? agentBackend(manager, agent) : {};
       const chat = await manager.replaceSessionInPlace(landing.internalId, backendId, {
@@ -520,7 +532,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       });
       await chat.ready;
     },
-    [manager]
+    [manager, sessionId]
   );
   const needsSetup = useAgentSetupProblems(useCustomAgents(customAgents));
   const agentHome = useAgentHomeSelection(
@@ -588,7 +600,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     markProfileClosedByUser();
     closeProfile();
   }, [markProfileClosedByUser, closeProfile]);
-  const showTab = useCallback((id: string) => manager.setActiveSession(id), [manager]);
+  const showTab = useCallback(
+    (id: string) => void hostCommand({ name: "showChat", liveChatId: id }),
+    [hostCommand]
+  );
   const selectedSlug = agentHome.selected?.slug ?? null;
   const startChatFromProfile = useCallback(
     (agent: CustomAgent) => {
@@ -601,12 +616,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         if (selectedSlug !== agent.slug) void selectAgent(agent.slug);
         return;
       }
-      startCustomAgentChat(manager, agent).catch((e: unknown) => {
+      startCustomAgentChat(manager, view, agent).catch((e: unknown) => {
         logError("[AgentMode] new chat from an agent's profile failed", e);
         new Notice(`Couldn't start a chat with ${agent.name}. Please try again.`);
       });
     },
-    [isLanding, leaveProfile, selectedSlug, selectAgent, manager]
+    [isLanding, leaveProfile, selectedSlug, selectAgent, manager, view]
   );
   const dropOverlay = isDragActive && (
     <div className="tw-pointer-events-none tw-absolute tw-inset-0 tw-z-modal tw-flex tw-items-center tw-justify-center tw-rounded-md tw-border tw-border-dashed tw-bg-primary tw-opacity-80">
@@ -615,7 +630,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   );
 
   const refreshContextForEmptyLanding = useCallback(async (): Promise<boolean> => {
-    const active = manager.getActiveSession();
+    const active = manager.getSession(sessionId);
     if (!active || active.hasUserVisibleMessages()) return false;
     const draftEmpty =
       draft.input.trim() === "" &&
@@ -631,7 +646,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       logError("[AgentMode] refresh landing context failed", e);
       return false;
     }
-  }, [manager, draft]);
+  }, [manager, sessionId, draft]);
 
   const draftIsEmpty =
     draft.input.trim() === "" &&
@@ -841,12 +856,14 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   );
   const showProjectShelf = isProjectContextInline ? !isOrphanedProject : projectPlacement !== null;
 
+  const readView = useViewReader();
   const hasChatMovedFrom = useCallback(
     (from: string) => {
-      const active = manager.getActiveSession();
+      const { shown } = readView();
+      const active = shown ? manager.getSession(shown) : null;
       return active?.chatInputId === chatInputId && active.internalId !== from;
     },
-    [manager, chatInputId]
+    [manager, readView, chatInputId]
   );
 
   const composerNode = (
@@ -963,7 +980,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const handleCopyChatLink = () =>
     plugin.copyChatLink(async () => {
       // A native session link only opens on this device: https://github.com/Brevilabs/obsidian-copilot-private/issues/601
-      return (await manager.saveActiveSession())?.path ?? "";
+      return (await manager.saveChat(sessionId))?.path ?? "";
     });
 
   const showHeader = isProjectScope;
@@ -1056,6 +1073,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
               agent={profile.agent}
               app={app}
               manager={manager}
+              view={view}
               store={customAgents}
               hiddenChats={hiddenAgentChats}
               hostSessionId={sessionId}
@@ -1090,7 +1108,13 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                   isProjectLanding ? "project" : isLanding ? "global" : "conversation"
                 }
               >
-                <AgentModeStatus manager={manager} plugin={plugin} onInstallClick={handleInstall} />
+                <AgentModeStatus
+                  manager={manager}
+                  view={view}
+                  liveChatId={sessionId}
+                  plugin={plugin}
+                  onInstallClick={handleInstall}
+                />
                 <ConnectorsAttentionBanner manager={plugin.connectionManager} />
                 {/* An archived chat stays open, so the chat says so and offers the way back to the lists.
                     https://github.com/Brevilabs/obsidian-copilot-private/issues/968 */}

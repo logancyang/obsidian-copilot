@@ -5,6 +5,7 @@ import { EMPTY_HOST_STATE } from "@copilot/protocol/host";
 import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import { EMPTY_SESSION_STATE, type SessionState } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
+import type { ClientView } from "@copilot/protocol/view";
 
 const USAGE: SessionUsage = { usedTokens: 1_000, contextWindow: 200_000, updatedAt: 1 };
 const LATER_USAGE: SessionUsage = { usedTokens: 9_000, contextWindow: 200_000, updatedAt: 2 };
@@ -36,10 +37,25 @@ function result(id: number, outcome: CommandResult, liveChatId = "chat-1"): Host
   return { type: "result", feed: "chat", liveChatId, id, result: outcome };
 }
 
-function connectedClient(): { client: SessionClient; sent: ClientFrame[] } {
+function connectedClient(): {
+  client: SessionClient;
+  sent: ClientFrame[];
+  disconnect: jest.Mock;
+} {
   const sent: ClientFrame[] = [];
-  const client = new SessionClient((frame) => sent.push(frame));
-  return { client, sent };
+  const disconnect = jest.fn();
+  const client = new SessionClient((frame) => sent.push(frame), disconnect);
+  return { client, sent, disconnect };
+}
+
+const VIEW: ClientView = { shown: "chat-1", scopeId: "garden" };
+
+function viewSnapshot(seq: number, state: ClientView = VIEW): HostFrame {
+  return { type: "snapshot", feed: "view", seq, state };
+}
+
+function shownOps(from: number, shown: string | null): HostFrame {
+  return { type: "ops", feed: "view", from, ops: [{ type: "slice", key: "shown", value: shown }] };
 }
 
 function snapshot(seq: number, state: SessionState = STATE): HostFrame {
@@ -125,7 +141,63 @@ describe("client", () => {
       });
     });
 
+    describe("watchView()", () => {
+      it("subscribes to the connection's own view for its first watcher only, and unsubscribes and drops the replica after the last one releases it", () => {
+        const { client, sent } = connectedClient();
+        const releaseFirst = client.watchView();
+        const releaseSecond = client.watchView();
+        client.receive(viewSnapshot(0));
+
+        releaseFirst();
+        expect(client.getView()).toEqual(VIEW);
+        releaseSecond();
+
+        expect(sent).toEqual([
+          { type: "subscribe", feed: "view" },
+          { type: "unsubscribe", feed: "view" },
+        ]);
+        expect(client.getView()).toBeNull();
+      });
+
+      it("keeps the view apart from the host feed it also watches", () => {
+        const { client } = connectedClient();
+        client.watchHost();
+        const releaseView = client.watchView();
+        client.receive(hostSnapshot(4));
+        client.receive(viewSnapshot(0));
+
+        releaseView();
+
+        expect(client.getView()).toBeNull();
+        expect(client.getHostState()).toEqual({ ...EMPTY_HOST_STATE, pickerCatalog: CATALOG });
+      });
+    });
+
     describe("receive()", () => {
+      it("applies view ops that continue the view's sequence, and asks the view for a fresh snapshot on a gap", () => {
+        const { client, sent } = connectedClient();
+        const listener = jest.fn();
+        client.subscribe(listener);
+        client.watchView();
+        client.receive(viewSnapshot(1));
+        client.receive(shownOps(2, "chat-2"));
+        sent.length = 0;
+
+        client.receive(shownOps(4, null));
+
+        expect(client.getView()).toEqual({ shown: "chat-2", scopeId: "garden" });
+        expect(listener).toHaveBeenCalledTimes(2);
+        expect(sent).toEqual([{ type: "subscribe", feed: "view" }]);
+      });
+
+      it("ignores a view snapshot while nobody watches the view", () => {
+        const { client } = connectedClient();
+
+        client.receive(viewSnapshot(0));
+
+        expect(client.getView()).toBeNull();
+      });
+
       it("keeps the snapshot of a watched live chat as its replica and tells listeners", () => {
         const { client } = connectedClient();
         const listener = jest.fn();
@@ -364,6 +436,15 @@ describe("client", () => {
     });
 
     describe("dispose()", () => {
+      it("tells its transport the connection ended, once, however often it is disposed", () => {
+        const { client, disconnect } = connectedClient();
+
+        client.dispose();
+        client.dispose();
+
+        expect(disconnect).toHaveBeenCalledTimes(1);
+      });
+
       it("settles every command still in flight as disconnected and ignores results that arrive afterwards", async () => {
         const { client } = connectedClient();
         const settled = client.command("chat-1", {

@@ -38,7 +38,7 @@ describe("AgentSelectPanel", () => {
       const plugin = {} as CopilotPlugin;
       const manager = {} as AgentSessionManager;
 
-      render(<AgentSelectPanel plugin={plugin} manager={manager} />);
+      render(<AgentSelectPanel plugin={plugin} manager={manager} view="desktop" />);
 
       expect(screen.getByText("opencode isn't set up on this machine yet.")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Configure" }));

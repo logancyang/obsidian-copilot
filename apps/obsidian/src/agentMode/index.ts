@@ -85,7 +85,7 @@ import { createListChatsTool } from "@/agents/agentMode/listChatsTool";
 import { createSaveMemoryTool } from "@/agents/agentMode/saveMemoryTool";
 import { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
-import type { LiveChatClient } from "@/agentMode/session/types";
+import type { LiveChatClient, ViewId } from "@/agentMode/session/types";
 import { SkillManager } from "./skills";
 import {
   availableBuiltinAgents,
@@ -223,6 +223,7 @@ export function createAgentSessionManager(
   manager: AgentSessionManager;
   hiddenAgentChats: HiddenAgentChats;
   sessionClient: LiveChatClient;
+  desktopView: ViewId;
 } {
   const os = requireNodeModule<typeof import("node:os")>("os");
   const path = requireNodeModule<typeof import("node:path")>("path");
@@ -478,9 +479,13 @@ export function createAgentSessionManager(
     pickerCatalog,
     chatTabs(manager, teammateTabFields)
   );
-  plugin.register(() => sessionHost.dispose());
-  const sessionClient = connectInProcess(sessionHost);
-  plugin.register(() => sessionClient.dispose());
+  // Every Agent Chat pane on the desktop, popouts included, is one connection, so they all show one chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+  const { client: sessionClient, view: desktopView } = connectInProcess(sessionHost);
+  // The host ends its connections before the client goes, so unloading the plugin closes no chat the desktop shows. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+  plugin.register(() => {
+    sessionHost.dispose();
+    sessionClient.dispose();
+  });
   // Agents read Copilot's tool list once per session, so a connected or disconnected service reaches open chats through Reload.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
   connectorTools?.subscribeToToolSetChange((affectsBackend) => {
@@ -658,7 +663,7 @@ export function createAgentSessionManager(
     }
   }
 
-  return { manager, hiddenAgentChats, sessionClient };
+  return { manager, hiddenAgentChats, sessionClient, desktopView };
 }
 
 export { AgentBackendHeader } from "./backends/shared/ui/AgentBackendHeader";

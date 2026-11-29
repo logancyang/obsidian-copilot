@@ -36,11 +36,12 @@ export function revealProjectFolder(app: App, project: ProjectConfig): void {
 }
 
 export function leaveDeletedProject(
-  manager: Pick<AgentSessionManager, "getActiveProjectId" | "exitProject">,
+  manager: Pick<AgentSessionManager, "getView" | "exitProject">,
+  view: string,
   deletedId: string
 ): void {
-  if (manager.getActiveProjectId() !== deletedId) return;
-  manager.exitProject().catch((e) => logError("[AgentMode] exit after delete failed", e));
+  if (manager.getView(view).scopeId !== deletedId) return;
+  manager.exitProject(view).catch((e) => logError("[AgentMode] exit after delete failed", e));
 }
 
 export interface AgentProjectRowActionsProps {

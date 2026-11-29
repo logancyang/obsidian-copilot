@@ -60,22 +60,36 @@ describe("AgentProjectRowActions", () => {
   });
 
   describe("leaveDeletedProject()", () => {
-    function sessionManager(activeProjectId: string, exit = Promise.resolve()) {
-      return { getActiveProjectId: () => activeProjectId, exitProject: jest.fn(() => exit) };
+    function sessionManager(scopeId: string, exit = Promise.resolve()) {
+      return {
+        getView: (view: string) => ({
+          shown: null,
+          scopeId: view === "desktop" ? scopeId : "__global__",
+        }),
+        exitProject: jest.fn((_view: string) => exit),
+      };
     }
 
-    it("leaves the open project when that project is deleted", () => {
+    it("leaves the project the named view is in when that project is deleted", () => {
       const manager = sessionManager("garden");
 
-      leaveDeletedProject(manager, "garden");
+      leaveDeletedProject(manager, "desktop", "garden");
 
-      expect(manager.exitProject).toHaveBeenCalledTimes(1);
+      expect(manager.exitProject).toHaveBeenCalledWith("desktop");
+    });
+
+    it("stays put when the deleted project is one only another view is in", () => {
+      const manager = sessionManager("garden");
+
+      leaveDeletedProject(manager, "phone", "garden");
+
+      expect(manager.exitProject).not.toHaveBeenCalled();
     });
 
     it("stays in the open project when a different project is deleted", () => {
       const manager = sessionManager("garden");
 
-      leaveDeletedProject(manager, "kitchen");
+      leaveDeletedProject(manager, "desktop", "kitchen");
 
       expect(manager.exitProject).not.toHaveBeenCalled();
     });
@@ -85,7 +99,7 @@ describe("AgentProjectRowActions", () => {
       const exit = Promise.reject(failure);
       const manager = sessionManager("garden", exit);
 
-      leaveDeletedProject(manager, "garden");
+      leaveDeletedProject(manager, "desktop", "garden");
       await exit.catch(() => undefined);
 
       expect(logError).toHaveBeenCalledWith("[AgentMode] exit after delete failed", failure);

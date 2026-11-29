@@ -84,6 +84,7 @@ jest.mock("@/agentMode", () => ({
     manager: {},
     hiddenAgentChats: mockHiddenAgentChats,
     sessionClient: {},
+    desktopView: "desktop",
   })),
   CopilotAgentView: jest.fn(),
   SessionsSidebarView: jest.fn(),
@@ -388,15 +389,30 @@ describe("main", () => {
         (isDesktopRuntime as jest.Mock).mockReturnValue(true);
       });
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/579 reveals an existing Agent Chat and attaches the note to its active draft", async () => {
+      function desktopChat(shown = jest.fn().mockResolvedValue({ chatInputId: "input-1" })) {
+        const addContextNote = jest.fn();
+        return {
+          addContextNote,
+          shown,
+          fields: {
+            agentDesktopView: "desktop",
+            agentSessionManager: {
+              getOrCreateShownSession: shown,
+              drafts: { addContextNote },
+            },
+          },
+        };
+      }
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/579 reveals an existing Agent Chat and attaches the note to the draft of the chat the desktop shows", async () => {
         const plugin = createPluginUnderTest([]);
         const leaf = { view: new AgentView() } as unknown as WorkspaceLeaf;
         const revealLeaf = jest.fn();
         const getRightLeaf = jest.fn();
-        const addContextNoteToActiveChat = jest.fn().mockResolvedValue(undefined);
+        const chat = desktopChat();
         Object.assign(plugin, {
           CopilotAgentView: AgentView,
-          agentSessionManager: { addContextNoteToActiveChat },
+          ...chat.fields,
           app: { workspace: { getLeavesOfType: jest.fn(() => [leaf]), revealLeaf, getRightLeaf } },
         });
         const note = Object.assign(new TFile(), { path: "Research.md" });
@@ -405,7 +421,8 @@ describe("main", () => {
 
         expect(revealLeaf).toHaveBeenCalledWith(leaf);
         expect(getRightLeaf).not.toHaveBeenCalled();
-        expect(addContextNoteToActiveChat).toHaveBeenCalledWith(note);
+        expect(chat.shown).toHaveBeenCalledWith("desktop");
+        expect(chat.addContextNote).toHaveBeenCalledWith("input-1", note);
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/579 opens Agent Chat in the right sidebar before attaching the note when none is open", async () => {
@@ -417,10 +434,10 @@ describe("main", () => {
         const getRightLeaf = jest.fn(() => leaf);
         const getLeaf = jest.fn();
         const revealLeaf = jest.fn();
-        const addContextNoteToActiveChat = jest.fn().mockResolvedValue(undefined);
+        const chat = desktopChat();
         Object.assign(plugin, {
           CopilotAgentView: AgentView,
-          agentSessionManager: { addContextNoteToActiveChat },
+          ...chat.fields,
           app: {
             workspace: { getLeavesOfType: jest.fn(() => []), getRightLeaf, getLeaf, revealLeaf },
           },
@@ -433,7 +450,8 @@ describe("main", () => {
         expect(getLeaf).not.toHaveBeenCalled();
         expect(leaf.setViewState).toHaveBeenCalledWith({ type: CHAT_AGENT_VIEWTYPE, active: true });
         expect(revealLeaf).toHaveBeenCalledWith(leaf);
-        expect(addContextNoteToActiveChat).toHaveBeenCalledWith(note);
+        expect(chat.shown).toHaveBeenCalledWith("desktop");
+        expect(chat.addContextNote).toHaveBeenCalledWith("input-1", note);
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/579 reports a failed attachment without throwing", async () => {
@@ -441,9 +459,7 @@ describe("main", () => {
         const failure = new Error("backend missing");
         Object.assign(plugin, {
           CopilotAgentView: AgentView,
-          agentSessionManager: {
-            addContextNoteToActiveChat: jest.fn().mockRejectedValue(failure),
-          },
+          ...desktopChat(jest.fn().mockRejectedValue(failure)).fields,
           app: {
             workspace: {
               getLeavesOfType: jest.fn(() => [{ view: new AgentView() }]),
@@ -465,10 +481,10 @@ describe("main", () => {
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/579 reports a failure to open the Agent Chat pane without throwing", async () => {
         const plugin = createPluginUnderTest([]);
         const failure = new Error("view state rejected");
-        const addContextNoteToActiveChat = jest.fn();
+        const chat = desktopChat();
         Object.assign(plugin, {
           CopilotAgentView: AgentView,
-          agentSessionManager: { addContextNoteToActiveChat },
+          ...chat.fields,
           app: {
             workspace: {
               getLeavesOfType: jest.fn(() => []),
@@ -481,7 +497,7 @@ describe("main", () => {
           plugin.addNoteToAgentChat(Object.assign(new TFile(), { path: "Research.md" }), true)
         ).resolves.toBeUndefined();
 
-        expect(addContextNoteToActiveChat).not.toHaveBeenCalled();
+        expect(chat.shown).not.toHaveBeenCalled();
         expect(logError).toHaveBeenCalledWith("Failed to add a note to Agent Chat.", failure);
         expect(Notice).toHaveBeenCalledWith(
           "Could not add the note to the chat. Check the Copilot log."
@@ -802,7 +818,7 @@ describe("main", () => {
         expect(jest.mocked(SessionsSidebarView).mock.lastCall?.[2]).toBe(store);
       });
 
-      it("hands the Agent Chat view the chat card slots built on the plugin's services, the message row kinds built on its app, the teammate tab face built on its teammates and the desktop's task output reader, since chat code may not import the features that own the cards, rows and faces or read files (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+      it("hands the Agent Chat view the chat card slots built on the plugin's services and the desktop's view, the message row kinds built on its app, the teammate tab face built on its teammates and the desktop's task output reader, since chat code may not import the features that own the cards, rows and faces or read files (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
         (isDesktopRuntime as jest.Mock).mockReturnValue(true);
         (startActiveWebTabTracking as jest.Mock).mockReturnValue({
           activeLeafRef: {},
@@ -814,7 +830,11 @@ describe("main", () => {
         await finishStartup();
         openRegisteredView(CHAT_AGENT_VIEWTYPE);
 
-        expect(desktopChatCardServices).toHaveBeenCalledWith(plugin, plugin.agentSessionManager);
+        expect(desktopChatCardServices).toHaveBeenCalledWith(
+          plugin,
+          plugin.agentSessionManager,
+          "desktop"
+        );
         expect(chatCardSlots).toHaveBeenCalledWith(mockChatCardServices);
         expect(messageRowKinds).toHaveBeenCalledWith(plugin.app);
         expect(teammateTabFace).toHaveBeenCalledWith(
@@ -1224,6 +1244,7 @@ describe("main", () => {
       it("opens a global Agent session with reviewable text left as a draft for https://github.com/Brevilabs/obsidian-copilot-private/issues/166", async () => {
         const plugin = createPluginUnderTest([]);
         const createGlobalSessionWithDraft = jest.fn().mockResolvedValue(undefined);
+        Object.assign(plugin, { agentDesktopView: "desktop" });
         Object.assign(plugin.agentSessionManager as object, {
           createGlobalSessionWithDraft,
         });
@@ -1231,7 +1252,7 @@ describe("main", () => {
 
         await plugin.newAgentChatWithDraft("Repair this skill");
 
-        expect(createGlobalSessionWithDraft).toHaveBeenCalledWith("Repair this skill");
+        expect(createGlobalSessionWithDraft).toHaveBeenCalledWith("desktop", "Repair this skill");
         expect(activateAgentView).toHaveBeenCalledTimes(1);
         expect(createGlobalSessionWithDraft.mock.invocationCallOrder[0]).toBeLessThan(
           activateAgentView.mock.invocationCallOrder[0]
@@ -1241,6 +1262,7 @@ describe("main", () => {
       it("surfaces session creation failures without sending or throwing for https://github.com/Brevilabs/obsidian-copilot-private/issues/166", async () => {
         const plugin = createPluginUnderTest([]);
         const failure = new Error("create failed");
+        Object.assign(plugin, { agentDesktopView: "desktop" });
         Object.assign(plugin.agentSessionManager as object, {
           createGlobalSessionWithDraft: jest.fn().mockRejectedValue(failure),
         });

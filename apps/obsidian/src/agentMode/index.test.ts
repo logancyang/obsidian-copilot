@@ -178,6 +178,8 @@ const mockManager = {
   getSession: jest.fn((_id: string): unknown => null),
   relabelCopilotTools: jest.fn(),
   isTiedToAgent: jest.fn((_id: string) => false),
+  openView: jest.fn((_view: string) => {}),
+  closeView: jest.fn((_view: string) => {}),
 };
 let plugin: CopilotPlugin;
 const chatHistoryLastAccessedAt = new RecentUsageManager<string>();
@@ -311,6 +313,14 @@ describe("agentMode", () => {
       for (const [cleanup] of jest.mocked(plugin.register).mock.calls) cleanup();
 
       expect(chat.listeners.size).toBe(0);
+    });
+
+    it(`opens the desktop's own view on the manager for its in-process client and names it, and ends the client's connection at unload without closing that view (https://github.com/Brevilabs/obsidian-copilot-private/issues/612)`, () => {
+      const { desktopView } = createAgentSessionManager({} as App, plugin, customAgents);
+
+      expect(mockManager.openView).toHaveBeenCalledWith(desktopView);
+      for (const [cleanup] of jest.mocked(plugin.register).mock.calls) cleanup();
+      expect(mockManager.closeView).not.toHaveBeenCalled();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 has open chats relabel their Copilot tool calls each time a service's tools are listed, until the plugin unloads", () => {
@@ -1090,7 +1100,7 @@ describe("agentMode", () => {
           ],
         });
       });
-      const started = startCustomAgentChat(manager as unknown as AgentSessionManager, {
+      const started = startCustomAgentChat(manager as unknown as AgentSessionManager, "desktop", {
         slug: "coco",
         name: "Coco",
         model,
@@ -1105,6 +1115,7 @@ describe("agentMode", () => {
       await started;
 
       expect(manager.createSession).toHaveBeenCalledWith(
+        "desktop",
         "opencode",
         undefined,
         model,
@@ -1119,6 +1130,7 @@ describe("agentMode", () => {
 
       expect(manager.getSeedSelection).not.toHaveBeenCalled();
       expect(manager.createSession).toHaveBeenCalledWith(
+        "desktop",
         undefined,
         undefined,
         undefined,

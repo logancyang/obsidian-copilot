@@ -14,6 +14,7 @@ import type {
   ManagedInstallActionState,
 } from "@/agentMode/session/types";
 import { useSettingsValue } from "@/settings/model";
+import type { LiveChatId } from "@copilot/protocol/session";
 import React from "react";
 import type CopilotPlugin from "@/main";
 
@@ -33,7 +34,8 @@ function managedInstallActionStateSignature(state: ManagedInstallActionState): s
 }
 
 export function useSessionBackendDescriptor(
-  manager: AgentSessionManager | null | undefined
+  manager: AgentSessionManager | null | undefined,
+  liveChatId: LiveChatId | null
 ): BackendDescriptor {
   const settings = useSettingsValue();
   const subscribe = React.useCallback(
@@ -41,8 +43,11 @@ export function useSessionBackendDescriptor(
     [manager]
   );
   const getSnapshot = React.useCallback(
-    () => manager?.getStartingBackendId() ?? manager?.getActiveSession()?.backendId ?? null,
-    [manager]
+    () =>
+      manager?.getStartingBackendId() ??
+      (liveChatId && manager?.getSession(liveChatId)?.backendId) ??
+      null,
+    [manager, liveChatId]
   );
   const sessionBackendId = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   if (sessionBackendId) {
