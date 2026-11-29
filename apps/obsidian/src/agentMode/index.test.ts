@@ -14,7 +14,7 @@ import { BackendConfigRegistry } from "@/modelManagement";
 import { isObsidianCliEnabled } from "@/services/obsidianCli/ObsidianCliClient";
 import { createCopilotMcpServer } from "./session/copilotMcpServer";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
-import { createDefaultPermissionPrompter } from "./ui/permissionPrompter";
+import { createDefaultPermissionPrompter } from "./session/permissionPrompter";
 import { fakeChat } from "./session/testing/fakeChat";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { RecentUsageManager } from "@/utils/recentUsageManager";
@@ -96,7 +96,7 @@ jest.mock("./skills/builtin/miyoSearchSeed", () => ({ buildBuiltinSeedFs: jest.f
 jest.mock("@/services/obsidianCli/ObsidianCliClient", () => ({
   isObsidianCliEnabled: jest.fn(),
 }));
-jest.mock("./ui/permissionPrompter", () => ({
+jest.mock("./session/permissionPrompter", () => ({
   createDefaultPermissionPrompter: jest.fn(),
   createDefaultAskUserQuestionPrompter: jest.fn(),
 }));

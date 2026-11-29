@@ -94,7 +94,7 @@ import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackO
 import {
   createDefaultAskUserQuestionPrompter,
   createDefaultPermissionPrompter,
-} from "./ui/permissionPrompter";
+} from "./session/permissionPrompter";
 
 export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 export { default as CopilotAgentView } from "./ui/CopilotAgentView";
