@@ -246,6 +246,54 @@ const HOST_BUILT_CALLS: Array<[string, ToolCallPart, string, string | null]> = [
     null,
   ],
 ];
+
+function readIn(vaultBase: string, path: string, vendorToolName = "Read"): ToolCallPart {
+  return toolCallToPart(
+    {
+      toolCallId: "path",
+      title: vendorToolName,
+      status: "completed",
+      vendorToolName,
+      rawInput: vendorToolName === "LS" ? { path } : { file_path: path },
+    },
+    { ...LABELS, vaultBase }
+  ) as ToolCallPart;
+}
+
+const WINDOWS_VAULT = "C:\\Users\\me\\vault";
+const PATH_SHAPES: Array<[string, ToolCallPart, string, string | null]> = [
+  [
+    "a path that climbs out of the vault with ..",
+    readIn(VAULT, `${VAULT}/../private/draft.md`),
+    "Read draft.md",
+    "../private/draft.md",
+  ],
+  [
+    "a symlinked vault's note under its real folder",
+    readIn(VAULT, "/Volumes/data/vault/plan.md"),
+    "Read …/plan.md",
+    "/Volumes/data/vault/plan.md",
+  ],
+  [
+    "a Windows note inside the vault",
+    readIn(WINDOWS_VAULT, `${WINDOWS_VAULT}\\Projects\\plan.md`),
+    "Read plan.md",
+    "Projects/plan.md",
+  ],
+  [
+    "a Windows note inside the vault written with forward slashes",
+    readIn(WINDOWS_VAULT, "C:/Users/me/vault/Projects/plan.md"),
+    "Read plan.md",
+    "Projects/plan.md",
+  ],
+  [
+    "a Windows file on another drive",
+    readIn(WINDOWS_VAULT, "D:\\notes\\plan.md"),
+    "Read …/plan.md",
+    "D:/notes/plan.md",
+  ],
+  ["a listing of the vault folder itself", readIn(VAULT, VAULT, "LS"), "Listed …/vault", null],
+];
 jest.mock("@/utils/openVaultPath", () => ({
   ...jest.requireActual("@/utils/openVaultPath"),
   openVaultPath: jest.fn(),
@@ -265,7 +313,7 @@ function readTool(overrides: Partial<ToolCallPart> = {}): ToolCallPart {
 
 describe("ActionCard", () => {
   describe("ActionCard()", () => {
-    it.each(HOST_BUILT_CALLS)(
+    it.each([...HOST_BUILT_CALLS, ...PATH_SHAPES])(
       "renders %s as the host built it, linking its vault-relative path when it has one",
       (_name, part, line, linkPath) => {
         const { container } = render(<ActionCard part={part} open={false} onToggle={jest.fn()} />);
