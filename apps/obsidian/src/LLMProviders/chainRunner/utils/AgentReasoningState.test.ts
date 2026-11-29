@@ -20,108 +20,27 @@ describe("AgentReasoningState", () => {
   });
 
   describe("summarizeToolCall()", () => {
-    it("describes the daily note CLI commands, naming the vault when one is given", () => {
-      expect(summarizeToolCall("obsidianDailyNote", { command: "daily:read" })).toBe(
-        "Reading today's daily note"
+    it("describes a file write by the written file's name", () => {
+      expect(summarizeToolCall("writeFile", { path: "Projects/Plan.md" })).toBe(
+        `Writing to "Plan.md"`
       );
-      expect(summarizeToolCall("obsidianDailyNote", { command: "daily:read", vault: "Work" })).toBe(
-        `Reading today's daily note from "Work"`
-      );
-      expect(summarizeToolCall("obsidianDailyNote", { command: "daily:path" })).toBe(
-        "Getting daily note path"
-      );
-    });
-
-    it("describes the random note CLI command, naming the vault when one is given", () => {
-      expect(summarizeToolCall("obsidianRandomRead")).toBe("Reading a random note");
-      expect(summarizeToolCall("obsidianRandomRead", { vault: "Personal" })).toBe(
-        `Reading a random note from "Personal"`
-      );
-    });
-
-    it("describes the properties, tasks and links CLI commands", () => {
-      expect(summarizeToolCall("obsidianProperties", { command: "properties" })).toBe(
-        "Listing vault properties"
-      );
-      expect(
-        summarizeToolCall("obsidianProperties", { command: "property:read", name: "tags" })
-      ).toBe(`Reading property "tags"`);
-      expect(summarizeToolCall("obsidianTasks", { command: "tasks" })).toBe("Listing vault tasks");
-      expect(summarizeToolCall("obsidianLinks", { command: "backlinks" })).toBe(
-        "Listing backlinks"
-      );
-      expect(summarizeToolCall("obsidianLinks", { command: "orphans" })).toBe(
-        "Listing orphaned notes"
-      );
-      expect(summarizeToolCall("obsidianLinks", { command: "unresolved" })).toBe(
-        "Listing unresolved links"
-      );
+      expect(summarizeToolCall("writeFile")).toBe("Writing to file");
     });
   });
 
   describe("summarizeToolResult()", () => {
-    it("reports the daily note CLI results, naming the vault when one is given", () => {
-      expect(
-        summarizeToolResult("obsidianDailyNote", { success: true }, undefined, {
-          command: "daily:read",
-          vault: "Work",
-        })
-      ).toBe(`Loaded today's daily note from "Work"`);
-      expect(
-        summarizeToolResult("obsidianDailyNote", { success: true }, undefined, {
-          command: "daily:read",
-        })
-      ).toBe("Loaded today's daily note");
-      expect(
-        summarizeToolResult("obsidianDailyNote", { success: true }, undefined, {
-          command: "daily:path",
-          vault: "Work",
-        })
-      ).toBe(`Got daily note path from "Work"`);
-    });
-
-    it("reports the random note CLI result, naming the vault when one is given", () => {
-      expect(
-        summarizeToolResult("obsidianRandomRead", { success: true }, undefined, {
-          vault: "Personal",
-        })
-      ).toBe(`Loaded a random note from "Personal"`);
-      expect(summarizeToolResult("obsidianRandomRead", { success: true })).toBe(
-        "Loaded a random note"
+    it("reports a successful file listing as done", () => {
+      expect(summarizeToolResult("getFileTree", { success: true })).toBe(
+        "Retrieved vault file tree"
       );
-    });
-
-    it("reports the properties, tasks and links CLI results", () => {
-      expect(
-        summarizeToolResult("obsidianProperties", { success: true }, undefined, {
-          command: "properties",
-        })
-      ).toBe("Listed vault properties");
-      expect(
-        summarizeToolResult("obsidianProperties", { success: true }, undefined, {
-          command: "property:read",
-          name: "tags",
-        })
-      ).toBe(`Read property "tags"`);
-      expect(
-        summarizeToolResult("obsidianTasks", { success: true }, undefined, { command: "tasks" })
-      ).toBe("Listed vault tasks");
-      expect(
-        summarizeToolResult("obsidianLinks", { success: true }, undefined, {
-          command: "backlinks",
-        })
-      ).toBe("Listed backlinks");
-      expect(
-        summarizeToolResult("obsidianLinks", { success: true }, undefined, { command: "orphans" })
-      ).toBe("Listed orphaned notes");
     });
 
     it("reports a failed call as the call summary followed by failed", () => {
       expect(
-        summarizeToolResult("obsidianRandomRead", { success: false }, undefined, {
-          vault: "VaultA",
+        summarizeToolResult("writeFile", { success: false }, undefined, {
+          path: "Projects/Plan.md",
         })
-      ).toBe(`Reading a random note from "VaultA" failed`);
+      ).toBe(`Writing to "Plan.md" failed`);
     });
   });
 
