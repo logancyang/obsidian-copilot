@@ -351,10 +351,10 @@ describe("agentMode", () => {
       expect(loadAgentSessionPrompt).toHaveBeenCalledWith(store, "coco", "/vault");
     });
 
-    it("tells the manager whether a tab strip holds its chats as the workspace layout changes for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", () => {
-      const { manager } = createAgentSessionManager({} as App, plugin, customAgents);
+    it("tells the host through the desktop's client whether a tab strip holds its chats as the workspace layout changes for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", () => {
+      const { sessionClient } = createAgentSessionManager({} as App, plugin, customAgents);
 
-      expect(trackTabStripShown).toHaveBeenCalledWith(plugin, manager);
+      expect(trackTabStripShown).toHaveBeenCalledWith(plugin, sessionClient);
     });
 
     it("waits for each backend upgrade before preloading while other agents remain usable (https://github.com/Brevilabs/obsidian-copilot-private/issues/530)", async () => {

@@ -118,10 +118,10 @@ Then in either case:
   host's ids and times and commits it. A feature's own message fields
   change through `patchExtension`, never a feature-named op
 - "The chat protocol: frames, a chat's state, the host-wide state (the
-  picker catalog), the ops that change them, the client replica
-  (`SessionClient`) and the plain-data check" → `packages/protocol/src/`
-  (`frames.ts`, `commands.ts`, `session.ts`, `host.ts`, `pickerCatalog.ts`,
-  `client.ts`, `plainData.ts`)
+  picker catalog and the tab set), the ops that change them, the client
+  replica (`SessionClient`) and the plain-data check" →
+  `packages/protocol/src/` (`frames.ts`, `commands.ts`, `session.ts`,
+  `host.ts`, `pickerCatalog.ts`, `tabs.ts`, `client.ts`, `plainData.ts`)
 - "Turning a chat's changes and host-wide changes into numbered ops, building
   the picker catalog from settings and descriptors, and the in-process
   transport to the desktop panel's client" → `session/host/`; a value that
@@ -138,6 +138,14 @@ Then in either case:
   replica, never from `AgentChatBackend`, a session, settings or a backend
   descriptor; a message there is a `LiveChatMessage`, whose notes are
   `NoteRef`s; tests give it `fakeSessionClient` (`ui/testing/`)
+- "The open chats' tabs" → host state: the `tabs` slice, one `ChatTab` per
+  chat with a tab in the host's tab order, built field by field in
+  `session/host/chatTabs.ts`; the app's `LiveChatTab` adds feature fields
+  through `TabExtension`, filled by a function the composition
+  (`agentMode/index.ts`) hands in. Creating a chat, closing a tab, renaming
+  and reporting a shown tab strip are `HostCommand`s sent with
+  `useHostCommand()`. Which tab is active is the client's own: the tab strip
+  takes it, and the client's project, as props
 - "A chat UI component that acts on a chat" → send a `ChatCommand`
   (`packages/protocol/src/commands.ts`) with `useChatCommand(liveChatId)`,
   never a call into `AgentChatBackend` or a session; its effect arrives as

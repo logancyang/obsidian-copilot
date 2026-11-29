@@ -11,7 +11,9 @@ import {
   type ChatExtension,
   type ChatStateKey,
 } from "@/agentMode/session/chatExtension";
+import { chatTabs } from "@/agentMode/session/host/chatTabs";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import { FakeTabChat, FakeTabsManager } from "@/agentMode/session/host/testing/fakeTabsManager";
 import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
 import {
   FakeHostChat,
@@ -37,6 +39,7 @@ import {
 import { SessionClient } from "@copilot/protocol/client";
 import type { ChatCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
+import { EMPTY_HOST_STATE } from "@copilot/protocol/host";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import { EMPTY_SESSION_STATE } from "@copilot/protocol/session";
@@ -858,7 +861,7 @@ describe("SessionHost", () => {
             type: "snapshot",
             feed: "host",
             seq: 0,
-            state: { pickerCatalog: catalogNamed("first") },
+            state: { ...EMPTY_HOST_STATE, pickerCatalog: catalogNamed("first") },
           },
           {
             type: "ops",
@@ -897,6 +900,76 @@ describe("SessionHost", () => {
         expect(catalog.listeners.size).toBe(0);
       });
 
+      it("answers a host subscribe with the tab set and whether a chat is starting, and sends a tab change as a numbered op of the tabs slice alone", () => {
+        const chat = new FakeTabChat("chat-1", { label: "Plan" });
+        const manager = new FakeTabsManager([chat]);
+        manager.starting = true;
+        const catalog = new FakeHostSlice(catalogNamed("first"));
+        const tabs = chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }));
+        const connection = rawConnection(new SessionHost(new FakeHostChats(), catalog, [], tabs));
+
+        connection.send({ type: "subscribe", feed: "host" });
+        chat.setNeedsAttention(true);
+
+        const tab = {
+          liveChatId: "chat-1",
+          backendId: "claude",
+          projectId: "__global__",
+          status: "idle",
+          label: "Plan",
+          needsAttention: false,
+          agentSlug: null,
+          askedAgentWaitsOn: null,
+        };
+        expect(connection.received).toEqual([
+          {
+            type: "snapshot",
+            feed: "host",
+            seq: 0,
+            state: { pickerCatalog: catalogNamed("first"), tabs: [tab], isCreatingChat: true },
+          },
+          {
+            type: "ops",
+            feed: "host",
+            from: 1,
+            ops: [{ type: "slice", key: "tabs", value: [{ ...tab, needsAttention: true }] }],
+          },
+        ]);
+        expect(catalog.listeners.size).toBe(1);
+      });
+
+      it("answers each host command under its id, and counts each connection apart so a second client showing a tab strip keeps the tabs held after the first hides its strip", async () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
+        const host = new SessionHost(
+          new FakeHostChats(),
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          [],
+          chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+        );
+        const desktop = wire(host).client;
+        const phone = wire(host).client;
+
+        await desktop.hostCommand({ name: "setTabStripShown", shown: true });
+        await phone.hostCommand({ name: "setTabStripShown", shown: true });
+        await desktop.hostCommand({ name: "setTabStripShown", shown: false });
+        const closed = await phone.hostCommand({ name: "closeTab", liveChatId: "chat-1" });
+
+        expect(manager.tabStripShown).toEqual([true, true, true]);
+        expect(closed).toEqual({ ok: true });
+        expect(manager.detached).toEqual(["chat-1"]);
+      });
+
+      it("refuses every host command as unsupported on a host given no tabs", async () => {
+        const { client } = wire(
+          new SessionHost(new FakeHostChats(), new FakeHostSlice(EMPTY_PICKER_CATALOG))
+        );
+
+        await expect(client.hostCommand({ name: "createChat" })).resolves.toMatchObject({
+          ok: false,
+          code: "unsupported",
+        });
+      });
+
       it("keeps the host feed's sequence apart from every chat's", () => {
         const chat = new FakeHostChat();
         const catalog = new FakeHostSlice(catalogNamed("first"));
@@ -908,7 +981,10 @@ describe("SessionHost", () => {
         chat.change({ usage: usage(2_000) });
         catalog.change(catalogNamed("second"));
 
-        expect(client.getHostState()).toEqual({ pickerCatalog: catalogNamed("second") });
+        expect(client.getHostState()).toEqual({
+          ...EMPTY_HOST_STATE,
+          pickerCatalog: catalogNamed("second"),
+        });
         expect(client.getState("chat-1")?.usage).toEqual(usage(2_000));
       });
 
@@ -1122,14 +1198,19 @@ describe("SessionHost", () => {
         expect(received.map((frame) => frame.type)).toEqual(["snapshot"]);
       });
 
-      it("stops listening to the catalog source while a client still subscribes to the host feed", () => {
+      it("stops listening to the catalog source, the manager and every tabbed chat while a client still subscribes to the host feed", () => {
         const catalog = new FakeHostSlice(catalogNamed("first"));
-        const host = new SessionHost(new FakeHostChats(), catalog);
+        const chat = new FakeTabChat("chat-1");
+        const manager = new FakeTabsManager([chat]);
+        const tabs = chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }));
+        const host = new SessionHost(new FakeHostChats(), catalog, [], tabs);
         wire(host).client.watchHost();
 
         host.dispose();
 
-        expect(catalog.listeners.size).toBe(0);
+        expect([catalog.listeners.size, manager.listeners.size, chat.listeners.size]).toEqual([
+          0, 0, 0,
+        ]);
       });
     });
   });

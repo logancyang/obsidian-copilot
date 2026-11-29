@@ -1,5 +1,7 @@
 import { EMPTY_SESSION_STATE } from "@copilot/protocol/session";
+import { chatTabs } from "@/agentMode/session/host/chatTabs";
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
+import { FakeTabChat, FakeTabsManager } from "@/agentMode/session/host/testing/fakeTabsManager";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
 import {
   FakeHostChat,
@@ -8,7 +10,7 @@ import {
 } from "@/agentMode/session/host/testing/fakeHostChats";
 import { EMPTY_PICKER_CATALOG } from "@copilot/protocol/pickerCatalog";
 import type { SessionClient } from "@copilot/protocol/client";
-import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
+import type { ChatCommand, CommandResult, HostCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 import { defineChatExtension } from "@/agentMode/session/chatExtension";
@@ -140,6 +142,56 @@ describe("inProcessTransport", () => {
         new Set(["ok", "invalid", "not_pending", "unsupported", "failed", "unknown_chat"])
       );
       expect(crossed).toHaveLength(2 * (EVERY_COMMAND.length + 1));
+      for (const frame of crossed) {
+        expect(findNonPlainField(frame)).toBeNull();
+        expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);
+      }
+    });
+
+    it("carries the tab set, every host command and each kind of host result as plain data a JSON round trip leaves unchanged", async () => {
+      const manager = new FakeTabsManager([
+        new FakeTabChat("chat-1", { label: "Plan", agentSlug: "leo", status: "running" }),
+      ]);
+      manager.createSession = async () => {
+        throw new Error("no agent");
+      };
+      const host = new SessionHost(
+        new FakeHostChats(),
+        new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        [],
+        chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: "question" }))
+      );
+      const crossed: (ClientFrame | HostFrame)[] = [];
+      const client = connectInProcess({
+        connect: (toClient) => {
+          const toHost = host.connect((frame) => toClient(record(frame)));
+          return (frame) => toHost(record(frame));
+        },
+      });
+      function record<F extends ClientFrame | HostFrame>(frame: F): F {
+        crossed.push(frame);
+        return frame;
+      }
+      const commands: HostCommand[] = [
+        { name: "createChat" },
+        { name: "closeTab", liveChatId: "chat-1" },
+        { name: "renameChat", liveChatId: "gone", label: "Plan" },
+        { name: "setTabStripShown", shown: "yes" as unknown as boolean },
+      ];
+
+      client.watchHost();
+      const results = await Promise.all(commands.map((command) => client.hostCommand(command)));
+
+      expect(client.getHostState()?.tabs[0]).toMatchObject({
+        liveChatId: "chat-1",
+        agentSlug: "leo",
+      });
+      expect(results.map((result) => (result.ok ? "ok" : result.code))).toEqual([
+        "failed",
+        "ok",
+        "unknown_chat",
+        "invalid",
+      ]);
       for (const frame of crossed) {
         expect(findNonPlainField(frame)).toBeNull();
         expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);

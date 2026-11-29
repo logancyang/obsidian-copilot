@@ -1,6 +1,7 @@
 import { SessionClient } from "@copilot/protocol/client";
 import type { CommandResult } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
+import { EMPTY_HOST_STATE } from "@copilot/protocol/host";
 import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import { EMPTY_SESSION_STATE, type SessionState } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
@@ -13,7 +14,7 @@ const CATALOG: PickerCatalog = { defaultAgent: "claude", agents: [] };
 const LATER_CATALOG: PickerCatalog = { defaultAgent: "codex", agents: [] };
 
 function hostSnapshot(seq: number, pickerCatalog: PickerCatalog = CATALOG): HostFrame {
-  return { type: "snapshot", feed: "host", seq, state: { pickerCatalog } };
+  return { type: "snapshot", feed: "host", seq, state: { ...EMPTY_HOST_STATE, pickerCatalog } };
 }
 
 function catalogOps(from: number, pickerCatalog: PickerCatalog): HostFrame {
@@ -95,7 +96,7 @@ describe("client", () => {
         client.receive(hostSnapshot(0));
 
         releaseFirst();
-        expect(client.getHostState()).toEqual({ pickerCatalog: CATALOG });
+        expect(client.getHostState()).toEqual({ ...EMPTY_HOST_STATE, pickerCatalog: CATALOG });
         releaseSecond();
 
         expect(sent).toEqual([
@@ -216,7 +217,10 @@ describe("client", () => {
 
         client.receive(catalogOps(5, CATALOG));
 
-        expect(client.getHostState()).toEqual({ pickerCatalog: LATER_CATALOG });
+        expect(client.getHostState()).toEqual({
+          ...EMPTY_HOST_STATE,
+          pickerCatalog: LATER_CATALOG,
+        });
         expect(sent).toEqual([{ type: "subscribe", feed: "host" }]);
       });
 
@@ -311,6 +315,51 @@ describe("client", () => {
 
         await expect(settled).resolves.toEqual(NOT_PENDING);
         expect(client.getState("chat-1")).toBeNull();
+      });
+    });
+
+    describe("hostCommand()", () => {
+      it("sends a host command on the host feed under the same id sequence as chat commands, and settles with the host's result", async () => {
+        const { client, sent } = connectedClient();
+
+        const chat = client.command("chat-1", { name: "sendWaitingNow" });
+        const host = client.hostCommand({
+          name: "renameChat",
+          liveChatId: "chat-1",
+          label: "Plan",
+        });
+        client.receive({ type: "result", feed: "host", id: 2, result: NOT_PENDING });
+        client.receive(result(1, { ok: true }));
+
+        expect(sent).toEqual([
+          {
+            type: "command",
+            feed: "chat",
+            liveChatId: "chat-1",
+            id: 1,
+            command: { name: "sendWaitingNow" },
+          },
+          {
+            type: "command",
+            feed: "host",
+            id: 2,
+            command: { name: "renameChat", liveChatId: "chat-1", label: "Plan" },
+          },
+        ]);
+        await expect(host).resolves.toEqual(NOT_PENDING);
+        await expect(chat).resolves.toEqual({ ok: true });
+      });
+
+      it("settles a host command in flight as disconnected on dispose, and refuses one sent afterwards without sending it", async () => {
+        const { client, sent } = connectedClient();
+        const inFlight = client.hostCommand({ name: "createChat" });
+
+        client.dispose();
+        const late = client.hostCommand({ name: "createChat" });
+
+        await expect(inFlight).resolves.toMatchObject({ ok: false, code: "disconnected" });
+        await expect(late).resolves.toMatchObject({ ok: false, code: "disconnected" });
+        expect(sent).toHaveLength(1);
       });
     });
 

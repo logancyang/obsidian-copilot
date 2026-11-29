@@ -27,7 +27,7 @@ describe("session", () => {
         value: catalog,
       });
 
-      expect(next).toEqual({ pickerCatalog: catalog });
+      expect(next).toEqual({ ...EMPTY_HOST_STATE, pickerCatalog: catalog });
       expect(applySliceOp(next, { type: "slice", key: "pickerCatalog", value: catalog })).toBe(
         next
       );

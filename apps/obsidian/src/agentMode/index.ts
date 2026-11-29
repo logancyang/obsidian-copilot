@@ -36,6 +36,7 @@ import { AgentSessionManager } from "./session/AgentSessionManager";
 import { connectInProcess } from "./session/host/inProcessTransport";
 import { SessionHost } from "./session/host/SessionHost";
 import { pickerCatalogSource } from "./session/host/pickerCatalog";
+import { chatTabs } from "./session/host/chatTabs";
 import {
   createCopilotMcpServer,
   SEND_FEEDBACK_TOOL_NAME,
@@ -69,6 +70,7 @@ import {
 } from "@/agents/agentMode/agentChats";
 import { AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 import { restoreRelayedRuns } from "@/agents/agentMode/agentRelays";
+import { teammateTabFields } from "@/agents/agentMode/tabDot";
 import {
   createAnswerAgentTool,
   createAskAgentTool,
@@ -456,7 +458,8 @@ export function createAgentSessionManager(
   const sessionHost = new SessionHost(
     manager,
     pickerCatalogSource(listBackendDescriptors(), manager),
-    chatExtensions
+    chatExtensions,
+    chatTabs(manager, teammateTabFields)
   );
   plugin.register(() => sessionHost.dispose());
   const sessionClient = connectInProcess(sessionHost);
@@ -472,7 +475,7 @@ export function createAgentSessionManager(
         );
     }
   });
-  trackTabStripShown(plugin, manager);
+  trackTabStripShown(plugin, sessionClient);
   // `noteSpawnConfigChanged` holds the restart behind Reload while a session is open: a skill
   // file an agent just wrote must not close the conversation that asked for it. https://github.com/Brevilabs/obsidian-copilot-private/issues/475
   skillManager.subscribeToSkillSetChange((backendId) => {

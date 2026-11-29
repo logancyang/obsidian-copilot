@@ -1,6 +1,5 @@
-import { backendRegistry } from "@/agentMode/backends/registry";
+import { useHostCommand, useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
 import { overflowDot, tabDot, type TabDot } from "@/agents/agentMode/tabDot";
-import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import { TruncatedText } from "@/components/TruncatedText";
 import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
@@ -16,21 +15,31 @@ import { useApp } from "@/context";
 import { useSessionsSidebarOpen } from "@/agentMode/navigator/hooks/useSessionsSidebarOpen";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { logError } from "@/logger";
-import type { AgentSession, AgentSessionStatus } from "@/agentMode/session/AgentSession";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendDescriptor } from "@/agentMode/session/types";
+import type { LiveChatTab } from "@/agentMode/session/types";
+import type { BackendId } from "@copilot/protocol/backendState";
+import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
+import type { ProjectScopeId } from "@copilot/protocol/scope";
+import type { AgentSessionStatus, LiveChatId } from "@copilot/protocol/session";
 import { Loader2, MoreHorizontal, PanelLeft, Plus, X } from "lucide-react";
 import React from "react";
 
+export type AgentIcon = React.ComponentType<{ className?: string }>;
+
 interface Props {
-  manager: AgentSessionManager;
+  activeLiveChatId: LiveChatId | null;
+  projectId: ProjectScopeId;
+  agentIcons: Readonly<Record<BackendId, AgentIcon>>;
+  onShow: (liveChatId: LiveChatId) => void;
   onOpenSidebar: () => void;
-  agents?: readonly CustomAgent[];
+  faceOf?: (tab: LiveChatTab) => string | undefined;
   onTabClick?: () => void;
 }
 
-const NO_AGENTS: readonly CustomAgent[] = Object.freeze([]);
+interface TabLook {
+  agentIcons: Readonly<Record<BackendId, AgentIcon>>;
+  catalog: PickerCatalog;
+  faceOf?: (tab: LiveChatTab) => string | undefined;
+}
 
 const TAB_GAP_PX = 4;
 const TAB_WIDTH_PX = 128;
@@ -43,81 +52,50 @@ const DOT_CLASS: Record<TabDot, string> = {
   error: "tw-bg-red",
 };
 
-function useSessionDisplay(session: AgentSession, agents: readonly CustomAgent[], active: boolean) {
-  const [, setTick] = React.useState(0);
-  const dot = tabDot(session, active);
-  const dotRef = React.useRef(dot);
-  dotRef.current = dot;
-  React.useEffect(
-    () =>
-      session.subscribe({
-        onMessagesChanged: () => {
-          if (tabDot(session, active) !== dotRef.current) setTick((v) => v + 1);
-        },
-        onStatusChanged: () => setTick((v) => v + 1),
-        onLabelChanged: () => setTick((v) => v + 1),
-        onNeedsAttentionChanged: () => setTick((v) => v + 1),
-      }),
-    [session, active]
-  );
-  const label = session.getLabel();
-  const descriptor = backendRegistry[session.backendId] as BackendDescriptor | undefined;
+function tabDisplay(tab: LiveChatTab, look: TabLook, active: boolean) {
+  const agentName = look.catalog.agents.find((agent) => agent.id === tab.backendId)?.displayName;
   return {
-    status: session.getStatus(),
-    label,
-    dot,
-    descriptor,
-    faceSrc: agents.find((agent) => agent.slug === session.agentSlug)?.faceSrc,
-    displayLabel: label ?? descriptor?.displayName ?? "Chat",
+    status: tab.status,
+    label: tab.label,
+    dot: tabDot(tab, active),
+    Icon: look.agentIcons[tab.backendId] as AgentIcon | undefined,
+    faceSrc: look.faceOf?.(tab),
+    displayLabel: tab.label ?? agentName ?? "Chat",
   };
 }
 
-function overflowDotOf(sessions: readonly AgentSession[]) {
-  return overflowDot(sessions.map((session) => tabDot(session)));
-}
-
-function useOverflowDot(sessions: readonly AgentSession[]) {
-  const [, setTick] = React.useState(0);
-  const dot = overflowDotOf(sessions);
-  const dotRef = React.useRef(dot);
-  dotRef.current = dot;
-  React.useEffect(() => {
-    const check = () => {
-      if (overflowDotOf(sessions) !== dotRef.current) setTick((v) => v + 1);
-    };
-    const unsubscribes = sessions.map((session) =>
-      session.subscribe({
-        onMessagesChanged: check,
-        onStatusChanged: check,
-        onNeedsAttentionChanged: check,
-      })
-    );
-    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
-  }, [sessions]);
-  return dot;
-}
-
 export const AgentTabStrip: React.FC<Props> = ({
-  manager,
+  activeLiveChatId,
+  projectId,
+  agentIcons,
+  onShow,
   onOpenSidebar,
-  agents = NO_AGENTS,
+  faceOf,
   onTabClick,
 }) => {
   const isHidden = useSessionsSidebarOpen(useApp());
-  const [, setTick] = React.useState(0);
-  React.useEffect(() => manager.subscribe(() => setTick((v) => v + 1)), [manager]);
+  const allTabs = useHostSlice("tabs");
+  const isCreating = useHostSlice("isCreatingChat");
+  const catalog = useHostSlice("pickerCatalog");
+  const runHostCommand = useHostCommand();
+  const look = React.useMemo<TabLook>(
+    () => ({ agentIcons, catalog, faceOf }),
+    [agentIcons, catalog, faceOf]
+  );
 
-  const sessions = manager.getSessionsForScope(manager.getActiveProjectId());
-  const sessionCount = sessions.length;
-  const activeId = manager.getActiveSession()?.internalId ?? null;
-  const isCreating = manager.getIsStarting();
+  const tabs = React.useMemo(
+    () => allTabs.filter((tab) => tab.projectId === projectId),
+    [allTabs, projectId]
+  );
+  const tabCount = tabs.length;
+  const activeId = activeLiveChatId;
   const [renamingId, setRenamingId] = React.useState<string | null>(null);
 
   const stripRef = React.useRef<HTMLDivElement | null>(null);
   const [stripWidth, setStripWidth] = React.useState(0);
 
   React.useLayoutEffect(() => {
-    if (sessionCount === 0 || isHidden) return;
+    if (tabCount === 0 || isHidden) return;
     const strip = stripRef.current;
     if (!strip) return;
 
@@ -132,35 +110,33 @@ export const AgentTabStrip: React.FC<Props> = ({
     const ro = new ResizeObserver(measure);
     ro.observe(strip);
     return () => ro.disconnect();
-  }, [sessionCount, isHidden]);
+  }, [tabCount, isHidden]);
 
-  const { visibleSessions, overflowSessions } = React.useMemo(() => {
+  const { visibleTabs, overflowTabs } = React.useMemo(() => {
     const visibleIndices = computeVisibleTabIndices({
-      widths: sessions.map(() => TAB_WIDTH_PX),
-      selectedIndex: sessions.findIndex((session) => session.internalId === activeId),
+      widths: tabs.map(() => TAB_WIDTH_PX),
+      selectedIndex: tabs.findIndex((tab) => tab.liveChatId === activeId),
       available: stripWidth - PLUS_BUTTON_PX,
       gap: TAB_GAP_PX,
       overflowWidth: OVERFLOW_BUTTON_PX,
     });
     return {
-      visibleSessions: visibleIndices.map((i) => sessions[i]),
-      overflowSessions: sessions.filter((_, i) => !visibleIndices.includes(i)),
+      visibleTabs: visibleIndices.map((i) => tabs[i]),
+      overflowTabs: tabs.filter((_, i) => !visibleIndices.includes(i)),
     };
-  }, [sessions, stripWidth, activeId]);
+  }, [tabs, stripWidth, activeId]);
 
   const handleNew = React.useCallback(() => {
-    if (manager.getIsStarting()) return;
-    manager.createSession().catch((e) => logError("[AgentMode] createSession failed", e));
-  }, [manager]);
+    if (isCreating) return;
+    void runHostCommand({ name: "createChat" });
+  }, [isCreating, runHostCommand]);
 
   const handleClose = React.useCallback(
-    (id: string) => {
-      manager.detachSessionFromTab(id);
-    },
-    [manager]
+    (liveChatId: LiveChatId) => void runHostCommand({ name: "closeTab", liveChatId }),
+    [runHostCommand]
   );
 
-  if (sessionCount === 0 || isHidden) return null;
+  if (tabCount === 0 || isHidden) return null;
 
   return (
     <div className="tw-flex tw-w-full tw-items-stretch tw-pl-2">
@@ -183,33 +159,33 @@ export const AgentTabStrip: React.FC<Props> = ({
         className="tw-relative tw-flex tw-min-w-0 tw-flex-1 tw-items-stretch tw-gap-1 tw-overflow-hidden tw-px-2"
       >
         <div role="tablist" className="tw-flex tw-min-w-0 tw-items-stretch tw-gap-1">
-          {visibleSessions.map((session) => (
-            <SessionTab
-              key={session.internalId}
-              session={session}
-              agents={agents}
-              isActive={session.internalId === activeId}
-              isRenaming={renamingId === session.internalId}
+          {visibleTabs.map((tab) => (
+            <StripTab
+              key={tab.liveChatId}
+              tab={tab}
+              look={look}
+              isActive={tab.liveChatId === activeId}
+              isRenaming={renamingId === tab.liveChatId}
               onActivate={() => {
-                manager.setActiveSession(session.internalId);
+                onShow(tab.liveChatId);
                 onTabClick?.();
               }}
-              onClose={() => handleClose(session.internalId)}
-              onStartRename={() => setRenamingId(session.internalId)}
+              onClose={() => handleClose(tab.liveChatId)}
+              onStartRename={() => setRenamingId(tab.liveChatId)}
               onSubmitRename={(label) => {
-                manager.renameSession(session.internalId, label);
+                void runHostCommand({ name: "renameChat", liveChatId: tab.liveChatId, label });
                 setRenamingId(null);
               }}
               onCancelRename={() => setRenamingId(null)}
             />
           ))}
         </div>
-        {overflowSessions.length > 0 && (
+        {overflowTabs.length > 0 && (
           <OverflowMenu
-            sessions={overflowSessions}
-            agents={agents}
+            tabs={overflowTabs}
+            look={look}
             activeId={activeId}
-            onActivate={(id) => manager.setActiveSession(id)}
+            onActivate={onShow}
             onClose={handleClose}
           />
         )}
@@ -234,8 +210,8 @@ export const AgentTabStrip: React.FC<Props> = ({
 };
 
 interface TabProps {
-  session: AgentSession;
-  agents: readonly CustomAgent[];
+  tab: LiveChatTab;
+  look: TabLook;
   isActive: boolean;
   isRenaming: boolean;
   onActivate: () => void;
@@ -245,9 +221,9 @@ interface TabProps {
   onCancelRename: () => void;
 }
 
-const SessionTab: React.FC<TabProps> = ({
-  session,
-  agents,
+const StripTab: React.FC<TabProps> = ({
+  tab,
+  look,
   isActive,
   isRenaming,
   onActivate,
@@ -256,18 +232,14 @@ const SessionTab: React.FC<TabProps> = ({
   onSubmitRename,
   onCancelRename,
 }) => {
-  const { status, label, dot, descriptor, faceSrc, displayLabel } = useSessionDisplay(
-    session,
-    agents,
-    isActive
-  );
+  const { status, label, dot, Icon, faceSrc, displayLabel } = tabDisplay(tab, look, isActive);
 
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   if (isRenaming) {
     return (
       <RenameInput
-        key={session.internalId}
+        key={tab.liveChatId}
         initialValue={label ?? ""}
         onSubmit={onSubmitRename}
         onCancel={onCancelRename}
@@ -309,7 +281,7 @@ const SessionTab: React.FC<TabProps> = ({
           )}
         >
           <BrandIcon
-            descriptor={descriptor}
+            Icon={Icon}
             faceSrc={faceSrc}
             status={status}
             dot={dot}
@@ -365,7 +337,7 @@ const RenameInput: React.FC<RenameInputProps> = ({ initialValue, onSubmit, onCan
 };
 
 interface BrandIconProps {
-  descriptor: BackendDescriptor | undefined;
+  Icon: AgentIcon | undefined;
   faceSrc?: string;
   faceSize?: "xs" | "s";
   status: AgentSessionStatus;
@@ -374,14 +346,13 @@ interface BrandIconProps {
 }
 
 const BrandIcon: React.FC<BrandIconProps> = ({
-  descriptor,
+  Icon,
   faceSrc,
   faceSize = "xs",
   status,
   dot,
   onCloseOnHover,
 }) => {
-  const Icon = descriptor?.Icon;
   const isInProgress = status === "running";
 
   return (
@@ -444,22 +415,22 @@ const BrandIcon: React.FC<BrandIconProps> = ({
 };
 
 interface OverflowMenuProps {
-  sessions: AgentSession[];
-  agents: readonly CustomAgent[];
-  activeId: string | null;
-  onActivate: (id: string) => void;
-  onClose: (id: string) => void;
+  tabs: LiveChatTab[];
+  look: TabLook;
+  activeId: LiveChatId | null;
+  onActivate: (liveChatId: LiveChatId) => void;
+  onClose: (liveChatId: LiveChatId) => void;
 }
 
 const OverflowMenu: React.FC<OverflowMenuProps> = ({
-  sessions,
-  agents,
+  tabs,
+  look,
   activeId,
   onActivate,
   onClose,
 }) => {
   const [open, setOpen] = React.useState(false);
-  const dot = useOverflowDot(sessions);
+  const dot = overflowDot(tabs.map((tab) => tabDot(tab)));
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
@@ -467,7 +438,7 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
           variant="ghost2"
           size="icon"
           className="tw-relative tw-my-1 tw-shrink-0"
-          aria-label={`Show ${sessions.length} more chat${sessions.length === 1 ? "" : "s"}`}
+          aria-label={`Show ${tabs.length} more chat${tabs.length === 1 ? "" : "s"}`}
         >
           <MoreHorizontal className="tw-size-4" />
           {dot && (
@@ -482,17 +453,17 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="tw-w-64">
-        {sessions.map((session) => (
+        {tabs.map((tab) => (
           <OverflowRow
-            key={session.internalId}
-            session={session}
-            agents={agents}
-            isActive={session.internalId === activeId}
+            key={tab.liveChatId}
+            tab={tab}
+            look={look}
+            isActive={tab.liveChatId === activeId}
             onActivate={() => {
-              onActivate(session.internalId);
+              onActivate(tab.liveChatId);
               setOpen(false);
             }}
-            onClose={() => onClose(session.internalId)}
+            onClose={() => onClose(tab.liveChatId)}
           />
         ))}
       </DropdownMenuContent>
@@ -501,25 +472,15 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
 };
 
 interface OverflowRowProps {
-  session: AgentSession;
-  agents: readonly CustomAgent[];
+  tab: LiveChatTab;
+  look: TabLook;
   isActive: boolean;
   onActivate: () => void;
   onClose: () => void;
 }
 
-const OverflowRow: React.FC<OverflowRowProps> = ({
-  session,
-  agents,
-  isActive,
-  onActivate,
-  onClose,
-}) => {
-  const { status, dot, descriptor, faceSrc, displayLabel } = useSessionDisplay(
-    session,
-    agents,
-    isActive
-  );
+const OverflowRow: React.FC<OverflowRowProps> = ({ tab, look, isActive, onActivate, onClose }) => {
+  const { status, dot, Icon, faceSrc, displayLabel } = tabDisplay(tab, look, isActive);
 
   return (
     <div
@@ -531,7 +492,7 @@ const OverflowRow: React.FC<OverflowRowProps> = ({
         isActive && "tw-bg-interactive-accent/10"
       )}
     >
-      <BrandIcon descriptor={descriptor} faceSrc={faceSrc} faceSize="s" status={status} dot={dot} />
+      <BrandIcon Icon={Icon} faceSrc={faceSrc} faceSize="s" status={status} dot={dot} />
       <TruncatedText
         className="tw-min-w-0 tw-flex-1 !tw-text-current"
         tooltipContent={displayLabel}

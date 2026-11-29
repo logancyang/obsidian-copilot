@@ -1,7 +1,7 @@
-import type { LiveChatClient, LiveChatState } from "@/agentMode/session/types";
+import type { LiveChatClient, LiveChatState, LiveHostState } from "@/agentMode/session/types";
 import { logWarn } from "@/logger";
-import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
-import { EMPTY_HOST_STATE, type HostState } from "@copilot/protocol/host";
+import type { ChatCommand, CommandResult, HostCommand } from "@copilot/protocol/commands";
+import { EMPTY_HOST_STATE } from "@copilot/protocol/host";
 import { EMPTY_SESSION_STATE, type LiveChatId } from "@copilot/protocol/session";
 import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
 
@@ -18,11 +18,31 @@ export function useLiveChatState(liveChatId: LiveChatId): LiveChatState {
   return useLiveChatFeed("useLiveChatState", liveChatId, (state) => state);
 }
 
-export function useHostSlice<K extends keyof HostState>(key: K): HostState[K] {
+export function useHostSlice<K extends keyof LiveHostState>(key: K): LiveHostState[K] {
   const client = useSessionClient("useHostSlice");
   const watch = useCallback(() => client.watchHost(), [client]);
   const read = () => client.getHostState();
-  return useFeedSlice(client, watch, read, EMPTY_HOST_STATE, (state) => state[key]);
+  return useFeedSlice<LiveHostState, LiveHostState[K]>(
+    client,
+    watch,
+    read,
+    EMPTY_HOST_STATE,
+    (state) => state[key]
+  );
+}
+
+export function useHostCommand(): (command: HostCommand) => Promise<CommandResult> {
+  const client = useSessionClient("useHostCommand");
+  return useCallback(
+    async (command) => {
+      const result = await client.hostCommand(command);
+      if (!result.ok) {
+        logWarn(`[AgentMode] ${command.name} refused (${result.code}): ${result.message}`);
+      }
+      return result;
+    },
+    [client]
+  );
 }
 
 export function useChatCommand(
