@@ -1,19 +1,9 @@
 import { getSettings } from "@/settings/model";
 import { App } from "obsidian";
-import { isDesktopRuntime } from "@/services/obsidianCli/ObsidianCliClient";
 import { createEditFileTool, createWriteFileTool } from "./ComposerTools";
 import { createGetFileTreeTool } from "./FileTreeTools";
 import { createUpdateMemoryTool } from "./memoryTools";
 import { createReadNoteTool } from "./NoteTools";
-import { obsidianRandomReadTool } from "./ObsidianCliDailyTools";
-import {
-  obsidianBasesTool,
-  obsidianDailyNoteTool,
-  obsidianLinksTool,
-  obsidianPropertiesTool,
-  obsidianTasksTool,
-  obsidianTemplatesTool,
-} from "./ObsidianCliTools";
 import { createLocalSearchTool, webSearchTool } from "./SearchTools";
 import { createGetTagListTool } from "./TagTools";
 import {
@@ -311,154 +301,6 @@ Example: statement: "I'm studying Japanese and I'm preparing for JLPT N3"`,
   });
 }
 
-function registerCliTools(): void {
-  const registry = ToolRegistry.getInstance();
-
-  registry.register({
-    tool: obsidianDailyNoteTool,
-    metadata: {
-      id: "obsidianDailyNote",
-      displayName: "Daily Note",
-      description: "Create or read today's daily note, or get its path",
-      category: "cli",
-      requiresVault: true,
-      customPromptInstructions: `For obsidianDailyNote:
-- Use for daily note operations: creating, reading content, or getting the file path.
-- Use readNote for reading specific notes by path. Use obsidianDailyNote only for today's daily note.
-- daily — create today's daily note. Applies the user's configured daily note template automatically. Use this when the user asks to create or set up today's daily note.
-- daily:read — read today's daily note content.
-- daily:path — get the vault-relative file path (useful for follow-up readNote calls).
-- For past or future daily notes (e.g. "yesterday's daily note"): NEVER ask the user for the date — use the time tools. Workflow: (1) call getCurrentTime to resolve the date, (2) call daily:path to discover the date format and folder, (3) call obsidianTemplates with command=templates to list available template names, then call template:read with the name that matches (e.g. "Daily Note Template"), (4) use writeFile to create the note at the resolved path with the template content, replacing variables like {{date}} with the target date. If templates returns an error or no daily template is found, ask the user for their template path and use readNote to read it.
-- To add content to a daily note, use writeFile or editFile.
-- Use \\n for newlines and \\t for tabs in content strings.
-- For arbitrary file writes beyond daily notes, use writeFile or editFile instead.
-- If the user names a specific vault, pass it using the vault parameter.`,
-    },
-  });
-
-  registry.register({
-    tool: obsidianRandomReadTool,
-    metadata: {
-      id: "obsidianRandomRead",
-      displayName: "Random Note",
-      description: "Read a random note using the official Obsidian CLI",
-      category: "cli",
-      requiresVault: true,
-      customPromptInstructions: `For obsidianRandomRead:
-- Use when the user explicitly asks for a random note or random note content.
-- If the user names a specific vault, pass it using the vault parameter.
-- Do not use when the user asks for a specific note; use readNote/getFileTree for specific targets.`,
-    },
-  });
-
-  registry.register({
-    tool: obsidianPropertiesTool,
-    metadata: {
-      id: "obsidianProperties",
-      displayName: "Properties",
-      description: "Read frontmatter properties from notes or list all property names in the vault",
-      category: "cli",
-      requiresVault: true,
-      customPromptInstructions: `For obsidianProperties:
-- Use to inspect frontmatter properties across the vault or within a specific note.
-- properties (no file/path): list all property names used vault-wide. Add counts=true for occurrence counts. Add sort=count to sort by frequency.
-- properties with file= or path=: list that note's key-value property pairs.
-- property:read: read a single property value from a specific note. Requires name parameter.
-- file= resolves like a wikilink (name only, no path or extension). path= uses exact vault-relative path.
-- Do not use for full note content — use readNote for that.
-- To modify properties, use writeFile or editFile to update the frontmatter YAML.`,
-    },
-  });
-
-  registry.register({
-    tool: obsidianTasksTool,
-    metadata: {
-      id: "obsidianTasks",
-      displayName: "Tasks",
-      description: "List tasks across the vault with filters for status, file, and daily note",
-      category: "cli",
-      requiresVault: true,
-      customPromptInstructions: `For obsidianTasks:
-- ALWAYS use this tool when the user asks about tasks, todos, or checkboxes. Do NOT use localSearch for task queries.
-- Use to list and filter tasks across the vault.
-- todo=true: show only incomplete tasks. done=true: show only completed tasks.
-- status="x": filter by specific status character (e.g., "/" for in-progress, "x" for done, " " for open).
-- daily=true: show tasks from today's daily note only.
-- verbose=true: group tasks by file with line numbers.
-- total=true: return only the task count.
-- file= resolves like a wikilink (name only). path= uses exact vault-relative path.
-- For time-based task queries (e.g. "tasks from last month"): use verbose=true to get tasks grouped by file, then filter results by file dates or daily note filenames to match the time range.`,
-    },
-  });
-
-  registry.register({
-    tool: obsidianLinksTool,
-    metadata: {
-      id: "obsidianLinks",
-      displayName: "Links",
-      description: "Query the vault link graph: backlinks, outgoing links, orphans, unresolved",
-      category: "cli",
-      requiresVault: true,
-      customPromptInstructions: `For obsidianLinks:
-- Use to explore the vault's link graph.
-- backlinks: list notes that link TO a given file. Use file= or path= to target a note. Add counts=true for link counts.
-- links: list outgoing links FROM a given file. Use file= or path= to target a note.
-- orphans: list all notes with no incoming links. Use total=true for just the count. Add all=true to include non-markdown files.
-- unresolved: list wikilinks that don't resolve to any existing file. Use counts=true for occurrence counts, verbose=true to see source files.
-- file= resolves like a wikilink (name only). path= uses exact vault-relative path. Without either, targets the active file.`,
-    },
-  });
-
-  registry.register({
-    tool: obsidianTemplatesTool,
-    metadata: {
-      id: "obsidianTemplates",
-      displayName: "Templates",
-      description: "List available templates or read template content",
-      category: "cli",
-      requiresVault: true,
-      customPromptInstructions: `For obsidianTemplates:
-- Use 'templates' to list all available templates when you need to find the right template for a task.
-- Use 'template:read' with a template name to get its content with variables resolved. Requires name parameter.
-- This is useful for creating daily notes from templates — read the template first, then use writeFile to populate the note.`,
-    },
-  });
-
-  registry.register({
-    tool: obsidianBasesTool,
-    metadata: {
-      id: "obsidianBases",
-      displayName: "Bases",
-      description: "List Base files, views, query data, or create new items in Obsidian Bases",
-      category: "cli",
-      requiresVault: true,
-      customPromptInstructions: `For obsidianBases:
-- Use to explore and manage structured data in Obsidian Base (.base) database files.
-- bases: list all Base files in the vault. Use total=true for just the count.
-- base:views: list the views defined in a Base file. Requires file= or path=.
-- base:query: query data from a specific Base view. Requires file= or path=, optionally view= and format= (e.g., format=csv).
-- base:create: create a new item (row) in a Base. Requires file= or path=. Optional: view= (target view), name= (file name for the item), content= (initial note content).
-  - The created item appears as a new note that matches the Base's filter criteria.
-  - Use base:query first to understand the Base's structure and existing data before creating items.
-  - If the Base filters by a specific tag or folder, ensure the new item will match those filters.
-
-Base file YAML reference (for creating new .base files with writeFile):
-- filters: MUST be either a single string OR an object with and/or/not keys. NEVER use a bare YAML list.
-  - Single filter: filters: 'file.hasTag("book")'
-  - Multiple filters: filters: { and: ['file.hasTag("book")', 'status == "reading"'] }
-  - Negation: filters: { not: ['file.hasTag("archived")'] }
-  - Bare lists like "filters: - 'expr'" are INVALID and will cause parse errors.
-- formulas: computed properties. Functions: date(), now(), today(), if(cond, true, false), duration(). Duration fields: .days, .hours, .minutes. Example: days_left: 'if(due, (date(due) - today()).days, "")'
-- properties: display config per property (displayName, width, hidden).
-- views: table (default), cards, list, or map. Each view can have its own filters, order (property display list), groupBy, summaries.
-- Property types: note properties (from frontmatter), file properties (file.name, file.mtime, file.ctime, file.tags, file.links, file.backlinks), formula properties (formula.my_formula).
-- YAML quoting: single-quote formulas containing double quotes: 'if(done, "Yes", "No")'. Quote strings with special chars (:, {, }, [, ]).
-- Embed in notes with ![[MyBase.base]] or ![[MyBase.base#View Name]].
-- VALIDATION: After creating or editing a .base file, ALWAYS call obsidianBases with base:views to verify it parses correctly. If it returns an error, fix the YAML with writeFile and re-validate. Do not stop until validation passes.`,
-    },
-  });
-}
-
 export function initializeBuiltinTools(app?: App): void {
   const registry = ToolRegistry.getInstance();
   const settings = getSettings();
@@ -483,10 +325,6 @@ export function initializeBuiltinTools(app?: App): void {
       if (settings.enableSavedMemory) {
         registerMemoryTool(app);
       }
-    }
-
-    if (isDesktopRuntime()) {
-      registerCliTools();
     }
   }
 }

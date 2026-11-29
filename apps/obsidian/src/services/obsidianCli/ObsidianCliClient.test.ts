@@ -1,12 +1,5 @@
 import { Platform } from "obsidian";
-import {
-  buildObsidianCliArgs,
-  isDesktopRuntime,
-  isObsidianCliEnabled,
-  runRandomReadCommand,
-  runObsidianCliArgs,
-  runObsidianCliCommand,
-} from "@/services/obsidianCli/ObsidianCliClient";
+import { isObsidianCliEnabled, runObsidianCliArgs } from "@/services/obsidianCli/ObsidianCliClient";
 
 type ExecError = Error & { code?: string | number | null; signal?: string | null };
 
@@ -65,20 +58,6 @@ describe("ObsidianCliClient", () => {
     jest.clearAllMocks();
   });
 
-  describe("isDesktopRuntime()", () => {
-    it("returns true when Obsidian reports the desktop app", () => {
-      (Platform as unknown as { isDesktopApp: boolean }).isDesktopApp = true;
-
-      expect(isDesktopRuntime()).toBe(true);
-    });
-
-    it("returns false when Obsidian does not report the desktop app", () => {
-      (Platform as unknown as { isDesktopApp: boolean }).isDesktopApp = false;
-
-      expect(isDesktopRuntime()).toBe(false);
-    });
-  });
-
   describe("isObsidianCliEnabled()", () => {
     function installCliToggle(reply: unknown): jest.Mock {
       const sendSync = jest.fn(() => reply);
@@ -108,50 +87,26 @@ describe("ObsidianCliClient", () => {
     });
   });
 
-  describe("buildObsidianCliArgs()", () => {
-    it("places the vault before the command and serializes params alphabetically", () => {
-      const args = buildObsidianCliArgs({
-        command: "daily:read",
-        vault: "Personal",
-        params: {
-          alpha: "first",
-          flagEnabled: true,
-          ignoredFalseFlag: false,
-          multiline: "line1\nline2",
-        },
-      });
+  describe("runObsidianCliArgs()", () => {
+    it("passes the given args to the given binary unchanged and returns the process output", async () => {
+      const execFileMock = installExecFile((_binary, callback) => callback(null, "1 tab", ""));
 
-      expect(args).toEqual([
-        "vault=Personal",
-        "daily:read",
-        "alpha=first",
-        "flagEnabled",
-        "multiline=line1\\nline2",
-      ]);
-    });
-  });
-
-  describe("runObsidianCliCommand()", () => {
-    it("returns the process output of a successful command", async () => {
-      const execFileMock = installExecFile((_binary, callback) =>
-        callback(null, "Daily note content", "")
-      );
-
-      const result = await runObsidianCliCommand({
-        command: "daily:read",
-        vault: "Work",
-        timeoutMs: 5000,
+      const result = await runObsidianCliArgs("tabs", ["vault=My Vault", "tabs", "ids"], {
+        binary: "/Apps/Obsidian.app/Contents/MacOS/obsidian-cli",
       });
 
       expect(result).toMatchObject({
         ok: true,
-        command: "daily:read",
-        args: ["vault=Work", "daily:read"],
-        stdout: "Daily note content",
+        command: "tabs",
+        args: ["vault=My Vault", "tabs", "ids"],
+        stdout: "1 tab",
         stderr: "",
         exitCode: 0,
       });
-      expect(execFileMock).toHaveBeenCalledTimes(1);
+      expect(execFileMock.mock.calls[0].slice(0, 2)).toEqual([
+        "/Apps/Obsidian.app/Contents/MacOS/obsidian-cli",
+        ["vault=My Vault", "tabs", "ids"],
+      ]);
     });
 
     it("falls back to the macOS app binary when the default binary is missing", async () => {
@@ -161,7 +116,7 @@ describe("ObsidianCliClient", () => {
           : callback(execError("ENOENT"), "", "")
       );
 
-      const result = await runObsidianCliCommand({ command: "random:read" });
+      const result = await runObsidianCliArgs("version", ["version"]);
 
       expect(result.ok).toBe(true);
       expect(result.binary).toBe(MACOS_BINARY);
@@ -174,7 +129,7 @@ describe("ObsidianCliClient", () => {
         callback(execError("ENOENT", "spawn ENOENT"), "", "command not found")
       );
 
-      const result = await runObsidianCliCommand({ command: "daily:read" });
+      const result = await runObsidianCliArgs("version", ["version"]);
 
       expect(result.ok).toBe(false);
       expect(result.errorCode).toBe("ENOENT");
@@ -192,35 +147,11 @@ describe("ObsidianCliClient", () => {
         callback(execError(2), "", "unknown command")
       );
 
-      const result = await runObsidianCliCommand({ command: "nope:read" });
+      const result = await runObsidianCliArgs("nope:read", ["nope:read"]);
 
       expect(result).toMatchObject({ ok: false, exitCode: 2, stderr: "unknown command" });
       expect(result.attemptedBinaries).toEqual(["obsidian"]);
       expect(execFileMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("rejects on a non-desktop runtime", async () => {
-      (Platform as unknown as { isDesktopApp: boolean }).isDesktopApp = false;
-
-      await expect(runObsidianCliCommand({ command: "daily:read" })).rejects.toThrow(
-        "only supported in desktop Obsidian"
-      );
-    });
-  });
-
-  describe("runObsidianCliArgs()", () => {
-    it("passes the given args to the given binary unchanged", async () => {
-      const execFileMock = installExecFile((_binary, callback) => callback(null, "1 tab", ""));
-
-      const result = await runObsidianCliArgs("tabs", ["vault=My Vault", "tabs", "ids"], {
-        binary: "/Apps/Obsidian.app/Contents/MacOS/obsidian-cli",
-      });
-
-      expect(result).toMatchObject({ ok: true, command: "tabs", stdout: "1 tab" });
-      expect(execFileMock.mock.calls[0].slice(0, 2)).toEqual([
-        "/Apps/Obsidian.app/Contents/MacOS/obsidian-cli",
-        ["vault=My Vault", "tabs", "ids"],
-      ]);
     });
 
     it("gives a call 45 s by default, so a search on a large vault finishes and the kill still comes before Codex's 60 s MCP tool limit (https://github.com/Brevilabs/obsidian-copilot-private/issues/1032)", async () => {
@@ -269,21 +200,6 @@ describe("ObsidianCliClient", () => {
       await expect(runObsidianCliArgs("tabs", ["tabs"])).rejects.toThrow(
         "only supported in desktop Obsidian"
       );
-    });
-  });
-
-  describe("runRandomReadCommand()", () => {
-    it("runs random:read against the given vault", async () => {
-      installExecFile((_binary, callback) => callback(null, "Random note content", ""));
-
-      const result = await runRandomReadCommand("Personal");
-
-      expect(result).toMatchObject({
-        ok: true,
-        command: "random:read",
-        args: ["vault=Personal", "random:read"],
-        stdout: "Random note content",
-      });
     });
   });
 });
