@@ -1,10 +1,249 @@
+import { mergeToolCallUpdate, toolCallToPart } from "@/agentMode/session/messageParts";
+import type { ToolCallDelta, ToolCallSnapshot } from "@/agentMode/session/types";
 import { ActionCard } from "@/agentMode/ui/ActionCard";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
+import { useApp } from "@/context";
 import { openVaultPath } from "@/utils/openVaultPath";
+import { __resetVaultBaseCache } from "@/utils/vaultPath";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { FileSystemAdapter } from "obsidian";
 import React from "react";
 
 jest.mock("@/context", () => ({ useApp: jest.fn().mockReturnValue({}) }));
+
+const VAULT = "/Users/me/vault";
+const VaultAdapter = FileSystemAdapter as unknown as new (basePath: string) => FileSystemAdapter;
+
+function hostPart(call: ToolCallSnapshot, update?: ToolCallDelta): ToolCallPart {
+  const part = toolCallToPart(call);
+  return (update ? mergeToolCallUpdate(part, update) : part) as ToolCallPart;
+}
+
+function renderedLine(container: HTMLElement): string {
+  const label = container.querySelector("[data-agent-activity-card-header] > div");
+  return Array.from(label?.children ?? [], (child) => child.textContent).join(" ");
+}
+
+const HOST_BUILT_CALLS: Array<[string, ToolCallPart, string, string | null]> = [
+  [
+    "a Claude read of a note in a subfolder",
+    hostPart({
+      toolCallId: "read",
+      title: `Read ${VAULT}/Projects/Pitch/plan.md`,
+      kind: "read",
+      status: "completed",
+      vendorToolName: "Read",
+      rawInput: { file_path: `${VAULT}/Projects/Pitch/plan.md` },
+      locations: [{ path: `${VAULT}/Projects/Pitch/plan.md` }],
+    }),
+    "Read plan.md",
+    "Projects/Pitch/plan.md",
+  ],
+  [
+    "a running read",
+    hostPart({
+      toolCallId: "reading",
+      title: "Read",
+      kind: "read",
+      status: "in_progress",
+      vendorToolName: "Read",
+      rawInput: { file_path: `${VAULT}/Projects/Pitch/plan.md` },
+    }),
+    "Reading plan.md",
+    null,
+  ],
+  [
+    "a Claude edit whose path arrives in a later update",
+    hostPart(
+      {
+        toolCallId: "edit",
+        title: "Edit",
+        kind: "edit",
+        status: "pending",
+        vendorToolName: "Edit",
+      },
+      {
+        toolCallId: "edit",
+        status: "completed",
+        rawInput: { file_path: `${VAULT}/Projects/Pitch/plan.md` },
+        content: [
+          {
+            type: "diff",
+            path: `${VAULT}/Projects/Pitch/plan.md`,
+            oldText: "before",
+            newText: "after",
+          },
+        ],
+      }
+    ),
+    "Edited plan.md",
+    "Projects/Pitch/plan.md",
+  ],
+  [
+    "a write that creates a note",
+    hostPart({
+      toolCallId: "write",
+      title: "Write",
+      kind: "edit",
+      status: "completed",
+      vendorToolName: "Write",
+      rawInput: { file_path: `${VAULT}/Projects/new.md`, content: "# New\n" },
+      content: [
+        { type: "diff", path: `${VAULT}/Projects/new.md`, oldText: null, newText: "# New" },
+      ],
+    }),
+    "Edited new.md",
+    "Projects/new.md",
+  ],
+  [
+    "a patch that changes several notes",
+    hostPart({
+      toolCallId: "patch",
+      title: "Edit files",
+      kind: "edit",
+      status: "completed",
+      content: [
+        { type: "diff", path: `${VAULT}/a.md`, oldText: "a", newText: "b" },
+        { type: "diff", path: `${VAULT}/b.md`, oldText: "a", newText: "b" },
+      ],
+    }),
+    "Edited 2 files",
+    null,
+  ],
+  [
+    "an ACP read outside the vault",
+    hostPart({
+      toolCallId: "outside",
+      title: "Read",
+      kind: "read",
+      status: "completed",
+      rawInput: { filePath: "/Users/me/private/draft.md" },
+    }),
+    "Read …/draft.md",
+    "/Users/me/private/draft.md",
+  ],
+  [
+    "an ACP delete",
+    hostPart({
+      toolCallId: "delete",
+      title: "Delete",
+      kind: "delete",
+      status: "completed",
+      locations: [{ path: `${VAULT}/Archive/old.md` }],
+    }),
+    "Deleted old.md",
+    null,
+  ],
+  [
+    "an ACP move",
+    hostPart({
+      toolCallId: "move",
+      title: "Move",
+      kind: "move",
+      status: "completed",
+      rawInput: { path: `${VAULT}/Archive/old.md` },
+    }),
+    "Moved old.md",
+    null,
+  ],
+  [
+    "a folder listing",
+    hostPart({
+      toolCallId: "ls",
+      title: "LS",
+      status: "completed",
+      vendorToolName: "LS",
+      rawInput: { path: `${VAULT}/Projects` },
+    }),
+    "Listed Projects",
+    null,
+  ],
+  [
+    "a shell command",
+    hostPart({
+      toolCallId: "bash",
+      title: "Bash",
+      kind: "execute",
+      status: "completed",
+      vendorToolName: "Bash",
+      rawInput: { command: "ls -la" },
+    }),
+    "Ran `ls -la`",
+    null,
+  ],
+  [
+    "a vault search",
+    hostPart({
+      toolCallId: "grep",
+      title: "Grep",
+      kind: "search",
+      status: "completed",
+      vendorToolName: "Grep",
+      rawInput: { pattern: "todo" },
+    }),
+    'Searched vault · "todo"',
+    null,
+  ],
+  [
+    "a Copilot tool call",
+    hostPart({
+      toolCallId: "cli",
+      title: "obsidian_cli",
+      kind: "other",
+      status: "completed",
+      mcpServer: "obsidian-copilot",
+      vendorToolName: "obsidian_cli",
+      rawInput: { command: "search query=x" },
+    }),
+    "obsidian-copilot · Obsidian cli",
+    null,
+  ],
+  [
+    "a connector tool call",
+    hostPart({
+      toolCallId: "notion",
+      title: "notion_create_page",
+      kind: "other",
+      status: "completed",
+      mcpServer: "obsidian-copilot",
+      vendorToolName: "notion_create_page",
+      rawInput: { title: "Orion" },
+    }),
+    "Notion · Create page",
+    null,
+  ],
+  [
+    "code that calls several Copilot tools",
+    hostPart({
+      toolCallId: "execute",
+      title: "execute",
+      kind: "other",
+      status: "completed",
+      copilotTools: {
+        wrapper: "Execute",
+        calls: [
+          { name: "notion_search", code: "notion_search()" },
+          { name: "miyo_search", code: "miyo_search()" },
+        ],
+      },
+    }),
+    "Execute · Notion · Search, obsidian-copilot · Miyo search",
+    null,
+  ],
+  [
+    "another MCP server's tool",
+    hostPart({
+      toolCallId: "github",
+      title: "create_issue",
+      kind: "other",
+      status: "completed",
+      mcpServer: "github",
+      vendorToolName: "create_issue",
+    }),
+    "github · Create issue",
+    null,
+  ],
+];
 jest.mock("@/utils/openVaultPath", () => ({
   ...jest.requireActual("@/utils/openVaultPath"),
   openVaultPath: jest.fn(),
@@ -24,6 +263,32 @@ function readTool(overrides: Partial<ToolCallPart> = {}): ToolCallPart {
 
 describe("ActionCard", () => {
   describe("ActionCard()", () => {
+    it.each(HOST_BUILT_CALLS)(
+      "renders %s as the host built it, linking its vault-relative path when it has one",
+      (_name, part, line, linkPath) => {
+        const app = { vault: { adapter: new VaultAdapter(VAULT) } };
+        jest.mocked(useApp).mockReturnValue(app as never);
+        __resetVaultBaseCache();
+        try {
+          const { container } = render(
+            <ActionCard part={part} open={false} onToggle={jest.fn()} />
+          );
+
+          expect(renderedLine(container)).toBe(line);
+          const link = screen.queryByRole("link");
+          if (linkPath === null) {
+            expect(link).toBeNull();
+          } else {
+            fireEvent.click(link!);
+            expect(openVaultPath).toHaveBeenLastCalledWith(app, linkPath, { pane: false });
+          }
+        } finally {
+          jest.mocked(useApp).mockReturnValue({} as never);
+          __resetVaultBaseCache();
+        }
+      }
+    );
+
     it("links a completed read by file name and opens its vault path, keeping the verb as plain text", () => {
       render(<ActionCard part={readTool()} open={false} onToggle={jest.fn()} />);
 
