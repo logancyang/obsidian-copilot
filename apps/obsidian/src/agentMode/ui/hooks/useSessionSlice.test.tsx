@@ -1,11 +1,20 @@
 import {
   SessionClientContext,
   useHostSlice,
+  useLiveChatState,
   useSessionSlice,
 } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
-import type { SessionClient } from "@copilot/protocol/client";
-import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
+import { SessionHost } from "@/agentMode/session/host/SessionHost";
+import {
+  FakeHostChat,
+  FakeHostChats,
+  FakeHostSlice,
+} from "@/agentMode/session/host/testing/fakeHostChats";
+import type { LiveChatClient } from "@/agentMode/session/types";
+import { SessionClient } from "@copilot/protocol/client";
+import type { ClientFrame } from "@copilot/protocol/frames";
+import { EMPTY_PICKER_CATALOG, type PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 import { act, renderHook } from "@testing-library/react";
@@ -20,7 +29,7 @@ const PLAN_USAGE: PlanUsage = {
 const CATALOG: PickerCatalog = { defaultAgent: "claude", agents: [] };
 const LATER_CATALOG: PickerCatalog = { defaultAgent: "codex", agents: [] };
 
-function withClient(client: SessionClient) {
+function withClient(client: LiveChatClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return <SessionClientContext.Provider value={client}>{children}</SessionClientContext.Provider>;
   };
@@ -149,6 +158,71 @@ describe("useSessionSlice", () => {
       expect(() => renderHook(() => useSessionSlice("chat-1", "usage"))).toThrow(
         "useSessionSlice needs a SessionClientContext provider above it."
       );
+    });
+  });
+  describe("useLiveChatState()", () => {
+    it("returns the chat's whole state on its first render, transcript included", () => {
+      const reply = {
+        id: "reply-1",
+        sender: "AI",
+        message: "Hi",
+        timestamp: null,
+        isVisible: true,
+      };
+      const fake = fakeSessionClient({ "chat-1": { transcript: [reply], isTurnInFlight: true } });
+      const seen: unknown[] = [];
+
+      renderHook(
+        () => {
+          const state = useLiveChatState("chat-1");
+          seen.push(state.transcript);
+          return state;
+        },
+        { wrapper: withClient(fake.client) }
+      );
+
+      expect(seen[0]).toEqual([reply]);
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 asks the host for a newly shown chat once, however often React reads it before subscribing", () => {
+      const chat = new FakeHostChat();
+      chat.store.addMessage({
+        id: "reply-1",
+        sender: "AI",
+        message: "Hi",
+        timestamp: null,
+        isVisible: true,
+      });
+      const host = new SessionHost(
+        new FakeHostChats({ "chat-1": chat }),
+        new FakeHostSlice(EMPTY_PICKER_CATALOG)
+      );
+      const sent: ClientFrame["type"][] = [];
+      const client: LiveChatClient = new SessionClient((frame) => {
+        sent.push(frame.type);
+        toHost(frame);
+      });
+      const toHost = host.connect((frame) => client.receive(frame));
+
+      const { result } = renderHook(() => useLiveChatState("chat-1"), {
+        wrapper: withClient(client),
+      });
+
+      expect(result.current.transcript.map((m) => m.id)).toEqual(["reply-1"]);
+      expect(sent).toEqual(["subscribe", "unsubscribe", "subscribe"]);
+    });
+
+    it("returns a new state when any slice changes, the transcript included", () => {
+      const fake = fakeSessionClient({ "chat-1": {} });
+      const { result } = renderHook(() => useLiveChatState("chat-1"), {
+        wrapper: withClient(fake.client),
+      });
+      const before = result.current;
+
+      act(() => fake.setState("chat-1", { isReplyRunning: true }));
+
+      expect(result.current).not.toBe(before);
+      expect(result.current.isReplyRunning).toBe(true);
     });
   });
 

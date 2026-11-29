@@ -1,3 +1,5 @@
+import type { SessionId } from "@copilot/protocol/session";
+
 export interface AgentQuestion {
   question: string;
   header?: string;
@@ -8,3 +10,9 @@ export interface AgentQuestion {
 }
 
 export type AgentQuestionAnswers = { [answerKey: string]: string };
+
+export interface QuestionPrompt {
+  sessionId: SessionId;
+  requestId: string;
+  questions: AgentQuestion[];
+}

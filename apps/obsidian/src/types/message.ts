@@ -1,5 +1,6 @@
 import { PromptContextEnvelope } from "@/context/PromptContextTypes";
 import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import type {
   ChatSelectedTextContext,
   NoteSelectedTextContext,
@@ -17,6 +18,7 @@ export type {
   WebTabContext,
 } from "@copilot/protocol/messageContext";
 export type { FormattedDateTime } from "@copilot/protocol/messages";
+export type { NoteRef } from "@copilot/protocol/messageContext";
 
 export function isWebSelectedTextContext(ctx: SelectedTextContext): ctx is WebSelectedTextContext {
   return ctx.sourceType === "web";
@@ -34,8 +36,8 @@ export function isNoteSelectedTextContext(
   return ctx.sourceType === "note";
 }
 
-export interface MessageContext {
-  notes: TFile[];
+export interface MessageContext<TNote extends NoteRef = TFile> {
+  notes: TNote[];
   urls: string[];
   tags?: string[];
   folders?: string[];
@@ -64,7 +66,7 @@ export interface StreamingResult {
   tokenUsage: TokenUsage | null;
 }
 
-export interface ChatMessage {
+export interface ChatMessage<TNote extends NoteRef = TFile> {
   id?: string;
 
   message: string;
@@ -81,7 +83,7 @@ export interface ChatMessage {
 
   content?: unknown[];
 
-  context?: MessageContext;
+  context?: MessageContext<TNote>;
 
   contextEnvelope?: PromptContextEnvelope;
 

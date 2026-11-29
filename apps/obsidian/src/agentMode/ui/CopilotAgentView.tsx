@@ -8,7 +8,7 @@ import { ChatViewEventTarget, EventTargetContext } from "@/context";
 import CopilotPlugin from "@/main";
 import { registerActiveLeafChangeBridge } from "@/utils/registerActiveLeafChangeBridge";
 import { mountPluginViewRoot, type PluginViewRootHandle } from "@/utils/react/mountPluginViewRoot";
-import type { SessionClient } from "@copilot/protocol/client";
+import type { LiveChatClient } from "@/agentMode/session/types";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import * as React from "react";
@@ -24,7 +24,7 @@ export default class CopilotAgentView extends ItemView {
     private plugin: CopilotPlugin,
     private readonly customAgents: CustomAgentStore | undefined,
     private readonly hiddenAgentChats: HiddenAgentChats | undefined,
-    private readonly sessionClient: SessionClient
+    private readonly sessionClient: LiveChatClient
   ) {
     super(leaf);
     this.app = plugin.app;

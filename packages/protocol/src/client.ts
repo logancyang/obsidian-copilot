@@ -1,5 +1,6 @@
 import type { ChatFeed, ClientFrame, HostFeed, HostFrame } from "@copilot/protocol/frames";
 import type { HostState } from "@copilot/protocol/host";
+import type { TranscriptMessage } from "@copilot/protocol/messages";
 import {
   applySessionOp,
   applySliceOp,
@@ -16,21 +17,26 @@ type FeedFrame<S, O> =
   | { type: "snapshot"; seq: number; state: S }
   | { type: "ops"; from: number; ops: readonly O[] };
 
-export class SessionClient {
-  private readonly chats = new Map<LiveChatId, Feed<SessionState>>();
+export class SessionClient<M extends TranscriptMessage = TranscriptMessage> {
+  private readonly chats = new Map<LiveChatId, Feed<SessionState<M>>>();
   private readonly host: Feed<HostState> = { watchers: 0, replica: null };
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly send: (frame: ClientFrame) => void) {}
 
-  receive(frame: HostFrame): void {
+  receive(frame: HostFrame<M>): void {
     if (frame.feed === "host") {
       this.receiveFeed(this.host, { feed: "host" }, frame, applySliceOp);
       return;
     }
     const chat = this.chats.get(frame.liveChatId);
     if (!chat) return;
-    this.receiveFeed(chat, { feed: "chat", liveChatId: frame.liveChatId }, frame, applySessionOp);
+    this.receiveFeed(
+      chat,
+      { feed: "chat", liveChatId: frame.liveChatId },
+      frame,
+      applySessionOp<M>
+    );
   }
 
   watch(liveChatId: LiveChatId): () => void {
@@ -51,7 +57,7 @@ export class SessionClient {
     return () => this.listeners.delete(listener);
   }
 
-  getState(liveChatId: LiveChatId): SessionState | null {
+  getState(liveChatId: LiveChatId): SessionState<M> | null {
     return this.chats.get(liveChatId)?.replica?.state ?? null;
   }
 

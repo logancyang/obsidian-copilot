@@ -1,5 +1,5 @@
 import type { QueuedAgentMessage } from "@/agentMode/session/AgentInputDraftStore";
-import type { QueuedPrompt } from "@/agentMode/session/types";
+import type { QueuedPrompt } from "@copilot/protocol/messages";
 import { Button } from "@/components/ui/button";
 import { Clock, X } from "lucide-react";
 import React from "react";

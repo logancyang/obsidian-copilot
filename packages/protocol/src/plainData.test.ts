@@ -1,7 +1,7 @@
 import type { HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
-import type { SessionOp, SessionState } from "@copilot/protocol/session";
+import { EMPTY_SESSION_STATE, type SessionOp, type SessionState } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 
 class VaultFile {
@@ -35,11 +35,76 @@ const PLAN_USAGE: PlanUsage = {
 };
 
 const STATES: [string, SessionState][] = [
-  ["an empty chat", { usage: null, planUsage: null }],
-  ["a chat with full usage and plan windows", { usage: CLAUDE_USAGE, planUsage: PLAN_USAGE }],
-  ["a chat with a count but no context window", { usage: COUNT_ONLY_USAGE, planUsage: null }],
+  ["an empty chat", { ...EMPTY_SESSION_STATE, usage: null, planUsage: null }],
+  [
+    "a chat with full usage and plan windows",
+    { ...EMPTY_SESSION_STATE, usage: CLAUDE_USAGE, planUsage: PLAN_USAGE },
+  ],
+  [
+    "a chat with a count but no context window",
+    { ...EMPTY_SESSION_STATE, usage: COUNT_ONLY_USAGE, planUsage: null },
+  ],
+  [
+    "a chat mid-turn with a reply, pending prompts, a plan, a task, a queued prompt and card state",
+    {
+      ...EMPTY_SESSION_STATE,
+      transcript: [
+        {
+          id: "prompt-1",
+          sender: "user",
+          message: "Look at [[Plan]]",
+          timestamp: { epoch: 1, display: "now", fileName: "now" },
+          isVisible: true,
+          context: { notes: [{ path: "Projects/Plan.md", basename: "Plan" }], urls: [] },
+        },
+        {
+          id: "reply-1",
+          sender: "AI",
+          message: "Reading",
+          timestamp: null,
+          isVisible: true,
+          parts: [
+            { kind: "thought", text: "First", startedAtMs: 1, durationMs: 2 },
+            { kind: "tool_call", id: "call-1", title: "Read", status: "pending", input: { a: 1 } },
+          ],
+        },
+      ],
+      pendingToolPermissions: [
+        {
+          sessionId: "acp-1",
+          toolCall: { toolCallId: "call-1", title: "Read", rawInput: { a: 1 } },
+          options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
+        },
+      ],
+      pendingQuestions: [
+        {
+          sessionId: "acp-1",
+          requestId: "ask-1",
+          questions: [{ question: "Which?", options: [] }],
+        },
+      ],
+      currentPlan: {
+        id: "plan-1",
+        revision: 1,
+        body: "1. Read",
+        title: "Read",
+        permissionGated: true,
+        decision: "pending",
+      },
+      tasks: [{ toolCallId: "call-2", kind: "command", description: "ls", status: "running" }],
+      queuedPrompts: [{ id: "queued-1", text: "next" }],
+      chatStates: { "a-card": { open: true } },
+      isTurnInFlight: true,
+      isReplyRunning: true,
+    },
+  ],
 ];
 const OPS: [string, SessionOp][] = [
+  [
+    "a transcript op that appends reply text",
+    { type: "transcript", op: { type: "appendText", id: "reply-1", text: "Hi", atMs: 5 } },
+  ],
+  ["a flag op", { type: "slice", key: "isTurnInFlight", value: false }],
   ["a usage op", { type: "slice", key: "usage", value: CLAUDE_USAGE }],
   ["a usage op that clears usage", { type: "slice", key: "usage", value: null }],
   ["a plan usage op", { type: "slice", key: "planUsage", value: PLAN_USAGE }],
@@ -68,7 +133,11 @@ describe("plainData", () => {
     });
 
     it("accepts an optional field set to undefined, since it reads the same as a missing field after JSON", () => {
-      const state: SessionState = { usage: WINDOW_DROPPED_USAGE, planUsage: null };
+      const state: SessionState = {
+        ...EMPTY_SESSION_STATE,
+        usage: WINDOW_DROPPED_USAGE,
+        planUsage: null,
+      };
 
       expect(findNonPlainField(state)).toBeNull();
       expect(JSON.parse(JSON.stringify(state)).usage.contextWindow).toBeUndefined();

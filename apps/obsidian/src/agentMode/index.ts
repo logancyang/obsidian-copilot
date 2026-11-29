@@ -82,7 +82,7 @@ import { createListChatsTool } from "@/agents/agentMode/listChatsTool";
 import { createSaveMemoryTool } from "@/agents/agentMode/saveMemoryTool";
 import { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
-import type { SessionClient } from "@copilot/protocol/client";
+import type { LiveChatClient } from "@/agentMode/session/types";
 import { SkillManager } from "./skills";
 import {
   availableBuiltinAgents,
@@ -213,7 +213,7 @@ export function createAgentSessionManager(
 ): {
   manager: AgentSessionManager;
   hiddenAgentChats: HiddenAgentChats;
-  sessionClient: SessionClient;
+  sessionClient: LiveChatClient;
 } {
   const os = requireNodeModule<typeof import("node:os")>("os");
   const path = requireNodeModule<typeof import("node:path")>("path");

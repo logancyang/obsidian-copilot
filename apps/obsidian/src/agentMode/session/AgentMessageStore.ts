@@ -221,6 +221,10 @@ export class AgentMessageStore {
     this.replaceAll(NO_MESSAGES);
   }
 
+  getMessages(): readonly AgentChatMessage[] {
+    return this.messages;
+  }
+
   getDisplayMessages(): AgentChatMessage[] {
     if (this.display?.source !== this.messages) {
       this.display = { source: this.messages, visible: this.messages.filter((m) => m.isVisible) };

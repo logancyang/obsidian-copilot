@@ -41,6 +41,7 @@ import { ProjectPickerList } from "@/projects/ui/ProjectPickerList";
 import { RelevantNotesShelfPanel } from "@/agentMode/ui/RelevantNotesShelfPanel";
 import { useRelevantNotesPaneOpen } from "@/agentMode/ui/useRelevantNotesPaneOpen";
 import { useAgentChatRuntimeState } from "@/agentMode/ui/hooks/useAgentChatRuntimeState";
+import { useTaskMessages } from "@/agentMode/ui/hooks/useTaskMessages";
 import { useManagerSetSnapshot } from "@/agentMode/ui/hooks/useManagerSetSnapshot";
 import { openSessionsSidebar } from "@/agentMode/navigator/openSessionsSidebar";
 import { useSessionsSidebarOpen } from "@/agentMode/navigator/hooks/useSessionsSidebarOpen";
@@ -166,12 +167,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     hasPendingPlanPermission,
     currentPlan,
     pendingToolPermissions,
-    pendingAskUserQuestions,
+    pendingQuestions,
     chatStates,
     queuedPrompts,
     tasks,
     isReplyRunning,
-  } = useAgentChatRuntimeState(backend);
+  } = useAgentChatRuntimeState(sessionId);
   const isLoading = draft.loading || isTurnInFlight;
   const replyRunning = draft.loading || isReplyRunning;
 
@@ -194,6 +195,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     openedTask?.sessionId === sessionId
       ? tasks.find((task) => task.toolCallId === openedTask.toolCallId)
       : undefined;
+  const detailTaskMessages = useTaskMessages(backend, detailTask?.toolCallId);
   const [openedRun, setOpenedRun] = useState<{ sessionId: string; run: RunRef } | null>(null);
   const handleOpenRun = useCallback((run: RunRef) => setOpenedRun({ sessionId, run }), [sessionId]);
   const detailRun =
@@ -441,7 +443,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     onAddFolders: addContextFolders,
   });
 
-  const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
+  const isLanding = messages.length === 0;
   const isProjectLanding = isLanding && isProjectScope;
   useComposerFocusAfterLandingSend(sessionId, isLanding);
 
@@ -1087,11 +1089,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                       <TaskDetailView
                         task={detailTask}
                         status={taskDisplayStatus(detailTask, pendingToolPermissions)}
-                        messages={backend.getTaskMessages(detailTask.toolCallId)}
+                        messages={detailTaskMessages}
                         app={app}
                         onBack={handleCloseTask}
                         chatAwaitsAnswer={
-                          pendingToolPermissions.length > 0 || pendingAskUserQuestions.length > 0
+                          pendingToolPermissions.length > 0 || pendingQuestions.length > 0
                         }
                       />
                     ) : detailRun ? (
@@ -1127,7 +1129,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                             plugin={plugin}
                             currentPlan={currentPlan}
                             pendingToolPermissions={pendingToolPermissions}
-                            pendingAskUserQuestions={pendingAskUserQuestions}
+                            pendingAskUserQuestions={pendingQuestions}
                             chatBackend={backend}
                             isLoading={isLoading}
                             chatStates={chatStates}
@@ -1137,21 +1139,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                       </ChatAgentsContext.Provider>
                       {queuedMessagesNode}
                       <AgentChatControls
-                        onCopyChatLink={
-                          activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
-                        }
-                        getChatBookmarkState={
-                          activeSession?.hasUserVisibleMessages()
-                            ? getActiveChatBookmarkState
-                            : undefined
-                        }
+                        onCopyChatLink={handleCopyChatLink}
+                        getChatBookmarkState={getActiveChatBookmarkState}
                         onSetChatBookmarked={handleSetActiveChatBookmarked}
                         chatArchived={activeChatArchived}
-                        onSetChatArchived={
-                          activeSession?.hasUserVisibleMessages()
-                            ? handleSetActiveChatArchived
-                            : undefined
-                        }
+                        onSetChatArchived={handleSetActiveChatArchived}
                         onOpenChatNote={handleOpenChatNote}
                         onReportError={handleReportError}
                         onNewChat={handleNewChat}

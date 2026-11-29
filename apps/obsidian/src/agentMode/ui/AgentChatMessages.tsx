@@ -3,7 +3,6 @@ import { AskUserQuestionCard } from "@/agentMode/ui/AskUserQuestionCard";
 import { PlanProposalCard } from "@/agentMode/ui/PlanProposalCard";
 import { placeChatCards } from "@/agentMode/ui/chatCards";
 import { CHAT_CARD_SLOTS } from "@/agentMode/ui/chatCardSlots";
-import type { ChatStates } from "@/agentMode/session/chatExtension";
 import type CopilotPlugin from "@/main";
 import { ToolPermissionCard } from "@/agentMode/ui/ToolPermissionCard";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
@@ -30,14 +29,15 @@ import { groupResponses, joinResponseText, type ChatMessageRole } from "@/lib/ch
 import { agentResponseText } from "@/agentMode/ui/agentTrail";
 import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import type {
-  AgentChatMessage,
   AgentMessagePart,
-  AskUserQuestionPrompt,
   CurrentPlan,
+  LiveChatMessage,
   PermissionPrompt,
+  QuestionPrompt,
   TurnFileChange,
 } from "@/agentMode/session/types";
-import type { ChatMessage } from "@/types/message";
+import type { ChatMessage, NoteRef } from "@/types/message";
+import type { ChatStateRecord } from "@copilot/protocol/session";
 import { logError } from "@/logger";
 import { App } from "obsidian";
 import React, { memo, useCallback, useMemo, useRef } from "react";
@@ -45,19 +45,19 @@ import React, { memo, useCallback, useMemo, useRef } from "react";
 const EMPTY_PARTS = Object.freeze([]) as unknown as AgentMessagePart[];
 
 interface AgentChatMessagesProps {
-  messages: AgentChatMessage[];
+  messages: readonly LiveChatMessage[];
   plugin: CopilotPlugin;
   sourcePath?: string;
   currentPlan: CurrentPlan | null;
-  pendingToolPermissions: PermissionPrompt[];
-  pendingAskUserQuestions: AskUserQuestionPrompt[];
+  pendingToolPermissions: readonly PermissionPrompt[];
+  pendingAskUserQuestions: readonly QuestionPrompt[];
   chatBackend: AgentChatBackend;
   isLoading: boolean;
-  chatStates: ChatStates;
+  chatStates: ChatStateRecord;
   onContinueFrom?: (messageId: string) => Promise<unknown>;
 }
 
-function toChatMessageView(m: AgentChatMessage): ChatMessage {
+function toChatMessageView(m: LiveChatMessage): ChatMessage<NoteRef> {
   return {
     id: m.id,
     sender: m.sender,
@@ -72,7 +72,10 @@ function toChatMessageView(m: AgentChatMessage): ChatMessage {
 
 // A permission card names the tool its request omits from the chat's own tool call.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/599
-function findToolCall(messages: AgentChatMessage[], toolCallId: string): ToolCallPart | undefined {
+function findToolCall(
+  messages: readonly LiveChatMessage[],
+  toolCallId: string
+): ToolCallPart | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const part = messages[i].parts?.find((p) => p.kind === "tool_call" && p.id === toolCallId);
     if (part?.kind === "tool_call") return part;
@@ -80,18 +83,18 @@ function findToolCall(messages: AgentChatMessage[], toolCallId: string): ToolCal
   return undefined;
 }
 
-function replyText(message: AgentChatMessage): string {
+function replyText(message: LiveChatMessage): string {
   return message.parts?.length ? agentResponseText(message.parts) : message.message;
 }
 
-function addedDurations(replies: readonly AgentChatMessage[]): number | undefined {
+function addedDurations(replies: readonly LiveChatMessage[]): number | undefined {
   const durations = replies.flatMap((m) =>
     m.turnDurationMs === undefined ? [] : [m.turnDurationMs]
   );
   return durations.length > 0 ? durations.reduce((sum, ms) => sum + ms, 0) : undefined;
 }
 
-function lastAssistant(visible: AgentChatMessage[]): AgentChatMessage | undefined {
+function lastAssistant(visible: readonly LiveChatMessage[]): LiveChatMessage | undefined {
   for (let i = visible.length - 1; i >= 0; i--) {
     if (visible[i].sender !== USER_SENDER) return visible[i];
   }
@@ -99,7 +102,7 @@ function lastAssistant(visible: AgentChatMessage[]): AgentChatMessage | undefine
 }
 
 interface AgentMessageRowProps {
-  message: AgentChatMessage;
+  message: LiveChatMessage;
   app: App;
   sourcePath: string;
   responseText?: string;

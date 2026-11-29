@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 682,
+    "imports": 678,
     "clientAccess": 151
   },
   "imports": {
@@ -176,13 +176,11 @@
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.stories.tsx": [
       "@/agentMode/session/AgentChatBackend",
-      "@/agentMode/session/chatExtension",
       "@/agentMode/session/feedback/feedbackOffer",
       "@/agents/agentMode/ui/testing/relayedReply"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx": [
       "@/agentMode/session/AgentChatBackend",
-      "@/agentMode/session/chatExtension",
       "@/agentMode/session/copilotToolCalls",
       "@/agents/agentMentions",
       "@/agents/agentMode/agentRelays",
@@ -357,10 +355,6 @@
       "@/connectors/agentMode/connectorCardSlot"
     ],
     "apps/obsidian/src/agentMode/ui/chatCards.tsx": ["@/agentMode/session/chatExtension", "@/main"],
-    "apps/obsidian/src/agentMode/ui/hooks/useAgentChatRuntimeState.ts": [
-      "@/agentMode/session/AgentChatBackend",
-      "@/agentMode/session/chatExtension"
-    ],
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts": [
       "@/agentMode/backends/registry",
       "@/agentMode/session/AgentSessionManager",

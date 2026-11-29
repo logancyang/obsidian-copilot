@@ -2,7 +2,8 @@ import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import { expandCustomCommandPrefix } from "@/agentMode/session/expandCustomCommandPrefix";
 import { resolveActiveNoteToken } from "@/agentMode/session/resolveActiveNoteToken";
 import type { QueuedAgentMessage } from "@/agentMode/session/AgentInputDraftStore";
-import type { PromptContent, QueuedPrompt } from "@/agentMode/session/types";
+import type { PromptContent } from "@/agentMode/session/types";
+import type { QueuedPrompt } from "@copilot/protocol/messages";
 import type { AgentInputDraftControls } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { isCompactCommand } from "@/commands/compactCommand";
 import {

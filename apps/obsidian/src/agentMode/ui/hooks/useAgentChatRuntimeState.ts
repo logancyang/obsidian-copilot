@@ -1,76 +1,38 @@
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
-import type {
-  AgentChatMessage,
-  AskUserQuestionPrompt,
-  CurrentPlan,
-  PermissionPrompt,
-  QueuedPrompt,
-} from "@/agentMode/session/types";
-import type { ChatStates } from "@/agentMode/session/chatExtension";
-import type { AgentTask } from "@copilot/protocol/tasks";
-import { useEffect, useRef, useState } from "react";
+import type { LiveChatMessage, LiveChatState } from "@/agentMode/session/types";
+import { useLiveChatState } from "@/agentMode/ui/hooks/useSessionSlice";
+import type { LiveChatId } from "@copilot/protocol/session";
 
-export interface AgentChatRuntimeState {
-  messages: AgentChatMessage[];
-  isStarting: boolean;
-  isTurnInFlight: boolean;
-  isReplyRunning: boolean;
-  hasPendingPlanPermission: boolean;
-  currentPlan: CurrentPlan | null;
-  pendingToolPermissions: PermissionPrompt[];
-  pendingAskUserQuestions: AskUserQuestionPrompt[];
-  chatStates: ChatStates;
-  queuedPrompts: readonly QueuedPrompt[];
-  tasks: readonly AgentTask[];
+export interface AgentChatRuntimeState extends Omit<
+  LiveChatState,
+  "usage" | "planUsage" | "transcript"
+> {
+  messages: readonly LiveChatMessage[];
 }
 
-interface BackendRuntimeSnapshot {
-  backend: AgentChatBackend;
-  state: AgentChatRuntimeState;
+const visibleByTranscript = new WeakMap<LiveChatState["transcript"], readonly LiveChatMessage[]>();
+
+function visibleMessages(transcript: LiveChatState["transcript"]): readonly LiveChatMessage[] {
+  let visible = visibleByTranscript.get(transcript);
+  if (!visible) {
+    visible = transcript.filter((message) => message.isVisible);
+    visibleByTranscript.set(transcript, visible);
+  }
+  return visible;
 }
 
-function readBackendRuntimeSnapshot(backend: AgentChatBackend): BackendRuntimeSnapshot {
+export function useAgentChatRuntimeState(liveChatId: LiveChatId): AgentChatRuntimeState {
+  const state = useLiveChatState(liveChatId);
   return {
-    backend,
-    state: {
-      messages: backend.getMessages(),
-      isStarting: backend.isStarting(),
-      isTurnInFlight: backend.isTurnInFlight(),
-      isReplyRunning: backend.isReplyRunning(),
-      hasPendingPlanPermission: backend.hasPendingPlanPermission(),
-      currentPlan: backend.getCurrentPlan(),
-      pendingToolPermissions: backend.getPendingToolPermissions(),
-      pendingAskUserQuestions: backend.getPendingAskUserQuestions(),
-      chatStates: backend.getChatStates(),
-      queuedPrompts: backend.getQueuedPrompts(),
-      tasks: backend.getTasks(),
-    },
+    messages: visibleMessages(state.transcript),
+    pendingToolPermissions: state.pendingToolPermissions,
+    pendingQuestions: state.pendingQuestions,
+    currentPlan: state.currentPlan,
+    tasks: state.tasks,
+    queuedPrompts: state.queuedPrompts,
+    chatStates: state.chatStates,
+    isStarting: state.isStarting,
+    isTurnInFlight: state.isTurnInFlight,
+    isReplyRunning: state.isReplyRunning,
+    hasPendingPlanPermission: state.hasPendingPlanPermission,
   };
-}
-
-export function useAgentChatRuntimeState(backend: AgentChatBackend): AgentChatRuntimeState {
-  const [snapshot, setSnapshot] = useState<BackendRuntimeSnapshot>(() =>
-    readBackendRuntimeSnapshot(backend)
-  );
-
-  const isMountedRef = useRef(false);
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const sync = () => {
-      setSnapshot(readBackendRuntimeSnapshot(backend));
-    };
-    sync();
-    return backend.subscribe(() => {
-      if (!isMountedRef.current) return;
-      sync();
-    });
-  }, [backend]);
-
-  return snapshot.backend === backend ? snapshot.state : readBackendRuntimeSnapshot(backend).state;
 }

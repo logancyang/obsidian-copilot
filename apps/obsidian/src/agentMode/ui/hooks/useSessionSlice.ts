@@ -1,40 +1,52 @@
-import type { SessionClient } from "@copilot/protocol/client";
+import type { LiveChatClient, LiveChatState } from "@/agentMode/session/types";
 import { EMPTY_HOST_STATE, type HostState } from "@copilot/protocol/host";
-import { EMPTY_SESSION_STATE, type LiveChatId, type SessionState } from "@copilot/protocol/session";
-import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
+import { EMPTY_SESSION_STATE, type LiveChatId } from "@copilot/protocol/session";
+import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
 
-export const SessionClientContext = createContext<SessionClient | null>(null);
+export const SessionClientContext = createContext<LiveChatClient | null>(null);
 
-export function useSessionSlice<K extends keyof SessionState>(
+export function useSessionSlice<K extends keyof LiveChatState>(
   liveChatId: LiveChatId,
   key: K
-): SessionState[K] {
-  const client = useSessionClient("useSessionSlice");
-  const watch = useCallback(() => client.watch(liveChatId), [client, liveChatId]);
-  const read = () => client.getState(liveChatId);
-  return useFeedSlice(client, watch, read, EMPTY_SESSION_STATE, key);
+): LiveChatState[K] {
+  return useLiveChatFeed("useSessionSlice", liveChatId, (state) => state[key]);
+}
+
+export function useLiveChatState(liveChatId: LiveChatId): LiveChatState {
+  return useLiveChatFeed("useLiveChatState", liveChatId, (state) => state);
 }
 
 export function useHostSlice<K extends keyof HostState>(key: K): HostState[K] {
   const client = useSessionClient("useHostSlice");
   const watch = useCallback(() => client.watchHost(), [client]);
   const read = () => client.getHostState();
-  return useFeedSlice(client, watch, read, EMPTY_HOST_STATE, key);
+  return useFeedSlice(client, watch, read, EMPTY_HOST_STATE, (state) => state[key]);
 }
 
-function useSessionClient(hook: string): SessionClient {
+function useLiveChatFeed<T>(
+  hook: string,
+  liveChatId: LiveChatId,
+  select: (state: LiveChatState) => T
+): T {
+  const client = useSessionClient(hook);
+  const watch = useCallback(() => client.watch(liveChatId), [client, liveChatId]);
+  const read = () => client.getState(liveChatId);
+  return useFeedSlice(client, watch, read, EMPTY_SESSION_STATE, select);
+}
+
+function useSessionClient(hook: string): LiveChatClient {
   const client = useContext(SessionClientContext);
   if (!client) throw new Error(`${hook} needs a SessionClientContext provider above it.`);
   return client;
 }
 
-function useFeedSlice<S, K extends keyof S>(
-  client: SessionClient,
+function useFeedSlice<S, T>(
+  client: LiveChatClient,
   watch: () => () => void,
   read: () => S | null,
   empty: S,
-  key: K
-): S[K] {
+  select: (state: S) => T
+): T {
   const subscribe = useCallback(
     (onChange: () => void) => {
       const release = watch();
@@ -46,7 +58,17 @@ function useFeedSlice<S, K extends keyof S>(
     },
     [client, watch]
   );
-  return useSyncExternalStore(subscribe, () => (read() ?? readOnce(watch, read) ?? empty)[key]);
+  // React reads a snapshot more than once before it subscribes and needs the same value each time, so a feed not yet held is asked for once. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+  const firstRead = useRef<{ watch: () => () => void; state: S } | null>(null);
+  const getSnapshot = () => {
+    const held = read();
+    if (held) return select(held);
+    if (firstRead.current?.watch !== watch) {
+      firstRead.current = { watch, state: readOnce(watch, read) ?? empty };
+    }
+    return select(firstRead.current.state);
+  };
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 // React renders before it subscribes, and an in-process host answers a subscribe before returning, so asking once here keeps a newly shown feed's first frame from painting empty. https://github.com/Brevilabs/obsidian-copilot-private/issues/609

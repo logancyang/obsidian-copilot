@@ -3,7 +3,7 @@ import { MessageActionButton } from "@/components/chat-components/MessageActionB
 import { Button } from "@/components/ui/button";
 import { USER_SENDER } from "@/constants";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
-import { ChatMessage } from "@/types/message";
+import type { ChatMessage, NoteRef } from "@/types/message";
 import { cleanMessageForCopy } from "@/utils";
 import {
   Copy,
@@ -20,7 +20,7 @@ import { Menu, Platform } from "obsidian";
 import React from "react";
 
 interface ChatButtonsProps {
-  message: ChatMessage;
+  message: ChatMessage<NoteRef>;
   text: string;
   onInsertIntoEditor?: () => void;
   onRegenerate?: () => void;

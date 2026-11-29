@@ -1,3 +1,8 @@
+export interface NoteRef {
+  path: string;
+  basename: string;
+}
+
 interface BaseSelectedTextContext {
   id: string;
   content: string;

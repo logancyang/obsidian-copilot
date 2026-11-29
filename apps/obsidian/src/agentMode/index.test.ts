@@ -294,7 +294,7 @@ describe("agentMode", () => {
       const { sessionClient } = createAgentSessionManager({} as App, plugin, customAgents);
       sessionClient.watch("chat-1");
 
-      expect(sessionClient.getState("chat-1")).toEqual({ usage, planUsage: null });
+      expect(sessionClient.getState("chat-1")).toMatchObject({ usage, planUsage: null });
     });
 
     it("stops the host listening to chats when the plugin unloads", () => {
