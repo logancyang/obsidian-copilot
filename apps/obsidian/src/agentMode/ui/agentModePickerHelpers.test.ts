@@ -1,7 +1,7 @@
 import { buildAgentModePicker } from "./agentModePickerHelpers";
-import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendState } from "@/agentMode/session/types";
+import type { CommandResult } from "@copilot/protocol/commands";
+import type { ChatModeState } from "@copilot/protocol/session";
+import { Notice } from "obsidian";
 
 jest.mock("obsidian", () => ({
   Notice: jest.fn(),
@@ -9,152 +9,74 @@ jest.mock("obsidian", () => ({
   App: class {},
 }));
 
-jest.mock("@/agentMode/backends/registry", () => ({
-  backendRegistry: {},
-  listBackendDescriptors: () => [],
-  getActiveBackendDescriptor: () => undefined,
-}));
+const MODES: ChatModeState = {
+  current: "default",
+  options: [
+    { value: "default", label: "Default" },
+    { value: "plan", label: "Plan" },
+  ],
+};
 
-function makeManager(opts: {
-  backendId: string | null;
-  state: BackendState | null;
-  applyMode?: jest.Mock;
-}): AgentSessionManager {
-  const session = opts.backendId
-    ? ({
-        backendId: opts.backendId,
-        getState: () => opts.state,
-      } as unknown as AgentSession)
-    : null;
-  return {
-    getActiveSession: () => session,
-    applyMode: opts.applyMode ?? jest.fn().mockResolvedValue(undefined),
-  } as unknown as AgentSessionManager;
+function answering(result: CommandResult) {
+  return jest.fn(async () => result);
 }
+
 describe("agentModePickerHelpers", () => {
   describe("buildAgentModePicker()", () => {
-    it("returns null when manager is null", () => {
-      expect(buildAgentModePicker({ manager: null, canSwitchMode: null })).toBeNull();
-    });
-
-    it("returns null when there is no active backend", () => {
-      expect(
-        buildAgentModePicker({
-          canSwitchMode: null,
-          manager: makeManager({ backendId: null, state: null }),
-        })
-      ).toBeNull();
-    });
-
-    it("returns null when the active backend has no mode state", () => {
-      expect(
-        buildAgentModePicker({
-          canSwitchMode: null,
-          manager: makeManager({
-            backendId: "codex",
-            state: { model: null, mode: null },
-          }),
-        })
-      ).toBeNull();
-    });
-
-    it("returns null while the active session is starting", () => {
-      expect(
-        buildAgentModePicker({
-          canSwitchMode: null,
-          manager: makeManager({ backendId: "codex", state: null }),
-        })
-      ).toBeNull();
-    });
-
-    it("disables the picker when the chat cannot switch mode", () => {
+    it("offers the chat's modes with its current one selected", () => {
       const picker = buildAgentModePicker({
-        manager: makeManager({
-          backendId: "codex",
-          state: {
-            model: null,
-            mode: {
-              current: "plan",
-              options: [{ value: "plan", label: "Plan" }],
-              apply: { plan: { kind: "setMode", nativeId: "plan" } },
-            },
-          },
-        }),
-        canSwitchMode: false,
-      });
-      expect(picker?.disabled).toBe(true);
-    });
-
-    it("leaves the picker enabled when the chat can switch mode or does not know yet", () => {
-      const state: BackendState = {
-        model: null,
-        mode: {
-          current: "plan",
-          options: [{ value: "plan", label: "Plan" }],
-          apply: { plan: { kind: "setMode", nativeId: "plan" } },
-        },
-      };
-      expect(
-        buildAgentModePicker({
-          manager: makeManager({ backendId: "codex", state }),
-          canSwitchMode: true,
-        })?.disabled
-      ).toBe(false);
-      expect(
-        buildAgentModePicker({
-          manager: makeManager({ backendId: "codex", state }),
-          canSwitchMode: null,
-        })?.disabled
-      ).toBe(false);
-    });
-
-    it("onChange dispatches manager.applyMode with the canonical mode and per-option spec", () => {
-      const applyMode = jest.fn().mockResolvedValue(undefined);
-      const spec = { kind: "setMode" as const, nativeId: "plan" };
-      const picker = buildAgentModePicker({
+        mode: MODES,
         canSwitchMode: null,
-        manager: makeManager({
-          backendId: "codex",
-          state: {
-            model: null,
-            mode: {
-              current: "default",
-              options: [
-                { value: "default", label: "Default" },
-                { value: "plan", label: "Plan" },
-              ],
-              apply: { plan: spec },
-            },
-          },
-          applyMode,
-        }),
+        command: answering({ ok: true }),
       });
-      picker?.onChange("plan");
-      expect(applyMode).toHaveBeenCalledWith("codex", "plan", spec);
+
+      expect(picker).toMatchObject({ value: "default", options: MODES.options, disabled: false });
     });
 
-    it("onChange ignores selections without an apply spec", () => {
-      const applyMode = jest.fn().mockResolvedValue(undefined);
-      const picker = buildAgentModePicker({
-        canSwitchMode: null,
-        manager: makeManager({
-          backendId: "codex",
-          state: {
-            model: null,
-            mode: {
-              current: "default",
-              options: [
-                { value: "default", label: "Default" },
-                { value: "plan", label: "Plan" },
-              ],
-              apply: {},
-            },
-          },
-          applyMode,
-        }),
-      });
-      picker?.onChange("plan");
-      expect(applyMode).not.toHaveBeenCalled();
+    it("shows no picker for a chat that reports no modes, as while it starts", () => {
+      expect(
+        buildAgentModePicker({ mode: null, canSwitchMode: null, command: answering({ ok: true }) })
+      ).toBeNull();
+    });
+
+    it("disables the picker only when the chat says it cannot switch mode", () => {
+      const disabled = (canSwitchMode: boolean | null) =>
+        buildAgentModePicker({ mode: MODES, canSwitchMode, command: answering({ ok: true }) })
+          ?.disabled;
+
+      expect([disabled(false), disabled(true), disabled(null)]).toEqual([true, false, false]);
+    });
+
+    it("asks the chat to switch to the chosen mode", () => {
+      const command = answering({ ok: true });
+
+      buildAgentModePicker({ mode: MODES, canSwitchMode: true, command })?.onChange("plan");
+
+      expect(command).toHaveBeenCalledWith({ name: "selectMode", mode: "plan" });
+    });
+
+    it.each<[string, CommandResult, string[]]>([
+      [
+        "a switch the agent cannot make",
+        { ok: false, code: "unsupported", message: "x" },
+        ["This agent doesn't support switching mode switching."],
+      ],
+      [
+        "a switch that failed",
+        { ok: false, code: "failed", message: "x" },
+        ["Failed to switch mode. Check the Copilot log for details."],
+      ],
+      ["a mode the host no longer offers", { ok: false, code: "invalid", message: "x" }, []],
+      ["a client closed with the plugin", { ok: false, code: "disconnected", message: "x" }, []],
+      ["a switch that happened", { ok: true }, []],
+    ])("shows the notice the desktop showed for %s", async (_case, result, notices) => {
+      const command = answering(result);
+      jest.mocked(Notice).mockClear();
+
+      buildAgentModePicker({ mode: MODES, canSwitchMode: true, command })?.onChange("plan");
+      await command.mock.results[0].value;
+
+      expect(jest.mocked(Notice).mock.calls.map(([text]) => text)).toEqual(notices);
     });
   });
 });

@@ -1,3 +1,4 @@
+import type { CopilotMode } from "@copilot/protocol/backendState";
 import type { PromptContent, QueuedPrompt } from "@copilot/protocol/messages";
 import type { PlanDecisionAction } from "@copilot/protocol/plan";
 import type { AgentQuestionAnswers } from "@copilot/protocol/questions";
@@ -18,7 +19,9 @@ export type ChatCommand<TContext = unknown> =
   | { name: "stopTask"; taskId: string }
   | { name: "withdrawMessage"; promptId: string }
   | { name: "sendWaitingNow" }
-  | { name: "actOnChatCard"; cardKey: string; action: string; args?: unknown };
+  | { name: "actOnChatCard"; cardKey: string; action: string; args?: unknown }
+  | { name: "selectModel"; baseModelId?: string; effort?: string | null }
+  | { name: "selectMode"; mode: CopilotMode };
 
 export type HostCommand =
   | { name: "createChat" }

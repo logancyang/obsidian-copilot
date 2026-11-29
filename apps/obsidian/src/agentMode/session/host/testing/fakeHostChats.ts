@@ -13,6 +13,7 @@ import { fakeChatView } from "@/agentMode/session/testing/fakeChat";
 import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
 import type {
   AskUserQuestionPrompt,
+  BackendState,
   CurrentPlan,
   PermissionPrompt,
   PromptContent,
@@ -25,6 +26,9 @@ import type { AgentSessionStatus } from "@copilot/protocol/session";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
 
 export interface FakeHostChatState {
+  internalId: string;
+  backendId: string;
+  backendState: BackendState | null;
   usage: SessionUsage | null;
   planUsage: PlanUsage | null;
   status: AgentSessionStatus;
@@ -45,6 +49,9 @@ export interface FakeHostChatState {
 }
 
 const IDLE_CHAT: FakeHostChatState = {
+  internalId: "chat-1",
+  backendId: "claude",
+  backendState: null,
   usage: null,
   planUsage: null,
   status: "idle",
@@ -94,9 +101,21 @@ export class FakeHostChat implements HostChat {
     this.state = { ...IDLE_CHAT, usage, planUsage, ...state };
   }
 
+  get internalId(): string {
+    return this.state.internalId;
+  }
+
+  get backendId(): string {
+    return this.state.backendId;
+  }
+
   subscribe(listener: AgentSessionListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  getState(): BackendState | null {
+    return this.state.backendState;
   }
 
   getSessionUsage(): SessionUsage | null {
@@ -192,10 +211,16 @@ export class FakeHostChat implements HostChat {
 }
 
 export class FakeHostChats implements HostChats {
+  readonly tiedToAgent = new Set<string>();
+
   constructor(private readonly chats: Record<string, HostChat> = {}) {}
 
   getSession(id: string): HostChat | null {
     return this.chats[id] ?? null;
+  }
+
+  isTiedToAgent(id: string): boolean {
+    return this.tiedToAgent.has(id);
   }
 }
 

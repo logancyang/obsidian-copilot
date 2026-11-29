@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 662,
+    "imports": 657,
     "clientAccess": 151
   },
   "imports": {
@@ -325,11 +325,7 @@
       "@/selection/selectionStore"
     ],
     "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
-    "apps/obsidian/src/agentMode/ui/agentModePickerHelpers.ts": [
-      "@/agentMode/session/AgentSessionManager"
-    ],
     "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": [
-      "@/agentMode/session/AgentSession",
       "@/agentMode/session/AgentSessionManager",
       "@/agents/ui/CreateAgentForm"
     ],
@@ -398,13 +394,8 @@
       "@/agentMode/session/AgentSessionManager",
       "@/plusUtils"
     ],
-    "apps/obsidian/src/agentMode/ui/useAgentModePicker.ts": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/agentMode/session/translateBackendState"
-    ],
     "apps/obsidian/src/agentMode/ui/useAgentModelPicker.ts": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/agentMode/session/translateBackendState"
+      "@/agentMode/session/AgentSessionManager"
     ],
     "apps/obsidian/src/agentMode/ui/useAgentSelect.ts": [
       "@/agentMode/backends/registry",

@@ -455,6 +455,7 @@ export function createAgentSessionManager(
     onChatReopened: restoreRelayedRuns,
   });
   managerRef = manager;
+  const pickerCatalog = pickerCatalogSource(listBackendDescriptors(), manager);
   const sessionHost = new SessionHost(
     manager,
     {
@@ -463,8 +464,9 @@ export function createAgentSessionManager(
         const file = app.vault.getAbstractFileByPath(path);
         return file instanceof TFile ? file : null;
       },
+      pickers: { catalog: pickerCatalog, manager },
     },
-    pickerCatalogSource(listBackendDescriptors(), manager),
+    pickerCatalog,
     chatTabs(manager, teammateTabFields)
   );
   plugin.register(() => sessionHost.dispose());

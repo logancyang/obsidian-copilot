@@ -4,7 +4,16 @@ import type { LiveChatId } from "@copilot/protocol/session";
 
 export interface AgentChatRuntimeState extends Omit<
   LiveChatState,
-  "usage" | "planUsage" | "transcript"
+  | "usage"
+  | "planUsage"
+  | "transcript"
+  | "backendId"
+  | "model"
+  | "mode"
+  | "canSwitchModel"
+  | "canSwitchEffort"
+  | "canSwitchMode"
+  | "canSwitchAgent"
 > {
   messages: readonly LiveChatMessage[];
 }
@@ -33,9 +42,6 @@ export function useAgentChatRuntimeState(liveChatId: LiveChatId): AgentChatRunti
     canStopTasks: state.canStopTasks,
     canWithdrawMessages: state.canWithdrawMessages,
     acceptsMidTurnMessages: state.acceptsMidTurnMessages,
-    canSwitchModel: state.canSwitchModel,
-    canSwitchEffort: state.canSwitchEffort,
-    canSwitchMode: state.canSwitchMode,
     isStarting: state.isStarting,
     isTurnInFlight: state.isTurnInFlight,
     isReplyRunning: state.isReplyRunning,

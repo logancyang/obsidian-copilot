@@ -5625,22 +5625,18 @@ describe("AgentSessionManager", () => {
     });
 
     describe("applySelection()", () => {
-      it("no-ops when no session is active", async () => {
-        const mgr = buildManager();
-        await expect(
-          mgr.applySelection({ effort: "high" }, { expectBackendId: "opencode" })
-        ).resolves.toBeUndefined();
-      });
-
-      it("no-ops when the active session is on a different backend", async () => {
-        const mgr = buildManager();
+      it("no-ops for a chat that is not open", async () => {
+        const applySelection = jest.fn(async () => {});
+        const mgr = buildManager({ descriptor: buildApplySelectionDescriptor(applySelection) });
         await mgr.createSession();
+
         await expect(
-          mgr.applySelection({ effort: "high" }, { expectBackendId: "claude" })
+          mgr.applySelection("closed-chat", { effort: "high" })
         ).resolves.toBeUndefined();
+        expect(applySelection).not.toHaveBeenCalled();
       });
 
-      it("delegates dispatch to descriptor.applySelection with the resolved selection", async () => {
+      it("dispatches the resolved selection to the named chat's descriptor, not the active chat's", async () => {
         const applySelection = jest.fn(async () => {});
         const mgr = buildManager({ descriptor: buildApplySelectionDescriptor(applySelection) });
         const entry = {
@@ -5665,8 +5661,11 @@ describe("AgentSessionManager", () => {
         });
         const session = await mgr.createSession();
 
+        const active = await mgr.createSession();
+        expect(mgr.getActiveSession()).toBe(active);
+
         setSettingsMock.mockClear();
-        await mgr.applySelection({ effort: "high" }, { expectBackendId: "opencode" });
+        await mgr.applySelection(session.internalId, { effort: "high" });
         expect(applySelection).toHaveBeenCalledWith(session, {
           baseModelId: "anthropic/sonnet",
           effort: "high",
@@ -5675,7 +5674,10 @@ describe("AgentSessionManager", () => {
 
         applySelection.mockClear();
         setSettingsMock.mockClear();
-        await mgr.applySelection({ baseModelId: "anthropic/opus", effort: null });
+        await mgr.applySelection(session.internalId, {
+          baseModelId: "anthropic/opus",
+          effort: null,
+        });
         expect(applySelection).toHaveBeenCalledWith(session, {
           baseModelId: "anthropic/opus",
           effort: null,
@@ -5693,6 +5695,19 @@ describe("AgentSessionManager", () => {
         });
       }
 
+      it("applies the mode to the named chat while another chat is active, and to no chat that is not open", async () => {
+        const manager = buildModeManager(() => null);
+        const named = await manager.createSession("claude");
+        const active = await manager.createSession("claude");
+
+        await manager.applyMode("closed-chat", "plan", { kind: "setMode", nativeId: "plan" });
+        await manager.applyMode(named.internalId, "plan", { kind: "setMode", nativeId: "plan" });
+
+        expect(named.setMode).toHaveBeenCalledTimes(1);
+        expect(named.setMode).toHaveBeenCalledWith("plan");
+        expect(active.setMode).not.toHaveBeenCalled();
+      });
+
       it("refreshes a state-independent native mapping before dispatch", async () => {
         const manager = buildModeManager(() => ({
           kind: "setMode",
@@ -5700,7 +5715,7 @@ describe("AgentSessionManager", () => {
         }));
         const session = await manager.createSession("claude");
 
-        await manager.applyMode("claude", "auto", {
+        await manager.applyMode(session.internalId, "auto", {
           kind: "setMode",
           nativeId: "bypassPermissions",
         });
@@ -5719,7 +5734,7 @@ describe("AgentSessionManager", () => {
         );
         const session = await manager.createSession("claude");
 
-        await manager.applyMode("claude", "auto", {
+        await manager.applyMode(session.internalId, "auto", {
           kind: "setMode",
           nativeId: "cached-auto",
         });
@@ -5735,7 +5750,7 @@ describe("AgentSessionManager", () => {
           ["default", "read-only"],
           ["auto", "agent"],
         ] as const) {
-          await manager.applyMode("claude", mode, { kind: "setMode", nativeId });
+          await manager.applyMode(session.internalId, mode, { kind: "setMode", nativeId });
         }
 
         expect(session.setMode).toHaveBeenNthCalledWith(1, "read-only");
@@ -5746,7 +5761,7 @@ describe("AgentSessionManager", () => {
         const manager = buildModeManager(buildCodexModeMapping);
         const session = await manager.createSession("claude");
 
-        await manager.applyMode("claude", "plan", {
+        await manager.applyMode(session.internalId, "plan", {
           kind: "sequence",
           steps: [
             { kind: "setMode", nativeId: "agent" },
