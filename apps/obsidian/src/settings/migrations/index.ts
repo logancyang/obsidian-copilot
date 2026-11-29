@@ -26,6 +26,12 @@ export async function runSettingsMigrations(api: ModelManagementApi): Promise<vo
 
   logInfo(`[settings-migration] migrating from v${fromVersion} to v${CURRENT_SETTINGS_VERSION}`);
 
+  // v17 reads the Copilot models before the first await: the startup Copilot sync runs alongside these
+  // migrations and deletes a signed-out install's Copilot models as soon as one yields.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
+  const copilotPlusModelChoiceSeed =
+    fromVersion < 17 ? planCopilotPlusModelChoiceSeed(getSettings()) : null;
+
   if (fromVersion < 4) {
     await executeByokMigration(api, getSettings());
   }
@@ -107,9 +113,8 @@ export async function runSettingsMigrations(api: ModelManagementApi): Promise<vo
   // v17: record each Copilot model's current on/off state, so an install that upgrades keeps the models
   // it turned off when a later sign-in re-adds them.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
-  if (fromVersion < 17) {
-    const seeded = planCopilotPlusModelChoiceSeed(getSettings());
-    if (seeded) setSettings({ copilotPlusModelChoices: seeded });
+  if (copilotPlusModelChoiceSeed) {
+    setSettings({ copilotPlusModelChoices: copilotPlusModelChoiceSeed });
   }
 
   setSettings({ settingsVersion: CURRENT_SETTINGS_VERSION });
