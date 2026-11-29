@@ -23,6 +23,7 @@ import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
 import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
 import { closePlanPreview, openPlanPreview } from "@/agentMode/ui/PlanPreviewView";
 import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
+import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
@@ -127,7 +128,7 @@ import {
 } from "@/projects/state";
 import { useSettingsValue } from "@/settings/model";
 import { FileSearch, Files, Folder, MessageSquare } from "lucide-react";
-import { Notice } from "obsidian";
+import { Notice, type App } from "obsidian";
 import React, {
   useCallback,
   useContext,
@@ -158,11 +159,22 @@ const AGENT_ICONS: Readonly<Record<string, AgentIcon>> = Object.freeze(
   Object.fromEntries(Object.values(backendRegistry).map(({ id, Icon }) => [id, Icon]))
 );
 
-const resolveDeleteSummary = (item: ChatHistoryItem) =>
+export const resolveDeleteSummary = (item: ChatHistoryItem) =>
   describeChatDelete(item.backendId ? backendRegistry[item.backendId] : undefined);
 
-const resolveHistoryIcon = (item: ChatHistoryItem) =>
-  item.backendId ? backendRegistry[item.backendId]?.Icon : undefined;
+export function desktopChatViews(app: App): ChatDesktopViews {
+  return {
+    openTurnDiff: (change, turnId) =>
+      void openTurnDiff(app, change, turnId).catch((error: unknown) =>
+        logError("[AgentMode] failed to open the turn diff", error)
+      ),
+    openPlanPreview: (preview) =>
+      void openPlanPreview(app, preview).catch((error: unknown) =>
+        logWarn("[AgentMode] failed to open the plan preview", error)
+      ),
+    closePlanPreview: (proposalId) => closePlanPreview(app, proposalId),
+  };
+}
 
 // A task's own messages are not part of the chat the pane reads from the session client, so an open task's view follows the chat directly. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
 function useTaskMessages(
@@ -261,20 +273,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     setOpenedRun(null);
   }, [markTaskViewClosedByUser]);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const desktopViews = useMemo(
-    (): ChatDesktopViews => ({
-      openTurnDiff: (change, turnId) =>
-        void openTurnDiff(app, change, turnId).catch((error: unknown) =>
-          logError("[AgentMode] failed to open the turn diff", error)
-        ),
-      openPlanPreview: (preview) =>
-        void openPlanPreview(app, preview).catch((error: unknown) =>
-          logWarn("[AgentMode] failed to open the plan preview", error)
-        ),
-      closePlanPreview: (proposalId) => closePlanPreview(app, proposalId),
-    }),
-    [app]
-  );
+  const desktopViews = useMemo(() => desktopChatViews(app), [app]);
 
   useEffect(() => {
     onSaveChat(async () => {
@@ -1233,7 +1232,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                         openChatIds={openChatIds}
                         runningChatIds={runningChatIds}
                         onOpenSourceFile={handleOpenSourceFile}
-                        getHistoryIcon={resolveHistoryIcon}
+                        getHistoryIcon={chatBackendIcon}
                         getDeleteSummary={resolveDeleteSummary}
                         usageMeter={<AgentContextMeter liveChatId={sessionId} />}
                         tasksIndicator={
