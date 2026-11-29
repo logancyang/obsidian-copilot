@@ -70,6 +70,7 @@ const mockChatCardSlots = [{ key: { id: "card", initial: null } }];
 const mockChatCardServices = {};
 const mockCreateTaskOutputReader = jest.fn();
 const mockMessageRowKinds = [{ id: "row" }];
+const mockTabFace = { dot: jest.fn() };
 jest.mock("@/agentMode", () => ({
   SkillManager: {
     hasInstance: () => mockSkillManagerHasInstance(),
@@ -94,6 +95,7 @@ jest.mock("@/agentMode", () => ({
   desktopChatCardServices: jest.fn(() => mockChatCardServices),
   chatCardSlots: jest.fn(() => mockChatCardSlots),
   messageRowKinds: jest.fn(() => mockMessageRowKinds),
+  teammateTabFace: jest.fn(() => mockTabFace),
   createNodeTaskOutputReader: mockCreateTaskOutputReader,
 }));
 jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: jest.fn() }));
@@ -108,6 +110,7 @@ import {
   desktopChatCardServices,
   messageRowKinds,
   SessionsSidebarView,
+  teammateTabFace,
 } from "@/agentMode";
 import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import * as obsidianModule from "obsidian";
@@ -815,7 +818,7 @@ describe("main", () => {
         expect(jest.mocked(SessionsSidebarView).mock.lastCall?.[2]).toBe(store);
       });
 
-      it("hands the Agent Chat view the chat card slots built on the plugin's services and the desktop's view, the message row kinds built on its app and the desktop's task output reader, since chat code may not import the features that own the cards and rows or read files (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+      it("hands the Agent Chat view the chat card slots built on the plugin's services and the desktop's view, the message row kinds built on its app, the teammate tab face built on its teammates and the desktop's task output reader, since chat code may not import the features that own the cards, rows and faces or read files (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
         (isDesktopRuntime as jest.Mock).mockReturnValue(true);
         (startActiveWebTabTracking as jest.Mock).mockReturnValue({
           activeLeafRef: {},
@@ -834,9 +837,13 @@ describe("main", () => {
         );
         expect(chatCardSlots).toHaveBeenCalledWith(mockChatCardServices);
         expect(messageRowKinds).toHaveBeenCalledWith(plugin.app);
+        expect(teammateTabFace).toHaveBeenCalledWith(
+          jest.mocked(CopilotAgentView).mock.lastCall?.[2]
+        );
         expect(jest.mocked(CopilotAgentView).mock.lastCall?.[5]).toEqual({
           chatCardSlots: mockChatCardSlots,
           messageRowKinds: mockMessageRowKinds,
+          tabFace: mockTabFace,
           createTaskOutputReader: mockCreateTaskOutputReader,
         });
       });

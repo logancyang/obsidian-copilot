@@ -2,6 +2,10 @@ import { chatCardSlots } from "@/agentMode/chatCardSlotOrder";
 import { messageRowKinds } from "@/agentMode/messageRowKindOrder";
 import { ChatCardSlotsContext } from "@/agentMode/ui/chatCards";
 import { MessageRowKindsContext } from "@/agentMode/ui/messageRowKinds";
+import { TabFaceContext } from "@/agentMode/ui/tabFaces";
+import { teammateTabFace } from "@/agents/agentMode/ui/teammateTabFace";
+import type { CustomAgentStore } from "@/agents/CustomAgentStore";
+import { COCO, LEO, MAYA, NORA } from "@/agents/ui/testing/rosterFixtures";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ReactModal } from "@/components/modals/ReactModal";
@@ -286,18 +290,27 @@ const GALLERY_CHAT_CARD_SLOTS = chatCardSlots({
   startTeammateChat: async () => {},
 });
 
+const GALLERY_ROSTER = Object.freeze([COCO, LEO, MAYA, NORA]);
+
+const GALLERY_TAB_FACE = teammateTabFace({
+  subscribe: () => () => {},
+  getAgents: () => GALLERY_ROSTER,
+} as unknown as CustomAgentStore);
+
 function StoryContent({ story }: { story: StoryDefinition }): React.ReactElement {
   const app = React.useContext(AppContext);
   const rowKinds = React.useMemo(() => (app ? messageRowKinds(app) : null), [app]);
   return (
     <ChatCardSlotsContext.Provider value={GALLERY_CHAT_CARD_SLOTS}>
-      {rowKinds ? (
-        <MessageRowKindsContext.Provider value={rowKinds}>
-          {story.render()}
-        </MessageRowKindsContext.Provider>
-      ) : (
-        story.render()
-      )}
+      <TabFaceContext.Provider value={GALLERY_TAB_FACE}>
+        {rowKinds ? (
+          <MessageRowKindsContext.Provider value={rowKinds}>
+            {story.render()}
+          </MessageRowKindsContext.Provider>
+        ) : (
+          story.render()
+        )}
+      </TabFaceContext.Provider>
     </ChatCardSlotsContext.Provider>
   );
 }

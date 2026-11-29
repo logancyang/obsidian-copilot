@@ -1,6 +1,11 @@
 import { useHostCommand, useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
-import { overflowDot, tabDot, type TabDot } from "@/agents/agentMode/tabDot";
-import { AgentFace } from "@/agents/ui/AgentFace";
+import {
+  overflowDot,
+  TabFaceContext,
+  type DrawTabFace,
+  type TabDot,
+  type TabFace,
+} from "@/agentMode/ui/tabFaces";
 import { TruncatedText } from "@/components/TruncatedText";
 import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
 import { Button } from "@/components/ui/button";
@@ -11,8 +16,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { useApp } from "@/context";
-import { useSessionsSidebarOpen } from "@/agentMode/navigator/hooks/useSessionsSidebarOpen";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { LiveChatTab } from "@/agentMode/session/types";
@@ -31,14 +34,15 @@ interface Props {
   agentIcons: Readonly<Record<BackendId, AgentIcon>>;
   onShow: (liveChatId: LiveChatId) => void;
   onOpenSidebar: () => void;
-  faceOf?: (tab: LiveChatTab) => string | undefined;
+  hidden: boolean;
   onTabClick?: () => void;
 }
 
 interface TabLook {
   agentIcons: Readonly<Record<BackendId, AgentIcon>>;
   catalog: PickerCatalog;
-  faceOf?: (tab: LiveChatTab) => string | undefined;
+  drawFace: DrawTabFace;
+  dot: TabFace["dot"];
 }
 
 const TAB_GAP_PX = 4;
@@ -57,9 +61,8 @@ function tabDisplay(tab: LiveChatTab, look: TabLook, active: boolean) {
   return {
     status: tab.status,
     label: tab.label,
-    dot: tabDot(tab, active),
+    dot: look.dot(tab, active),
     Icon: look.agentIcons[tab.backendId] as AgentIcon | undefined,
-    faceSrc: look.faceOf?.(tab),
     displayLabel: tab.label ?? agentName ?? "Chat",
   };
 }
@@ -70,17 +73,18 @@ export const AgentTabStrip: React.FC<Props> = ({
   agentIcons,
   onShow,
   onOpenSidebar,
-  faceOf,
+  hidden,
   onTabClick,
 }) => {
-  const isHidden = useSessionsSidebarOpen(useApp());
   const allTabs = useHostSlice("tabs");
   const isCreating = useHostSlice("isCreatingChat");
   const catalog = useHostSlice("pickerCatalog");
   const runHostCommand = useHostCommand();
+  const tabFace = React.useContext(TabFaceContext);
+  const drawFace = tabFace.useDrawFace();
   const look = React.useMemo<TabLook>(
-    () => ({ agentIcons, catalog, faceOf }),
-    [agentIcons, catalog, faceOf]
+    () => ({ agentIcons, catalog, drawFace, dot: tabFace.dot }),
+    [agentIcons, catalog, drawFace, tabFace.dot]
   );
 
   const tabs = React.useMemo(
@@ -95,7 +99,7 @@ export const AgentTabStrip: React.FC<Props> = ({
   const [stripWidth, setStripWidth] = React.useState(0);
 
   React.useLayoutEffect(() => {
-    if (tabCount === 0 || isHidden) return;
+    if (tabCount === 0 || hidden) return;
     const strip = stripRef.current;
     if (!strip) return;
 
@@ -110,7 +114,7 @@ export const AgentTabStrip: React.FC<Props> = ({
     const ro = new ResizeObserver(measure);
     ro.observe(strip);
     return () => ro.disconnect();
-  }, [tabCount, isHidden]);
+  }, [tabCount, hidden]);
 
   const { visibleTabs, overflowTabs } = React.useMemo(() => {
     const visibleIndices = computeVisibleTabIndices({
@@ -136,7 +140,7 @@ export const AgentTabStrip: React.FC<Props> = ({
     [runHostCommand]
   );
 
-  if (tabCount === 0 || isHidden) return null;
+  if (tabCount === 0 || hidden) return null;
 
   return (
     <div className="tw-flex tw-w-full tw-items-stretch tw-pl-2">
@@ -232,7 +236,7 @@ const StripTab: React.FC<TabProps> = ({
   onSubmitRename,
   onCancelRename,
 }) => {
-  const { status, label, dot, Icon, faceSrc, displayLabel } = tabDisplay(tab, look, isActive);
+  const { status, label, dot, Icon, displayLabel } = tabDisplay(tab, look, isActive);
 
   const [menuOpen, setMenuOpen] = React.useState(false);
 
@@ -282,7 +286,8 @@ const StripTab: React.FC<TabProps> = ({
         >
           <BrandIcon
             Icon={Icon}
-            faceSrc={faceSrc}
+            tab={tab}
+            drawFace={look.drawFace}
             status={status}
             dot={dot}
             onCloseOnHover={onClose}
@@ -338,7 +343,8 @@ const RenameInput: React.FC<RenameInputProps> = ({ initialValue, onSubmit, onCan
 
 interface BrandIconProps {
   Icon: AgentIcon | undefined;
-  faceSrc?: string;
+  tab: LiveChatTab;
+  drawFace: DrawTabFace;
   faceSize?: "xs" | "s";
   status: AgentSessionStatus;
   dot: TabDot | null;
@@ -347,28 +353,29 @@ interface BrandIconProps {
 
 const BrandIcon: React.FC<BrandIconProps> = ({
   Icon,
-  faceSrc,
+  tab,
+  drawFace,
   faceSize = "xs",
   status,
   dot,
   onCloseOnHover,
 }) => {
   const isInProgress = status === "running";
+  const face = drawFace(tab, {
+    size: faceSize,
+    running: isInProgress,
+    className: cn(onCloseOnHover && "group-hover:tw-hidden"),
+  });
 
   return (
     <span
       className={cn(
         "tw-relative tw-flex tw-size-4 tw-shrink-0 tw-items-center tw-justify-center",
-        faceSrc && faceSize === "s" && "tw-size-5"
+        face != null && faceSize === "s" && "tw-size-5"
       )}
     >
-      {faceSrc ? (
-        <AgentFace
-          src={faceSrc}
-          size={faceSize}
-          running={isInProgress}
-          className={cn(onCloseOnHover && "group-hover:tw-hidden")}
-        />
+      {face != null ? (
+        face
       ) : isInProgress ? (
         <Loader2
           className={cn(
@@ -430,7 +437,7 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
   onClose,
 }) => {
   const [open, setOpen] = React.useState(false);
-  const dot = overflowDot(tabs.map((tab) => tabDot(tab)));
+  const dot = overflowDot(tabs.map((tab) => look.dot(tab, false)));
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
@@ -480,7 +487,7 @@ interface OverflowRowProps {
 }
 
 const OverflowRow: React.FC<OverflowRowProps> = ({ tab, look, isActive, onActivate, onClose }) => {
-  const { status, dot, Icon, faceSrc, displayLabel } = tabDisplay(tab, look, isActive);
+  const { status, dot, Icon, displayLabel } = tabDisplay(tab, look, isActive);
 
   return (
     <div
@@ -492,7 +499,14 @@ const OverflowRow: React.FC<OverflowRowProps> = ({ tab, look, isActive, onActiva
         isActive && "tw-bg-interactive-accent/10"
       )}
     >
-      <BrandIcon Icon={Icon} faceSrc={faceSrc} faceSize="s" status={status} dot={dot} />
+      <BrandIcon
+        Icon={Icon}
+        tab={tab}
+        drawFace={look.drawFace}
+        faceSize="s"
+        status={status}
+        dot={dot}
+      />
       <TruncatedText
         className="tw-min-w-0 tw-flex-1 !tw-text-current"
         tooltipContent={displayLabel}

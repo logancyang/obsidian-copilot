@@ -6,14 +6,11 @@ import {
   type FakeSessionClient,
 } from "@/agentMode/ui/testing/fakeSessionClient";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SESSIONS_SIDEBAR_VIEWTYPE } from "@/constants";
-import { AppContext } from "@/context";
-import {
-  makeFakeWorkspaceApp,
-  type FakeWorkspaceApp,
-} from "@/agentMode/ui/testing/fakeWorkspaceApp";
-import { setNavigatorAccess } from "@/agentMode/ui/testing/navigatorAccess";
+import { TabFaceContext, type TabFace } from "@/agentMode/ui/tabFaces";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
+import { teammateTabFace } from "@/agents/agentMode/ui/teammateTabFace";
+import { fakeAgentStore } from "@/agents/ui/testing/fakeAgentStore";
+import { COCO, LEO } from "@/agents/ui/testing/rosterFixtures";
 import type { PickerAgent, PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
@@ -37,11 +34,12 @@ const ClaudeIcon: AgentIcon = ({ className }) =>
 
 const ICONS: Readonly<Record<string, AgentIcon>> = { claude: ClaudeIcon };
 
-const FACES: Readonly<Record<string, string>> = { coco: "face:coco", leo: "face:leo" };
-
-function faceOf(tab: LiveChatTab): string | undefined {
-  return tab.agentSlug ? FACES[tab.agentSlug] : undefined;
-}
+const TEAMMATE_FACES = teammateTabFace(
+  fakeAgentStore([
+    { ...COCO, faceSrc: "face:coco" },
+    { ...LEO, faceSrc: "face:leo" },
+  ]).store
+);
 
 function tab(label: string | null, fields: Partial<LiveChatTab> = {}): LiveChatTab {
   return {
@@ -60,52 +58,59 @@ function tab(label: string | null, fields: Partial<LiveChatTab> = {}): LiveChatT
 interface StripOptions {
   active?: string | null;
   projectId?: string;
-  workspace?: FakeWorkspaceApp;
+  hidden?: boolean;
   onOpenSidebar?: () => void;
   onShow?: (liveChatId: string) => void;
   onTabClick?: () => void;
-  faces?: boolean;
+  tabFace?: TabFace | null;
   isCreatingChat?: boolean;
+}
+
+function strip(
+  fake: FakeSessionClient,
+  active: string | null,
+  {
+    projectId = "__global__",
+    hidden = false,
+    onOpenSidebar = jest.fn(),
+    onShow = jest.fn(),
+    onTabClick,
+    tabFace = TEAMMATE_FACES,
+  }: StripOptions
+): React.ReactElement {
+  const element = React.createElement(
+    SessionClientContext.Provider,
+    { value: fake.client },
+    React.createElement(
+      TooltipProvider,
+      null,
+      React.createElement(AgentTabStrip, {
+        activeLiveChatId: active,
+        projectId,
+        agentIcons: ICONS,
+        onShow,
+        onOpenSidebar,
+        hidden,
+        onTabClick,
+      })
+    )
+  );
+  return tabFace
+    ? React.createElement(TabFaceContext.Provider, { value: tabFace }, element)
+    : element;
 }
 
 function renderStrip(
   tabs: LiveChatTab[],
-  {
-    active = tabs[0]?.liveChatId ?? null,
-    projectId = "__global__",
-    workspace = makeFakeWorkspaceApp(),
-    onOpenSidebar = jest.fn(),
-    onShow = jest.fn(),
-    onTabClick,
-    faces = false,
-    isCreatingChat = false,
-  }: StripOptions = {}
-): { fake: FakeSessionClient } {
+  options: StripOptions = {}
+): { fake: FakeSessionClient; rerender: (next: StripOptions) => void } {
+  const { active = tabs[0]?.liveChatId ?? null, isCreatingChat = false } = options;
   const fake = fakeSessionClient({}, { tabs, pickerCatalog: CATALOG, isCreatingChat });
-  render(
-    React.createElement(
-      AppContext.Provider,
-      { value: workspace.app },
-      React.createElement(
-        SessionClientContext.Provider,
-        { value: fake.client },
-        React.createElement(
-          TooltipProvider,
-          null,
-          React.createElement(AgentTabStrip, {
-            activeLiveChatId: active,
-            projectId,
-            agentIcons: ICONS,
-            onShow,
-            onOpenSidebar,
-            faceOf: faces ? faceOf : undefined,
-            onTabClick,
-          })
-        )
-      )
-    )
-  );
-  return { fake };
+  const result = render(strip(fake, active, options));
+  return {
+    fake,
+    rerender: (next) => result.rerender(strip(fake, active, { ...options, ...next })),
+  };
 }
 
 function iconOf(element: HTMLElement) {
@@ -138,7 +143,6 @@ describe("AgentTabStrip", () => {
   beforeAll(() => installRadixMenuPolyfills());
 
   describe("AgentTabStrip()", () => {
-    beforeEach(() => setNavigatorAccess("supporter"));
     afterEach(() => jest.restoreAllMocks());
 
     it("shows the host's tabs for the client's project in the host's order, marking the client's own active chat", () => {
@@ -303,49 +307,20 @@ describe("AgentTabStrip", () => {
       expect(onOpenSidebar).toHaveBeenCalledTimes(1);
     });
 
-    it("hides every tab while a sessions sidebar leaf exists and shows the same tabs once the last leaf closes for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
-      const workspace = makeFakeWorkspaceApp();
-      renderStrip([tab("Existing chat")], { workspace });
-      expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
-
-      act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 }));
+    it("hides every tab and the Navigator icon while the composition says the strip is hidden, as while the Navigator is open, and shows the same tabs once it is not for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
+      const { rerender } = renderStrip([tab("Existing chat")], { hidden: true });
       expect(screen.queryByRole("tab")).toBeNull();
       expect(screen.queryByRole("button", { name: "Open Copilot Navigator" })).toBeNull();
 
-      act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 2 }));
-      act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 }));
-      expect(screen.queryByRole("tab")).toBeNull();
-
-      act(() => workspace.setLeaves({}));
-      expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Open Copilot Navigator" })).toBeTruthy();
-    });
-
-    it("starts hidden when a sessions sidebar leaf already exists for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
-      const workspace: FakeWorkspaceApp = makeFakeWorkspaceApp();
-      workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
-
-      renderStrip([tab("Existing chat")], { workspace });
-
-      expect(screen.queryByRole("tab")).toBeNull();
-    });
-
-    it("keeps the tabs and the Navigator icon beside a Navigator leaf blocked for a user without Navigator access for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
-      await setNavigatorAccess("free");
-      const workspace: FakeWorkspaceApp = makeFakeWorkspaceApp();
-      workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
-
-      renderStrip([tab("Existing chat")], { workspace });
+      rerender({ hidden: false });
 
       expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Open Copilot Navigator" })).toBeTruthy();
     });
 
-    it(`shows the face the composition hands in for an agent chat's tab, and keeps the backend icon on a Copilot chat (${IDENTITY_ISSUE})`, () => {
+    it(`shows the face the composition's tab face draws for an agent chat's tab, and keeps the backend icon on a Copilot chat (${IDENTITY_ISSUE})`, () => {
       jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
-      renderStrip([tab("Launch video plan", { agentSlug: "coco" }), tab("Notes")], {
-        faces: true,
-      });
+      renderStrip([tab("Launch video plan", { agentSlug: "coco" }), tab("Notes")]);
 
       expect(tabIcon("Launch video plan")).toEqual({
         face: "face:coco",
@@ -355,26 +330,40 @@ describe("AgentTabStrip", () => {
       expect(tabIcon("Notes")).toEqual({ face: null, ring: false, spinner: false });
     });
 
-    it(`keeps the backend icon on a chat whose agent has no face and on every chat while no faces are handed in (${IDENTITY_ISSUE})`, () => {
+    it(`keeps the backend icon on a chat whose agent has no face (${IDENTITY_ISSUE})`, () => {
       jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
-      renderStrip([
-        tab("Taxes", { agentSlug: "gone" }),
-        tab("Launch video plan", { agentSlug: "coco" }),
-      ]);
+      renderStrip([tab("Taxes", { agentSlug: "gone" })]);
 
-      expect(tabIcon("Taxes").face).toBeNull();
-      expect(tabIcon("Launch video plan").face).toBeNull();
+      expect(tabIcon("Taxes")).toEqual({ face: null, ring: false, spinner: false });
+      expect(
+        screen.getByRole("tab", { name: /Taxes/ }).querySelector("[data-agent-icon]")
+      ).toBeTruthy();
+    });
+
+    it("draws every tab with its agent's own icon or spinner and dots it by the agent's own rule when the composition hands in no tab face, as a chat column without teammates gets", () => {
+      jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+      renderStrip(
+        [
+          tab("Launch video plan", { agentSlug: "coco" }),
+          tab("October books", { agentSlug: "leo", status: "running" }),
+          tab("Release notes", { needsAttention: true, askedAgentWaitsOn: "question" }),
+          tab("School pickup", { askedAgentWaitsOn: "permission" }),
+        ],
+        { tabFace: null, active: "Launch video plan" }
+      );
+
+      expect(tabIcon("Launch video plan")).toEqual({ face: null, ring: false, spinner: false });
+      expect(tabIcon("October books")).toEqual({ face: null, ring: false, spinner: true });
+      expect(dotOf(screen.getByRole("tab", { name: /Release notes/ }))).toBe("green");
+      expect(dotOf(screen.getByRole("tab", { name: /School pickup/ }))).toBeNull();
     });
 
     it(`keeps a running agent chat's face and spins a ring around it, while a running Copilot chat keeps its spinner (${IDENTITY_ISSUE})`, () => {
       jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
-      renderStrip(
-        [
-          tab("October books", { agentSlug: "leo", status: "running" }),
-          tab("Notes", { status: "running" }),
-        ],
-        { faces: true }
-      );
+      renderStrip([
+        tab("October books", { agentSlug: "leo", status: "running" }),
+        tab("Notes", { status: "running" }),
+      ]);
 
       expect(tabIcon("October books")).toEqual({ face: "face:leo", ring: true, spinner: false });
       expect(tabIcon("Notes")).toEqual({ face: null, ring: false, spinner: true });
@@ -382,14 +371,11 @@ describe("AgentTabStrip", () => {
 
     it(`keeps the 128px tabs and shows each agent chat's face, ring included, at 20px in the overflow menu (${IDENTITY_ISSUE})`, () => {
       jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
-      renderStrip(
-        [
-          tab("Launch video plan", { agentSlug: "coco" }),
-          tab("Release notes"),
-          tab("October books", { agentSlug: "leo", status: "running" }),
-        ],
-        { faces: true }
-      );
+      renderStrip([
+        tab("Launch video plan", { agentSlug: "coco" }),
+        tab("Release notes"),
+        tab("October books", { agentSlug: "leo", status: "running" }),
+      ]);
       expect(screen.getAllByRole("tab").map((element) => element.textContent)).toEqual([
         "Launch video plan",
         "Release notes",
@@ -397,12 +383,14 @@ describe("AgentTabStrip", () => {
       const element = screen.getByRole("tab", { name: /Launch video plan/ });
       expect(element.className).toContain("tw-w-32");
       expect(element.querySelector("img")?.className).toContain("tw-size-4");
+      expect(element.firstElementChild?.className).toContain("tw-size-4");
 
       openOverflow("Show 1 more chat");
 
       const row = screen.getByRole("menuitem", { name: /October books/ });
       expect(iconOf(row)).toEqual({ face: "face:leo", ring: true, spinner: false });
       expect(row.querySelector("img")?.className).toContain("tw-size-5");
+      expect(row.firstElementChild?.className).toContain("tw-size-5");
     });
 
     it(`dots a chat orange while an agent it asked waits on the user and green once it finished while the user was elsewhere, and none on a chat that doesn't want the user (${DOTS_ISSUE})`, () => {

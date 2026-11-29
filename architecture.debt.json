@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 631,
+    "imports": 627,
     "clientAccess": 149
   },
   "imports": {
@@ -242,14 +242,6 @@
     "apps/obsidian/src/agentMode/ui/AgentSelectPanel.tsx": [
       "@/agentMode/session/AgentSessionManager",
       "@/main"
-    ],
-    "apps/obsidian/src/agentMode/ui/AgentTabStrip.stories.tsx": [
-      "@/agents/ui/testing/rosterFixtures"
-    ],
-    "apps/obsidian/src/agentMode/ui/AgentTabStrip.tsx": [
-      "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
-      "@/agents/agentMode/tabDot",
-      "@/agents/ui/AgentFace"
     ],
     "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx": [
       "@/agents/agentMode/memorySaveCards",

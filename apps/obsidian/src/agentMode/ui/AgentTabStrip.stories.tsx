@@ -2,7 +2,6 @@ import type { LiveChatTab } from "@/agentMode/session/types";
 import { AgentTabStrip, type AgentIcon } from "@/agentMode/ui/AgentTabStrip";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
-import { COCO, LEO, MAYA, NORA } from "@/agents/ui/testing/rosterFixtures";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import type { PickerAgent } from "@copilot/protocol/pickerCatalog";
@@ -19,12 +18,6 @@ interface StoryProps extends AgentTabStripProps {
 const ICONS: Readonly<Record<string, AgentIcon>> = { claude: Asterisk };
 
 const NO_TABS: StoryProps["tabs"] = [];
-
-const FACES = new Map([COCO, LEO, MAYA, NORA].map((agent) => [agent.slug, agent.faceSrc]));
-
-function faceOf(tab: LiveChatTab): string | undefined {
-  return tab.agentSlug ? FACES.get(tab.agentSlug) : undefined;
-}
 
 function liveTabs(tabs: StoryProps["tabs"]): LiveChatTab[] {
   return tabs.map((tab, index) => ({
@@ -68,6 +61,7 @@ const TabStripStory: React.FC<Partial<StoryProps>> = ({
           agentIcons={ICONS}
           onShow={() => {}}
           onOpenSidebar={() => {}}
+          hidden={false}
         />
       </TooltipProvider>
     </SessionClientContext.Provider>
@@ -100,7 +94,6 @@ export const EveryStatus: StoryObj<Partial<StoryProps>> = {
 
 export const AgentAndCopilotChats: StoryObj<Partial<StoryProps>> = {
   args: {
-    faceOf,
     tabs: [
       { label: "Launch video plan", agentSlug: "coco" },
       { label: "October books", agentSlug: "leo", status: "running" },
@@ -113,7 +106,6 @@ export const AgentAndCopilotChats: StoryObj<Partial<StoryProps>> = {
 
 export const RunningAgentChat: StoryObj<Partial<StoryProps>> = {
   args: {
-    faceOf,
     tabs: [
       { label: "October books", agentSlug: "leo", status: "running" },
       { label: "Release notes 4.0.21", status: "running" },
@@ -123,7 +115,6 @@ export const RunningAgentChat: StoryObj<Partial<StoryProps>> = {
 
 export const WaitingAndDoneDots: StoryObj<Partial<StoryProps>> = {
   args: {
-    faceOf,
     tabs: [
       { label: "Release notes 4.0.21" },
       {
@@ -139,7 +130,6 @@ export const WaitingAndDoneDots: StoryObj<Partial<StoryProps>> = {
 
 export const DotOnOverflow: StoryObj<Partial<StoryProps>> = {
   args: {
-    faceOf,
     tabs: [
       { label: "Launch video plan", agentSlug: "coco" },
       { label: "Release notes 4.0.21" },
