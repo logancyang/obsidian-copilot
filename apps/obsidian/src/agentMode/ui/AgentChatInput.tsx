@@ -4,7 +4,7 @@ import { resolveActiveNoteToken } from "@/agentMode/session/resolveActiveNoteTok
 import type { QueuedAgentMessage } from "@/agentMode/session/AgentInputDraftStore";
 import type { PromptContent, QueuedPrompt } from "@/agentMode/session/types";
 import type { AgentInputDraftControls } from "@/agentMode/ui/hooks/useAgentInputDrafts";
-import { isCompactCommand } from "@/commands/compactCommand";
+import { isCompactCommand } from "@copilot/protocol/compactCommand";
 import {
   clearSelection,
   dismissSelection,
@@ -30,8 +30,8 @@ import {
   type SelectedTextContext,
   type WebTabContext,
 } from "@/types/message";
-import { getModelKeyFromModel } from "@/settings/model";
-import { modelSupportsVision } from "@/utils";
+import { getModelKeyFromModel } from "@/lib/model-key";
+import { modelSupportsVision } from "@/lib/model-display-utils";
 import { arrayBufferToBase64, base64ToArrayBuffer } from "@/utils/base64";
 import { mergeWebTabContexts } from "@/utils/urlNormalization";
 import { App, Notice, TFile } from "obsidian";

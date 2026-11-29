@@ -4,6 +4,7 @@ import type React from "react";
 import type { ModelCapability } from "@/constants";
 import type { MessageContext } from "@/types/message";
 import type {
+  BackendId,
   BackendState,
   CopilotMode,
   ModelEntry,
@@ -53,6 +54,7 @@ export type {
   ModelSelectionSession,
 } from "./descriptor";
 export type {
+  BackendId,
   BackendState,
   CopilotMode,
   ModeApplySpec,

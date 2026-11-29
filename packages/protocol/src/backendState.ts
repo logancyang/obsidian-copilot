@@ -1,4 +1,7 @@
+import type { CopilotMode } from "@copilot/core/copilotMode";
 import type { EffortOption } from "@copilot/core/modelEffort";
+
+export type { CopilotMode } from "@copilot/core/copilotMode";
 
 export type BackendId = string;
 

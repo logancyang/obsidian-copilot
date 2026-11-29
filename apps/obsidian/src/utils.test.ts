@@ -13,7 +13,6 @@ import {
   getUtf8ByteLength,
   insertAtCursor,
   processVariableNameForNotePath,
-  removeThinkTags,
   stripFrontmatter,
   truncateToByteLimit,
   withTimeout,
@@ -530,45 +529,6 @@ describe("utils", () => {
 
     it("returns no notes when the text has no template patterns", () => {
       expect(extractPaths("There are no template note patterns in this string.")).toEqual([]);
-    });
-  });
-
-  describe("removeThinkTags()", () => {
-    it("removes complete think blocks, including multi-line content with inner tags", () => {
-      const input = `Main text <think>
-I need to consider:
-- Point 1
-<inner>nested content</inner>
-</think> Final text`;
-      expect(removeThinkTags(input)).toBe("Main text  Final text");
-    });
-
-    it("removes every think block in the text", () => {
-      const input = "Text <think>First thought</think> middle <think>Second thought</think> end";
-      expect(removeThinkTags(input)).toBe("Text  middle  end");
-    });
-
-    it("drops an unclosed think block while it is still streaming", () => {
-      const input = "Before content <think>Partial thought that is still being";
-      expect(removeThinkTags(input)).toBe("Before content");
-    });
-
-    it("removes an empty think block", () => {
-      expect(removeThinkTags("Text <think></think> more text")).toBe("Text  more text");
-    });
-
-    it("keeps the text around a think block at the start or end", () => {
-      expect(removeThinkTags("<think>Initial thoughts</think>Main content here")).toBe(
-        "Main content here"
-      );
-      expect(removeThinkTags("Main content here<think>Final thoughts</think>")).toBe(
-        "Main content here"
-      );
-    });
-
-    it("returns text without think blocks unchanged apart from trimming", () => {
-      expect(removeThinkTags("  regular text  ")).toBe("regular text");
-      expect(removeThinkTags("  <think>content</think>  ")).toBe("");
     });
   });
 

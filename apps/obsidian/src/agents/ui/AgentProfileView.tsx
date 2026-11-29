@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@/agentMode";
+import type { ModelSelection } from "@copilot/protocol/backendState";
 import { agentTitle } from "@/agents/agentTitle";
 import { findAgentNamed, type FaceImage } from "@/agents/customAgentFiles";
 import type { CustomAgent } from "@/agents/CustomAgentStore";

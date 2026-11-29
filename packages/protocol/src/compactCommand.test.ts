@@ -1,6 +1,12 @@
-import { isCompactCommand } from "@/commands/compactCommand";
+import { COMPACT_COMMAND_NAME, isCompactCommand } from "@copilot/protocol/compactCommand";
 
 describe("compactCommand", () => {
+  describe("COMPACT_COMMAND_NAME", () => {
+    it("is the slash command name agents receive, compact", () => {
+      expect(COMPACT_COMMAND_NAME).toBe("compact");
+    });
+  });
+
   describe("isCompactCommand()", () => {
     it.each([
       "/compact",

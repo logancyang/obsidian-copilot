@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { CopilotMode } from "@/agentMode";
+import type { CopilotMode } from "@copilot/core/copilotMode";
 import { cn } from "@/lib/utils";
 
 export interface ModePickerOverride {

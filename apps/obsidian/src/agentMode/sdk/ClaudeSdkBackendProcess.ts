@@ -1,4 +1,4 @@
-import { isCompactCommand } from "@/commands/compactCommand";
+import { isCompactCommand } from "@copilot/protocol/compactCommand";
 import { logError, logInfo, logWarn } from "@/logger";
 import { err2String } from "@/utils";
 import {

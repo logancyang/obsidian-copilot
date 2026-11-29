@@ -17,7 +17,6 @@ jest.mock("@/settings/model", () => ({
   updateSetting: jest.fn(),
 }));
 jest.mock("@/aiParams", () => ({ useModelKey: () => ["legacy-chat"] }));
-jest.mock("@/utils", () => ({ cleanMessageForCopy: (text: string) => text }));
 jest.mock("@/hooks/use-draggable", () => ({
   useDraggable: () => ({ handlePointerDown: jest.fn() }),
 }));

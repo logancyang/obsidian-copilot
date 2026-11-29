@@ -5,10 +5,6 @@ import { ChatButtons } from "@/components/chat-components/ChatButtons";
 import { USER_SENDER } from "@/constants";
 import type { ChatMessage } from "@/types/message";
 
-jest.mock("@/utils", () => ({
-  cleanMessageForCopy: (s: string) => s,
-}));
-
 const mockCopy = jest.fn();
 jest.mock("@/hooks/useCopyToClipboard", () => ({
   useCopyToClipboard: jest.fn(() => ({ isCopied: false, copy: mockCopy })),

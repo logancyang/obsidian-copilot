@@ -1,8 +1,16 @@
 import fuzzysort from "fuzzysort";
 import { $getSelection, $isRangeSelection, $isRootNode, type LexicalNode } from "lexical";
-import type { BackendId, Skill } from "@/agentMode";
-import { COMPACT_COMMAND_NAME } from "@/commands/compactCommand";
+import type { BackendId } from "@copilot/protocol/backendState";
+import { COMPACT_COMMAND_NAME } from "@copilot/protocol/compactCommand";
 import type { CustomCommand } from "@/commands/type";
+
+export interface SlashMenuSkill {
+  name: string;
+  description: string;
+  body: string;
+  userInvocable?: boolean;
+  enabledAgents: BackendId[];
+}
 
 export type SlashMenuItem =
   | {
@@ -18,7 +26,7 @@ export type SlashMenuItem =
       name: string;
       description: string;
       body: string;
-      skill: Skill;
+      skill: SlashMenuSkill;
     }
   | {
       kind: "command";
@@ -38,7 +46,7 @@ const COMPACT_ITEM: SlashMenuItem = {
 };
 
 export function composeSlashMenuItems(
-  skills: Skill[],
+  skills: SlashMenuSkill[],
   commands: CustomCommand[],
   activeBackend: BackendId | null,
   isAgentMode = false

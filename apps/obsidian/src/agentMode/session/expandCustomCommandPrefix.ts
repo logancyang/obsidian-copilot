@@ -1,4 +1,4 @@
-import { COMPACT_COMMAND_NAME, isCompactCommand } from "@/commands/compactCommand";
+import { COMPACT_COMMAND_NAME, isCompactCommand } from "@copilot/protocol/compactCommand";
 import { translateCommandToAgentText } from "@/agentMode/session/translateCommandToAgentText";
 import { resolveCustomCommandPrefix } from "@/commands/resolveCustomCommandPrefix";
 import type { CustomCommand } from "@/commands/type";

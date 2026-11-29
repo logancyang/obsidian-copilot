@@ -9,7 +9,7 @@ import {
   NodeKey,
 } from "lexical";
 import { Globe } from "lucide-react";
-import { getDomainFromUrl } from "@/utils";
+import { getDomainFromUrl } from "@copilot/core/url";
 import { BasePillNode, getEditorDocument, SerializedBasePillNode } from "./BasePillNode";
 import { PillBadge } from "./PillBadge";
 

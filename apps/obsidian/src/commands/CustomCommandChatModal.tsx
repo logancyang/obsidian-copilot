@@ -8,7 +8,8 @@ import {
 import { SelectionHighlight } from "@/editor/selectionHighlight";
 import { createHighlightReplaceGuard, type ReplaceGuard } from "@/editor/replaceGuard";
 import { logError } from "@/logger";
-import { cleanMessageForCopy, insertIntoEditor } from "@/utils";
+import { cleanMessageForCopy } from "@copilot/core/messageText";
+import { insertIntoEditor } from "@/utils";
 import { useChatModelPicker } from "@/components/chat-components/useChatModelPicker";
 import { useResolvedChatBackendModel } from "@/hooks/useResolvedChatBackendModel";
 import { computeVerticalPlacement } from "@/utils/panelPlacement";

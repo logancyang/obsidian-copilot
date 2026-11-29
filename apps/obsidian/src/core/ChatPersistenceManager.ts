@@ -14,11 +14,11 @@ import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import { ChatMessage, MessageContext } from "@/types/message";
 import {
   ensureFolderExists,
-  extractTextFromChunk,
   formatDateTime,
   getUtf8ByteLength,
   truncateToByteLimit,
 } from "@/utils";
+import { extractTextFromChunk } from "@copilot/core/messageText";
 import {
   isFileAlreadyExistsError,
   isNameTooLongError,

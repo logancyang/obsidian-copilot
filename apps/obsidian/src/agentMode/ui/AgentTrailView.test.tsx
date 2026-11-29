@@ -27,7 +27,6 @@ jest.mock("@/agentMode/ui/AgentMarkdownText", () => ({
 }));
 
 jest.mock("@/utils", () => ({
-  cleanMessageForCopy: (s: string) => s.trim(),
   insertAtCursor: jest.fn(),
 }));
 

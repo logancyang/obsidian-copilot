@@ -1,4 +1,4 @@
-import { isCompactCommand } from "@/commands/compactCommand";
+import { isCompactCommand } from "@copilot/protocol/compactCommand";
 import { withoutAgentChats } from "@/agents/agentMentions";
 import { toolsUsedLines } from "@/agentMode/session/conversationHistory";
 import { getVaultBase } from "@/utils/vaultPath";

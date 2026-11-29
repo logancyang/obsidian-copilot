@@ -1,10 +1,9 @@
 {
   "counts": {
-    "imports": 691,
+    "imports": 665,
     "clientAccess": 151
   },
   "imports": {
-    "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
     "apps/obsidian/src/agentMode/backends/opencode/OpencodeBackend.ts": [
       "@/LLMProviders/selfHostServices",
       "@/agentMode/skills"
@@ -66,23 +65,17 @@
     ],
     "apps/obsidian/src/agentMode/navigator/ui/sessionsSidebarGroups.ts": ["@/aiParams"],
     "apps/obsidian/src/agentMode/navigator/ui/testing/sessionsSidebarFixtures.ts": ["@/aiParams"],
-    "apps/obsidian/src/agentMode/sdk/ClaudeSdkBackendProcess.ts": ["@/commands/compactCommand"],
     "apps/obsidian/src/agentMode/session/AgentChatPersistenceManager.ts": [
       "@/agents/agentMentions",
       "@/agents/memorySaves"
     ],
     "apps/obsidian/src/agentMode/session/AgentMessageStore.ts": [
       "@/agents/agentMentions",
-      "@/agents/memorySaves",
-      "@/commands/compactCommand"
+      "@/agents/memorySaves"
     ],
-    "apps/obsidian/src/agentMode/session/AgentSession.ts": [
-      "@/agents/agentMentions",
-      "@/commands/compactCommand"
-    ],
+    "apps/obsidian/src/agentMode/session/AgentSession.ts": ["@/agents/agentMentions"],
     "apps/obsidian/src/agentMode/session/AgentSessionManager.ts": [
       "@/agents/agentMentions",
-      "@/commands/compactCommand",
       "@/components/chat-components/ChatHistoryPopover",
       "@/context/contextUpdatesBlockBuilder",
       "@/hooks/useLatestVersion",
@@ -97,7 +90,6 @@
       "@/projects/type"
     ],
     "apps/obsidian/src/agentMode/session/chatHistoryMerge.ts": [
-      "@/commands/compactCommand",
       "@/components/chat-components/ChatHistoryPopover"
     ],
     "apps/obsidian/src/agentMode/session/conversationHistory.ts": [
@@ -105,7 +97,6 @@
     ],
     "apps/obsidian/src/agentMode/session/copilotToolCalls.ts": ["@/connectors/connectorTools"],
     "apps/obsidian/src/agentMode/session/expandCustomCommandPrefix.ts": [
-      "@/commands/compactCommand",
       "@/commands/resolveCustomCommandPrefix",
       "@/commands/type"
     ],
@@ -167,12 +158,10 @@
       "@/agentMode/session/resolveActiveNoteToken",
       "@/agents/agentMentionPrompt",
       "@/agents/ui/chatAgents",
-      "@/commands/compactCommand",
       "@/commands/customCommandManager",
       "@/commands/state",
       "@/selection/selectionStore",
-      "@/services/webViewerService/activeWebTabSnapshot",
-      "@/settings/model"
+      "@/services/webViewerService/activeWebTabSnapshot"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.stories.tsx": [
       "@/agentMode/session/AgentChatBackend",
@@ -353,7 +342,6 @@
       "@/agentMode/session/AgentChatUIState",
       "@/agentMode/session/AgentSession",
       "@/agentMode/session/AgentSessionManager",
-      "@/agents/ui/CreateAgentForm",
       "@/settings/model"
     ],
     "apps/obsidian/src/agentMode/ui/chatBackendIcon.ts": ["@/agentMode/backends/registry"],
@@ -565,7 +553,6 @@
     "apps/obsidian/src/agents/ui/AgentPickerModal.ts": ["@/agents/CustomAgentStore"],
     "apps/obsidian/src/agents/ui/AgentProfileCover.tsx": ["@/agents/CustomAgentStore"],
     "apps/obsidian/src/agents/ui/AgentProfileView.tsx": [
-      "@/agentMode",
       "@/agents/CustomAgentStore",
       "@/agents/agentTitle",
       "@/agents/customAgentFiles",
@@ -577,7 +564,6 @@
       "@/connectors/ui/ConnectorRow"
     ],
     "apps/obsidian/src/agents/ui/CreateAgentForm.tsx": [
-      "@/agentMode",
       "@/agents/CustomAgentStore",
       "@/agents/customAgentFiles"
     ],
@@ -665,9 +651,6 @@
       "@/agents/ui/chatAgents",
       "@/agents/ui/testing/rosterFixtures"
     ],
-    "apps/obsidian/src/components/chat-components/AgentReasoningBlock.tsx": [
-      "@/LLMProviders/chainRunner/utils/AgentReasoningState"
-    ],
     "apps/obsidian/src/components/chat-components/ChatControls.tsx": [
       "@/aiParams",
       "@/chainType",
@@ -675,7 +658,7 @@
       "@/settings/model"
     ],
     "apps/obsidian/src/components/chat-components/ChatHistoryPopover.tsx": ["@/settings/model"],
-    "apps/obsidian/src/components/chat-components/ChatInput.tsx": ["@/agentMode", "@/aiParams"],
+    "apps/obsidian/src/components/chat-components/ChatInput.tsx": ["@/aiParams"],
     "apps/obsidian/src/components/chat-components/ChatModeInput.tsx": [
       "@/aiParams",
       "@/settings/model"
@@ -760,11 +743,7 @@
       "@/commands/state",
       "@/settings/model"
     ],
-    "apps/obsidian/src/components/chat-components/plugins/slashMenuItems.ts": [
-      "@/agentMode",
-      "@/commands/compactCommand",
-      "@/commands/type"
-    ],
+    "apps/obsidian/src/components/chat-components/plugins/slashMenuItems.ts": ["@/commands/type"],
     "apps/obsidian/src/components/chat-components/toolCallRootManager.tsx": [
       "@/LLMProviders/chainRunner/utils/toolCallParser"
     ],
@@ -807,10 +786,7 @@
     ],
     "apps/obsidian/src/components/release-update/ReleaseNotesDialog.tsx": ["@/components/Markdown"],
     "apps/obsidian/src/components/ui/DestinationIcon.tsx": ["@/types/destination"],
-    "apps/obsidian/src/components/ui/ModePicker.tsx": ["@/agentMode"],
     "apps/obsidian/src/components/ui/ModelEnableList.tsx": ["@/types/destination"],
-    "apps/obsidian/src/components/ui/ModelSelector.tsx": ["@/aiParams"],
-    "apps/obsidian/src/components/ui/model-display.tsx": ["@/aiParams"],
     "apps/obsidian/src/connectors/agentMode/connectorCardSlot.tsx": [
       "@/connectors/agentMode/connectorCards"
     ],
@@ -918,8 +894,6 @@
       "@/plusUtils",
       "@/settings/model"
     ],
-    "apps/obsidian/src/lib/model-display-utils.ts": ["@/aiParams"],
-    "apps/obsidian/src/lib/model-key.ts": ["@/aiParams"],
     "apps/obsidian/src/logger.ts": ["@/logFileManager", "@/settings/model"],
     "apps/obsidian/src/miyo/agentMode/miyoCardKind.tsx": ["@/miyo/agentMode/miyoSearchRun"],
     "apps/obsidian/src/miyo/agentMode/miyoSearchRun.ts": [
@@ -1016,10 +990,7 @@
     ],
     "apps/obsidian/src/selection/selectionStore.ts": ["@/types/message"],
     "apps/obsidian/src/services/releaseUpdateNotice.ts": ["@/hooks/useLatestVersion"],
-    "apps/obsidian/src/services/webViewerService/activeWebTabSnapshot.ts": ["@/types/message"],
     "apps/obsidian/src/services/webViewerService/webViewerServiceSelection.ts": ["@/types/message"],
-    "apps/obsidian/src/services/webViewerService/webViewerServiceState.ts": ["@/types/message"],
-    "apps/obsidian/src/services/webViewerService/webViewerServiceTypes.ts": ["@/types/message"],
     "apps/obsidian/src/settings/migrations/codexModelIdMigration.ts": ["@/agentMode"],
     "apps/obsidian/src/settings/model.ts": [
       "@/agentMode",
@@ -1065,7 +1036,7 @@
     "apps/obsidian/src/system-prompts/systemPromptBuilder.ts": ["@/instructions/agentsFile"],
     "apps/obsidian/src/tools/FileParserManager.ts": ["@/miyo/miyoDocParsers"],
     "apps/obsidian/src/types/message.ts": ["@/context/PromptContextTypes"],
-    "apps/obsidian/src/utils.ts": ["./aiParams", "@/chainType", "@/error"],
+    "apps/obsidian/src/utils.ts": ["@/chainType", "@/error"],
     "apps/obsidian/src/utils/chatDeepLink.ts": ["@/settings/copilotFolder"],
     "apps/obsidian/src/utils/chatHistoryUtils.ts": [
       "@/components/chat-components/ChatHistoryPopover",
@@ -1073,8 +1044,7 @@
       "@/projects/state"
     ],
     "apps/obsidian/src/utils/chatImagePersistence.ts": ["@/settings/copilotFolder"],
-    "apps/obsidian/src/utils/obsidianBookmarks.ts": ["@/settings/openSettings"],
-    "apps/obsidian/src/utils/urlNormalization.ts": ["@/types/message"]
+    "apps/obsidian/src/utils/obsidianBookmarks.ts": ["@/settings/openSettings"]
   },
   "clientAccess": [
     "apps/obsidian/src/__tests__/mockObsidian.ts",

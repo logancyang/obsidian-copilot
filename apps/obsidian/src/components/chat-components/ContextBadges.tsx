@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { TFile } from "obsidian";
 import { TruncatedText } from "@/components/TruncatedText";
-import { getDomainFromUrl } from "@/utils";
+import { getDomainFromUrl } from "@copilot/core/url";
 import { cn } from "@/lib/utils";
 import { ContextBadgeWrapper } from "./ContextBadgeWrapper";
 import {

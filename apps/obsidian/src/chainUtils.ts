@@ -1,11 +1,6 @@
 import ChainOwner from "@/LLMProviders/chainOwner";
-import {
-  ChatHistoryEntry,
-  extractTextFromChunk,
-  removeErrorTags,
-  removeThinkTags,
-  withSuppressedTokenWarnings,
-} from "@/utils";
+import { ChatHistoryEntry, removeErrorTags, withSuppressedTokenWarnings } from "@/utils";
+import { extractTextFromChunk, removeThinkTags } from "@copilot/core/messageText";
 
 export async function getStandaloneQuestion(
   question: string,

@@ -2,7 +2,7 @@ import { ChatSendButton } from "@/components/ui/ChatSendButton";
 import { useChainType } from "@/aiParams";
 import { Button } from "@/components/ui/button";
 import { ModelSelector, type ModelSelectorEntry } from "@/components/ui/ModelSelector";
-import type { CopilotMode } from "@/agentMode";
+import type { CopilotMode } from "@copilot/core/copilotMode";
 import { isPlusChain } from "@/utils";
 import {
   mergeWebTabContexts,

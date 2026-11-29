@@ -11,11 +11,8 @@ const agentSlashOptions = composeSlashMenuItems(
     {
       name: "summarize",
       description: "Summarize the active note in five bullets",
-      filePath: "/skills/summarize/SKILL.md",
-      dirPath: "/skills/summarize",
       body: "Summarize the active note in five bullets.",
       enabledAgents: ["claude"],
-      location: { kind: "canonical" },
     },
   ],
   [

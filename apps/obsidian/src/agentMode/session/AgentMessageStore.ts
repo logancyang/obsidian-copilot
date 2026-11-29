@@ -10,7 +10,7 @@ import {
   StopReason,
   TurnFileChange,
 } from "@/agentMode/session/types";
-import { isCompactCommand } from "@/commands/compactCommand";
+import { isCompactCommand } from "@copilot/protocol/compactCommand";
 import { USER_SENDER } from "@/constants";
 import { FormattedDateTime, MessageContext } from "@/types/message";
 import { formatDateTime } from "@/utils";

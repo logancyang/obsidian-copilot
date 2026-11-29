@@ -1,3 +1,5 @@
+import type { ReasoningStatus } from "@copilot/core/reasoningStatus";
+
 export interface ReasoningStep {
   timestamp: number;
   summary: string;

@@ -1,5 +1,5 @@
 import type { AgentMessagePart } from "@/agentMode/session/types";
-import { cleanMessageForCopy } from "@/utils";
+import { cleanMessageForCopy } from "@copilot/core/messageText";
 
 export type ToolCallPart = Extract<AgentMessagePart, { kind: "tool_call" }>;
 export type ThoughtPart = Extract<AgentMessagePart, { kind: "thought" }>;

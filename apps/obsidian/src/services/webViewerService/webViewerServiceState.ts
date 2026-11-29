@@ -12,7 +12,7 @@ import {
   type WebViewerPageInfo,
 } from "@/services/webViewerService/webViewerServiceTypes";
 import { normalizeUrlForMatching } from "@/utils/urlNormalization";
-import type { WebTabContext } from "@/types/message";
+import type { WebTabContext } from "@copilot/core/webTab";
 
 const WEBVIEW_METADATA_EVENTS = [
   "did-finish-load",

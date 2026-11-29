@@ -62,7 +62,7 @@ import { getVaultBase } from "@/utils/vaultPath";
 import { savedChatImagePath } from "@/utils/chatImagePersistence";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import { deriveChatTitleFromMessages } from "@/agentMode/session/chatHistoryMerge";
-import { isCompactCommand } from "@/commands/compactCommand";
+import { isCompactCommand } from "@copilot/protocol/compactCommand";
 import {
   buildConversationHistoryBlock,
   type ConversationHistoryBlock,

@@ -1,6 +1,70 @@
-import { cleanMessageForCopy } from "./utils";
+import {
+  cleanMessageForCopy,
+  extractTextFromChunk,
+  removeThinkTags,
+} from "@copilot/core/messageText";
 
-describe("utils", () => {
+describe("messageText", () => {
+  describe("extractTextFromChunk()", () => {
+    it("returns string content as is", () => {
+      expect(extractTextFromChunk("plain reply")).toBe("plain reply");
+    });
+
+    it("joins the text parts of an array of content parts and skips the others", () => {
+      const content = [
+        { type: "text", text: "Hello, " },
+        { type: "image_url", image_url: "data:image/png;base64,AAAA" },
+        { type: "text", text: "world" },
+        { type: "text" },
+      ];
+      expect(extractTextFromChunk(content)).toBe("Hello, world");
+    });
+
+    it("returns an empty string for content that is neither a string nor an array", () => {
+      expect(extractTextFromChunk(undefined)).toBe("");
+      expect(extractTextFromChunk({ text: "not a part list" })).toBe("");
+    });
+  });
+
+  describe("removeThinkTags()", () => {
+    it("removes complete think blocks, including multi-line content with inner tags", () => {
+      const input = `Main text <think>
+I need to consider:
+- Point 1
+<inner>nested content</inner>
+</think> Final text`;
+      expect(removeThinkTags(input)).toBe("Main text  Final text");
+    });
+
+    it("removes every think block in the text", () => {
+      const input = "Text <think>First thought</think> middle <think>Second thought</think> end";
+      expect(removeThinkTags(input)).toBe("Text  middle  end");
+    });
+
+    it("drops an unclosed think block while it is still streaming", () => {
+      const input = "Before content <think>Partial thought that is still being";
+      expect(removeThinkTags(input)).toBe("Before content");
+    });
+
+    it("removes an empty think block", () => {
+      expect(removeThinkTags("Text <think></think> more text")).toBe("Text  more text");
+    });
+
+    it("keeps the text around a think block at the start or end", () => {
+      expect(removeThinkTags("<think>Initial thoughts</think>Main content here")).toBe(
+        "Main content here"
+      );
+      expect(removeThinkTags("Main content here<think>Final thoughts</think>")).toBe(
+        "Main content here"
+      );
+    });
+
+    it("returns text without think blocks unchanged apart from trimming", () => {
+      expect(removeThinkTags("  regular text  ")).toBe("regular text");
+      expect(removeThinkTags("  <think>content</think>  ")).toBe("");
+    });
+  });
+
   describe("cleanMessageForCopy()", () => {
     it("preserves normal Markdown content", () => {
       const input = `# Heading
