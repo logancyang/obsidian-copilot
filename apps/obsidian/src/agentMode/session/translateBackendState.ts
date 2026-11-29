@@ -1,7 +1,6 @@
 import type {
   BackendConfigOption,
   BackendDescriptor,
-  BackendModelCatalog,
   BackendModelInfo,
   RawModelState,
   RawModeState,
@@ -349,9 +348,4 @@ function stripEffortSuffix(name: string, variants: { effort: string | null }[]):
   const efforts = new Set(variants.flatMap((v) => (v.effort ? [v.effort.toLowerCase()] : [])));
   if (!efforts.has(m[2].toLowerCase())) return name;
   return m[1].trim();
-}
-
-export function modelCatalogSignature(catalog: BackendModelCatalog | null): string {
-  if (!catalog) return "";
-  return JSON.stringify(catalog.availableModels);
 }

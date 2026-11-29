@@ -54,7 +54,6 @@ import {
 import { MethodUnsupportedError } from "./errors";
 import { replayPersistedMode } from "./replayPersistedMode";
 import { applyModeSpec } from "./modeApply";
-import { modelCatalogSignature } from "./translateBackendState";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@copilot/protocol/scope";
 import { OrphanedProjectError, pickScopeNeighbor, resolveScopeCwd } from "./sessionScope";
 import {
@@ -1544,19 +1543,6 @@ export class AgentSessionManager {
 
   subscribeModelCache(listener: () => void): () => void {
     return this.preloader.subscribe(listener);
-  }
-
-  getModelCacheSignature(backendId: BackendId): string {
-    const status = this.getPreloadStatus(backendId);
-    const catalog = modelCatalogSignature(this.getCachedModelCatalog(backendId));
-    const effort = this.getEffortCatalog(backendId);
-    const effortSig = effort
-      ? Object.keys(effort)
-          .sort()
-          .map((id) => `${id}:${effort[id].map((o) => o.value ?? "").join(",")}`)
-          .join("|")
-      : "";
-    return `${status}#${catalog}#${effortSig}`;
   }
 
   preloadModels(backendId: BackendId): Promise<void> {
