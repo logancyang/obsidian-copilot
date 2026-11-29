@@ -95,7 +95,7 @@ export const MemorySaveLines: React.FC<{ saves: readonly MemorySave[]; app: App 
   </>
 );
 
-interface MemorySaveTrailExtras {
+export interface MemorySaveTrailExtras {
   memorySaves: MemorySaveTrail | null;
 }
 
