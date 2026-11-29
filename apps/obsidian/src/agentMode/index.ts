@@ -71,7 +71,7 @@ import {
 } from "@/agents/agentMode/agentChats";
 import { AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 import { restoreRelayedRuns } from "@/agents/agentMode/agentRelays";
-import { teammateTabFields } from "@/agents/agentMode/tabDot";
+import { teammateTabFields } from "@/agents/agentMode/teammateTabFields";
 import {
   createAnswerAgentTool,
   createAskAgentTool,
@@ -107,6 +107,7 @@ export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 export { default as CopilotAgentView, type AgentViewParts } from "./ui/CopilotAgentView";
 export { chatCardSlots } from "./chatCardSlotOrder";
 export { messageRowKinds } from "./messageRowKindOrder";
+export { teammateTabFace } from "@/agents/agentMode/ui/teammateTabFace";
 export { desktopChatCardServices } from "./desktopChatCardServices";
 export { createNodeTaskOutputReader } from "./session/taskOutputTail";
 export { openSessionsSidebar } from "./navigator/openSessionsSidebar";

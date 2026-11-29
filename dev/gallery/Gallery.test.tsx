@@ -4,6 +4,9 @@ import { AGENT_DRAFT_CARD } from "@/agents/agentMode/agentDraftCard";
 import { ChatCardSlotsContext } from "@/agentMode/ui/chatCards";
 import { claimMessageRows, MessageRowKindsContext } from "@/agentMode/ui/messageRowKinds";
 import { formatAgentReply } from "@/agents/agentReply";
+import { TabFaceContext } from "@/agentMode/ui/tabFaces";
+import { teammateTabDot } from "@/agents/agentMode/ui/teammateTabFace";
+import { COCO } from "@/agents/ui/testing/rosterFixtures";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import * as galleryHostStories from "@/components/gallery-hosts.stories";
 import * as badgeStories from "@/components/ui/badge.stories";
@@ -684,6 +687,42 @@ describe("Gallery", () => {
       const gallery = render(<GalleryHarness catalog={catalog} />);
 
       expect(gallery.getByText("relay, saved")).toBeTruthy();
+
+      gallery.unmount();
+    });
+
+    it("renders every story under a teammate tab face drawn from the gallery's roster, so the tab strip's stories show teammate faces and dots without naming the feature (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      function FaceProbe(): React.ReactElement {
+        const tabFace = React.useContext(TabFaceContext);
+        const face = tabFace.useDrawFace()(
+          {
+            liveChatId: "c",
+            backendId: "claude",
+            projectId: "__global__",
+            status: "idle",
+            label: null,
+            needsAttention: false,
+            agentSlug: COCO.slug,
+            askedAgentWaitsOn: null,
+          },
+          { size: "xs", running: false, className: "" }
+        );
+        return <span data-teammate-dot={String(tabFace.dot === teammateTabDot)}>{face}</span>;
+      }
+      const catalog = createGalleryCatalog(
+        [
+          {
+            componentId: null,
+            storyModule: { default: { title: "Agent Mode/Faces" }, Leaf: { render: FaceProbe } },
+          },
+        ],
+        0
+      );
+      const gallery = render(<GalleryHarness catalog={catalog} />);
+
+      const probe = gallery.container.querySelector("[data-teammate-dot]");
+      expect(probe?.getAttribute("data-teammate-dot")).toBe("true");
+      expect(probe?.querySelector("img")?.getAttribute("src")).toBe(COCO.faceSrc);
 
       gallery.unmount();
     });

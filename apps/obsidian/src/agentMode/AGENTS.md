@@ -35,8 +35,10 @@ file disagree, the file wins.
 11. **`apps/obsidian/src/agents/agentMode/`** — Custom agents' pieces of the chat: the
     lines that show a rule an agent saved to its memory, the tool card
     kind that puts them in place of the edit that wrote it, the message row
-    kinds that draw a relayed reply and saved rules in the pane, the tools an
-    agent calls (`ask_teammate`, `draft_teammate`), and the draft card.
+    kinds that draw a relayed reply and saved rules in the pane, the tab face
+    that shows a teammate's face and dots a chat its asked teammate waits on,
+    the tools an agent calls (`ask_teammate`, `draft_teammate`), and the
+    draft card.
 12. **`apps/obsidian/src/projects/ui/` and `apps/obsidian/src/projects/hooks/`** — the Projects feature's
     UI and hooks: the project home and its Files tab, the project header and
     popover, and the create and edit forms.
@@ -213,6 +215,12 @@ Then in either case:
   exactly as core chat does, and reads the list from `MessageRowKindsContext`,
   which the chat view, the component gallery and the pane's tests provide.
   Never add a feature branch to `AgentChatMessages`.
+- "A feature draws a tab's face or changes when a tab gets a dot" → a
+  `TabFace` (`ui/tabFaces.ts`) in the feature's module, handed to
+  `CopilotAgentView` by the app; the strip reads it from `TabFaceContext`,
+  whose default draws each agent's own icon and dots tabs by the agent's own
+  rule. The strip takes whether it is hidden as a prop from `AgentHome`, and
+  imports no feature.
 - "The message pane opens an Obsidian view (a turn diff, a plan preview)" →
   a callback on `ChatDesktopViews` (`ui/chatDesktopViews.ts`), which
   `AgentHome` fills; the pane, the plan card and the task view hide the

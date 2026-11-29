@@ -412,6 +412,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           SkillManager,
           chatCardSlots,
           messageRowKinds,
+          teammateTabFace,
           desktopChatCardServices,
           createNodeTaskOutputReader,
         },
@@ -480,6 +481,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       agentViewParts = {
         chatCardSlots: chatCardSlots(desktopChatCardServices(this, agentSessionManager)),
         messageRowKinds: messageRowKinds(this.app),
+        tabFace: teammateTabFace(customAgents),
         createTaskOutputReader: createNodeTaskOutputReader,
       };
       this.agentSessionClient = sessionClient;

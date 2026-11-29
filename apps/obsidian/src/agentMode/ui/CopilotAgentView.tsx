@@ -2,6 +2,7 @@ import { AgentModeChat } from "@/agentMode/ui/AgentModeChat";
 import { ChatCardSlotsContext, type ChatCardSlot } from "@/agentMode/ui/chatCards";
 import { MessageRowKindsContext, type MessageRowKind } from "@/agentMode/ui/messageRowKinds";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import { TabFaceContext, type TabFace } from "@/agentMode/ui/tabFaces";
 import {
   TaskOutputReaderContext,
   type TaskOutputReader,
@@ -22,6 +23,7 @@ import * as React from "react";
 export interface AgentViewParts {
   chatCardSlots: readonly ChatCardSlot<unknown>[];
   messageRowKinds: readonly MessageRowKind<unknown>[];
+  tabFace: TabFace;
   createTaskOutputReader: () => TaskOutputReader;
 }
 
@@ -82,19 +84,21 @@ export default class CopilotAgentView extends ItemView {
         <SessionClientContext.Provider value={this.sessionClient}>
           <ChatCardSlotsContext.Provider value={this.parts.chatCardSlots}>
             <MessageRowKindsContext.Provider value={this.parts.messageRowKinds}>
-              <TaskOutputReaderContext.Provider value={this.parts.createTaskOutputReader}>
-                <Tooltip.Provider delayDuration={0}>
-                  <AgentModeChat
-                    plugin={this.plugin}
-                    customAgents={this.customAgents}
-                    hiddenAgentChats={this.hiddenAgentChats}
-                    onSaveChat={(fn) => {
-                      this.handleSaveAsNote = fn;
-                    }}
-                    updateUserMessageHistory={(msg) => this.plugin.updateUserMessageHistory(msg)}
-                  />
-                </Tooltip.Provider>
-              </TaskOutputReaderContext.Provider>
+              <TabFaceContext.Provider value={this.parts.tabFace}>
+                <TaskOutputReaderContext.Provider value={this.parts.createTaskOutputReader}>
+                  <Tooltip.Provider delayDuration={0}>
+                    <AgentModeChat
+                      plugin={this.plugin}
+                      customAgents={this.customAgents}
+                      hiddenAgentChats={this.hiddenAgentChats}
+                      onSaveChat={(fn) => {
+                        this.handleSaveAsNote = fn;
+                      }}
+                      updateUserMessageHistory={(msg) => this.plugin.updateUserMessageHistory(msg)}
+                    />
+                  </Tooltip.Provider>
+                </TaskOutputReaderContext.Provider>
+              </TabFaceContext.Provider>
             </MessageRowKindsContext.Provider>
           </ChatCardSlotsContext.Provider>
         </SessionClientContext.Provider>

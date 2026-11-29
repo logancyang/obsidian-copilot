@@ -105,7 +105,7 @@ import { agentComposerHint, useAgentHomeSelection } from "@/agents/ui/useAgentHo
 import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { useAgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
-import type { AgentChatMessage, LiveChatTab } from "@/agentMode/session/types";
+import type { AgentChatMessage } from "@/agentMode/session/types";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE } from "@copilot/protocol/scope";
 import { type ProjectConfig } from "@/aiParams";
@@ -589,10 +589,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     closeProfile();
   }, [markProfileClosedByUser, closeProfile]);
   const showTab = useCallback((id: string) => manager.setActiveSession(id), [manager]);
-  const tabFaceOf = useCallback(
-    (tab: LiveChatTab) => agentHome.agents.find((agent) => agent.slug === tab.agentSlug)?.faceSrc,
-    [agentHome.agents]
-  );
   const selectedSlug = agentHome.selected?.slug ?? null;
   const startChatFromProfile = useCallback(
     (agent: CustomAgent) => {
@@ -1031,7 +1027,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         agentIcons={AGENT_ICONS}
         onShow={showTab}
         onOpenSidebar={handleOpenSessionsSidebar}
-        faceOf={tabFaceOf}
+        hidden={navigatorOpen}
         onTabClick={profile.agent ? leaveProfile : undefined}
       />
       {createAnchor && (
