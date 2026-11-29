@@ -1,7 +1,7 @@
 import { ContextProcessor } from "@/contextProcessor";
 import type { FileParserManager } from "@/tools/FileParserManager";
 import { EMBEDDED_NOTE_TAG } from "@/constants";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { TFile, Vault } from "obsidian";
 
 type FileCacheMap = Record<string, unknown>;

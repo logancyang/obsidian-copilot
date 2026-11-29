@@ -1,5 +1,5 @@
 import { useChainType } from "@/aiParams";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { ChatModeSelector } from "@/quickChat/components/ChatModeSelector";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";

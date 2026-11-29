@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { logError } from "@/logger";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { ChatMessage, MessageContext } from "@/types/message";
 import { ChatUIState } from "@/state/ChatUIState";
 

@@ -170,7 +170,7 @@
         "apps/obsidian/src/search/v3/**",
         "apps/obsidian/src/search/RetrieverFactory*",
         "apps/obsidian/src/hooks/{use-streaming-chat-session,useChatManager,useRecentUsageManagerRevision,useLatestVersion}.ts",
-        "apps/obsidian/src/{chainType,chainUtils,chatUtils,langchainStream,contextProcessor,composerUtils,types,error,noteUtils}.ts",
+        "apps/obsidian/src/{chainUtils,chatUtils,langchainStream,contextProcessor,composerUtils,types,error,noteUtils}.ts",
         "apps/obsidian/src/{chatUtils,composerUtils,contextProcessor,langchainStream}.*.ts"
       ]
     },

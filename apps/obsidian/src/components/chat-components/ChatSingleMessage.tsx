@@ -34,9 +34,9 @@ import { AgentReasoningBlock } from "@/components/chat-components/AgentReasoning
 import { ClampedContent } from "@/components/ui/clamped-content";
 import { USER_SENDER } from "@/constants";
 import { cn } from "@/lib/utils";
-import { parseToolCallMarkers } from "@/LLMProviders/chainRunner/utils/toolCallParser";
-import { parseReasoningBlock } from "@/LLMProviders/chainRunner/utils/AgentReasoningState";
-import { processInlineCitations } from "@/LLMProviders/chainRunner/utils/citationUtils";
+import { parseToolCallMarkers } from "@/components/chat-components/utils/toolCallParser";
+import { parseReasoningBlock } from "@/components/chat-components/utils/reasoningBlockParser";
+import { processInlineCitations } from "@/components/chat-components/utils/inlineCitations";
 import { logError } from "@/logger";
 import { ChatMessage } from "@/types/message";
 import { extractYoutubeVideoId, insertAtCursor } from "@/utils";

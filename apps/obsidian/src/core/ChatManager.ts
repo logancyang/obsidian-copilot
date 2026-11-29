@@ -4,7 +4,7 @@ import {
   getSystemPrompt,
   getSystemPromptWithMemory,
 } from "@/system-prompts/systemPromptBuilder";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { getChainType } from "@/aiParams";
 import { logError, logInfo, logWarn } from "@/logger";
 import { ChatMessage, MessageContext } from "@/types/message";

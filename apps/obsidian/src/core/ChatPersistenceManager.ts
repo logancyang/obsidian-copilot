@@ -6,7 +6,7 @@ import {
 } from "@/utils/chatImagePersistence";
 import { AI_SENDER, COPILOT_CONVERSATION_TAG, USER_SENDER } from "@/constants";
 import ChainManager from "@/LLMProviders/chainManager";
-import { parseReasoningBlock } from "@/LLMProviders/chainRunner/utils/AgentReasoningState";
+import { parseReasoningBlock } from "@/components/chat-components/utils/reasoningBlockParser";
 import { logError, logInfo, logWarn } from "@/logger";
 import { filterChatHistoryFiles, formatChatNoteMessage } from "@/utils/chatHistoryUtils";
 import { getSettings } from "@/settings/model";

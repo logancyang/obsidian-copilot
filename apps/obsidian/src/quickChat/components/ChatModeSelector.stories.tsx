@@ -1,4 +1,4 @@
-import type { ChainType } from "@/chainType";
+import type { ChainType } from "@/lib/chainType";
 import type { Meta, StoryObj } from "@/lib/story";
 import type { ComponentProps } from "react";
 import { ChatModeSelector } from "./ChatModeSelector";

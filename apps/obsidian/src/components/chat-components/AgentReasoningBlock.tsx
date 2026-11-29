@@ -1,6 +1,6 @@
 import { AgentActivityCard } from "@/components/chat-components/AgentActivityCard";
 import { formatDuration } from "@/lib/duration";
-import { ReasoningStatus } from "@/LLMProviders/chainRunner/utils/AgentReasoningState";
+import { ReasoningStatus } from "@/components/chat-components/utils/reasoningBlockParser";
 import { Brain } from "lucide-react";
 import React, { useState } from "react";
 

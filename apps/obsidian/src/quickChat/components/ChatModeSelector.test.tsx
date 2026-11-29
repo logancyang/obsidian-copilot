@@ -1,4 +1,4 @@
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { ChatModeSelector } from "@/quickChat/components/ChatModeSelector";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";

@@ -1,4 +1,4 @@
-import { ToolResultFormatter } from "@/tools/ToolResultFormatter";
+import { ToolResultFormatter } from "@/components/chat-components/utils/ToolResultFormatter";
 import { createToolCallMarker, parseToolCallMarkers } from "./toolCallParser";
 
 jest.mock("@/logger");

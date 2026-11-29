@@ -1,6 +1,6 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
-import { ToolResultFormatter } from "@/tools/ToolResultFormatter";
+import { ToolResultFormatter } from "@/components/chat-components/utils/ToolResultFormatter";
 import { ChevronRight } from "lucide-react";
 import React, { useMemo, useState } from "react";
 

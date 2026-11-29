@@ -1,4 +1,4 @@
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { ContextManager } from "@/core/ContextManager";
 import { MessageRepository } from "@/core/MessageRepository";
 import { ContextProcessor } from "@/contextProcessor";

@@ -1,5 +1,5 @@
 import { getChainType, getModelKey } from "@/aiParams";
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import {
   AutonomousAgentChainRunner,
   ChainRunner,

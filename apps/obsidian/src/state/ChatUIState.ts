@@ -1,4 +1,4 @@
-import { ChainType } from "@/chainType";
+import { ChainType } from "@/lib/chainType";
 import { logInfo } from "@/logger";
 import { ChatManager } from "@/core/ChatManager";
 import { MessageContent } from "@/imageProcessing/imageProcessor";
