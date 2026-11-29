@@ -1454,7 +1454,7 @@ describe("SessionHost", () => {
         expect(manager.listeners.size).toBe(0);
       });
 
-      it("lets two clients each show their own chat and project through view commands, sends each only its own view, and closes a client's view when it is disposed", async () => {
+      it("lets two clients each show their own chat and project through view commands, sends neither a frame of the other's view, and closes a client's view when it is disposed", async () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1"), new FakeTabChat("chat-2")]);
         const host = new SessionHost(
           new FakeHostChats(),
@@ -1462,15 +1462,19 @@ describe("SessionHost", () => {
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
         );
-        const desktop = wire(host).client;
+        const { client: desktop, received: desktopFrames } = wire(host);
         const phone = wire(host).client;
         desktop.watchView();
         phone.watchView();
 
         await desktop.hostCommand({ name: "showChat", liveChatId: "chat-1" });
+        const desktopViewFrames = desktopFrames.filter((frame) => frame.feed === "view").length;
         await phone.hostCommand({ name: "enterScope", scopeId: "garden" });
         await phone.hostCommand({ name: "showChat", liveChatId: "chat-2" });
 
+        expect(desktopFrames.filter((frame) => frame.feed === "view")).toHaveLength(
+          desktopViewFrames
+        );
         expect(desktop.getView()).toEqual({ shown: "chat-1", scopeId: "__global__" });
         expect(phone.getView()).toEqual({ shown: "chat-2", scopeId: "garden" });
         phone.dispose();
