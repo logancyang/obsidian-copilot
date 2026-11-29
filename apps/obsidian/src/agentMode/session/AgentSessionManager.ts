@@ -17,7 +17,6 @@ import type { CopilotMcpServer, FindCallingChat } from "@/agentMode/session/copi
 import { refreshLatestVersion } from "@/hooks/useLatestVersion";
 import { resolveEffort } from "@/lib/model-effort";
 import { logError, logInfo, logWarn } from "@/logger";
-import { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import {
   AgentInputDraftStore,
   type AgentInputDraft,
@@ -187,7 +186,6 @@ export class AgentSessionManager {
   private backends = new Map<BackendId, BackendProcess>();
   private starting = new Map<BackendId, Promise<BackendProcess>>();
   private sessions = new Map<string, AgentSession>();
-  private chatUIStates = new Map<string, AgentChatUIState>();
   private activeSessionId: string | null = null;
   private activeProjectId: ProjectScopeId = GLOBAL_SCOPE;
   private scopeSeq = 0;
@@ -842,7 +840,6 @@ export class AgentSessionManager {
         : {}),
     });
     this.sessions.set(session.internalId, session);
-    this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
     if (landingCaptureSignature) {
       this.landingCaptureSignatures.set(session.internalId, landingCaptureSignature);
     } else {
@@ -1637,7 +1634,6 @@ export class AgentSessionManager {
     if (!this.getLiveChatInputIds().includes(session.chatInputId)) {
       this.promptedChatInputIds.delete(session.chatInputId);
     }
-    this.chatUIStates.delete(id);
     this.landingCaptureSignatures.delete(id);
     this.lastSeenProjectContentEpochBySession.delete(id);
     this.detachedFromTabIds.delete(id);
@@ -1811,7 +1807,6 @@ export class AgentSessionManager {
   private moveIntoTabSlot(id: string, slot: number): void {
     if (slot < 0) return;
     this.moveMapEntry(this.sessions, id, slot);
-    this.moveMapEntry(this.chatUIStates, id, slot);
     this.notify();
   }
 
@@ -1874,10 +1869,6 @@ export class AgentSessionManager {
 
   getActiveSession(): AgentSession | null {
     return this.activeSessionId ? (this.sessions.get(this.activeSessionId) ?? null) : null;
-  }
-
-  getActiveChatUIState(): AgentChatUIState | null {
-    return this.activeSessionId ? (this.chatUIStates.get(this.activeSessionId) ?? null) : null;
   }
 
   getSessions(): AgentSession[] {
@@ -1990,7 +1981,6 @@ export class AgentSessionManager {
     );
     this.opts.copilotMcpServer?.dispose();
     this.sessions.clear();
-    this.chatUIStates.clear();
     this.landingCaptureSignatures.clear();
     this.lastSeenProjectContentEpochBySession.clear();
     this.activeSessionId = null;
@@ -2165,7 +2155,6 @@ export class AgentSessionManager {
     const oldIdx = Array.from(this.sessions.keys()).indexOf(previousActiveId);
     if (oldIdx >= 0) {
       this.moveMapEntry(this.sessions, loaded.internalId, oldIdx);
-      this.moveMapEntry(this.chatUIStates, loaded.internalId, oldIdx);
     }
     void this.closeSession(previousActiveId).catch((e) =>
       logWarn(`[AgentMode] closing empty tab during history load failed`, e)
@@ -2427,7 +2416,6 @@ export class AgentSessionManager {
       this.lastSeenProjectContentEpochBySession.set(internalId, RESUMED_SESSION_BEHIND_EPOCH);
     }
     this.sessions.set(session.internalId, session);
-    this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
     this.detachedFromTabIds.delete(session.internalId);
     this.attachAutoSave(session);
     this.attachAttentionTracking(session);
@@ -2854,7 +2842,6 @@ export class AgentSessionManager {
         this.detachAutoSave(s.internalId);
         this.opts.copilotMcpServer?.disconnect(s.internalId);
         this.sessions.delete(s.internalId);
-        this.chatUIStates.delete(s.internalId);
         this.landingCaptureSignatures.delete(s.internalId);
         this.lastSeenProjectContentEpochBySession.delete(s.internalId);
         this.detachedFromTabIds.delete(s.internalId);

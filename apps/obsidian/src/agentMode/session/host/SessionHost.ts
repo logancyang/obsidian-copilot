@@ -47,6 +47,10 @@ export type HostChat = CommandChat &
     | "getTasks"
     | "getQueuedPrompts"
     | "getChatStates"
+    | "acceptsMidTurnPrompts"
+    | "canSwitchModel"
+    | "canSwitchEffort"
+    | "canSwitchMode"
   >;
 
 type LiveChatSlices = Omit<LiveChatState, "transcript">;
@@ -131,6 +135,10 @@ function readLiveChatSlices(chat: HostChat): LiveChatSlices {
     chatStates: Object.fromEntries(chat.getChatStates()),
     canStopTasks: chat.canStopTasks(),
     canWithdrawMessages: chat.canWithdrawPrompts(),
+    acceptsMidTurnMessages: chat.acceptsMidTurnPrompts(),
+    canSwitchModel: chat.canSwitchModel(),
+    canSwitchEffort: chat.canSwitchEffort(),
+    canSwitchMode: chat.canSwitchMode(),
     isStarting: status === "starting",
     isTurnInFlight: status === "running" || status === "awaiting_permission",
     isReplyRunning: chat.isReplyRunning(),
@@ -284,6 +292,7 @@ export class SessionHost {
       onCurrentPlanChanged: publish,
       onTasksChanged: publish,
       onQueuedPromptsChanged: publish,
+      onModelChanged: publish,
     });
     live.stopListening = () => {
       stopRecording();

@@ -135,17 +135,16 @@ Then in either case:
   state with `useSessionSlice(liveChatId, key)` or
   `useLiveChatState(liveChatId)`, and host-wide state with
   `useHostSlice(key)` (`ui/hooks/useSessionSlice.ts`), from the client
-  replica, never from `AgentChatBackend`, a session, settings or a backend
-  descriptor; a message there is a `LiveChatMessage`, whose notes are
+  replica, never from a session, settings or a backend descriptor; a message there is a `LiveChatMessage`, whose notes are
   `NoteRef`s; tests give it `fakeSessionClient` (`ui/testing/`)
 - "A chat UI component that acts on a chat" → send a `ChatCommand`
   (`packages/protocol/src/commands.ts`) with `useChatCommand(liveChatId)`,
-  never a call into `AgentChatBackend` or a session; its effect arrives as
-  ops, and its one result says whether the host ran it (and, for
-  `takeWithdrawnPrompts`, hands back the withdrawn messages). The host checks
-  and runs it in `session/host/chatCommands.ts` against the chat's own
-  `AgentSession` methods; a note in a `send` arrives as a `NoteRef` and the
-  host looks it up in the vault there
+  never a call into a session; its effect arrives as ops, and its one
+  result says whether the host ran it (and, for `takeWithdrawnPrompts`, hands
+  back the withdrawn messages). The host checks and runs it in
+  `session/host/chatCommands.ts` against the chat's own `AgentSession`
+  methods; a note in a `send` arrives as a `NoteRef` and the host looks it up
+  in the vault there
 - "Which chat id is which" → `SessionId` is the agent's own session id
   (`backendSessionId`, on backend events and permission prompts);
   `LiveChatId` is `AgentSession.internalId`, one per chat while it is live on
@@ -174,7 +173,7 @@ Then in either case:
   changes its state only through the named `actions` its extension declares,
   which the slot calls with `act(name, args)`; each action checks its
   arguments and returns `INVALID_CARD_ARGS` for bad ones. Never add
-  feature methods to `AgentSession`, `AgentChatBackend` or `AgentChatMessages`.
+  feature methods to `AgentSession` or `AgentChatMessages`.
 - "Plugin-level wiring" → `index.ts` only
 
 ## Modals and dialogs

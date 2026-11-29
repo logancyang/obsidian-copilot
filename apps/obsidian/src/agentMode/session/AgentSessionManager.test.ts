@@ -1123,7 +1123,6 @@ describe("AgentSessionManager", () => {
         const session = await mgr.createSession();
         expect(mgr.getSessions()).toEqual([session]);
         expect(mgr.getActiveSession()).toBe(session);
-        expect(mgr.getActiveChatUIState()).not.toBeNull();
       });
 
       it("starts a chat as the custom agent it names, giving the backend that agent's part", async () => {

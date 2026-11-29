@@ -40,12 +40,14 @@ function useActiveChatModelSignal(manager: AgentSessionManager | null): string {
 }
 
 export function useAgentModelPicker(
-  manager: AgentSessionManager | null
+  manager: AgentSessionManager | null,
+  canSwitchModel: boolean | null,
+  canSwitchEffort: boolean | null
 ): AgentModelPickerOverride | null {
   const catalog = useHostSlice("pickerCatalog");
   const signal = useActiveChatModelSignal(manager);
   return useMemo(() => {
     void signal;
-    return buildAgentModelPicker({ manager, catalog });
-  }, [manager, catalog, signal]);
+    return buildAgentModelPicker({ manager, catalog, canSwitchModel, canSwitchEffort });
+  }, [manager, catalog, canSwitchModel, canSwitchEffort, signal]);
 }

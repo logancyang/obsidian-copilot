@@ -1,6 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import type { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
-import type { AgentSession } from "@/agentMode/session/AgentSession";
+import type { AgentSession, AgentSessionListener } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { BackendState } from "@/agentMode/session/types";
 import { useAgentModePicker } from "./useAgentModePicker";
@@ -35,37 +34,59 @@ describe("useAgentModePicker", () => {
   describe("useAgentModePicker()", () => {
     it("rebuilds the picker with the new current mode when the active session's mode changes", () => {
       let state = stateWithMode("default");
-      let activeListener: (() => void) | null = null;
-      const activeUI = {
-        canSwitchMode: () => null,
-        subscribe: (listener: () => void) => {
-          activeListener = listener;
-          return () => {
-            activeListener = null;
-          };
-        },
-      } as unknown as AgentChatUIState;
+      let activeListener: AgentSessionListener | null = null;
       const session = {
         internalId: "active",
         backendId: "codex",
         getStatus: () => "idle",
         getState: () => state,
+        subscribe: (listener: AgentSessionListener) => {
+          activeListener = listener;
+          return () => {
+            activeListener = null;
+          };
+        },
       } as unknown as AgentSession;
       const manager = {
         getActiveSession: () => session,
-        getActiveChatUIState: () => activeUI,
         subscribe: () => jest.fn(),
         subscribeModelCache: () => jest.fn(),
       } as unknown as AgentSessionManager;
 
-      const { result } = renderHook(() => useAgentModePicker(manager));
+      const { result } = renderHook(() => useAgentModePicker(manager, null));
       expect(result.current?.value).toBe("default");
       expect(result.current?.options.map((option) => option.label)).toEqual(["Default", "Plan"]);
 
       state = stateWithMode("plan");
-      act(() => activeListener?.());
+      act(() => activeListener?.onModelChanged?.());
 
       expect(result.current?.value).toBe("plan");
+    });
+
+    it("disables the picker once the chat reports it cannot switch mode", () => {
+      const session = {
+        internalId: "active",
+        backendId: "codex",
+        getStatus: () => "running",
+        getState: () => stateWithMode("default"),
+        subscribe: () => () => {},
+      } as unknown as AgentSession;
+      const manager = {
+        getActiveSession: () => session,
+        subscribe: () => jest.fn(),
+        subscribeModelCache: () => jest.fn(),
+      } as unknown as AgentSessionManager;
+
+      const { result, rerender } = renderHook(
+        ({ canSwitchMode }: { canSwitchMode: boolean | null }) =>
+          useAgentModePicker(manager, canSwitchMode),
+        { initialProps: { canSwitchMode: null as boolean | null } }
+      );
+      const enabled = result.current?.disabled;
+      rerender({ canSwitchMode: false });
+
+      expect(enabled).toBe(false);
+      expect(result.current?.disabled).toBe(true);
     });
   });
 });

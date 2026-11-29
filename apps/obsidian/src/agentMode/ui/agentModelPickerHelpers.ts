@@ -4,7 +4,6 @@ import { logError } from "@/logger";
 import type { ModelCapability } from "@/constants";
 import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { MethodUnsupportedError } from "@/agentMode/session/errors";
 import { getModelKeyFromModel } from "@/lib/model-key";
@@ -177,16 +176,20 @@ function resolveBaseModelId(entry: ModelSelectorEntry): string | undefined {
 
 export interface ModelActiveContext {
   activeSession: AgentSession | null;
-  activeChatUIState: AgentChatUIState | null;
+  canSwitchModel: boolean | null;
+  canSwitchEffort: boolean | null;
   activeBackendId: BackendId | null;
   activeChatTiedToAgent: boolean;
   activeModelState: ModelState | null;
   activeCurrentEntry: ModelEntry | undefined;
 }
 
-export function collectModelActiveContext(manager: AgentSessionManager): ModelActiveContext {
+export function collectModelActiveContext(
+  manager: AgentSessionManager,
+  canSwitchModel: boolean | null,
+  canSwitchEffort: boolean | null
+): ModelActiveContext {
   const activeSession = manager.getActiveSession();
-  const activeChatUIState = manager.getActiveChatUIState();
   const activeBackendId = activeSession?.backendId ?? null;
   const activeChatTiedToAgent = activeSession
     ? manager.isTiedToAgent(activeSession.internalId)
@@ -198,7 +201,8 @@ export function collectModelActiveContext(manager: AgentSessionManager): ModelAc
   );
   return {
     activeSession,
-    activeChatUIState,
+    canSwitchModel,
+    canSwitchEffort,
     activeBackendId,
     activeChatTiedToAgent,
     activeModelState,
@@ -302,14 +306,14 @@ export function buildEffortSibling(
   manager: AgentSessionManager,
   ctx: ModelActiveContext
 ): AgentModelPickerOverride["effort"] {
-  const { activeBackendId, activeCurrentEntry, activeModelState, activeChatUIState } = ctx;
+  const { activeBackendId, activeCurrentEntry, activeModelState, canSwitchEffort } = ctx;
   if (!activeBackendId || !activeCurrentEntry) return undefined;
   if (activeCurrentEntry.effortOptions.length === 0) return undefined;
   if (!activeModelState) return undefined;
   return {
     options: activeCurrentEntry.effortOptions,
     value: activeModelState.current.effort,
-    disabled: activeChatUIState?.canSwitchEffort() === false,
+    disabled: canSwitchEffort === false,
     onChange: (value) => {
       manager
         .applySelection({ effort: value }, { expectBackendId: activeBackendId })
@@ -349,7 +353,7 @@ export function buildModelOnChange(
   ctx: ModelActiveContext,
   entries: ModelSelectorEntry[]
 ): (modelKey: string) => void {
-  const { activeSession, activeChatUIState } = ctx;
+  const { activeSession, canSwitchModel } = ctx;
   return (modelKey) => {
     const entry = entries.find((e) => getModelKeyFromModel(e) === modelKey);
     if (!entry) return;
@@ -381,7 +385,7 @@ export function buildModelOnChange(
       return;
     }
     manager.setDefaultBackend(targetBackendId);
-    if (activeChatUIState?.canSwitchModel() === false) {
+    if (canSwitchModel === false) {
       new Notice("This agent doesn't support switching models mid-chat.");
       return;
     }
@@ -435,7 +439,7 @@ function buildCommitSelection(
   entries: ModelSelectorEntry[],
   modelOnChange: (modelKey: string) => void
 ): (modelKey: string, effort: string | null) => void {
-  const { activeSession, activeChatUIState } = ctx;
+  const { activeSession, canSwitchModel } = ctx;
   return (modelKey, effort) => {
     const entry = entries.find((e) => getModelKeyFromModel(e) === modelKey);
     if (!entry) return;
@@ -454,7 +458,7 @@ function buildCommitSelection(
       runCrossBackendPick(manager, activeSession?.internalId, targetAgent, baseModelId, effort);
       return;
     }
-    if (activeChatUIState?.canSwitchModel() === false) {
+    if (canSwitchModel === false) {
       new Notice("This agent doesn't support switching models mid-chat.");
       return;
     }
@@ -467,10 +471,12 @@ function buildCommitSelection(
 export function buildAgentModelPicker(args: {
   manager: AgentSessionManager | null;
   catalog: PickerCatalog;
+  canSwitchModel: boolean | null;
+  canSwitchEffort: boolean | null;
 }): AgentModelPickerOverride | null {
-  const { manager, catalog } = args;
+  const { manager, catalog, canSwitchModel, canSwitchEffort } = args;
   if (!manager) return null;
-  const ctx = collectModelActiveContext(manager);
+  const ctx = collectModelActiveContext(manager, canSwitchModel, canSwitchEffort);
   const { entries, valueKey } = buildPickerEntries(catalog, ctx);
   const onChange = buildModelOnChange(manager, catalog, ctx, entries);
   return {
@@ -487,7 +493,8 @@ export function buildAgentModelPicker(args: {
 export function buildAgentModelChoices(catalog: PickerCatalog): AgentModelChoices {
   const noChat: ModelActiveContext = {
     activeSession: null,
-    activeChatUIState: null,
+    canSwitchModel: null,
+    canSwitchEffort: null,
     activeBackendId: null,
     activeChatTiedToAgent: false,
     activeModelState: null,

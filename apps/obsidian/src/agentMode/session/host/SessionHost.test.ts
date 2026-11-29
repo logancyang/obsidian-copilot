@@ -131,7 +131,10 @@ const COUNTER_CARD = defineChatExtension({
 
 function permissionChat(chatExtensions: readonly ChatExtension<unknown>[] = []): AgentSession {
   const session = new AgentSession({
-    backend: { registerSessionHandler: () => () => {} } as unknown as BackendProcess,
+    backend: {
+      registerSessionHandler: () => () => {},
+      isSetSessionModelSupported: () => true,
+    } as unknown as BackendProcess,
     backendSessionId: "acp-1",
     internalId: "chat-1",
     backendId: "claude",
@@ -631,6 +634,37 @@ describe("SessionHost", () => {
         }
       );
 
+      it("sends whether a chat takes messages mid-turn and whether it can switch model, effort and mode, and sends a change to them when the chat's model changes", () => {
+        const chat = new FakeHostChat(null, null, {
+          acceptsMidTurnPrompts: true,
+          canSwitchModel: true,
+          canSwitchEffort: null,
+          canSwitchMode: false,
+        });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": chat }),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          )
+        );
+        client.watch("chat-1");
+        const before = client.getState("chat-1");
+
+        chat.changeModel({ canSwitchModel: false, canSwitchEffort: true });
+
+        expect(before).toMatchObject({
+          acceptsMidTurnMessages: true,
+          canSwitchModel: true,
+          canSwitchEffort: null,
+          canSwitchMode: false,
+        });
+        expect(client.getState("chat-1")).toMatchObject({
+          canSwitchModel: false,
+          canSwitchEffort: true,
+          canSwitchMode: false,
+        });
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 hands the messages a chat withdrew back with each note as a plain path and basename, leaving the chat's own copy holding the file", async () => {
         const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
         const withdrawn = { id: "p-1", text: "Also this", context: { notes: [note], urls: [] } };
@@ -670,6 +704,7 @@ describe("SessionHost", () => {
             handler = h;
             return () => {};
           },
+          isSetSessionModelSupported: () => true,
           prompt: async ({ promptId }: { promptId: string }) => {
             emit({ sessionUpdate: "message_delivered", promptId });
             emit({ sessionUpdate: "turn_started", turnId: promptId });

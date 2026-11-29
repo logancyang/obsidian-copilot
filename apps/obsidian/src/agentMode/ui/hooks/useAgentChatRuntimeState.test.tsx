@@ -47,6 +47,7 @@ function liveSession(): { session: AgentSession; emit: (update: SessionEvent["up
       return () => {};
     },
     prompt: () => new Promise<never>(() => {}),
+    isSetSessionModelSupported: () => true,
   } as unknown as BackendProcess;
   const session = new AgentSession({
     backend,

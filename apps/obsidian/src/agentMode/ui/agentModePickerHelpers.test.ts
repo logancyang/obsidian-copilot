@@ -1,6 +1,5 @@
 import { buildAgentModePicker } from "./agentModePickerHelpers";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { BackendState } from "@/agentMode/session/types";
 
@@ -16,16 +15,9 @@ jest.mock("@/agentMode/backends/registry", () => ({
   getActiveBackendDescriptor: () => undefined,
 }));
 
-function makeUIState(canSwitchMode: boolean | null): AgentChatUIState {
-  return {
-    canSwitchMode: () => canSwitchMode,
-  } as unknown as AgentChatUIState;
-}
-
 function makeManager(opts: {
   backendId: string | null;
   state: BackendState | null;
-  canSwitchMode?: boolean | null;
   applyMode?: jest.Mock;
 }): AgentSessionManager {
   const session = opts.backendId
@@ -36,19 +28,19 @@ function makeManager(opts: {
     : null;
   return {
     getActiveSession: () => session,
-    getActiveChatUIState: () => makeUIState(opts.canSwitchMode ?? null),
     applyMode: opts.applyMode ?? jest.fn().mockResolvedValue(undefined),
   } as unknown as AgentSessionManager;
 }
 describe("agentModePickerHelpers", () => {
   describe("buildAgentModePicker()", () => {
     it("returns null when manager is null", () => {
-      expect(buildAgentModePicker({ manager: null })).toBeNull();
+      expect(buildAgentModePicker({ manager: null, canSwitchMode: null })).toBeNull();
     });
 
     it("returns null when there is no active backend", () => {
       expect(
         buildAgentModePicker({
+          canSwitchMode: null,
           manager: makeManager({ backendId: null, state: null }),
         })
       ).toBeNull();
@@ -57,6 +49,7 @@ describe("agentModePickerHelpers", () => {
     it("returns null when the active backend has no mode state", () => {
       expect(
         buildAgentModePicker({
+          canSwitchMode: null,
           manager: makeManager({
             backendId: "codex",
             state: { model: null, mode: null },
@@ -68,12 +61,13 @@ describe("agentModePickerHelpers", () => {
     it("returns null while the active session is starting", () => {
       expect(
         buildAgentModePicker({
+          canSwitchMode: null,
           manager: makeManager({ backendId: "codex", state: null }),
         })
       ).toBeNull();
     });
 
-    it("disabled mirrors canSwitchMode() === false", () => {
+    it("disables the picker when the chat cannot switch mode", () => {
       const picker = buildAgentModePicker({
         manager: makeManager({
           backendId: "codex",
@@ -85,13 +79,13 @@ describe("agentModePickerHelpers", () => {
               apply: { plan: { kind: "setMode", nativeId: "plan" } },
             },
           },
-          canSwitchMode: false,
         }),
+        canSwitchMode: false,
       });
       expect(picker?.disabled).toBe(true);
     });
 
-    it("disabled is false when canSwitchMode returns true or null", () => {
+    it("leaves the picker enabled when the chat can switch mode or does not know yet", () => {
       const state: BackendState = {
         model: null,
         mode: {
@@ -102,12 +96,14 @@ describe("agentModePickerHelpers", () => {
       };
       expect(
         buildAgentModePicker({
-          manager: makeManager({ backendId: "codex", state, canSwitchMode: true }),
+          manager: makeManager({ backendId: "codex", state }),
+          canSwitchMode: true,
         })?.disabled
       ).toBe(false);
       expect(
         buildAgentModePicker({
-          manager: makeManager({ backendId: "codex", state, canSwitchMode: null }),
+          manager: makeManager({ backendId: "codex", state }),
+          canSwitchMode: null,
         })?.disabled
       ).toBe(false);
     });
@@ -116,6 +112,7 @@ describe("agentModePickerHelpers", () => {
       const applyMode = jest.fn().mockResolvedValue(undefined);
       const spec = { kind: "setMode" as const, nativeId: "plan" };
       const picker = buildAgentModePicker({
+        canSwitchMode: null,
         manager: makeManager({
           backendId: "codex",
           state: {
@@ -139,6 +136,7 @@ describe("agentModePickerHelpers", () => {
     it("onChange ignores selections without an apply spec", () => {
       const applyMode = jest.fn().mockResolvedValue(undefined);
       const picker = buildAgentModePicker({
+        canSwitchMode: null,
         manager: makeManager({
           backendId: "codex",
           state: {

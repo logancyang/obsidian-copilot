@@ -38,6 +38,10 @@ export interface FakeHostChatState {
   chatStates: ChatStates;
   canStopTasks: boolean;
   canWithdrawPrompts: boolean;
+  acceptsMidTurnPrompts: boolean;
+  canSwitchModel: boolean | null;
+  canSwitchEffort: boolean | null;
+  canSwitchMode: boolean | null;
 }
 
 const IDLE_CHAT: FakeHostChatState = {
@@ -54,6 +58,10 @@ const IDLE_CHAT: FakeHostChatState = {
   chatStates: EMPTY_CHAT_STATES,
   canStopTasks: false,
   canWithdrawPrompts: false,
+  acceptsMidTurnPrompts: false,
+  canSwitchModel: null,
+  canSwitchEffort: null,
+  canSwitchMode: null,
 };
 
 export class FakeHostChat implements HostChat {
@@ -143,6 +151,22 @@ export class FakeHostChat implements HostChat {
     return this.state.canWithdrawPrompts;
   }
 
+  acceptsMidTurnPrompts(): boolean {
+    return this.state.acceptsMidTurnPrompts;
+  }
+
+  canSwitchModel(): boolean | null {
+    return this.state.canSwitchModel;
+  }
+
+  canSwitchEffort(): boolean | null {
+    return this.state.canSwitchEffort;
+  }
+
+  canSwitchMode(): boolean | null {
+    return this.state.canSwitchMode;
+  }
+
   readChatState<S>(key: ChatStateKey<S>): S {
     return readChatState(this.state.chatStates, key);
   }
@@ -155,6 +179,11 @@ export class FakeHostChat implements HostChat {
   change(next: Partial<FakeHostChatState>): void {
     this.state = { ...this.state, ...next };
     this.notify();
+  }
+
+  changeModel(next: Partial<FakeHostChatState>): void {
+    this.state = { ...this.state, ...next };
+    for (const listener of this.listeners) listener.onModelChanged?.();
   }
 
   notify(): void {
