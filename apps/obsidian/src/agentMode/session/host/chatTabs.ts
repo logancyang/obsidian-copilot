@@ -115,7 +115,6 @@ export function chatTabs(
   const run = async (command: HostCommand): Promise<CommandResult> => {
     switch (command.name) {
       case "createChat":
-        if (manager.getIsStarting()) return refuse("busy", "A chat is already starting.");
         try {
           await manager.createSession();
           return OK;

@@ -153,17 +153,6 @@ describe("chatTabs", () => {
         expect(manager.created).toEqual([1]);
       });
 
-      it(`refuses createChat as busy while a chat is starting, so two devices cannot start two at once (${ISSUE})`, async () => {
-        const manager = new FakeTabsManager();
-        manager.starting = true;
-
-        await expect(tabsOf(manager).run({ name: "createChat" })).resolves.toMatchObject({
-          ok: false,
-          code: "busy",
-        });
-        expect(manager.created).toEqual([]);
-      });
-
       it(`answers createChat as failed without the error's text when the chat cannot start, and logs the error on the host (${ISSUE})`, async () => {
         const manager = new FakeTabsManager();
         const error = new Error("spawn /Users/someone/.local/bin/claude ENOENT");

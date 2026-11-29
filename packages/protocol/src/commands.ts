@@ -26,7 +26,6 @@ export type CommandRefusalCode =
   | "not_pending"
   | "unsupported"
   | "invalid"
-  | "busy"
   | "failed"
   | "disconnected";
 

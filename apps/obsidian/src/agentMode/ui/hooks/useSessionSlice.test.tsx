@@ -334,14 +334,18 @@ describe("useSessionSlice", () => {
 
     it("logs a refused host command with its name, code and reason, and still hands the refusal back", async () => {
       const fake = fakeSessionClient();
-      fake.answerHostCommands(() => ({ ok: false, code: "busy", message: "A chat is starting." }));
+      fake.answerHostCommands(() => ({
+        ok: false,
+        code: "failed",
+        message: "The host could not start a chat.",
+      }));
       const { result } = renderHook(() => useHostCommand(), { wrapper: withClient(fake.client) });
 
       const outcome = await result.current({ name: "createChat" });
 
-      expect(outcome).toMatchObject({ ok: false, code: "busy" });
+      expect(outcome).toMatchObject({ ok: false, code: "failed" });
       expect(logWarn).toHaveBeenCalledWith(
-        "[AgentMode] createChat refused (busy): A chat is starting."
+        "[AgentMode] createChat refused (failed): The host could not start a chat."
       );
     });
 
