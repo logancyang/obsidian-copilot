@@ -154,7 +154,7 @@ describe("ProjectInfoPopover", () => {
       );
 
       fireEvent.click(screen.getByRole("button", { name: /brief\.md/ }));
-      fireEvent.click(screen.getByRole("button", { name: /brief\.md/ }), { metaKey: true });
+      fireEvent.click(screen.getByRole("button", { name: /brief\.md/ }), { ctrlKey: true });
 
       expect(onOpenFile.mock.calls).toEqual([
         [`${PROJECT_FOLDER}/brief.md`, false],

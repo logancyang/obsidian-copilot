@@ -2,10 +2,11 @@ import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { FilesChangedCard } from "@/agentMode/ui/FilesChangedCard";
 import type { TurnFileChange } from "@/agentMode/session/types";
-import { useApp } from "@/context";
+import { createObsidianUiShell } from "@/services/obsidianUiShell";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import type { UiShell } from "@copilot/core/uiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { Notice, TFile, type App } from "obsidian";
-
-jest.mock("@/context", () => ({ useApp: jest.fn() }));
 
 const ISSUE_919 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/919";
 
@@ -34,10 +35,17 @@ function change(path: string, overrides: Partial<TurnFileChange> = {}): TurnFile
   };
 }
 
-function renderCard(changes: TurnFileChange[], app = fakeApp(), onOpen = jest.fn()) {
-  jest.mocked(useApp).mockReturnValue(app);
-  const result = render(<FilesChangedCard changes={changes} onOpen={onOpen} />);
-  return { ...result, onOpen, app };
+function renderCard(
+  changes: TurnFileChange[],
+  shell: UiShell = createFakeUiShell(),
+  onOpen = jest.fn()
+) {
+  const result = render(
+    <UiShellContext.Provider value={shell}>
+      <FilesChangedCard changes={changes} onOpen={onOpen} />
+    </UiShellContext.Provider>
+  );
+  return { ...result, onOpen };
 }
 
 function row(name: RegExp): HTMLElement {
@@ -113,19 +121,21 @@ describe("FilesChangedCard", () => {
 
     it("opens the diff of the row that was chosen outside its file name", () => {
       const target = change("notes/beta.md", { additions: 3, deletions: 1 });
-      const { onOpen, app } = renderCard([change("notes/alpha.md"), target]);
+      const shell = createFakeUiShell();
+      const { onOpen } = renderCard([change("notes/alpha.md"), target], shell);
 
       fireEvent.click(screen.getByRole("button", { name: /beta\.md/ }));
 
       expect(onOpen).toHaveBeenCalledTimes(1);
       expect(onOpen).toHaveBeenCalledWith(target);
-      expect(app.workspace.getLeaf).not.toHaveBeenCalled();
+      expect(shell.openedNotes).toEqual([]);
     });
 
     it(`opens the note itself, skipping the diff, when its file name is chosen ${ISSUE_919}`, () => {
-      const { onOpen, app } = renderCard(
+      const app = fakeApp(["notes/alpha.md", "notes/beta.md"]);
+      const { onOpen } = renderCard(
         [change("notes/alpha.md"), change("notes/beta.md")],
-        fakeApp(["notes/alpha.md", "notes/beta.md"])
+        createObsidianUiShell(app)
       );
 
       fireEvent.click(screen.getByRole("link", { name: "beta.md" }));
@@ -139,12 +149,33 @@ describe("FilesChangedCard", () => {
     });
 
     it(`says the note is gone instead of creating an empty one when it moved after the turn ${ISSUE_919}`, () => {
-      const { app } = renderCard([change("notes/beta.md")]);
+      const app = fakeApp();
+      renderCard([change("notes/beta.md")], createObsidianUiShell(app));
 
       fireEvent.click(screen.getByRole("link", { name: "beta.md" }));
 
       expect(app.workspace.getLeaf).not.toHaveBeenCalled();
       expect(Notice).toHaveBeenCalledWith("notes/beta.md no longer exists.");
+    });
+
+    it("opens the note in a new tab on a Ctrl-click or a middle click, and on a Cmd-click on macOS", () => {
+      const shell = createFakeUiShell();
+      const macShell = createFakeUiShell({ isMacOS: true });
+      renderCard([change("notes/beta.md")], shell);
+      renderCard([change("notes/gamma.md")], macShell);
+
+      fireEvent.click(screen.getByRole("link", { name: "beta.md" }), { ctrlKey: true });
+      fireEvent(
+        screen.getByRole("link", { name: "beta.md" }),
+        new MouseEvent("auxclick", { bubbles: true, button: 1 })
+      );
+      fireEvent.click(screen.getByRole("link", { name: "gamma.md" }), { metaKey: true });
+
+      expect(shell.openedNotes).toEqual([
+        { path: "notes/beta.md", options: { pane: "tab" } },
+        { path: "notes/beta.md", options: { pane: "tab" } },
+      ]);
+      expect(macShell.openedNotes).toEqual([{ path: "notes/gamma.md", options: { pane: "tab" } }]);
     });
 
     it(`offers a deleted file's diff only, with its name as plain text ${ISSUE_919}`, () => {

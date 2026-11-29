@@ -2,9 +2,8 @@ import React from "react";
 import { FileDiff, FileText } from "lucide-react";
 import type { TurnFileChange } from "@/agentMode/session/types";
 import { FileChangeCounts, FileChangeStatusBadge } from "@/agentMode/ui/FileChangeSummary";
-import { openChangedNote } from "@/agentMode/ui/openChangedNote";
-import { useApp } from "@/context";
-import { openLinkClickProps } from "@/utils/openVaultPath";
+import { useOpenLinkClickProps } from "@copilot/core/openLinkClickProps";
+import { useUiShell } from "@copilot/core/uiShellContext";
 
 export interface FilesChangedCardProps {
   changes: TurnFileChange[];
@@ -45,7 +44,8 @@ interface FileRowProps {
 }
 
 const FileRow: React.FC<FileRowProps> = ({ change, onOpen }) => {
-  const app = useApp();
+  const shell = useUiShell();
+  const openLinkClickProps = useOpenLinkClickProps();
   const separator = change.path.lastIndexOf("/");
   const basename = separator === -1 ? change.path : change.path.slice(separator + 1);
   const folder = separator === -1 ? null : change.path.slice(0, separator);
@@ -68,7 +68,7 @@ const FileRow: React.FC<FileRowProps> = ({ change, onOpen }) => {
             <a
               href="#"
               className="tw-pointer-events-auto tw-truncate tw-text-normal hover:tw-text-accent hover:tw-underline"
-              {...openLinkClickProps((pane) => openChangedNote(app, change.path, pane))}
+              {...openLinkClickProps((pane) => shell.openNote(change.path, { pane }))}
             >
               {basename}
             </a>

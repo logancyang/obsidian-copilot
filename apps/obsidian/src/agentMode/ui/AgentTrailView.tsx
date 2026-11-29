@@ -113,7 +113,6 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
     !isStreaming && turnStopReason !== "cancelled" && copyText.length > 0 ? (
       <AgentMessageActions
         text={copyText}
-        app={app}
         durationMs={turnDurationMs}
         timestampMs={timestampMs}
         onContinue={onContinue}
@@ -202,6 +201,7 @@ function renderNode(
         <ActionCard
           key={key}
           part={node.part}
+          summaryCtx={ctx.summaryCtx}
           open={ctx.expansion.isOpen(expansionId)}
           onToggle={() => ctx.expansion.toggle(expansionId)}
         />

@@ -1,22 +1,16 @@
-import {
-  openFileInTab,
-  openLinkClickProps,
-  openVaultPath,
-  type OpenPane,
-} from "@/utils/openVaultPath";
+import { openFileInTab, openVaultPath } from "@/utils/openVaultPath";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
 import { __resetVaultBaseCache } from "@/utils/vaultPath";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { OpenPane } from "@copilot/core/uiShell";
+import { waitFor } from "@testing-library/react";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
 import { App, FileSystemAdapter, TFile } from "obsidian";
-import React from "react";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 jest.mock("@/utils/openWithSystemDefault", () => ({ openWithSystemDefault: jest.fn() }));
 jest.mock("obsidian", () => ({
-  Keymap: jest.requireActual<typeof import("obsidian")>("obsidian").Keymap,
   Platform: { isDesktopApp: true, isMobile: false },
   FileSystemAdapter: class FileSystemAdapter {
     private readonly base: string;
@@ -265,43 +259,6 @@ describe("openVaultPath", () => {
       await openFileInTab(app as unknown as App, file);
       expect(app.workspace.getLeaf).toHaveBeenCalledWith("tab");
       expect(app.workspace.getLeaf.mock.results[0].value.openFile).toHaveBeenCalledWith(file);
-    });
-  });
-
-  describe("openLinkClickProps()", () => {
-    function renderLink(open: jest.Mock): HTMLElement {
-      render(React.createElement("a", { href: "#", ...openLinkClickProps(open) }, "Note"));
-      return screen.getByText("Note");
-    }
-
-    it("asks for no particular pane on a plain click and for a new tab on a cmd/ctrl-click or middle click", () => {
-      const open = jest.fn();
-      const link = renderLink(open);
-      fireEvent.click(link);
-      fireEvent.click(link, { metaKey: true });
-      fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
-      expect(open.mock.calls).toEqual([[false], ["tab"], ["tab"]]);
-    });
-
-    it("ignores a right click so the context menu does not open the note", () => {
-      const open = jest.fn();
-      const link = renderLink(open);
-      fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
-      expect(open).not.toHaveBeenCalled();
-    });
-
-    it("keeps the click from navigating the link or reaching the card that contains it", () => {
-      const containerClick = jest.fn();
-      render(
-        React.createElement(
-          "div",
-          { onClick: containerClick },
-          React.createElement("a", { href: "#", ...openLinkClickProps(jest.fn()) }, "Note")
-        )
-      );
-      const notCancelled = fireEvent.click(screen.getByText("Note"));
-      expect(notCancelled).toBe(false);
-      expect(containerClick).not.toHaveBeenCalled();
     });
   });
 

@@ -12,10 +12,8 @@ import {
   ContextSelectedTextBadge,
 } from "@/components/chat-components/ContextBadges";
 import { SelectedTextContext, WebTabContext } from "@/types/message";
-import { useApp } from "@/context";
-import { logError } from "@/logger";
-import { openFileInTab } from "@/utils/openVaultPath";
 import { mergeWebTabContexts } from "@/utils/urlNormalization";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import { AtMentionTypeahead } from "./AtMentionTypeahead";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -57,7 +55,7 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
   hideAddContextButton = false,
   isAgentMode = false,
 }) => {
-  const app = useApp();
+  const shell = useUiShell();
   const [showTypeahead, setShowTypeahead] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -78,9 +76,7 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
     }, 100);
   };
 
-  const handleBadgeClick = (file: TFile) => {
-    void openFileInTab(app, file).catch((error: unknown) => logError("openFile failed", error));
-  };
+  const handleBadgeClick = (file: TFile) => shell.openNote(file.path);
 
   const uniqueNotes = React.useMemo(() => {
     const notesMap = new Map(contextNotes.map((note) => [note.path, note]));

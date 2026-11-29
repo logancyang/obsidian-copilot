@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import type { ExcalidrawDrawingSummary } from "@/excalidraw/agentMode/excalidrawToolRun";
 import { cn } from "@/lib/utils";
-import { openLinkClickProps, type OpenPane } from "@/utils/openVaultPath";
+import { useOpenLinkClickProps } from "@copilot/core/openLinkClickProps";
+import type { OpenPane } from "@copilot/core/uiShell";
 
 export interface ExcalidrawToolCardProps extends ExcalidrawDrawingSummary {
   onOpenDrawing: (path: string, pane: OpenPane) => void;
@@ -45,6 +46,7 @@ export const ExcalidrawToolCard: React.FC<ExcalidrawToolCardProps> = ({
   children,
 }) => {
   const bodyId = useId();
+  const openLinkClickProps = useOpenLinkClickProps();
   const state = status === "pending" || status === "in_progress" ? "running" : status;
   const name = path?.slice(path.lastIndexOf("/") + 1).replace(/(\.excalidraw)?(\.md)?$/, "");
 

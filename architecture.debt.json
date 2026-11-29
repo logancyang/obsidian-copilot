@@ -1,7 +1,7 @@
 {
   "counts": {
     "imports": 709,
-    "clientAccess": 139
+    "clientAccess": 137
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -1111,7 +1111,6 @@
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx",
     "apps/obsidian/src/agentMode/ui/AgentHome.tsx",
     "apps/obsidian/src/agentMode/ui/AgentMarkdownText.tsx",
-    "apps/obsidian/src/agentMode/ui/AgentMessageActions.tsx",
     "apps/obsidian/src/agentMode/ui/AgentModeStatus.tsx",
     "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx",
     "apps/obsidian/src/agentMode/ui/ArchivedChatsModal.tsx",
@@ -1130,7 +1129,6 @@
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts",
     "apps/obsidian/src/agentMode/ui/hooks/useAgentInputDrafts.ts",
     "apps/obsidian/src/agentMode/ui/hooks/useChatRelevantNotesContext.ts",
-    "apps/obsidian/src/agentMode/ui/openChangedNote.ts",
     "apps/obsidian/src/agentMode/ui/renderedDiff/mergeMarkdown.ts",
     "apps/obsidian/src/agentMode/ui/renderedDiff/splitBlocks.ts",
     "apps/obsidian/src/agentMode/ui/renderedDiff/testing/fixtureParserApp.ts",

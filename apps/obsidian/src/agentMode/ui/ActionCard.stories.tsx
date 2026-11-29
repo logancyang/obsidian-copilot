@@ -16,6 +16,7 @@ const meta = {
       input: { file_path: "architecture.svg" },
       output: [{ type: "text", text: "Image read successfully" }],
     },
+    summaryCtx: { vaultBase: null },
     open: false,
     onToggle: () => undefined,
   },

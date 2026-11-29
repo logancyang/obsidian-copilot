@@ -2,10 +2,8 @@ import { logError } from "@/logger";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
 import { requireNodeModule } from "@/utils/desktopRuntime";
 import { getVaultBase, isAbsolutePath, toVaultRelative } from "@/utils/vaultPath";
-import { App, Keymap, PaneType, TFile, WorkspaceLeaf } from "obsidian";
-import type { MouseEvent as ReactMouseEvent } from "react";
-
-export type OpenPane = PaneType | boolean;
+import type { OpenPane } from "@copilot/core/uiShell";
+import { App, TFile, WorkspaceLeaf } from "obsidian";
 
 export interface OpenVaultPathOptions {
   sourcePath?: string;
@@ -43,23 +41,6 @@ export async function openFileInTab(app: App, file: TFile, pane: OpenPane = fals
   const openLeaf = findReusableLeaf(app, file, pane);
   if (openLeaf) return focusLeaf(app, openLeaf, file, "");
   await app.workspace.getLeaf(pane || "tab").openFile(file);
-}
-
-export function openLinkClickProps(open: (pane: OpenPane) => void): {
-  onClick: (event: ReactMouseEvent) => void;
-  onAuxClick: (event: ReactMouseEvent) => void;
-} {
-  const handle = (event: ReactMouseEvent): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    open(Keymap.isModEvent(event.nativeEvent));
-  };
-  return {
-    onClick: handle,
-    onAuxClick: (event) => {
-      if (event.button === 1) handle(event);
-    },
-  };
 }
 
 function openLinkText(app: App, linkText: string, opts: OpenVaultPathOptions): void {
