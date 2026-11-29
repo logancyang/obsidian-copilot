@@ -13,6 +13,7 @@ Your favorite teammates can now stay up front: pin them to the start of the row.
 - Keep the teammates you talk to most up front. **Pin** a teammate from its profile, or right-click its face on the start screen, and it stays right after Copilot in the row and the `@` menu. ([#4683](https://github.com/logancyang/obsidian-copilot/pull/4683), @zeroliu)
   ![The Copilot start screen with Nora and Leo pinned right after Copilot, a thin divider, then June, Kai and Maya, and a menu with Pin and Edit profile open under Maya's face](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-pin-teammates-b2258a9e.png)
 - Claude chats can open pages and work in Chrome. Turn on **Claude in Chrome** in Copilot settings → Claude, with the Claude in Chrome extension connected to Claude Code. ([#4691](https://github.com/logancyang/obsidian-copilot/pull/4691), @zeroliu)
+  ![Copilot's Claude settings with Claude in Chrome switched on, described as "Let Claude use your Chrome browser. Requires the Claude in Chrome extension." with a link to the extension, between Show extended thinking and Auto memory](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-claude-in-chrome-02678c5f.png)
 - Miyo search stays out of the way when you aren't asking about your notes. ([#4680](https://github.com/logancyang/obsidian-copilot/pull/4680), @zeroliu)
 - Ask an agent to rename a column in a base and the header changes. ([#4678](https://github.com/logancyang/obsidian-copilot/pull/4678), @zeroliu)
 
