@@ -443,7 +443,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     if (isOrphanedProject) new Notice("This project no longer exists.");
   }, [isOrphanedProject]);
 
-  const modelPickerOverride = useAgentModelPicker(manager, sessionId);
+  const modelPickerOverride = useAgentModelPicker(sessionId);
   const modePickerOverride = useAgentModePicker(sessionId);
 
   const handleCycleMode = useCallback(() => {

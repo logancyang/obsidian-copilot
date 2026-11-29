@@ -5,6 +5,7 @@ import {
   type CommandChat,
   type CommandHost,
 } from "@/agentMode/session/host/chatCommands";
+import { setDefaultModel } from "@/agentMode/session/host/chatPickers";
 import type { HostTabs } from "@/agentMode/session/host/chatTabs";
 import { toReportedModel } from "@/agentMode/session/host/pickerCatalog";
 import { findModelEntry } from "@/agentMode/session/translateBackendState";
@@ -22,6 +23,7 @@ import type {
   QuestionPrompt,
 } from "@/agentMode/session/types";
 import type { MessageContext } from "@/types/message";
+import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import type { QueuedPrompt as PlainQueuedPrompt } from "@copilot/protocol/messages";
 import type { NoteRef } from "@copilot/protocol/messageContext";
@@ -253,9 +255,9 @@ export class SessionHost {
       if (frame.type === "subscribe") this.subscribeHost(connection);
       else if (frame.type === "command") {
         const { id, command } = frame;
-        void this.tabs
-          .run(command)
-          .then((result) => connection({ type: "result", feed: "host", id, result }));
+        void this.runHostCommand(command).then((result) =>
+          connection({ type: "result", feed: "host", id, result })
+        );
       } else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
       return;
     }
@@ -277,6 +279,12 @@ export class SessionHost {
         return;
       }
     }
+  }
+
+  private runHostCommand(command: HostCommand): Promise<CommandResult<never>> {
+    return command.name === "setDefaultModel"
+      ? setDefaultModel(command, this.commandHost.pickers)
+      : this.tabs.run(command);
   }
 
   private subscribe(connection: Connection, liveChatId: LiveChatId): void {

@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import {
   useChatCommand,
   useHostSlice,
@@ -24,10 +23,7 @@ export interface AgentModelPickerOverride {
   commitSelection?: (modelKey: string, effort: string | null) => void;
 }
 
-export function useAgentModelPicker(
-  manager: AgentSessionManager,
-  liveChatId: LiveChatId
-): AgentModelPickerOverride {
+export function useAgentModelPicker(liveChatId: LiveChatId): AgentModelPickerOverride {
   const catalog = useHostSlice("pickerCatalog");
   const { backendId, model, isStarting, canSwitchModel, canSwitchEffort, canSwitchAgent } =
     useLiveChatState(liveChatId);
@@ -35,17 +31,13 @@ export function useAgentModelPicker(
   return useMemo(
     () =>
       buildAgentModelPicker({
-        manager,
         command,
         catalog,
-        liveChatId,
         chat: { backendId, model, isStarting, canSwitchModel, canSwitchEffort, canSwitchAgent },
       }),
     [
-      manager,
       command,
       catalog,
-      liveChatId,
       backendId,
       model,
       isStarting,

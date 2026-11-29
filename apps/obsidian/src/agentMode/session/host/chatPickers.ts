@@ -6,9 +6,16 @@ import type {
   EffortOption,
   LiveChatCommand,
   LiveChatCommandResult,
+  ModelSelection,
   ModelState,
 } from "@/agentMode/session/types";
-import type { CommandRefusal, CommandRefusalCode } from "@copilot/protocol/commands";
+import { logError } from "@/logger";
+import type {
+  CommandRefusal,
+  CommandRefusalCode,
+  CommandResult,
+  HostCommand,
+} from "@copilot/protocol/commands";
 import {
   EMPTY_PICKER_CATALOG,
   type PickerAgent,
@@ -20,7 +27,15 @@ export type PickerChat = Pick<
   "internalId" | "backendId" | "getState" | "canSwitchModel" | "canSwitchEffort" | "canSwitchMode"
 >;
 
-export type PickerManager = Pick<AgentSessionManager, "applySelection" | "applyMode">;
+export type PickerManager = Pick<
+  AgentSessionManager,
+  | "applySelection"
+  | "applyMode"
+  | "isTiedToAgent"
+  | "replaceSessionInPlace"
+  | "setDefaultBackend"
+  | "persistDefaultSelection"
+>;
 
 export interface ChatPickers {
   readonly catalog: Pick<HostSliceSource<PickerCatalog>, "read">;
@@ -29,14 +44,27 @@ export interface ChatPickers {
 
 export const NO_CHAT_PICKERS: ChatPickers = Object.freeze({
   catalog: { read: () => EMPTY_PICKER_CATALOG },
-  manager: { applySelection: async () => {}, applyMode: async () => {} },
+  manager: {
+    applySelection: async () => {},
+    applyMode: async () => {},
+    isTiedToAgent: () => false,
+    replaceSessionInPlace: async () => {
+      throw new Error("This host has no chats.");
+    },
+    setDefaultBackend: () => {},
+    persistDefaultSelection: async () => {},
+  },
 });
 
 type SelectModel = Extract<LiveChatCommand, { name: "selectModel" }>;
 
 type SelectMode = Extract<LiveChatCommand, { name: "selectMode" }>;
 
-const OK: LiveChatCommandResult = Object.freeze({ ok: true });
+type SwitchAgent = Extract<LiveChatCommand, { name: "switchAgent" }>;
+
+type SetDefaultModel = Extract<HostCommand, { name: "setDefaultModel" }>;
+
+const OK: CommandResult<never> = Object.freeze({ ok: true });
 
 function refuse(code: CommandRefusalCode, message: string): CommandRefusal {
   return { ok: false, code, message };
@@ -84,6 +112,71 @@ export async function selectMode(
   const spec = modes?.options.some(({ value }) => value === mode) ? modes.apply[mode] : undefined;
   if (!spec) return refuse("invalid", "This agent does not offer that mode.");
   return applied(() => manager.applyMode(chat.internalId, mode, spec));
+}
+
+export async function switchAgent(
+  chat: PickerChat,
+  { backendId, baseModelId, effort }: SwitchAgent,
+  { catalog, manager }: ChatPickers
+): Promise<LiveChatCommandResult> {
+  const agent = catalog.read().agents.find(({ id }) => id === backendId);
+  if (
+    !agent ||
+    agent.id === chat.backendId ||
+    !(agent.installKind === "ready" || agent.installKind === "checking") ||
+    typeof baseModelId !== "string" ||
+    !offersModel(agent, baseModelId) ||
+    !(
+      effort === null ||
+      (typeof effort === "string" && offersEffort(agent, null, baseModelId, effort))
+    )
+  ) {
+    return refuse("invalid", "The picker does not offer that agent's model.");
+  }
+  if (manager.isTiedToAgent(chat.internalId)) {
+    return refuse("unsupported", "This chat stays on the agent that has its messages.");
+  }
+  await manager.replaceSessionInPlace(chat.internalId, backendId, {
+    seedSelection: { baseModelId, effort },
+  });
+  manager.setDefaultBackend(backendId);
+  return OK;
+}
+
+export async function setDefaultModel(
+  { backendId, selection }: SetDefaultModel,
+  { catalog, manager }: ChatPickers
+): Promise<CommandResult<never>> {
+  const agent = catalog.read().agents.find(({ id }) => id === backendId);
+  if (!agent) return refuse("invalid", "The host has no such agent.");
+  if (selection !== null && !offersDefault(agent, selection)) {
+    return refuse("invalid", "That agent does not offer this default.");
+  }
+  try {
+    await manager.persistDefaultSelection(
+      agent.id,
+      selection && {
+        baseModelId: selection.baseModelId,
+        effort: selection.effort,
+      }
+    );
+    return OK;
+  } catch (error) {
+    // An exception's text can name local paths, and a result can cross to another device, so the error stays in the host's log. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+    logError(`[AgentMode] save default model for ${agent.id} failed`, error);
+    return refuse("failed", "The host could not save the default.");
+  }
+}
+
+function offersDefault(agent: PickerAgent, selection: ModelSelection): boolean {
+  const { baseModelId, effort } = selection ?? {};
+  return (
+    typeof baseModelId === "string" &&
+    (agent.defaultSelection?.baseModelId === baseModelId ||
+      !!agent.enabledModels?.some((model) => model.baseModelId === baseModelId)) &&
+    (effort === null ||
+      (typeof effort === "string" && offersEffort(agent, null, baseModelId, effort)))
+  );
 }
 
 async function applied(apply: () => Promise<void>): Promise<LiveChatCommandResult> {

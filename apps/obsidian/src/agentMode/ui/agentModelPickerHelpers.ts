@@ -3,7 +3,6 @@ import { Notice } from "obsidian";
 import { logError } from "@/logger";
 import type { ModelCapability } from "@/constants";
 import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { getModelKeyFromModel } from "@/lib/model-key";
 import type {
   BackendId,
@@ -20,7 +19,7 @@ import type {
   PickerCatalog,
   ReportedModel,
 } from "@copilot/protocol/pickerCatalog";
-import type { ChatModelState, LiveChatId } from "@copilot/protocol/session";
+import type { ChatModelState } from "@copilot/protocol/session";
 import type { AgentModelPickerOverride } from "./useAgentModelPicker";
 import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
 
@@ -185,7 +184,6 @@ export type ModelPickerChat = Pick<
 >;
 
 export interface ModelActiveContext {
-  liveChatId: LiveChatId | null;
   isStarting: boolean;
   canSwitchModel: boolean | null;
   canSwitchEffort: boolean | null;
@@ -195,13 +193,9 @@ export interface ModelActiveContext {
   activeCurrentEntry: ReportedModel | undefined;
 }
 
-export function collectModelActiveContext(
-  liveChatId: LiveChatId,
-  chat: ModelPickerChat
-): ModelActiveContext {
+export function collectModelActiveContext(chat: ModelPickerChat): ModelActiveContext {
   const activeModelState = chat.model;
   return {
-    liveChatId,
     isStarting: chat.isStarting,
     canSwitchModel: chat.canSwitchModel,
     canSwitchEffort: chat.canSwitchEffort,
@@ -325,36 +319,29 @@ export function buildEffortSibling(
 }
 
 function runCrossBackendPick(
-  manager: AgentSessionManager,
-  oldSessionId: string | undefined,
+  command: PickerCommand,
   targetAgent: AgentLabel,
   baseModelId: string,
   effort: string | null
 ): void {
-  void (async () => {
-    try {
-      const seedSelection = { baseModelId, effort };
-      if (oldSessionId) {
-        await manager.replaceSessionInPlace(oldSessionId, targetAgent.id, { seedSelection });
-      } else {
-        await manager.createSession(targetAgent.id, undefined, seedSelection);
+  void command({ name: "switchAgent", backendId: targetAgent.id, baseModelId, effort }).then(
+    (result) => {
+      if (!result.ok && result.code === "failed") {
+        new Notice(
+          `Failed to start ${targetAgent.displayName}. Check the Copilot log for details.`
+        );
       }
-      manager.setDefaultBackend(targetAgent.id);
-    } catch (err) {
-      logError("[AgentMode] cross-backend pick failed", err);
-      new Notice(`Failed to start ${targetAgent.displayName}. Check the Copilot log for details.`);
     }
-  })();
+  );
 }
 
 export function buildModelOnChange(
-  manager: AgentSessionManager,
   command: PickerCommand,
   catalog: PickerCatalog,
   ctx: ModelActiveContext,
   entries: ModelSelectorEntry[]
 ): (modelKey: string) => void {
-  const { liveChatId, activeBackendId, canSwitchModel } = ctx;
+  const { activeBackendId, canSwitchModel } = ctx;
   return (modelKey) => {
     const entry = entries.find((e) => getModelKeyFromModel(e) === modelKey);
     if (!entry) return;
@@ -374,18 +361,15 @@ export function buildModelOnChange(
       return;
     }
 
-    if (!liveChatId || activeBackendId !== targetBackendId) {
-      const persistedEffort = targetAgent.defaultSelection?.effort ?? null;
+    if (activeBackendId !== targetBackendId) {
       runCrossBackendPick(
-        manager,
-        liveChatId ?? undefined,
+        command,
         targetAgent,
         baseModelId,
-        persistedEffort
+        targetAgent.defaultSelection?.effort ?? null
       );
       return;
     }
-    manager.setDefaultBackend(targetBackendId);
     if (canSwitchModel === false) {
       new Notice("This agent doesn't support switching models mid-chat.");
       return;
@@ -434,14 +418,13 @@ function findAgent(catalog: PickerCatalog, backendId: BackendId): PickerAgent | 
 }
 
 function buildCommitSelection(
-  manager: AgentSessionManager,
   command: PickerCommand,
   catalog: PickerCatalog,
   ctx: ModelActiveContext,
   entries: ModelSelectorEntry[],
   modelOnChange: (modelKey: string) => void
 ): (modelKey: string, effort: string | null) => void {
-  const { liveChatId, activeBackendId, canSwitchModel } = ctx;
+  const { activeBackendId, canSwitchModel } = ctx;
   return (modelKey, effort) => {
     const entry = entries.find((e) => getModelKeyFromModel(e) === modelKey);
     if (!entry) return;
@@ -456,8 +439,8 @@ function buildCommitSelection(
       logError("[AgentMode] commitSelection references unknown backend", targetBackendId);
       return;
     }
-    if (!liveChatId || activeBackendId !== targetBackendId) {
-      runCrossBackendPick(manager, liveChatId ?? undefined, targetAgent, baseModelId, effort);
+    if (activeBackendId !== targetBackendId) {
+      runCrossBackendPick(command, targetAgent, baseModelId, effort);
       return;
     }
     if (canSwitchModel === false) {
@@ -471,16 +454,14 @@ function buildCommitSelection(
 }
 
 export function buildAgentModelPicker(args: {
-  manager: AgentSessionManager;
   command: PickerCommand;
   catalog: PickerCatalog;
-  liveChatId: LiveChatId;
   chat: ModelPickerChat;
 }): AgentModelPickerOverride {
-  const { manager, command, catalog, liveChatId, chat } = args;
-  const ctx = collectModelActiveContext(liveChatId, chat);
+  const { command, catalog, chat } = args;
+  const ctx = collectModelActiveContext(chat);
   const { entries, valueKey } = buildPickerEntries(catalog, ctx);
-  const onChange = buildModelOnChange(manager, command, catalog, ctx, entries);
+  const onChange = buildModelOnChange(command, catalog, ctx, entries);
   return {
     models: entries,
     value: valueKey,
@@ -488,13 +469,12 @@ export function buildAgentModelPicker(args: {
     effort: buildEffortSibling(command, ctx),
     effortOptionsByModelKey: buildEffortOptionsByModelKey(catalog, entries),
     onChange,
-    commitSelection: buildCommitSelection(manager, command, catalog, ctx, entries, onChange),
+    commitSelection: buildCommitSelection(command, catalog, ctx, entries, onChange),
   };
 }
 
 export function buildAgentModelChoices(catalog: PickerCatalog): AgentModelChoices {
   const noChat: ModelActiveContext = {
-    liveChatId: null,
     isStarting: false,
     canSwitchModel: null,
     canSwitchEffort: null,

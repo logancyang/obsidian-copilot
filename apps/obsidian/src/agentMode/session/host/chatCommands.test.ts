@@ -17,6 +17,7 @@ import type {
   LiveChatCommand,
 } from "@/agentMode/session/types";
 import { logError } from "@/logger";
+import type { PickerAgent } from "@copilot/protocol/pickerCatalog";
 import type { AgentTask } from "@copilot/protocol/tasks";
 import { TFile } from "obsidian";
 
@@ -89,6 +90,7 @@ describe("chatCommands", () => {
       { name: "takeWithdrawnPrompts" },
       { name: "selectModel", baseModelId: "sonnet" },
       { name: "selectMode", mode: "plan" },
+      { name: "switchAgent", backendId: "codex", baseModelId: "gpt-5", effort: null },
     ])("refuses $name for a chat that is not open as unknown_chat", async (command) => {
       await expect(runChatCommand(null, command)).resolves.toMatchObject({
         ok: false,
@@ -474,6 +476,7 @@ describe("chatCommands", () => {
     it.each<LiveChatCommand>([
       { name: "selectModel", effort: "high" },
       { name: "selectMode", mode: "plan" },
+      { name: "switchAgent", backendId: "codex", baseModelId: "gpt-5", effort: null },
     ])(
       "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 runs $name through the chat's pickers and reports a switch that throws as failed without the error's text",
       async (command) => {
@@ -494,9 +497,28 @@ describe("chatCommands", () => {
         const crash = async () => {
           throw new Error("ENOENT /Users/me/.claude/agent");
         };
+        const codex: PickerAgent = {
+          id: "codex",
+          displayName: "Codex",
+          routesCopilotModels: false,
+          installKind: "ready",
+          preload: "ready",
+          selfHostWarning: false,
+          enabledModels: [{ baseModelId: "gpt-5", name: "GPT-5", credentialState: "ok" }],
+          modelCatalog: null,
+          blockedModels: null,
+          effortCatalog: null,
+          defaultSelection: null,
+          lockedPreview: [],
+        };
         const pickers = {
-          ...NO_COMMAND_HOST.pickers,
-          manager: { applySelection: jest.fn(crash), applyMode: jest.fn(crash) },
+          catalog: { read: () => ({ defaultAgent: "claude", agents: [codex] }) },
+          manager: {
+            ...NO_COMMAND_HOST.pickers.manager,
+            applySelection: jest.fn(crash),
+            applyMode: jest.fn(crash),
+            replaceSessionInPlace: jest.fn(crash),
+          },
         };
 
         const result = await runChatCommand(chat, command, { ...NO_COMMAND_HOST, pickers });

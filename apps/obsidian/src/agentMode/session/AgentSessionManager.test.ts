@@ -5362,31 +5362,6 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("getModelCacheSignature()", () => {
-      it("is stable when shared discovery is unchanged", () => {
-        const catalog = modelCatalog("catalog");
-        const first = buildManager({ preloader: { getCachedModelCatalog: () => catalog } });
-        const second = buildManager({ preloader: { getCachedModelCatalog: () => catalog } });
-
-        expect(first.getModelCacheSignature("opencode")).toBe(
-          second.getModelCacheSignature("opencode")
-        );
-      });
-
-      it("changes when shared model discovery changes", () => {
-        const first = buildManager({
-          preloader: { getCachedModelCatalog: () => modelCatalog("first-catalog") },
-        });
-        const second = buildManager({
-          preloader: { getCachedModelCatalog: () => modelCatalog("second-catalog") },
-        });
-
-        expect(first.getModelCacheSignature("opencode")).not.toBe(
-          second.getModelCacheSignature("opencode")
-        );
-      });
-    });
-
     describe("getSeedSelection()", () => {
       function buildManagerWithOffered(
         offered:

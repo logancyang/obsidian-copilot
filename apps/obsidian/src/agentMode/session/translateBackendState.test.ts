@@ -1,8 +1,4 @@
-import {
-  findModelEntry,
-  modelCatalogSignature,
-  translateBackendState,
-} from "./translateBackendState";
+import { findModelEntry, translateBackendState } from "./translateBackendState";
 import type {
   BackendConfigOption,
   BackendDescriptor,
@@ -829,27 +825,6 @@ describe("translateBackendState", () => {
       expect(findModelEntry(state, "m")?.name).toBe("M");
       expect(findModelEntry(state, "missing")).toBeUndefined();
       expect(findModelEntry(null, "m")).toBeUndefined();
-    });
-  });
-
-  describe("modelCatalogSignature()", () => {
-    it("distinguishes discovery lifecycle and catalog content", () => {
-      const signatures = [
-        modelCatalogSignature(null),
-        modelCatalogSignature({ availableModels: null }),
-        modelCatalogSignature({
-          availableModels: [
-            { baseModelId: "alpha", name: "Alpha", provider: null, effortOptions: [] },
-          ],
-        }),
-        modelCatalogSignature({
-          availableModels: [
-            { baseModelId: "beta", name: "Beta", provider: null, effortOptions: [] },
-          ],
-        }),
-      ];
-
-      expect(new Set(signatures).size).toBe(signatures.length);
     });
   });
 });

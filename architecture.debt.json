@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 657,
+    "imports": 652,
     "clientAccess": 151
   },
   "imports": {
@@ -187,10 +187,6 @@
       "@/agents/agentReply",
       "@/main"
     ],
-    "apps/obsidian/src/agentMode/ui/AgentDefaultModelSetting.tsx": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/settings/model"
-    ],
     "apps/obsidian/src/agentMode/ui/AgentHome.tsx": [
       "@/agentMode/backends/registry",
       "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
@@ -325,10 +321,7 @@
       "@/selection/selectionStore"
     ],
     "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
-    "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/agents/ui/CreateAgentForm"
-    ],
+    "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": ["@/agents/ui/CreateAgentForm"],
     "apps/obsidian/src/agentMode/ui/chatBackendIcon.ts": ["@/agentMode/backends/registry"],
     "apps/obsidian/src/agentMode/ui/chatCardSlots.ts": [
       "@/agents/agentMode/ui/AgentDraftCard",
@@ -394,9 +387,6 @@
       "@/agentMode/session/AgentSessionManager",
       "@/plusUtils"
     ],
-    "apps/obsidian/src/agentMode/ui/useAgentModelPicker.ts": [
-      "@/agentMode/session/AgentSessionManager"
-    ],
     "apps/obsidian/src/agentMode/ui/useAgentSelect.ts": [
       "@/agentMode/backends/registry",
       "@/agentMode/session/AgentSessionManager",
@@ -409,9 +399,6 @@
       "@/agentMode/session/useBackendInstallStates",
       "@/main",
       "@/settings/model"
-    ],
-    "apps/obsidian/src/agentMode/ui/useManagerSubscribe.ts": [
-      "@/agentMode/session/AgentSessionManager"
     ],
     "apps/obsidian/src/agents/agentMode/agentChats.ts": [
       "@/agentMode/backends/registry",

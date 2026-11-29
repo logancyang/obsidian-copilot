@@ -1,5 +1,4 @@
 import { act, renderHook } from "@testing-library/react";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { LiveChatState } from "@/agentMode/session/types";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
@@ -58,8 +57,6 @@ function model(baseModelId: string, effort: string | null = "low"): ChatModelSta
   };
 }
 
-const NO_MANAGER = {} as AgentSessionManager;
-
 function render(chat: Partial<LiveChatState>) {
   const fake = fakeSessionClient(
     { "chat-1": { backendId: "claude", canSwitchAgent: true, ...chat } },
@@ -68,7 +65,7 @@ function render(chat: Partial<LiveChatState>) {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <SessionClientContext.Provider value={fake.client}>{children}</SessionClientContext.Provider>
   );
-  const view = renderHook(() => useAgentModelPicker(NO_MANAGER, "chat-1"), { wrapper });
+  const view = renderHook(() => useAgentModelPicker("chat-1"), { wrapper });
   return { fake, view };
 }
 
@@ -135,6 +132,22 @@ describe("useAgentModelPicker", () => {
         },
         { liveChatId: "chat-1", command: { name: "selectModel", effort: "high" } },
       ]);
+    });
+
+    it("asks the chat to switch to another agent's model, and to switch to its own agent's model on a plain pick", () => {
+      const { fake, view } = render({ model: model("haiku") });
+
+      act(() => view.result.current.commitSelection?.("codex:gpt-5|agent", "low"));
+      act(() => view.result.current.onChange("claude:sonnet|agent"));
+
+      expect(fake.commands).toEqual([
+        {
+          liveChatId: "chat-1",
+          command: { name: "switchAgent", backendId: "codex", baseModelId: "gpt-5", effort: "low" },
+        },
+        { liveChatId: "chat-1", command: { name: "selectModel", baseModelId: "sonnet" } },
+      ]);
+      expect(fake.hostCommands).toEqual([]);
     });
   });
 });

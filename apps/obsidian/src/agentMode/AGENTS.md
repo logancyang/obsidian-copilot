@@ -152,10 +152,17 @@ Then in either case:
   `session/host/chatCommands.ts` against the chat's own `AgentSession`
   methods; a note in a `send` arrives as a `NoteRef`, and the host swaps in
   the vault's file when the vault still has it. A model, effort or mode
-  switch (`selectModel`, `selectMode`) is checked in
-  `session/host/chatPickers.ts` against what the chat's pickers offer now
-  (the picker catalog, and the chat's own model and modes, which reach the
-  client as the `model` and `mode` slices) and runs through the manager
+  switch (`selectModel`, `selectMode`) and a switch to another agent
+  (`switchAgent`, which replaces the chat in its tab and saves that agent as
+  the default) are checked in `session/host/chatPickers.ts` against what the
+  chat's pickers offer now (the picker catalog, and the chat's own model,
+  modes and `canSwitchAgent`, which reach the client as slices) and run
+  through the manager
+- "Saving an agent's default model or effort from the settings tab" → a
+  `HostCommand` (`setDefaultModel`) checked against the picker catalog in
+  `session/host/chatPickers.ts`; the settings tab's `Default model` reads
+  the catalog and sends it through the plugin's session client, so no setting
+  crosses to a client
 - "Which chat id is which" → `SessionId` is the agent's own session id
   (`backendSessionId`, on backend events and permission prompts);
   `LiveChatId` is `AgentSession.internalId`, one per chat while it is live on

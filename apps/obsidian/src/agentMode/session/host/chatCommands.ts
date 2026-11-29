@@ -9,6 +9,7 @@ import {
   NO_CHAT_PICKERS,
   selectMode,
   selectModel,
+  switchAgent,
   type ChatPickers,
   type PickerChat,
 } from "@/agentMode/session/host/chatPickers";
@@ -176,6 +177,8 @@ async function run(
       return selectModel(chat, command, host.pickers);
     case "selectMode":
       return selectMode(chat, command, host.pickers);
+    case "switchAgent":
+      return switchAgent(chat, command, host.pickers);
     default:
       return refuse("invalid", "The host does not know this command.");
   }
