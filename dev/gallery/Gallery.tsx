@@ -1,3 +1,5 @@
+import { chatCardSlots } from "@/agentMode/chatCardSlotOrder";
+import { ChatCardSlotsContext } from "@/agentMode/ui/chatCards";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ReactModal } from "@/components/modals/ReactModal";
@@ -274,8 +276,20 @@ class StoryErrorBoundary extends React.Component<StoryErrorBoundaryProps, StoryE
   }
 }
 
+const GALLERY_CHAT_CARD_SLOTS = chatCardSlots({
+  openReportIssue: () => {},
+  turnOffFeedbackOffers: () => {},
+  connections: undefined,
+  openCreateTeammate: () => {},
+  startTeammateChat: async () => {},
+});
+
 function StoryContent({ story }: { story: StoryDefinition }): React.ReactElement {
-  return <>{story.render()}</>;
+  return (
+    <ChatCardSlotsContext.Provider value={GALLERY_CHAT_CARD_SLOTS}>
+      {story.render()}
+    </ChatCardSlotsContext.Provider>
+  );
 }
 
 function renderStoryContent(story: StoryDefinition): React.ReactElement {

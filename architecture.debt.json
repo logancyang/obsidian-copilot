@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 647,
+    "imports": 641,
     "clientAccess": 151
   },
   "imports": {
@@ -290,8 +290,7 @@
       "@/agentMode/session/feedback/feedbackOffer"
     ],
     "apps/obsidian/src/agentMode/ui/FeedbackCard.tsx": [
-      "@/agentMode/session/feedback/feedbackOffer",
-      "@/settings/model"
+      "@/agentMode/session/feedback/feedbackOffer"
     ],
     "apps/obsidian/src/agentMode/ui/QueuedMessageList.tsx": [
       "@/agentMode/session/AgentInputDraftStore"
@@ -318,11 +317,6 @@
     "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
     "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": ["@/agents/ui/CreateAgentForm"],
     "apps/obsidian/src/agentMode/ui/chatBackendIcon.ts": ["@/agentMode/backends/registry"],
-    "apps/obsidian/src/agentMode/ui/chatCardSlots.ts": [
-      "@/agents/agentMode/ui/AgentDraftCard",
-      "@/connectors/agentMode/connectorCardSlot"
-    ],
-    "apps/obsidian/src/agentMode/ui/chatCards.tsx": ["@/main"],
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts": [
       "@/agentMode/backends/registry",
       "@/agentMode/session/AgentSessionManager",
@@ -417,11 +411,9 @@
     ],
     "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.tsx": [
       "@/agents/CustomAgentStore",
-      "@/agents/agentMode/agentChats",
       "@/agents/agentMode/agentDraftCard",
       "@/agents/customAgentFiles",
-      "@/agents/customAgentsGate",
-      "@/main"
+      "@/agents/customAgentsGate"
     ],
     "apps/obsidian/src/agents/agentMode/ui/AgentProfile.tsx": [
       "@/agentMode/backends/registry",

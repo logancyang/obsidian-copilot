@@ -23,6 +23,8 @@ import { RecentUsageManager } from "@/utils/recentUsageManager";
 import { AGENT_DRAFT_CARD, AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 
 jest.mock("@/constants", () => ({}));
+jest.mock("./chatCardSlotOrder", () => ({ chatCardSlots: jest.fn() }));
+jest.mock("./desktopChatCardServices", () => ({ desktopChatCardServices: jest.fn() }));
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/miyo/MiyoClient", () => ({ MiyoClient: jest.fn() }));
 jest.mock("@/utils", () => ({ err2String: jest.fn() }));

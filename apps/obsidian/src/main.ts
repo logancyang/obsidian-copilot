@@ -1,7 +1,12 @@
 import { startReleaseUpdateCheck } from "@/services/releaseUpdateNotice";
 import { releaseCursorAssociation } from "@/editor/releaseCursorAssociation";
 import { registerNoteHeaderAction } from "@/editor/registerNoteHeaderAction";
-import type { AgentSessionManager, HiddenAgentChats, SkillManager } from "@/agentMode";
+import type {
+  AgentSessionManager,
+  AgentViewParts,
+  HiddenAgentChats,
+  SkillManager,
+} from "@/agentMode";
 import type { LiveChatClient } from "@/agentMode/session/types";
 import { CustomAgentStore, runCustomAgentStoreWhileEnabled } from "@/agents/CustomAgentStore";
 import { registerStartAgentChatCommand } from "@/agents/startAgentChatCommand";
@@ -389,6 +394,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     let customAgents: CustomAgentStore | undefined;
     let hiddenAgentChats: HiddenAgentChats | undefined;
     let sessionClient: LiveChatClient | undefined;
+    let agentViewParts: AgentViewParts | undefined;
     if (agentMode) {
       const [
         {
@@ -404,6 +410,8 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           MAX_PROVIDED_TOOL_NAME_LENGTH,
           setFrameSinkVaultBasePath,
           SkillManager,
+          chatCardSlots,
+          desktopChatCardServices,
         },
         { wireAgentModelDiscovery },
       ] = agentMode;
@@ -467,6 +475,9 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       hiddenAgentChats = agentChat.hiddenAgentChats;
       sessionClient = agentChat.sessionClient;
       this.agentSessionManager = agentSessionManager;
+      agentViewParts = {
+        chatCardSlots: chatCardSlots(desktopChatCardServices(this, agentSessionManager)),
+      };
       this.agentSessionClient = sessionClient;
       this.skills = SkillManager.getInstance();
       this.register(runCustomAgentStoreWhileEnabled(customAgents));
@@ -538,16 +549,18 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.SessionsSidebarView &&
       this.PlanPreviewView &&
       this.TurnDiffView &&
-      sessionClient
+      sessionClient &&
+      agentViewParts
     ) {
       const AgentView = this.CopilotAgentView;
       const chatClient = sessionClient;
+      const viewParts = agentViewParts;
       const SidebarView = this.SessionsSidebarView;
       const PreviewView = this.PlanPreviewView;
       const DiffView = this.TurnDiffView;
       this.startedViewCreators.set(
         CHAT_AGENT_VIEWTYPE,
-        (leaf) => new AgentView(leaf, this, customAgents, hiddenAgentChats, chatClient)
+        (leaf) => new AgentView(leaf, this, customAgents, hiddenAgentChats, chatClient, viewParts)
       );
       this.startedViewCreators.set(
         SESSIONS_SIDEBAR_VIEWTYPE,

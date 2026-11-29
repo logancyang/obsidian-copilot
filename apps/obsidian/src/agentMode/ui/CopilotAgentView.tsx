@@ -1,4 +1,5 @@
 import { AgentModeChat } from "@/agentMode/ui/AgentModeChat";
+import { ChatCardSlotsContext, type ChatCardSlot } from "@/agentMode/ui/chatCards";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
@@ -13,6 +14,10 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import * as React from "react";
 
+export interface AgentViewParts {
+  chatCardSlots: readonly ChatCardSlot<unknown>[];
+}
+
 export default class CopilotAgentView extends ItemView {
   private viewRoot: PluginViewRootHandle | null = null;
   private handleSaveAsNote: (() => Promise<void>) | null = null;
@@ -24,7 +29,8 @@ export default class CopilotAgentView extends ItemView {
     private plugin: CopilotPlugin,
     private readonly customAgents: CustomAgentStore | undefined,
     private readonly hiddenAgentChats: HiddenAgentChats | undefined,
-    private readonly sessionClient: LiveChatClient
+    private readonly sessionClient: LiveChatClient,
+    private readonly parts: AgentViewParts
   ) {
     super(leaf);
     this.app = plugin.app;
@@ -67,17 +73,19 @@ export default class CopilotAgentView extends ItemView {
     return (
       <EventTargetContext.Provider value={this.eventTarget}>
         <SessionClientContext.Provider value={this.sessionClient}>
-          <Tooltip.Provider delayDuration={0}>
-            <AgentModeChat
-              plugin={this.plugin}
-              customAgents={this.customAgents}
-              hiddenAgentChats={this.hiddenAgentChats}
-              onSaveChat={(fn) => {
-                this.handleSaveAsNote = fn;
-              }}
-              updateUserMessageHistory={(msg) => this.plugin.updateUserMessageHistory(msg)}
-            />
-          </Tooltip.Provider>
+          <ChatCardSlotsContext.Provider value={this.parts.chatCardSlots}>
+            <Tooltip.Provider delayDuration={0}>
+              <AgentModeChat
+                plugin={this.plugin}
+                customAgents={this.customAgents}
+                hiddenAgentChats={this.hiddenAgentChats}
+                onSaveChat={(fn) => {
+                  this.handleSaveAsNote = fn;
+                }}
+                updateUserMessageHistory={(msg) => this.plugin.updateUserMessageHistory(msg)}
+              />
+            </Tooltip.Provider>
+          </ChatCardSlotsContext.Provider>
         </SessionClientContext.Provider>
       </EventTargetContext.Provider>
     );

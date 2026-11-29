@@ -1,9 +1,9 @@
 import type { ChatStateKey } from "@/agentMode/session/chatExtension";
 import type { AgentChatMessage } from "@/agentMode/session/types";
-import type CopilotPlugin from "@/main";
 import { fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import React, { useContext } from "react";
 import {
+  ChatCardSlotsContext,
   defineChatCardSlot,
   findTrailingCardIndex,
   NO_PLACED_CHAT_CARDS,
@@ -39,8 +39,6 @@ const NOTES_SLOT = defineChatCardSlot({
   render: (_notes, cardId) => <div>card {cardId}</div>,
 });
 
-const PLUGIN = {} as CopilotPlugin;
-
 const NO_CARD_ACTIONS = () => {};
 
 describe("chatCards", () => {
@@ -72,9 +70,7 @@ describe("chatCards", () => {
         ],
       };
 
-      const placed = placeChatCards(TRANSCRIPT, TRANSCRIPT, states, PLUGIN, NO_CARD_ACTIONS, [
-        NOTES_SLOT,
-      ]);
+      const placed = placeChatCards(TRANSCRIPT, TRANSCRIPT, states, NO_CARD_ACTIONS, [NOTES_SLOT]);
 
       expect([...placed.keys()]).toEqual([1, 4]);
       render(<>{placed.get(4)}</>);
@@ -94,7 +90,6 @@ describe("chatCards", () => {
         visible,
         [...visible, hidden],
         NO_CHAT_STATES,
-        PLUGIN,
         NO_CARD_ACTIONS,
         [slot]
       );
@@ -107,11 +102,9 @@ describe("chatCards", () => {
       const states = { [NOTES.id]: [{ id: "a", after: "user-1" }] };
 
       expect(
-        placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, PLUGIN, NO_CARD_ACTIONS, [
-          NOTES_SLOT,
-        ]).size
+        placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, NO_CARD_ACTIONS, [NOTES_SLOT]).size
       ).toBe(0);
-      expect(placeChatCards([], [], states, PLUGIN, NO_CARD_ACTIONS, [NOTES_SLOT]).size).toBe(0);
+      expect(placeChatCards([], [], states, NO_CARD_ACTIONS, [NOTES_SLOT]).size).toBe(0);
     });
 
     it("hands each card an action sender that names the card's own key", () => {
@@ -127,13 +120,42 @@ describe("chatCards", () => {
       });
 
       render(
-        <>
-          {placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, PLUGIN, actOnCard, [slot]).get(1)}
-        </>
+        <>{placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, actOnCard, [slot]).get(1)}</>
       );
       fireEvent.click(screen.getByText("Pin"));
 
       expect(actOnCard).toHaveBeenCalledWith("notes", "pin", { id: "a" });
+    });
+  });
+
+  describe("ChatCardSlotsContext", () => {
+    function PlacedCards() {
+      const slots = useContext(ChatCardSlotsContext);
+      return (
+        <>{placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, NO_CARD_ACTIONS, slots).get(1)}</>
+      );
+    }
+
+    it("hands a pane the slots its provider lists", () => {
+      const slot = defineChatCardSlot({
+        key: NOTES,
+        place: () => [{ id: "a", afterUserMessageId: "user-1" }],
+        render: () => <div>card a</div>,
+      });
+
+      render(
+        <ChatCardSlotsContext.Provider value={[slot]}>
+          <PlacedCards />
+        </ChatCardSlotsContext.Provider>
+      );
+
+      expect(screen.getByText("card a")).toBeTruthy();
+    });
+
+    it("throws when a pane places cards with no provider, since a pane without the app's slots would silently drop every card (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(() => render(<PlacedCards />)).toThrow(/ChatCardSlotsContext\.Provider/);
     });
   });
 

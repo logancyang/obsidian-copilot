@@ -104,7 +104,9 @@ import {
 } from "./ui/permissionPrompter";
 
 export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
-export { default as CopilotAgentView } from "./ui/CopilotAgentView";
+export { default as CopilotAgentView, type AgentViewParts } from "./ui/CopilotAgentView";
+export { chatCardSlots } from "./chatCardSlotOrder";
+export { desktopChatCardServices } from "./desktopChatCardServices";
 export { openSessionsSidebar } from "./navigator/openSessionsSidebar";
 export { default as SessionsSidebarView } from "./navigator/ui/SessionsSidebarView";
 export { useBackendInstallState, useManagedInstallActionState } from "./ui/useBackendDescriptor";
