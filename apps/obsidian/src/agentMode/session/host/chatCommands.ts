@@ -8,12 +8,12 @@ import {
 import type {
   AskUserQuestionPrompt,
   LiveChatCommand,
+  LiveChatCommandResult,
   LiveChatContext,
   PlanDecisionAction,
 } from "@/agentMode/session/types";
 import { logError } from "@/logger";
-import type { MessageContext } from "@/types/message";
-import type { CommandRefusal, CommandRefusalCode, CommandResult } from "@copilot/protocol/commands";
+import type { CommandRefusal, CommandRefusalCode } from "@copilot/protocol/commands";
 import type { TFile } from "obsidian";
 
 export type CommandChat = Pick<
@@ -38,8 +38,6 @@ export type CommandChat = Pick<
   | "updateChatState"
 >;
 
-export type HostCommandResult = CommandResult<MessageContext>;
-
 export interface CommandHost {
   readonly cardKinds: readonly ChatExtension<unknown>[];
   findNote(path: string): TFile | null;
@@ -52,7 +50,7 @@ export const NO_COMMAND_HOST: CommandHost = Object.freeze({
 
 type ChatCardCommand = Extract<LiveChatCommand, { name: "actOnChatCard" }>;
 
-const OK: HostCommandResult = Object.freeze({ ok: true });
+const OK: LiveChatCommandResult = Object.freeze({ ok: true });
 
 const PLAN_DECISIONS: readonly PlanDecisionAction[] = Object.freeze([
   "approve",
@@ -69,7 +67,7 @@ export async function runChatCommand(
   chat: CommandChat | null,
   command: LiveChatCommand,
   host: CommandHost = NO_COMMAND_HOST
-): Promise<HostCommandResult> {
+): Promise<LiveChatCommandResult> {
   if (!chat) return refuse("unknown_chat", "That chat is not open.");
   if (typeof command !== "object" || command === null) {
     return refuse("invalid", "That is not a command.");
@@ -87,7 +85,7 @@ async function run(
   chat: CommandChat,
   command: LiveChatCommand,
   host: CommandHost
-): Promise<HostCommandResult> {
+): Promise<LiveChatCommandResult> {
   switch (command.name) {
     case "send": {
       if (typeof command.text !== "string") return refuse("invalid", "That is not a message.");
@@ -168,14 +166,9 @@ async function run(
   }
 }
 
-function withVaultNotes(context: LiveChatContext, host: CommandHost): MessageContext {
-  return {
-    ...context,
-    notes: context.notes.flatMap((note) => {
-      const file = host.findNote(note.path);
-      return file ? [file] : [];
-    }),
-  };
+// The vault's file follows a rename while the message waits, and a note deleted since it was attached keeps the path it was attached with, so the agent still sees what the user attached. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+function withVaultNotes(context: LiveChatContext, host: CommandHost): LiveChatContext {
+  return { ...context, notes: context.notes.map((note) => host.findNote(note.path) ?? note) };
 }
 
 function answersFit(request: AskUserQuestionPrompt, answers: unknown): boolean {
@@ -191,7 +184,7 @@ export function actOnChatCard(
   chat: ChatStateHost,
   { cardKey, action, args }: Omit<ChatCardCommand, "name">,
   cardKinds: readonly ChatExtension<unknown>[]
-): HostCommandResult {
+): LiveChatCommandResult {
   const kind = cardKinds.find(({ key }) => key.id === cardKey);
   if (!kind) return refuse("invalid", "No chat card has that key.");
   const act =

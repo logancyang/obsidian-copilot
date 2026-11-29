@@ -717,6 +717,57 @@ describe("SessionHost", () => {
         expect(client.getState("chat-1")?.isTurnInFlight).toBe(false);
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 tells the agent about a note deleted since it was attached under the path it was attached with, beside a note the vault still has", async () => {
+        const prompts: string[] = [];
+        let handler: SessionUpdateHandler | null = null;
+        const emit = (update: unknown) => handler!({ sessionId: "acp-1", update: update as never });
+        const backend = {
+          isRunning: () => true,
+          onExit: () => () => {},
+          registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+            handler = h;
+            return () => {};
+          },
+          prompt: async (input: { promptId: string; prompt: { text?: string }[] }) => {
+            prompts.push(input.prompt[0].text ?? "");
+            emit({ sessionUpdate: "message_delivered", promptId: input.promptId });
+            emit({ sessionUpdate: "turn_started", turnId: input.promptId });
+            emit({ sessionUpdate: "turn_ended", turnId: input.promptId, stopReason: "end_turn" });
+          },
+        } as unknown as BackendProcess;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "acp-1",
+          internalId: "chat-1",
+          backendId: "claude",
+        });
+        session.completeResume(null);
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": session }),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            { cardKinds: [], findNote: (path) => (path === note.path ? note : null) }
+          )
+        );
+
+        await client.command("chat-1", {
+          name: "send",
+          text: "Compare these",
+          context: {
+            notes: [
+              { path: "Projects/Plan.md", basename: "Plan" },
+              { path: "Projects/Doomed.md", basename: "Doomed" },
+            ],
+            urls: [],
+          },
+        });
+
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]).toContain("Projects/Plan.md");
+        expect(prompts[0]).toContain("Projects/Doomed.md");
+      });
+
       it("sends a chat's card states as a plain record", () => {
         const chat = new FakeHostChat();
         const { client } = wire(
