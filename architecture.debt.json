@@ -1,7 +1,7 @@
 {
   "counts": {
     "imports": 709,
-    "clientAccess": 140
+    "clientAccess": 135
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -1159,16 +1159,11 @@
     "apps/obsidian/src/commands/CustomCommandSettingsModal.tsx",
     "apps/obsidian/src/components/Markdown.tsx",
     "apps/obsidian/src/components/chat-components/ChatButtons.tsx",
-    "apps/obsidian/src/components/chat-components/ChatContextMenu.tsx",
     "apps/obsidian/src/components/chat-components/ChatHistoryPopover.tsx",
-    "apps/obsidian/src/components/chat-components/ChatInput.stories.tsx",
     "apps/obsidian/src/components/chat-components/ChatInput.tsx",
     "apps/obsidian/src/components/chat-components/ChatMessages.tsx",
     "apps/obsidian/src/components/chat-components/ChatModeInput.tsx",
     "apps/obsidian/src/components/chat-components/ChatSingleMessage.tsx",
-    "apps/obsidian/src/components/chat-components/ContextBadges.stories.tsx",
-    "apps/obsidian/src/components/chat-components/ContextBadges.tsx",
-    "apps/obsidian/src/components/chat-components/ContextControl.tsx",
     "apps/obsidian/src/components/chat-components/InlineMessageEditor.tsx",
     "apps/obsidian/src/components/chat-components/RelevantNotes.tsx",
     "apps/obsidian/src/components/chat-components/attachChatViewLayoutObservers.ts",

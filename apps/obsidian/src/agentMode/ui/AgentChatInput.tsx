@@ -16,6 +16,7 @@ import ChatInput, {
   type ChatInputHandle,
   type ChatInputProps,
 } from "@/components/chat-components/ChatInput";
+import { toVaultFiles, vaultFileSetter } from "@/components/chat-components/attachToChat";
 import { useActiveWebTabState } from "@/components/chat-components/hooks/useActiveWebTabState";
 import { ACTIVE_NOTE_MENTION, ACTIVE_WEB_TAB_MARKER, EVENT_NAMES } from "@/constants";
 import { EventTargetContext } from "@/context";
@@ -209,6 +210,11 @@ export const AgentChatInput = memo(function AgentChatInput({
       ? activeModelEntry.displayName || activeModelEntry.name
       : null;
 
+  const setContextNoteRefs = useMemo(
+    () => vaultFileSetter(app, setContextNotes),
+    [app, setContextNotes]
+  );
+
   const attachedSelections = useMemo(
     () => (quotes.length === 0 ? selectedTextContexts : [...selectedTextContexts, ...quotes]),
     [selectedTextContexts, quotes]
@@ -355,7 +361,7 @@ export const AgentChatInput = memo(function AgentChatInput({
       if ((includeActiveNote || ACTIVE_NOTE_MENTION.test(text)) && activeFile) {
         candidateNotes.push(activeFile);
       }
-      candidateNotes.push(...contextNotes, ...mentionedNotes);
+      candidateNotes.push(...contextNotes, ...toVaultFiles(app, mentionedNotes));
       const notes = dedupeBy(candidateNotes, (n) => n.path);
       const folders = dedupeBy([...contextFolders, ...mentionedFolders], (folder) => folder);
 
@@ -545,7 +551,7 @@ export const AgentChatInput = memo(function AgentChatInput({
           onShiftTab={modePickerOverride ? onCycleMode : undefined}
           app={app}
           contextNotes={contextNotes}
-          setContextNotes={setContextNotes}
+          setContextNotes={setContextNoteRefs}
           contextFolders={contextFolders}
           setContextFolders={setContextFolders}
           includeActiveNote={includeActiveNote}

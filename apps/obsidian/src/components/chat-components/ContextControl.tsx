@@ -1,14 +1,14 @@
 import React from "react";
 
 import { SelectedTextContext, WebTabContext } from "@/types/message";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { ChatContextMenu } from "./ChatContextMenu";
 import type { AtMentionSelection } from "./hooks/useAtMentionCategories";
 
 interface ChatControlsProps {
-  contextNotes: TFile[];
+  contextNotes: readonly NoteRef[];
   includeActiveNote: boolean;
-  activeNote: TFile | null;
+  activeNote: NoteRef | null;
   includeActiveWebTab: boolean;
   activeWebTab: WebTabContext | null;
   contextUrls: string[];

@@ -9,8 +9,15 @@ jest.mock("obsidian", () => ({
 }));
 
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+const mockVault = new Map<string, unknown>();
 jest.mock("@/context", () => ({
-  useApp: () => ({}),
+  useApp: () => ({
+    vault: { getAbstractFileByPath: (path: string) => mockVault.get(path) ?? null },
+  }),
+}));
+const mockOpenFileInTab = jest.fn((_app: unknown, _file: unknown) => Promise.resolve());
+jest.mock("@/utils/openVaultPath", () => ({
+  openFileInTab: (app: unknown, file: unknown) => mockOpenFileInTab(app, file),
 }));
 
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
@@ -180,5 +187,25 @@ describe("ChatContextMenu", () => {
         expect(screen.queryByText("L2-3")).toBeNull();
       }
     );
+
+    it("opens the vault file at a note badge's path when the badge is clicked, and nothing for a path the vault no longer holds (https://github.com/Brevilabs/obsidian-copilot-private/issues/1008)", () => {
+      const plan = Object.assign(new TFile(), { path: "Notes/Plan.md", basename: "Plan" });
+      mockVault.set(plan.path, plan);
+      render(
+        <ChatContextMenu
+          {...baseProps}
+          contextNotes={[
+            { path: "Notes/Plan.md", basename: "Plan" },
+            { path: "Notes/Gone.md", basename: "Gone" },
+          ]}
+        />
+      );
+
+      fireEvent.click(screen.getByText("Gone"));
+      fireEvent.click(screen.getByText("Plan"));
+
+      expect(mockOpenFileInTab).toHaveBeenCalledTimes(1);
+      expect(mockOpenFileInTab.mock.calls[0][1]).toBe(plan);
+    });
   });
 });

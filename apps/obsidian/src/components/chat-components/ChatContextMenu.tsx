@@ -1,4 +1,4 @@
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import React, { useRef, useState } from "react";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { logError } from "@/logger";
 import { openFileInTab } from "@/utils/openVaultPath";
 import { mergeWebTabContexts } from "@/utils/urlNormalization";
 import { AtMentionTypeahead } from "./AtMentionTypeahead";
+import { toVaultFiles } from "./attachToChat";
 import type { AtMentionSelection } from "./hooks/useAtMentionCategories";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -24,10 +25,10 @@ const EMPTY_SELECTED_TEXT_CONTEXTS: SelectedTextContext[] = [];
 
 interface ChatContextMenuProps {
   includeActiveNote: boolean;
-  currentActiveFile: TFile | null;
+  currentActiveFile: NoteRef | null;
   includeActiveWebTab: boolean;
   activeWebTab: WebTabContext | null;
-  contextNotes: TFile[];
+  contextNotes: readonly NoteRef[];
   contextUrls: string[];
   contextFolders: string[];
   contextWebTabs: WebTabContext[];
@@ -73,7 +74,11 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
     }, 100);
   };
 
-  const handleBadgeClick = (file: TFile) => {
+  const handleBadgeClick = (note: NoteRef) => {
+    const [file] = toVaultFiles(app, [note]);
+    // The open note's chip is a plain reference, so a note deleted while it is open has no file left to open.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1008
+    if (!file) return;
     void openFileInTab(app, file).catch((error: unknown) => logError("openFile failed", error));
   };
 

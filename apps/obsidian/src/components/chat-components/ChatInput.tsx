@@ -14,6 +14,7 @@ import { SelectedTextContext, WebTabContext } from "@/types/message";
 import { isAllowedFileForNoteContext } from "@/utils";
 import { getFileIdentityKey } from "@/utils/fileListUtils";
 import { CornerDownLeft, Square, X } from "lucide-react";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { App, TFile } from "obsidian";
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
@@ -27,10 +28,11 @@ import { mentionsInText } from "./mentionsInText";
 import { formatNoteMention } from "./pills/NotePillNode";
 import { ContextControl } from "./ContextControl";
 import { AddContextButton } from "./AddContextButton";
-import { attachToChat, CONTEXT_FILE_ACCEPT, toVaultFiles } from "./attachToChat";
+import { attachToChat, CONTEXT_FILE_ACCEPT } from "./attachToChat";
 import { splitByVault } from "@/utils/splitByVault";
 import { openFilePicker } from "./openFilePicker";
 import { type AtMentionSelection, shouldShowAtMentionTools } from "./hooks/useAtMentionCategories";
+import { toNoteRef } from "./noteRef";
 import { ModelEffortPicker } from "@/components/ui/ModelEffortPicker";
 import { ModePicker } from "@/components/ui/ModePicker";
 import { $removePillsByToolName, $createToolPillNode } from "./pills/ToolPillNode";
@@ -49,22 +51,22 @@ const NOOP = () => {};
 const DEFAULT_PLACEHOLDER =
   "Your AI assistant for Obsidian • @ to add context • / for custom prompts";
 
-export interface ChatInputProps {
+export interface ChatInputProps<TNote extends NoteRef = NoteRef> {
   placeholder?: string;
   inputMessage: string;
   setInputMessage: (message: string) => void;
   handleSendMessage: (metadata?: {
     toolCalls?: string[];
     urls?: string[];
-    contextNotes?: TFile[];
+    contextNotes?: TNote[];
     contextFolders?: string[];
     webTabs?: WebTabContext[];
   }) => void;
   isGenerating: boolean;
   onStopGenerating: () => void;
   app: App;
-  contextNotes: TFile[];
-  setContextNotes: React.Dispatch<React.SetStateAction<TFile[]>>;
+  contextNotes: TNote[];
+  setContextNotes: React.Dispatch<React.SetStateAction<TNote[]>>;
   contextFolders?: string[];
   setContextFolders?: React.Dispatch<React.SetStateAction<string[]>>;
   includeActiveNote: boolean;
@@ -112,14 +114,14 @@ export interface ChatInputProps {
   onEditSave?: (
     text: string,
     context: {
-      notes: TFile[];
+      notes: TNote[];
       urls: string[];
       folders: string[];
     }
   ) => void;
   onEditCancel?: () => void;
   initialContext?: {
-    notes?: TFile[];
+    notes?: TNote[];
     urls?: string[];
     folders?: string[];
   };
@@ -194,10 +196,13 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
   const containerRef = useRef<HTMLDivElement>(null);
   const lexicalEditorRef = useRef<LexicalEditorType | null>(null);
   const [currentChain] = useChainType();
-  const [currentActiveNote, setCurrentActiveNote] = useState<TFile | null>(() => {
-    const activeFile = app.workspace.getActiveFile();
-    return isAllowedFileForNoteContext(activeFile) ? activeFile : null;
+  const [activeFile, setActiveFile] = useState<TFile | null>(() => {
+    const file = app.workspace.getActiveFile();
+    return isAllowedFileForNoteContext(file) ? file : null;
   });
+  // Obsidian renames the open note in place without a leaf change, so its reference is read on every render to show the new name.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1008
+  const currentActiveNote = activeFile && toNoteRef(activeFile);
   const [mentionedNotes, setMentionedNotes] = useState<
     { mentionPath: string; text: string; file: TFile }[]
   >([]);
@@ -296,10 +301,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
         setIncludeActiveNote(true);
         break;
       case "notes": {
-        const [note] = toVaultFiles(app, [selection.data]);
-        // A note can leave the vault between the search and the pick, which leaves nothing to attach.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1008
-        if (!note) break;
+        const note = selection.data;
         const activeNote = app.workspace.getActiveFile();
         if (activeNote && note.path === activeNote.path) {
           setIncludeActiveNote(true);
@@ -440,7 +442,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
 
       timeoutId = window.setTimeout(() => {
         const activeNote = app.workspace.getActiveFile();
-        setCurrentActiveNote(isAllowedFileForNoteContext(activeNote) ? activeNote : null);
+        setActiveFile(isAllowedFileForNoteContext(activeNote) ? activeNote : null);
       }, 100);
     };
 

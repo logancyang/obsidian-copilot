@@ -12,16 +12,9 @@ import type {
   WebSelectedTextContext,
   WebTabContext,
 } from "@/types/message";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 
-const noteFixture: unknown = Object.create(TFile.prototype);
-if (!(noteFixture instanceof TFile)) throw new Error("Expected a TFile fixture");
-const note = noteFixture;
-Object.assign(note, {
-  path: "Research notes.md",
-  basename: "Research notes",
-  extension: "md",
-});
+const note: NoteRef = { path: "Research notes.md", basename: "Research notes" };
 const selection: NoteSelectedTextContext = {
   id: "research-excerpt",
   sourceType: "note",
@@ -144,16 +137,9 @@ export const ChatQuotesAndComments: StoryObj<Props> = {
   },
 };
 
-function attachedFile(path: string): TFile {
-  const file: unknown = Object.create(TFile.prototype);
-  if (!(file instanceof TFile)) throw new Error("Expected a TFile fixture");
+function attachedFile(path: string): NoteRef {
   const name = path.split("/").pop() ?? path;
-  const dot = name.lastIndexOf(".");
-  return Object.assign(file, {
-    path,
-    basename: name.slice(0, dot),
-    extension: name.slice(dot + 1),
-  });
+  return { path, basename: name.slice(0, name.lastIndexOf(".")) };
 }
 
 const attachedFiles = [
