@@ -6,10 +6,10 @@ import type { MessageContext } from "@/types/message";
 import type {
   BackendId,
   BackendState,
-  CopilotMode,
   ModelEntry,
   ModelSelection,
 } from "@copilot/protocol/backendState";
+import type { CopilotMode } from "@copilot/core/copilotMode";
 import type {
   AgentCancelCause,
   AgentMessagePart,
@@ -56,7 +56,6 @@ export type {
 export type {
   BackendId,
   BackendState,
-  CopilotMode,
   ModeApplySpec,
   ModelApplySpec,
   ModelEntry,
@@ -64,6 +63,7 @@ export type {
   ModelState,
   ModeOption,
 } from "@copilot/protocol/backendState";
+export type { CopilotMode } from "@copilot/core/copilotMode";
 export type {
   AgentCancelCause,
   AgentMessagePart,
