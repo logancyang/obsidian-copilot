@@ -143,8 +143,8 @@ Then in either case:
   result says whether the host ran it (and, for `takeWithdrawnPrompts`, hands
   back the withdrawn messages). The host checks and runs it in
   `session/host/chatCommands.ts` against the chat's own `AgentSession`
-  methods; a note in a `send` arrives as a `NoteRef` and the host looks it up
-  in the vault there
+  methods; a note in a `send` arrives as a `NoteRef`, and the host swaps in
+  the vault's file when the vault still has it
 - "Which chat id is which" → `SessionId` is the agent's own session id
   (`backendSessionId`, on backend events and permission prompts);
   `LiveChatId` is `AgentSession.internalId`, one per chat while it is live on

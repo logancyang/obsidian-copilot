@@ -336,7 +336,7 @@ export interface PromptInput {
   prompt: PromptContent[];
 }
 
-export type QueuedPrompt = ProtocolQueuedPrompt<MessageContext>;
+export type QueuedPrompt = ProtocolQueuedPrompt<MessageContext<NoteRef>>;
 
 export interface TurnDiff {
   root: string;
@@ -409,7 +409,7 @@ export interface BackendProcess {
 }
 
 export interface AgentChatMessage<
-  TContext extends MessageContext<NoteRef> = MessageContext,
+  TContext extends MessageContext<NoteRef> = MessageContext<NoteRef>,
 > extends TranscriptMessage<TContext> {
   memorySaves?: readonly MemorySave[];
   agentMentions?: readonly AgentMention[];

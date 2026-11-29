@@ -40,6 +40,7 @@ import {
   TurnFileChange,
 } from "@/agentMode/session/types";
 import { MessageContext } from "@/types/message";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { err2String, formatDateTime } from "@/utils";
 import { Notice, type App, type DataAdapter } from "obsidian";
 import { MethodUnsupportedError } from "@/agentMode/session/errors";
@@ -718,7 +719,7 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   sendPrompt(
     displayText: string,
-    context?: MessageContext,
+    context?: MessageContext<NoteRef>,
     promptContent?: PromptContent[]
   ): { userMessageId: string; turn: Promise<StopReason> } {
     // Agents only compact when /compact is the whole prompt, so nothing rides along with it.
@@ -756,7 +757,7 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   private holdPrompt(
     displayText: string,
-    context: MessageContext | undefined,
+    context: MessageContext<NoteRef> | undefined,
     promptContent: PromptContent[] | undefined,
     sendsCompact: boolean
   ): { userMessageId: string; turn: Promise<StopReason> } {
@@ -778,7 +779,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private startPrompt(
     promptId: string,
     displayText: string,
-    context: MessageContext | undefined,
+    context: MessageContext<NoteRef> | undefined,
     promptContent: PromptContent[] | undefined,
     sendsCompact: boolean
   ): { userMessageId: string; turn: Promise<StopReason> } {
@@ -837,7 +838,7 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   private queuePrompt(
     text: string,
-    context: MessageContext | undefined,
+    context: MessageContext<NoteRef> | undefined,
     promptContent: PromptContent[] | undefined
   ): { userMessageId: string; turn: Promise<StopReason> } {
     const prompt: QueuedPrompt = { id: uuidv4(), text, context, promptContent };
@@ -884,7 +885,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private async runTurn(
     displayText: string,
     userMessageId: string,
-    context: MessageContext | undefined,
+    context: MessageContext<NoteRef> | undefined,
     promptContent: PromptContent[] | undefined,
     sendsCompact: boolean,
     send: TurnSend
@@ -904,7 +905,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private async runPrompt(
     displayText: string,
     userMessageId: string,
-    context: MessageContext | undefined,
+    context: MessageContext<NoteRef> | undefined,
     promptContent: PromptContent[] | undefined,
     sendsCompact: boolean,
     { signal, pushed: onPushed }: TurnSend

@@ -90,7 +90,7 @@ describe("chatCommands", () => {
       });
     });
 
-    it("sends a message to the chat with each note turned back into the vault file at its path, leaving out a note the vault no longer has, and answers once that message's turn ends", async () => {
+    it("sends a message to the chat with each note turned back into the vault file at its path, keeping a note the vault no longer has under the path it was attached with (https://github.com/Brevilabs/obsidian-copilot-private/issues/612), and answers once that message's turn ends", async () => {
       const chat = new FakeHostChat();
       let endTurn = () => {};
       chat.sendPrompt.mockReturnValue({
@@ -120,7 +120,7 @@ describe("chatCommands", () => {
       ).then(settled);
       expect(chat.sendPrompt).toHaveBeenCalledWith(
         "Summarize these",
-        { notes: [plan], urls: [], folders: ["Research"] },
+        { notes: [plan, { path: "Gone.md", basename: "Gone" }], urls: [], folders: ["Research"] },
         [IMAGE]
       );
       expect(chat.sendPrompt.mock.calls[0][1]?.notes[0]).toBe(plan);

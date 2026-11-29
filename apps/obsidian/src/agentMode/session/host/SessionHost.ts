@@ -5,7 +5,6 @@ import {
   runChatCommand,
   type CommandChat,
   type CommandHost,
-  type HostCommandResult,
 } from "@/agentMode/session/host/chatCommands";
 import type {
   AgentChatMessage,
@@ -65,7 +64,7 @@ function memoized<T extends object, P>(convert: (value: T) => P): (value: T) => 
   };
 }
 
-function plainContext(context: MessageContext): MessageContext<NoteRef> {
+function plainContext(context: MessageContext<NoteRef>): MessageContext<NoteRef> {
   return {
     ...context,
     notes: context.notes.map((note) => ({ path: note.path, basename: note.basename })),
@@ -89,7 +88,7 @@ function plainQueuedPrompt(prompt: QueuedPrompt): PlainQueuedPrompt<MessageConte
   return prompt.context?.notes.length ? queuedPromptWithPlainNotes(prompt) : prompt;
 }
 
-function plainResult(result: HostCommandResult): LiveChatCommandResult {
+function plainResult(result: LiveChatCommandResult): LiveChatCommandResult {
   return result.ok && result.withdrawnPrompts
     ? { ...result, withdrawnPrompts: result.withdrawnPrompts.map(plainQueuedPrompt) }
     : result;
