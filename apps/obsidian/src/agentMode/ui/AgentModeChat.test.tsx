@@ -75,7 +75,6 @@ function makeManager({
     getIsStarting: jest.fn(() => starting),
     getLastError: jest.fn(() => lastError),
     getActiveSession: jest.fn(() => null),
-    getActiveChatUIState: jest.fn(() => null),
     getOrCreateActiveSession,
   } as unknown as AgentSessionManager & { getOrCreateActiveSession: jest.Mock };
   return { manager, getOrCreateActiveSession };
@@ -206,7 +205,6 @@ describe("AgentModeChat", () => {
         poolSessions: [session("global-1")],
       });
       (manager.getActiveSession as jest.Mock).mockReturnValue(session("global-1"));
-      (manager.getActiveChatUIState as jest.Mock).mockReturnValue({});
       const customAgents = {} as CustomAgentStore;
       const hiddenAgentChats = {} as HiddenAgentChats;
 
@@ -311,7 +309,6 @@ describe("AgentModeChat", () => {
           poolSessions: [active],
         });
         (manager.getActiveSession as jest.Mock).mockReturnValue(active);
-        (manager.getActiveChatUIState as jest.Mock).mockReturnValue({});
         const { rerender } = renderChat(manager);
         const home = screen.getByTestId("agent-home");
         mockInstallState = state;

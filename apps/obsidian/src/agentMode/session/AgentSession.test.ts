@@ -4730,6 +4730,23 @@ describe("AgentSession", () => {
       });
     });
 
+    describe("acceptsMidTurnPrompts()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/509 reports whether the backend takes a message while the agent works", () => {
+        const mock = makeMockBackend();
+
+        expect(
+          makeSession(mock, {
+            getDescriptor: () => ClaudeBackendDescriptor,
+          }).acceptsMidTurnPrompts()
+        ).toBe(true);
+        expect(
+          makeSession(mock, {
+            getDescriptor: () => OpencodeBackendDescriptor,
+          }).acceptsMidTurnPrompts()
+        ).toBe(false);
+      });
+    });
+
     describe("canStopTasks()", () => {
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/748 reports whether the backend can stop one task on its own", () => {
         const mock = makeMockBackend();

@@ -8,13 +8,15 @@ export function useManagerSubscribe(
     (cb: () => void) => {
       if (!manager) return () => {};
       let unsubActive: (() => void) | null = null;
-      let lastUI: ReturnType<typeof manager.getActiveChatUIState> = null;
+      let lastActive: ReturnType<typeof manager.getActiveSession> = null;
       const rewireActive = (): void => {
-        const cur = manager.getActiveChatUIState();
-        if (cur === lastUI) return;
+        const cur = manager.getActiveSession();
+        if (cur === lastActive) return;
         unsubActive?.();
-        lastUI = cur;
-        unsubActive = cur?.subscribe(cb) ?? null;
+        lastActive = cur;
+        unsubActive =
+          cur?.subscribe({ onMessagesChanged: cb, onStatusChanged: cb, onModelChanged: cb }) ??
+          null;
       };
       rewireActive();
       const unsubManager = manager.subscribe(() => {

@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 670,
+    "imports": 667,
     "clientAccess": 151
   },
   "imports": {
@@ -195,7 +195,6 @@
       "@/agentMode/backends/registry",
       "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
       "@/agentMode/navigator/openSessionsSidebar",
-      "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/AgentSessionManager",
       "@/agentMode/session/feedback/feedbackOffer",
       "@/agents/CustomAgentStore",
@@ -332,11 +331,9 @@
     ],
     "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
     "apps/obsidian/src/agentMode/ui/agentModePickerHelpers.ts": [
-      "@/agentMode/session/AgentChatUIState",
       "@/agentMode/session/AgentSessionManager"
     ],
     "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": [
-      "@/agentMode/session/AgentChatUIState",
       "@/agentMode/session/AgentSession",
       "@/agentMode/session/AgentSessionManager",
       "@/agents/ui/CreateAgentForm"

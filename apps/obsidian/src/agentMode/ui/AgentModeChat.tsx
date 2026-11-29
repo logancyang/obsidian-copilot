@@ -76,11 +76,9 @@ export const AgentModeChat: React.FC<Props> = ({
   if (!manager) return null;
 
   const activeSession = manager.getActiveSession();
-  const backend = manager.getActiveChatUIState();
-  if (activeSession && backend) {
+  if (activeSession) {
     return (
       <AgentHome
-        backend={backend}
         sessionId={activeSession.internalId}
         chatInputId={activeSession.chatInputId}
         manager={manager}
