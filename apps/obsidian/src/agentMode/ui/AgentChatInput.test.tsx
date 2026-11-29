@@ -1280,6 +1280,38 @@ describe("AgentChatInput", () => {
       expect(updateUserMessageHistory).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ["while its turn runs", false],
+      ["while the agent works on an earlier one", true],
+    ])(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/612 says nothing and gives nothing back when the session client closes with the plugin %s",
+      async (_when, midTurn) => {
+        jest.mocked(Notice).mockClear();
+        const chat = {
+          sendMessage: jest.fn(() => ({ turn: new Promise<void>(() => {}) })),
+          takeWithdrawnPrompts: () => [],
+        } as unknown as FakeComposerChat;
+        let draft!: AgentInputDraftControls;
+        const store = new AgentInputDraftStore(
+          { workspace: { getActiveFile: () => null } } as unknown as App,
+          () => true
+        );
+        function Composer() {
+          draft = useAgentInputDrafts({ store, chatInputId: "input-1" });
+          return inputNode(chat, draft, { isLoading: midTurn, acceptsMidTurnMessages: midTurn });
+        }
+        render(<Composer />);
+        act(() => draft.setInput("mid reply"));
+        fireEvent.click(screen.getByText("send"));
+        await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+
+        await act(async () => clientFor(chat).client.dispose());
+
+        expect(Notice).not.toHaveBeenCalled();
+        expect(draft.input).toBe("");
+      }
+    );
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/788 shows Stop only while the main reply runs, not while the chat waits on background subagents", () => {
       const draft = makeDraft({ loading: false });
       const chat = makeBackend();

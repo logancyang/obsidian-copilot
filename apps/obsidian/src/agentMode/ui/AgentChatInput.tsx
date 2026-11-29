@@ -1,7 +1,12 @@
 import { expandCustomCommandPrefix } from "@/agentMode/session/expandCustomCommandPrefix";
 import { resolveActiveNoteToken } from "@/agentMode/session/resolveActiveNoteToken";
 import type { QueuedAgentMessage } from "@/agentMode/session/AgentInputDraftStore";
-import type { LiveChatCommand, LiveChatContext, PromptContent } from "@/agentMode/session/types";
+import type {
+  LiveChatCommand,
+  LiveChatCommandResult,
+  LiveChatContext,
+  PromptContent,
+} from "@/agentMode/session/types";
 import type { QueuedPrompt } from "@copilot/protocol/messages";
 import type { AgentInputDraftControls } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { useChatCommand } from "@/agentMode/ui/hooks/useSessionSlice";
@@ -144,6 +149,11 @@ function sendCommand({ text, context, promptContent }: QueuedAgentMessage): Live
     },
     promptContent,
   };
+}
+
+// The session client closes with the plugin while a sent message's turn runs, and the chat had already taken that message. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+function sendFailed(result: LiveChatCommandResult): boolean {
+  return !result.ok && result.code !== "disconnected";
 }
 
 function withVaultNotes(app: App, context: LiveChatContext): MessageContext {
@@ -333,7 +343,7 @@ export const AgentChatInput = memo(function AgentChatInput({
       setLoading(true);
       try {
         const result = await command(sendCommand(item));
-        if (!result.ok) new Notice("Failed to send message. Please try again.");
+        if (sendFailed(result)) new Notice("Failed to send message. Please try again.");
         else if (item.rawInput) updateUserMessageHistory(item.rawInput);
       } finally {
         setLoading(false);
@@ -346,7 +356,7 @@ export const AgentChatInput = memo(function AgentChatInput({
   const sendMidTurn = useCallback(
     (item: QueuedAgentMessage) => {
       void command(sendCommand(item)).then((result) => {
-        if (result.ok) {
+        if (!sendFailed(result)) {
           if (item.rawInput) updateUserMessageHistory(item.rawInput);
           return;
         }
