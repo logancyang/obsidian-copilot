@@ -1,5 +1,5 @@
 import { AI_SENDER } from "@/constants";
-import { logInfo, logWarn } from "@/logger";
+import { logError, logInfo, logWarn } from "@/logger";
 import { AgentMessageStore, type TranscriptSources } from "@/agentMode/session/AgentMessageStore";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@copilot/protocol/scope";
 import type { AgentSessionStatus } from "@copilot/protocol/session";
@@ -263,6 +263,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private continuedFrom: readonly string[] = NO_EARLIER_CHATS;
   private readonly turns: TurnTracker;
   private readonly heldPrompts: HeldPrompt[] = [];
+  private latestTurn: Promise<StopReason> | null = null;
   private readonly taskFiles = new Map<string, FileCaptures>();
   private readonly tasks = new Map<string, AgentTask>();
   private taskList: readonly AgentTask[] = EMPTY_TASKS;
@@ -800,6 +801,7 @@ export class AgentSession implements ChatStateHost, ChatView {
       sendsCompact,
       send
     );
+    this.latestTurn = turn;
     return { userMessageId, turn };
   }
 
@@ -1186,6 +1188,41 @@ export class AgentSession implements ChatStateHost, ChatView {
     feedbackText?: string
   ): boolean {
     return this.requests.finalizePlanDecision(proposalId, decision, feedbackText);
+  }
+
+  async resolvePlanProposal(
+    proposalId: string,
+    decision: PlanDecisionAction,
+    feedbackText?: string
+  ): Promise<void> {
+    const plan = this.getCurrentPlan();
+    if (!plan || plan.id !== proposalId || plan.decision !== "pending") return;
+    if (!plan.permissionGated || !plan.pendingToolCallId) {
+      logWarn("[AgentMode] non-gated plan card has no resolution path");
+      return;
+    }
+    // Codex publishes the card from its tool call before the permission request;
+    // finalizing earlier would hide the card and leave that request unanswered.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/551
+    if (!this.hasPendingPlanPermission()) return;
+    const trimmedFeedback = decision === "feedback" ? feedbackText?.trim() : undefined;
+    const sendNextTurn = !!trimmedFeedback && this.planFeedbackDelivery === "next_turn";
+    const pendingTurn = this.latestTurn;
+    // Some adapters end the turn on plan rejection without consuming a deny
+    // message. Their feedback must become a new user turn once this one settles.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/41
+    this.resolvePlanProposalPermission(
+      plan.pendingToolCallId,
+      decision === "approve",
+      sendNextTurn ? undefined : trimmedFeedback
+    );
+    this.finalizePlanDecision(plan.id, decision, trimmedFeedback);
+    if (sendNextTurn) {
+      await pendingTurn;
+      await this.sendPrompt(trimmedFeedback).turn.catch((error: unknown) => {
+        logError("[AgentMode] turn failed", error);
+      });
+    }
   }
 
   clearCurrentPlanIfModeLeft(): void {

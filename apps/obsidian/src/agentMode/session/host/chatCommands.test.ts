@@ -4,13 +4,17 @@ import {
   type ChatStateKey,
 } from "@/agentMode/session/chatExtension";
 import { actOnChatCard, runChatCommand } from "@/agentMode/session/host/chatCommands";
-import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
+import { FakeHostChat } from "@/agentMode/session/host/testing/fakeHostChats";
 import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import { writePermissionRequest } from "@/agentMode/session/testing/permissionPrompts";
-import type { AskUserQuestionPrompt, CurrentPlan } from "@/agentMode/session/types";
+import type {
+  AskUserQuestionPrompt,
+  CurrentPlan,
+  LiveChatCommand,
+} from "@/agentMode/session/types";
 import { logError } from "@/logger";
-import type { ChatCommand } from "@copilot/protocol/commands";
 import type { AgentTask } from "@copilot/protocol/tasks";
+import { TFile } from "obsidian";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
@@ -49,7 +53,18 @@ const COUNTER_CARD = defineChatExtension({
   },
 });
 
-const REJECT_PLAN: ChatCommand = { name: "resolvePlan", proposalId: "plan-1", decision: "reject" };
+const PLAN_WAITING = { currentPlan: PENDING_PLAN, pendingPlanPermission: true };
+
+const REJECT_PLAN: LiveChatCommand = {
+  name: "resolvePlan",
+  proposalId: "plan-1",
+  decision: "reject",
+};
+
+const IMAGE = { type: "image", mimeType: "image/png", data: "AQID" } as const;
+
+const makeNote = (path: string): TFile =>
+  new (TFile as unknown as new (path: string) => TFile)(path);
 
 const NOT_PENDING = { ok: false, code: "not_pending" };
 const INVALID = { ok: false, code: "invalid" };
@@ -64,8 +79,133 @@ describe("chatCommands", () => {
       });
     });
 
+    it.each<LiveChatCommand>([
+      { name: "send", text: "Hi" },
+      { name: "cancel" },
+      { name: "takeWithdrawnPrompts" },
+    ])("refuses $name for a chat that is not open as unknown_chat", async (command) => {
+      await expect(runChatCommand(null, command)).resolves.toMatchObject({
+        ok: false,
+        code: "unknown_chat",
+      });
+    });
+
+    it("sends a message to the chat with each note turned back into the vault file at its path, leaving out a note the vault no longer has, and answers once that message's turn ends", async () => {
+      const chat = new FakeHostChat();
+      let endTurn = () => {};
+      chat.sendPrompt.mockReturnValue({
+        userMessageId: "user-1",
+        turn: new Promise((resolve) => (endTurn = () => resolve("end_turn"))),
+      });
+      const plan = makeNote("Projects/Plan.md");
+      const findNote = (path: string) => (path === plan.path ? plan : null);
+      const settled = jest.fn();
+
+      const result = runChatCommand(
+        chat,
+        {
+          name: "send",
+          text: "Summarize these",
+          context: {
+            notes: [
+              { path: "Projects/Plan.md", basename: "Plan" },
+              { path: "Gone.md", basename: "Gone" },
+            ],
+            urls: [],
+            folders: ["Research"],
+          },
+          promptContent: [IMAGE],
+        },
+        { cardKinds: [], findNote }
+      ).then(settled);
+      expect(chat.sendPrompt).toHaveBeenCalledWith(
+        "Summarize these",
+        { notes: [plan], urls: [], folders: ["Research"] },
+        [IMAGE]
+      );
+      expect(chat.sendPrompt.mock.calls[0][1]?.notes[0]).toBe(plan);
+      expect(settled).not.toHaveBeenCalled();
+      endTurn();
+      await result;
+
+      expect(settled).toHaveBeenCalledWith({ ok: true });
+    });
+
+    it("answers a sent message whose turn fails as sent, leaving the failure in the host's log", async () => {
+      const chat = new FakeHostChat();
+      const error = new Error("ACP transport closed");
+      chat.sendPrompt.mockReturnValue({ userMessageId: "user-1", turn: Promise.reject(error) });
+
+      const result = await runChatCommand(chat, { name: "send", text: "Hi" });
+
+      expect(result).toEqual({ ok: true });
+      expect(logError).toHaveBeenCalledWith("[AgentMode] turn failed", error);
+    });
+
+    it("refuses a message whose text is not text as invalid, sending nothing", async () => {
+      const chat = new FakeHostChat();
+
+      const result = await runChatCommand(chat, { name: "send", text: 42 } as never);
+
+      expect(result).toMatchObject(INVALID);
+      expect(chat.sendPrompt).not.toHaveBeenCalled();
+    });
+
+    it("stops the chat's running reply and answers once the chat has", async () => {
+      const chat = new FakeHostChat();
+
+      const result = await runChatCommand(chat, { name: "cancel" });
+
+      expect(result).toEqual({ ok: true });
+      expect(chat.cancel).toHaveBeenCalledWith();
+    });
+
+    it("hands over the messages the agent withdrew before reading them", async () => {
+      const chat = new FakeHostChat();
+      const withdrawn = [{ id: "p-1", text: "Also check the intro" }];
+      chat.takeWithdrawnPrompts.mockReturnValue(withdrawn);
+
+      const result = await runChatCommand(chat, { name: "takeWithdrawnPrompts" });
+
+      expect(result).toEqual({ ok: true, withdrawnPrompts: withdrawn });
+    });
+
+    it.each([
+      [
+        "send",
+        (chat: FakeHostChat, error: Error) =>
+          chat.sendPrompt.mockImplementation(() => {
+            throw error;
+          }),
+      ],
+      ["cancel", (chat: FakeHostChat, error: Error) => chat.cancel.mockRejectedValue(error)],
+      [
+        "takeWithdrawnPrompts",
+        (chat: FakeHostChat, error: Error) =>
+          chat.takeWithdrawnPrompts.mockImplementation(() => {
+            throw error;
+          }),
+      ],
+    ] as const)(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 reports %s on a chat that throws as failed without the error's text, which stays in the host's log",
+      async (name, fail) => {
+        const chat = new FakeHostChat();
+        const error = new Error("Session is closed: /Users/someone/vault");
+        fail(chat, error);
+
+        const result = await runChatCommand(chat, { name, text: "Hi" });
+
+        expect(result).toEqual({
+          ok: false,
+          code: "failed",
+          message: "The host could not run this command.",
+        });
+        expect(logError).toHaveBeenCalledWith(`[AgentMode] ${name} failed`, error);
+      }
+    );
+
     it("answers a pending permission request with an option it offers", async () => {
-      const { chat } = fakeCommandChat({ permissions: [writePermissionRequest()] });
+      const chat = new FakeHostChat(null, null, { toolPermissions: [writePermissionRequest()] });
 
       const result = await runChatCommand(chat, {
         name: "resolvePermission",
@@ -78,7 +218,7 @@ describe("chatCommands", () => {
     });
 
     it("refuses a permission request that is no longer pending as not_pending, answering nothing", async () => {
-      const { chat } = fakeCommandChat();
+      const chat = new FakeHostChat();
 
       const result = await runChatCommand(chat, {
         name: "resolvePermission",
@@ -91,7 +231,7 @@ describe("chatCommands", () => {
     });
 
     it("refuses an option the permission request does not offer as invalid, answering nothing", async () => {
-      const { chat } = fakeCommandChat({ permissions: [writePermissionRequest()] });
+      const chat = new FakeHostChat(null, null, { toolPermissions: [writePermissionRequest()] });
 
       const result = await runChatCommand(chat, {
         name: "resolvePermission",
@@ -104,7 +244,7 @@ describe("chatCommands", () => {
     });
 
     it("answers a pending question with answers for its own keys, or with none to cancel it", async () => {
-      const { chat } = fakeCommandChat({ questions: [QUESTION] });
+      const chat = new FakeHostChat(null, null, { questions: [QUESTION] });
       const answers = { "Which tone?": "Warm", length: "Short" };
 
       const answered = await runChatCommand(chat, {
@@ -126,7 +266,7 @@ describe("chatCommands", () => {
     });
 
     it("refuses a question that is no longer pending as not_pending, answering nothing", async () => {
-      const { chat } = fakeCommandChat();
+      const chat = new FakeHostChat();
 
       const result = await runChatCommand(chat, {
         name: "answerQuestion",
@@ -143,7 +283,7 @@ describe("chatCommands", () => {
       ["an answer that is not text", { length: 3 }],
       ["answers that are not a record", ["Warm"]],
     ])("refuses answers with %s as invalid, answering nothing", async (_case, answers) => {
-      const { chat } = fakeCommandChat({ questions: [QUESTION] });
+      const chat = new FakeHostChat(null, null, { questions: [QUESTION] });
 
       const result = await runChatCommand(chat, {
         name: "answerQuestion",
@@ -156,7 +296,7 @@ describe("chatCommands", () => {
     });
 
     it("decides a plan waiting on its permission through the chat's plan decision and answers once that finishes", async () => {
-      const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+      const chat = new FakeHostChat(null, null, PLAN_WAITING);
       let finish = () => {};
       chat.resolvePlanProposal.mockImplementation(
         () => new Promise<undefined>((resolve) => (finish = () => resolve(undefined)))
@@ -180,18 +320,21 @@ describe("chatCommands", () => {
     it.each([
       [
         "another plan is current",
-        { plan: { ...PENDING_PLAN, id: "plan-2" }, planPermission: true },
+        { currentPlan: { ...PENDING_PLAN, id: "plan-2" }, pendingPlanPermission: true },
       ],
       [
         "the plan was decided",
-        { plan: { ...PENDING_PLAN, decision: "rejected" }, planPermission: true },
+        { currentPlan: { ...PENDING_PLAN, decision: "rejected" }, pendingPlanPermission: true },
       ],
-      ["its permission request has not arrived", { plan: PENDING_PLAN, planPermission: false }],
-      ["no plan is current", { plan: null, planPermission: true }],
+      [
+        "its permission request has not arrived",
+        { currentPlan: PENDING_PLAN, pendingPlanPermission: false },
+      ],
+      ["no plan is current", { currentPlan: null, pendingPlanPermission: true }],
     ] as const)(
       "refuses a plan decision as not_pending when %s, deciding nothing",
       async (_case, state) => {
-        const { chat } = fakeCommandChat(state);
+        const chat = new FakeHostChat(null, null, state);
 
         const result = await runChatCommand(chat, {
           name: "resolvePlan",
@@ -208,7 +351,7 @@ describe("chatCommands", () => {
       ["an unknown decision", { decision: "maybe" }],
       ["feedback that is not text", { decision: "feedback", feedbackText: 7 }],
     ])("refuses a plan decision with %s as invalid, deciding nothing", async (_case, fields) => {
-      const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+      const chat = new FakeHostChat(null, null, PLAN_WAITING);
 
       const result = await runChatCommand(chat, {
         name: "resolvePlan",
@@ -221,7 +364,10 @@ describe("chatCommands", () => {
     });
 
     it("stops a running background task", async () => {
-      const { chat } = fakeCommandChat({ tasks: [task("task-1", "running")] });
+      const chat = new FakeHostChat(null, null, {
+        canStopTasks: true,
+        tasks: [task("task-1", "running")],
+      });
 
       const result = await runChatCommand(chat, { name: "stopTask", taskId: "task-1" });
 
@@ -230,7 +376,7 @@ describe("chatCommands", () => {
     });
 
     it("refuses to stop a task when the agent cannot stop tasks as unsupported", async () => {
-      const { chat } = fakeCommandChat({ canStopTasks: false, tasks: [task("task-1", "running")] });
+      const chat = new FakeHostChat(null, null, { tasks: [task("task-1", "running")] });
 
       const result = await runChatCommand(chat, { name: "stopTask", taskId: "task-1" });
 
@@ -242,7 +388,7 @@ describe("chatCommands", () => {
       ["has ended", [task("task-1", "completed")]],
       ["is unknown", [task("task-2", "running")]],
     ])("refuses to stop a task that %s as not_pending", async (_case, tasks) => {
-      const { chat } = fakeCommandChat({ tasks });
+      const chat = new FakeHostChat(null, null, { canStopTasks: true, tasks });
 
       const result = await runChatCommand(chat, { name: "stopTask", taskId: "task-1" });
 
@@ -251,59 +397,61 @@ describe("chatCommands", () => {
     });
 
     it("withdraws a message waiting in the agent's queue", async () => {
-      const { chat } = fakeCommandChat({ queued: [{ id: "p-1", text: "Also check the intro" }] });
+      const chat = new FakeHostChat(null, null, {
+        canWithdrawPrompts: true,
+        queuedPrompts: [{ id: "p-1", text: "Also check the intro" }],
+      });
 
       const result = await runChatCommand(chat, { name: "withdrawMessage", promptId: "p-1" });
 
       expect(result).toEqual({ ok: true });
-      expect(chat.withdrawMessage).toHaveBeenCalledWith("p-1");
+      expect(chat.withdrawPrompt).toHaveBeenCalledWith("p-1");
     });
 
     it("refuses to withdraw a message when the agent cannot withdraw as unsupported", async () => {
-      const { chat } = fakeCommandChat({
-        canWithdraw: false,
-        queued: [{ id: "p-1", text: "Also check the intro" }],
+      const chat = new FakeHostChat(null, null, {
+        queuedPrompts: [{ id: "p-1", text: "Also check the intro" }],
       });
 
       const result = await runChatCommand(chat, { name: "withdrawMessage", promptId: "p-1" });
 
       expect(result).toMatchObject(UNSUPPORTED);
-      expect(chat.withdrawMessage).not.toHaveBeenCalled();
+      expect(chat.withdrawPrompt).not.toHaveBeenCalled();
     });
 
     it("refuses to withdraw a message that is no longer waiting as not_pending", async () => {
-      const { chat } = fakeCommandChat();
+      const chat = new FakeHostChat(null, null, { canWithdrawPrompts: true });
 
       const result = await runChatCommand(chat, { name: "withdrawMessage", promptId: "p-1" });
 
       expect(result).toMatchObject(NOT_PENDING);
-      expect(chat.withdrawMessage).not.toHaveBeenCalled();
+      expect(chat.withdrawPrompt).not.toHaveBeenCalled();
     });
 
     it("sends the waiting messages now and answers once the chat has done so", async () => {
-      const { chat } = fakeCommandChat();
+      const chat = new FakeHostChat();
 
       const result = await runChatCommand(chat, { name: "sendWaitingNow" });
 
       expect(result).toEqual({ ok: true });
-      expect(chat.sendWaitingNow).toHaveBeenCalledTimes(1);
+      expect(chat.cancel).toHaveBeenCalledWith({ keepUnread: true });
     });
 
     it("runs a chat card's action", async () => {
-      const { chat, cards } = fakeCommandChat();
+      const chat = new FakeHostChat();
 
       const result = await runChatCommand(
         chat,
         { name: "actOnChatCard", cardKey: "counter", action: "add", args: { by: 2 } },
-        [COUNTER_CARD]
+        { cardKinds: [COUNTER_CARD], findNote: () => null }
       );
 
       expect(result).toEqual({ ok: true });
-      expect(cards.readChatState(COUNTER)).toBe(2);
+      expect(chat.readChatState(COUNTER)).toBe(2);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/611 reports a chat method that throws as failed without the error's text, which stays in the host's log", async () => {
-      const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+      const chat = new FakeHostChat(null, null, PLAN_WAITING);
       const error = new Error("ENOENT: no such file '/Users/someone/vault/Plan.md'");
       chat.resolvePlanProposal.mockRejectedValue(error);
 
@@ -318,7 +466,7 @@ describe("chatCommands", () => {
     });
 
     it("refuses a command name it does not know as invalid", async () => {
-      const { chat } = fakeCommandChat();
+      const chat = new FakeHostChat();
 
       await expect(runChatCommand(chat, { name: "deleteChat" } as never)).resolves.toMatchObject(
         INVALID
@@ -328,7 +476,7 @@ describe("chatCommands", () => {
     it.each([null, undefined])(
       "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 answers a frame whose command is %p with one invalid result instead of leaving its sender waiting",
       async (command) => {
-        const { chat } = fakeCommandChat();
+        const chat = new FakeHostChat();
 
         await expect(runChatCommand(chat, command as never)).resolves.toMatchObject(INVALID);
       }

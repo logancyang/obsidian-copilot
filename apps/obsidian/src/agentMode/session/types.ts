@@ -10,6 +10,7 @@ import type {
   ModelSelection,
 } from "@copilot/protocol/backendState";
 import type { SessionClient } from "@copilot/protocol/client";
+import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
 import type { NoteRef } from "@copilot/protocol/messageContext";
 import type {
   AgentPlanEntry,
@@ -414,10 +415,16 @@ export interface AgentChatMessage<
   agentMentions?: readonly AgentMention[];
 }
 
-export type LiveChatMessage = AgentChatMessage<MessageContext<NoteRef>>;
+export type LiveChatMessage = AgentChatMessage<LiveChatContext>;
 
 export type LiveChatState = SessionState<LiveChatMessage>;
 
 export type LiveChatClient = SessionClient<LiveChatMessage>;
+
+export type LiveChatContext = MessageContext<NoteRef>;
+
+export type LiveChatCommand = ChatCommand<LiveChatContext>;
+
+export type LiveChatCommandResult = CommandResult<LiveChatContext>;
 
 export type NewAgentChatMessage = Omit<AgentChatMessage, "id"> & { id?: string };

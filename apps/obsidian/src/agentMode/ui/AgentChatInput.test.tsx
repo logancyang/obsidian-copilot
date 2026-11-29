@@ -2,15 +2,21 @@ import { ChatAgentsContext } from "@/agents/ui/chatAgents";
 import { THREE_AGENTS } from "@/agents/ui/testing/rosterFixtures";
 import { expandCustomCommandPrefix } from "@/agentMode/session/expandCustomCommandPrefix";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import { AgentInputDraftStore } from "@/agentMode/session/AgentInputDraftStore";
-import type { QueuedPrompt } from "@/agentMode/session/types";
+import type { LiveChatContext, PromptContent } from "@/agentMode/session/types";
+import type { QueuedPrompt } from "@copilot/protocol/messages";
 import type { AgentInputDraftControls } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
+import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import {
+  fakeSessionClient,
+  type FakeSessionClient,
+} from "@/agentMode/ui/testing/fakeSessionClient";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Notice, TFile, type App } from "obsidian";
 import type {
   ChatSelectedTextContext,
+  MessageContext,
   NoteSelectedTextContext,
   SelectedTextContext,
   WebSelectedTextContext,
@@ -134,11 +140,73 @@ jest.mock("@/services/webViewerService/activeWebTabSnapshot", () => ({
 }));
 
 let mockActiveFile: TFile | null = null;
+const vaultFiles = new Map<string, TFile>();
 const makeApp = (): App =>
-  ({ workspace: { getActiveFile: () => mockActiveFile } }) as unknown as App;
+  ({
+    workspace: { getActiveFile: () => mockActiveFile },
+    vault: { getAbstractFileByPath: (path: string) => vaultFiles.get(path) ?? null },
+  }) as unknown as App;
 
-const makeFile = (path: string): TFile =>
-  new (TFile as unknown as new (path: string) => TFile)(path);
+const makeFile = (path: string): TFile => {
+  const file = new (TFile as unknown as new (path: string) => TFile)(path);
+  vaultFiles.set(path, file);
+  return file;
+};
+
+interface FakeComposerChat {
+  sendMessage: jest.Mock<
+    { turn: Promise<void> } | undefined,
+    [string, MessageContext | undefined, PromptContent[] | undefined]
+  >;
+  cancel: jest.Mock<Promise<void> | undefined, []>;
+  takeWithdrawnPrompts: () => readonly QueuedPrompt<LiveChatContext>[];
+}
+
+const FAILED = {
+  ok: false,
+  code: "failed",
+  message: "The host could not run this command.",
+} as const;
+
+const clients = new WeakMap<object, FakeSessionClient>();
+
+function clientFor(chat: Partial<FakeComposerChat>): FakeSessionClient {
+  const known = clients.get(chat);
+  if (known) return known;
+  const fake = fakeSessionClient();
+  fake.answerCommands(({ command }) => {
+    const index = fake.commands.length - 1;
+    const settleWith = (outcome: unknown) =>
+      Promise.resolve(outcome).then(
+        () => fake.settleCommand(index, { ok: true }),
+        () => fake.settleCommand(index, FAILED)
+      );
+    switch (command.name) {
+      case "send": {
+        const context = command.context && {
+          ...command.context,
+          notes: command.context.notes.flatMap((note) => vaultFiles.get(note.path) ?? []),
+        };
+        try {
+          const sent = chat.sendMessage!(command.text, context, command.promptContent);
+          void settleWith(sent!.turn);
+        } catch {
+          return FAILED;
+        }
+        return null;
+      }
+      case "cancel":
+        void settleWith(chat.cancel?.());
+        return null;
+      case "takeWithdrawnPrompts":
+        return { ok: true, withdrawnPrompts: chat.takeWithdrawnPrompts?.() ?? [] };
+      default:
+        return { ok: true };
+    }
+  });
+  clients.set(chat, fake);
+  return fake;
+}
 
 const image = {
   type: "image/png",
@@ -181,37 +249,39 @@ const makeDraft = (overrides: Partial<AgentInputDraftControls> = {}): AgentInput
 });
 
 function inputNode(
-  backend: AgentChatBackend,
+  chat: Partial<FakeComposerChat>,
   draft: AgentInputDraftControls,
   extraProps: Partial<React.ComponentProps<typeof AgentChatInput>> = {}
 ) {
   return (
-    <AgentChatInput
-      backend={backend}
-      chatInputId="input-1"
-      draft={draft}
-      app={makeApp()}
-      updateUserMessageHistory={jest.fn()}
-      isStarting={false}
-      isLoading={draft.loading}
-      isReplyRunning={draft.loading}
-      queuedPrompts={[]}
-      acceptsMidTurnMessages={false}
-      hasPendingPlanPermission={false}
-      modelPickerOverride={undefined}
-      modePickerOverride={undefined}
-      onCycleMode={jest.fn()}
-      hasChatMovedFrom={NEVER_MOVED}
-      {...extraProps}
-    />
+    <SessionClientContext.Provider value={clientFor(chat).client}>
+      <AgentChatInput
+        liveChatId="chat-1"
+        chatInputId="input-1"
+        draft={draft}
+        app={makeApp()}
+        updateUserMessageHistory={jest.fn()}
+        isStarting={false}
+        isLoading={draft.loading}
+        isReplyRunning={draft.loading}
+        queuedPrompts={[]}
+        acceptsMidTurnMessages={false}
+        hasPendingPlanPermission={false}
+        modelPickerOverride={undefined}
+        modePickerOverride={undefined}
+        onCycleMode={jest.fn()}
+        hasChatMovedFrom={NEVER_MOVED}
+        {...extraProps}
+      />
+    </SessionClientContext.Provider>
   );
 }
 
 const renderInput = (
-  backend: AgentChatBackend,
+  chat: Partial<FakeComposerChat>,
   draft: AgentInputDraftControls,
   extraProps: Partial<React.ComponentProps<typeof AgentChatInput>> = {}
-) => render(inputNode(backend, draft, extraProps));
+) => render(inputNode(chat, draft, extraProps));
 
 function setupCancellation() {
   let settleTurn!: () => void;
@@ -219,7 +289,7 @@ function setupCancellation() {
   const cancellation = new Promise<void>((resolve) => {
     settleCancel = resolve;
   });
-  const backend = {
+  const chat = {
     sendMessage: jest.fn(() => ({
       turn: new Promise<void>((resolve) => {
         settleTurn = resolve;
@@ -230,7 +300,7 @@ function setupCancellation() {
       return cancellation;
     }),
     takeWithdrawnPrompts: () => [],
-  } as unknown as AgentChatBackend;
+  } as unknown as FakeComposerChat;
   let draft!: AgentInputDraftControls;
   const store = new AgentInputDraftStore(
     { workspace: { getActiveFile: () => null } } as unknown as App,
@@ -238,10 +308,10 @@ function setupCancellation() {
   );
   function Composer() {
     draft = useAgentInputDrafts({ store, chatInputId: "input-1" });
-    return inputNode(backend, draft);
+    return inputNode(chat, draft);
   }
   render(<Composer />);
-  return { backend, getDraft: () => draft, settleCancel, settleTurn: () => settleTurn() };
+  return { chat, getDraft: () => draft, settleCancel, settleTurn: () => settleTurn() };
 }
 
 describe("AgentChatInput", () => {
@@ -282,19 +352,19 @@ describe("AgentChatInput", () => {
           endLine: 3,
         };
         mockSelectedTextContexts = includeSelection ? [selection] : [];
-        const backend = {
+        const chat = {
           sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
           takeWithdrawnPrompts: () => [],
-        } as unknown as AgentChatBackend;
+        } as unknown as FakeComposerChat;
         const app = {
           workspace: { getActiveFile: () => note },
         } as unknown as App;
-        renderInput(backend, makeDraft({ includeActiveNote }), { app });
+        renderInput(chat, makeDraft({ includeActiveNote }), { app });
 
         fireEvent.click(screen.getByText("send"));
 
-        await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-        expect(jest.mocked(backend.sendMessage).mock.calls[0][1]).toEqual({
+        await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+        expect(jest.mocked(chat.sendMessage).mock.calls[0][1]).toEqual({
           notes: includeActiveNote ? [note] : [],
           urls: [],
           selectedTextContexts: includeSelection ? [selection] : undefined,
@@ -320,16 +390,16 @@ describe("AgentChatInput", () => {
       mockBuildWebTabsWithActiveSnapshot.mockImplementationOnce((_app, _tabs, includeActive) =>
         includeActive ? [activeTab] : []
       );
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
-      renderInput(backend, makeDraft({ includeActiveWebTab: true }));
+      } as unknown as FakeComposerChat;
+      renderInput(chat, makeDraft({ includeActiveWebTab: true }));
 
       fireEvent.click(screen.getByText("send"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][1]).toEqual({
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][1]).toEqual({
         notes: [],
         urls: [],
         selectedTextContexts: [selection],
@@ -338,14 +408,14 @@ describe("AgentChatInput", () => {
     });
 
     it("hints at @ for context and / for commands, naming the agent when one is given (https://github.com/Brevilabs/obsidian-copilot-private/issues/588)", () => {
-      const backend = { takeWithdrawnPrompts: () => [] } as unknown as AgentChatBackend;
-      const { unmount } = renderInput(backend, makeDraft());
+      const chat = { takeWithdrawnPrompts: () => [] } as unknown as FakeComposerChat;
+      const { unmount } = renderInput(chat, makeDraft());
       expect(screen.getByTestId("placeholder").textContent).toBe(
         "Ask anything • @ to add context • / for commands"
       );
       unmount();
 
-      renderInput(backend, makeDraft(), {
+      renderInput(chat, makeDraft(), {
         placeholder: "Ask Coco anything • @ to add context • / for commands",
       });
       expect(screen.getByTestId("placeholder").textContent).toBe(
@@ -356,29 +426,29 @@ describe("AgentChatInput", () => {
     it("sends text-only commands that expand to empty without an image-read error https://github.com/logancyang/obsidian-copilot/issues/2850", async () => {
       jest.mocked(expandCustomCommandPrefix).mockResolvedValueOnce({ text: "" });
       jest.mocked(Notice).mockClear();
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
-      renderInput(backend, makeDraft({ input: "/empty" }));
+      } as unknown as FakeComposerChat;
+      renderInput(chat, makeDraft({ input: "/empty" }));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       expect(Notice).not.toHaveBeenCalled();
     });
 
     it.each(["", "   ", "Describe this"])(
       "sends image content with draft %p https://github.com/logancyang/obsidian-copilot/issues/2850",
       async (input) => {
-        const backend = {
+        const chat = {
           sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
           cancel: jest.fn(),
           takeWithdrawnPrompts: () => [],
-        } as unknown as AgentChatBackend;
+        } as unknown as FakeComposerChat;
         const draft = makeDraft({ input, images: [image] });
-        renderInput(backend, draft);
+        renderInput(chat, draft);
         fireEvent.click(screen.getByText("send"));
-        await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-        expect(jest.mocked(backend.sendMessage).mock.calls[0].slice(0, 3)).toEqual([
+        await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+        expect(jest.mocked(chat.sendMessage).mock.calls[0].slice(0, 3)).toEqual([
           input.trim(),
           undefined,
           [imageBlock],
@@ -390,15 +460,15 @@ describe("AgentChatInput", () => {
     it.each(["", "   "])(
       "does not send empty draft %p without images https://github.com/logancyang/obsidian-copilot/issues/2850",
       async (input) => {
-        const backend = {
+        const chat = {
           sendMessage: jest.fn(),
           cancel: jest.fn(),
           takeWithdrawnPrompts: () => [],
-        } as unknown as AgentChatBackend;
+        } as unknown as FakeComposerChat;
         const draft = makeDraft({ input });
-        renderInput(backend, draft);
+        renderInput(chat, draft);
         await act(async () => fireEvent.click(screen.getByText("send")));
-        expect(backend.sendMessage).not.toHaveBeenCalled();
+        expect(chat.sendMessage).not.toHaveBeenCalled();
         expect(draft.resetCompose).not.toHaveBeenCalled();
       }
     );
@@ -414,15 +484,15 @@ describe("AgentChatInput", () => {
             return new ArrayBuffer(0);
           },
         } as File;
-        const backend = {
+        const chat = {
           sendMessage: jest.fn(),
           cancel: jest.fn(),
           takeWithdrawnPrompts: () => [],
-        } as unknown as AgentChatBackend;
+        } as unknown as FakeComposerChat;
         const draft = makeDraft({ input: "", images: [brokenImage], loading: true });
-        renderInput(backend, draft);
+        renderInput(chat, draft);
         await act(async () => fireEvent.click(screen.getByText("send")));
-        expect(backend.sendMessage).not.toHaveBeenCalled();
+        expect(chat.sendMessage).not.toHaveBeenCalled();
         expect(draft.setQueue).not.toHaveBeenCalled();
         expect(draft.setLoading).not.toHaveBeenCalled();
         expect(Notice).toHaveBeenCalledWith(
@@ -432,13 +502,13 @@ describe("AgentChatInput", () => {
     );
 
     it("keeps an image-only draft when the selected model lacks vision https://github.com/logancyang/obsidian-copilot/issues/2850", async () => {
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft({ input: "", images: [image] });
-      renderInput(backend, draft, {
+      renderInput(chat, draft, {
         modelPickerOverride: {
           models: [{ name: "text-only", provider: "agent", enabled: true, capabilities: [] }],
           value: "text-only|agent",
@@ -446,18 +516,18 @@ describe("AgentChatInput", () => {
         },
       });
       await act(async () => fireEvent.click(screen.getByText("send")));
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
       expect(draft.resetCompose).not.toHaveBeenCalled();
     });
 
     it("sends /compact without its image when the selected model lacks vision https://github.com/Brevilabs/obsidian-copilot-private/issues/634", async () => {
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft({ input: "/compact", images: [image] });
-      renderInput(backend, draft, {
+      renderInput(chat, draft, {
         modelPickerOverride: {
           models: [{ name: "text-only", provider: "agent", enabled: true, capabilities: [] }],
           value: "text-only|agent",
@@ -465,16 +535,16 @@ describe("AgentChatInput", () => {
         },
       });
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][0]).toBe("/compact");
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][2]).toBeUndefined();
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][0]).toBe("/compact");
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][2]).toBeUndefined();
     });
 
     it("preserves a queued image-only follow-up through normal auto-send https://github.com/logancyang/obsidian-copilot/issues/2850", async () => {
-      const { backend, getDraft, settleTurn } = setupCancellation();
+      const { chat, getDraft, settleTurn } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       act(() => getDraft().setSelectedImages([image]));
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(getDraft().queue).toHaveLength(1));
@@ -483,8 +553,8 @@ describe("AgentChatInput", () => {
 
       await act(async () => settleTurn());
 
-      expect(backend.sendMessage).toHaveBeenCalledTimes(2);
-      expect(jest.mocked(backend.sendMessage).mock.calls[1].slice(0, 3)).toEqual([
+      expect(chat.sendMessage).toHaveBeenCalledTimes(2);
+      expect(jest.mocked(chat.sendMessage).mock.calls[1].slice(0, 3)).toEqual([
         "",
         undefined,
         [imageBlock],
@@ -493,17 +563,17 @@ describe("AgentChatInput", () => {
       await act(async () => settleTurn());
     });
     it("returns queued follow-ups to the composer before cancellation settles the active turn https://github.com/Brevilabs/obsidian-copilot-private/issues/485", async () => {
-      const { backend, getDraft, settleCancel } = setupCancellation();
+      const { chat, getDraft, settleCancel } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       act(() => getDraft().setInput("queued follow-up"));
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(getDraft().queue).toHaveLength(1));
 
       await act(async () => fireEvent.click(screen.getByText("stop")));
 
-      expect(backend.sendMessage).toHaveBeenCalledTimes(1);
+      expect(chat.sendMessage).toHaveBeenCalledTimes(1);
       expect(getDraft().queue).toHaveLength(0);
       expect(getDraft().input).toBe("queued follow-up");
       expect(getDraft().loading).toBe(false);
@@ -511,10 +581,10 @@ describe("AgentChatInput", () => {
     });
 
     it("joins several queued follow-ups ahead of text typed since they were queued https://github.com/Brevilabs/obsidian-copilot-private/issues/485", async () => {
-      const { backend, getDraft, settleCancel } = setupCancellation();
+      const { chat, getDraft, settleCancel } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       act(() => getDraft().setInput("first follow-up"));
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(getDraft().queue).toHaveLength(1));
@@ -536,10 +606,10 @@ describe("AgentChatInput", () => {
     ])(
       "https://github.com/Brevilabs/obsidian-copilot-private/issues/634 restores queue $queued as $restored, keeping /compact only when it was queued alone",
       async ({ queued, restored }) => {
-        const { backend, getDraft, settleCancel } = setupCancellation();
+        const { chat, getDraft, settleCancel } = setupCancellation();
         act(() => getDraft().setInput("first turn"));
         fireEvent.click(screen.getByText("send"));
-        await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
         for (const [index, text] of queued.entries()) {
           act(() => getDraft().setInput(text));
           fireEvent.click(screen.getByText("send"));
@@ -554,7 +624,7 @@ describe("AgentChatInput", () => {
     );
 
     it("sends the chat's quotes and comments as the message's selected text and empties them from the draft https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", async () => {
-      const { backend, getDraft, settleCancel } = setupCancellation();
+      const { chat, getDraft, settleCancel } = setupCancellation();
       act(() => {
         getDraft().setInput("");
         getDraft().setQuotes([QUOTE, COMMENT]);
@@ -562,8 +632,8 @@ describe("AgentChatInput", () => {
 
       fireEvent.click(screen.getByText("send"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][1]?.selectedTextContexts).toEqual([
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][1]?.selectedTextContexts).toEqual([
         QUOTE,
         COMMENT,
       ]);
@@ -582,10 +652,10 @@ describe("AgentChatInput", () => {
     });
 
     it("returns a queued follow-up's quotes and comments to the composer, unlike note selections https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", async () => {
-      const { backend, getDraft, settleCancel } = setupCancellation();
+      const { chat, getDraft, settleCancel } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       act(() => {
         getDraft().setInput("and these");
         getDraft().setQuotes([COMMENT]);
@@ -602,10 +672,10 @@ describe("AgentChatInput", () => {
 
     it("returns a queued follow-up's notes and images to the composer https://github.com/Brevilabs/obsidian-copilot-private/issues/485", async () => {
       const note = makeFile("Queued.md");
-      const { backend, getDraft, settleCancel } = setupCancellation();
+      const { chat, getDraft, settleCancel } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       act(() => {
         getDraft().setInput("look at this");
         getDraft().setContextNotes([note]);
@@ -626,16 +696,16 @@ describe("AgentChatInput", () => {
     });
 
     it("sends the folders attached to the draft as the message's context (https://github.com/logancyang/obsidian-copilot/issues/3858)", async () => {
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
-      renderInput(backend, makeDraft({ contextFolders: ["Research/Pricing"] }));
+      } as unknown as FakeComposerChat;
+      renderInput(chat, makeDraft({ contextFolders: ["Research/Pricing"] }));
 
       fireEvent.click(screen.getByText("send"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][1]).toEqual({
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][1]).toEqual({
         notes: [],
         urls: [],
         folders: ["Research/Pricing"],
@@ -673,17 +743,17 @@ describe("AgentChatInput", () => {
       "sends $attached with no typed text as a message of its own https://github.com/Brevilabs/obsidian-copilot-private/issues/1044",
       async ({ draft, selections, context }) => {
         mockSelectedTextContexts = selections;
-        const backend = {
+        const chat = {
           sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
           takeWithdrawnPrompts: () => [],
-        } as unknown as AgentChatBackend;
-        renderInput(backend, makeDraft({ input: "", ...draft }));
+        } as unknown as FakeComposerChat;
+        renderInput(chat, makeDraft({ input: "", ...draft }));
 
         fireEvent.click(screen.getByText("send"));
 
-        await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-        expect(jest.mocked(backend.sendMessage).mock.calls[0][0]).toBe("");
-        expect(jest.mocked(backend.sendMessage).mock.calls[0][1]).toEqual(context);
+        await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+        expect(jest.mocked(chat.sendMessage).mock.calls[0][0]).toBe("");
+        expect(jest.mocked(chat.sendMessage).mock.calls[0][1]).toEqual(context);
       }
     );
 
@@ -695,36 +765,36 @@ describe("AgentChatInput", () => {
       "sends nothing from an empty draft whose only context is $only https://github.com/Brevilabs/obsidian-copilot-private/issues/1044",
       ({ button, draft: overrides }) => {
         mockActiveFile = makeFile("Open.md");
-        const backend = {
+        const chat = {
           sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
           takeWithdrawnPrompts: () => [],
-        } as unknown as AgentChatBackend;
+        } as unknown as FakeComposerChat;
         const draft = makeDraft({ input: "", ...overrides });
-        renderInput(backend, draft);
+        renderInput(chat, draft);
         jest.mocked(expandCustomCommandPrefix).mockClear();
 
         fireEvent.click(screen.getByText(button));
 
         expect(expandCustomCommandPrefix).not.toHaveBeenCalled();
-        expect(backend.sendMessage).not.toHaveBeenCalled();
+        expect(chat.sendMessage).not.toHaveBeenCalled();
       }
     );
 
     it("sends each agent the text @-mentions, other than the chat's own, as the message's context (https://github.com/Brevilabs/obsidian-copilot-private/issues/947)", async () => {
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       render(
         <ChatAgentsContext.Provider value={{ agents: THREE_AGENTS, self: "coco" }}>
-          {inputNode(backend, makeDraft({ input: "@Maya and @Coco, is this too long?" }))}
+          {inputNode(chat, makeDraft({ input: "@Maya and @Coco, is this too long?" }))}
         </ChatAgentsContext.Provider>
       );
 
       fireEvent.click(screen.getByText("send"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][1]).toEqual({
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][1]).toEqual({
         notes: [],
         urls: [],
         agents: ["Maya"],
@@ -735,16 +805,16 @@ describe("AgentChatInput", () => {
       const attached = makeFile("Attached.md");
       const mentioned = makeFile("Mentioned.md");
       mockMentionedNotes = [attached, mentioned];
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
-      renderInput(backend, makeDraft({ contextNotes: [attached], contextFolders: ["Research"] }));
+      } as unknown as FakeComposerChat;
+      renderInput(chat, makeDraft({ contextNotes: [attached], contextFolders: ["Research"] }));
 
       fireEvent.click(screen.getByText("send with mentions"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][1]).toEqual({
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][1]).toEqual({
         notes: [attached, mentioned],
         urls: [],
         folders: ["Research", "Daily"],
@@ -753,24 +823,24 @@ describe("AgentChatInput", () => {
 
     it("sends the active note as context when the text mentions it and its badge is off (https://github.com/Brevilabs/obsidian-copilot-private/issues/932)", async () => {
       const note = makeFile("Research.md");
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const app = { workspace: { getActiveFile: () => note } } as unknown as App;
-      renderInput(backend, makeDraft({ input: "Summarize {activeNote}" }), { app });
+      renderInput(chat, makeDraft({ input: "Summarize {activeNote}" }), { app });
 
       fireEvent.click(screen.getByText("send"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][1]?.notes).toEqual([note]);
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][1]?.notes).toEqual([note]);
     });
 
     it("returns the folders of queued follow-ups to the composer, each once (https://github.com/logancyang/obsidian-copilot/issues/3858)", async () => {
-      const { backend, getDraft, settleCancel } = setupCancellation();
+      const { chat, getDraft, settleCancel } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       for (const [text, folders] of [
         ["look in here", ["Research"]],
         ["and here", ["Research", "Daily"]],
@@ -790,26 +860,28 @@ describe("AgentChatInput", () => {
       await act(async () => settleCancel());
     });
 
-    it("returns messages the agent never read to the composer ahead of the draft, combined in send order with their notes and images (https://github.com/Brevilabs/obsidian-copilot-private/issues/747)", () => {
+    it("returns messages the agent never read to the composer ahead of the draft, combined in send order with their notes found in the vault and images (https://github.com/Brevilabs/obsidian-copilot-private/issues/747)", async () => {
       const note = makeFile("Steer.md");
-      const queued: QueuedPrompt[] = [
-        { id: "a", text: "first", context: { notes: [note], urls: [] } },
+      const queued: QueuedPrompt<LiveChatContext>[] = [
+        {
+          id: "a",
+          text: "first",
+          context: { notes: [{ path: "Steer.md", basename: "Steer" }], urls: [] },
+        },
         {
           id: "b",
           text: "second",
           promptContent: [{ type: "image", mimeType: "image/png", data: "AQID" }],
         },
       ];
-      let withdrawn: readonly QueuedPrompt[] = [];
-      const backend = {
-        sendMessage: jest.fn(),
-        cancel: jest.fn(),
+      let withdrawn: readonly QueuedPrompt<LiveChatContext>[] = [];
+      const chat = {
         takeWithdrawnPrompts: jest.fn(() => {
           const taken = withdrawn;
           withdrawn = [];
           return taken;
         }),
-      } as unknown as AgentChatBackend;
+      };
       const store = new AgentInputDraftStore(
         { workspace: { getActiveFile: () => null } } as unknown as App,
         () => true
@@ -817,17 +889,45 @@ describe("AgentChatInput", () => {
       let draft!: AgentInputDraftControls;
       function Composer({ queuedPrompts }: { queuedPrompts: readonly QueuedPrompt[] }) {
         draft = useAgentInputDrafts({ store, chatInputId: "input-1" });
-        return inputNode(backend, draft, { queuedPrompts });
+        return inputNode(chat, draft, { queuedPrompts });
       }
       const view = render(<Composer queuedPrompts={queued} />);
       act(() => draft.setInput("current draft"));
 
       withdrawn = queued;
-      view.rerender(<Composer queuedPrompts={[]} />);
+      await act(async () => view.rerender(<Composer queuedPrompts={[]} />));
 
       expect(draft.input).toBe("first\n\nsecond\n\ncurrent draft");
       expect(draft.contextNotes).toEqual([note]);
+      expect(draft.contextNotes[0]).toBe(note);
       expect(draft.images[0]).toMatchObject({ name: "queued-image-1.png" });
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 sends each note to its chat as a plain path and name, never the vault file the draft holds", async () => {
+      const note = makeFile("Projects/Plan.md");
+      const chat = {
+        sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
+      } as unknown as FakeComposerChat;
+      renderInput(chat, makeDraft({ contextNotes: [note], contextFolders: ["Research"] }));
+
+      fireEvent.click(screen.getByText("send"));
+
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      const sent = clientFor(chat).commands.find(({ command }) => command.name === "send")!.command;
+      expect(sent).toEqual({
+        name: "send",
+        text: "hello",
+        context: {
+          notes: [{ path: "Projects/Plan.md", basename: "Plan" }],
+          urls: [],
+          folders: ["Research"],
+          selectedTextContexts: undefined,
+          webTabs: undefined,
+          agents: undefined,
+        },
+        promptContent: undefined,
+      });
+      expect(sent.name === "send" && sent.context?.notes[0]).not.toBeInstanceOf(TFile);
     });
 
     it("restores resolved commands and prepends queued images before draft images https://github.com/Brevilabs/obsidian-copilot-private/issues/485", async () => {
@@ -916,14 +1016,14 @@ describe("AgentChatInput", () => {
     });
 
     it("keeps a subsequent turn running when the previous cancellation resolves https://github.com/Brevilabs/obsidian-copilot-private/issues/365", async () => {
-      const { backend, getDraft, settleCancel } = setupCancellation();
+      const { chat, getDraft, settleCancel } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       await act(async () => fireEvent.click(screen.getByText("stop")));
       act(() => getDraft().setInput("new turn after Stop"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(2));
       expect(getDraft().loading).toBe(true);
 
       await act(async () => settleCancel());
@@ -931,11 +1031,11 @@ describe("AgentChatInput", () => {
       expect(getDraft().loading).toBe(true);
     });
     it("returns queued follow-ups to the composer but keeps the active turn running when cancellation fails https://github.com/Brevilabs/obsidian-copilot-private/issues/365 https://github.com/Brevilabs/obsidian-copilot-private/issues/485", async () => {
-      const { backend, getDraft, settleTurn } = setupCancellation();
-      jest.mocked(backend.cancel).mockRejectedValueOnce(new Error("Cancellation failed"));
+      const { chat, getDraft, settleTurn } = setupCancellation();
+      jest.mocked(chat.cancel).mockRejectedValueOnce(new Error("Cancellation failed"));
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       act(() => getDraft().setInput("queued follow-up"));
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(getDraft().queue).toHaveLength(1));
@@ -947,21 +1047,21 @@ describe("AgentChatInput", () => {
       expect(getDraft().loading).toBe(true);
       await act(async () => settleTurn());
       expect(getDraft().loading).toBe(false);
-      expect(backend.sendMessage).toHaveBeenCalledTimes(1);
+      expect(chat.sendMessage).toHaveBeenCalledTimes(1);
     });
 
     it("sends queued follow-ups when the active turn finishes normally", async () => {
-      const { backend, getDraft, settleTurn } = setupCancellation();
+      const { chat, getDraft, settleTurn } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       act(() => getDraft().setInput("queued follow-up"));
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(getDraft().queue).toHaveLength(1));
 
       await act(async () => settleTurn());
 
-      expect(backend.sendMessage).toHaveBeenCalledTimes(2);
+      expect(chat.sendMessage).toHaveBeenCalledTimes(2);
       expect(getDraft().queue).toHaveLength(0);
       expect(getDraft().loading).toBe(true);
       await act(async () => settleTurn());
@@ -989,10 +1089,10 @@ describe("AgentChatInput", () => {
     ])(
       "https://github.com/Brevilabs/obsidian-copilot-private/issues/634 sends a queued /compact with $scenario as its own turn",
       async ({ queued, firstBatch, secondBatch }) => {
-        const { backend, getDraft, settleTurn } = setupCancellation();
+        const { chat, getDraft, settleTurn } = setupCancellation();
         act(() => getDraft().setInput("first turn"));
         fireEvent.click(screen.getByText("send"));
-        await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
         for (const [index, text] of queued.entries()) {
           act(() => getDraft().setInput(text));
           fireEvent.click(screen.getByText("send"));
@@ -1001,7 +1101,7 @@ describe("AgentChatInput", () => {
 
         await act(async () => settleTurn());
 
-        const sentTexts = () => jest.mocked(backend.sendMessage).mock.calls.map((call) => call[0]);
+        const sentTexts = () => jest.mocked(chat.sendMessage).mock.calls.map((call) => call[0]);
         expect(sentTexts().slice(1)).toEqual([firstBatch]);
         expect(getDraft().queue).toHaveLength(secondBatch === null ? 0 : 1);
         if (secondBatch !== null) {
@@ -1014,10 +1114,10 @@ describe("AgentChatInput", () => {
     );
 
     it("joins queued follow-ups that surround no /compact into one turn", async () => {
-      const { backend, getDraft, settleTurn } = setupCancellation();
+      const { chat, getDraft, settleTurn } = setupCancellation();
       act(() => getDraft().setInput("first turn"));
       fireEvent.click(screen.getByText("send"));
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       for (const [index, text] of ["foo", "bar"].entries()) {
         act(() => getDraft().setInput(text));
         fireEvent.click(screen.getByText("send"));
@@ -1026,7 +1126,7 @@ describe("AgentChatInput", () => {
 
       await act(async () => settleTurn());
 
-      expect(jest.mocked(backend.sendMessage).mock.calls[1][0]).toBe("foo\n\nbar");
+      expect(jest.mocked(chat.sendMessage).mock.calls[1][0]).toBe("foo\n\nbar");
       await act(async () => settleTurn());
     });
 
@@ -1035,18 +1135,18 @@ describe("AgentChatInput", () => {
       const turn = new Promise<void>((resolve) => {
         resolveTurn = resolve;
       });
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn })),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft();
 
-      const { unmount } = renderInput(backend, draft);
+      const { unmount } = renderInput(chat, draft);
       fireEvent.click(screen.getByText("send"));
 
       await waitFor(() => expect(draft.setLoading).toHaveBeenCalledWith(true));
-      expect(backend.sendMessage).toHaveBeenCalledTimes(1);
+      expect(chat.sendMessage).toHaveBeenCalledTimes(1);
 
       unmount();
 
@@ -1062,31 +1162,31 @@ describe("AgentChatInput", () => {
       const clearSelection = jest.requireMock("@/selection/selectionStore")
         .clearSelection as jest.Mock;
       clearSelection.mockClear();
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft();
-      const view = renderInput(backend, draft);
+      const view = renderInput(chat, draft);
 
-      view.rerender(inputNode(backend, draft, { chatInputId: "input-1" }));
+      view.rerender(inputNode(chat, draft, { chatInputId: "input-1" }));
       expect(clearSelection).not.toHaveBeenCalled();
-      view.rerender(inputNode(backend, draft, { chatInputId: "input-2" }));
+      view.rerender(inputNode(chat, draft, { chatInputId: "input-2" }));
       expect(clearSelection).toHaveBeenCalledTimes(1);
     });
 
     it("shows the running state while a plan-approved turn continues after the composer send settles (https://github.com/Brevilabs/obsidian-copilot-private/issues/41)", () => {
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft({ loading: false });
-      const view = renderInput(backend, draft, { isLoading: true, isReplyRunning: true });
+      const view = renderInput(chat, draft, { isLoading: true, isReplyRunning: true });
 
       expect(screen.getByTestId("generating-state").textContent).toBe("running");
-      view.rerender(inputNode(backend, draft, { isLoading: false, isReplyRunning: false }));
+      view.rerender(inputNode(chat, draft, { isLoading: false, isReplyRunning: false }));
       expect(screen.getByTestId("generating-state").textContent).toBe("idle");
     });
 
@@ -1095,7 +1195,7 @@ describe("AgentChatInput", () => {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      }) as unknown as AgentChatBackend;
+      }) as unknown as FakeComposerChat;
 
     const enqueuedItem = (setQueue: jest.Mock) => {
       const updater = setQueue.mock.calls[0][0] as (q: readonly unknown[]) => { id: string }[];
@@ -1103,39 +1203,39 @@ describe("AgentChatInput", () => {
     };
 
     it("queues the message instead of sending it while a turn is in flight", async () => {
-      const backend = makeBackend();
+      const chat = makeBackend();
       const draft = makeDraft({ loading: true });
 
-      renderInput(backend, draft);
+      renderInput(chat, draft);
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(draft.setQueue).toHaveBeenCalled());
 
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
       expect(enqueuedItem(draft.setQueue as jest.Mock).id).toMatch(/^queued-/);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/509 hands a message sent while the agent works straight to a backend that takes mid-turn input, instead of holding it", async () => {
-      const backend = makeBackend();
+      const chat = makeBackend();
       const draft = makeDraft({ input: "only the first two", loading: true });
 
-      renderInput(backend, draft, { acceptsMidTurnMessages: true });
+      renderInput(chat, draft, { acceptsMidTurnMessages: true });
       fireEvent.click(screen.getByText("send"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][0]).toBe("only the first two");
-      expect(jest.mocked(backend.sendMessage).mock.calls[0]).toHaveLength(3);
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][0]).toBe("only the first two");
+      expect(jest.mocked(chat.sendMessage).mock.calls[0]).toHaveLength(3);
       expect(draft.setQueue).not.toHaveBeenCalled();
       expect(draft.setLoading).not.toHaveBeenCalled();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/747 returns a message the session refuses while the agent works to the composer and says it failed", async () => {
       jest.mocked(Notice).mockClear();
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => {
           throw new Error("Session is closed");
         }),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       let draft!: AgentInputDraftControls;
       const store = new AgentInputDraftStore(
         { workspace: { getActiveFile: () => null } } as unknown as App,
@@ -1143,28 +1243,28 @@ describe("AgentChatInput", () => {
       );
       function Composer() {
         draft = useAgentInputDrafts({ store, chatInputId: "input-1" });
-        return inputNode(backend, draft, { isLoading: true, acceptsMidTurnMessages: true });
+        return inputNode(chat, draft, { isLoading: true, acceptsMidTurnMessages: true });
       }
       render(<Composer />);
       act(() => draft.setInput("keep this text"));
 
       fireEvent.click(screen.getByText("send"));
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
       expect(Notice).toHaveBeenCalledWith("Failed to send message. Please try again.");
       expect(draft.input).toBe("keep this text");
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/788 shows Stop only while the main reply runs, not while the chat waits on background subagents", () => {
       const draft = makeDraft({ loading: false });
-      const backend = makeBackend();
+      const chat = makeBackend();
 
       const { rerender } = render(
-        inputNode(backend, draft, { isLoading: true, isReplyRunning: false })
+        inputNode(chat, draft, { isLoading: true, isReplyRunning: false })
       );
       expect(screen.getByTestId("generating-state").textContent).toBe("idle");
 
-      rerender(inputNode(backend, draft, { isLoading: true, isReplyRunning: true }));
+      rerender(inputNode(chat, draft, { isLoading: true, isReplyRunning: true }));
       expect(screen.getByTestId("generating-state").textContent).toBe("running");
     });
 
@@ -1174,53 +1274,53 @@ describe("AgentChatInput", () => {
     ])(
       "https://github.com/Brevilabs/obsidian-copilot-private/issues/509 holds $scenario until the agent finishes, even on a backend that takes mid-turn input",
       async ({ input, isStarting = false }) => {
-        const backend = makeBackend();
+        const chat = makeBackend();
         const draft = makeDraft({ input, loading: true });
 
-        renderInput(backend, draft, { acceptsMidTurnMessages: true, isStarting });
+        renderInput(chat, draft, { acceptsMidTurnMessages: true, isStarting });
         fireEvent.click(screen.getByText("send"));
 
         await waitFor(() => expect(draft.setQueue).toHaveBeenCalled());
-        expect(backend.sendMessage).not.toHaveBeenCalled();
+        expect(chat.sendMessage).not.toHaveBeenCalled();
       }
     );
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/509 keeps held messages back until every message already handed to the agent has reached it", async () => {
-      const backend = makeBackend();
+      const chat = makeBackend();
       const held = { id: "queued-1", text: "/compact", rawInput: "/compact" };
       const queued = { id: "steer", text: "only the first two" };
 
-      const { rerender } = renderInput(backend, makeDraft({ queue: [held] }), {
+      const { rerender } = renderInput(chat, makeDraft({ queue: [held] }), {
         queuedPrompts: [queued],
         acceptsMidTurnMessages: true,
       });
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
 
       rerender(
-        inputNode(backend, makeDraft({ queue: [held] }), {
+        inputNode(chat, makeDraft({ queue: [held] }), {
           queuedPrompts: [],
           acceptsMidTurnMessages: true,
         })
       );
 
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      expect(jest.mocked(backend.sendMessage).mock.calls[0][0]).toBe("/compact");
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      expect(jest.mocked(chat.sendMessage).mock.calls[0][0]).toBe("/compact");
     });
 
     it("queues a message behind a plan-approved turn even after draft loading clears (https://github.com/Brevilabs/obsidian-copilot-private/issues/41)", async () => {
-      const backend = makeBackend();
+      const chat = makeBackend();
       const draft = makeDraft({ loading: false });
 
-      renderInput(backend, draft, { isLoading: true });
+      renderInput(chat, draft, { isLoading: true });
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(draft.setQueue).toHaveBeenCalled());
 
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
       expect(enqueuedItem(draft.setQueue as jest.Mock).id).toMatch(/^queued-/);
     });
 
     it("keeps queued images when the active model is known not to support vision", async () => {
-      const backend = makeBackend();
+      const chat = makeBackend();
       const draft = makeDraft({
         queue: [
           {
@@ -1232,7 +1332,7 @@ describe("AgentChatInput", () => {
         ],
       });
 
-      renderInput(backend, draft, {
+      renderInput(chat, draft, {
         modelPickerOverride: {
           models: [
             {
@@ -1248,7 +1348,7 @@ describe("AgentChatInput", () => {
       });
       await act(async () => {});
 
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
       expect(draft.setQueue).not.toHaveBeenCalled();
     });
 
@@ -1262,25 +1362,25 @@ describe("AgentChatInput", () => {
           }),
       } as unknown as File;
 
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft({ images: [slowImage] });
 
-      renderInput(backend, draft);
+      renderInput(chat, draft);
       fireEvent.click(screen.getByText("send"));
 
       await waitFor(() => expect(draft.resetCompose).toHaveBeenCalledTimes(1));
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
 
       await act(async () => {
         resolveRead(new ArrayBuffer(1));
         await Promise.resolve();
       });
-      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
-      const promptContent = (backend.sendMessage as jest.Mock).mock.calls[0][2];
+      await waitFor(() => expect(chat.sendMessage).toHaveBeenCalledTimes(1));
+      const promptContent = (chat.sendMessage as jest.Mock).mock.calls[0][2];
       expect(promptContent).toHaveLength(1);
       expect(promptContent[0].type).toBe("image");
     });
@@ -1294,15 +1394,15 @@ describe("AgentChatInput", () => {
             resolveRead = resolve;
           }),
       } as unknown as File;
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft({ input: "What was the codeword?", images: [slowImage] });
       let moved = false;
 
-      renderInput(backend, draft, { hasChatMovedFrom: (from) => moved && from === backend });
+      renderInput(chat, draft, { hasChatMovedFrom: (from) => moved && from === "chat-1" });
       fireEvent.click(screen.getByText("send"));
       await waitFor(() => expect(draft.resetCompose).toHaveBeenCalledTimes(1));
       moved = true;
@@ -1313,22 +1413,22 @@ describe("AgentChatInput", () => {
       const restoreImages = (draft.setSelectedImages as jest.Mock).mock.calls[0][0];
       expect(restoreText("typed meanwhile")).toBe("What was the codeword?\n\ntyped meanwhile");
       expect(restoreImages([])).toEqual([slowImage]);
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
     });
 
     it("drops a send when the composer is disabled (orphaned project)", async () => {
-      const backend = {
+      const chat = {
         sendMessage: jest.fn(() => ({ turn: Promise.resolve() })),
         cancel: jest.fn(),
         takeWithdrawnPrompts: () => [],
-      } as unknown as AgentChatBackend;
+      } as unknown as FakeComposerChat;
       const draft = makeDraft();
 
-      renderInput(backend, draft, { disabled: true });
+      renderInput(chat, draft, { disabled: true });
       fireEvent.click(screen.getByText("send"));
       await act(async () => {});
 
-      expect(backend.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).not.toHaveBeenCalled();
       expect(draft.setLoading).not.toHaveBeenCalledWith(true);
       expect(draft.resetCompose).not.toHaveBeenCalled();
     });

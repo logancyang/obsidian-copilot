@@ -1,10 +1,16 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentTranscriptOp } from "@/agentMode/session/AgentMessageStore";
-import { EMPTY_CHAT_EXTENSIONS, type ChatExtension } from "@/agentMode/session/chatExtension";
-import { runChatCommand, type CommandChat } from "@/agentMode/session/host/chatCommands";
+import {
+  NO_COMMAND_HOST,
+  runChatCommand,
+  type CommandChat,
+  type CommandHost,
+  type HostCommandResult,
+} from "@/agentMode/session/host/chatCommands";
 import type {
   AgentChatMessage,
   AskUserQuestionPrompt,
+  LiveChatCommandResult,
   LiveChatMessage,
   LiveChatState,
   QueuedPrompt,
@@ -25,24 +31,23 @@ import {
 } from "@copilot/protocol/session";
 import type { TranscriptOp } from "@copilot/protocol/transcript";
 
-export type HostChat = Pick<
-  AgentSession,
-  | "subscribe"
-  | "store"
-  | "getSessionUsage"
-  | "getPlanUsage"
-  | "getStatus"
-  | "isReplyRunning"
-  | "hasPendingPlanPermission"
-  | "getCurrentPlan"
-  | "getPendingToolPermissions"
-  | "getPendingAskUserQuestions"
-  | "getTasks"
-  | "getQueuedPrompts"
-  | "getChatStates"
-  | "canStopTasks"
-  | "canWithdrawPrompts"
->;
+export type HostChat = CommandChat &
+  Pick<
+    AgentSession,
+    | "subscribe"
+    | "store"
+    | "getSessionUsage"
+    | "getPlanUsage"
+    | "getStatus"
+    | "isReplyRunning"
+    | "hasPendingPlanPermission"
+    | "getCurrentPlan"
+    | "getPendingToolPermissions"
+    | "getPendingAskUserQuestions"
+    | "getTasks"
+    | "getQueuedPrompts"
+    | "getChatStates"
+  >;
 
 type LiveChatSlices = Omit<LiveChatState, "transcript">;
 
@@ -78,6 +83,12 @@ const queuedPromptWithPlainNotes = memoized(
 
 function plainQueuedPrompt(prompt: QueuedPrompt): PlainQueuedPrompt<MessageContext<NoteRef>> {
   return prompt.context?.notes.length ? queuedPromptWithPlainNotes(prompt) : prompt;
+}
+
+function plainResult(result: HostCommandResult): LiveChatCommandResult {
+  return result.ok && result.withdrawnPrompts
+    ? { ...result, withdrawnPrompts: result.withdrawnPrompts.map(plainQueuedPrompt) }
+    : result;
 }
 
 const plainQuestion = memoized(
@@ -148,7 +159,6 @@ function changedSliceKeys(before: LiveChatSlices, after: LiveChatSlices): SliceK
 
 export interface HostChats {
   getSession(id: string): HostChat | null;
-  getChatUIState(id: string): CommandChat | null;
 }
 
 export interface HostSliceSource<T> {
@@ -184,10 +194,10 @@ export class SessionHost {
   constructor(
     private readonly chats: HostChats,
     private readonly pickerCatalog: HostSliceSource<PickerCatalog>,
-    private readonly cardKinds: readonly ChatExtension<unknown>[] = EMPTY_CHAT_EXTENSIONS
+    private readonly commandHost: CommandHost = NO_COMMAND_HOST
   ) {}
 
-  connect(connection: Connection): (frame: ClientFrame) => void {
+  connect(connection: Connection): (frame: ClientFrame<LiveChatMessage>) => void {
     return (frame) => this.receive(connection, frame);
   }
 
@@ -198,7 +208,7 @@ export class SessionHost {
     this.hostFeed = null;
   }
 
-  private receive(connection: Connection, frame: ClientFrame): void {
+  private receive(connection: Connection, frame: ClientFrame<LiveChatMessage>): void {
     if (frame.feed === "host") {
       if (frame.type === "subscribe") this.subscribeHost(connection);
       else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
@@ -215,9 +225,9 @@ export class SessionHost {
       }
       case "command": {
         const { liveChatId, id, command } = frame;
-        const chat = this.chats.getChatUIState(liveChatId);
-        void runChatCommand(chat, command, this.cardKinds).then((result) =>
-          connection({ type: "result", feed: "chat", liveChatId, id, result })
+        const chat = this.chats.getSession(liveChatId);
+        void runChatCommand(chat, command, this.commandHost).then((result) =>
+          connection({ type: "result", feed: "chat", liveChatId, id, result: plainResult(result) })
         );
         return;
       }

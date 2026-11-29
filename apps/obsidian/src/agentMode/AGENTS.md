@@ -141,9 +141,11 @@ Then in either case:
 - "A chat UI component that acts on a chat" → send a `ChatCommand`
   (`packages/protocol/src/commands.ts`) with `useChatCommand(liveChatId)`,
   never a call into `AgentChatBackend` or a session; its effect arrives as
-  ops, and its one result says only whether the host ran it. The host checks
-  and runs it in `session/host/chatCommands.ts` with the chat's existing
-  methods
+  ops, and its one result says whether the host ran it (and, for
+  `takeWithdrawnPrompts`, hands back the withdrawn messages). The host checks
+  and runs it in `session/host/chatCommands.ts` against the chat's own
+  `AgentSession` methods; a note in a `send` arrives as a `NoteRef` and the
+  host looks it up in the vault there
 - "Which chat id is which" → `SessionId` is the agent's own session id
   (`backendSessionId`, on backend events and permission prompts);
   `LiveChatId` is `AgentSession.internalId`, one per chat while it is live on

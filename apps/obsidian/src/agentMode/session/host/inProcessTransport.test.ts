@@ -8,13 +8,13 @@ import {
 } from "@/agentMode/session/host/testing/fakeHostChats";
 import { EMPTY_PICKER_CATALOG } from "@copilot/protocol/pickerCatalog";
 import type { SessionClient } from "@copilot/protocol/client";
-import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 import { defineChatExtension } from "@/agentMode/session/chatExtension";
-import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
+import { mockTFile } from "@/__tests__/mockObsidian";
 import { writePermissionRequest } from "@/agentMode/session/testing/permissionPrompts";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
+import type { LiveChatCommand, LiveChatCommandResult } from "@/agentMode/session/types";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
@@ -28,7 +28,15 @@ function hostWith(chat: FakeHostChat): SessionHost {
   );
 }
 
-const EVERY_COMMAND: readonly ChatCommand[] = [
+const EVERY_COMMAND: readonly LiveChatCommand[] = [
+  {
+    name: "send",
+    text: "Summarize",
+    context: { notes: [{ path: "Plan.md", basename: "Plan" }], urls: [], folders: ["Research"] },
+    promptContent: [{ type: "image", mimeType: "image/png", data: "AQID" }],
+  },
+  { name: "cancel" },
+  { name: "takeWithdrawnPrompts" },
   { name: "resolvePermission", toolCallId: "tc-write", optionId: "allow_once" },
   { name: "resolvePermission", toolCallId: "tc-write", optionId: "allow_always" },
   { name: "answerQuestion", requestId: "q-1", answers: { "Which?": "a" } },
@@ -109,15 +117,21 @@ describe("inProcessTransport", () => {
     });
 
     it("carries every chat command and each kind of result as plain data a JSON round trip leaves unchanged", async () => {
-      const { chat } = fakeCommandChat({
-        permissions: [writePermissionRequest()],
-        canWithdraw: false,
-      });
-      chat.sendWaitingNow.mockRejectedValue(new Error("cancel failed"));
+      const note = mockTFile({ path: "Plan.md", basename: "Plan", extension: "md" });
+      const chat = new FakeHostChat(null, null, { toolPermissions: [writePermissionRequest()] });
+      chat.cancel.mockRejectedValue(new Error("cancel failed"));
+      chat.takeWithdrawnPrompts.mockReturnValue([
+        { id: "p-1", text: "Also this", context: { notes: [note], urls: [] } },
+      ]);
       const host = new SessionHost(
-        new FakeHostChats({}, { "chat-1": chat }),
+        new FakeHostChats({ "chat-1": chat }),
         new FakeHostSlice(EMPTY_PICKER_CATALOG),
-        [defineChatExtension({ key: { id: "note", initial: "" }, actions: { set: () => "Hi" } })]
+        {
+          cardKinds: [
+            defineChatExtension({ key: { id: "note", initial: "" }, actions: { set: () => "Hi" } }),
+          ],
+          findNote: (path) => (path === note.path ? note : null),
+        }
       );
       const crossed: (ClientFrame | HostFrame)[] = [];
       const client = connectInProcess({
@@ -131,7 +145,7 @@ describe("inProcessTransport", () => {
         return frame;
       }
 
-      const results: CommandResult[] = await Promise.all([
+      const results: LiveChatCommandResult[] = await Promise.all([
         ...EVERY_COMMAND.map((command) => client.command("chat-1", command)),
         client.command("chat-closed", { name: "sendWaitingNow" }),
       ]);
@@ -158,13 +172,7 @@ describe("inProcessTransport", () => {
     });
 
     it("outside production, refuses to send a command holding a value JSON cannot carry", async () => {
-      const { chat } = fakeCommandChat();
-      const client = connectInProcess(
-        new SessionHost(
-          new FakeHostChats({}, { "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
-        )
-      );
+      const client = connectInProcess(hostWith(new FakeHostChat()));
 
       await expect(
         client.command("chat-1", {

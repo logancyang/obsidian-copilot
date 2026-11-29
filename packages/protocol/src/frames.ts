@@ -7,12 +7,20 @@ export type ChatFeed = { feed: "chat"; liveChatId: LiveChatId };
 
 export type HostFeed = { feed: "host" };
 
-export type ClientFrame =
+export type ClientFrame<M extends TranscriptMessage = TranscriptMessage> =
   | ({ type: "subscribe" | "unsubscribe" } & (ChatFeed | HostFeed))
-  | (ChatFeed & { type: "command"; id: number; command: ChatCommand });
+  | (ChatFeed & {
+      type: "command";
+      id: number;
+      command: ChatCommand<Exclude<M["context"], undefined>>;
+    });
 
 export type HostFrame<M extends TranscriptMessage = TranscriptMessage> =
-  | (ChatFeed & { type: "result"; id: number; result: CommandResult })
+  | (ChatFeed & {
+      type: "result";
+      id: number;
+      result: CommandResult<Exclude<M["context"], undefined>>;
+    })
   | (ChatFeed & { type: "snapshot"; seq: number; state: SessionState<M> })
   | (ChatFeed & { type: "ops"; from: number; ops: readonly SessionOp<M>[] })
   | (HostFeed & { type: "snapshot"; seq: number; state: HostState })

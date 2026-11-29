@@ -801,16 +801,17 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const showProjectShelf = isProjectContextInline ? !isOrphanedProject : projectPlacement !== null;
 
   const hasChatMovedFrom = useCallback(
-    (from: AgentChatBackend) =>
-      manager.getActiveSession()?.chatInputId === chatInputId &&
-      manager.getActiveChatUIState() !== from,
+    (from: string) => {
+      const active = manager.getActiveSession();
+      return active?.chatInputId === chatInputId && active.internalId !== from;
+    },
     [manager, chatInputId]
   );
 
   const composerNode = (
     <ChatAgentsContext.Provider value={chatAgents}>
       <AgentChatInput
-        backend={backend}
+        liveChatId={sessionId}
         chatInputId={chatInputId}
         draft={draft}
         app={app}

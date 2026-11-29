@@ -1,16 +1,26 @@
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
+import type { AgentSession } from "@/agentMode/session/AgentSession";
 import {
   EMPTY_CHAT_EXTENSIONS,
   INVALID_CARD_ARGS,
   type ChatExtension,
   type ChatStateHost,
 } from "@/agentMode/session/chatExtension";
-import type { AskUserQuestionPrompt, PlanDecisionAction } from "@/agentMode/session/types";
+import type {
+  AskUserQuestionPrompt,
+  LiveChatCommand,
+  LiveChatContext,
+  PlanDecisionAction,
+} from "@/agentMode/session/types";
 import { logError } from "@/logger";
-import type { ChatCommand, CommandRefusalCode, CommandResult } from "@copilot/protocol/commands";
+import type { MessageContext } from "@/types/message";
+import type { CommandRefusal, CommandRefusalCode, CommandResult } from "@copilot/protocol/commands";
+import type { TFile } from "obsidian";
 
 export type CommandChat = Pick<
-  AgentChatBackend,
+  AgentSession,
+  | "sendPrompt"
+  | "cancel"
+  | "takeWithdrawnPrompts"
   | "getPendingToolPermissions"
   | "resolveToolPermission"
   | "getPendingAskUserQuestions"
@@ -21,17 +31,28 @@ export type CommandChat = Pick<
   | "canStopTasks"
   | "getTasks"
   | "stopTask"
-  | "canWithdrawMessages"
+  | "canWithdrawPrompts"
   | "getQueuedPrompts"
-  | "withdrawMessage"
-  | "sendWaitingNow"
+  | "withdrawPrompt"
   | "readChatState"
   | "updateChatState"
 >;
 
-type ChatCardCommand = Extract<ChatCommand, { name: "actOnChatCard" }>;
+export type HostCommandResult = CommandResult<MessageContext>;
 
-const OK: CommandResult = Object.freeze({ ok: true });
+export interface CommandHost {
+  readonly cardKinds: readonly ChatExtension<unknown>[];
+  findNote(path: string): TFile | null;
+}
+
+export const NO_COMMAND_HOST: CommandHost = Object.freeze({
+  cardKinds: EMPTY_CHAT_EXTENSIONS,
+  findNote: () => null,
+});
+
+type ChatCardCommand = Extract<LiveChatCommand, { name: "actOnChatCard" }>;
+
+const OK: HostCommandResult = Object.freeze({ ok: true });
 
 const PLAN_DECISIONS: readonly PlanDecisionAction[] = Object.freeze([
   "approve",
@@ -39,22 +60,22 @@ const PLAN_DECISIONS: readonly PlanDecisionAction[] = Object.freeze([
   "feedback",
 ]);
 
-function refuse(code: CommandRefusalCode, message: string): CommandResult {
+function refuse(code: CommandRefusalCode, message: string): CommandRefusal {
   return { ok: false, code, message };
 }
 
 // A command can come from any device, so the host checks it against the chat before it runs anything, and the first answer to a prompt wins. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
 export async function runChatCommand(
   chat: CommandChat | null,
-  command: ChatCommand,
-  cardKinds: readonly ChatExtension<unknown>[] = EMPTY_CHAT_EXTENSIONS
-): Promise<CommandResult> {
+  command: LiveChatCommand,
+  host: CommandHost = NO_COMMAND_HOST
+): Promise<HostCommandResult> {
   if (!chat) return refuse("unknown_chat", "That chat is not open.");
   if (typeof command !== "object" || command === null) {
     return refuse("invalid", "That is not a command.");
   }
   try {
-    return await run(chat, command, cardKinds);
+    return await run(chat, command, host);
   } catch (error) {
     // An exception's text can name local paths, and a result can cross to another device, so the error stays in the host's log. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
     logError(`[AgentMode] ${command.name} failed`, error);
@@ -64,10 +85,23 @@ export async function runChatCommand(
 
 async function run(
   chat: CommandChat,
-  command: ChatCommand,
-  cardKinds: readonly ChatExtension<unknown>[]
-): Promise<CommandResult> {
+  command: LiveChatCommand,
+  host: CommandHost
+): Promise<HostCommandResult> {
   switch (command.name) {
+    case "send": {
+      if (typeof command.text !== "string") return refuse("invalid", "That is not a message.");
+      const context = command.context && withVaultNotes(command.context, host);
+      const { turn } = chat.sendPrompt(command.text, context, command.promptContent);
+      // The composer holds the messages it sends after this one until this turn ends, so the result waits for it. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+      await turn.catch((error: unknown) => logError("[AgentMode] turn failed", error));
+      return OK;
+    }
+    case "cancel":
+      await chat.cancel();
+      return OK;
+    case "takeWithdrawnPrompts":
+      return { ok: true, withdrawnPrompts: chat.takeWithdrawnPrompts() };
     case "resolvePermission": {
       const request = chat
         .getPendingToolPermissions()
@@ -116,22 +150,32 @@ async function run(
       await chat.stopTask(command.taskId);
       return OK;
     case "withdrawMessage":
-      if (!chat.canWithdrawMessages()) {
+      if (!chat.canWithdrawPrompts()) {
         return refuse("unsupported", "This agent cannot withdraw a message.");
       }
       if (!chat.getQueuedPrompts().some(({ id }) => id === command.promptId)) {
         return refuse("not_pending", "That message is no longer waiting.");
       }
-      await chat.withdrawMessage(command.promptId);
+      await chat.withdrawPrompt(command.promptId);
       return OK;
     case "sendWaitingNow":
-      await chat.sendWaitingNow();
+      await chat.cancel({ keepUnread: true });
       return OK;
     case "actOnChatCard":
-      return actOnChatCard(chat, command, cardKinds);
+      return actOnChatCard(chat, command, host.cardKinds);
     default:
       return refuse("invalid", "The host does not know this command.");
   }
+}
+
+function withVaultNotes(context: LiveChatContext, host: CommandHost): MessageContext {
+  return {
+    ...context,
+    notes: context.notes.flatMap((note) => {
+      const file = host.findNote(note.path);
+      return file ? [file] : [];
+    }),
+  };
 }
 
 function answersFit(request: AskUserQuestionPrompt, answers: unknown): boolean {
@@ -147,7 +191,7 @@ export function actOnChatCard(
   chat: ChatStateHost,
   { cardKey, action, args }: Omit<ChatCardCommand, "name">,
   cardKinds: readonly ChatExtension<unknown>[]
-): CommandResult {
+): HostCommandResult {
   const kind = cardKinds.find(({ key }) => key.id === cardKey);
   if (!kind) return refuse("invalid", "No chat card has that key.");
   const act =

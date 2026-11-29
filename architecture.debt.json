@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 671,
+    "imports": 670,
     "clientAccess": 151
   },
   "imports": {
@@ -161,7 +161,6 @@
       "@/settings/model"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatInput.tsx": [
-      "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/AgentInputDraftStore",
       "@/agentMode/session/expandCustomCommandPrefix",
       "@/agentMode/session/resolveActiveNoteToken",

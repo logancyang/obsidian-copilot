@@ -1872,10 +1872,6 @@ export class AgentSessionManager {
     return null;
   }
 
-  getChatUIState(id: string): AgentChatUIState | null {
-    return this.chatUIStates.get(id) ?? null;
-  }
-
   getActiveSession(): AgentSession | null {
     return this.activeSessionId ? (this.sessions.get(this.activeSessionId) ?? null) : null;
   }
