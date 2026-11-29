@@ -5,6 +5,13 @@ import {
   type ChatExtension,
   type ChatStateHost,
 } from "@/agentMode/session/chatExtension";
+import {
+  NO_CHAT_PICKERS,
+  selectMode,
+  selectModel,
+  type ChatPickers,
+  type PickerChat,
+} from "@/agentMode/session/host/chatPickers";
 import type {
   AskUserQuestionPrompt,
   LiveChatCommand,
@@ -36,16 +43,19 @@ export type CommandChat = Pick<
   | "withdrawPrompt"
   | "readChatState"
   | "updateChatState"
->;
+> &
+  PickerChat;
 
 export interface CommandHost {
   readonly cardKinds: readonly ChatExtension<unknown>[];
   findNote(path: string): TFile | null;
+  readonly pickers: ChatPickers;
 }
 
 export const NO_COMMAND_HOST: CommandHost = Object.freeze({
   cardKinds: EMPTY_CHAT_EXTENSIONS,
   findNote: () => null,
+  pickers: NO_CHAT_PICKERS,
 });
 
 type ChatCardCommand = Extract<LiveChatCommand, { name: "actOnChatCard" }>;
@@ -162,6 +172,10 @@ async function run(
       return OK;
     case "actOnChatCard":
       return actOnChatCard(chat, command, host.cardKinds);
+    case "selectModel":
+      return selectModel(chat, command, host.pickers);
+    case "selectMode":
+      return selectMode(chat, command, host.pickers);
     default:
       return refuse("invalid", "The host does not know this command.");
   }

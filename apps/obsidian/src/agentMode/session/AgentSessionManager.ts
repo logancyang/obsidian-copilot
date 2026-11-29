@@ -1365,12 +1365,11 @@ export class AgentSessionManager {
   }
 
   async applySelection(
-    patch: { baseModelId?: string; effort?: string | null },
-    opts?: { expectBackendId?: BackendId }
+    internalId: string,
+    patch: { baseModelId?: string; effort?: string | null }
   ): Promise<void> {
-    const session = this.getActiveSession();
+    const session = this.sessions.get(internalId);
     if (!session) return;
-    if (opts?.expectBackendId && session.backendId !== opts.expectBackendId) return;
     const current = session.getState()?.model?.current;
     if (!current) return;
     const descriptor = this.resolveDescriptor(session.backendId);
@@ -1382,9 +1381,10 @@ export class AgentSessionManager {
     this.repairDefaultEffort(session.backendId, session.getState());
   }
 
-  async applyMode(backendId: BackendId, mode: CopilotMode, spec: ModeApplySpec): Promise<void> {
-    const session = this.getActiveSession();
-    if (!session || session.backendId !== backendId) return;
+  async applyMode(internalId: string, mode: CopilotMode, spec: ModeApplySpec): Promise<void> {
+    const session = this.sessions.get(internalId);
+    if (!session) return;
+    const { backendId } = session;
     const latestMapping = this.resolveDescriptor(backendId).getModeMapping?.(null, null);
     const latestNativeId =
       latestMapping?.kind === "setMode" ? latestMapping.canonical[mode] : undefined;

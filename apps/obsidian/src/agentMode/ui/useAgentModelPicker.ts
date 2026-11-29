@@ -1,10 +1,13 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
 import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import { modelStateSignature } from "@/agentMode/session/translateBackendState";
-import { useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
+import {
+  useChatCommand,
+  useHostSlice,
+  useLiveChatState,
+} from "@/agentMode/ui/hooks/useSessionSlice";
+import type { LiveChatId } from "@copilot/protocol/session";
 import { buildAgentModelPicker } from "./agentModelPickerHelpers";
-import { useManagerSubscribe } from "./useManagerSubscribe";
 
 export interface AgentModelPickerOverride {
   models: ModelSelectorEntry[];
@@ -21,33 +24,34 @@ export interface AgentModelPickerOverride {
   commitSelection?: (modelKey: string, effort: string | null) => void;
 }
 
-function useActiveChatModelSignal(manager: AgentSessionManager | null): string {
-  const subscribe = useManagerSubscribe(manager);
-
-  const getSnapshot = useCallback((): string => {
-    if (!manager) return "";
-    const session = manager.getActiveSession();
-    return [
-      session?.internalId ?? "",
-      session?.backendId ?? "",
-      session?.getStatus() ?? "",
-      session && manager.isTiedToAgent(session.internalId) ? "1" : "0",
-      modelStateSignature(session?.getState() ?? null),
-    ].join("|");
-  }, [manager]);
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
 export function useAgentModelPicker(
-  manager: AgentSessionManager | null,
-  canSwitchModel: boolean | null,
-  canSwitchEffort: boolean | null
-): AgentModelPickerOverride | null {
+  manager: AgentSessionManager,
+  liveChatId: LiveChatId
+): AgentModelPickerOverride {
   const catalog = useHostSlice("pickerCatalog");
-  const signal = useActiveChatModelSignal(manager);
-  return useMemo(() => {
-    void signal;
-    return buildAgentModelPicker({ manager, catalog, canSwitchModel, canSwitchEffort });
-  }, [manager, catalog, canSwitchModel, canSwitchEffort, signal]);
+  const { backendId, model, isStarting, canSwitchModel, canSwitchEffort, canSwitchAgent } =
+    useLiveChatState(liveChatId);
+  const command = useChatCommand(liveChatId);
+  return useMemo(
+    () =>
+      buildAgentModelPicker({
+        manager,
+        command,
+        catalog,
+        liveChatId,
+        chat: { backendId, model, isStarting, canSwitchModel, canSwitchEffort, canSwitchAgent },
+      }),
+    [
+      manager,
+      command,
+      catalog,
+      liveChatId,
+      backendId,
+      model,
+      isStarting,
+      canSwitchModel,
+      canSwitchEffort,
+      canSwitchAgent,
+    ]
+  );
 }

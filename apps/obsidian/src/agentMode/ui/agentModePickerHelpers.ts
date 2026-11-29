@@ -1,42 +1,22 @@
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendId, BackendState } from "@/agentMode/session/types";
+import type { ChatModeState } from "@copilot/protocol/session";
 import type { AgentModePickerOverride } from "./useAgentModePicker";
-import { handlePickerSwitchError } from "./agentModelPickerHelpers";
-
-interface ModeActiveContext {
-  activeBackendId: BackendId | null;
-  activeMode: BackendState["mode"];
-}
-
-function collectModeActiveContext(manager: AgentSessionManager): ModeActiveContext {
-  const activeSession = manager.getActiveSession();
-  const activeBackendId = activeSession?.backendId ?? null;
-  const activeState = activeSession?.getState() ?? null;
-  return {
-    activeBackendId,
-    activeMode: activeState?.mode ?? null,
-  };
-}
+import { notifyPickerRefusal, type PickerCommand } from "./agentModelPickerHelpers";
 
 export function buildAgentModePicker(args: {
-  manager: AgentSessionManager | null;
+  mode: ChatModeState | null;
   canSwitchMode: boolean | null;
+  command: PickerCommand;
 }): AgentModePickerOverride | null {
-  const { manager, canSwitchMode } = args;
-  if (!manager) return null;
-  const ctx = collectModeActiveContext(manager);
-  const { activeBackendId, activeMode } = ctx;
-  if (!activeBackendId || !activeMode) return null;
+  const { mode, canSwitchMode, command } = args;
+  if (!mode) return null;
   return {
-    options: activeMode.options,
-    value: activeMode.current,
+    options: mode.options,
+    value: mode.current,
     disabled: canSwitchMode === false,
     onChange: (value) => {
-      const spec = activeMode.apply[value];
-      if (!spec) return;
-      manager.applyMode(activeBackendId, value, spec).catch((err) => {
-        handlePickerSwitchError(err, "mode");
-      });
+      void command({ name: "selectMode", mode: value }).then((result) =>
+        notifyPickerRefusal(result, "mode")
+      );
     },
   };
 }

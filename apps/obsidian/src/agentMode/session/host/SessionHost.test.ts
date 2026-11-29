@@ -28,6 +28,7 @@ import { driveRecordedChat, reopenRecordedChat } from "@/agentMode/session/testi
 import type {
   AgentChatMessage,
   BackendProcess,
+  BackendState,
   CurrentPlan,
   LiveChatCommand,
   LiveChatMessage,
@@ -105,6 +106,8 @@ function rawConnection(host: SessionHost): {
   return { send, received };
 }
 
+const FAKE_CHAT_STATE = { ...EMPTY_SESSION_STATE, backendId: "claude", canSwitchAgent: true };
+
 const WRITE_REQUEST = writePermissionRequest();
 
 const PENDING_PLAN: CurrentPlan = {
@@ -158,7 +161,7 @@ function hostFor(
 ): SessionHost {
   return new SessionHost(
     new FakeHostChats({ "chat-1": session }),
-    { cardKinds, findNote: () => null },
+    { ...NO_COMMAND_HOST, cardKinds },
     new FakeHostSlice(EMPTY_PICKER_CATALOG),
     NO_HOST_TABS
   );
@@ -181,7 +184,7 @@ describe("SessionHost", () => {
         client.watch("chat-1");
 
         expect(client.getState("chat-1")).toEqual({
-          ...EMPTY_SESSION_STATE,
+          ...FAKE_CHAT_STATE,
           usage: usage(1_000),
           planUsage: PLAN_USAGE,
         });
@@ -242,7 +245,7 @@ describe("SessionHost", () => {
 
         expect(client.getState("chat-1")).toEqual(late.client.getState("chat-1"));
         expect(client.getState("chat-1")).toEqual({
-          ...EMPTY_SESSION_STATE,
+          ...FAKE_CHAT_STATE,
           usage: usage(20_000),
           planUsage: null,
         });
@@ -290,7 +293,7 @@ describe("SessionHost", () => {
             feed: "chat",
             liveChatId: "chat-1",
             seq: 2,
-            state: { ...EMPTY_SESSION_STATE, usage: usage(1_000), planUsage: PLAN_USAGE },
+            state: { ...FAKE_CHAT_STATE, usage: usage(1_000), planUsage: PLAN_USAGE },
           },
         ]);
       });
@@ -338,16 +341,16 @@ describe("SessionHost", () => {
           feed: "chat",
           liveChatId: "chat-1",
           seq: 3,
-          state: { ...EMPTY_SESSION_STATE, usage: usage(2_000), planUsage: PLAN_USAGE },
+          state: { ...FAKE_CHAT_STATE, usage: usage(2_000), planUsage: PLAN_USAGE },
         });
         expect(client.getState("chat-1")).toEqual({
-          ...EMPTY_SESSION_STATE,
+          ...FAKE_CHAT_STATE,
           usage: usage(2_000),
           planUsage: PLAN_USAGE,
         });
         chat.change({ usage: usage(4_000) });
         expect(client.getState("chat-1")).toEqual({
-          ...EMPTY_SESSION_STATE,
+          ...FAKE_CHAT_STATE,
           usage: usage(4_000),
           planUsage: PLAN_USAGE,
         });
@@ -402,12 +405,12 @@ describe("SessionHost", () => {
         second.change({ usage: usage(60_000) });
 
         expect(client.getState("chat-1")).toEqual({
-          ...EMPTY_SESSION_STATE,
+          ...FAKE_CHAT_STATE,
           usage: usage(1_000),
           planUsage: null,
         });
         expect(client.getState("chat-2")).toEqual({
-          ...EMPTY_SESSION_STATE,
+          ...FAKE_CHAT_STATE,
           usage: usage(60_000),
           planUsage: PLAN_USAGE,
         });
@@ -477,7 +480,7 @@ describe("SessionHost", () => {
           feed: "chat",
           liveChatId: "chat-1",
           seq: 0,
-          state: { ...EMPTY_SESSION_STATE, usage: usage(2_000), planUsage: null },
+          state: { ...FAKE_CHAT_STATE, usage: usage(2_000), planUsage: null },
         });
       });
 
@@ -719,6 +722,73 @@ describe("SessionHost", () => {
         });
       });
 
+      it("sends a chat's agent, its model with display fields only, its modes without the steps that reach them and whether it can switch agent, and sends a change when the model changes or the chat ties to its agent", () => {
+        const state: BackendState = {
+          model: {
+            current: { baseModelId: "haiku", effort: "low" },
+            availableModels: [
+              {
+                baseModelId: "haiku",
+                name: "Haiku",
+                description: "Fast",
+                provider: "anthropic",
+                effortOptions: [{ value: "low", label: "Low" }],
+              },
+            ],
+            apply: { kind: "setConfigOption", configId: "model", effortConfigId: "effort" },
+          },
+          mode: {
+            current: "default",
+            options: [{ value: "default", label: "Safe" }],
+            apply: { default: { kind: "setMode", nativeId: "acceptEdits" } },
+          },
+        };
+        const chat = new FakeHostChat(null, null, { backendId: "claude", backendState: state });
+        const chats = new FakeHostChats({ "chat-1": chat });
+        const host = new SessionHost(
+          chats,
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
+        );
+        const { client, received } = wire(host);
+        client.watch("chat-1");
+        const before = client.getState("chat-1");
+        chat.notify();
+        const framesAfterQuietNotify = received.length;
+
+        chats.tiedToAgent.add("chat-1");
+        chat.changeModel({
+          backendState: {
+            ...state,
+            model: { ...state.model!, current: { baseModelId: "haiku", effort: "high" } },
+          },
+        });
+
+        expect(before).toMatchObject({
+          backendId: "claude",
+          canSwitchAgent: true,
+          model: {
+            current: { baseModelId: "haiku", effort: "low" },
+            availableModels: [
+              {
+                baseModelId: "haiku",
+                name: "Haiku",
+                description: "Fast",
+                effortOptions: [{ value: "low", label: "Low" }],
+              },
+            ],
+          },
+          mode: { current: "default", options: [{ value: "default", label: "Safe" }] },
+        });
+        expect(JSON.stringify(before)).not.toMatch(/anthropic|acceptEdits|configId|apply/);
+        expect(framesAfterQuietNotify).toBe(1);
+        expect(client.getState("chat-1")).toMatchObject({
+          canSwitchAgent: false,
+          model: { current: { baseModelId: "haiku", effort: "high" } },
+        });
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 hands the messages a chat withdrew back with each note as a plain path and basename, leaving the chat's own copy holding the file", async () => {
         const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
         const withdrawn = { id: "p-1", text: "Also this", context: { notes: [note], urls: [] } };
@@ -778,7 +848,7 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
-            { cardKinds: [], findNote: (path) => (path === note.path ? note : null) },
+            { ...NO_COMMAND_HOST, findNote: (path) => (path === note.path ? note : null) },
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )
@@ -838,7 +908,7 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
-            { cardKinds: [], findNote: (path) => (path === note.path ? note : null) },
+            { ...NO_COMMAND_HOST, findNote: (path) => (path === note.path ? note : null) },
             new FakeHostSlice(EMPTY_PICKER_CATALOG),
             NO_HOST_TABS
           )

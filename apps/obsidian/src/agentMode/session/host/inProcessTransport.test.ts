@@ -81,6 +81,8 @@ describe("inProcessTransport", () => {
 
         expect(client.getState("chat-1")).toEqual({
           ...EMPTY_SESSION_STATE,
+          backendId: "claude",
+          canSwitchAgent: true,
           usage: USAGE,
           planUsage: null,
         });
@@ -138,6 +140,7 @@ describe("inProcessTransport", () => {
       const host = new SessionHost(
         new FakeHostChats({ "chat-1": chat }),
         {
+          ...NO_COMMAND_HOST,
           cardKinds: [
             defineChatExtension({ key: { id: "note", initial: "" }, actions: { set: () => "Hi" } }),
           ],

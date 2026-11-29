@@ -1,130 +1,140 @@
 import { act, renderHook } from "@testing-library/react";
-import type { AgentSession, AgentSessionListener } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendState } from "@/agentMode/session/types";
+import type { LiveChatState } from "@/agentMode/session/types";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import type { PickerAgent, PickerCatalog } from "@copilot/protocol/pickerCatalog";
+import type { ChatModelState } from "@copilot/protocol/session";
 import React from "react";
 import { useAgentModelPicker } from "./useAgentModelPicker";
 
-jest.mock("./agentModelPickerHelpers", () => ({
-  buildAgentModelPicker: ({
-    manager,
-    catalog,
-    canSwitchModel,
-    canSwitchEffort,
-  }: {
-    manager: AgentSessionManager;
-    catalog: PickerCatalog;
-    canSwitchModel: boolean | null;
-    canSwitchEffort: boolean | null;
-  }) => ({
-    models: [],
-    disabled: canSwitchModel === false,
-    effort: { options: [], value: null, onChange: jest.fn(), disabled: canSwitchEffort === false },
-    value: `${manager.getActiveSession()?.getState()?.model?.current.baseModelId ?? ""}:${catalog.agents
-      .map((agent) => agent.installKind)
-      .join(",")}:${manager.isTiedToAgent("active") ? "tied" : "free"}`,
-    onChange: jest.fn(),
-  }),
+jest.mock("obsidian", () => ({
+  Notice: jest.fn(),
+  Modal: class {},
+  App: class {},
 }));
 
-function catalogWith(installKind: PickerAgent["installKind"]): PickerCatalog {
+const LEVELS = [
+  { value: "low", label: "Low" },
+  { value: "high", label: "High" },
+];
+
+function agent(id: string, models: string[]): PickerAgent {
   return {
-    defaultAgent: "opencode",
-    agents: [{ id: "opencode", installKind } as PickerAgent],
+    id,
+    displayName: id,
+    routesCopilotModels: false,
+    installKind: "ready",
+    preload: "ready",
+    selfHostWarning: false,
+    enabledModels: models.map((baseModelId) => ({
+      baseModelId,
+      name: baseModelId,
+      credentialState: "ok",
+    })),
+    modelCatalog: {
+      availableModels: models.map((baseModelId) => ({
+        baseModelId,
+        name: baseModelId,
+        effortOptions: LEVELS,
+      })),
+    },
+    blockedModels: null,
+    effortCatalog: null,
+    defaultSelection: null,
+    lockedPreview: [],
   };
 }
 
-function stateWithModel(baseModelId: string): BackendState {
+const CATALOG: PickerCatalog = {
+  defaultAgent: "claude",
+  agents: [agent("claude", ["haiku", "sonnet"]), agent("codex", ["gpt-5"])],
+};
+
+function model(baseModelId: string, effort: string | null = "low"): ChatModelState {
   return {
-    model: {
-      current: { baseModelId, effort: null },
-      availableModels: [{ baseModelId, name: baseModelId, provider: null, effortOptions: [] }],
-      apply: { kind: "setModel" },
-    },
-    mode: null,
+    current: { baseModelId, effort },
+    availableModels: [{ baseModelId, name: baseModelId, effortOptions: LEVELS }],
   };
 }
+
+const NO_MANAGER = {} as AgentSessionManager;
+
+function render(chat: Partial<LiveChatState>) {
+  const fake = fakeSessionClient(
+    { "chat-1": { backendId: "claude", canSwitchAgent: true, ...chat } },
+    { pickerCatalog: CATALOG }
+  );
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <SessionClientContext.Provider value={fake.client}>{children}</SessionClientContext.Provider>
+  );
+  const view = renderHook(() => useAgentModelPicker(NO_MANAGER, "chat-1"), { wrapper });
+  return { fake, view };
+}
+
+const rowsOf = (models: { _backendId?: string; name: string }[]) =>
+  models.map((entry) => `${entry._backendId}:${entry.name}`);
 
 describe("useAgentModelPicker", () => {
   describe("useAgentModelPicker()", () => {
-    it("rerenders from the active chat's model, whether the chat is tied to its agent, and the host's picker catalog", () => {
-      let state = stateWithModel("first");
-      let tied = false;
-      let activeListener: AgentSessionListener | null = null;
-      const session = {
-        internalId: "active",
-        backendId: "opencode",
-        getStatus: () => "idle",
-        getState: () => state,
-        subscribe: (listener: AgentSessionListener) => {
-          activeListener = listener;
-          return () => {
-            activeListener = null;
-          };
-        },
-      } as unknown as AgentSession;
-      const manager = {
-        getActiveSession: () => session,
-        subscribe: () => jest.fn(),
-        subscribeModelCache: () => jest.fn(),
-        isTiedToAgent: () => tied,
-      } as unknown as AgentSessionManager;
-      const fake = fakeSessionClient({}, { pickerCatalog: catalogWith("ready") });
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <SessionClientContext.Provider value={fake.client}>
-          {children}
-        </SessionClientContext.Provider>
+    it("builds the picker from the chat's client state and the host's catalog, and follows both", () => {
+      const { fake, view } = render({ model: model("haiku") });
+      const before = { value: view.result.current.value, rows: rowsOf(view.result.current.models) };
+
+      act(() => fake.setState("chat-1", { model: model("sonnet", "high") }));
+      act(() =>
+        fake.setHostState({
+          pickerCatalog: { ...CATALOG, agents: [agent("claude", ["haiku", "sonnet", "opus"])] },
+        })
       );
 
-      const { result } = renderHook(() => useAgentModelPicker(manager, null, null), { wrapper });
-      expect(result.current?.value).toBe("first:ready:free");
-
-      state = stateWithModel("second");
-      act(() => activeListener?.onModelChanged?.());
-      expect(result.current?.value).toBe("second:ready:free");
-
-      act(() => fake.setHostState({ pickerCatalog: catalogWith("incompatible") }));
-      expect(result.current?.value).toBe("second:incompatible:free");
-
-      tied = true;
-      act(() => activeListener?.onModelChanged?.());
-      expect(result.current?.value).toBe("second:incompatible:tied");
+      expect(before).toEqual({
+        value: "claude:haiku|agent",
+        rows: ["claude:haiku", "claude:sonnet", "codex:gpt-5"],
+      });
+      expect(view.result.current.value).toBe("claude:sonnet|agent");
+      expect(view.result.current.effort?.value).toBe("high");
+      expect(rowsOf(view.result.current.models)).toEqual([
+        "claude:haiku",
+        "claude:sonnet",
+        "claude:opus",
+      ]);
     });
 
-    it("rebuilds the picker with whether the chat can switch model and effort", () => {
-      const session = {
-        internalId: "active",
-        backendId: "opencode",
-        getStatus: () => "running",
-        getState: () => stateWithModel("first"),
-        subscribe: () => () => {},
-      } as unknown as AgentSession;
-      const manager = {
-        getActiveSession: () => session,
-        subscribe: () => jest.fn(),
-        subscribeModelCache: () => jest.fn(),
-        isTiedToAgent: () => false,
-      } as unknown as AgentSessionManager;
-      const fake = fakeSessionClient({}, { pickerCatalog: catalogWith("ready") });
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <SessionClientContext.Provider value={fake.client}>
-          {children}
-        </SessionClientContext.Provider>
-      );
+    it("hides other agents' models once the chat cannot switch agent, and shows Loading models… while it starts", () => {
+      const { fake, view } = render({ model: model("haiku") });
 
-      const { result, rerender } = renderHook(
-        ({ model, effort }: { model: boolean | null; effort: boolean | null }) =>
-          useAgentModelPicker(manager, model, effort),
-        { wrapper, initialProps: { model: null as boolean | null, effort: true as boolean | null } }
-      );
-      const before = [result.current?.disabled, result.current?.effort?.disabled];
-      rerender({ model: false, effort: false });
+      act(() => fake.setState("chat-1", { canSwitchAgent: false }));
+      const tied = rowsOf(view.result.current.models);
+      act(() => fake.setState("chat-1", { isStarting: true }));
 
-      expect(before).toEqual([false, false]);
-      expect([result.current?.disabled, result.current?.effort?.disabled]).toEqual([true, true]);
+      expect(tied).toEqual(["claude:haiku", "claude:sonnet"]);
+      expect(view.result.current.value).toBe("claude:__preload_pending__|agent");
+    });
+
+    it("disables model and effort switching as the chat reports", () => {
+      const { fake, view } = render({ model: model("haiku"), canSwitchEffort: true });
+      const before = view.result.current.effort?.disabled;
+
+      act(() => fake.setState("chat-1", { canSwitchEffort: false }));
+
+      expect(before).toBe(false);
+      expect(view.result.current.effort?.disabled).toBe(true);
+    });
+
+    it("asks the chat for a model with its effort, or for an effort alone, through the session client", () => {
+      const { fake, view } = render({ model: model("haiku") });
+
+      act(() => view.result.current.commitSelection?.("claude:sonnet|agent", "high"));
+      act(() => view.result.current.effort?.onChange("high"));
+
+      expect(fake.commands).toEqual([
+        {
+          liveChatId: "chat-1",
+          command: { name: "selectModel", baseModelId: "sonnet", effort: "high" },
+        },
+        { liveChatId: "chat-1", command: { name: "selectModel", effort: "high" } },
+      ]);
     });
   });
 });

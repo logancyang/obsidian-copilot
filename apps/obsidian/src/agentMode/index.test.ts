@@ -173,6 +173,7 @@ const mockManager = {
   onInstallStateChanged: jest.fn(async (_id: string) => {}),
   findCallingChat: jest.fn((_backendId: string, _sessionId: string | null): unknown => null),
   getSession: jest.fn((_id: string): unknown => null),
+  isTiedToAgent: jest.fn((_id: string) => false),
 };
 let plugin: CopilotPlugin;
 const chatHistoryLastAccessedAt = new RecentUsageManager<string>();

@@ -3,7 +3,11 @@ import {
   INVALID_CARD_ARGS,
   type ChatStateKey,
 } from "@/agentMode/session/chatExtension";
-import { actOnChatCard, runChatCommand } from "@/agentMode/session/host/chatCommands";
+import {
+  actOnChatCard,
+  NO_COMMAND_HOST,
+  runChatCommand,
+} from "@/agentMode/session/host/chatCommands";
 import { FakeHostChat } from "@/agentMode/session/host/testing/fakeHostChats";
 import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import { writePermissionRequest } from "@/agentMode/session/testing/permissionPrompts";
@@ -83,6 +87,8 @@ describe("chatCommands", () => {
       { name: "send", text: "Hi" },
       { name: "cancel" },
       { name: "takeWithdrawnPrompts" },
+      { name: "selectModel", baseModelId: "sonnet" },
+      { name: "selectMode", mode: "plan" },
     ])("refuses $name for a chat that is not open as unknown_chat", async (command) => {
       await expect(runChatCommand(null, command)).resolves.toMatchObject({
         ok: false,
@@ -116,7 +122,7 @@ describe("chatCommands", () => {
           },
           promptContent: [IMAGE],
         },
-        { cardKinds: [], findNote }
+        { ...NO_COMMAND_HOST, findNote }
       ).then(settled);
       expect(chat.sendPrompt).toHaveBeenCalledWith(
         "Summarize these",
@@ -443,7 +449,7 @@ describe("chatCommands", () => {
       const result = await runChatCommand(
         chat,
         { name: "actOnChatCard", cardKey: "counter", action: "add", args: { by: 2 } },
-        { cardKinds: [COUNTER_CARD], findNote: () => null }
+        { ...NO_COMMAND_HOST, cardKinds: [COUNTER_CARD] }
       );
 
       expect(result).toEqual({ ok: true });
@@ -464,6 +470,49 @@ describe("chatCommands", () => {
       });
       expect(logError).toHaveBeenCalledWith("[AgentMode] resolvePlan failed", error);
     });
+
+    it.each<LiveChatCommand>([
+      { name: "selectModel", effort: "high" },
+      { name: "selectMode", mode: "plan" },
+    ])(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 runs $name through the chat's pickers and reports a switch that throws as failed without the error's text",
+      async (command) => {
+        const chat = new FakeHostChat(null, null, {
+          backendState: {
+            model: {
+              current: { baseModelId: "haiku", effort: "low" },
+              availableModels: [],
+              apply: { kind: "setModel" },
+            },
+            mode: {
+              current: "default",
+              options: [{ value: "plan", label: "Plan" }],
+              apply: { plan: { kind: "setMode", nativeId: "plan" } },
+            },
+          },
+        });
+        const crash = async () => {
+          throw new Error("ENOENT /Users/me/.claude/agent");
+        };
+        const pickers = {
+          ...NO_COMMAND_HOST.pickers,
+          manager: { applySelection: jest.fn(crash), applyMode: jest.fn(crash) },
+        };
+
+        const result = await runChatCommand(chat, command, { ...NO_COMMAND_HOST, pickers });
+
+        expect(result).toEqual({
+          ok: false,
+          code: "failed",
+          message: "The host could not run this command.",
+        });
+        expect(JSON.stringify(result)).not.toContain("/Users/me");
+        expect(logError).toHaveBeenCalledWith(
+          `[AgentMode] ${command.name} failed`,
+          expect.any(Error)
+        );
+      }
+    );
 
     it("refuses a command name it does not know as invalid", async () => {
       const chat = new FakeHostChat();
