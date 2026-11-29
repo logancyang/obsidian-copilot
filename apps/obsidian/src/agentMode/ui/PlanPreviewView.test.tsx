@@ -112,6 +112,22 @@ describe("PlanPreviewView", () => {
         await waitFor(() => expect(detach).toHaveBeenCalledTimes(1));
       });
 
+      it("offers Reject and Approve again and keeps its tab open when the host refuses the decision (https://github.com/Brevilabs/obsidian-copilot-private/issues/611)", async () => {
+        const fake = fakeSessionClient({ "chat-1": { currentPlan: PLAN } });
+        fake.answerCommands(() => null);
+        const detach = jest.fn();
+        const view = await openPreview(fake, previewApp(detach));
+
+        fireEvent.click(within(view.containerEl).getByRole("button", { name: "Approve" }));
+        expect(within(view.containerEl).queryByRole("button", { name: "Approve" })).toBeNull();
+        act(() => fake.settleCommand(0, { ok: false, code: "failed", message: "Could not run." }));
+
+        await waitFor(() =>
+          expect(within(view.containerEl).getByRole("button", { name: "Approve" })).toBeTruthy()
+        );
+        expect(detach).not.toHaveBeenCalled();
+      });
+
       it("says the plan is no longer pending when its chat has no current plan", async () => {
         const view = await openPreview(fakeSessionClient({ "chat-1": {} }));
 

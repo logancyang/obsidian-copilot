@@ -97,6 +97,33 @@ describe("PlanProposalCard", () => {
       await waitFor(() => expect(previewLeaf.detach).toHaveBeenCalledTimes(1));
     });
 
+    it("keeps the typed feedback when the host refuses the feedback decision (https://github.com/Brevilabs/obsidian-copilot-private/issues/611)", async () => {
+      const fake = fakeSessionClient();
+      fake.answerCommands(() => ({ ok: false, code: "failed", message: "Could not run." }));
+      renderCard(fake, planApp().app);
+      const box = screen.getByPlaceholderText("Give feedback to redirect the plan…");
+
+      fireEvent.change(box, { target: { value: "Shorter, please" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+      await waitFor(() => expect(box).toHaveProperty("disabled", false));
+      expect(box).toHaveProperty("value", "Shorter, please");
+    });
+
+    it("leaves the plan's preview tab open when the host refuses an approval (https://github.com/Brevilabs/obsidian-copilot-private/issues/611)", async () => {
+      const fake = fakeSessionClient();
+      fake.answerCommands(() => ({ ok: false, code: "failed", message: "Could not run." }));
+      const { app, previewLeaf } = planApp();
+      renderCard(fake, app);
+
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty("disabled", false)
+      );
+      expect(previewLeaf.detach).not.toHaveBeenCalled();
+    });
+
     it("opens the plan in a preview tab that reads the same chat", async () => {
       const { app, newLeaf } = planApp();
       jest.mocked(app.workspace.getLeavesOfType).mockReturnValue([]);

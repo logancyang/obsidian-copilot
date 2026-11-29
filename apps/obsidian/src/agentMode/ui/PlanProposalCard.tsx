@@ -47,12 +47,19 @@ export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, l
     }
   };
 
-  const decide = async (decision: PlanDecisionAction, text?: string) => {
-    if (busy) return;
+  const decide = async (decision: PlanDecisionAction, text?: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     try {
-      await command({ name: "resolvePlan", proposalId: plan.id, decision, feedbackText: text });
-      if (decision === "approve") closePlanPreview(app, plan.id);
+      const result = await command({
+        name: "resolvePlan",
+        proposalId: plan.id,
+        decision,
+        feedbackText: text,
+      });
+      // A refused decision leaves the plan pending, so the typed feedback and the preview stay for a retry. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+      if (result.ok && decision === "approve") closePlanPreview(app, plan.id);
+      return result.ok;
     } finally {
       setBusy(false);
     }
@@ -61,8 +68,7 @@ export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, l
   const handleFeedbackSubmit = async () => {
     const text = feedback.trim();
     if (!text) return;
-    await decide("feedback", text);
-    setFeedback("");
+    if (await decide("feedback", text)) setFeedback("");
   };
 
   return (

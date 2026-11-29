@@ -130,8 +130,10 @@ const PlanPreviewRoot: React.FC<PlanPreviewRootProps> = ({ app, state }) => {
     if (decided || !currentPlan) return;
     setDecided(true);
     const proposalId = currentPlan.id;
-    await command({ name: "resolvePlan", proposalId, decision });
-    if (decision === "approve") closePlanPreview(app, proposalId);
+    const result = await command({ name: "resolvePlan", proposalId, decision });
+    // A refused decision leaves the plan pending, so the preview offers it again. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+    if (!result.ok) setDecided(false);
+    else if (decision === "approve") closePlanPreview(app, proposalId);
   };
 
   const canDecide = !decided && currentPlan && isPending;
