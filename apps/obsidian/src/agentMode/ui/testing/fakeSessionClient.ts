@@ -1,22 +1,27 @@
-import type { LiveChatClient, LiveChatMessage, LiveChatState } from "@/agentMode/session/types";
+import type {
+  LiveChatClient,
+  LiveChatCommand,
+  LiveChatCommandResult,
+  LiveChatMessage,
+  LiveChatState,
+} from "@/agentMode/session/types";
 import { SessionClient } from "@copilot/protocol/client";
-import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
 import type { ClientFrame } from "@copilot/protocol/frames";
 import { EMPTY_HOST_STATE, type HostOp, type HostState } from "@copilot/protocol/host";
 import { EMPTY_SESSION_STATE, type SessionOp } from "@copilot/protocol/session";
 
 export interface SentCommand {
   liveChatId: string;
-  command: ChatCommand;
+  command: LiveChatCommand;
 }
 
-export type CommandScript = (sent: SentCommand) => CommandResult | null;
+export type CommandScript = (sent: SentCommand) => LiveChatCommandResult | null;
 
 export interface FakeSessionClient {
   client: LiveChatClient;
   commands: SentCommand[];
   answerCommands(script: CommandScript): void;
-  settleCommand(index: number, result: CommandResult): void;
+  settleCommand(index: number, result: LiveChatCommandResult): void;
   setState(liveChatId: string, state: Partial<LiveChatState>): void;
   setHostState(state: Partial<HostState>): void;
   watchedLiveChats(): string[];
@@ -50,7 +55,7 @@ export function fakeSessionClient(
     if (!current.has(liveChatId)) current.set(liveChatId, { state: EMPTY_SESSION_STATE, seq: 0 });
     return current.get(liveChatId)!;
   };
-  const answer = (frame: ClientFrame): void => {
+  const answer = (frame: ClientFrame<LiveChatMessage>): void => {
     if (frame.feed === "host") {
       host.watched = frame.type === "subscribe";
       if (host.watched) {
@@ -70,7 +75,7 @@ export function fakeSessionClient(
       if (result) settle(commands.length - 1, result);
     }
   };
-  const settle = (index: number, result: CommandResult): void => {
+  const settle = (index: number, result: LiveChatCommandResult): void => {
     const { liveChatId } = commands[index];
     client.receive({ type: "result", feed: "chat", liveChatId, id: commandIds[index], result });
   };

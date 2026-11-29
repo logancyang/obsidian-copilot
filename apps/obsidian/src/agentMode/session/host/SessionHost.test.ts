@@ -4,7 +4,6 @@ import {
   type AgentSessionListener,
   type AgentTask,
 } from "@/agentMode/session/AgentSession";
-import { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import {
   defineChatExtension,
   INVALID_CARD_ARGS,
@@ -12,7 +11,6 @@ import {
   type ChatStateKey,
 } from "@/agentMode/session/chatExtension";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
-import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
 import {
   FakeHostChat,
   FakeHostChats,
@@ -24,6 +22,7 @@ import type {
   AgentChatMessage,
   BackendProcess,
   CurrentPlan,
+  LiveChatCommand,
   LiveChatMessage,
   SessionUpdateHandler,
 } from "@/agentMode/session/types";
@@ -35,7 +34,6 @@ import {
   type PickerCatalog,
 } from "@copilot/protocol/pickerCatalog";
 import { SessionClient } from "@copilot/protocol/client";
-import type { ChatCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
@@ -111,7 +109,13 @@ const PENDING_PLAN: CurrentPlan = {
   decision: "pending",
 };
 
-const REJECT_PLAN: ChatCommand = { name: "resolvePlan", proposalId: "plan-1", decision: "reject" };
+const PLAN_WAITING = { currentPlan: PENDING_PLAN, pendingPlanPermission: true };
+
+const REJECT_PLAN: LiveChatCommand = {
+  name: "resolvePlan",
+  proposalId: "plan-1",
+  decision: "reject",
+};
 
 const COUNTER: ChatStateKey<number> = Object.freeze({ id: "counter", initial: 0 });
 
@@ -142,9 +146,9 @@ function hostFor(
   cardKinds: readonly ChatExtension<unknown>[] = []
 ): SessionHost {
   return new SessionHost(
-    new FakeHostChats({ "chat-1": session }, { "chat-1": new AgentChatUIState(session) }),
+    new FakeHostChats({ "chat-1": session }),
     new FakeHostSlice(EMPTY_PICKER_CATALOG),
-    cardKinds
+    { cardKinds, findNote: () => null }
   );
 }
 
@@ -627,6 +631,143 @@ describe("SessionHost", () => {
         }
       );
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 hands the messages a chat withdrew back with each note as a plain path and basename, leaving the chat's own copy holding the file", async () => {
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const withdrawn = { id: "p-1", text: "Also this", context: { notes: [note], urls: [] } };
+        const chat = new FakeHostChat();
+        chat.takeWithdrawnPrompts.mockReturnValue([withdrawn]);
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": chat }),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          )
+        );
+
+        const result = await client.command("chat-1", { name: "takeWithdrawnPrompts" });
+
+        expect(result).toEqual({
+          ok: true,
+          withdrawnPrompts: [
+            {
+              id: "p-1",
+              text: "Also this",
+              context: { notes: [{ path: "Projects/Plan.md", basename: "Plan" }], urls: [] },
+            },
+          ],
+        });
+        expect(withdrawn.context.notes[0]).toBe(note);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 sends a message to a real chat with its notes found in the vault, shows it with plain notes and the turn in flight before the command settles, and settles once the turn ends", async () => {
+        let handler: SessionUpdateHandler | null = null;
+        let prompted: (promptId: string) => void = () => {};
+        const promptStarted = new Promise<string>((resolve) => (prompted = resolve));
+        const emit = (update: unknown) => handler!({ sessionId: "acp-1", update: update as never });
+        const backend = {
+          isRunning: () => true,
+          onExit: () => () => {},
+          registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+            handler = h;
+            return () => {};
+          },
+          prompt: async ({ promptId }: { promptId: string }) => {
+            emit({ sessionUpdate: "message_delivered", promptId });
+            emit({ sessionUpdate: "turn_started", turnId: promptId });
+            prompted(promptId);
+          },
+        } as unknown as BackendProcess;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "acp-1",
+          internalId: "chat-1",
+          backendId: "claude",
+        });
+        session.completeResume(null);
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": session }),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            { cardKinds: [], findNote: (path) => (path === note.path ? note : null) }
+          )
+        );
+        client.watch("chat-1");
+        const settled = jest.fn();
+
+        const sent = client
+          .command("chat-1", {
+            name: "send",
+            text: "Read this",
+            context: { notes: [{ path: "Projects/Plan.md", basename: "Plan" }], urls: [] },
+          })
+          .then(settled);
+        const shown = client.getState("chat-1");
+        const turnId = await promptStarted;
+        expect(settled).not.toHaveBeenCalled();
+        emit({ sessionUpdate: "turn_ended", turnId, stopReason: "end_turn" });
+        await sent;
+
+        expect(shown?.isTurnInFlight).toBe(true);
+        expect(shown?.transcript[0]).toMatchObject({
+          message: "Read this",
+          context: { notes: [{ path: "Projects/Plan.md", basename: "Plan" }] },
+        });
+        expect(session.store.getMessages()[0].context?.notes[0]).toBe(note);
+        expect(settled).toHaveBeenCalledWith({ ok: true });
+        expect(client.getState("chat-1")?.isTurnInFlight).toBe(false);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/612 tells the agent about a note deleted since it was attached under the path it was attached with, beside a note the vault still has", async () => {
+        const prompts: string[] = [];
+        let handler: SessionUpdateHandler | null = null;
+        const emit = (update: unknown) => handler!({ sessionId: "acp-1", update: update as never });
+        const backend = {
+          isRunning: () => true,
+          onExit: () => () => {},
+          registerSessionHandler: (_id: string, h: SessionUpdateHandler) => {
+            handler = h;
+            return () => {};
+          },
+          prompt: async (input: { promptId: string; prompt: { text?: string }[] }) => {
+            prompts.push(input.prompt[0].text ?? "");
+            emit({ sessionUpdate: "message_delivered", promptId: input.promptId });
+            emit({ sessionUpdate: "turn_started", turnId: input.promptId });
+            emit({ sessionUpdate: "turn_ended", turnId: input.promptId, stopReason: "end_turn" });
+          },
+        } as unknown as BackendProcess;
+        const session = new AgentSession({
+          backend,
+          backendSessionId: "acp-1",
+          internalId: "chat-1",
+          backendId: "claude",
+        });
+        session.completeResume(null);
+        const note = mockTFile({ path: "Projects/Plan.md", basename: "Plan", extension: "md" });
+        const { client } = wire(
+          new SessionHost(
+            new FakeHostChats({ "chat-1": session }),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            { cardKinds: [], findNote: (path) => (path === note.path ? note : null) }
+          )
+        );
+
+        await client.command("chat-1", {
+          name: "send",
+          text: "Compare these",
+          context: {
+            notes: [
+              { path: "Projects/Plan.md", basename: "Plan" },
+              { path: "Projects/Doomed.md", basename: "Doomed" },
+            ],
+            urls: [],
+          },
+        });
+
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]).toContain("Projects/Plan.md");
+        expect(prompts[0]).toContain("Projects/Doomed.md");
+      });
+
       it("sends a chat's card states as a plain record", () => {
         const chat = new FakeHostChat();
         const { client } = wire(
@@ -991,10 +1132,10 @@ describe("SessionHost", () => {
       });
 
       it("refuses a command for a chat that closed as unknown_chat, and answers commands for chats still open", async () => {
-        const open = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        const open = new FakeHostChat(null, null, PLAN_WAITING);
         const { client } = wire(
           new SessionHost(
-            new FakeHostChats({}, { "chat-open": open.chat }),
+            new FakeHostChats({ "chat-open": open }),
             new FakeHostSlice(EMPTY_PICKER_CATALOG)
           )
         );
@@ -1007,14 +1148,14 @@ describe("SessionHost", () => {
       });
 
       it("matches each result to its command when a later command finishes first", async () => {
-        const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        const chat = new FakeHostChat(null, null, PLAN_WAITING);
         let finishDecision = () => {};
         chat.resolvePlanProposal.mockImplementation(
           () => new Promise<void>((resolve) => (finishDecision = resolve))
         );
         const { client, received } = wire(
           new SessionHost(
-            new FakeHostChats({}, { "chat-1": chat }),
+            new FakeHostChats({ "chat-1": chat }),
             new FakeHostSlice(EMPTY_PICKER_CATALOG)
           )
         );
@@ -1033,13 +1174,13 @@ describe("SessionHost", () => {
       });
 
       it("settles a command still in flight as disconnected when its client is disposed, and drops the host's later result", async () => {
-        const { chat } = fakeCommandChat({ plan: PENDING_PLAN, planPermission: true });
+        const chat = new FakeHostChat(null, null, PLAN_WAITING);
         let finishDecision = () => {};
         chat.resolvePlanProposal.mockImplementation(
           () => new Promise<void>((resolve) => (finishDecision = resolve))
         );
         const host = new SessionHost(
-          new FakeHostChats({}, { "chat-1": chat }),
+          new FakeHostChats({ "chat-1": chat }),
           new FakeHostSlice(EMPTY_PICKER_CATALOG)
         );
         let resultArrived = () => {};

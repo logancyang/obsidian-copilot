@@ -1124,7 +1124,6 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([session]);
         expect(mgr.getActiveSession()).toBe(session);
         expect(mgr.getActiveChatUIState()).not.toBeNull();
-        expect(mgr.getChatUIState(session.internalId)).toBe(mgr.getActiveChatUIState());
       });
 
       it("starts a chat as the custom agent it names, giving the backend that agent's part", async () => {
@@ -2415,17 +2414,6 @@ describe("AgentSessionManager", () => {
         await flushBackgroundClose();
         expect(mgr.getSessionsForScope(GLOBAL_SCOPE)).toEqual([replacement, b]);
         expect(mgr.getActiveSession()).toBe(replacement);
-      });
-
-      it("gives the replacement the old tab's chat UI state slot", async () => {
-        const mgr = buildManager();
-        const a = await createWorkedSession(mgr);
-        const b = await createWorkedSession(mgr);
-        mgr.setActiveSession(a.internalId);
-        const replacement = await mgr.replaceSessionInPlace(a.internalId);
-        await flushBackgroundClose();
-        expect(mgr.getActiveChatUIState()).toBe(mgr.getChatUIState(replacement.internalId));
-        expect(mgr.getChatUIState(b.internalId)).not.toBeNull();
       });
 
       it("closes the old session in the background", async () => {

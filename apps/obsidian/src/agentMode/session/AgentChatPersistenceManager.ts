@@ -45,6 +45,7 @@ import { sanitizeModel } from "./AgentSessionIndex";
 import { NO_SAVED_CHAT_STATES, type SavedChatStates } from "./chatExtension";
 import type { MemorySave } from "@/agents/memorySaves";
 import { restoreAgentMentions } from "@/agents/agentMentions";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { GLOBAL_SCOPE } from "@copilot/protocol/scope";
 import type { AgentChatMessage, BackendId, ModelSelection, SessionUsage } from "./types";
 
@@ -113,7 +114,7 @@ function readMessageData(json: string): SavedMessageData {
   }
 }
 
-function savedContext(context: MessageContext | undefined): SavedMessageData {
+function savedContext(context: MessageContext<NoteRef> | undefined): SavedMessageData {
   const saved: SavedMessageData = {};
   if (context?.notes?.length) saved.notes = context.notes.map((note) => note.path);
   if (context?.folders?.length) saved.folders = context.folders;
