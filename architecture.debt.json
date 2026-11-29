@@ -1,7 +1,7 @@
 {
   "counts": {
-    "imports": 641,
-    "clientAccess": 151
+    "imports": 639,
+    "clientAccess": 149
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -153,10 +153,6 @@
       "@/builtinSkills/builtinSkills",
       "@/contexts/PluginContext",
       "@/settings/copilotFolder",
-      "@/settings/model"
-    ],
-    "apps/obsidian/src/agentMode/ui/AgentChatControls.tsx": [
-      "@/agentMode/backends/registry",
       "@/settings/model"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatInput.tsx": [
@@ -1021,8 +1017,6 @@
     "apps/obsidian/src/agentMode/ui/ArchivedChatsModal.tsx",
     "apps/obsidian/src/agentMode/ui/CopilotAgentView.tsx",
     "apps/obsidian/src/agentMode/ui/PlanPreviewView.tsx",
-    "apps/obsidian/src/agentMode/ui/PlanProposalCard.stories.tsx",
-    "apps/obsidian/src/agentMode/ui/PlanProposalCard.tsx",
     "apps/obsidian/src/agentMode/ui/RenameChatModal.tsx",
     "apps/obsidian/src/agentMode/ui/ReportIssueModal.tsx",
     "apps/obsidian/src/agentMode/ui/SubAgentCard.tsx",

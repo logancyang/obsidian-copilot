@@ -1,16 +1,9 @@
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppContext } from "@/context";
-import { useSettingsValue } from "@/settings/model";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "obsidian";
 import * as React from "react";
-
-jest.mock("@/settings/model", () => ({
-  useSettingsValue: jest.fn().mockReturnValue({ autosaveChat: true }),
-}));
-
-const mockUseSettingsValue = useSettingsValue as jest.Mock;
 
 function renderSessionControls(
   props: Partial<React.ComponentProps<typeof AgentChatControls>> = {}
@@ -47,10 +40,7 @@ describe("AgentChatControls", () => {
   });
 
   describe("AgentChatControls()", () => {
-    beforeEach(() => {
-      jest.clearAllMocks();
-      mockUseSettingsValue.mockReturnValue({ autosaveChat: true });
-    });
+    beforeEach(() => jest.clearAllMocks());
 
     it("does not show a lone link control before a session exists https://github.com/logancyang/obsidian-copilot/issues/3271", () => {
       render(
@@ -61,8 +51,44 @@ describe("AgentChatControls", () => {
       expect(screen.queryByTitle("More actions")).toBeNull();
     });
 
+    it("shows only what it is handed, so a chat with no history, save or report actions, as on a phone, gets no buttons for them (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      render(
+        <TooltipProvider>
+          <AgentChatControls usageMeter={<span title="Context usage" />} />
+        </TooltipProvider>
+      );
+
+      expect(
+        Array.from(document.querySelectorAll("[title]")).map((el) => el.getAttribute("title"))
+      ).toEqual(["Context usage"]);
+    });
+
+    it("names each history row's agent and what deleting it removes with the resolvers it is handed", () => {
+      const AgentIcon = () => <svg data-testid="history-agent-icon" />;
+      const getHistoryIcon = jest.fn(() => AgentIcon);
+      const getDeleteSummary = jest.fn(() => "This also deletes the agent's own copy.");
+      const item = {
+        id: "chats/agent__Roadmap.md",
+        title: "Roadmap",
+        createdAt: new Date(0),
+        lastAccessedAt: new Date(0),
+        backendId: "claude",
+      };
+      window.IntersectionObserver = jest.fn(() => ({
+        observe: jest.fn(),
+        disconnect: jest.fn(),
+      })) as unknown as typeof IntersectionObserver;
+      renderSessionControls({ chatHistoryItems: [item], getHistoryIcon, getDeleteSummary });
+
+      fireEvent.click(screen.getByTitle("Chat history"));
+      fireEvent.click(screen.getByTitle("Delete file"));
+
+      expect(screen.getByTestId("history-agent-icon")).toBeTruthy();
+      expect(screen.getByText("This also deletes the agent's own copy.")).toBeTruthy();
+      expect(getDeleteSummary).toHaveBeenCalledWith(item);
+    });
+
     it("keeps the bar to the usage meter, New chat, Save chat as note, Chat history, and More actions", () => {
-      mockUseSettingsValue.mockReturnValue({ autosaveChat: false });
       renderSessionControls({
         usageMeter: <span title="Context usage" />,
         onSaveAsNote: () => {},
@@ -189,14 +215,12 @@ describe("AgentChatControls", () => {
       expect(onReportError).toHaveBeenCalledTimes(1);
     });
 
-    it("offers a Save chat as note button in the bar only when autosave is off", () => {
+    it("offers a Save chat as note button in the bar only when it is handed a save action", () => {
       const onSaveAsNote = jest.fn();
-      mockUseSettingsValue.mockReturnValue({ autosaveChat: true });
-      const { unmount } = renderSessionControls({ onSaveAsNote });
+      const { unmount } = renderSessionControls();
       expect(screen.queryByTitle("Save chat as note")).toBeNull();
       unmount();
 
-      mockUseSettingsValue.mockReturnValue({ autosaveChat: false });
       renderSessionControls({ onSaveAsNote });
       fireEvent.click(screen.getByTitle("Save chat as note"));
 

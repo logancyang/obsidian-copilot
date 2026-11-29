@@ -191,7 +191,7 @@ describe("AgentTrail", () => {
     renderTrail({ fileChanges: [EDITED_NOTE] });
 
     expect(screen.queryByText(/Files changed/)).toBeNull();
-    expect(screen.getByRole("button", { name: /alpha\.md/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "alpha.md" })).toBeTruthy();
   });
 
   it("lists the files under a Files changed header when a finished turn changed several", () => {
@@ -200,7 +200,7 @@ describe("AgentTrail", () => {
     });
 
     expect(screen.getByText("Files changed (2)")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /\.md/ })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: /\.md/ })).toHaveLength(2);
   });
 
   it("hands the clicked file to the caller so it can open the diff", () => {

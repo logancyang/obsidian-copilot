@@ -412,6 +412,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           SkillManager,
           chatCardSlots,
           desktopChatCardServices,
+          createNodeTaskOutputReader,
         },
         { wireAgentModelDiscovery },
       ] = agentMode;
@@ -477,6 +478,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.agentSessionManager = agentSessionManager;
       agentViewParts = {
         chatCardSlots: chatCardSlots(desktopChatCardServices(this, agentSessionManager)),
+        createTaskOutputReader: createNodeTaskOutputReader,
       };
       this.agentSessionClient = sessionClient;
       this.skills = SkillManager.getInstance();

@@ -211,6 +211,7 @@ const TrailDemo: React.FC<{
         app={app}
         turnStopReason={isStreaming ? undefined : stopReason}
         fileChanges={fileChanges}
+        onOpenFileChange={() => {}}
       />
     </TooltipProvider>
   );
