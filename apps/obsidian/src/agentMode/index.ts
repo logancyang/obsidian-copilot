@@ -106,6 +106,7 @@ import {
 export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 export { default as CopilotAgentView, type AgentViewParts } from "./ui/CopilotAgentView";
 export { chatCardSlots } from "./chatCardSlotOrder";
+export { messageRowKinds } from "./messageRowKindOrder";
 export { desktopChatCardServices } from "./desktopChatCardServices";
 export { createNodeTaskOutputReader } from "./session/taskOutputTail";
 export { openSessionsSidebar } from "./navigator/openSessionsSidebar";

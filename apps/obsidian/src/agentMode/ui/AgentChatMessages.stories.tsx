@@ -106,7 +106,7 @@ const QueuedActionsDemo: React.FC<AgentChatMessagesProps> = (props) => {
         <div className="tw-h-96 tw-overflow-hidden">
           <AgentChatMessages
             {...props}
-            plugin={{ ...props.plugin, app } as AgentChatMessagesProps["plugin"]}
+            app={app}
             pendingToolPermissions={pendingToolPermissions}
             pendingAskUserQuestions={pendingAskUserQuestions}
           />
@@ -118,7 +118,7 @@ const QueuedActionsDemo: React.FC<AgentChatMessagesProps> = (props) => {
 
 const actionRailArgs: AgentChatMessagesProps = {
   messages: [message],
-  plugin: { manifest: { version: "4.1.0" } } as AgentChatMessagesProps["plugin"],
+  app: {} as AgentChatMessagesProps["app"],
   currentPlan: null,
   pendingToolPermissions: permissions,
   pendingAskUserQuestions: questions,

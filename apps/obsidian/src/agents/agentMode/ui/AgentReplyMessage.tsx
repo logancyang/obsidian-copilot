@@ -1,10 +1,41 @@
-import type { TurnFileChange } from "@/agentMode/session/types";
+import type { LiveChatMessage, TurnFileChange } from "@/agentMode/session/types";
 import { FilesChangedCard } from "@/agentMode/ui/FilesChangedCard";
+import { defineMessageRowKind, type MessageRowKind } from "@/agentMode/ui/messageRowKinds";
 import type { AgentMention } from "@/agents/agentMentions";
-import type { AgentReplyMarker } from "@/agents/agentReply";
+import { readAgentReply, type AgentReply, type AgentReplyMarker } from "@/agents/agentReply";
 import { AgentMessageCard } from "@/agents/agentMode/ui/AgentMessageCard";
+import { AskedAgentRequester } from "@/agents/agentMode/ui/AskedAgentRequester";
 import { useChatAgents } from "@/agents/ui/chatAgents";
+import { USER_SENDER } from "@/constants";
 import React from "react";
+
+export interface RelayRun {
+  relay: AgentReply;
+  run: AgentMention | undefined;
+}
+
+const parsed = new WeakMap<LiveChatMessage, AgentReply | null>();
+
+function relayOf(message: LiveChatMessage): AgentReply | null {
+  if (message.sender !== USER_SENDER) return null;
+  if (!parsed.has(message)) parsed.set(message, readAgentReply(message.message));
+  return parsed.get(message) ?? null;
+}
+
+// A relayed reply is read from the plugin's marker on the message, never from an agent's own reply, and drawn from the run saved on the message that asked.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/947
+export function relayRuns(messages: readonly LiveChatMessage[]): ReadonlyMap<string, RelayRun> {
+  const runs = new Map<string, AgentMention>();
+  for (const message of messages) {
+    for (const mention of message.agentMentions ?? []) runs.set(mention.id, mention);
+  }
+  const relays = new Map<string, RelayRun>();
+  for (const message of messages) {
+    const relay = relayOf(message);
+    if (relay) relays.set(message.id, { relay, run: runs.get(relay.marker.mention) });
+  }
+  return relays;
+}
 
 export interface AgentReplyMessageProps {
   marker: AgentReplyMarker;
@@ -48,3 +79,32 @@ export const AgentReplyMessage: React.FC<AgentReplyMessageProps> = ({
     </div>
   );
 };
+
+export function askedTeammateRowKind(
+  savedRules: (message: LiveChatMessage) => React.ReactNode
+): MessageRowKind<unknown> {
+  return defineMessageRowKind<RelayRun>({
+    id: "asked-teammate",
+    claim: relayRuns,
+    render: (message, { relay, run }, row) => ({
+      body: (
+        <AgentReplyMessage
+          marker={relay.marker}
+          reply={relay.reply}
+          run={run}
+          fileChanges={message.fileChanges}
+          onOpenFileChange={row.openFileChange}
+        >
+          {savedRules(message)}
+        </AgentReplyMessage>
+      ),
+    }),
+    typedByUser: false,
+    // An @-mentioned agent's card shows that agent's face and name where a subagent's shows its task.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/946
+    requester: (requester) =>
+      typeof requester === "object" && "agent" in requester ? (
+        <AskedAgentRequester agent={requester.agent} />
+      ) : undefined,
+  });
+}

@@ -1,9 +1,11 @@
 import { chatCardSlots } from "@/agentMode/chatCardSlotOrder";
+import { messageRowKinds } from "@/agentMode/messageRowKindOrder";
 import { ChatCardSlotsContext } from "@/agentMode/ui/chatCards";
+import { MessageRowKindsContext } from "@/agentMode/ui/messageRowKinds";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ReactModal } from "@/components/modals/ReactModal";
-import { useApp } from "@/context";
+import { AppContext, useApp } from "@/context";
 import type { GalleryParameters, Host, Layout } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -285,9 +287,17 @@ const GALLERY_CHAT_CARD_SLOTS = chatCardSlots({
 });
 
 function StoryContent({ story }: { story: StoryDefinition }): React.ReactElement {
+  const app = React.useContext(AppContext);
+  const rowKinds = React.useMemo(() => (app ? messageRowKinds(app) : null), [app]);
   return (
     <ChatCardSlotsContext.Provider value={GALLERY_CHAT_CARD_SLOTS}>
-      {story.render()}
+      {rowKinds ? (
+        <MessageRowKindsContext.Provider value={rowKinds}>
+          {story.render()}
+        </MessageRowKindsContext.Provider>
+      ) : (
+        story.render()
+      )}
     </ChatCardSlotsContext.Provider>
   );
 }

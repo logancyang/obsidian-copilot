@@ -69,6 +69,7 @@ const mockHiddenAgentChats = {};
 const mockChatCardSlots = [{ key: { id: "card", initial: null } }];
 const mockChatCardServices = {};
 const mockCreateTaskOutputReader = jest.fn();
+const mockMessageRowKinds = [{ id: "row" }];
 jest.mock("@/agentMode", () => ({
   SkillManager: {
     hasInstance: () => mockSkillManagerHasInstance(),
@@ -91,6 +92,7 @@ jest.mock("@/agentMode", () => ({
   MAX_PROVIDED_TOOL_NAME_LENGTH: 41,
   desktopChatCardServices: jest.fn(() => mockChatCardServices),
   chatCardSlots: jest.fn(() => mockChatCardSlots),
+  messageRowKinds: jest.fn(() => mockMessageRowKinds),
   createNodeTaskOutputReader: mockCreateTaskOutputReader,
 }));
 jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: jest.fn() }));
@@ -103,6 +105,7 @@ import {
   CopilotAgentView,
   createAgentSessionManager,
   desktopChatCardServices,
+  messageRowKinds,
   SessionsSidebarView,
 } from "@/agentMode";
 import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
@@ -796,7 +799,7 @@ describe("main", () => {
         expect(jest.mocked(SessionsSidebarView).mock.lastCall?.[2]).toBe(store);
       });
 
-      it("hands the Agent Chat view the chat card slots built on the plugin's services and the desktop's task output reader, since chat code may not import the features that own the cards or read files (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+      it("hands the Agent Chat view the chat card slots built on the plugin's services, the message row kinds built on its app and the desktop's task output reader, since chat code may not import the features that own the cards and rows or read files (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
         (isDesktopRuntime as jest.Mock).mockReturnValue(true);
         (startActiveWebTabTracking as jest.Mock).mockReturnValue({
           activeLeafRef: {},
@@ -810,8 +813,10 @@ describe("main", () => {
 
         expect(desktopChatCardServices).toHaveBeenCalledWith(plugin, plugin.agentSessionManager);
         expect(chatCardSlots).toHaveBeenCalledWith(mockChatCardServices);
+        expect(messageRowKinds).toHaveBeenCalledWith(plugin.app);
         expect(jest.mocked(CopilotAgentView).mock.lastCall?.[5]).toEqual({
           chatCardSlots: mockChatCardSlots,
+          messageRowKinds: mockMessageRowKinds,
           createTaskOutputReader: mockCreateTaskOutputReader,
         });
       });

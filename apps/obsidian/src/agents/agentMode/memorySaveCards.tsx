@@ -2,6 +2,7 @@ import type { LiveChatMessage } from "@/agentMode/session/types";
 import type { ToolCardKind } from "@/agentMode/ui/activityGroups";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 import { codeStringField, copilotToolCall } from "@/agentMode/ui/copilotToolCall";
+import { defineMessageRowKind, type MessageRowKind } from "@/agentMode/ui/messageRowKinds";
 import { SAVE_MEMORY_TOOL_NAME } from "@/agents/agentMode/saveMemoryTool";
 import { MemorySaveLine } from "@/agents/agentMode/ui/MemorySaveLine";
 import { INSTRUCTIONS_FILE_NAME } from "@/agents/customAgentFiles";
@@ -94,6 +95,33 @@ export const MemorySaveLines: React.FC<{ saves: readonly MemorySave[]; app: App 
     ))}
   </>
 );
+
+export function savedRuleLines(app: App): (message: LiveChatMessage) => React.ReactNode {
+  return (message) =>
+    message.memorySaves?.length ? <MemorySaveLines saves={message.memorySaves} app={app} /> : null;
+}
+
+export function memorySaveRowKind(app: App): MessageRowKind<unknown> {
+  return defineMessageRowKind({
+    id: "memory-saves",
+    claim: (messages) =>
+      new Map(
+        messages.flatMap((m) => (m.memorySaves?.length ? [[m.id, m.memorySaves] as const] : []))
+      ),
+    render: (message) => {
+      const memorySaves = memorySaveTrail(message);
+      return {
+        // A reply opened from its note, or saved before the save_memory tool, has no call to put the save in place of. https://github.com/Brevilabs/obsidian-copilot-private/issues/988
+        above: memorySaves?.unplaced.length ? (
+          <div className="tw-px-3 tw-pt-2">
+            <MemorySaveLines saves={memorySaves.unplaced} app={app} />
+          </div>
+        ) : null,
+        trail: { memorySaves },
+      };
+    },
+  });
+}
 
 // A save replaces the generic card of the call that made it, so it reads in the turn's order.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/942

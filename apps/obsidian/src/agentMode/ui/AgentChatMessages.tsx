@@ -2,18 +2,17 @@ import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
 import { AskUserQuestionCard } from "@/agentMode/ui/AskUserQuestionCard";
 import { PlanProposalCard } from "@/agentMode/ui/PlanProposalCard";
 import { ChatCardSlotsContext, placeChatCards, type ActOnChatCard } from "@/agentMode/ui/chatCards";
-import type CopilotPlugin from "@/main";
 import { ToolPermissionCard } from "@/agentMode/ui/ToolPermissionCard";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 import { useAgentTasks } from "@/agentMode/ui/AgentTasksContext";
 import { permissionRequesterName } from "@/agentMode/ui/taskDisplay";
 import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
-import { MemorySaveLines, memorySaveTrail } from "@/agents/agentMode/memorySaveCards";
-import { AgentReplyMessage } from "@/agents/agentMode/ui/AgentReplyMessage";
-import { relayRuns } from "@/agents/agentMode/agentRelays";
-import type { AgentReply } from "@/agents/agentReply";
-import type { AgentMention } from "@/agents/agentMentions";
-import { AskedAgentRequester } from "@/agents/agentMode/ui/AskedAgentRequester";
+import {
+  claimMessageRows,
+  MessageRowKindsContext,
+  rowKindRequester,
+  type MessageRowKind,
+} from "@/agentMode/ui/messageRowKinds";
 import { AgentTurnDurationIndicator } from "@/agentMode/ui/AgentTurnDurationIndicator";
 import ChatSingleMessage from "@/components/chat-components/ChatSingleMessage";
 import { ChatDayLabel } from "@/components/chat-components/ui/ChatDayLabel";
@@ -37,14 +36,14 @@ import type {
 } from "@/agentMode/session/types";
 import type { ChatMessage, NoteRef } from "@/types/message";
 import type { ChatStateRecord, LiveChatId } from "@copilot/protocol/session";
-import { App } from "obsidian";
+import type { App } from "obsidian";
 import React, { memo, useCallback, useContext, useMemo, useRef } from "react";
 
 const EMPTY_PARTS = Object.freeze([]) as unknown as AgentMessagePart[];
 
 interface AgentChatMessagesProps {
   messages: readonly LiveChatMessage[];
-  plugin: CopilotPlugin;
+  app: App;
   sourcePath?: string;
   currentPlan: CurrentPlan | null;
   pendingToolPermissions: readonly PermissionPrompt[];
@@ -109,8 +108,8 @@ interface AgentMessageRowProps {
   isStreaming: boolean;
   trailingCard?: React.ReactNode;
   onContinueFrom?: (messageId: string) => void;
-  agentReply?: AgentReply;
-  relayRun?: AgentMention;
+  rowKind?: MessageRowKind<unknown>;
+  rowData?: unknown;
   openTurnDiff?: ChatDesktopViews["openTurnDiff"];
 }
 
@@ -126,8 +125,8 @@ const AgentMessageRow = memo(function AgentMessageRow({
   isStreaming,
   trailingCard,
   onContinueFrom,
-  agentReply,
-  relayRun,
+  rowKind,
+  rowData,
   openTurnDiff,
 }: AgentMessageRowProps) {
   const adaptedMessage = toChatMessageView(message);
@@ -146,11 +145,11 @@ const AgentMessageRow = memo(function AgentMessageRow({
       <AgentTurnDurationIndicator status="running" startedAtMs={runningTurnStartedAtMs} />
     ) : null;
   const isStreamingPlaceholder = isAssistant && isStreaming && !hasParts && !message.message;
-  const memorySaves = useMemo(() => memorySaveTrail(message), [message]);
   const onContinue = endsResponse && onContinueFrom ? () => onContinueFrom(message.id) : undefined;
   const openFileChange = openTurnDiff
     ? (change: TurnFileChange) => openTurnDiff(change, message.id)
     : undefined;
+  const claimed = rowKind?.render(message, rowData, { openFileChange });
 
   return (
     // Off-screen turns skip paint so scrolling a long chat costs what is on screen, not the whole transcript.
@@ -163,13 +162,10 @@ const AgentMessageRow = memo(function AgentMessageRow({
         isAssistant && "[contain-intrinsic-size:auto_500px] [content-visibility:auto]"
       )}
     >
-      {/* A reply opened from its note, or saved before the save_memory tool, has no call to put the save in place of. https://github.com/Brevilabs/obsidian-copilot-private/issues/988 */}
-      {memorySaves && memorySaves.unplaced.length > 0 && !agentReply ? (
-        <div className="tw-px-3 tw-pt-2">
-          <MemorySaveLines saves={memorySaves.unplaced} app={app} />
-        </div>
-      ) : null}
-      {isStreamingPlaceholder ? (
+      {claimed?.above}
+      {claimed?.body ? (
+        claimed.body
+      ) : isStreamingPlaceholder ? (
         <div className="tw-px-3 tw-pt-2">{runningTurnDuration}</div>
       ) : renderTrail ? (
         <div className="tw-px-3 tw-pt-2">
@@ -186,21 +182,11 @@ const AgentMessageRow = memo(function AgentMessageRow({
             agentCancelCause={message.agentCancelCause}
             errorText={message.isErrorMessage ? message.message : undefined}
             fileChanges={message.fileChanges}
-            memorySaves={memorySaves}
+            {...claimed?.trail}
             onContinue={onContinue}
             onOpenFileChange={openFileChange}
           />
         </div>
-      ) : agentReply ? (
-        <AgentReplyMessage
-          marker={agentReply.marker}
-          reply={agentReply.reply}
-          run={relayRun}
-          fileChanges={message.fileChanges}
-          onOpenFileChange={openFileChange}
-        >
-          {memorySaves ? <MemorySaveLines saves={memorySaves.saves} app={app} /> : null}
-        </AgentReplyMessage>
       ) : (
         <>
           <ChatSingleMessage
@@ -224,7 +210,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
 const AgentChatMessages = memo(
   ({
     messages,
-    plugin,
+    app,
     sourcePath = "",
     currentPlan,
     pendingToolPermissions,
@@ -235,7 +221,6 @@ const AgentChatMessages = memo(
     onContinueFrom,
     views,
   }: AgentChatMessagesProps) => {
-    const { app } = plugin;
     const command = useChatCommand(liveChatId);
     const resolvePermission = useCallback(
       (toolCallId: string, optionId: string) =>
@@ -295,15 +280,13 @@ const AgentChatMessages = memo(
       [pendingPermission, pendingCopilotTool]
     );
     const tasks = useAgentTasks();
+    const rowKinds = useContext(MessageRowKindsContext);
     const requester = pendingPermission?.requester;
-    // An @-mentioned agent's card shows that agent's face and name where a subagent's shows its task.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/946
     const pendingRequester =
-      typeof requester === "object" && "agent" in requester ? (
-        <AskedAgentRequester agent={requester.agent} />
-      ) : pendingPermission && tasks ? (
-        permissionRequesterName(pendingPermission, tasks.tasks)
-      ) : undefined;
+      (requester === undefined ? undefined : rowKindRequester(rowKinds, requester)) ??
+      (pendingPermission && tasks
+        ? permissionRequesterName(pendingPermission, tasks.tasks)
+        : undefined);
     // Questions take priority so the separate resolver queues have a stable
     // presentation policy without carrying cross-type sequencing state.
     // https://github.com/logancyang/obsidian-copilot/issues/2948
@@ -321,7 +304,7 @@ const AgentChatMessages = memo(
 
     const latestAssistant = useMemo(() => lastAssistant(visible), [visible]);
     const dayLabels = useDayLabels(visible);
-    const relays = useMemo(() => relayRuns(visible), [visible]);
+    const claims = useMemo(() => claimMessageRows(visible, rowKinds), [visible, rowKinds]);
     // A second click before the new chat opens would open it twice.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
     const continuing = useRef(false);
@@ -344,10 +327,14 @@ const AgentChatMessages = memo(
         groupResponses(
           visible.map(
             (m): ChatMessageRole =>
-              m.sender !== USER_SENDER ? "reply" : relays.has(m.id) ? "other" : "typed"
+              m.sender !== USER_SENDER
+                ? "reply"
+                : claims.get(m.id)?.kind.typedByUser === false
+                  ? "other"
+                  : "typed"
           )
         ),
-      [visible, relays]
+      [visible, claims]
     );
     const newestResponse = responses.findLastIndex((response) => response.replies.length > 0);
 
@@ -382,6 +369,7 @@ const AgentChatMessages = memo(
                   const message = visible[index];
                   const dayLabel = dayLabels.get(index);
                   const isStreaming = message.id === streamingMessageId;
+                  const claim = claims.get(message.id);
                   return (
                     <React.Fragment key={getMessageKey(adapted[index], index)}>
                       {dayLabel ? <ChatDayLabel label={dayLabel} /> : null}
@@ -400,8 +388,8 @@ const AgentChatMessages = memo(
                         isStreaming={isStreaming}
                         trailingCard={chatCards.get(index)}
                         onContinueFrom={continueFrom}
-                        agentReply={relays.get(message.id)?.relay}
-                        relayRun={relays.get(message.id)?.run}
+                        rowKind={claim?.kind}
+                        rowData={claim?.data}
                         openTurnDiff={views?.openTurnDiff}
                       />
                     </React.Fragment>

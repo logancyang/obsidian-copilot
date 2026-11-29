@@ -2,6 +2,7 @@ import * as agentHomeShelfStories from "@/agentMode/ui/AgentHomeShelf.stories";
 import { FEEDBACK_OFFER } from "@/agentMode/session/feedback/feedbackOffer";
 import { AGENT_DRAFT_CARD } from "@/agents/agentMode/agentDraftCard";
 import { ChatCardSlotsContext } from "@/agentMode/ui/chatCards";
+import { MessageRowKindsContext } from "@/agentMode/ui/messageRowKinds";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import * as galleryHostStories from "@/components/gallery-hosts.stories";
 import * as badgeStories from "@/components/ui/badge.stories";
@@ -643,6 +644,27 @@ describe("Gallery", () => {
       expect(modalContent.getByText(appSlots)).toBeTruthy();
 
       modalContent.unmount();
+      gallery.unmount();
+    });
+
+    it("renders a story in a host with an app under the app's message row kinds, so a pane story draws the rows the plugin draws (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      function RowKindsProbe(): React.ReactElement {
+        const ids = React.useContext(MessageRowKindsContext).map((kind) => kind.id);
+        return <span>{ids.join(", ")}</span>;
+      }
+      const catalog = createGalleryCatalog(
+        [
+          {
+            componentId: null,
+            storyModule: { default: { title: "Agent Mode/Rows" }, Leaf: { render: RowKindsProbe } },
+          },
+        ],
+        0
+      );
+      const gallery = render(<GalleryHarness catalog={catalog} />);
+
+      expect(gallery.getByText("asked-teammate, memory-saves")).toBeTruthy();
+
       gallery.unmount();
     });
 

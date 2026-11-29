@@ -424,7 +424,7 @@ export default [
               regex:
                 "^@/(?!(?:(?:.*/)?ui/|components/modals/ReactModal$|" +
                 "components/gallery-hosts\\.fixtures$|context$|lib/[^/]+$|" +
-                "utils/react/mountPluginViewRoot$|agentMode/chatCardSlotOrder$)).*",
+                "utils/react/mountPluginViewRoot$|agentMode/(?:chatCardSlotOrder|messageRowKindOrder)$)).*",
               allowTypeImports: true,
               message:
                 "The gallery may only import production values from UI primitives, " +
