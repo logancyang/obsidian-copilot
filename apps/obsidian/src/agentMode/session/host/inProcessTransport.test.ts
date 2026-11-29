@@ -176,7 +176,7 @@ describe("inProcessTransport", () => {
         { name: "createChat" },
         { name: "closeTab", liveChatId: "chat-1" },
         { name: "renameChat", liveChatId: "gone", label: "Plan" },
-        { name: "setTabStripShown", shown: "yes" as unknown as boolean },
+        { name: "renameChat", liveChatId: "chat-1", label: 7 as unknown as string },
       ];
 
       client.watchHost();

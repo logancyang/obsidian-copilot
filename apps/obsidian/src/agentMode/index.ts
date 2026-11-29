@@ -475,7 +475,7 @@ export function createAgentSessionManager(
         );
     }
   });
-  trackTabStripShown(plugin, sessionClient);
+  trackTabStripShown(plugin, manager);
   // `noteSpawnConfigChanged` holds the restart behind Reload while a session is open: a skill
   // file an agent just wrote must not close the conversation that asked for it. https://github.com/Brevilabs/obsidian-copilot-private/issues/475
   skillManager.subscribeToSkillSetChange((backendId) => {

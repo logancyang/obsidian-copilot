@@ -142,10 +142,9 @@ Then in either case:
   chat with a tab in the host's tab order, built field by field in
   `session/host/chatTabs.ts`; the app's `LiveChatTab` adds feature fields
   through `TabExtension`, filled by a function the composition
-  (`agentMode/index.ts`) hands in. Creating a chat, closing a tab, renaming
-  and reporting a shown tab strip are `HostCommand`s sent with
-  `useHostCommand()`. Which tab is active is the client's own: the tab strip
-  takes it, and the client's project, as props
+  (`agentMode/index.ts`) hands in. Creating a chat, closing a tab and renaming
+  are `HostCommand`s sent with `useHostCommand()`. Which tab is active is the
+  client's own: the tab strip takes it, and the client's project, as props
 - "A chat UI component that acts on a chat" → send a `ChatCommand`
   (`packages/protocol/src/commands.ts`) with `useChatCommand(liveChatId)`,
   never a call into `AgentChatBackend` or a session; its effect arrives as

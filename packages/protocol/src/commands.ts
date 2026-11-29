@@ -19,8 +19,7 @@ export type ChatCommand =
 export type HostCommand =
   | { name: "createChat" }
   | { name: "closeTab"; liveChatId: LiveChatId }
-  | { name: "renameChat"; liveChatId: LiveChatId; label: string }
-  | { name: "setTabStripShown"; shown: boolean };
+  | { name: "renameChat"; liveChatId: LiveChatId; label: string };
 
 export type CommandRefusalCode =
   | "unknown_chat"

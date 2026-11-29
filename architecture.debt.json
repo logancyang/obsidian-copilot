@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 665,
+    "imports": 666,
     "clientAccess": 151
   },
   "imports": {
@@ -399,6 +399,7 @@
     ],
     "apps/obsidian/src/agentMode/ui/trackTabStripShown.ts": [
       "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
+      "@/agentMode/session/AgentSessionManager",
       "@/plusUtils"
     ],
     "apps/obsidian/src/agentMode/ui/useAgentModePicker.ts": [

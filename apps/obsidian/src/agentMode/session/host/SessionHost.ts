@@ -213,7 +213,7 @@ export class SessionHost {
       else if (frame.type === "command") {
         const { id, command } = frame;
         void this.tabs
-          .run(command, connection)
+          .run(command)
           .then((result) => connection({ type: "result", feed: "host", id, result }));
       } else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
       return;

@@ -938,7 +938,7 @@ describe("SessionHost", () => {
         expect(catalog.listeners.size).toBe(1);
       });
 
-      it("answers each host command under its id, and counts each connection apart so a second client showing a tab strip keeps the tabs held after the first hides its strip", async () => {
+      it("answers each host command to the client that sent it, under its id", async () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
         const host = new SessionHost(
           new FakeHostChats(),
@@ -949,13 +949,15 @@ describe("SessionHost", () => {
         const desktop = wire(host).client;
         const phone = wire(host).client;
 
-        await desktop.hostCommand({ name: "setTabStripShown", shown: true });
-        await phone.hostCommand({ name: "setTabStripShown", shown: true });
-        await desktop.hostCommand({ name: "setTabStripShown", shown: false });
-        const closed = await phone.hostCommand({ name: "closeTab", liveChatId: "chat-1" });
+        const renamed = desktop.hostCommand({
+          name: "renameChat",
+          liveChatId: "chat-1",
+          label: 7 as unknown as string,
+        });
+        const closed = phone.hostCommand({ name: "closeTab", liveChatId: "chat-1" });
 
-        expect(manager.tabStripShown).toEqual([true, true, true]);
-        expect(closed).toEqual({ ok: true });
+        await expect(renamed).resolves.toMatchObject({ ok: false, code: "invalid" });
+        await expect(closed).resolves.toEqual({ ok: true });
         expect(manager.detached).toEqual(["chat-1"]);
       });
 

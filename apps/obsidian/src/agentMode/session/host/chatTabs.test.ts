@@ -144,13 +144,10 @@ describe("chatTabs", () => {
     });
 
     describe("run()", () => {
-      const desktop = {};
-      const phone = {};
-
       it("starts a chat for createChat and answers once the chat exists", async () => {
         const manager = new FakeTabsManager();
 
-        await expect(tabsOf(manager).run({ name: "createChat" }, desktop)).resolves.toEqual({
+        await expect(tabsOf(manager).run({ name: "createChat" })).resolves.toEqual({
           ok: true,
         });
         expect(manager.created).toEqual([1]);
@@ -160,7 +157,7 @@ describe("chatTabs", () => {
         const manager = new FakeTabsManager();
         manager.starting = true;
 
-        await expect(tabsOf(manager).run({ name: "createChat" }, desktop)).resolves.toMatchObject({
+        await expect(tabsOf(manager).run({ name: "createChat" })).resolves.toMatchObject({
           ok: false,
           code: "busy",
         });
@@ -174,7 +171,7 @@ describe("chatTabs", () => {
           throw error;
         };
 
-        const result = await tabsOf(manager).run({ name: "createChat" }, desktop);
+        const result = await tabsOf(manager).run({ name: "createChat" });
 
         expect(result).toMatchObject({ ok: false, code: "failed" });
         expect(JSON.stringify(result)).not.toContain("/Users/someone");
@@ -185,7 +182,7 @@ describe("chatTabs", () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
         await expect(
-          tabsOf(manager).run({ name: "closeTab", liveChatId: "chat-1" }, desktop)
+          tabsOf(manager).run({ name: "closeTab", liveChatId: "chat-1" })
         ).resolves.toEqual({ ok: true });
         expect(manager.detached).toEqual(["chat-1"]);
       });
@@ -194,7 +191,7 @@ describe("chatTabs", () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
         await expect(
-          tabsOf(manager).run({ name: "renameChat", liveChatId: "chat-1", label: "Plan" }, desktop)
+          tabsOf(manager).run({ name: "renameChat", liveChatId: "chat-1", label: "Plan" })
         ).resolves.toEqual({ ok: true });
         expect(manager.renamed).toEqual([["chat-1", "Plan"]]);
       });
@@ -205,7 +202,7 @@ describe("chatTabs", () => {
       ] as const)("refuses $name for a chat that has no tab as unknown_chat", async (command) => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
-        await expect(tabsOf(manager).run(command, desktop)).resolves.toMatchObject({
+        await expect(tabsOf(manager).run(command)).resolves.toMatchObject({
           ok: false,
           code: "unknown_chat",
         });
@@ -218,39 +215,16 @@ describe("chatTabs", () => {
           "renameChat with a label that is not text",
           { name: "renameChat", liveChatId: "chat-1", label: null },
         ],
-        ["setTabStripShown without a yes or no", { name: "setTabStripShown", shown: "yes" }],
         ["a command the host does not know", { name: "reorderTabs" }],
       ])(`refuses %s as invalid (${ISSUE})`, async (_, command) => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
 
         await expect(
           tabsOf(manager).run(
-            command as unknown as Parameters<ReturnType<typeof chatTabs>["run"]>[0],
-            desktop
+            command as unknown as Parameters<ReturnType<typeof chatTabs>["run"]>[0]
           )
         ).resolves.toMatchObject({ ok: false, code: "invalid" });
-        expect([manager.detached, manager.renamed, manager.tabStripShown]).toEqual([[], [], []]);
-      });
-
-      it(`keeps tabs held while any client shows a tab strip, and lets them go once the last one hides it (${ISSUE})`, async () => {
-        const manager = new FakeTabsManager();
-        const { run } = tabsOf(manager);
-
-        await run({ name: "setTabStripShown", shown: true }, desktop);
-        await run({ name: "setTabStripShown", shown: true }, phone);
-        await run({ name: "setTabStripShown", shown: false }, desktop);
-        expect(manager.tabStripShown).toEqual([true, true, true]);
-
-        await run({ name: "setTabStripShown", shown: false }, phone);
-        expect(manager.tabStripShown).toEqual([true, true, true, false]);
-      });
-
-      it("reports the tab strip hidden while no client has shown one", async () => {
-        const manager = new FakeTabsManager();
-
-        await tabsOf(manager).run({ name: "setTabStripShown", shown: false }, desktop);
-
-        expect(manager.tabStripShown).toEqual([false]);
+        expect([manager.detached, manager.renamed]).toEqual([[], []]);
       });
     });
   });

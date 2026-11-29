@@ -25,13 +25,12 @@ export interface TabsManager {
   createSession(): Promise<unknown>;
   detachSessionFromTab(id: string): void;
   renameSession(id: string, label: string | null): void;
-  setTabStripShown(shown: boolean): void;
 }
 
 export interface HostTabs {
   readonly tabs: HostSliceSource<readonly LiveChatTab[]>;
   readonly isCreatingChat: HostSliceSource<boolean>;
-  run(command: HostCommand, from: object): Promise<CommandResult>;
+  run(command: HostCommand): Promise<CommandResult>;
 }
 
 const EMPTY_TABS: readonly LiveChatTab[] = Object.freeze([]);
@@ -64,8 +63,6 @@ export function chatTabs(
   extend: (chat: TabChat) => TabExtension<LiveChatTab>
 ): HostTabs {
   let last: { tabs: readonly LiveChatTab[]; json: string } | null = null;
-  // Every client that shows a tab strip keeps the chats in it open, so the host lets them go only once no client shows one. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
-  const showingStrip = new Set<object>();
   const hasTab = (id: unknown) =>
     manager.getTabbedSessions().some((chat) => chat.internalId === id);
 
@@ -115,7 +112,7 @@ export function chatTabs(
     },
   };
 
-  const run = async (command: HostCommand, from: object): Promise<CommandResult> => {
+  const run = async (command: HostCommand): Promise<CommandResult> => {
     switch (command.name) {
       case "createChat":
         if (manager.getIsStarting()) return refuse("busy", "A chat is already starting.");
@@ -138,13 +135,6 @@ export function chatTabs(
         }
         if (!hasTab(command.liveChatId)) return refuse("unknown_chat", "That chat has no tab.");
         manager.renameSession(command.liveChatId, command.label);
-        return OK;
-      case "setTabStripShown":
-        if (typeof command.shown !== "boolean")
-          return refuse("invalid", "Shown must be yes or no.");
-        if (command.shown) showingStrip.add(from);
-        else showingStrip.delete(from);
-        manager.setTabStripShown(showingStrip.size > 0);
         return OK;
       default:
         return refuse("invalid", "The host does not know this command.");

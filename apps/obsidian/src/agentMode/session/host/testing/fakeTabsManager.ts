@@ -73,7 +73,6 @@ export class FakeTabsManager implements TabsManager {
   readonly created: number[] = [];
   readonly detached: string[] = [];
   readonly renamed: Array<[string, string | null]> = [];
-  readonly tabStripShown: boolean[] = [];
   starting = false;
   createSession: () => Promise<unknown> = async () => {
     this.created.push(this.created.length + 1);
@@ -101,10 +100,6 @@ export class FakeTabsManager implements TabsManager {
 
   renameSession(id: string, label: string | null): void {
     this.renamed.push([id, label]);
-  }
-
-  setTabStripShown(shown: boolean): void {
-    this.tabStripShown.push(shown);
   }
 
   change(next: { chats?: FakeTabChat[]; starting?: boolean }): void {
