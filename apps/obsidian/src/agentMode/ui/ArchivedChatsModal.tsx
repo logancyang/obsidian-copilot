@@ -22,7 +22,8 @@ export interface ArchivedActions {
 
 export function createProjectArchiveActions(
   app: App,
-  manager: AgentSessionManager
+  manager: AgentSessionManager,
+  view: string
 ): Pick<ArchivedActions, "onUnarchiveProject" | "onOpenProject"> {
   return {
     onUnarchiveProject: async (id) => {
@@ -35,7 +36,7 @@ export function createProjectArchiveActions(
       }
     },
     onOpenProject: async (id) => {
-      await manager.enterProject(id);
+      await manager.enterProject(view, id);
     },
   };
 }

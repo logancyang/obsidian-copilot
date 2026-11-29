@@ -103,11 +103,12 @@ function wire(
 function rawConnection(host: SessionHost): {
   send: (frame: ClientFrame) => void;
   close: () => void;
+  view: string;
   received: HostFrame[];
 } {
   const received: HostFrame[] = [];
-  const { receive: send, close } = host.connect((frame) => received.push(frame));
-  return { send, close, received };
+  const { receive: send, close, view } = host.connect((frame) => received.push(frame));
+  return { send, close, view, received };
 }
 
 function recordingViews(): HostViews & { opened: string[]; closed: string[] } {
@@ -1297,7 +1298,6 @@ describe("SessionHost", () => {
 
       it("answers a view subscribe with the shown chat and project, and sends each change of either as a numbered op of that view", () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1"), new FakeTabChat("chat-2")]);
-        manager.activeId = "chat-1";
         const connection = rawConnection(
           new SessionHost(
             new FakeHostChats(),
@@ -1307,10 +1307,11 @@ describe("SessionHost", () => {
           )
         );
 
+        manager.showChat(connection.view, "chat-1");
         connection.send({ type: "subscribe", feed: "view" });
-        manager.change({ activeId: "chat-2" });
+        manager.showChat(connection.view, "chat-2");
         manager.change({ chats: manager.chats });
-        manager.change({ activeId: null, activeProjectId: "garden" });
+        manager.setView(connection.view, { shown: null, scopeId: "garden" });
 
         expect(connection.received).toEqual([
           {
@@ -1350,7 +1351,7 @@ describe("SessionHost", () => {
         connection.send({ type: "subscribe", feed: "view" });
 
         connection.send({ type: "unsubscribe", feed: "view" });
-        manager.change({ activeId: "chat-1" });
+        manager.showChat(connection.view, "chat-1");
         expect(manager.listeners.size).toBe(0);
         connection.send({ type: "subscribe", feed: "view" });
 
@@ -1453,7 +1454,35 @@ describe("SessionHost", () => {
         expect(manager.listeners.size).toBe(0);
       });
 
-      it("answers each host command to the client that sent it, under its id", async () => {
+      it("lets two clients each show their own chat and project through view commands, sends neither a frame of the other's view, and closes a client's view when it is disposed", async () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1"), new FakeTabChat("chat-2")]);
+        const host = new SessionHost(
+          new FakeHostChats(),
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+        );
+        const { client: desktop, received: desktopFrames } = wire(host);
+        const phone = wire(host).client;
+        desktop.watchView();
+        phone.watchView();
+
+        await desktop.hostCommand({ name: "showChat", liveChatId: "chat-1" });
+        const desktopViewFrames = desktopFrames.filter((frame) => frame.feed === "view").length;
+        await phone.hostCommand({ name: "enterScope", scopeId: "garden" });
+        await phone.hostCommand({ name: "showChat", liveChatId: "chat-2" });
+
+        expect(desktopFrames.filter((frame) => frame.feed === "view")).toHaveLength(
+          desktopViewFrames
+        );
+        expect(desktop.getView()).toEqual({ shown: "chat-1", scopeId: "__global__" });
+        expect(phone.getView()).toEqual({ shown: "chat-2", scopeId: "garden" });
+        phone.dispose();
+        expect(manager.closedViews).toEqual(["connection-2"]);
+        expect(desktop.getView()).toEqual({ shown: "chat-1", scopeId: "__global__" });
+      });
+
+      it("answers each host command to the client that sent it, under its id, and runs it on that client's own view", async () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
         const host = new SessionHost(
           new FakeHostChats(),
@@ -1473,7 +1502,7 @@ describe("SessionHost", () => {
 
         await expect(renamed).resolves.toMatchObject({ ok: false, code: "invalid" });
         await expect(closed).resolves.toEqual({ ok: true });
-        expect(manager.detached).toEqual(["chat-1"]);
+        expect(manager.detached).toEqual([["connection-2", "chat-1"]]);
       });
 
       it("runs a default model save through the host's pickers, and a tab command through its tabs", async () => {
@@ -1516,7 +1545,7 @@ describe("SessionHost", () => {
 
         expect(results).toEqual([{ ok: true }, { ok: true }]);
         expect(persistDefaultSelection).toHaveBeenCalledWith("codex", selection);
-        expect(manager.detached).toEqual(["chat-1"]);
+        expect(manager.detached).toEqual([["connection-1", "chat-1"]]);
       });
 
       it("keeps the host feed's sequence apart from every chat's", () => {

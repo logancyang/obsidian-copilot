@@ -6,7 +6,7 @@ import {
   type CommandHost,
 } from "@/agentMode/session/host/chatCommands";
 import { setDefaultModel } from "@/agentMode/session/host/chatPickers";
-import type { HostTabs, ViewId } from "@/agentMode/session/host/chatTabs";
+import type { HostTabs } from "@/agentMode/session/host/chatTabs";
 import { toReportedModel } from "@/agentMode/session/host/pickerCatalog";
 import { findModelEntry } from "@/agentMode/session/translateBackendState";
 import type {
@@ -21,6 +21,7 @@ import type {
   ModelState,
   QueuedPrompt,
   QuestionPrompt,
+  ViewId,
 } from "@/agentMode/session/types";
 import type { MessageContext } from "@/types/message";
 import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
@@ -206,6 +207,7 @@ export interface HostSliceSource<T> {
 type Connection = (frame: HostFrame<LiveChatMessage, LiveChatTab>) => void;
 
 export interface HostConnection {
+  readonly view: ViewId;
   receive(frame: ClientFrame<LiveChatMessage>): void;
   close(): void;
 }
@@ -256,6 +258,7 @@ export class SessionHost {
     const state: ConnectionState = { viewId: this.tabs.views.open(), viewFeed: null };
     this.connections.set(connection, state);
     return {
+      view: state.viewId,
       receive: (frame) => {
         if (this.connections.has(connection)) this.receive(connection, state, frame);
       },
@@ -306,7 +309,7 @@ export class SessionHost {
       if (frame.type === "subscribe") this.subscribeHost(connection);
       else if (frame.type === "command") {
         const { id, command } = frame;
-        void this.runHostCommand(command).then((result) =>
+        void this.runHostCommand(command, state.viewId).then((result) =>
           this.answer(connection, { type: "result", feed: "host", id, result })
         );
       } else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
@@ -338,10 +341,10 @@ export class SessionHost {
     }
   }
 
-  private runHostCommand(command: HostCommand): Promise<CommandResult<never>> {
+  private runHostCommand(command: HostCommand, view: ViewId): Promise<CommandResult<never>> {
     return command.name === "setDefaultModel"
       ? setDefaultModel(command, this.commandHost.pickers)
-      : this.tabs.run(command);
+      : this.tabs.run(command, view);
   }
 
   private subscribe(connection: Connection, liveChatId: LiveChatId): void {

@@ -151,10 +151,14 @@ Then in either case:
   (`agentMode/index.ts`) hands in. Creating a chat, closing a tab and renaming
   are `HostCommand`s sent with `useHostCommand()`
 - "Which chat a chat UI shows, and which project it is in" → the
-  connection's own view, read with `useClientView()`; the host keeps one per
-  connection and sends it to that connection only (`views` in
-  `session/host/chatTabs.ts`, the `view` feed in `SessionHost.ts`); a
-  connection's feeds and view end when its client is disposed
+  connection's own view, read with `useClientView()` and changed with the
+  `showChat` and `enterScope` host commands; the manager keeps one view per
+  connection (`openView`, `getView`, `closeView`), every flow that picks the
+  next chat names the view it moves, and a chat counts as shown while any
+  view shows it. `SessionHost.ts` sends a connection only its own view, and
+  a connection's feeds and view end when its client is disposed. Desktop
+  flows that start outside the chat UI (commands, the file menu, chat links,
+  the Navigator, settings) name the desktop's view, `plugin.agentDesktopView`
 - "A chat UI component that acts on a chat" → send a `ChatCommand`
   (`packages/protocol/src/commands.ts`) with `useChatCommand(liveChatId)`,
   never a call into a session; its effect arrives as ops, and its one

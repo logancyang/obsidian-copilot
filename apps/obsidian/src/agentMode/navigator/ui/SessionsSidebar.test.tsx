@@ -59,7 +59,7 @@ class FakeManager {
   openGlobalLanding = jest.fn(async () => {
     this.events.push("landing");
   });
-  openProjectLanding = jest.fn(async (projectId: string) => {
+  openProjectLanding = jest.fn(async (_view: string, projectId: string) => {
     this.events.push(`landing:${projectId}`);
   });
   getChatHistoryItems = jest.fn(async () => this.items);
@@ -68,7 +68,7 @@ class FakeManager {
   getRunningChatIds = () => this.running;
   getWaitingChatIds = () => this.waiting;
   getAttentionChatIds = () => this.attention;
-  getActiveChatIds = () => this.active;
+  getShownChatIds = (view: string) => (view === "desktop" ? this.active : NONE);
   activeProjectId = "";
   setChatPinned = jest.fn(async (id: string, pinned: boolean) => ({
     id,
@@ -79,9 +79,12 @@ class FakeManager {
     archivedAt: archived ? 9_000 : undefined,
   }));
   updateChatTitle = jest.fn(async () => {});
-  getActiveProjectId = () => this.activeProjectId;
-  exitProject = jest.fn(async () => {});
-  enterProject = jest.fn(async (projectId: string) => {
+  getView = (view: string) => ({
+    shown: null,
+    scopeId: view === "desktop" ? this.activeProjectId : "__global__",
+  });
+  exitProject = jest.fn(async (_view: string) => {});
+  enterProject = jest.fn(async (_view: string, projectId: string) => {
     this.events.push(`enter:${projectId}`);
     this.activeProjectId = projectId;
     this.emit();
@@ -153,6 +156,7 @@ function renderSidebar(
     <AppContext.Provider value={plugin.app as unknown as App}>
       <SessionsSidebar
         manager={manager as unknown as AgentSessionManager}
+        view="desktop"
         plugin={plugin as unknown as CopilotPlugin}
         customAgents={customAgents}
       />
@@ -383,7 +387,7 @@ describe("SessionsSidebar", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "New chat" }));
 
-      await waitFor(() => expect(manager.openGlobalLanding).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(manager.openGlobalLanding).toHaveBeenCalledWith("desktop"));
       expect(manager.events).toEqual(["landing", "view"]);
     });
 
@@ -674,7 +678,7 @@ describe("SessionsSidebar", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Delete project" }));
       await mockDeleteConfirmations[0]();
 
-      expect(manager.exitProject).toHaveBeenCalledTimes(1);
+      expect(manager.exitProject).toHaveBeenCalledWith("desktop");
     });
 
     it("opens the project's home from its row and leaves the folder folded for https://github.com/Brevilabs/obsidian-copilot-private/issues/840", async () => {
@@ -761,7 +765,10 @@ describe("SessionsSidebar", () => {
       });
 
       expect(createProject).toHaveBeenCalledWith(expect.objectContaining({ name: "Garden plans" }));
-      expect(manager.enterProject).toHaveBeenCalledWith(createProject.mock.calls[0][0].id);
+      expect(manager.enterProject).toHaveBeenCalledWith(
+        "desktop",
+        createProject.mock.calls[0][0].id
+      );
       expect(plugin.activateAgentView).toHaveBeenCalledTimes(1);
       expect(manager.events[0]).toMatch(/^enter:/);
       expect(screen.queryByRole("dialog", { name: "New project" })).toBeNull();

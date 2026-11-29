@@ -20,7 +20,7 @@ import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { usePresetFaces } from "@/agents/ui/usePresetFaces";
 import { backendRegistry } from "@/agentMode/backends/registry";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendId } from "@/agentMode/session/types";
+import type { BackendId, ViewId } from "@/agentMode/session/types";
 import { logError } from "@/logger";
 import { Notice, type App } from "obsidian";
 import React, { useEffect, useState } from "react";
@@ -29,6 +29,7 @@ export interface AgentProfileProps {
   agent: CustomAgent;
   app: App;
   manager: AgentSessionManager;
+  view: ViewId;
   store: CustomAgentStore;
   hiddenChats?: HiddenAgentChats;
   hostSessionId: string;
@@ -62,6 +63,7 @@ export function AgentProfile({
   agent,
   app,
   manager,
+  view,
   store,
   hiddenChats,
   hostSessionId,
@@ -98,6 +100,7 @@ export function AgentProfile({
       const result = await deleteAgentAndArchiveChats({
         app,
         manager,
+        view,
         store,
         slug,
         hostSessionId,

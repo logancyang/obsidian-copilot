@@ -1,7 +1,7 @@
 import type { AgentSessionListener } from "@/agentMode/session/AgentSession";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
 import type { HostTabs, TabChat, TabsManager } from "@/agentMode/session/host/chatTabs";
-import { EMPTY_CLIENT_VIEW } from "@copilot/protocol/view";
+import { EMPTY_CLIENT_VIEW, type ClientView } from "@copilot/protocol/view";
 import type { LiveChatTab } from "@/agentMode/session/types";
 import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
 import type { AgentSessionStatus } from "@copilot/protocol/session";
@@ -72,15 +72,21 @@ export class FakeTabChat implements TabChat {
 
 export class FakeTabsManager implements TabsManager {
   readonly listeners = new Set<() => void>();
-  readonly created: number[] = [];
-  readonly detached: string[] = [];
+  readonly created: string[] = [];
+  readonly detached: Array<[string, string]> = [];
   readonly renamed: Array<[string, string | null]> = [];
+  readonly views = new Map<string, ClientView>();
+  readonly closedViews: string[] = [];
+  readonly entered: Array<[string, string]> = [];
   starting = false;
-  activeId: string | null = null;
-  activeProjectId = "__global__";
-  createSession: () => Promise<unknown> = async () => {
-    this.created.push(this.created.length + 1);
+  createSession: (view: string) => Promise<unknown> = async (view) => {
+    this.created.push(view);
     return null;
+  };
+  enterProject: (view: string, projectId: string) => Promise<boolean> = async (view, projectId) => {
+    this.entered.push([view, projectId]);
+    this.setView(view, { scopeId: projectId });
+    return true;
   };
 
   constructor(public chats: FakeTabChat[] = []) {}
@@ -98,32 +104,43 @@ export class FakeTabsManager implements TabsManager {
     return this.starting;
   }
 
-  detachSessionFromTab(id: string): void {
-    this.detached.push(id);
+  detachSessionFromTab(view: string, id: string): void {
+    this.detached.push([view, id]);
   }
 
   renameSession(id: string, label: string | null): void {
     this.renamed.push([id, label]);
   }
 
-  getActiveSession(): { internalId: string } | null {
-    return this.activeId ? { internalId: this.activeId } : null;
+  getSession(id: string): FakeTabChat | null {
+    return this.chats.find((chat) => chat.internalId === id) ?? null;
   }
 
-  getActiveProjectId(): string {
-    return this.activeProjectId;
+  openView(view: string): void {
+    this.views.set(view, EMPTY_CLIENT_VIEW);
   }
 
-  change(next: {
-    chats?: FakeTabChat[];
-    starting?: boolean;
-    activeId?: string | null;
-    activeProjectId?: string;
-  }): void {
+  closeView(view: string): void {
+    this.views.delete(view);
+    this.closedViews.push(view);
+  }
+
+  getView(view: string): ClientView {
+    return this.views.get(view) ?? EMPTY_CLIENT_VIEW;
+  }
+
+  showChat(view: string, id: string | null): void {
+    this.setView(view, { shown: id });
+  }
+
+  setView(view: string, next: Partial<ClientView>): void {
+    this.views.set(view, { ...this.getView(view), ...next });
+    for (const listener of this.listeners) listener();
+  }
+
+  change(next: { chats?: FakeTabChat[]; starting?: boolean }): void {
     if (next.chats) this.chats = next.chats;
     if (next.starting !== undefined) this.starting = next.starting;
-    if (next.activeId !== undefined) this.activeId = next.activeId;
-    if (next.activeProjectId !== undefined) this.activeProjectId = next.activeProjectId;
     for (const listener of this.listeners) listener();
   }
 }

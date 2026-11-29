@@ -1,6 +1,6 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { HostSliceSource } from "@/agentMode/session/host/SessionHost";
-import type { LiveChatTab } from "@/agentMode/session/types";
+import type { LiveChatTab, ViewId } from "@/agentMode/session/types";
 import { logError } from "@/logger";
 import type {
   CommandRefusal,
@@ -29,14 +29,16 @@ export interface TabsManager {
   subscribe(listener: () => void): () => void;
   getTabbedSessions(): readonly TabChat[];
   getIsStarting(): boolean;
-  createSession(): Promise<unknown>;
-  detachSessionFromTab(id: string): void;
+  getSession(id: string): object | null;
+  createSession(view: ViewId): Promise<unknown>;
+  detachSessionFromTab(view: ViewId, id: string): void;
   renameSession(id: string, label: string | null): void;
-  getActiveSession(): { internalId: string } | null;
-  getActiveProjectId(): ProjectScopeId;
+  openView(view: ViewId): void;
+  closeView(view: ViewId): void;
+  getView(view: ViewId): ClientView;
+  showChat(view: ViewId, id: string | null): void;
+  enterProject(view: ViewId, projectId: ProjectScopeId): Promise<boolean>;
 }
-
-export type ViewId = string;
 
 export interface HostViews {
   open(): ViewId;
@@ -49,10 +51,8 @@ export interface HostTabs {
   readonly tabs: HostSliceSource<readonly LiveChatTab[]>;
   readonly isCreatingChat: HostSliceSource<boolean>;
   readonly views: HostViews;
-  run(command: HostCommand): Promise<CommandResult<never>>;
+  run(command: HostCommand, view: ViewId): Promise<CommandResult<never>>;
 }
-
-const SHARED_VIEW: ViewId = "shared";
 
 const EMPTY_TABS: readonly LiveChatTab[] = Object.freeze([]);
 
@@ -127,11 +127,12 @@ export function chatTabs(
     },
   };
 
-  const run = async (command: HostCommand): Promise<CommandResult<never>> => {
+  let lastView = 0;
+  const run = async (command: HostCommand, view: ViewId): Promise<CommandResult<never>> => {
     switch (command.name) {
       case "createChat":
         try {
-          await manager.createSession();
+          await manager.createSession(view);
           return OK;
         } catch (error) {
           // An exception's text can name local paths, and a result can cross to another device, so the error stays in the host's log. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
@@ -141,7 +142,7 @@ export function chatTabs(
       case "closeTab":
         if (typeof command.liveChatId !== "string") return refuse("invalid", "No chat named.");
         if (!hasTab(command.liveChatId)) return refuse("unknown_chat", "That chat has no tab.");
-        manager.detachSessionFromTab(command.liveChatId);
+        manager.detachSessionFromTab(view, command.liveChatId);
         return OK;
       case "renameChat":
         if (typeof command.liveChatId !== "string" || typeof command.label !== "string") {
@@ -150,6 +151,24 @@ export function chatTabs(
         if (!hasTab(command.liveChatId)) return refuse("unknown_chat", "That chat has no tab.");
         manager.renameSession(command.liveChatId, command.label);
         return OK;
+      case "showChat":
+        if (command.liveChatId !== null && typeof command.liveChatId !== "string") {
+          return refuse("invalid", "No chat named.");
+        }
+        if (command.liveChatId !== null && !manager.getSession(command.liveChatId)) {
+          return refuse("unknown_chat", "That chat is not open.");
+        }
+        manager.showChat(view, command.liveChatId);
+        return OK;
+      case "enterScope":
+        if (typeof command.scopeId !== "string") return refuse("invalid", "No project named.");
+        try {
+          if (await manager.enterProject(view, command.scopeId)) return OK;
+          return refuse("invalid", "The host has no such project.");
+        } catch (error) {
+          logError("[AgentMode] enterScope failed", error);
+          return refuse("failed", "The host could not open that project.");
+        }
       default:
         return refuse("invalid", "The host does not know this command.");
     }
@@ -162,12 +181,13 @@ export function chatTabs(
       subscribe: (onChange) => manager.subscribe(onChange),
     },
     views: {
-      open: () => SHARED_VIEW,
-      close: () => {},
-      read: () => ({
-        shown: manager.getActiveSession()?.internalId ?? null,
-        scopeId: manager.getActiveProjectId(),
-      }),
+      open: () => {
+        const view = `connection-${++lastView}`;
+        manager.openView(view);
+        return view;
+      },
+      close: (view) => manager.closeView(view),
+      read: (view) => manager.getView(view),
       subscribe: (onChange) => manager.subscribe(onChange),
     },
     run,

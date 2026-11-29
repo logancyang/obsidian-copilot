@@ -470,7 +470,7 @@ describe("pickerCatalog", () => {
         catalogById: { opencode: [reported] },
         effortById: { opencode: efforts },
       });
-      const client = connectInProcess(
+      const { client } = connectInProcess(
         new SessionHost(
           new FakeHostChats({}),
           NO_COMMAND_HOST,

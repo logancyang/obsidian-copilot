@@ -1,5 +1,6 @@
 import { desktopChatCardServices } from "@/agentMode/desktopChatCardServices";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import type { ViewId } from "@/agentMode/session/types";
 import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
 import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
@@ -22,13 +23,14 @@ const PLUGIN = {
   connectionManager: CONNECTION_MANAGER,
 } as unknown as CopilotPlugin;
 const CHATS = {} as AgentSessionManager;
+const VIEW = "desktop" as ViewId;
 
 describe("desktopChatCardServices", () => {
   describe("desktopChatCardServices()", () => {
     beforeEach(() => jest.clearAllMocks());
 
     it("hands the cards the plugin's connection manager", () => {
-      expect(desktopChatCardServices(PLUGIN, CHATS).connections).toBe(CONNECTION_MANAGER);
+      expect(desktopChatCardServices(PLUGIN, CHATS, VIEW).connections).toBe(CONNECTION_MANAGER);
     });
 
     it("opens the report dialog for the plugin with the card's options", () => {
@@ -39,13 +41,13 @@ describe("desktopChatCardServices", () => {
         onReported: jest.fn(),
       };
 
-      desktopChatCardServices(PLUGIN, CHATS).openReportIssue(options);
+      desktopChatCardServices(PLUGIN, CHATS, VIEW).openReportIssue(options);
 
       expect(openReportIssueModal).toHaveBeenCalledWith(PLUGIN, options);
     });
 
     it("turns feedback cards off in the agent settings and keeps the other agent settings", () => {
-      desktopChatCardServices(PLUGIN, CHATS).turnOffFeedbackOffers();
+      desktopChatCardServices(PLUGIN, CHATS, VIEW).turnOffFeedbackOffers();
 
       const update = jest.mocked(setSettings).mock.calls[0][0] as (cur: {
         agentMode: Record<string, unknown>;
@@ -59,21 +61,21 @@ describe("desktopChatCardServices", () => {
     it("opens the New teammate dialog in the plugin's app with the card's options", () => {
       const options = { onCreated: jest.fn() } as unknown as CreateAgentDialogOptions;
 
-      desktopChatCardServices(PLUGIN, CHATS).openCreateTeammate(options);
+      desktopChatCardServices(PLUGIN, CHATS, VIEW).openCreateTeammate(options);
 
       expect(CreateAgentModal).toHaveBeenCalledWith(PLUGIN.app, options);
       expect(mockOpenCreateAgentModal).toHaveBeenCalledTimes(1);
     });
 
-    it("starts a chat with a teammate in the plugin's chats", async () => {
+    it("starts a chat with a teammate in the plugin's chats, shown in the desktop's view", async () => {
       const agent = { slug: "nora", name: "Nora", model: null } as unknown as CustomAgent;
       const session = {};
       jest.mocked(startCustomAgentChat).mockResolvedValueOnce(session as never);
 
-      await expect(desktopChatCardServices(PLUGIN, CHATS).startTeammateChat(agent)).resolves.toBe(
-        session
-      );
-      expect(startCustomAgentChat).toHaveBeenCalledWith(CHATS, agent);
+      await expect(
+        desktopChatCardServices(PLUGIN, CHATS, VIEW).startTeammateChat(agent)
+      ).resolves.toBe(session);
+      expect(startCustomAgentChat).toHaveBeenCalledWith(CHATS, VIEW, agent);
     });
   });
 });
