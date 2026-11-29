@@ -99,6 +99,7 @@ async function run(
       await chat.cancel();
       return OK;
     case "takeWithdrawnPrompts":
+      // The chat hands its withdrawn messages to the first client that asks, so with two clients on one chat they can land in a composer that withdrew nothing. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
       return { ok: true, withdrawnPrompts: chat.takeWithdrawnPrompts() };
     case "resolvePermission": {
       const request = chat
