@@ -15,6 +15,7 @@ export interface RelayRun {
 }
 
 const parsed = new WeakMap<LiveChatMessage, AgentReply | null>();
+const lastRuns = new WeakMap<AgentReply, RelayRun>();
 
 function relayOf(message: LiveChatMessage): AgentReply | null {
   if (message.sender !== USER_SENDER) return null;
@@ -32,7 +33,13 @@ export function relayRuns(messages: readonly LiveChatMessage[]): ReadonlyMap<str
   const relays = new Map<string, RelayRun>();
   for (const message of messages) {
     const relay = relayOf(message);
-    if (relay) relays.set(message.id, { relay, run: runs.get(relay.marker.mention) });
+    if (!relay) continue;
+    const run = runs.get(relay.marker.mention);
+    // A relay whose run is unchanged keeps its entry, so its memoised row skips the live turn's renders. https://github.com/logancyang/obsidian-copilot/issues/3343
+    const last = lastRuns.get(relay);
+    const entry = last && last.run === run ? last : { relay, run };
+    lastRuns.set(relay, entry);
+    relays.set(message.id, entry);
   }
   return relays;
 }

@@ -41,6 +41,7 @@ type AgentChatMessagesProps = React.ComponentProps<typeof AgentChatMessages>;
 const NO_CHAT_STATES = Object.freeze({});
 const mockSingleMessageRender = jest.fn();
 const mockTrailRender = jest.fn();
+const mockAgentMessageCardRender = jest.fn();
 const mockScrollState = { paused: false, onResume: jest.fn() };
 
 const CONNECTOR_LABELS = { ...TEST_TOOL_PART_LABELS, labelCopilotTool: connectorToolLabel };
@@ -156,6 +157,16 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     );
   },
 }));
+
+jest.mock("@/agents/agentMode/ui/AgentMessageCard", () => {
+  const actual = jest.requireActual("@/agents/agentMode/ui/AgentMessageCard");
+  return {
+    AgentMessageCard: (props: { name?: string }) => {
+      mockAgentMessageCardRender(props.name);
+      return React.createElement(actual.AgentMessageCard, props);
+    },
+  };
+});
 
 jest.mock("@/entitlement");
 
@@ -1301,6 +1312,44 @@ describe("AgentChatMessages", () => {
 
         expect(container.textContent).not.toContain("Maya is working");
         expect(screen.queryByRole("link")).toBeNull();
+      });
+
+      it("keeps a relay card and a reply that saved a rule from rendering again while a later reply streams https://github.com/logancyang/obsidian-copilot/issues/3343", async () => {
+        await setCustomAgentsAccess("team");
+        const asked = assistantMessage("asked", 0, {
+          sender: USER_SENDER,
+          message: "@Maya check the plan",
+          agentMentions: [
+            { id: "mention-1", agent: "maya", name: "Maya", status: "finished", startedAt: 0 },
+          ],
+        });
+        const saved = assistantMessage("saved", 2, {
+          parts: [{ kind: "text", text: "Noted." }],
+          memorySaves: [{ agentName: "Coco", memoryPath: "m.md", rule: "Lead with user value." }],
+        });
+        const relay = { ...relayMessage, fileChanges: undefined };
+        const live = assistantMessage("live", 4, { parts: [{ kind: "text", text: "First" }] });
+        const { rerender, props } = renderMessages([asked, relay, saved, live], true);
+        mockAgentMessageCardRender.mockClear();
+        mockTrailRender.mockClear();
+
+        rerender(
+          <AgentChatMessages
+            {...props}
+            messages={[
+              asked,
+              relay,
+              saved,
+              { ...live, parts: [{ kind: "text", text: "First and second" }] },
+            ]}
+          />
+        );
+
+        expect(mockAgentMessageCardRender).not.toHaveBeenCalled();
+        expect(mockTrailRender.mock.calls).toEqual([
+          [[{ kind: "text", text: "First and second" }]],
+        ]);
+        expect(screen.getByText("Message from")).toBeTruthy();
       });
     });
 

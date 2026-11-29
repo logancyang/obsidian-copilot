@@ -225,6 +225,17 @@ describe("AgentReplyMessage", () => {
       expect([...runs.keys()]).toEqual(["question", "report"]);
       expect(runs.get("report")?.run).toBeUndefined();
     });
+
+    it("returns the same entry for a relay while its run is unchanged, and a new one once its run changes, so the pane's row for it renders only when it changed (https://github.com/logancyang/obsidian-copilot/issues/3343)", () => {
+      const first = relayRuns(CHAT).get("report");
+      const live = message("live", "Streaming…", { sender: AI_SENDER });
+
+      expect(relayRuns([...CHAT, live]).get("report")).toBe(first);
+      const rerun = { ...RUN_1, status: "stopped" as const };
+      const changed = relayRuns([{ ...CHAT[0], agentMentions: [rerun] }, ...CHAT.slice(1)]);
+      expect(changed.get("report")).not.toBe(first);
+      expect(changed.get("report")?.run).toBe(rerun);
+    });
   });
 
   describe("askedTeammateRowKind()", () => {
