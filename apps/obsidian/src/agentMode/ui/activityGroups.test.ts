@@ -56,7 +56,7 @@ function groupAt(nodes: GroupedTrailNode[], index: number) {
 }
 
 describe("activityGroups", () => {
-  describe("foldWithAppKinds()", () => {
+  describe("foldActivityGroups()", () => {
     it("folds a run of different tool families into one group", () => {
       const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
