@@ -1,3 +1,4 @@
+import { INVALID_CARD_ARGS } from "@/agentMode/session/chatExtension";
 import { AgentReportedError, AuthRequiredError } from "@/agentMode/session/errors";
 import { fakeChat, fakeChatView, FAKE_EVIDENCE } from "@/agentMode/session/testing/fakeChat";
 import type { AgentChatMessage, AgentMessagePart } from "@/agentMode/session/types";
@@ -265,6 +266,37 @@ describe("feedbackOffer", () => {
   });
 
   describe("FEEDBACK_OFFER_EXTENSION", () => {
+    describe("actions", () => {
+      const { dismiss, reported } = FEEDBACK_OFFER_EXTENSION.actions!;
+
+      it("dismisses an open card", () => {
+        expect((dismiss(offer(""), undefined) as FeedbackOffer).status).toBe("dismissed");
+      });
+
+      it("records a sent report the client names by its ID and issue link, and nothing else it sends", () => {
+        const sent = reported(offer(""), { ...REPORT, extra: "dropped" }) as FeedbackOffer;
+
+        expect(sent.status).toBe("reported");
+        expect(sent.report).toEqual(REPORT);
+      });
+
+      it.each([
+        ["no report", undefined],
+        ["a report without its issue link", { reportId: "r1" }],
+        ["a report ID that is not text", { reportId: 1, issueUrl: "https://example.com" }],
+        [
+          "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 an issue link that would run a script",
+          { reportId: "r1", issueUrl: "javascript:alert(1)" },
+        ],
+        [
+          "https://github.com/Brevilabs/obsidian-copilot-private/issues/611 an issue link to a local file",
+          { reportId: "r1", issueUrl: "file:///Applications/Calculator.app" },
+        ],
+      ])("refuses %s as arguments", (_case, args) => {
+        expect(reported(offer(""), args)).toBe(INVALID_CARD_ARGS);
+      });
+    });
+
     describe("onTurnFailed()", () => {
       const fail = (
         current: FeedbackOffer | null,

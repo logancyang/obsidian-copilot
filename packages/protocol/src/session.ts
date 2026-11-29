@@ -21,6 +21,11 @@ export type AgentSessionStatus =
 
 export type ChatStateRecord = Readonly<Record<string, unknown>>;
 
+export interface ChatStateKey<S> {
+  readonly id: string;
+  readonly initial: S;
+}
+
 export interface SessionState<M extends TranscriptMessage = TranscriptMessage> {
   usage: SessionUsage | null;
   planUsage: PlanUsage | null;
@@ -31,6 +36,8 @@ export interface SessionState<M extends TranscriptMessage = TranscriptMessage> {
   tasks: readonly AgentTask[];
   queuedPrompts: readonly QueuedPrompt<M["context"]>[];
   chatStates: ChatStateRecord;
+  canStopTasks: boolean;
+  canWithdrawMessages: boolean;
   isStarting: boolean;
   isTurnInFlight: boolean;
   isReplyRunning: boolean;
@@ -47,6 +54,8 @@ export const EMPTY_SESSION_STATE: SessionState<never> = Object.freeze({
   tasks: Object.freeze([]),
   queuedPrompts: Object.freeze([]),
   chatStates: Object.freeze({}),
+  canStopTasks: false,
+  canWithdrawMessages: false,
   isStarting: false,
   isTurnInFlight: false,
   isReplyRunning: false,

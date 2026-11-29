@@ -1,5 +1,6 @@
 import {
   defineChatExtension,
+  INVALID_CARD_ARGS,
   type ChatStateHost,
   type ChatStateKey,
   type ChatView,
@@ -134,6 +135,14 @@ export function createConnectorCardsExtension(isConnected: (serviceId: string) =
     // A card that just connected a service is why the user reloads, and its outcome is still owed to the agent.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/860
     keepOnReload: true,
+    actions: {
+      dismiss: (cards, args) => {
+        const serviceId = (args as { serviceId?: unknown } | null)?.serviceId;
+        return typeof serviceId === "string"
+          ? dismissConnectorCard(cards, serviceId)
+          : INVALID_CARD_ARGS;
+      },
+    },
     beforePrompt: (cards) => {
       const taken = takeConnectorCardOutcomes(cards, isConnected);
       if (!taken.note) return null;

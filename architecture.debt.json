@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 675,
+    "imports": 671,
     "clientAccess": 151
   },
   "imports": {
@@ -175,12 +175,10 @@
       "@/settings/model"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.stories.tsx": [
-      "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/feedback/feedbackOffer",
       "@/agents/agentMode/ui/testing/relayedReply"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx": [
-      "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/copilotToolCalls",
       "@/agents/agentMentions",
       "@/agents/agentMode/agentRelays",
@@ -349,7 +347,7 @@
       "@/agents/agentMode/ui/AgentDraftCard",
       "@/connectors/agentMode/connectorCardSlot"
     ],
-    "apps/obsidian/src/agentMode/ui/chatCards.tsx": ["@/agentMode/session/chatExtension", "@/main"],
+    "apps/obsidian/src/agentMode/ui/chatCards.tsx": ["@/main"],
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts": [
       "@/agentMode/backends/registry",
       "@/agentMode/session/AgentSessionManager",
@@ -458,7 +456,6 @@
       "@/agents/agentMode/agentDraftCard"
     ],
     "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.tsx": [
-      "@/agentMode/session/chatExtension",
       "@/agents/CustomAgentStore",
       "@/agents/agentMode/agentChats",
       "@/agents/agentMode/agentDraftCard",

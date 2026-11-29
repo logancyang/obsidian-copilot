@@ -1,8 +1,7 @@
 import type { ChatStateKey } from "@/agentMode/session/chatExtension";
-import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import type CopilotPlugin from "@/main";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import {
   defineChatCardSlot,
@@ -40,7 +39,9 @@ const NOTES_SLOT = defineChatCardSlot({
   render: (_notes, cardId) => <div>card {cardId}</div>,
 });
 
-const CTX = { plugin: {} as CopilotPlugin, chat: fakeChat() };
+const PLUGIN = {} as CopilotPlugin;
+
+const NO_CARD_ACTIONS = () => {};
 
 describe("chatCards", () => {
   describe("findTrailingCardIndex()", () => {
@@ -71,7 +72,9 @@ describe("chatCards", () => {
         ],
       };
 
-      const placed = placeChatCards(TRANSCRIPT, TRANSCRIPT, states, CTX, [NOTES_SLOT]);
+      const placed = placeChatCards(TRANSCRIPT, TRANSCRIPT, states, PLUGIN, NO_CARD_ACTIONS, [
+        NOTES_SLOT,
+      ]);
 
       expect([...placed.keys()]).toEqual([1, 4]);
       render(<>{placed.get(4)}</>);
@@ -87,7 +90,14 @@ describe("chatCards", () => {
       const slot = defineChatCardSlot({ key: NOTES, place, render: () => <div>card a</div> });
       const visible = TRANSCRIPT.slice(0, 2);
 
-      const placed = placeChatCards(visible, [...visible, hidden], NO_CHAT_STATES, CTX, [slot]);
+      const placed = placeChatCards(
+        visible,
+        [...visible, hidden],
+        NO_CHAT_STATES,
+        PLUGIN,
+        NO_CARD_ACTIONS,
+        [slot]
+      );
 
       expect(place).toHaveBeenCalledWith([], [...visible, hidden]);
       expect([...placed.keys()]).toEqual([1]);
@@ -96,10 +106,34 @@ describe("chatCards", () => {
     it("places nothing for a slot whose state is still its initial one, or in an empty transcript", () => {
       const states = { [NOTES.id]: [{ id: "a", after: "user-1" }] };
 
-      expect(placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, CTX, [NOTES_SLOT]).size).toBe(
-        0
+      expect(
+        placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, PLUGIN, NO_CARD_ACTIONS, [
+          NOTES_SLOT,
+        ]).size
+      ).toBe(0);
+      expect(placeChatCards([], [], states, PLUGIN, NO_CARD_ACTIONS, [NOTES_SLOT]).size).toBe(0);
+    });
+
+    it("hands each card an action sender that names the card's own key", () => {
+      const actOnCard = jest.fn();
+      const slot = defineChatCardSlot({
+        key: NOTES,
+        place: () => [{ id: "a", afterUserMessageId: "user-1" }],
+        render: (_notes, _cardId, { act }) => (
+          <button type="button" onClick={() => act("pin", { id: "a" })}>
+            Pin
+          </button>
+        ),
+      });
+
+      render(
+        <>
+          {placeChatCards(TRANSCRIPT, TRANSCRIPT, NO_CHAT_STATES, PLUGIN, actOnCard, [slot]).get(1)}
+        </>
       );
-      expect(placeChatCards([], [], states, CTX, [NOTES_SLOT]).size).toBe(0);
+      fireEvent.click(screen.getByText("Pin"));
+
+      expect(actOnCard).toHaveBeenCalledWith("notes", "pin", { id: "a" });
     });
   });
 

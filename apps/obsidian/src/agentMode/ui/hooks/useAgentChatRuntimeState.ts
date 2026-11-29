@@ -30,6 +30,8 @@ export function useAgentChatRuntimeState(liveChatId: LiveChatId): AgentChatRunti
     tasks: state.tasks,
     queuedPrompts: state.queuedPrompts,
     chatStates: state.chatStates,
+    canStopTasks: state.canStopTasks,
+    canWithdrawMessages: state.canWithdrawMessages,
     isStarting: state.isStarting,
     isTurnInFlight: state.isTurnInFlight,
     isReplyRunning: state.isReplyRunning,

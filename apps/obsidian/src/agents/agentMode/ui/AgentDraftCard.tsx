@@ -1,11 +1,9 @@
-import type { ChatStateHost } from "@/agentMode/session/chatExtension";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { defineChatCardSlot, NO_PLACED_CHAT_CARDS } from "@/agentMode/ui/chatCards";
 import { useHostSlice } from "@/agentMode/ui/hooks/useSessionSlice";
 import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 import {
   AGENT_DRAFT_CARD,
-  dismissAgentDraft,
   type AgentDraft,
   type AgentDraftCard as AgentDraftCardState,
 } from "@/agents/agentMode/agentDraftCard";
@@ -77,10 +75,10 @@ export function AgentDraftCard({
 interface AgentDraftChatCardProps {
   card: AgentDraftCardState;
   plugin: CopilotPlugin;
-  chat: ChatStateHost;
+  dismiss: () => void;
 }
 
-function AgentDraftChatCard({ card, plugin, chat }: AgentDraftChatCardProps) {
+function AgentDraftChatCard({ card, plugin, dismiss }: AgentDraftChatCardProps) {
   const { focusInput } = useChatInput();
   const store = useContext(CustomAgentStoreContext);
   const pickerCatalog = useHostSlice("pickerCatalog");
@@ -88,8 +86,8 @@ function AgentDraftChatCard({ card, plugin, chat }: AgentDraftChatCardProps) {
   return (
     <AgentDraftCard
       draft={card.draft}
-      onDismiss={() => dismissAgentDraft(chat)}
-      onReview={() => openAgentDraft(plugin, store, chat, card, focusInput, pickerCatalog)}
+      onDismiss={dismiss}
+      onReview={() => openAgentDraft(plugin, store, dismiss, card, focusInput, pickerCatalog)}
     />
   );
 }
@@ -99,7 +97,7 @@ function AgentDraftChatCard({ card, plugin, chat }: AgentDraftChatCardProps) {
 function openAgentDraft(
   plugin: CopilotPlugin,
   store: CustomAgentStore | undefined,
-  chat: ChatStateHost,
+  dismiss: () => void,
   { draft, draftedBy }: AgentDraftCardState,
   focusInput: () => void,
   pickerCatalog: PickerCatalog
@@ -113,7 +111,7 @@ function openAgentDraft(
     initialValues: draft,
     draftedBy: drafter && { name: drafter.name, faceSrc: drafter.faceSrc },
     onCreated: (slug) => {
-      dismissAgentDraft(chat);
+      dismiss();
       const agent = store.getAgents().find((candidate) => candidate.slug === slug);
       if (!agent) return;
       startCustomAgentChat(manager, agent)
@@ -135,6 +133,6 @@ export const agentDraftCardSlot = defineChatCardSlot({
       .map((message) => message.id);
     return [{ id: "draft", afterUserMessageId: userMessageIds[card.afterUserTurn - 1] ?? null }];
   },
-  render: (card, _cardId, { plugin, chat }) =>
-    card && <AgentDraftChatCard card={card} plugin={plugin} chat={chat} />,
+  render: (card, _cardId, { plugin, act }) =>
+    card && <AgentDraftChatCard card={card} plugin={plugin} dismiss={() => act("dismiss")} />,
 });

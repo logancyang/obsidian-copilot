@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { FeedbackCard, feedbackCardSlot } from "./FeedbackCard";
-import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
+import {
+  FEEDBACK_OFFER,
+  FEEDBACK_OFFER_EXTENSION,
+  type FeedbackOffer,
+} from "@/agentMode/session/feedback/feedbackOffer";
+import { cardActionsOn } from "@/agentMode/session/host/testing/cardActions";
 import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import type CopilotPlugin from "@/main";
 
@@ -101,7 +106,14 @@ describe("FeedbackCard", () => {
       function renderSlot() {
         const chat = fakeChat();
         chat.updateChatState(FEEDBACK_OFFER, () => OPEN_OFFER);
-        render(<>{feedbackCardSlot.render(OPEN_OFFER, "offer", { plugin: PLUGIN, chat })}</>);
+        render(
+          <>
+            {feedbackCardSlot.render(OPEN_OFFER, "offer", {
+              plugin: PLUGIN,
+              act: cardActionsOn(chat, FEEDBACK_OFFER_EXTENSION),
+            })}
+          </>
+        );
         return chat;
       }
 
@@ -110,7 +122,7 @@ describe("FeedbackCard", () => {
         mockSetSettings.mockClear();
       });
 
-      it("opens the report dialog prefilled from the card with every source checked, and records the sent report on the chat's card", () => {
+      it("opens the report dialog prefilled from the card with every source checked, and records the sent report on the chat's card through the host's card action", () => {
         const chat = renderSlot();
 
         fireEvent.click(screen.getByRole("button", { name: "Review & report" }));
@@ -131,7 +143,7 @@ describe("FeedbackCard", () => {
         });
       });
 
-      it("dismisses the chat's card without opening the report dialog", () => {
+      it("dismisses the chat's card through the host's card action without opening the report dialog", () => {
         const chat = renderSlot();
 
         fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));

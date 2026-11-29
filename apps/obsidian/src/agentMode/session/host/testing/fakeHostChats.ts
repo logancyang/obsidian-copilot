@@ -26,6 +26,8 @@ export interface FakeHostChatState {
   tasks: readonly AgentTask[];
   queuedPrompts: readonly QueuedPrompt[];
   chatStates: ChatStates;
+  canStopTasks: boolean;
+  canWithdrawPrompts: boolean;
 }
 
 const IDLE_CHAT: FakeHostChatState = {
@@ -40,6 +42,8 @@ const IDLE_CHAT: FakeHostChatState = {
   tasks: [],
   queuedPrompts: [],
   chatStates: EMPTY_CHAT_STATES,
+  canStopTasks: false,
+  canWithdrawPrompts: false,
 };
 
 export class FakeHostChat implements HostChat {
@@ -102,6 +106,14 @@ export class FakeHostChat implements HostChat {
 
   getChatStates(): ChatStates {
     return this.state.chatStates;
+  }
+
+  canStopTasks(): boolean {
+    return this.state.canStopTasks;
+  }
+
+  canWithdrawPrompts(): boolean {
+    return this.state.canWithdrawPrompts;
   }
 
   change(next: Partial<FakeHostChatState>): void {

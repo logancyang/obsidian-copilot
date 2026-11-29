@@ -417,6 +417,20 @@ export function createAgentSessionManager(
   const askUserQuestionPrompter = createDefaultAskUserQuestionPrompter(
     (id) => managerRef?.getSessionByBackendId(id) ?? null
   );
+  const chatExtensions = [
+    FEEDBACK_OFFER_EXTENSION,
+    AGENT_DRAFT_CARD_EXTENSION,
+    ...(connectionManager
+      ? [
+          // A stored login without the entitlement gives agents no tools, so its card must not report it connected.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/860
+          createConnectorCardsExtension(
+            (serviceId) =>
+              connectorsOn() && isServiceConnected(connectionManager.getSnapshot(), serviceId)
+          ),
+        ]
+      : []),
+  ];
   const manager = new AgentSessionManager(app, {
     // A request from an asked agent's chat, which no list shows, goes to the chat that asked it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/946
@@ -430,20 +444,7 @@ export function createAgentSessionManager(
     chatHistoryLastAccessedAt: plugin.getChatHistoryLastAccessedAtManager(),
     persistenceManager,
     sessionIndex,
-    chatExtensions: [
-      FEEDBACK_OFFER_EXTENSION,
-      AGENT_DRAFT_CARD_EXTENSION,
-      ...(connectionManager
-        ? [
-            // A stored login without the entitlement gives agents no tools, so its card must not report it connected.
-            // https://github.com/Brevilabs/obsidian-copilot-private/issues/860
-            createConnectorCardsExtension(
-              (serviceId) =>
-                connectorsOn() && isServiceConnected(connectionManager.getSnapshot(), serviceId)
-            ),
-          ]
-        : []),
-    ],
+    chatExtensions,
     copilotMcpServer,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
@@ -454,7 +455,8 @@ export function createAgentSessionManager(
   managerRef = manager;
   const sessionHost = new SessionHost(
     manager,
-    pickerCatalogSource(listBackendDescriptors(), manager)
+    pickerCatalogSource(listBackendDescriptors(), manager),
+    chatExtensions
   );
   plugin.register(() => sessionHost.dispose());
   const sessionClient = connectInProcess(sessionHost);

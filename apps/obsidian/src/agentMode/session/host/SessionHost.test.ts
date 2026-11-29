@@ -5,6 +5,12 @@ import {
   type AgentTask,
 } from "@/agentMode/session/AgentSession";
 import { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
+import {
+  defineChatExtension,
+  INVALID_CARD_ARGS,
+  type ChatExtension,
+  type ChatStateKey,
+} from "@/agentMode/session/chatExtension";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
 import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
 import {
@@ -107,21 +113,38 @@ const PENDING_PLAN: CurrentPlan = {
 
 const REJECT_PLAN: ChatCommand = { name: "resolvePlan", proposalId: "plan-1", decision: "reject" };
 
-function permissionChat(): AgentSession {
+const COUNTER: ChatStateKey<number> = Object.freeze({ id: "counter", initial: 0 });
+
+const COUNTER_CARD = defineChatExtension({
+  key: COUNTER,
+  actions: {
+    add: (count, args) => {
+      const by = (args as { by?: unknown } | null)?.by;
+      return typeof by === "number" ? count + by : INVALID_CARD_ARGS;
+    },
+  },
+});
+
+function permissionChat(chatExtensions: readonly ChatExtension<unknown>[] = []): AgentSession {
   const session = new AgentSession({
     backend: { registerSessionHandler: () => () => {} } as unknown as BackendProcess,
     backendSessionId: "acp-1",
     internalId: "chat-1",
     backendId: "claude",
+    chatExtensions,
   });
   session.completeResume(null);
   return session;
 }
 
-function hostFor(session: AgentSession): SessionHost {
+function hostFor(
+  session: AgentSession,
+  cardKinds: readonly ChatExtension<unknown>[] = []
+): SessionHost {
   return new SessionHost(
     new FakeHostChats({ "chat-1": session }, { "chat-1": new AgentChatUIState(session) }),
-    new FakeHostSlice(EMPTY_PICKER_CATALOG)
+    new FakeHostSlice(EMPTY_PICKER_CATALOG),
+    cardKinds
   );
 }
 
@@ -1032,6 +1055,38 @@ describe("SessionHost", () => {
         await hostAnswered;
 
         await expect(decided).resolves.toMatchObject({ ok: false, code: "disconnected" });
+      });
+
+      it("runs a card kind's action registered with the host, and the card's new state reaches the client's replica", async () => {
+        const session = permissionChat([COUNTER_CARD]);
+        const { client } = wire(hostFor(session, [COUNTER_CARD]));
+        client.watch("chat-1");
+
+        const result = await client.command("chat-1", {
+          name: "actOnChatCard",
+          cardKey: "counter",
+          action: "add",
+          args: { by: 2 },
+        });
+
+        expect(result).toEqual({ ok: true });
+        expect(client.getState("chat-1")?.chatStates).toEqual({ counter: 2 });
+      });
+
+      it.each([
+        ["an unknown card key", { cardKey: "poll", action: "add", args: { by: 2 } }],
+        ["an unknown action", { cardKey: "counter", action: "reset" }],
+        ["arguments the card refuses", { cardKey: "counter", action: "add", args: { by: "2" } }],
+      ])("refuses a card command with %s as invalid and sends no change", async (_case, fields) => {
+        const session = permissionChat([COUNTER_CARD]);
+        const { client, received } = wire(hostFor(session, [COUNTER_CARD]));
+        client.watch("chat-1");
+
+        const result = await client.command("chat-1", { name: "actOnChatCard", ...fields });
+
+        expect(result).toMatchObject({ ok: false, code: "invalid" });
+        expect(received.map((frame) => frame.type)).toEqual(["snapshot", "result"]);
+        expect(client.getState("chat-1")?.chatStates).toEqual({});
       });
     });
 

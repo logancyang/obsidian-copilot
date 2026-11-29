@@ -1,4 +1,3 @@
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import type {
   AgentChatMessage,
   AskUserQuestionPrompt,
@@ -124,7 +123,6 @@ const actionRailArgs: AgentChatMessagesProps = {
   pendingToolPermissions: permissions,
   pendingAskUserQuestions: questions,
   liveChatId: "gallery-chat",
-  chatBackend: {} as AgentChatBackend,
   isLoading: true,
   chatStates: NO_CHAT_STATES,
 };

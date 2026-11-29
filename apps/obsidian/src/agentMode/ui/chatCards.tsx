@@ -1,14 +1,15 @@
-import type { ChatStateHost, ChatStateKey } from "@/agentMode/session/chatExtension";
 import type { LiveChatMessage } from "@/agentMode/session/types";
 import { USER_SENDER } from "@/constants";
 import type CopilotPlugin from "@/main";
-import type { ChatStateRecord } from "@copilot/protocol/session";
+import type { ChatStateKey, ChatStateRecord } from "@copilot/protocol/session";
 import React from "react";
 
 export interface ChatCardContext {
   plugin: CopilotPlugin;
-  chat: ChatStateHost;
+  act: (action: string, args?: unknown) => void;
 }
+
+export type ActOnChatCard = (cardKey: string, action: string, args?: unknown) => void;
 
 export interface PlacedChatCard {
   id: string;
@@ -43,7 +44,8 @@ export function placeChatCards(
   visible: ReadonlyArray<LiveChatMessage>,
   messages: ReadonlyArray<LiveChatMessage>,
   states: ChatStateRecord,
-  ctx: ChatCardContext,
+  plugin: CopilotPlugin,
+  actOnCard: ActOnChatCard,
   slots: readonly ChatCardSlot<unknown>[]
 ): ReadonlyMap<number, readonly React.ReactNode[]> {
   const byIndex = new Map<number, React.ReactNode[]>();
@@ -51,6 +53,10 @@ export function placeChatCards(
     const state = Object.prototype.hasOwnProperty.call(states, slot.key.id)
       ? states[slot.key.id]
       : slot.key.initial;
+    const ctx: ChatCardContext = {
+      plugin,
+      act: (action, args) => actOnCard(slot.key.id, action, args),
+    };
     for (const card of slot.place(state, messages)) {
       const index = findTrailingCardIndex(visible, card.afterUserMessageId);
       if (index === -1) continue;

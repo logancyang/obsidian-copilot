@@ -1,5 +1,5 @@
 import { defineChatCardSlot, NO_PLACED_CHAT_CARDS } from "@/agentMode/ui/chatCards";
-import { CONNECTOR_CARDS, dismissConnectorCard } from "@/connectors/agentMode/connectorCards";
+import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
 import { ConnectorChatCard } from "@/connectors/ui/ConnectorChatCard";
 import { USER_SENDER } from "@/constants";
 import React from "react";
@@ -17,14 +17,12 @@ export const connectorCardSlot = defineChatCardSlot({
       afterUserMessageId: userMessageIds[card.afterUserTurn - 1] ?? null,
     }));
   },
-  render: (_cards, serviceId, { plugin, chat }) =>
+  render: (_cards, serviceId, { plugin, act }) =>
     plugin.connectionManager ? (
       <ConnectorChatCard
         serviceId={serviceId}
         manager={plugin.connectionManager}
-        onDismiss={() =>
-          chat.updateChatState(CONNECTOR_CARDS, (cards) => dismissConnectorCard(cards, serviceId))
-        }
+        onDismiss={() => act("dismiss", { serviceId })}
       />
     ) : null,
 });
