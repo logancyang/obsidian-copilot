@@ -12,7 +12,7 @@ import type {
   LiveChatCommand,
   LiveChatState,
 } from "@/agentMode/session/types";
-import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
+import type { CommandResult } from "@copilot/protocol/commands";
 import type {
   InstallKind,
   PickerAgent,
@@ -28,8 +28,6 @@ export const EMPTY_EFFORT_OPTIONS = Object.freeze([]) as unknown as EffortOption
 export const MISSING_KEY_LABEL = "Add API key";
 
 export type PickerCommand = (command: LiveChatCommand) => Promise<CommandResult>;
-
-export type PickerHostCommand = (command: HostCommand) => Promise<CommandResult>;
 
 export function notifyPickerRefusal(
   result: CommandResult,
@@ -339,7 +337,6 @@ function runCrossBackendPick(
 
 export function buildModelOnChange(
   command: PickerCommand,
-  hostCommand: PickerHostCommand,
   catalog: PickerCatalog,
   ctx: ModelActiveContext,
   entries: ModelSelectorEntry[]
@@ -373,7 +370,6 @@ export function buildModelOnChange(
       );
       return;
     }
-    void hostCommand({ name: "setDefaultAgent", backendId: targetBackendId });
     if (canSwitchModel === false) {
       new Notice("This agent doesn't support switching models mid-chat.");
       return;
@@ -459,14 +455,13 @@ function buildCommitSelection(
 
 export function buildAgentModelPicker(args: {
   command: PickerCommand;
-  hostCommand: PickerHostCommand;
   catalog: PickerCatalog;
   chat: ModelPickerChat;
 }): AgentModelPickerOverride {
-  const { command, hostCommand, catalog, chat } = args;
+  const { command, catalog, chat } = args;
   const ctx = collectModelActiveContext(chat);
   const { entries, valueKey } = buildPickerEntries(catalog, ctx);
-  const onChange = buildModelOnChange(command, hostCommand, catalog, ctx, entries);
+  const onChange = buildModelOnChange(command, catalog, ctx, entries);
   return {
     models: entries,
     value: valueKey,

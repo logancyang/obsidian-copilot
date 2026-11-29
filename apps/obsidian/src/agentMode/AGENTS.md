@@ -158,9 +158,9 @@ Then in either case:
   chat's pickers offer now (the picker catalog, and the chat's own model,
   modes and `canSwitchAgent`, which reach the client as slices) and run
   through the manager
-- "Saving a default the pickers or the settings tab change" → a `HostCommand`
-  (`setDefaultAgent`, `setDefaultModel`) checked against the picker catalog
-  in `session/host/chatPickers.ts`; the settings tab's `Default model` reads
+- "Saving an agent's default model or effort from the settings tab" → a
+  `HostCommand` (`setDefaultModel`) checked against the picker catalog in
+  `session/host/chatPickers.ts`; the settings tab's `Default model` reads
   the catalog and sends it through the plugin's session client, so no setting
   crosses to a client
 - "Which chat id is which" → `SessionId` is the agent's own session id

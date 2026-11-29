@@ -5,7 +5,7 @@ import {
   type CommandChat,
   type CommandHost,
 } from "@/agentMode/session/host/chatCommands";
-import { runPickerCommand } from "@/agentMode/session/host/chatPickers";
+import { setDefaultModel } from "@/agentMode/session/host/chatPickers";
 import type { HostTabs } from "@/agentMode/session/host/chatTabs";
 import { toReportedModel } from "@/agentMode/session/host/pickerCatalog";
 import { findModelEntry } from "@/agentMode/session/translateBackendState";
@@ -282,13 +282,9 @@ export class SessionHost {
   }
 
   private runHostCommand(command: HostCommand): Promise<CommandResult<never>> {
-    switch (command.name) {
-      case "setDefaultAgent":
-      case "setDefaultModel":
-        return runPickerCommand(command, this.commandHost.pickers);
-      default:
-        return this.tabs.run(command);
-    }
+    return command.name === "setDefaultModel"
+      ? setDefaultModel(command, this.commandHost.pickers)
+      : this.tabs.run(command);
   }
 
   private subscribe(connection: Connection, liveChatId: LiveChatId): void {

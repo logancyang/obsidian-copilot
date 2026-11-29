@@ -28,7 +28,6 @@ export type HostCommand =
   | { name: "createChat" }
   | { name: "closeTab"; liveChatId: LiveChatId }
   | { name: "renameChat"; liveChatId: LiveChatId; label: string }
-  | { name: "setDefaultAgent"; backendId: BackendId }
   | { name: "setDefaultModel"; backendId: BackendId; selection: ModelSelection | null };
 
 export type CommandRefusalCode =

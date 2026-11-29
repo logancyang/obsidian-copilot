@@ -1296,9 +1296,8 @@ describe("SessionHost", () => {
         expect(manager.detached).toEqual(["chat-1"]);
       });
 
-      it("runs a default agent or default model save through the host's pickers, and a tab command through its tabs", async () => {
+      it("runs a default model save through the host's pickers, and a tab command through its tabs", async () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
-        const setDefaultBackend = jest.fn();
         const persistDefaultSelection = jest.fn(async () => {});
         const catalog = {
           defaultAgent: "claude",
@@ -1320,7 +1319,6 @@ describe("SessionHost", () => {
               catalog: { read: () => catalog },
               manager: {
                 ...NO_COMMAND_HOST.pickers.manager,
-                setDefaultBackend,
                 persistDefaultSelection,
               },
             },
@@ -1332,13 +1330,11 @@ describe("SessionHost", () => {
         const selection = { baseModelId: "gpt-5", effort: null };
 
         const results = await Promise.all([
-          client.hostCommand({ name: "setDefaultAgent", backendId: "codex" }),
           client.hostCommand({ name: "setDefaultModel", backendId: "codex", selection }),
           client.hostCommand({ name: "closeTab", liveChatId: "chat-1" }),
         ]);
 
-        expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
-        expect(setDefaultBackend).toHaveBeenCalledWith("codex");
+        expect(results).toEqual([{ ok: true }, { ok: true }]);
         expect(persistDefaultSelection).toHaveBeenCalledWith("codex", selection);
         expect(manager.detached).toEqual(["chat-1"]);
       });

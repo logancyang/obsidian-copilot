@@ -62,10 +62,7 @@ type SelectMode = Extract<LiveChatCommand, { name: "selectMode" }>;
 
 type SwitchAgent = Extract<LiveChatCommand, { name: "switchAgent" }>;
 
-export type PickerHostCommand = Extract<
-  HostCommand,
-  { name: "setDefaultAgent" | "setDefaultModel" }
->;
+type SetDefaultModel = Extract<HostCommand, { name: "setDefaultModel" }>;
 
 const OK: CommandResult<never> = Object.freeze({ ok: true });
 
@@ -146,17 +143,12 @@ export async function switchAgent(
   return OK;
 }
 
-export async function runPickerCommand(
-  command: PickerHostCommand,
+export async function setDefaultModel(
+  { backendId, selection }: SetDefaultModel,
   { catalog, manager }: ChatPickers
 ): Promise<CommandResult<never>> {
-  const agent = catalog.read().agents.find(({ id }) => id === command.backendId);
+  const agent = catalog.read().agents.find(({ id }) => id === backendId);
   if (!agent) return refuse("invalid", "The host has no such agent.");
-  if (command.name === "setDefaultAgent") {
-    manager.setDefaultBackend(agent.id);
-    return OK;
-  }
-  const { selection } = command;
   if (selection !== null && !offersDefault(agent, selection)) {
     return refuse("invalid", "That agent does not offer this default.");
   }

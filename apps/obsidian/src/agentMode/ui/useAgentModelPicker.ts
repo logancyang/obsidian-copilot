@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
 import {
   useChatCommand,
-  useHostCommand,
   useHostSlice,
   useLiveChatState,
 } from "@/agentMode/ui/hooks/useSessionSlice";
@@ -29,18 +28,15 @@ export function useAgentModelPicker(liveChatId: LiveChatId): AgentModelPickerOve
   const { backendId, model, isStarting, canSwitchModel, canSwitchEffort, canSwitchAgent } =
     useLiveChatState(liveChatId);
   const command = useChatCommand(liveChatId);
-  const hostCommand = useHostCommand();
   return useMemo(
     () =>
       buildAgentModelPicker({
         command,
-        hostCommand,
         catalog,
         chat: { backendId, model, isStarting, canSwitchModel, canSwitchEffort, canSwitchAgent },
       }),
     [
       command,
-      hostCommand,
       catalog,
       backendId,
       model,

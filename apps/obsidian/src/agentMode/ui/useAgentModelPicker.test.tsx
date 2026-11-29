@@ -134,7 +134,7 @@ describe("useAgentModelPicker", () => {
       ]);
     });
 
-    it("asks the chat to switch to another agent's model, and saves the chat's own agent as the default before a plain pick of its model", () => {
+    it("asks the chat to switch to another agent's model, and to switch to its own agent's model on a plain pick", () => {
       const { fake, view } = render({ model: model("haiku") });
 
       act(() => view.result.current.commitSelection?.("codex:gpt-5|agent", "low"));
@@ -147,7 +147,7 @@ describe("useAgentModelPicker", () => {
         },
         { liveChatId: "chat-1", command: { name: "selectModel", baseModelId: "sonnet" } },
       ]);
-      expect(fake.hostCommands).toEqual([{ name: "setDefaultAgent", backendId: "claude" }]);
+      expect(fake.hostCommands).toEqual([]);
     });
   });
 });

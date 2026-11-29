@@ -1065,28 +1065,16 @@ describe("agentModelPickerHelpers", () => {
 
     function picked(ctx: ModelActiveContext, entries: ModelSelectorEntry[], modelKey: string) {
       const command = jest.fn(async (): Promise<CommandResult> => OK);
-      const hostCommand = jest.fn(async (): Promise<CommandResult> => OK);
       const manager = makeManager({
         defaultSelectionById: { claude: { baseModelId: "old", effort: "low" } },
       });
-      buildModelOnChange(
-        command,
-        hostCommand,
-        catalogOf(manager, everyAgent()),
-        ctx,
-        entries
-      )(modelKey);
-      return { command, hostCommand };
+      buildModelOnChange(command, catalogOf(manager, everyAgent()), ctx, entries)(modelKey);
+      return command;
     }
 
-    it("same-backend pick saves the chat's agent as the default agent, then asks the chat to switch to the chosen base", () => {
-      const { command, hostCommand } = picked(
-        ctxFor("codex"),
-        [pickerEntry("codex", "gpt-5")],
-        "codex:gpt-5|agent"
-      );
+    it("same-backend pick asks the chat to switch to the chosen base", () => {
+      const command = picked(ctxFor("codex"), [pickerEntry("codex", "gpt-5")], "codex:gpt-5|agent");
 
-      expect(hostCommand).toHaveBeenCalledWith({ name: "setDefaultAgent", backendId: "codex" });
       expect(command).toHaveBeenCalledWith({ name: "selectModel", baseModelId: "gpt-5" });
     });
 
@@ -1095,7 +1083,7 @@ describe("agentModelPickerHelpers", () => {
       ctx.canSwitchModel = false;
       jest.mocked(Notice).mockClear();
 
-      const { command } = picked(ctx, [pickerEntry("codex", "gpt-5")], "codex:gpt-5|agent");
+      const command = picked(ctx, [pickerEntry("codex", "gpt-5")], "codex:gpt-5|agent");
 
       expect(command).not.toHaveBeenCalled();
       expect(jest.mocked(Notice).mock.calls).toEqual([
@@ -1103,12 +1091,8 @@ describe("agentModelPickerHelpers", () => {
       ]);
     });
 
-    it("cross-backend pick asks the chat to switch agent, seeded with the other agent's saved effort, and saves no default itself", () => {
-      const { command, hostCommand } = picked(
-        ctxFor("codex"),
-        [pickerEntry("claude", "opus")],
-        "claude:opus|agent"
-      );
+    it("cross-backend pick asks the chat to switch agent, seeded with the other agent's saved effort", () => {
+      const command = picked(ctxFor("codex"), [pickerEntry("claude", "opus")], "claude:opus|agent");
 
       expect(command).toHaveBeenCalledWith({
         name: "switchAgent",
@@ -1116,7 +1100,6 @@ describe("agentModelPickerHelpers", () => {
         baseModelId: "opus",
         effort: "low",
       });
-      expect(hostCommand).not.toHaveBeenCalled();
     });
 
     it.each<[string, CommandResult, string[]]>([
@@ -1134,13 +1117,9 @@ describe("agentModelPickerHelpers", () => {
         const manager = makeManager({});
         jest.mocked(Notice).mockClear();
 
-        buildModelOnChange(
-          command,
-          jest.fn(async () => OK),
-          catalogOf(manager, everyAgent()),
-          ctxFor("codex"),
-          [pickerEntry("claude", "opus")]
-        )("claude:opus|agent");
+        buildModelOnChange(command, catalogOf(manager, everyAgent()), ctxFor("codex"), [
+          pickerEntry("claude", "opus"),
+        ])("claude:opus|agent");
         await command.mock.results[0].value;
 
         expect(jest.mocked(Notice).mock.calls.map(([text]) => text)).toEqual(notices);
@@ -1148,13 +1127,12 @@ describe("agentModelPickerHelpers", () => {
     );
 
     it("ignores entries with no _backendId or unresolvable baseModelId", () => {
-      const { command, hostCommand } = picked(
+      const command = picked(
         ctxFor("codex"),
         [{ name: "no-backend", provider: "agent", enabled: true, displayName: "x" }],
         "no-backend|agent"
       );
 
-      expect(hostCommand).not.toHaveBeenCalled();
       expect(command).not.toHaveBeenCalled();
     });
   });

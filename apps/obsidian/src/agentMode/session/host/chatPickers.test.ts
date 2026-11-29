@@ -1,6 +1,6 @@
 import { MethodUnsupportedError } from "@/agentMode/session/errors";
 import {
-  runPickerCommand,
+  setDefaultModel,
   selectMode,
   selectModel,
   switchAgent,
@@ -391,19 +391,7 @@ describe("chatPickers", () => {
     });
   });
 
-  describe("runPickerCommand()", () => {
-    it("saves an agent the catalog lists as the default agent, and refuses one it does not list as invalid", async () => {
-      const host = pickers(claudeAgent(), codexAgent());
-
-      await expect(
-        runPickerCommand({ name: "setDefaultAgent", backendId: "codex" }, host)
-      ).resolves.toEqual(OK);
-      await expect(
-        runPickerCommand({ name: "setDefaultAgent", backendId: "opencode" }, host)
-      ).resolves.toMatchObject(INVALID);
-      expect(host.manager.setDefaultBackend.mock.calls).toEqual([["codex"]]);
-    });
-
+  describe("setDefaultModel()", () => {
     it.each<[string, PickerAgent, DefaultSelection]>([
       [
         "an enabled model with an effort it offers",
@@ -425,7 +413,7 @@ describe("chatPickers", () => {
       const host = pickers(codex);
 
       await expect(
-        runPickerCommand({ name: "setDefaultModel", backendId: "codex", selection }, host)
+        setDefaultModel({ name: "setDefaultModel", backendId: "codex", selection }, host)
       ).resolves.toEqual(OK);
       expect(host.manager.persistDefaultSelection).toHaveBeenCalledWith("codex", selection);
     });
@@ -434,7 +422,7 @@ describe("chatPickers", () => {
       const host = pickers(codexAgent());
       const selection = { baseModelId: "gpt-5", effort: "low", apiKey: "SECRET" };
 
-      await runPickerCommand({ name: "setDefaultModel", backendId: "codex", selection }, host);
+      await setDefaultModel({ name: "setDefaultModel", backendId: "codex", selection }, host);
 
       expect(host.manager.persistDefaultSelection).toHaveBeenCalledWith("codex", {
         baseModelId: "gpt-5",
@@ -454,7 +442,7 @@ describe("chatPickers", () => {
         const host = pickers(codexAgent());
 
         await expect(
-          runPickerCommand(
+          setDefaultModel(
             { name: "setDefaultModel", backendId, selection: selection as DefaultSelection },
             host
           )
@@ -469,7 +457,7 @@ describe("chatPickers", () => {
         new Error("EACCES /Users/me/data.json")
       );
 
-      const result = await runPickerCommand(
+      const result = await setDefaultModel(
         { name: "setDefaultModel", backendId: "codex", selection: null },
         host
       );
