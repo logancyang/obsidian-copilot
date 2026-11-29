@@ -293,7 +293,7 @@ describe("AgentModeStatus", () => {
           auth: {} as BackendAuth,
         } as BackendDescriptor;
         authState = {
-          status: { signedIn: true },
+          status: { signedIn: true, accountLogin: true },
           checking: false,
           signingIn: false,
           signingOut: false,
@@ -334,6 +334,13 @@ describe("AgentModeStatus", () => {
         renderSlot({ ...OFFER, signInStarted: true });
 
         expect(screen.getByText("Signing in to Codex…")).toBeTruthy();
+      });
+
+      it(`${ISSUE_1029} shows nothing for a rejected API key, because signing in would replace it with a subscription the user did not choose`, () => {
+        authState = { ...authState, status: { signedIn: true, accountLogin: false } };
+        const { view } = renderSlot();
+
+        expect(view.container.textContent).toBe("");
       });
 
       it(`${ISSUE_1029} hides while the account check finds no login, because the chat's own sign-in card already offers it`, () => {

@@ -198,9 +198,9 @@ const FailedReplySignInCard: React.FC<FailedReplySignInCardProps> = ({
   chat,
 }) => {
   const auth = useBackendAuthState(descriptor);
-  // The account check's own card already offers Sign in when it finds no login, so the chat shows only one.
+  // Signing in replaces only an account login; offering it for a rejected API key would move the user onto a subscription they did not choose.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1029
-  if (auth.status?.signedIn === false) return null;
+  if (!auth.status?.accountLogin) return null;
   if (offer.signInStarted && !auth.signingIn && auth.status?.signedIn) return null;
   return (
     <div className="tw-mx-3 tw-my-2">
