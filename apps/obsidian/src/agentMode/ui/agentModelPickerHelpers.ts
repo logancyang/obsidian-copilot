@@ -20,10 +20,10 @@ import type {
   EnabledModelEntry,
   InstallState,
   ModelEntry,
+  ModelSelection,
   ModelState,
 } from "@/agentMode/session/types";
 import type { AgentModelPickerOverride } from "./useAgentModelPicker";
-import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
 
 export const EMPTY_EFFORT_OPTIONS = Object.freeze([]) as unknown as EffortOption[];
 
@@ -493,6 +493,12 @@ export function buildAgentModelPicker(args: {
     onChange,
     commitSelection: buildCommitSelection(manager, ctx, entries, onChange),
   };
+}
+
+export interface AgentModelChoices {
+  models: ModelSelectorEntry[];
+  effortOptionsByModelKey: Record<string, EffortOption[]>;
+  initial: ModelSelection | null;
 }
 
 export function buildAgentModelChoices(args: {

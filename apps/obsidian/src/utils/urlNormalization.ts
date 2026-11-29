@@ -1,4 +1,4 @@
-import type { WebTabContext } from "@/types/message";
+import type { WebTabContext } from "@copilot/core/webTab";
 
 export function normalizeUrlString(url: string | null | undefined): string | null {
   if (typeof url !== "string") return null;

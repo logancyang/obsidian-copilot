@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { USER_SENDER } from "@/constants";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { ChatMessage } from "@/types/message";
-import { cleanMessageForCopy } from "@/utils";
+import { cleanMessageForCopy } from "@copilot/core/messageText";
 import {
   Copy,
   GitBranchPlus,

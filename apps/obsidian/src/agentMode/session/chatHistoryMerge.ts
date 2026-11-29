@@ -1,4 +1,4 @@
-import { isCompactCommand } from "@/commands/compactCommand";
+import { isCompactCommand } from "@copilot/protocol/compactCommand";
 import { USER_SENDER } from "@/constants";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { CHAT_IMAGE_EMBED } from "@/utils/chatImagePersistence";

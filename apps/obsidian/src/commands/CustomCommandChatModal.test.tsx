@@ -100,7 +100,6 @@ jest.mock("@/components/command-ui", () => ({
   ),
 }));
 jest.mock("@/utils", () => ({
-  cleanMessageForCopy: (value: string) => value,
   insertIntoEditor: jest.fn(),
 }));
 jest.mock("@/editor/selectionHighlight", () => ({ SelectionHighlight: {} }));

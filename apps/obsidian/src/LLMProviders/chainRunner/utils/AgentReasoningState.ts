@@ -1,10 +1,10 @@
+import type { ReasoningStatus } from "@copilot/core/reasoningStatus";
+
 export interface ReasoningStep {
   timestamp: number;
   summary: string;
   toolName?: string;
 }
-
-export type ReasoningStatus = "idle" | "reasoning" | "collapsed" | "complete";
 
 export interface AgentReasoningState {
   status: ReasoningStatus;

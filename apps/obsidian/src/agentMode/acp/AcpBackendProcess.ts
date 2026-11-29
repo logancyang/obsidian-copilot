@@ -53,7 +53,7 @@ import type {
   SessionUsage,
   TurnEnd,
 } from "@/agentMode/session/types";
-import { isCompactCommand } from "@/commands/compactCommand";
+import { isCompactCommand } from "@copilot/protocol/compactCommand";
 import { ENABLED_MODEL_WAIT_MS } from "@/agentMode/session/enabledModelSelection";
 import { COPILOT_CHAT_PROMPT } from "@/agentMode/session/copilotChatPrompt";
 import { wrapStreamsForDebug } from "./debugTap";

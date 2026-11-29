@@ -5,8 +5,8 @@ import type {
   NoteSelectedTextContext,
   SelectedTextContext,
   WebSelectedTextContext,
-  WebTabContext,
 } from "@copilot/protocol/messageContext";
+import type { WebTabContext } from "@copilot/core/webTab";
 import type { FormattedDateTime } from "@copilot/protocol/messages";
 
 export type {
@@ -14,8 +14,8 @@ export type {
   NoteSelectedTextContext,
   SelectedTextContext,
   WebSelectedTextContext,
-  WebTabContext,
 } from "@copilot/protocol/messageContext";
+export type { WebTabContext } from "@copilot/core/webTab";
 export type { FormattedDateTime } from "@copilot/protocol/messages";
 
 export function isWebSelectedTextContext(ctx: SelectedTextContext): ctx is WebSelectedTextContext {

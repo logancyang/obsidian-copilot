@@ -2,9 +2,9 @@ import type { NewCustomAgent } from "@/agents/CustomAgentStore";
 import {
   CreateAgentCloseGuard,
   CreateAgentForm,
-  type AgentModelChoices,
   type CreateAgentFormProps,
 } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import type { PresetFacesState } from "@/agents/ui/usePresetFaces";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";

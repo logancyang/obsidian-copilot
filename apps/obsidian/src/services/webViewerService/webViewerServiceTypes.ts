@@ -1,6 +1,6 @@
 import type { Command, EventRef, View, WorkspaceLeaf } from "obsidian";
 
-import type { WebTabContext } from "@/types/message";
+import type { WebTabContext } from "@copilot/core/webTab";
 
 export const WEB_VIEWER_VIEW_TYPE = "webviewer";
 

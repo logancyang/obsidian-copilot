@@ -11,15 +11,14 @@ import { ModelDisplay } from "@/components/ui/model-display";
 import { LicenseRequiredIcon } from "@/components/ui/LicenseRequiredIcon";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { SelfHostCloudWarningIcon } from "@/components/ui/SelfHostCloudWarningIcon";
-import { err2String } from "@/lib/model-display-utils";
+import { err2String, type ModelDisplayInfo } from "@/lib/model-display-utils";
 import { getModelKeyFromModel } from "@/lib/model-key";
-import type { CustomModel } from "@/aiParams";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const PICKER_PRICING_URL = createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "model_picker_lock");
 
-export type ModelSelectorEntry = CustomModel & {
+export type ModelSelectorEntry = ModelDisplayInfo & {
   _disabledReason?: string;
   _disabledHint?: string;
   _group?: string;

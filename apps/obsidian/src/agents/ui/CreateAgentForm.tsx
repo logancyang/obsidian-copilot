@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@/agentMode";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import type { CustomAgent, NewCustomAgent } from "@/agents/CustomAgentStore";
 import {
   deriveAgentSlug,
@@ -11,7 +11,6 @@ import type { PresetFacesState } from "@/agents/ui/usePresetFaces";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModelEffortPicker } from "@/components/ui/ModelEffortPicker";
-import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -20,20 +19,10 @@ import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
 import { AlertCircle, Folder, Lightbulb, Pencil } from "lucide-react";
 import React, { useEffect, useId, useState } from "react";
+import type { ModelSelection } from "@copilot/protocol/backendState";
 
 export const INSTRUCTION_SOFT_LIMIT = 4000;
 const LONG_NAME_LENGTH = 12;
-
-export interface EffortChoice {
-  label: string;
-  value: string | null;
-}
-
-export interface AgentModelChoices {
-  models: ModelSelectorEntry[];
-  effortOptionsByModelKey: Record<string, EffortChoice[]>;
-  initial: ModelSelection | null;
-}
 
 export interface CreateAgentInitialValues {
   name?: string;

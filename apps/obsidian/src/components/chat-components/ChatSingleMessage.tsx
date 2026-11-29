@@ -39,7 +39,8 @@ import { parseReasoningBlock } from "@/LLMProviders/chainRunner/utils/AgentReaso
 import { processInlineCitations } from "@/LLMProviders/chainRunner/utils/citationUtils";
 import { logError } from "@/logger";
 import { ChatMessage } from "@/types/message";
-import { extractYoutubeVideoId, insertAtCursor } from "@/utils";
+import { insertAtCursor } from "@/utils";
+import { extractYoutubeVideoId } from "@copilot/core/url";
 import { preprocessAIResponse } from "@/utils/markdownPreprocess";
 import { renderMarkdown } from "@/utils/renderMarkdown";
 import { StreamingTextFade } from "@/utils/streamingTextFade";

@@ -1,12 +1,11 @@
 import React from "react";
-import type { CustomModel } from "@/aiParams";
-import { getProviderLabel } from "@/lib/model-display-utils";
+import { getProviderLabel, type ModelDisplayInfo } from "@/lib/model-display-utils";
 import { EyeOff } from "lucide-react";
 import { ModelCapability } from "@/constants";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
 
 interface ModelDisplayProps {
-  model: CustomModel;
+  model: ModelDisplayInfo;
   iconSize?: number;
 }
 
@@ -53,13 +52,13 @@ export const ModelDisplay: React.FC<ModelDisplayProps> = ({ model, iconSize = 14
   );
 };
 
-export const getModelDisplayText = (model: CustomModel): string => {
+export const getModelDisplayText = (model: ModelDisplayInfo): string => {
   const displayName = model.displayName || model.name;
   const provider = `(${getProviderLabel(model.provider)})`;
   return `${displayName} ${provider}`;
 };
 
-export const getModelDisplayWithIcons = (model: CustomModel): string => {
+export const getModelDisplayWithIcons = (model: ModelDisplayInfo): string => {
   const displayName = model.displayName || model.name;
   const provider = `(${getProviderLabel(model.provider, model)})`;
   return `${displayName} ${provider}`;

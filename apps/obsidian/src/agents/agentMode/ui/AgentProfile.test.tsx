@@ -10,7 +10,7 @@ import { PRESET_FACES_URL } from "@/agents/presetFaces";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { createFakeAgentVault, type FakeAgentVault } from "@/agents/testing/fakeAgentVault";
 import { webpBytes } from "@/agents/testing/webpBytes";
-import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { BackendId } from "@/agentMode/session/types";

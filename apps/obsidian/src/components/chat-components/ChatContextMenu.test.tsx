@@ -19,10 +19,6 @@ jest.mock("@/utils/desktopRuntime", () => ({
   isDesktopRuntime: () => true,
 }));
 
-jest.mock("@/utils", () => ({
-  getDomainFromUrl: (url: string) => new URL(url).hostname,
-}));
-
 jest.mock("./AtMentionTypeahead", () => ({
   AtMentionTypeahead: () => null,
 }));

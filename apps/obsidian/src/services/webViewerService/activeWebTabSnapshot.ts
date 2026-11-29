@@ -2,7 +2,7 @@ import type { App } from "obsidian";
 
 import { logWarn } from "@/logger";
 import { getWebViewerService } from "@/services/webViewerService/webViewerServiceSingleton";
-import type { WebTabContext } from "@/types/message";
+import type { WebTabContext } from "@copilot/core/webTab";
 import {
   normalizeUrlForMatching,
   normalizeUrlString,

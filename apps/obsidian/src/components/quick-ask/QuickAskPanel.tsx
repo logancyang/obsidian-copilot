@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useDraggable } from "@/hooks/use-draggable";
 import type { ResizeDirection } from "@/hooks/use-resizable";
 import { useSettingsValue, updateSetting } from "@/settings/model";
-import { cleanMessageForCopy } from "@/utils";
+import { cleanMessageForCopy } from "@copilot/core/messageText";
 import { useChatModelPicker } from "@/components/chat-components/useChatModelPicker";
 import { useQuickAskSession } from "./useQuickAskSession";
 import { QuickAskMessageComponent } from "./QuickAskMessage";
