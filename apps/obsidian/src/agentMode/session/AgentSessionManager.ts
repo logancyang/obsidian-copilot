@@ -17,7 +17,6 @@ import type { CopilotMcpServer, FindCallingChat } from "@/agentMode/session/copi
 import { refreshLatestVersion } from "@/hooks/useLatestVersion";
 import { resolveEffort } from "@/lib/model-effort";
 import { logError, logInfo, logWarn } from "@/logger";
-import type CopilotPlugin from "@/main";
 import { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
 import {
   AgentInputDraftStore,
@@ -46,6 +45,7 @@ import type { AgentModelPreloader } from "./AgentModelPreloader";
 import { buildNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
 import { CHAT_AGENT_VIEWTYPE, USER_SENDER } from "@/constants";
 import { playNotificationSound } from "@/utils/notificationSound";
+import type { RecentUsageManager } from "@/utils/recentUsageManager";
 import type { AgentSessionIndex, AgentSessionIndexEntry } from "./AgentSessionIndex";
 import {
   deriveChatTitleFromMessages,
@@ -93,6 +93,7 @@ import type {
   PermissionPrompt,
   SessionId,
 } from "./types";
+import type { BackendStartServices } from "./descriptor";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
 
@@ -120,6 +121,7 @@ function hasUnsentInput(draft: AgentInputDraft | undefined): boolean {
       draft.images.length > 0 ||
       draft.contextNotes.length > 0 ||
       draft.contextFolders.length > 0 ||
+      draft.quotes.length > 0 ||
       draft.queue.length > 0)
   );
 }
@@ -171,6 +173,8 @@ export interface AgentSessionManagerOptions {
   resolveDescriptor: DescriptorResolver;
   modelPreloader: AgentModelPreloader;
   beforeBackendStart?: (id: BackendId) => Promise<void>;
+  backendStartServices: BackendStartServices;
+  chatHistoryLastAccessedAt: RecentUsageManager<string>;
   persistenceManager?: AgentChatPersistenceManager;
   sessionIndex?: AgentSessionIndex;
   copilotMcpServer?: CopilotMcpServer;
@@ -278,7 +282,6 @@ export class AgentSessionManager {
 
   constructor(
     private readonly app: App,
-    private readonly plugin: CopilotPlugin,
     private readonly opts: AgentSessionManagerOptions
   ) {
     if (Platform.isMobile) {
@@ -409,12 +412,11 @@ export class AgentSessionManager {
     let markdownEntries: MarkdownChatEntry[] = [];
     if (persistence) {
       files = await persistence.getAgentChatHistoryFiles();
-      const tracker = this.plugin.getChatHistoryLastAccessedAtManager();
       markdownEntries = await Promise.all(
         files.map(async (file) => {
           const frontmatter = await this.readChatFrontmatter(file.path);
           const ref = sessionRefFromFrontmatter(frontmatter);
-          const item = fileToHistoryItem(this.app, file, tracker);
+          const item = fileToHistoryItem(this.app, file, this.opts.chatHistoryLastAccessedAt);
           return {
             item: {
               ...item,
@@ -806,7 +808,7 @@ export class AgentSessionManager {
     }
 
     const internalId = uuidv4();
-    const mcpServers = await this.connectCopilotMcpServer(internalId, descriptor, cwd, agentSlug);
+    const mcpServers = await this.connectCopilotMcpServer(internalId, descriptor, agentSlug);
 
     if (this.disposed) {
       this.finishPendingCreate();
@@ -922,7 +924,7 @@ export class AgentSessionManager {
     const backend = await this.ensureBackend(resolvedId, descriptor);
     const internalId = uuidv4();
     this.unlistedSessions.set(internalId, null);
-    const mcpServers = await this.connectCopilotMcpServer(internalId, descriptor, cwd, agent.slug);
+    const mcpServers = await this.connectCopilotMcpServer(internalId, descriptor, agent.slug);
     const options = {
       backend,
       cwd,
@@ -1925,53 +1927,34 @@ export class AgentSessionManager {
   private async connectCopilotMcpServer(
     internalId: string,
     descriptor: BackendDescriptor,
-    cwd: string,
     agentSlug: string | undefined
   ): Promise<ReadonlyArray<AgentMcpServer>> {
     const server = this.opts.copilotMcpServer;
-    if (!server) return EMPTY_MCP_SERVERS;
-    // A folder's chats share one connection, so its token names only the folder and the agent stamps the calling session on each call.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/672
-    const shared = descriptor.sharesMcpServersAcrossSessions === true;
+    if (!server || descriptor.connectsCopilotMcpServerAtSpawn) return EMPTY_MCP_SERVERS;
     // An asked agent's chat calls its own tools too, though no list shows it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/945
-    const findChat: FindCallingChat = (callerSessionId) =>
-      (shared
-        ? this.findFolderSession(descriptor.id, cwd, callerSessionId)
-        : (this.sessions.get(internalId) ?? this.unlistedSessions.get(internalId)?.session)) ??
-      null;
+    const findChat: FindCallingChat = () =>
+      this.sessions.get(internalId) ?? this.unlistedSessions.get(internalId)?.session ?? null;
     try {
-      return [
-        await server.connect(
-          shared ? `${descriptor.id}:${cwd}` : internalId,
-          descriptor.id,
-          findChat,
-          shared,
-          // A folder's listing serves every chat in it, so only a chat's own listing names the agent it runs as.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/987
-          shared ? undefined : agentSlug
-        ),
-      ];
+      return [await server.connect(internalId, descriptor.id, findChat, false, agentSlug)];
     } catch (err) {
       logWarn("[AgentMode] Copilot MCP server unavailable; continuing without it", err);
       return EMPTY_MCP_SERVERS;
     }
   }
 
-  private findFolderSession(
-    backendId: BackendId,
-    cwd: string,
-    backendSessionId: string | null
-  ): AgentSession | undefined {
-    if (!backendSessionId) return undefined;
+  // An asked agent's chat calls its own tools too, though no list shows it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/945
+  findCallingChat(backendId: BackendId, backendSessionId: string | null): AgentSession | null {
+    if (!backendSessionId) return null;
     const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
       entry ? [entry.session] : []
     );
-    return [...this.sessions.values(), ...unlisted].find(
-      (session) =>
-        session.backendId === backendId &&
-        session.cwd === cwd &&
-        session.getBackendSessionId() === backendSessionId
+    return (
+      [...this.sessions.values(), ...unlisted].find(
+        (session) =>
+          session.backendId === backendId && session.getBackendSessionId() === backendSessionId
+      ) ?? null
     );
   }
 
@@ -2379,7 +2362,7 @@ export class AgentSessionManager {
     }
 
     const internalId = uuidv4();
-    const mcpServers = await this.connectCopilotMcpServer(internalId, descriptor, cwd, agentSlug);
+    const mcpServers = await this.connectCopilotMcpServer(internalId, descriptor, agentSlug);
     if (this.disposed) {
       this.finishPendingCreate();
       return null;
@@ -2833,9 +2816,8 @@ export class AgentSessionManager {
       if (installState.kind === "incompatible") throw new Error(installState.message);
 
       const proc = descriptor.createBackendProcess({
-        plugin: this.plugin,
+        ...this.opts.backendStartServices,
         app: this.app,
-        clientVersion: this.plugin.manifest.version,
         descriptor,
         copilotMcpServer: this.opts.copilotMcpServer,
       });

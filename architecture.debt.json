@@ -1,22 +1,14 @@
 {
   "counts": {
-    "imports": 739,
+    "imports": 709,
     "clientAccess": 151
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
-    "apps/obsidian/src/agentMode/backends/claude/ClaudeSettingsPanel.tsx": ["@/main"],
-    "apps/obsidian/src/agentMode/backends/claude/descriptor.ts": ["@/main"],
-    "apps/obsidian/src/agentMode/backends/codex/CodexSettingsPanel.tsx": ["@/main"],
-    "apps/obsidian/src/agentMode/backends/codex/descriptor.ts": ["@/main"],
     "apps/obsidian/src/agentMode/backends/opencode/OpencodeBackend.ts": [
       "@/LLMProviders/selfHostServices",
       "@/agentMode/skills"
     ],
-    "apps/obsidian/src/agentMode/backends/opencode/OpencodeBinaryManager.ts": ["@/main"],
-    "apps/obsidian/src/agentMode/backends/opencode/OpencodeSettingsPanel.tsx": ["@/main"],
-    "apps/obsidian/src/agentMode/backends/opencode/descriptor.ts": ["@/main"],
-    "apps/obsidian/src/agentMode/backends/opencode/opencodeApprovedRules.ts": ["@/main"],
     "apps/obsidian/src/agentMode/backends/shared/agentSystemPrompt.ts": [
       "@/builtinSkills/builtinSkills",
       "@/excalidraw/excalidrawApi",
@@ -32,7 +24,6 @@
     "apps/obsidian/src/agentMode/backends/shared/managedInstall.ts": [
       "@/agentMode/skills/renameWithRetry"
     ],
-    "apps/obsidian/src/agentMode/backends/shared/simpleBinaryBackend.ts": ["@/main"],
     "apps/obsidian/src/agentMode/backends/shared/ui/AgentBackendHeader.tsx": [
       "@/components/TruncatedText"
     ],
@@ -40,8 +31,6 @@
       "@/agentMode/navigator/navigatorEntitlement",
       "@/plusUtils"
     ],
-    "apps/obsidian/src/agentMode/navigator/openSessionsSidebar.ts": ["@/main"],
-    "apps/obsidian/src/agentMode/navigator/revealSessionsSidebar.ts": ["@/main"],
     "apps/obsidian/src/agentMode/navigator/ui/AgentProjectRowMenu.tsx": [
       "@/projects/ui/AgentProjectRowActions"
     ],
@@ -87,7 +76,6 @@
       "@/agents/memorySaves",
       "@/commands/compactCommand"
     ],
-    "apps/obsidian/src/agentMode/session/AgentModelPreloader.ts": ["@/main"],
     "apps/obsidian/src/agentMode/session/AgentSession.ts": [
       "@/agents/agentMentions",
       "@/commands/compactCommand"
@@ -99,7 +87,6 @@
       "@/context/contextUpdatesBlockBuilder",
       "@/hooks/useLatestVersion",
       "@/instructions/agentsFile",
-      "@/main",
       "@/projects/ProjectFileManager",
       "@/projects/moveProjectPrompt",
       "@/projects/projectContentTracker",
@@ -117,7 +104,6 @@
       "@/LLMProviders/chainRunner/utils/xmlParsing"
     ],
     "apps/obsidian/src/agentMode/session/copilotToolCalls.ts": ["@/connectors/connectorTools"],
-    "apps/obsidian/src/agentMode/session/descriptor.ts": ["@/main"],
     "apps/obsidian/src/agentMode/session/expandCustomCommandPrefix.ts": [
       "@/commands/compactCommand",
       "@/commands/resolveCustomCommandPrefix",
@@ -141,7 +127,6 @@
       "@/agents/agentMentions",
       "@/agents/memorySaves"
     ],
-    "apps/obsidian/src/agentMode/session/useBackendInstallStates.ts": ["@/main"],
     "apps/obsidian/src/agentMode/skills/ui/BuiltinSkillsTable.tsx": [
       "@/settings/builtinSkillPreferences"
     ],
@@ -471,7 +456,6 @@
       "@/agentMode/backends/registry",
       "@/agentMode/session/AgentSessionManager",
       "@/agentMode/session/translateBackendState",
-      "@/main",
       "@/settings/model"
     ],
     "apps/obsidian/src/agentMode/ui/useAgentSelect.ts": [
@@ -583,10 +567,8 @@
       "@/agents/memorySaves"
     ],
     "apps/obsidian/src/agents/agentMode/useAgentSetupProblems.ts": [
-      "@/agentMode/ui/useBackendDescriptor",
-      "@/main"
+      "@/agentMode/ui/useBackendDescriptor"
     ],
-    "apps/obsidian/src/agents/customAgentFiles.ts": ["@/agentMode"],
     "apps/obsidian/src/agents/ui/AgentDeleteModal.tsx": [
       "@/agents/CustomAgentStore",
       "@/agents/customAgentFiles",
@@ -688,11 +670,8 @@
     "apps/obsidian/src/commands/customCommandChatEngine.ts": ["@/LLMProviders/chatModelManager"],
     "apps/obsidian/src/commands/customCommandManager.ts": ["@/error"],
     "apps/obsidian/src/commands/customCommandUtils.ts": ["@/types"],
-    "apps/obsidian/src/components/Chat.tsx": ["@/main"],
-    "apps/obsidian/src/components/CopilotView.tsx": ["@/main"],
     "apps/obsidian/src/components/RelevantNotesView.tsx": [
-      "@/components/chat-components/RelevantNotes",
-      "@/main"
+      "@/components/chat-components/RelevantNotes"
     ],
     "apps/obsidian/src/components/chat-components/AgentMentionMenu.stories.tsx": [
       "@/agents/ui/agentMentionOptions",
@@ -836,9 +815,6 @@
     "apps/obsidian/src/components/modals/YoutubeTranscriptModal.tsx": [
       "@/LLMProviders/brevilabsClient"
     ],
-    "apps/obsidian/src/components/quick-ask/QuickAskMessage.tsx": ["@/main"],
-    "apps/obsidian/src/components/quick-ask/QuickAskOverlay.tsx": ["@/main"],
-    "apps/obsidian/src/components/quick-ask/types.ts": ["@/main"],
     "apps/obsidian/src/components/quick-ask/useQuickAskSession.ts": [
       "@/commands/customCommandUtils",
       "@/commands/quickCommandPrompts"
@@ -922,13 +898,9 @@
     "apps/obsidian/src/core/ChatManager.ts": [
       "@/commands/customCommandUtils",
       "@/commands/resolveCustomCommandPrefix",
-      "@/commands/state",
-      "@/main"
+      "@/commands/state"
     ],
     "apps/obsidian/src/core/ContextManager.ts": ["@/commands/customCommandUtils"],
-    "apps/obsidian/src/editor/chatSelectionHighlightController.ts": ["@/main"],
-    "apps/obsidian/src/editor/quickAskController.ts": ["@/main"],
-    "apps/obsidian/src/editor/registerNoteHeaderAction.ts": ["@/main"],
     "apps/obsidian/src/excalidraw/agentMode/excalidrawCardKind.tsx": [
       "@/excalidraw/agentMode/excalidrawToolRun"
     ],
@@ -1108,11 +1080,8 @@
       "@/instructions/InstructionsTextarea"
     ],
     "apps/obsidian/src/settings/v2/components/configuredModelGrouping.ts": ["@/types/destination"],
-    "apps/obsidian/src/settings/v2/components/ui/ApprovedRulesPage.stories.tsx": [
-      "@/agentMode",
-      "@/main"
-    ],
-    "apps/obsidian/src/settings/v2/components/ui/ApprovedRulesPage.tsx": ["@/agentMode", "@/main"],
+    "apps/obsidian/src/settings/v2/components/ui/ApprovedRulesPage.stories.tsx": ["@/agentMode"],
+    "apps/obsidian/src/settings/v2/components/ui/ApprovedRulesPage.tsx": ["@/agentMode"],
     "apps/obsidian/src/system-prompts/systemPromptBuilder.ts": ["@/instructions/agentsFile"],
     "apps/obsidian/src/tools/FileParserManager.ts": ["@/miyo/miyoDocParsers"],
     "apps/obsidian/src/types/message.ts": ["@/context/PromptContextTypes"],

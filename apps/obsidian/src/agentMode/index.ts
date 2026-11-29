@@ -27,6 +27,7 @@ import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
 import { backendRegistry, listBackendDescriptors } from "./backends/registry";
 import type { BackendId } from "./session/types";
+import type { BackendStartServices } from "./session/descriptor";
 import { AgentChatPersistenceManager } from "./session/AgentChatPersistenceManager";
 import { AgentModelPreloader } from "./session/AgentModelPreloader";
 import { AgentSessionIndex } from "./session/AgentSessionIndex";
@@ -90,6 +91,7 @@ import {
 import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
 import { trackTabStripShown } from "@/agentMode/ui/trackTabStripShown";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
+import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
 import {
   createDefaultAskUserQuestionPrompter,
   createDefaultPermissionPrompter,
@@ -378,12 +380,26 @@ export function createAgentSessionManager(
           ]
         : []),
     ],
-    connectorTools
+    connectorTools,
+    runsRelaySkillScript
   );
   plugin.register(relistOnAgentsChange(customAgents, () => copilotMcpServer.notifyToolsChanged()));
+  const backendStartServices: BackendStartServices = {
+    clientVersion: plugin.manifest.version,
+    modelManagement: plugin.modelManagement,
+    getSelfHostWebSearchChannel: () => {
+      const bridge = plugin.selfHostWebSearchAgentBridge;
+      if (!bridge) {
+        throw new Error("Copilot self-host web search channel is unavailable.");
+      }
+      return bridge.getChannel();
+    },
+    findCallingChat: (backendId, backendSessionId) =>
+      managerRef?.findCallingChat(backendId, backendSessionId) ?? null,
+  };
   const preloader = new AgentModelPreloader(
     app,
-    plugin,
+    backendStartServices,
     (id) => backendRegistry[id],
     beforeBackendStart,
     copilotMcpServer
@@ -395,7 +411,7 @@ export function createAgentSessionManager(
   const askUserQuestionPrompter = createDefaultAskUserQuestionPrompter(
     (id) => managerRef?.getSessionByBackendId(id) ?? null
   );
-  const manager = new AgentSessionManager(app, plugin, {
+  const manager = new AgentSessionManager(app, {
     // A request from an asked agent's chat, which no list shows, goes to the chat that asked it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/946
     permissionPrompter: (request) =>
@@ -404,6 +420,8 @@ export function createAgentSessionManager(
     resolveDescriptor: (id) => backendRegistry[id],
     modelPreloader: preloader,
     beforeBackendStart,
+    backendStartServices,
+    chatHistoryLastAccessedAt: plugin.getChatHistoryLastAccessedAtManager(),
     persistenceManager,
     sessionIndex,
     chatExtensions: [
@@ -567,7 +585,7 @@ export function createAgentSessionManager(
   });
   const startupSkillLinks = new Map<BackendId, Promise<void>>();
   for (const descriptor of listBackendDescriptors()) {
-    descriptor.subscribeInstallState(plugin, () => {
+    descriptor.subscribeInstallState(() => {
       // Startup reads the final installation; reacting to intermediate writes would duplicate
       // probes. https://github.com/Brevilabs/obsidian-copilot-private/issues/530
       const duringStartup = initializing.has(descriptor.id);
@@ -587,7 +605,7 @@ export function createAgentSessionManager(
   });
   for (const descriptor of listBackendDescriptors()) {
     const ready = Promise.resolve()
-      .then(() => descriptor.onPluginLoad?.(plugin))
+      .then(() => descriptor.onPluginLoad?.(plugin.app, plugin.manifest))
       .catch((e) => logError(`[AgentMode] backend ${descriptor.id} onPluginLoad failed`, e))
       .then(() => initialSkillsReady)
       .then(() => startupSkillLinks.get(descriptor.id))

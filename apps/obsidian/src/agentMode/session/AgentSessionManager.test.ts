@@ -6,11 +6,13 @@ import { AgentSession, type AgentTask } from "./AgentSession";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { AI_SENDER, CHAT_AGENT_VIEWTYPE, USER_SENDER } from "@/constants";
 import { formatDateTime } from "@/utils";
+import { RecentUsageManager } from "@/utils/recentUsageManager";
 import { playNotificationSound } from "@/utils/notificationSound";
 import { refreshLatestVersion } from "@/hooks/useLatestVersion";
 import { AgentSessionIndex } from "./AgentSessionIndex";
 import { listAgentChats } from "@/agents/agentMode/agentChats";
 import { AgentSessionManager } from "./AgentSessionManager";
+import { fakeBackendStartServices } from "./testing/fakeBackendStartServices";
 import type { FindCallingChat } from "./copilotMcpServer";
 import { FEEDBACK_OFFER_EXTENSION } from "./feedback/feedbackOffer";
 import {
@@ -457,17 +459,18 @@ function modelCatalog(baseModelId: string): BackendModelCatalog {
   };
 }
 
-type ManagerDeps = ConstructorParameters<typeof AgentSessionManager>[2];
+type ManagerDeps = ConstructorParameters<typeof AgentSessionManager>[1];
 
 interface ManagerOptions {
   app?: App;
-  plugin?: unknown;
+  chatHistoryLastAccessedAt?: ManagerDeps["chatHistoryLastAccessedAt"];
   descriptor?: BackendDescriptor;
   otherDescriptors?: BackendDescriptor[];
   preloader?: Record<string, unknown>;
   persistence?: unknown;
   sessionIndex?: AgentSessionIndex;
   beforeBackendStart?: ManagerDeps["beforeBackendStart"];
+  backendStartServices?: ManagerDeps["backendStartServices"];
   copilotMcpServer?: ManagerDeps["copilotMcpServer"];
   chatExtensions?: ManagerDeps["chatExtensions"];
   resolveAgent?: ManagerDeps["resolveAgent"];
@@ -481,34 +484,31 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
     options.descriptor ?? buildDescriptor(),
     ...(options.otherDescriptors ?? []),
   ];
-  const manager = new AgentSessionManager(
-    options.app ?? buildApp(),
-    (options.plugin ?? {
-      manifest: { version: "1.0.0" },
-    }) as ConstructorParameters<typeof AgentSessionManager>[1],
-    {
-      permissionPrompter: jest.fn(),
-      resolveDescriptor: (id) => descriptors.find((descriptor) => descriptor.id === id),
-      modelPreloader: {
-        getCachedModelCatalog: jest.fn(() => null),
-        getEffortCatalog: jest.fn(() => null),
-        preload: jest.fn(async () => undefined),
-        refresh: jest.fn(() => null),
-        subscribe: jest.fn(() => () => {}),
-        shutdown: jest.fn(),
-        clearCached: jest.fn(),
-        takeWarm: jest.fn(() => null),
-        ...options.preloader,
-      } as unknown as ManagerDeps["modelPreloader"],
-      persistenceManager: options.persistence as ManagerDeps["persistenceManager"],
-      sessionIndex: options.sessionIndex,
-      beforeBackendStart: options.beforeBackendStart,
-      copilotMcpServer: options.copilotMcpServer,
-      chatExtensions: options.chatExtensions,
-      resolveAgent: options.resolveAgent ?? mockResolveAgent,
-      onChatReopened: options.onChatReopened,
-    }
-  );
+  const manager = new AgentSessionManager(options.app ?? buildApp(), {
+    permissionPrompter: jest.fn(),
+    resolveDescriptor: (id) => descriptors.find((descriptor) => descriptor.id === id),
+    modelPreloader: {
+      getCachedModelCatalog: jest.fn(() => null),
+      getEffortCatalog: jest.fn(() => null),
+      preload: jest.fn(async () => undefined),
+      refresh: jest.fn(() => null),
+      subscribe: jest.fn(() => () => {}),
+      shutdown: jest.fn(),
+      clearCached: jest.fn(),
+      takeWarm: jest.fn(() => null),
+      ...options.preloader,
+    } as unknown as ManagerDeps["modelPreloader"],
+    persistenceManager: options.persistence as ManagerDeps["persistenceManager"],
+    sessionIndex: options.sessionIndex,
+    beforeBackendStart: options.beforeBackendStart,
+    backendStartServices: options.backendStartServices ?? fakeBackendStartServices(),
+    chatHistoryLastAccessedAt:
+      options.chatHistoryLastAccessedAt ?? new RecentUsageManager<string>(),
+    copilotMcpServer: options.copilotMcpServer,
+    chatExtensions: options.chatExtensions,
+    resolveAgent: options.resolveAgent ?? mockResolveAgent,
+    onChatReopened: options.onChatReopened,
+  });
   builtManagers.push(manager);
   return manager;
 }
@@ -524,7 +524,6 @@ function buildCopilotMcpServer({
 }: { connect?: jest.Mock } = {}) {
   return {
     connect,
-    readOnlyToolNames: jest.fn(async () => []),
     disconnect: jest.fn(),
     notifyToolsChanged: jest.fn(),
     dispose: jest.fn(),
@@ -905,6 +904,7 @@ function buildHistoryHarness(opts?: {
   applyInitialSessionConfig?: BackendDescriptor["applyInitialSessionConfig"];
   applySelection?: BackendDescriptor["applySelection"];
   onChatReopened?: ManagerDeps["onChatReopened"];
+  chatHistoryLastAccessedAt?: ManagerDeps["chatHistoryLastAccessedAt"];
 }) {
   const frontmatterByPath = opts?.files ?? {};
   const hiddenByPath = opts?.hiddenFiles ?? {};
@@ -938,12 +938,6 @@ function buildHistoryHarness(opts?: {
       offref: jest.fn(),
     },
   } as unknown as App;
-  const plugin = {
-    manifest: { version: "1.0.0" },
-    getChatHistoryLastAccessedAtManager: () => ({
-      getEffectiveLastUsedAt: (_path: string, fallback: number) => fallback,
-    }),
-  };
   const persistence = {
     getAgentChatHistoryFiles: jest.fn(async () => tfiles),
     updateTopic: jest.fn(async () => undefined),
@@ -973,7 +967,7 @@ function buildHistoryHarness(opts?: {
   });
   const manager = buildManager({
     app,
-    plugin,
+    chatHistoryLastAccessedAt: opts?.chatHistoryLastAccessedAt,
     descriptor,
     persistence,
     sessionIndex: index,
@@ -1106,6 +1100,24 @@ describe("AgentSessionManager", () => {
     });
 
     describe("createSession()", () => {
+      it("starts the backend with the vault app and the host's start services, so a backend never receives the plugin", async () => {
+        const app = buildApp();
+        const backendStartServices = fakeBackendStartServices({ clientVersion: "4.1.0" });
+        const copilotMcpServer =
+          buildCopilotMcpServer() as unknown as ManagerDeps["copilotMcpServer"];
+        const descriptor = buildDescriptor();
+        const mgr = buildManager({ app, descriptor, backendStartServices, copilotMcpServer });
+
+        await mgr.createSession();
+
+        expect(descriptor.createBackendProcess).toHaveBeenCalledWith({
+          ...backendStartServices,
+          app,
+          descriptor,
+          copilotMcpServer,
+        });
+      });
+
       it("creates a session and sets it as the active one", async () => {
         const mgr = buildManager();
         const session = await mgr.createSession();
@@ -1200,8 +1212,9 @@ describe("AgentSessionManager", () => {
         expect(findChat(null)).toBe(session);
       });
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/987 names the agent an agent's own chat runs as when it attaches the Copilot MCP server, and none on a folder's shared connection, which serves every chat in the folder", async () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/987 names the agent an agent's own chat runs as when it attaches the Copilot MCP server", async () => {
         const copilotMcpServer = buildCopilotMcpServer();
+
         await buildManager({ copilotMcpServer }).createSession(
           undefined,
           GLOBAL_SCOPE,
@@ -1209,15 +1222,25 @@ describe("AgentSessionManager", () => {
           undefined,
           "coco"
         );
-        await buildManager({
-          copilotMcpServer,
-          descriptor: buildDescriptor({ sharesMcpServersAcrossSessions: true }),
-        }).createSession(undefined, GLOBAL_SCOPE, undefined, undefined, "coco");
 
         expect(copilotMcpServer.connect.mock.calls.map((call) => call.slice(3))).toEqual([
           [false, "coco"],
-          [true, undefined],
         ]);
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4688 gives no chat its own Copilot MCP server on a backend that gets it when the backend starts", async () => {
+        const copilotMcpServer = buildCopilotMcpServer();
+        const mgr = buildManager({
+          copilotMcpServer,
+          descriptor: buildDescriptor({ connectsCopilotMcpServerAtSpawn: true }),
+        });
+
+        await mgr.createSession();
+
+        expect(copilotMcpServer.connect).not.toHaveBeenCalled();
+        expect(sessionCreateSpy).toHaveBeenLastCalledWith(
+          expect.objectContaining({ mcpServers: [] })
+        );
       });
 
       it("hands every new chat the chat extensions it was given", async () => {
@@ -1230,75 +1253,6 @@ describe("AgentSessionManager", () => {
           expect.objectContaining({ chatExtensions })
         );
       });
-
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/672 gives a folder's chats one feedback key when the agent shares MCP servers across sessions", async () => {
-        const copilotMcpServer = buildCopilotMcpServer();
-        const mgr = buildManager({
-          copilotMcpServer,
-          descriptor: buildDescriptor({ sharesMcpServersAcrossSessions: true }),
-        });
-
-        const a = await mgr.createSession();
-        const b = await mgr.createSession();
-
-        const keys = copilotMcpServer.connect.mock.calls.map(([key]) => key);
-        expect(keys).toEqual([`opencode:${a.cwd}`, `opencode:${b.cwd}`]);
-        expect(keys[0]).toBe(keys[1]);
-      });
-
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/672 finds the chat whose backend session the agent stamped on a shared connection's call", async () => {
-        const copilotMcpServer = buildCopilotMcpServer();
-        const mgr = buildManager({
-          copilotMcpServer,
-          descriptor: buildDescriptor({ sharesMcpServersAcrossSessions: true }),
-        });
-        const caller = await mgr.createSession();
-        await mgr.createSession();
-        const findChat = copilotMcpServer.connect.mock.calls[1][2] as FindCallingChat;
-
-        expect(findChat(caller.getBackendSessionId())).toBe(caller);
-      });
-
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/945 finds an asked agent's chat, which no list shows, as the caller on a shared connection", async () => {
-        const copilotMcpServer = buildCopilotMcpServer();
-        const mgr = buildManager({
-          copilotMcpServer,
-          descriptor: buildDescriptor({ sharesMcpServersAcrossSessions: true }),
-        });
-        const asked = await mgr.startUnlistedSession({
-          projectId: GLOBAL_SCOPE,
-          mode: null,
-          agent: { slug: "maya", prompt: "Maya" },
-          observeSessionEvent: jest.fn(),
-        });
-        const [, , findChat, shared] = copilotMcpServer.connect.mock.calls[0] as [
-          string,
-          string,
-          FindCallingChat,
-          boolean,
-        ];
-
-        expect(shared).toBe(true);
-        expect(findChat(asked.getBackendSessionId())).toBe(asked);
-      });
-
-      it.each([
-        ["carries no caller session", null],
-        ["names a session outside the folder's chats", "backend-elsewhere"],
-      ])(
-        "https://github.com/Brevilabs/obsidian-copilot-private/issues/672 finds no chat when a shared connection's call %s",
-        async (_label, callerSessionId) => {
-          const copilotMcpServer = buildCopilotMcpServer();
-          const mgr = buildManager({
-            copilotMcpServer,
-            descriptor: buildDescriptor({ sharesMcpServersAcrossSessions: true }),
-          });
-          await mgr.createSession();
-          const findChat = copilotMcpServer.connect.mock.calls[0][2] as FindCallingChat;
-
-          expect(findChat(callerSessionId)).toBeNull();
-        }
-      );
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/672 still starts the chat when the feedback server cannot start", async () => {
         const copilotMcpServer = buildCopilotMcpServer({
@@ -1911,6 +1865,52 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("findCallingChat()", () => {
+      it("https://github.com/logancyang/obsidian-copilot/issues/4688 finds the chat whose backend session the agent stamped on a call, in the vault root or a project folder", async () => {
+        seedProjects("proj-call");
+        const mgr = buildManager();
+        const rootChat = await mgr.createSession();
+        const projectChat = await mgr.createSession(undefined, "proj-call");
+
+        expect(rootChat.cwd).not.toBe(projectChat.cwd);
+        expect(mgr.findCallingChat("opencode", rootChat.getBackendSessionId())).toBe(rootChat);
+        expect(mgr.findCallingChat("opencode", projectChat.getBackendSessionId())).toBe(
+          projectChat
+        );
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/945 finds an asked agent's chat, which no list shows, as the caller", async () => {
+        const mgr = buildManager();
+        const asked = await mgr.startUnlistedSession({
+          projectId: GLOBAL_SCOPE,
+          mode: null,
+          agent: { slug: "maya", prompt: "Maya" },
+          observeSessionEvent: jest.fn(),
+        });
+
+        expect(mgr.findCallingChat("opencode", asked.getBackendSessionId())).toBe(asked);
+      });
+
+      it.each([
+        ["carries no caller session", "opencode", null],
+        ["names a session no chat runs", "opencode", "backend-elsewhere"],
+        ["names a chat's session on another backend", "codex", undefined],
+      ])(
+        "https://github.com/Brevilabs/obsidian-copilot-private/issues/672 finds no chat when a call %s",
+        async (_label, backendId, callerSessionId) => {
+          const mgr = buildManager();
+          const chat = await mgr.createSession();
+
+          expect(
+            mgr.findCallingChat(
+              backendId,
+              callerSessionId === undefined ? chat.getBackendSessionId() : callerSessionId
+            )
+          ).toBeNull();
+        }
+      );
+    });
+
     describe("isUnlistedSession()", () => {
       it("names an asked agent's chat as unlisted from before it starts and never a chat the user sees (https://github.com/Brevilabs/obsidian-copilot-private/issues/944)", async () => {
         const copilotMcpServer = buildCopilotMcpServer();
@@ -2297,22 +2297,6 @@ describe("AgentSessionManager", () => {
 
         expect(mgr.getSessions()).toEqual([]);
         expect(mockSessionDispose).toHaveBeenCalled();
-      });
-
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/672 keeps a folder's shared feedback key when one of its chats closes", async () => {
-        const copilotMcpServer = buildCopilotMcpServer();
-        const mgr = buildManager({
-          copilotMcpServer,
-          descriptor: buildDescriptor({ sharesMcpServersAcrossSessions: true }),
-        });
-        await mgr.createSession();
-        const newest = await mgr.createSession();
-
-        await mgr.closeSession(newest.internalId);
-
-        expect(copilotMcpServer.disconnect).not.toHaveBeenCalledWith(
-          copilotMcpServer.connect.mock.calls[0][0]
-        );
       });
 
       it("when the active session is closed, picks the right neighbor as active", async () => {
@@ -3246,6 +3230,24 @@ describe("AgentSessionManager", () => {
 
         expect(closedSessions()).toEqual([]);
         expect(mgr.drafts.get(drafted.chatInputId)?.contextFolders).toEqual(["Research"]);
+      });
+
+      it("keeps a chat without a sent message open while its composer holds a quoted passage, which closing would discard, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", async () => {
+        const mgr = buildManager();
+        const drafted = await mgr.createSession();
+        const quote = {
+          id: "q1",
+          sourceType: "chat" as const,
+          content: "Use Postgres",
+          comment: "Why?",
+        };
+        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, quotes: [quote] }));
+        await mgr.createSession();
+
+        mgr.detachSessionFromTab(drafted.internalId);
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.drafts.get(drafted.chatInputId)?.quotes).toEqual([quote]);
       });
 
       it("keeps an empty chat holding unsent text when a saved chat is opened from it, which would otherwise take its place and discard the text, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
@@ -6092,6 +6094,21 @@ describe("AgentSessionManager", () => {
         expect(native?.id).toBe(buildNativeChatId("opencode", "s2"));
         expect(native?.title).toBe("Native only chat");
         expect(native?.backendId).toBe("opencode");
+      });
+
+      it("dates a saved chat by when it was last opened this run, from the last-accessed tracker the manager is given", async () => {
+        const chatHistoryLastAccessedAt = new RecentUsageManager<string>({ nowMs: () => 9_000 });
+        chatHistoryLastAccessedAt.touch("chats/agent__a.md");
+        const { manager } = buildHistoryHarness({
+          files: {
+            "chats/agent__a.md": { epoch: 1_000, topic: "Saved chat", lastAccessedAt: 2_000 },
+          },
+          chatHistoryLastAccessedAt,
+        });
+
+        const [item] = await manager.getChatHistoryItems();
+
+        expect(item.lastAccessedAt.getTime()).toBe(9_000);
       });
 
       it("https://github.com/logancyang/obsidian-copilot/issues/3195 reports when saved chats were pinned, including notes in hidden folders outside the metadata cache", async () => {
