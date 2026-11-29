@@ -178,7 +178,7 @@ export interface AgentSessionManagerOptions {
   sessionIndex?: AgentSessionIndex;
   copilotMcpServer?: CopilotMcpServer;
   chatExtensions?: readonly ChatExtension<unknown>[];
-  labelCopilotTool?: (name: string) => string | null;
+  labelCopilotTool: (name: string) => string | null;
   resolveAgent?: (slug: string) => Promise<SessionAgent | null>;
   onChatReopened?: (chat: AgentSession) => void;
 }

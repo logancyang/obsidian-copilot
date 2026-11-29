@@ -508,7 +508,7 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
       options.chatHistoryLastAccessedAt ?? new RecentUsageManager<string>(),
     copilotMcpServer: options.copilotMcpServer,
     chatExtensions: options.chatExtensions,
-    labelCopilotTool: options.labelCopilotTool,
+    labelCopilotTool: options.labelCopilotTool ?? (() => null),
     resolveAgent: options.resolveAgent ?? mockResolveAgent,
     onChatReopened: options.onChatReopened,
   });
