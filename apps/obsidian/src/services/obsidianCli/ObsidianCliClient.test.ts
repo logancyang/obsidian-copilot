@@ -223,6 +223,14 @@ describe("ObsidianCliClient", () => {
       ]);
     });
 
+    it("gives a call 45 s by default, so a search on a large vault finishes and the kill still comes before Codex's 60 s MCP tool limit (https://github.com/Brevilabs/obsidian-copilot-private/issues/1032)", async () => {
+      const execFileMock = installExecFile((_binary, callback) => callback(null, "[]", ""));
+
+      await runObsidianCliArgs("search", ["search", "query=6747", "format=json"]);
+
+      expect(execFileMock.mock.calls[0][2]).toMatchObject({ timeout: 45_000 });
+    });
+
     it("reports a call killed by its timeout as stopped by SIGTERM, keeping the output so far", async () => {
       installExecFile((_binary, callback) => {
         callback(

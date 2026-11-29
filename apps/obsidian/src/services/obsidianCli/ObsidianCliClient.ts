@@ -7,7 +7,9 @@ const OBSIDIAN_CLI_MACOS_FALLBACK_BINARIES = [
   "/Applications/Obsidian.app/Contents/MacOS/Obsidian",
 ];
 
-const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 15_000;
+// A search on a large vault can need more than 15 s; 45 s still kills the call before Codex's 60 s default MCP tool limit, so the agent gets this error rather than Codex's.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
+const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 45_000;
 
 const DEFAULT_OBSIDIAN_CLI_MAX_BUFFER_BYTES = 1_048_576;
 
