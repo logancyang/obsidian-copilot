@@ -2740,6 +2740,46 @@ describe("AgentSession", () => {
         await turn;
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 labels a live tool part with the composition's tool label and its target relative to the vault", async () => {
+        __resetVaultBaseCache();
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock, {
+          getApp: () => ({ vault: { adapter: new FileSystemAdapter() } }) as unknown as App,
+          labelCopilotTool: (name) => (name === "notion_search" ? "Notion · Search" : null),
+        });
+        const { turn } = session.sendPrompt("hi");
+
+        mock.emitUpdate({
+          sessionUpdate: "tool_call",
+          toolCallId: "read",
+          title: "Read",
+          kind: "read",
+          rawInput: { file_path: "/vault/notes/a.md" },
+        });
+        mock.emitUpdate({
+          sessionUpdate: "tool_call",
+          toolCallId: "search",
+          title: "notion_search",
+          mcpServer: "obsidian-copilot",
+          vendorToolName: "notion_search",
+        });
+        mock.emitUpdate({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "read",
+          status: "completed",
+          locations: [{ path: "/vault/notes/b.md" }],
+        });
+
+        expect(aiMessage(session)?.parts).toMatchObject([
+          { id: "read", targetPath: "notes/b.md" },
+          { id: "search", label: "Notion · Search" },
+        ]);
+        finishPrompt();
+        await turn;
+        __resetVaultBaseCache();
+      });
+
       it("routes a tool_call_update for a prior turn's tool call to its original message", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);

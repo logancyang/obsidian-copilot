@@ -473,6 +473,7 @@ interface ManagerOptions {
   backendStartServices?: ManagerDeps["backendStartServices"];
   copilotMcpServer?: ManagerDeps["copilotMcpServer"];
   chatExtensions?: ManagerDeps["chatExtensions"];
+  labelCopilotTool?: ManagerDeps["labelCopilotTool"];
   resolveAgent?: ManagerDeps["resolveAgent"];
   onChatReopened?: ManagerDeps["onChatReopened"];
 }
@@ -506,6 +507,7 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
       options.chatHistoryLastAccessedAt ?? new RecentUsageManager<string>(),
     copilotMcpServer: options.copilotMcpServer,
     chatExtensions: options.chatExtensions,
+    labelCopilotTool: options.labelCopilotTool,
     resolveAgent: options.resolveAgent ?? mockResolveAgent,
     onChatReopened: options.onChatReopened,
   });
@@ -1249,6 +1251,17 @@ describe("AgentSessionManager", () => {
 
         expect(sessionCreateSpy).toHaveBeenLastCalledWith(
           expect.objectContaining({ chatExtensions })
+        );
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 hands every new chat the composition's Copilot tool labeller", async () => {
+        const labelCopilotTool = (name: string) => `Label for ${name}`;
+        const mgr = buildManager({ labelCopilotTool });
+
+        await mgr.createSession();
+
+        expect(sessionCreateSpy).toHaveBeenLastCalledWith(
+          expect.objectContaining({ labelCopilotTool })
         );
       });
 
