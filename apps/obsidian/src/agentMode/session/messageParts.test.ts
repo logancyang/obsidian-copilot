@@ -1,5 +1,6 @@
 import { AI_SENDER } from "@/constants";
 import { AgentMessageStore } from "./AgentMessageStore";
+import { TEST_TOOL_PART_LABELS, TEST_VAULT_BASE } from "./testing/toolPartLabels";
 import { TEST_TRANSCRIPT_SOURCES } from "./testing/transcriptSources";
 import {
   compactionToPart,
@@ -17,22 +18,25 @@ describe("messageParts", () => {
   describe("toolCallToPart()", () => {
     it("maps a tool call snapshot to a tool-call part with its text and diff outputs", () => {
       expect(
-        toolCallToPart({
-          toolCallId: "t1",
-          title: "Edit note",
-          kind: "edit",
-          status: "in_progress",
-          rawInput: { file_path: "a.md" },
-          content: [
-            { type: "content", content: { type: "text", text: "ok" } },
-            { type: "diff", path: "a.md", newText: "new" },
-          ],
-          locations: [{ path: "a.md", line: null }],
-          vendorToolName: "Edit",
-          mcpServer: "copilot",
-          parentToolCallId: "parent",
-          progress: { toolUses: 2 },
-        })
+        toolCallToPart(
+          {
+            toolCallId: "t1",
+            title: "Edit note",
+            kind: "edit",
+            status: "in_progress",
+            rawInput: { file_path: "a.md" },
+            content: [
+              { type: "content", content: { type: "text", text: "ok" } },
+              { type: "diff", path: "a.md", newText: "new" },
+            ],
+            locations: [{ path: "a.md", line: null }],
+            vendorToolName: "Edit",
+            mcpServer: "copilot",
+            parentToolCallId: "parent",
+            progress: { toolUses: 2 },
+          },
+          TEST_TOOL_PART_LABELS
+        )
       ).toEqual({
         kind: "tool_call",
         id: "t1",
@@ -49,21 +53,81 @@ describe("messageParts", () => {
         mcpServer: "copilot",
         parentToolCallId: "parent",
         progress: { toolUses: 2 },
+        targetPath: "a.md",
       });
     });
 
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 gives a call its vault-relative target and leaves a path outside the vault absolute", () => {
+      const inVault = toolCallToPart(
+        {
+          toolCallId: "t1",
+          title: "Read",
+          rawInput: { file_path: `${TEST_VAULT_BASE}/Projects/plan.md` },
+        },
+        TEST_TOOL_PART_LABELS
+      );
+      const outside = toolCallToPart(
+        { toolCallId: "t2", title: "Read", rawInput: { filePath: "/tmp/draft.md" } },
+        TEST_TOOL_PART_LABELS
+      );
+      const none = toolCallToPart(
+        { toolCallId: "t3", title: "Bash", rawInput: { command: "ls" } },
+        TEST_TOOL_PART_LABELS
+      );
+
+      expect(inVault).toMatchObject({ targetPath: "Projects/plan.md" });
+      expect(outside).toMatchObject({ targetPath: "/tmp/draft.md" });
+      expect(none.kind === "tool_call" && none.targetPath).toBeUndefined();
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 labels a Copilot tool call with the composition's tool label, falling back to Copilot's server name", () => {
+      const labels = {
+        ...TEST_TOOL_PART_LABELS,
+        labelCopilotTool: (name: string) => (name === "notion_search" ? "Notion · Search" : null),
+      };
+      const direct = (vendorToolName: string) =>
+        toolCallToPart(
+          {
+            toolCallId: vendorToolName,
+            title: vendorToolName,
+            mcpServer: "obsidian-copilot",
+            vendorToolName,
+          },
+          labels
+        );
+      const other = toolCallToPart(
+        {
+          toolCallId: "gh",
+          title: "create_issue",
+          mcpServer: "github",
+          vendorToolName: "create_issue",
+        },
+        labels
+      );
+
+      expect(direct("notion_search")).toMatchObject({ label: "Notion · Search" });
+      expect(direct("miyo_search")).toMatchObject({ label: "obsidian-copilot · Miyo search" });
+      expect(other.kind === "tool_call" && other.label).toBeUndefined();
+    });
+
     it("marks a call without a status as pending and leaves an empty output unset", () => {
-      const part = toolCallToPart({ toolCallId: "t1", title: "Read", content: [] });
+      const part = toolCallToPart(
+        { toolCallId: "t1", title: "Read", content: [] },
+        TEST_TOOL_PART_LABELS
+      );
 
       expect(part).toMatchObject({ status: "pending", output: undefined });
     });
 
     it("trims a text output past 256,000 characters and says how much the display left out", () => {
-      const part = toolCallToPart({
-        toolCallId: "t1",
-        title: "Read",
-        content: [{ type: "content", content: { type: "text", text: "x".repeat(256_005) } }],
-      });
+      const part = toolCallToPart(
+        {
+          toolCallId: "t1",
+          title: "Read",
+          content: [{ type: "content", content: { type: "text", text: "x".repeat(256_005) } }],
+        },
+        TEST_TOOL_PART_LABELS
+      );
 
       const text = part.kind === "tool_call" ? part.output?.[0] : undefined;
       expect(text).toEqual({
@@ -75,13 +139,16 @@ describe("messageParts", () => {
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/735 says a direct call on Copilot's server runs its tool with its input as arguments", () => {
-      const part = toolCallToPart({
-        toolCallId: "t1",
-        title: "notion_search",
-        rawInput: { query: "Orion" },
-        mcpServer: "obsidian-copilot",
-        vendorToolName: "notion_search",
-      });
+      const part = toolCallToPart(
+        {
+          toolCallId: "t1",
+          title: "notion_search",
+          rawInput: { query: "Orion" },
+          mcpServer: "obsidian-copilot",
+          vendorToolName: "notion_search",
+        },
+        TEST_TOOL_PART_LABELS
+      );
 
       expect(part.kind === "tool_call" && part.copilotTools).toEqual({
         calls: [{ name: "notion_search", args: { query: "Orion" } }],
@@ -90,7 +157,10 @@ describe("messageParts", () => {
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/735 keeps the Copilot tools a backend read from a call it wraps", () => {
       const copilotTools = { calls: [{ name: "notion_search", code: "x" }] };
-      const part = toolCallToPart({ toolCallId: "t1", title: "execute", copilotTools });
+      const part = toolCallToPart(
+        { toolCallId: "t1", title: "execute", copilotTools },
+        TEST_TOOL_PART_LABELS
+      );
 
       expect(part.kind === "tool_call" && part.copilotTools).toBe(copilotTools);
     });
@@ -186,32 +256,66 @@ describe("messageParts", () => {
 
     it("overlays the fields an update reports and keeps the ones it omits", () => {
       expect(
-        mergeToolCallUpdate(existing, {
-          toolCallId: "t1",
-          status: "completed",
-          content: [{ type: "content", content: { type: "text", text: "after" } }],
-          progress: { toolUses: 2 },
-        })
+        mergeToolCallUpdate(
+          existing,
+          {
+            toolCallId: "t1",
+            status: "completed",
+            content: [{ type: "content", content: { type: "text", text: "after" } }],
+            progress: { toolUses: 2 },
+          },
+          TEST_TOOL_PART_LABELS
+        )
       ).toEqual({
         ...existing,
         status: "completed",
         output: [{ type: "text", text: "after" }],
         progress: { toolUses: 2, durationMs: 10 },
+        targetPath: "a.md",
+      });
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 updates the target and label from the latest input, output and Copilot tools", () => {
+      const pending = mergeToolCallUpdate(
+        undefined,
+        { toolCallId: "t1", kind: "edit" },
+        TEST_TOOL_PART_LABELS
+      );
+      const edited = mergeToolCallUpdate(
+        pending,
+        {
+          toolCallId: "t1",
+          content: [{ type: "diff", path: `${TEST_VAULT_BASE}/b.md`, oldText: "a", newText: "b" }],
+          copilotTools: { wrapper: "Execute", calls: [{ name: "miyo_search", args: {} }] },
+        },
+        TEST_TOOL_PART_LABELS
+      );
+
+      expect(pending.kind === "tool_call" && pending.targetPath).toBeUndefined();
+      expect(edited).toMatchObject({
+        targetPath: "b.md",
+        label: "Execute · obsidian-copilot · Miyo search",
       });
     });
 
     it("keeps the earlier output and locations when an update sends them as null", () => {
-      const merged = mergeToolCallUpdate(existing, {
-        toolCallId: "t1",
-        content: null,
-        locations: null,
-      });
+      const merged = mergeToolCallUpdate(
+        existing,
+        {
+          toolCallId: "t1",
+          content: null,
+          locations: null,
+        },
+        TEST_TOOL_PART_LABELS
+      );
 
       expect(merged).toMatchObject({ output: existing.output, locations: existing.locations });
     });
 
     it("starts a pending tool-call part when the update's call has no part yet", () => {
-      expect(mergeToolCallUpdate(undefined, { toolCallId: "t2", kind: "edit" })).toMatchObject({
+      expect(
+        mergeToolCallUpdate(undefined, { toolCallId: "t2", kind: "edit" }, TEST_TOOL_PART_LABELS)
+      ).toMatchObject({
         kind: "tool_call",
         id: "t2",
         title: "Tool call",
@@ -222,7 +326,11 @@ describe("messageParts", () => {
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/735 reads a direct Copilot call's arguments from the latest input", () => {
       const call = { ...existing, mcpServer: "obsidian-copilot", vendorToolName: "notion_search" };
-      const merged = mergeToolCallUpdate(call, { toolCallId: "t1", rawInput: { query: "Orion" } });
+      const merged = mergeToolCallUpdate(
+        call,
+        { toolCallId: "t1", rawInput: { query: "Orion" } },
+        TEST_TOOL_PART_LABELS
+      );
 
       expect(merged.kind === "tool_call" && merged.copilotTools).toEqual({
         calls: [{ name: "notion_search", args: { query: "Orion" } }],
@@ -234,11 +342,15 @@ describe("messageParts", () => {
         wrapper: "Execute",
         calls: [{ name: "everything_echo", args: { message: "hello" } }],
       };
-      const merged = mergeToolCallUpdate(existing, {
-        toolCallId: "t1",
-        status: "completed",
-        copilotTools,
-      });
+      const merged = mergeToolCallUpdate(
+        existing,
+        {
+          toolCallId: "t1",
+          status: "completed",
+          copilotTools,
+        },
+        TEST_TOOL_PART_LABELS
+      );
       expect(merged.kind === "tool_call" && merged.copilotTools).toBe(copilotTools);
     });
 
@@ -247,13 +359,25 @@ describe("messageParts", () => {
       const after = { calls: [{ name: "notion_search", code: "b" }] };
       const call = { ...existing, copilotTools: before };
 
-      const kept = mergeToolCallUpdate(call, { toolCallId: "t1", status: "completed" });
-      const replaced = mergeToolCallUpdate(call, {
-        toolCallId: "t1",
-        rawInput: { code: "b" },
-        copilotTools: after,
-      });
-      const cleared = mergeToolCallUpdate(call, { toolCallId: "t1", rawInput: { code: "c" } });
+      const kept = mergeToolCallUpdate(
+        call,
+        { toolCallId: "t1", status: "completed" },
+        TEST_TOOL_PART_LABELS
+      );
+      const replaced = mergeToolCallUpdate(
+        call,
+        {
+          toolCallId: "t1",
+          rawInput: { code: "b" },
+          copilotTools: after,
+        },
+        TEST_TOOL_PART_LABELS
+      );
+      const cleared = mergeToolCallUpdate(
+        call,
+        { toolCallId: "t1", rawInput: { code: "c" } },
+        TEST_TOOL_PART_LABELS
+      );
 
       expect(kept.kind === "tool_call" && kept.copilotTools).toBe(before);
       expect(replaced.kind === "tool_call" && replaced.copilotTools).toBe(after);

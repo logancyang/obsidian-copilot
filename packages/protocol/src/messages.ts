@@ -61,6 +61,8 @@ export type AgentMessagePart =
       vendorToolName?: string;
       mcpServer?: string;
       copilotTools?: CopilotToolUse;
+      label?: string;
+      targetPath?: string;
       parentToolCallId?: string;
       progress?: AgentToolProgress;
     }

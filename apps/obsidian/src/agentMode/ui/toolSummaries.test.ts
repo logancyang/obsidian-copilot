@@ -1,5 +1,10 @@
 import { readCodexCopilotTools } from "@/agentMode/backends/codex/codexCopilotToolCalls";
-import { directCopilotToolUse } from "@/agentMode/session/copilotToolCalls";
+import {
+  hostToolPart,
+  TEST_TOOL_PART_LABELS,
+  TEST_VAULT_BASE,
+} from "@/agentMode/session/testing/toolPartLabels";
+import { connectorToolLabel } from "@/connectors/connectorTools";
 import {
   lookupToolSummary,
   extractSubAgentInputPrompt,
@@ -7,9 +12,10 @@ import {
 } from "@/agentMode/ui/toolSummaries";
 import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 
-const CTX = { vaultBase: "/Users/me/vault" };
-
-function tool(overrides: Partial<ToolCallPart> = {}): ToolCallPart {
+function tool(
+  overrides: Partial<ToolCallPart> = {},
+  vaultBase: string | null = TEST_VAULT_BASE
+): ToolCallPart {
   const part: ToolCallPart = {
     kind: "tool_call",
     id: "x",
@@ -17,10 +23,10 @@ function tool(overrides: Partial<ToolCallPart> = {}): ToolCallPart {
     status: "completed",
     ...overrides,
   };
-  const copilotTools =
-    directCopilotToolUse(part.mcpServer, part.vendorToolName, part.input) ??
-    readCodexCopilotTools(part.input);
-  return copilotTools ? { ...part, copilotTools } : part;
+  return hostToolPart(
+    { ...part, copilotTools: readCodexCopilotTools(part.input) ?? part.copilotTools },
+    { ...TEST_TOOL_PART_LABELS, vaultBase, labelCopilotTool: connectorToolLabel }
+  );
 }
 
 function savedWrappedTools(...names: string[]): ToolCallPart {
@@ -48,7 +54,7 @@ describe("toolSummaries", () => {
         output: [{ type: "text", text: "hello world".repeat(100) }],
       });
       const s = lookupToolSummary(t);
-      expect(s.collapsedLine(t, CTX)).toMatch(/^Read /);
+      expect(s.collapsedLine(t)).toMatch(/^Read /);
       expect(s.outcome(t)).toMatch(/tokens$/);
     });
 
@@ -59,8 +65,8 @@ describe("toolSummaries", () => {
         locations: [{ path: "/Users/me/vault/notes/music-theory.md" }],
       });
       const summary = lookupToolSummary(t);
-      expect(summary.collapsedLine(t, CTX)).toBe("Read music-theory.md");
-      expect(summary.target?.(t, CTX)).toEqual({
+      expect(summary.collapsedLine(t)).toBe("Read music-theory.md");
+      expect(summary.target?.(t)).toEqual({
         path: "notes/music-theory.md",
         label: "music-theory.md",
       });
@@ -73,19 +79,22 @@ describe("toolSummaries", () => {
         locations: [{ path: "/etc/passwd" }],
       });
       const summary = lookupToolSummary(t);
-      expect(summary.collapsedLine(t, CTX)).toBe("Read …/passwd");
-      expect(summary.target?.(t, CTX)).toEqual({ path: "/etc/passwd", label: "…/passwd" });
+      expect(summary.collapsedLine(t)).toBe("Read …/passwd");
+      expect(summary.target?.(t)).toEqual({ path: "/etc/passwd", label: "…/passwd" });
     });
 
     it("hides parent directories for ACP read paths without vault context", () => {
-      const t = tool({
+      const t = tool(
+        { toolKind: "read", title: "Read", input: { filePath: "/Users/me/private/draft.md" } },
+        null
+      );
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Read …/draft.md");
+      const windows = tool({
         toolKind: "read",
         title: "Read",
-        input: { filePath: "/Users/me/private/draft.md" },
+        input: { filePath: "C:\\Users\\me\\private\\draft.md" },
       });
-      expect(lookupToolSummary(t).collapsedLine(t, { vaultBase: null })).toBe("Read …/draft.md");
-      const windows = { ...t, input: { filePath: "C:\\Users\\me\\private\\draft.md" } };
-      expect(lookupToolSummary(windows).collapsedLine(windows, CTX)).toBe("Read …/draft.md");
+      expect(lookupToolSummary(windows).collapsedLine(windows)).toBe("Read …/draft.md");
     });
 
     it("recognizes opencode task tool by data shape", () => {
@@ -99,7 +108,7 @@ describe("toolSummaries", () => {
         },
       });
       const s = lookupToolSummary(t);
-      expect(s.collapsedLine(t, CTX)).toBe('research-agent · "find jazz voicings"');
+      expect(s.collapsedLine(t)).toBe('research-agent · "find jazz voicings"');
     });
 
     it('routes Claude Code\'s "Agent" vendor name to the sub-agent summary', () => {
@@ -114,9 +123,7 @@ describe("toolSummaries", () => {
         },
       });
       const s = lookupToolSummary(t);
-      expect(s.collapsedLine(t, CTX)).toBe(
-        'Explore · "Map user-facing features of obsidian-copilot"'
-      );
+      expect(s.collapsedLine(t)).toBe('Explore · "Map user-facing features of obsidian-copilot"');
       const taskEquiv = lookupToolSummary({ ...t, vendorToolName: "Task" });
       expect(s).toBe(taskEquiv);
     });
@@ -128,24 +135,24 @@ describe("toolSummaries", () => {
         title: "LS Journal/Daily",
         input: { path: "Journal/Daily" },
       });
-      expect(lookupToolSummary(list).collapsedLine(list, CTX)).toBe("Listed Daily");
+      expect(lookupToolSummary(list).collapsedLine(list)).toBe("Listed Daily");
     });
 
     it("falls back to ACP toolKind when vendor is missing", () => {
       const t = tool({ toolKind: "edit", title: "wrote thing" });
       const s = lookupToolSummary(t);
-      expect(s.collapsedLine(t, CTX)).toBe("Edited files");
+      expect(s.collapsedLine(t)).toBe("Edited files");
     });
 
     it("falls back to generic when both vendor and toolKind are unknown", () => {
       const t = tool({ title: "weirdtool" });
       const s = lookupToolSummary(t);
-      expect(s.collapsedLine(t, CTX)).toBe("Weirdtool");
+      expect(s.collapsedLine(t)).toBe("Weirdtool");
     });
 
     it("humanizes a generic tool name instead of rendering '…'", () => {
       const t = tool({ vendorToolName: "do_thing", title: "do_thing" });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Do thing");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Do thing");
     });
 
     it("renders an MCP tool as 'server · Tool name'", () => {
@@ -154,7 +161,7 @@ describe("toolSummaries", () => {
         title: "query-docs",
         mcpServer: "context7",
       });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("context7 · Query docs");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("context7 · Query docs");
     });
 
     it.each([
@@ -182,7 +189,7 @@ describe("toolSummaries", () => {
     ])(
       "https://github.com/Brevilabs/obsidian-copilot-private/issues/857 renders a %s connector tool as 'Service · Tool name' instead of Copilot's server and the raw tool name",
       (_backend, t) => {
-        expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Notion · Search pages");
+        expect(lookupToolSummary(t).collapsedLine(t)).toBe("Notion · Search pages");
       }
     );
 
@@ -190,10 +197,10 @@ describe("toolSummaries", () => {
       const single = savedWrappedTools(SAVED_NOTION_CALL);
       const several = savedWrappedTools(...SAVED_TWO_CALLS);
 
-      expect(lookupToolSummary(single).collapsedLine(single, CTX)).toBe(
+      expect(lookupToolSummary(single).collapsedLine(single)).toBe(
         "Execute · Notion · Create page"
       );
-      expect(lookupToolSummary(several).collapsedLine(several, CTX)).toBe(
+      expect(lookupToolSummary(several).collapsedLine(several)).toBe(
         "Execute · Notion · Search, Notion · Create page"
       );
     });
@@ -205,17 +212,17 @@ describe("toolSummaries", () => {
         mcpServer: "srv",
         locations: [{ path: "/Users/me/vault/notes/x.md" }],
       });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("srv · Read x.md");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("srv · Read x.md");
     });
 
     it("shows an ACP backend's friendly multi-word title verbatim", () => {
       const t = tool({ title: "Querying the database" });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Querying the database");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Querying the database");
     });
 
     it("falls back to 'Tool call' when there is no tool identity", () => {
       const t = tool({ title: "" });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Tool call");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Tool call");
     });
 
     it("summarizes live subagent progress and omits stale descriptions after completion", () => {
@@ -249,7 +256,7 @@ describe("toolSummaries", () => {
           questions: [{ header: "Pick a backend", question: "Which backend?", options: [] }],
         },
       });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe('Asked: "Pick a backend"');
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe('Asked: "Pick a backend"');
     });
 
     it("falls back to the question text (present tense while in flight) when there is no header", () => {
@@ -259,12 +266,12 @@ describe("toolSummaries", () => {
         status: "in_progress",
         input: { questions: [{ question: "Which backend?", options: [] }] },
       });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe('Asking: "Which backend?"');
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe('Asking: "Which backend?"');
     });
 
     it("uses a generic AskUserQuestion line before input has streamed in", () => {
       const t = tool({ vendorToolName: "AskUserQuestion", title: "AskUserQuestion" });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Asked a question");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Asked a question");
     });
 
     it("names the invoked skill from input.skill", () => {
@@ -274,7 +281,7 @@ describe("toolSummaries", () => {
         status: "completed",
         input: { skill: "copilot-read-pdf", args: "notes/foo.pdf — read chapter one" },
       });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Ran skill copilot-read-pdf");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Ran skill copilot-read-pdf");
     });
 
     it("renders the skill in present tense while in flight", () => {
@@ -284,12 +291,12 @@ describe("toolSummaries", () => {
         status: "in_progress",
         input: { skill: "copilot-read-pdf" },
       });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Running skill copilot-read-pdf");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Running skill copilot-read-pdf");
     });
 
     it("falls back to a generic skill line before input has streamed in", () => {
       const t = tool({ vendorToolName: "Skill", title: "Skill", status: "completed" });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Ran a skill");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Ran a skill");
     });
 
     it("surfaces the skill args in the expanded card", () => {
@@ -304,7 +311,7 @@ describe("toolSummaries", () => {
 
     it("hides the duplicated vendor name while Read input is still streaming", () => {
       const t = tool({ vendorToolName: "Read", title: "Read", status: "in_progress" });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Reading …");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Reading …");
     });
 
     it("uses Editing while Edit is in flight and Edited when it completes", () => {
@@ -314,9 +321,9 @@ describe("toolSummaries", () => {
         status: "in_progress",
         input: { file_path: "/Users/me/vault/draft.md" },
       });
-      expect(lookupToolSummary(inflight).collapsedLine(inflight, CTX)).toBe("Editing draft.md");
+      expect(lookupToolSummary(inflight).collapsedLine(inflight)).toBe("Editing draft.md");
       const done = tool({ ...inflight, status: "completed" });
-      expect(lookupToolSummary(done).collapsedLine(done, CTX)).toBe("Edited draft.md");
+      expect(lookupToolSummary(done).collapsedLine(done)).toBe("Edited draft.md");
     });
 
     it("says Didn't edit when a Claude Edit fails or is denied (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -326,7 +333,7 @@ describe("toolSummaries", () => {
         status: "failed",
         input: { file_path: "/Users/me/vault/plan.md" },
       });
-      expect(lookupToolSummary(failed).collapsedLine(failed, CTX)).toBe("Didn't edit plan.md");
+      expect(lookupToolSummary(failed).collapsedLine(failed)).toBe("Didn't edit plan.md");
     });
 
     it("says Didn't edit when a Claude Write is denied with no diff, since its whole-file content cannot tell a create from an overwrite (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -338,7 +345,7 @@ describe("toolSummaries", () => {
         input: { file_path: "/Users/me/vault/notes.md", content: "# Notes\n" },
         output: [{ type: "text", text: "User declined" }],
       });
-      expect(lookupToolSummary(failed).collapsedLine(failed, CTX)).toBe("Didn't edit notes.md");
+      expect(lookupToolSummary(failed).collapsedLine(failed)).toBe("Didn't edit notes.md");
     });
 
     it("says Didn't edit when an OpenCode write of full content fails with no diff (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -348,7 +355,7 @@ describe("toolSummaries", () => {
         status: "failed",
         input: { filePath: "/Users/me/vault/notes.md", content: "# Notes\n" },
       });
-      expect(lookupToolSummary(failed).collapsedLine(failed, CTX)).toBe("Didn't edit notes.md");
+      expect(lookupToolSummary(failed).collapsedLine(failed)).toBe("Didn't edit notes.md");
     });
 
     it("says Didn't create when a Codex diff adds a new file and fails (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -360,7 +367,7 @@ describe("toolSummaries", () => {
           { type: "diff", path: "/Users/me/vault/notes.md", oldText: null, newText: "# Notes" },
         ],
       });
-      expect(lookupToolSummary(failed).collapsedLine(failed, CTX)).toBe("Didn't create notes.md");
+      expect(lookupToolSummary(failed).collapsedLine(failed)).toBe("Didn't create notes.md");
     });
 
     it("says Didn't edit when a Write replacing existing text fails (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -371,7 +378,7 @@ describe("toolSummaries", () => {
         input: { file_path: "/Users/me/vault/plan.md" },
         output: [{ type: "diff", path: "/Users/me/vault/plan.md", oldText: "old", newText: "new" }],
       });
-      expect(lookupToolSummary(failed).collapsedLine(failed, CTX)).toBe("Didn't edit plan.md");
+      expect(lookupToolSummary(failed).collapsedLine(failed)).toBe("Didn't edit plan.md");
     });
 
     it("says Didn't edit for a failed Codex multi-file edit (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -384,7 +391,7 @@ describe("toolSummaries", () => {
           { type: "diff", path: "src/b.ts", oldText: "b", newText: "B" },
         ],
       });
-      expect(lookupToolSummary(failed).collapsedLine(failed, CTX)).toBe("Didn't edit 2 files");
+      expect(lookupToolSummary(failed).collapsedLine(failed)).toBe("Didn't edit 2 files");
     });
 
     it("says Didn't edit for a failed OpenCode edit (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -394,7 +401,7 @@ describe("toolSummaries", () => {
         status: "failed",
         input: { filePath: "/Users/me/vault/plan.md" },
       });
-      expect(lookupToolSummary(failed).collapsedLine(failed, CTX)).toBe("Didn't edit plan.md");
+      expect(lookupToolSummary(failed).collapsedLine(failed)).toBe("Didn't edit plan.md");
     });
 
     it("uses Deleting, Deleted and Didn't delete across the delete lifecycle (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -405,13 +412,9 @@ describe("toolSummaries", () => {
         input: { filePath: "/Users/me/vault/archive/old.md" },
       });
       const summary = lookupToolSummary(inflight);
-      expect(summary.collapsedLine(inflight, CTX)).toBe("Deleting old.md");
-      expect(summary.collapsedLine({ ...inflight, status: "completed" }, CTX)).toBe(
-        "Deleted old.md"
-      );
-      expect(summary.collapsedLine({ ...inflight, status: "failed" }, CTX)).toBe(
-        "Didn't delete old.md"
-      );
+      expect(summary.collapsedLine(inflight)).toBe("Deleting old.md");
+      expect(summary.collapsedLine({ ...inflight, status: "completed" })).toBe("Deleted old.md");
+      expect(summary.collapsedLine({ ...inflight, status: "failed" })).toBe("Didn't delete old.md");
     });
 
     it("uses Moving and Moved with the moved file's name", () => {
@@ -422,10 +425,8 @@ describe("toolSummaries", () => {
         input: { filePath: "/Users/me/vault/inbox/draft.md" },
       });
       const summary = lookupToolSummary(inflight);
-      expect(summary.collapsedLine(inflight, CTX)).toBe("Moving draft.md");
-      expect(summary.collapsedLine({ ...inflight, status: "completed" }, CTX)).toBe(
-        "Moved draft.md"
-      );
+      expect(summary.collapsedLine(inflight)).toBe("Moving draft.md");
+      expect(summary.collapsedLine({ ...inflight, status: "completed" })).toBe("Moved draft.md");
     });
 
     it("keeps past-tense labels on failed tools that do not change files (https://github.com/Brevilabs/obsidian-copilot-private/issues/691)", () => {
@@ -434,13 +435,13 @@ describe("toolSummaries", () => {
         status: "failed",
         input: { command: "npm test" },
       });
-      expect(lookupToolSummary(bash).collapsedLine(bash, CTX)).toBe("Ran `npm test`");
+      expect(lookupToolSummary(bash).collapsedLine(bash)).toBe("Ran `npm test`");
       const read = tool({
         vendorToolName: "Read",
         status: "failed",
         input: { file_path: "/Users/me/vault/plan.md" },
       });
-      expect(lookupToolSummary(read).collapsedLine(read, CTX)).toBe("Read plan.md");
+      expect(lookupToolSummary(read).collapsedLine(read)).toBe("Read plan.md");
     });
 
     it("names a single edited file by its file name and keeps the vault path as the link target", () => {
@@ -458,8 +459,8 @@ describe("toolSummaries", () => {
       });
       const summary = lookupToolSummary(t);
 
-      expect(summary.collapsedLine(t, CTX)).toBe("Edited toolSummaries.ts");
-      expect(summary.target?.(t, CTX)).toEqual({
+      expect(summary.collapsedLine(t)).toBe("Edited toolSummaries.ts");
+      expect(summary.target?.(t)).toEqual({
         path: "src/agentMode/ui/toolSummaries.ts",
         label: "toolSummaries.ts",
       });
@@ -474,7 +475,7 @@ describe("toolSummaries", () => {
         ],
       });
 
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Edited …/draft.md");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Edited …/draft.md");
     });
 
     it("counts unique Codex diff paths for multi-file edits", () => {
@@ -490,10 +491,10 @@ describe("toolSummaries", () => {
       });
       const summary = lookupToolSummary(inflight);
 
-      expect(summary.collapsedLine(inflight, CTX)).toBe("Editing 2 files");
+      expect(summary.collapsedLine(inflight)).toBe("Editing 2 files");
       const done = { ...inflight, status: "completed" as const };
-      expect(summary.collapsedLine(done, CTX)).toBe("Edited 2 files");
-      expect(summary.target?.(done, CTX)).toBeNull();
+      expect(summary.collapsedLine(done)).toBe("Edited 2 files");
+      expect(summary.target?.(done)).toBeNull();
     });
 
     it("preserves OpenCode filePath edit targets", () => {
@@ -503,7 +504,7 @@ describe("toolSummaries", () => {
         input: { filePath: "/Users/me/vault/draft.md" },
       });
 
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Edited draft.md");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Edited draft.md");
     });
 
     it("uses Fetching while WebFetch is in flight and Fetched when it completes", () => {
@@ -513,11 +514,11 @@ describe("toolSummaries", () => {
         status: "in_progress",
         input: { url: "https://example.com" },
       });
-      expect(lookupToolSummary(inflight).collapsedLine(inflight, CTX)).toBe(
+      expect(lookupToolSummary(inflight).collapsedLine(inflight)).toBe(
         "Fetching https://example.com"
       );
       const done = tool({ ...inflight, status: "completed" });
-      expect(lookupToolSummary(done).collapsedLine(done, CTX)).toBe("Fetched https://example.com");
+      expect(lookupToolSummary(done).collapsedLine(done)).toBe("Fetched https://example.com");
     });
 
     it("uses Running while Bash is in flight and Ran when it completes", () => {
@@ -527,9 +528,9 @@ describe("toolSummaries", () => {
         status: "in_progress",
         input: { command: "git status" },
       });
-      expect(lookupToolSummary(inflight).collapsedLine(inflight, CTX)).toBe("Running `git status`");
+      expect(lookupToolSummary(inflight).collapsedLine(inflight)).toBe("Running `git status`");
       const done = tool({ ...inflight, status: "completed" });
-      expect(lookupToolSummary(done).collapsedLine(done, CTX)).toBe("Ran `git status`");
+      expect(lookupToolSummary(done).collapsedLine(done)).toBe("Ran `git status`");
     });
 
     it("shows a Bash description verbatim because it already starts with its own verb", () => {
@@ -538,9 +539,9 @@ describe("toolSummaries", () => {
         status: "in_progress",
         input: { command: "git status", description: "Check working tree" },
       });
-      expect(lookupToolSummary(inflight).collapsedLine(inflight, CTX)).toBe("Check working tree");
+      expect(lookupToolSummary(inflight).collapsedLine(inflight)).toBe("Check working tree");
       const done = tool({ ...inflight, status: "completed" });
-      expect(lookupToolSummary(done).collapsedLine(done, CTX)).toBe("Check working tree");
+      expect(lookupToolSummary(done).collapsedLine(done)).toBe("Check working tree");
     });
 
     it("shows an execute-kind description verbatim for any agent that sends one", () => {
@@ -549,7 +550,7 @@ describe("toolSummaries", () => {
         status: "completed",
         input: { command: "date", description: "Show current date and time" },
       });
-      expect(lookupToolSummary(t).collapsedLine(t, CTX)).toBe("Show current date and time");
+      expect(lookupToolSummary(t).collapsedLine(t)).toBe("Show current date and time");
     });
 
     it("expands a Bash call to its full untruncated command", () => {
@@ -557,7 +558,7 @@ describe("toolSummaries", () => {
         "cd ~/Developer/obsidian-copilot && rg --multiline 'foo bar baz' src/**/*.ts | head -50";
       const t = tool({ vendorToolName: "Bash", input: { command: longCmd } });
       const s = lookupToolSummary(t);
-      expect(s.collapsedLine(t, CTX).length).toBeLessThan(longCmd.length);
+      expect(s.collapsedLine(t).length).toBeLessThan(longCmd.length);
       expect(s.expandedDetails?.(t)).toBe(longCmd);
     });
 

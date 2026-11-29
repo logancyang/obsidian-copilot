@@ -23,6 +23,7 @@ import {
   isServiceConnected,
 } from "@/connectors/agentMode/connectorCards";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
+import { connectorToolLabel, subscribeToListedToolNames } from "@/connectors/connectorTools";
 import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
 import { backendRegistry, listBackendDescriptors } from "./backends/registry";
@@ -449,6 +450,7 @@ export function createAgentSessionManager(
     sessionIndex,
     chatExtensions,
     copilotMcpServer,
+    labelCopilotTool: connectorToolLabel,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
       return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;
@@ -456,6 +458,7 @@ export function createAgentSessionManager(
     onChatReopened: restoreRelayedRuns,
   });
   managerRef = manager;
+  plugin.register(subscribeToListedToolNames(() => manager.relabelCopilotTools()));
   const pickerCatalog = pickerCatalogSource(listBackendDescriptors(), manager);
   const sessionHost = new SessionHost(
     manager,

@@ -42,6 +42,7 @@ const MATCHING: AgentChatMessage = {
       vendorToolName: "Read",
       toolKind: "read",
       locations: [{ path: "Finance/Books/October books.md" }],
+      targetPath: "Finance/Books/October books.md",
     },
     {
       kind: "text",

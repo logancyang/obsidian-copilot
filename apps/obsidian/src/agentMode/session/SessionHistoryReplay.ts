@@ -5,6 +5,7 @@ import {
   planToPart,
   toolCallToPart,
   upsertCompactionPart,
+  type ToolPartLabels,
 } from "@/agentMode/session/messageParts";
 import {
   extractText,
@@ -22,6 +23,7 @@ const REPLAYED_DATA_URL_IMAGE = /\[[^\]\r\n]*\]\(data:image\/[^)\s]*\)/g;
 export interface SessionHistoryReplayDeps {
   store: AgentMessageStore;
   scheduleNotifyMessages(): void;
+  toolPartLabels(): ToolPartLabels;
 }
 
 export class SessionHistoryReplay {
@@ -82,7 +84,12 @@ export class SessionHistoryReplay {
         return true;
       }
       case "tool_call":
-        if (this.deps.store.upsertAgentPart(this.aiBubbleId(occurredAt), toolCallToPart(update))) {
+        if (
+          this.deps.store.upsertAgentPart(
+            this.aiBubbleId(occurredAt),
+            toolCallToPart(update, this.deps.toolPartLabels())
+          )
+        ) {
           this.deps.scheduleNotifyMessages();
         }
         return true;
@@ -92,7 +99,8 @@ export class SessionHistoryReplay {
           this.aiBubbleId(occurredAt);
         const merged = mergeToolCallUpdate(
           findToolCallPart(this.deps.store, id, update.toolCallId),
-          update
+          update,
+          this.deps.toolPartLabels()
         );
         if (this.deps.store.upsertAgentPart(id, merged)) this.deps.scheduleNotifyMessages();
         return true;
