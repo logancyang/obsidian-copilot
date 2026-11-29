@@ -13,7 +13,11 @@ import {
 } from "@/agentMode/session/chatExtension";
 import { chatTabs } from "@/agentMode/session/host/chatTabs";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
-import { FakeTabChat, FakeTabsManager } from "@/agentMode/session/host/testing/fakeTabsManager";
+import {
+  FakeTabChat,
+  FakeTabsManager,
+  NO_HOST_TABS,
+} from "@/agentMode/session/host/testing/fakeTabsManager";
 import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
 import {
   FakeHostChat,
@@ -147,6 +151,7 @@ function hostFor(
   return new SessionHost(
     new FakeHostChats({ "chat-1": session }, { "chat-1": new AgentChatUIState(session) }),
     new FakeHostSlice(EMPTY_PICKER_CATALOG),
+    NO_HOST_TABS,
     cardKinds
   );
 }
@@ -159,7 +164,8 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
 
@@ -177,7 +183,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -210,7 +217,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const { client } = wire(host);
         client.watch("chat-1");
@@ -233,7 +241,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat(usage(1_000), PLAN_USAGE);
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const direct = wire(host).client;
         const overJson = new SessionClient((frame) => toHost(JSON.parse(JSON.stringify(frame))));
@@ -252,7 +261,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         wire(host).client.watch("chat-1");
         chat.change({ usage: usage(1_000) });
@@ -277,7 +287,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -291,7 +302,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         let dropNextOps = false;
         const { client, received } = wire(host, (frame) => {
@@ -330,7 +342,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const connection = rawConnection(host);
         connection.send({ type: "subscribe", feed: "chat", liveChatId: "chat-1" });
@@ -345,7 +358,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
 
         wire(host).client.watch("chat-1");
@@ -360,7 +374,8 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": first, "chat-2": second }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -382,7 +397,11 @@ describe("SessionHost", () => {
 
       it("gives a subscribe to a chat it cannot find an empty snapshot", () => {
         const connection = rawConnection(
-          new SessionHost(new FakeHostChats(), new FakeHostSlice(EMPTY_PICKER_CATALOG))
+          new SessionHost(
+            new FakeHostChats(),
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
+          )
         );
 
         connection.send({ type: "subscribe", feed: "chat", liveChatId: "missing" });
@@ -402,7 +421,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const leaving = rawConnection(host);
         const staying = rawConnection(host);
@@ -420,7 +440,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat(usage(1_000));
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const connection = rawConnection(host);
         connection.send({ type: "subscribe", feed: "chat", liveChatId: "chat-1" });
@@ -456,7 +477,8 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -481,7 +503,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -512,7 +535,8 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -532,7 +556,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -561,7 +586,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
 
@@ -584,7 +610,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -616,7 +643,8 @@ describe("SessionHost", () => {
           const { client } = wire(
             new SessionHost(
               new FakeHostChats({ "chat-1": chat }),
-              new FakeHostSlice(EMPTY_PICKER_CATALOG)
+              new FakeHostSlice(EMPTY_PICKER_CATALOG),
+              NO_HOST_TABS
             )
           );
           client.watch("chat-1");
@@ -635,7 +663,8 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -668,7 +697,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -683,7 +713,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const first = wire(host);
         first.client.watch("chat-1");
@@ -702,7 +733,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const { client } = wire(host);
         const release = client.watch("chat-1");
@@ -739,7 +771,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -797,7 +830,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({ "chat-1": session }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
         client.watch("chat-1");
@@ -832,7 +866,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const leaving = rawConnection(host);
         const send = host.connect((frame) => {
@@ -851,7 +886,9 @@ describe("SessionHost", () => {
 
       it("answers a host subscribe with a snapshot of the picker catalog, and sends each new catalog as a numbered op", () => {
         const catalog = new FakeHostSlice(catalogNamed("first"));
-        const connection = rawConnection(new SessionHost(new FakeHostChats(), catalog));
+        const connection = rawConnection(
+          new SessionHost(new FakeHostChats(), catalog, NO_HOST_TABS)
+        );
 
         connection.send({ type: "subscribe", feed: "host" });
         catalog.change(catalogNamed("second"));
@@ -874,7 +911,9 @@ describe("SessionHost", () => {
 
       it("sends nothing when the catalog source signals but hands back the catalog it already had", () => {
         const catalog = new FakeHostSlice(catalogNamed("first"));
-        const connection = rawConnection(new SessionHost(new FakeHostChats(), catalog));
+        const connection = rawConnection(
+          new SessionHost(new FakeHostChats(), catalog, NO_HOST_TABS)
+        );
         connection.send({ type: "subscribe", feed: "host" });
 
         catalog.change(catalog.read());
@@ -884,7 +923,7 @@ describe("SessionHost", () => {
 
       it("listens to the catalog source once for every host subscriber, and stops once the last one leaves", () => {
         const catalog = new FakeHostSlice(catalogNamed("first"));
-        const host = new SessionHost(new FakeHostChats(), catalog);
+        const host = new SessionHost(new FakeHostChats(), catalog, NO_HOST_TABS);
         const leaving = rawConnection(host);
         const staying = rawConnection(host);
         leaving.send({ type: "subscribe", feed: "host" });
@@ -906,7 +945,7 @@ describe("SessionHost", () => {
         manager.starting = true;
         const catalog = new FakeHostSlice(catalogNamed("first"));
         const tabs = chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }));
-        const connection = rawConnection(new SessionHost(new FakeHostChats(), catalog, [], tabs));
+        const connection = rawConnection(new SessionHost(new FakeHostChats(), catalog, tabs));
 
         connection.send({ type: "subscribe", feed: "host" });
         chat.setNeedsAttention(true);
@@ -943,7 +982,6 @@ describe("SessionHost", () => {
         const host = new SessionHost(
           new FakeHostChats(),
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
-          [],
           chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
         );
         const desktop = wire(host).client;
@@ -961,21 +999,12 @@ describe("SessionHost", () => {
         expect(manager.detached).toEqual(["chat-1"]);
       });
 
-      it("refuses every host command as unsupported on a host given no tabs", async () => {
-        const { client } = wire(
-          new SessionHost(new FakeHostChats(), new FakeHostSlice(EMPTY_PICKER_CATALOG))
-        );
-
-        await expect(client.hostCommand({ name: "createChat" })).resolves.toMatchObject({
-          ok: false,
-          code: "unsupported",
-        });
-      });
-
       it("keeps the host feed's sequence apart from every chat's", () => {
         const chat = new FakeHostChat();
         const catalog = new FakeHostSlice(catalogNamed("first"));
-        const { client } = wire(new SessionHost(new FakeHostChats({ "chat-1": chat }), catalog));
+        const { client } = wire(
+          new SessionHost(new FakeHostChats({ "chat-1": chat }), catalog, NO_HOST_TABS)
+        );
         client.watch("chat-1");
         client.watchHost();
 
@@ -1073,7 +1102,8 @@ describe("SessionHost", () => {
         const { client } = wire(
           new SessionHost(
             new FakeHostChats({}, { "chat-open": open.chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
 
@@ -1093,7 +1123,8 @@ describe("SessionHost", () => {
         const { client, received } = wire(
           new SessionHost(
             new FakeHostChats({}, { "chat-1": chat }),
-            new FakeHostSlice(EMPTY_PICKER_CATALOG)
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            NO_HOST_TABS
           )
         );
 
@@ -1118,7 +1149,8 @@ describe("SessionHost", () => {
         );
         const host = new SessionHost(
           new FakeHostChats({}, { "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         let resultArrived = () => {};
         const hostAnswered = new Promise<void>((resolve) => (resultArrived = resolve));
@@ -1173,7 +1205,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         wire(host).client.watch("chat-1");
 
@@ -1186,7 +1219,8 @@ describe("SessionHost", () => {
         const chat = new FakeHostChat();
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         );
         const { client, received } = wire(host);
         client.watch("chat-1");
@@ -1205,7 +1239,7 @@ describe("SessionHost", () => {
         const chat = new FakeTabChat("chat-1");
         const manager = new FakeTabsManager([chat]);
         const tabs = chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }));
-        const host = new SessionHost(new FakeHostChats(), catalog, [], tabs);
+        const host = new SessionHost(new FakeHostChats(), catalog, tabs);
         wire(host).client.watchHost();
 
         host.dispose();

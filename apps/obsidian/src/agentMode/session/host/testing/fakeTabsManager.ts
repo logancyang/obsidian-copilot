@@ -1,6 +1,7 @@
 import type { AgentSessionListener } from "@/agentMode/session/AgentSession";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
-import type { TabChat, TabsManager } from "@/agentMode/session/host/chatTabs";
+import type { HostTabs, TabChat, TabsManager } from "@/agentMode/session/host/chatTabs";
+import type { LiveChatTab } from "@/agentMode/session/types";
 import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
 import type { AgentSessionStatus } from "@copilot/protocol/session";
 
@@ -108,3 +109,11 @@ export class FakeTabsManager implements TabsManager {
     for (const listener of this.listeners) listener();
   }
 }
+
+const NO_TABS: readonly LiveChatTab[] = Object.freeze([]);
+
+export const NO_HOST_TABS: HostTabs = {
+  tabs: { read: () => NO_TABS, subscribe: () => () => {} },
+  isCreatingChat: { read: () => false, subscribe: () => () => {} },
+  run: async () => ({ ok: false, code: "unsupported", message: "This host has no tabs." }),
+};

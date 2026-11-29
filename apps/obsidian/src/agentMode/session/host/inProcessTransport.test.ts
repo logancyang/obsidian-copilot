@@ -1,7 +1,11 @@
 import { EMPTY_SESSION_STATE } from "@copilot/protocol/session";
 import { chatTabs } from "@/agentMode/session/host/chatTabs";
 import { connectInProcess } from "@/agentMode/session/host/inProcessTransport";
-import { FakeTabChat, FakeTabsManager } from "@/agentMode/session/host/testing/fakeTabsManager";
+import {
+  FakeTabChat,
+  FakeTabsManager,
+  NO_HOST_TABS,
+} from "@/agentMode/session/host/testing/fakeTabsManager";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
 import {
   FakeHostChat,
@@ -26,7 +30,8 @@ const LATER_USAGE: SessionUsage = { usedTokens: 2_000, contextWindow: 200_000, u
 function hostWith(chat: FakeHostChat): SessionHost {
   return new SessionHost(
     new FakeHostChats({ "chat-1": chat }),
-    new FakeHostSlice(EMPTY_PICKER_CATALOG)
+    new FakeHostSlice(EMPTY_PICKER_CATALOG),
+    NO_HOST_TABS
   );
 }
 
@@ -89,7 +94,8 @@ describe("inProcessTransport", () => {
       const client = connectInProcess(
         new SessionHost(
           new FakeHostChats({ "chat-1": chat, "chat-2": other }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         )
       );
       client.watch("chat-1");
@@ -119,6 +125,7 @@ describe("inProcessTransport", () => {
       const host = new SessionHost(
         new FakeHostChats({}, { "chat-1": chat }),
         new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        NO_HOST_TABS,
         [defineChatExtension({ key: { id: "note", initial: "" }, actions: { set: () => "Hi" } })]
       );
       const crossed: (ClientFrame | HostFrame)[] = [];
@@ -158,7 +165,6 @@ describe("inProcessTransport", () => {
       const host = new SessionHost(
         new FakeHostChats(),
         new FakeHostSlice(EMPTY_PICKER_CATALOG),
-        [],
         chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: "question" }))
       );
       const crossed: (ClientFrame | HostFrame)[] = [];
@@ -214,7 +220,8 @@ describe("inProcessTransport", () => {
       const client = connectInProcess(
         new SessionHost(
           new FakeHostChats({}, { "chat-1": chat }),
-          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
         )
       );
 

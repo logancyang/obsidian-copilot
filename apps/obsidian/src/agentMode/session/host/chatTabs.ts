@@ -41,12 +41,6 @@ function refuse(code: CommandRefusalCode, message: string): CommandResult {
   return { ok: false, code, message };
 }
 
-export const NO_HOST_TABS: HostTabs = {
-  tabs: { read: () => EMPTY_TABS, subscribe: () => () => {} },
-  isCreatingChat: { read: () => false, subscribe: () => () => {} },
-  run: async () => refuse("unsupported", "This host has no tabs."),
-};
-
 function chatTab(chat: TabChat): ChatTab {
   return {
     liveChatId: chat.internalId,

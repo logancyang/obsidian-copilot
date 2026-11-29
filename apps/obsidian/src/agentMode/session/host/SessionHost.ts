@@ -2,7 +2,7 @@ import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentTranscriptOp } from "@/agentMode/session/AgentMessageStore";
 import { EMPTY_CHAT_EXTENSIONS, type ChatExtension } from "@/agentMode/session/chatExtension";
 import { runChatCommand, type CommandChat } from "@/agentMode/session/host/chatCommands";
-import { NO_HOST_TABS, type HostTabs } from "@/agentMode/session/host/chatTabs";
+import type { HostTabs } from "@/agentMode/session/host/chatTabs";
 import type {
   AgentChatMessage,
   AskUserQuestionPrompt,
@@ -190,8 +190,8 @@ export class SessionHost {
   constructor(
     private readonly chats: HostChats,
     pickerCatalog: HostSliceSource<PickerCatalog>,
-    private readonly cardKinds: readonly ChatExtension<unknown>[] = EMPTY_CHAT_EXTENSIONS,
-    private readonly tabs: HostTabs = NO_HOST_TABS
+    private readonly tabs: HostTabs,
+    private readonly cardKinds: readonly ChatExtension<unknown>[] = EMPTY_CHAT_EXTENSIONS
   ) {
     this.hostSlices = { pickerCatalog, tabs: tabs.tabs, isCreatingChat: tabs.isCreatingChat };
   }

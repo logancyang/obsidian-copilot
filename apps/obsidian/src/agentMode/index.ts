@@ -458,8 +458,8 @@ export function createAgentSessionManager(
   const sessionHost = new SessionHost(
     manager,
     pickerCatalogSource(listBackendDescriptors(), manager),
-    chatExtensions,
-    chatTabs(manager, teammateTabFields)
+    chatTabs(manager, teammateTabFields),
+    chatExtensions
   );
   plugin.register(() => sessionHost.dispose());
   const sessionClient = connectInProcess(sessionHost);
