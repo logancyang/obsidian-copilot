@@ -9,22 +9,17 @@ interface TlsModule {
   getCACertificates?: (type: "default" | "system") => string[];
 }
 
-let systemTrust: import("node:tls").SecureContext | null | undefined;
+let systemTrust: import("node:tls").SecureContext | undefined;
 
 // Antivirus and company proxies re-sign traffic with a root only the system trusts, which Node's own list rejects; installers whose Node can't read the system list keep Node's.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/876
 function systemTrustContext(): import("node:tls").SecureContext | undefined {
-  if (systemTrust === undefined) {
-    const tls = requireNodeModule<TlsModule>("tls");
-    systemTrust = tls.getCACertificates
-      ? tls.createSecureContext({
-          ca: [
-            ...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")]),
-          ],
-        })
-      : null;
-  }
-  return systemTrust ?? undefined;
+  const tls = requireNodeModule<TlsModule>("tls");
+  if (!tls.getCACertificates) return undefined;
+  systemTrust ??= tls.createSecureContext({
+    ca: [...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")])],
+  });
+  return systemTrust;
 }
 
 // requestUrl hands over a reply only after the service closes it, and some services keep a reply's event stream open; it also follows redirects to other origins with the login token.
