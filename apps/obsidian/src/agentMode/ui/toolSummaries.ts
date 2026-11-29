@@ -5,7 +5,8 @@ import type { ToolCallPart } from "@/agentMode/ui/agentTrail";
 import { toolUseLabel } from "@/agentMode/session/copilotToolCalls";
 import { formatDuration } from "@/lib/duration";
 import { humanizeToolName } from "@/lib/toolName";
-import { diffTargetPaths, primaryEditTargetPath } from "@/agentMode/session/editTargets";
+import { primaryEditTargetPath } from "@/agentMode/session/editTargets";
+import { diffTargetPaths } from "@copilot/protocol/editTargets";
 import { basename } from "@/utils/pathUtils";
 import { isAbsolutePath } from "@/utils/vaultPath";
 

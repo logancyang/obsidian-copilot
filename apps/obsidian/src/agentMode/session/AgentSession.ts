@@ -44,8 +44,8 @@ import type { NoteRef } from "@copilot/protocol/messageContext";
 import { err2String, formatDateTime } from "@/utils";
 import { Notice, type App, type DataAdapter } from "obsidian";
 import { MethodUnsupportedError } from "@/agentMode/session/errors";
+import { diffTargetPaths } from "@copilot/protocol/editTargets";
 import {
-  diffTargetPaths,
   editTargetPaths,
   isCapturableVaultPath,
   toVaultTargetPath,
