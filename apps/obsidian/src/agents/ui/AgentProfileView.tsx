@@ -11,12 +11,8 @@ import {
 } from "@/agents/ui/LockedAgentNotices";
 import { NO_OBSIDIAN_TOOLTIP } from "@/connectors/ui/ConnectorRow";
 import type { PickedFace } from "@/agents/ui/AgentFacePicker";
-import {
-  AgentModelField,
-  FieldError,
-  INSTRUCTION_SOFT_LIMIT,
-  type AgentModelChoices,
-} from "@/agents/ui/CreateAgentForm";
+import { AgentModelField, FieldError, INSTRUCTION_SOFT_LIMIT } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SLIDE_IN_PAGE_CLASS } from "@/components/ui/slideIn";

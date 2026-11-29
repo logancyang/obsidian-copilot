@@ -2,9 +2,9 @@ import { FIRST_AGENT_TEMPLATE } from "@/agents/ui/firstAgentTemplate";
 import {
   CreateAgentCloseGuard,
   CreateAgentForm,
-  type AgentModelChoices,
   type CreateAgentFormProps,
 } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import {
   COCO,
   LEO,

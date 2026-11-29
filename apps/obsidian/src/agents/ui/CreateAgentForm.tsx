@@ -21,8 +21,6 @@ import { AlertCircle, Folder, Lightbulb, Pencil } from "lucide-react";
 import React, { useEffect, useId, useState } from "react";
 import type { ModelSelection } from "@copilot/protocol/backendState";
 
-export type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-
 export const INSTRUCTION_SOFT_LIMIT = 4000;
 const LONG_NAME_LENGTH = 12;
 

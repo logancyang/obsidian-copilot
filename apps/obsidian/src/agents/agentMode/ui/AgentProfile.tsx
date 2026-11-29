@@ -15,7 +15,7 @@ import { AgentDeleteModal } from "@/agents/ui/AgentDeleteModal";
 import { AgentFacePicker, type PickedFace } from "@/agents/ui/AgentFacePicker";
 import { AgentProfileView, countOf } from "@/agents/ui/AgentProfileView";
 import { unlockCustomAgents } from "@/agents/ui/LockedAgentNotices";
-import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { usePresetFaces } from "@/agents/ui/usePresetFaces";
 import { backendRegistry } from "@/agentMode/backends/registry";

@@ -4,7 +4,7 @@ import {
   type AgentProfileFacts,
   type AgentProfileViewProps,
 } from "@/agents/ui/AgentProfileView";
-import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import {
   COCO,
   FIVE_AGENTS,

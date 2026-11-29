@@ -1,7 +1,7 @@
 import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { FIRST_AGENT_TEMPLATE } from "@/agents/ui/firstAgentTemplate";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
-import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import type { FakeObsidianModal } from "@/agents/ui/testing/fakeObsidianModal";
 import { LEO } from "@/agents/ui/testing/rosterFixtures";

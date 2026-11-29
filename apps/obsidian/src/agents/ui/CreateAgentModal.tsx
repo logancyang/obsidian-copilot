@@ -3,10 +3,10 @@ import { FIRST_AGENT_TEMPLATE } from "@/agents/ui/firstAgentTemplate";
 import {
   CreateAgentCloseGuard,
   CreateAgentForm,
-  type AgentModelChoices,
   type CreateAgentInitialValues,
   type DraftedBy,
 } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { usePresetFaces } from "@/agents/ui/usePresetFaces";
 import { ConfirmModal } from "@/components/modals/ConfirmModal";

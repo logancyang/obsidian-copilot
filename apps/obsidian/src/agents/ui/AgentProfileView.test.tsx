@@ -1,6 +1,6 @@
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { AgentFacePicker } from "@/agents/ui/AgentFacePicker";
-import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
+import type { AgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import {
   AgentProfileView,
   countOf,
