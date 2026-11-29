@@ -1,5 +1,31 @@
 # Release Notes
 
+# v4.1.1 - Quote and comment on chat replies, pin teammates
+
+Answer a long reply point by point. Select any passage in a chat reply to quote it or leave a comment on it, collect as many as you need, and send them together. Each comment stays attached to its passage, so the agent knows which point you mean.
+
+Your favorite teammates can now stay up front: pin them to the start of the row. Claude chats can also work in your browser with Claude in Chrome, and Miyo stops searching your vault for questions that have nothing to do with your notes.
+
+## ✨ Enhancements
+
+- Reply to exactly the part you mean. Select text in a chat reply and choose **Quote** or **Comment**, and send several at once without typing anything else. A message made only of attached notes or folders sends too. ([#4696](https://github.com/logancyang/obsidian-copilot/pull/4696), [#4695](https://github.com/logancyang/obsidian-copilot/pull/4695), @zeroliu)
+  ![A Copilot Chat with Claude's three-point Lisbon weekend plan, the third point selected with a Quote and Comment popover above it, and a comment badge reading "Go to Sintra instead?" in the empty message box](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-quote-comment-c0d75f5e.png)
+- Keep the teammates you talk to most up front. **Pin** a teammate from its profile, or right-click its face on the start screen, and it stays right after Copilot in the row and the `@` menu. ([#4683](https://github.com/logancyang/obsidian-copilot/pull/4683), @zeroliu)
+- Claude chats can open pages and work in Chrome. Turn on **Claude in Chrome** in Copilot settings → Claude, with the Claude in Chrome extension connected to Claude Code. ([#4691](https://github.com/logancyang/obsidian-copilot/pull/4691), @zeroliu)
+- Miyo search stays out of the way when you aren't asking about your notes. Ask how a JavaScript closure works and the agent answers directly. In our test, Codex searched the vault on 58% of questions that weren't about notes, and now on none. ([#4680](https://github.com/logancyang/obsidian-copilot/pull/4680), @zeroliu)
+- Ask an agent to rename a column in a base and the header changes. In our tests, Claude, Codex and OpenCode got it right 5 times out of 5, up from at most once, and OpenCode builds kanban views reliably. New installs turn on the Bases skill for Claude. ([#4678](https://github.com/logancyang/obsidian-copilot/pull/4678), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- OpenCode chats keep Copilot's tools, such as Miyo search, connectors and teammates, after you leave them idle for an hour. ([#4690](https://github.com/logancyang/obsidian-copilot/pull/4690), @zeroliu)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
 # v4.1.0 - Copilot Teammates
 
 [![Demo video: Copilot Teammates: The First AI Team Built Into Obsidian](https://images.brevilabs.com/newsletters/copilot-plugin/copilot-teammates/teammates-video-play-7008237f.webp)](https://www.youtube.com/watch?v=Ri4YB0qR-Go)
