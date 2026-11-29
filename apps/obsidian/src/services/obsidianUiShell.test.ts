@@ -18,7 +18,7 @@ describe("obsidianUiShell", () => {
       expect(obsidianUiShell.platform).toEqual({ isMobile: true, isMacOS: true });
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/994 follows Obsidian's platform as it changes, as app.emulateMobile(true) switches it while the plugin stays loaded", () => {
+    it("reads Obsidian's platform when a fact is asked for, not when the shell module loads", () => {
       const facts = obsidianUiShell.platform;
       expect(facts.isMobile).toBe(false);
 
