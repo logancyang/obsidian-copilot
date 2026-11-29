@@ -97,11 +97,16 @@ describe("AgentProjectCreateForm", () => {
       mockCreateProject(createProject);
       const manager = buildManager();
 
-      await createProjectAndEnter(app, manager as unknown as AgentSessionManager, "Research");
+      await createProjectAndEnter(
+        app,
+        manager as unknown as AgentSessionManager,
+        "desktop",
+        "Research"
+      );
 
       const created = createProject.mock.calls[0][0];
       expect(created.name).toBe("Research");
-      expect(manager.enterProject).toHaveBeenCalledWith(created.id);
+      expect(manager.enterProject).toHaveBeenCalledWith("desktop", created.id);
     });
 
     it("rethrows the creation error and does not open a project", async () => {
@@ -111,7 +116,7 @@ describe("AgentProjectCreateForm", () => {
       const manager = buildManager();
 
       await expect(
-        createProjectAndEnter(app, manager as unknown as AgentSessionManager, "Research")
+        createProjectAndEnter(app, manager as unknown as AgentSessionManager, "desktop", "Research")
       ).rejects.toThrow('A project with the name "Research" already exists');
       expect(manager.enterProject).not.toHaveBeenCalled();
     });

@@ -23,12 +23,14 @@ import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 interface SessionsSidebarProps {
   manager: AgentSessionManager;
+  view: string;
   plugin: CopilotPlugin;
   customAgents: CustomAgentStore | undefined;
 }
 
 export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   manager,
+  view,
   plugin,
   customAgents,
 }) => {
@@ -54,11 +56,11 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   const runningChatIds = useRunningChatIds(manager);
   const waitingChatIds = useManagerSetSnapshot(manager, (m) => m.getWaitingChatIds());
   const attentionChatIds = useAttentionChatIds(manager);
-  const activeChatIds = useManagerSetSnapshot(manager, (m) => m.getActiveChatIds());
+  const activeChatIds = useManagerSetSnapshot(manager, (m) => m.getShownChatIds(view));
   const subscribeToManager = useCallback((l: () => void) => manager.subscribe(l), [manager]);
   const getHistoryRevision = useCallback(() => manager.getHistoryRevision(), [manager]);
   const historyRevision = useSyncExternalStore(subscribeToManager, getHistoryRevision);
-  const getActiveProjectId = useCallback(() => manager.getActiveProjectId(), [manager]);
+  const getActiveProjectId = useCallback(() => manager.getView(view).scopeId, [manager, view]);
   const activeProjectId = useSyncExternalStore(subscribeToManager, getActiveProjectId);
   const archivedProjects = useArchivedProjects();
   const archivedProjectKey = archivedProjects.map((project) => project.id).join("\n");
@@ -100,33 +102,33 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
 
   const handleNewChat = useCallback(async () => {
     try {
-      await manager.openGlobalLanding();
+      await manager.openGlobalLanding(view);
       await plugin.activateAgentView();
     } catch (e) {
       logError("[AgentMode] sidebar new chat failed", e);
       new Notice("Failed to start a new chat. Please try again.");
     }
-  }, [manager, plugin]);
+  }, [manager, view, plugin]);
 
   const handleOpenProject = useCallback(
     async (projectId: string) => {
       try {
-        await manager.openProjectLanding(projectId);
+        await manager.openProjectLanding(view, projectId);
         await plugin.activateAgentView();
       } catch (e) {
         logError("[AgentMode] sidebar open project failed", e);
         new Notice("Failed to open project. Please try again.");
       }
     },
-    [manager, plugin]
+    [manager, view, plugin]
   );
 
   const handleCreateProject = useCallback(
     async (name: string) => {
-      await createProjectAndEnter(app, manager, name);
+      await createProjectAndEnter(app, manager, view, name);
       await plugin.activateAgentView();
     },
-    [app, manager, plugin]
+    [app, manager, view, plugin]
   );
 
   const handleCloseSession = useCallback(
@@ -173,7 +175,7 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   );
 
   const handleViewArchived = useCallback(() => {
-    const projectActions = createProjectArchiveActions(app, manager);
+    const projectActions = createProjectArchiveActions(app, manager, view);
     new ArchivedChatsModal(app, archivedChatItems, archivedProjects, {
       onUnarchive: (id) => setChatArchived(id, false),
       onOpen: loadChat,
@@ -183,11 +185,11 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
         await plugin.activateAgentView();
       },
     }).open();
-  }, [app, plugin, manager, archivedChatItems, archivedProjects, setChatArchived, loadChat]);
+  }, [app, plugin, manager, view, archivedChatItems, archivedProjects, setChatArchived, loadChat]);
 
   const handleProjectDeleted = useCallback(
-    (deletedId: string) => leaveDeletedProject(manager, deletedId),
-    [manager]
+    (deletedId: string) => leaveDeletedProject(manager, view, deletedId),
+    [manager, view]
   );
 
   return (

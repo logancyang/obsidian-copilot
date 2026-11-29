@@ -430,6 +430,8 @@ export type LiveHostState = HostState<LiveChatTab>;
 
 export type LiveChatClient = SessionClient<LiveChatMessage, LiveChatTab>;
 
+export type ViewId = string;
+
 export type LiveChatContext = MessageContext<NoteRef>;
 
 export type LiveChatCommand = ChatCommand<LiveChatContext>;

@@ -7,7 +7,7 @@ import type {
   HiddenAgentChats,
   SkillManager,
 } from "@/agentMode";
-import type { LiveChatClient } from "@/agentMode/session/types";
+import type { LiveChatClient, ViewId } from "@/agentMode/session/types";
 import { CustomAgentStore, runCustomAgentStoreWhileEnabled } from "@/agents/CustomAgentStore";
 import { registerStartAgentChatCommand } from "@/agents/startAgentChatCommand";
 import { isNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -188,6 +188,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   chatUIState: ChatManagerChatUIState;
   agentSessionManager?: AgentSessionManager;
   agentSessionClient?: LiveChatClient;
+  agentDesktopView?: ViewId;
   connectionManager?: ConnectionManager;
   connectorTools?: ConnectorTools;
   customConnectors?: CustomConnectors;
@@ -477,18 +478,22 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       hiddenAgentChats = agentChat.hiddenAgentChats;
       sessionClient = agentChat.sessionClient;
       this.agentSessionManager = agentSessionManager;
+      const desktopView = agentChat.desktopView;
       agentViewParts = {
-        chatCardSlots: chatCardSlots(desktopChatCardServices(this, agentSessionManager)),
+        chatCardSlots: chatCardSlots(
+          desktopChatCardServices(this, agentSessionManager, desktopView)
+        ),
         messageRowKinds: messageRowKinds(this.app),
         createTaskOutputReader: createNodeTaskOutputReader,
       };
       this.agentSessionClient = sessionClient;
+      this.agentDesktopView = desktopView;
       this.skills = SkillManager.getInstance();
       this.register(runCustomAgentStoreWhileEnabled(customAgents));
       this.register(
         registerStartAgentChatCommand(this, customAgents, async (agent) => {
           await this.activateAgentView();
-          await startCustomAgentChat(agentSessionManager, agent);
+          await startCustomAgentChat(agentSessionManager, desktopView, agent);
         })
       );
       this.agentModelDiscoveryUnsubscriber = wireAgentModelDiscovery(
@@ -1056,8 +1061,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   async addNoteToAgentChat(note: TFile, openInRightSidebar = false): Promise<void> {
     try {
       const leaf = await this.activateAgentView(openInRightSidebar);
-      if (!leaf) return;
-      await this.agentSessionManager?.addContextNoteToActiveChat(note);
+      const agentChat = leaf && this.requireAgentView();
+      if (!agentChat) return;
+      const chat = await agentChat.manager.getOrCreateShownSession(agentChat.view);
+      agentChat.manager.drafts.addContextNote(chat.chatInputId, note);
     } catch (error) {
       logError("Failed to add a note to Agent Chat.", error);
       new Notice("Could not add the note to the chat. Check the Copilot log.");
@@ -1092,11 +1099,11 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   }
 
   async newAgentChat(): Promise<void> {
-    const manager = this.requireAgentView();
-    if (!manager) return;
+    const agentChat = this.requireAgentView();
+    if (!agentChat) return;
     await this.activateAgentView();
     try {
-      await manager.createSession();
+      await agentChat.manager.createSession(agentChat.view);
     } catch (error) {
       logWarn("[CopilotPlugin] Failed to create agent session", error);
       new Notice("Failed to start a new chat. Check the Copilot log.");
@@ -1104,10 +1111,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   }
 
   async newAgentChatWithDraft(initialDraft: string): Promise<void> {
-    const manager = this.requireAgentView();
-    if (!manager) return;
+    const agentChat = this.requireAgentView();
+    if (!agentChat) return;
     try {
-      await manager.createGlobalSessionWithDraft(initialDraft);
+      await agentChat.manager.createGlobalSessionWithDraft(agentChat.view, initialDraft);
       await this.activateAgentView();
     } catch (error) {
       logWarn("[CopilotPlugin] Failed to create agent session with draft", error);
@@ -1136,16 +1143,16 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     return leaf;
   }
 
-  private requireAgentView(): AgentSessionManager | null {
+  private requireAgentView(): { manager: AgentSessionManager; view: ViewId } | null {
     if (!isDesktopRuntime()) {
       new Notice("Copilot Chat is not available on mobile.");
       return null;
     }
-    if (!this.agentSessionManager) {
+    if (!this.agentSessionManager || !this.agentDesktopView) {
       new Notice("Copilot Chat is not initialized.");
       return null;
     }
-    return this.agentSessionManager;
+    return { manager: this.agentSessionManager, view: this.agentDesktopView };
   }
 
   private canUseAgentView(): boolean {
@@ -1341,12 +1348,16 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private async loadNativeAgentChat(chatId: string): Promise<void> {
     const ref = parseNativeChatId(chatId);
     if (!ref) throw new Error("Chat not found.");
-    const manager = this.requireAgentView();
-    if (!manager) return;
+    const agentChat = this.requireAgentView();
+    if (!agentChat) return;
     const leaf = await this.activateAgentView();
     if (!leaf) return;
 
-    await manager.loadNativeSessionFromHistory(ref.backendId, ref.sessionId);
+    await agentChat.manager.loadNativeSessionFromHistory(
+      agentChat.view,
+      ref.backendId,
+      ref.sessionId
+    );
 
     if (this.isCopilotAgentView(leaf.view)) {
       leaf.view.updateView();
@@ -1354,12 +1365,12 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   }
 
   private async loadAgentChatHistory(file: TFile): Promise<void> {
-    const manager = this.requireAgentView();
-    if (!manager) return;
+    const agentChat = this.requireAgentView();
+    if (!agentChat) return;
     const leaf = await this.activateAgentView();
     if (!leaf) return;
 
-    await manager.loadSessionFromHistory(file);
+    await agentChat.manager.loadSessionFromHistory(agentChat.view, file);
     void this.touchChatHistoryLastAccessedAt(file);
 
     if (this.isCopilotAgentView(leaf.view)) {

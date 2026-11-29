@@ -2,6 +2,7 @@ import { backendRegistry } from "@/agentMode/backends/registry";
 import { formatChatDeleteNotice, formatChatsResultNotice } from "@/lib/chatDeleteText";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@copilot/protocol/scope";
+import type { LiveChatId } from "@copilot/protocol/session";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
@@ -65,7 +66,8 @@ async function deleteChatAndBookmark(
 export function useAgentHistoryControls(
   manager: AgentSessionManager,
   plugin: CopilotPlugin,
-  scope?: ProjectScopeId
+  scope?: ProjectScopeId,
+  shownChatId: LiveChatId | null = null
 ): AgentHistoryControls {
   const [chatHistoryItems, setChatHistoryItems] = useState<ChatHistoryItem[]>([]);
   const effectiveScope = scope ?? GLOBAL_SCOPE;
@@ -291,19 +293,21 @@ export function useAgentHistoryControls(
       await runWithNotice(
         archived ? "archive chat" : "unarchive chat",
         async () => {
-          const session = manager.getActiveSession();
+          const session = shownChatId ? manager.getSession(shownChatId) : null;
           // The archive flag lives in the chat's note, so archiving saves the chat first; an archived chat already has one.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/968
-          const path = archived
-            ? (await manager.saveActiveSession())?.path
-            : session && manager.getSessionSourcePath(session.internalId);
+          const path = !session
+            ? null
+            : archived
+              ? (await manager.saveChat(session.internalId))?.path
+              : manager.getSessionSourcePath(session.internalId);
           if (!path) throw new Error("The active chat has no saved note.");
           await writeChatArchived(path, archived);
         },
         true
       );
     },
-    [manager, runWithNotice, writeChatArchived]
+    [manager, shownChatId, runWithNotice, writeChatArchived]
   );
 
   const archiveChats = useCallback(
@@ -389,14 +393,16 @@ export function useAgentHistoryControls(
   const setActiveChatBookmarked = useCallback(
     async (bookmarked: boolean) => {
       await runWithNotice(bookmarked ? "bookmark chat" : "remove bookmark", async () => {
-        const session = manager.getActiveSession();
+        const session = shownChatId ? manager.getSession(shownChatId) : null;
         const label = session?.getLabel();
         // A native session link only opens on this device: https://github.com/Brevilabs/obsidian-copilot-private/issues/601
         // Removal needs only the saved note, so a failed resave must not keep the bookmark.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/702
-        const path = bookmarked
-          ? (await manager.saveActiveSession())?.path
-          : session && manager.getSessionSourcePath(session.internalId);
+        const path = !session
+          ? null
+          : bookmarked
+            ? (await manager.saveChat(session.internalId))?.path
+            : manager.getSessionSourcePath(session.internalId);
         const file = path ? plugin.app.vault.getAbstractFileByPath(path) : null;
         // A bookmark opens the chat through its note's link, so a chat that failed to save gets none.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/702
@@ -406,7 +412,7 @@ export function useAgentHistoryControls(
         await setChatBookmarked(file.path, label ?? extractChatTitle(plugin.app, file), bookmarked);
       });
     },
-    [manager, plugin, runWithNotice, setChatBookmarked]
+    [manager, plugin, shownChatId, runWithNotice, setChatBookmarked]
   );
 
   return {

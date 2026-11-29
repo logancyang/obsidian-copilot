@@ -9,6 +9,7 @@ import { logWarn } from "@/logger";
 import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
 import { EMPTY_HOST_STATE } from "@copilot/protocol/host";
 import { EMPTY_SESSION_STATE, type LiveChatId } from "@copilot/protocol/session";
+import { EMPTY_CLIENT_VIEW, type ClientView } from "@copilot/protocol/view";
 import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
 
 export const SessionClientContext = createContext<LiveChatClient | null>(null);
@@ -35,6 +36,18 @@ export function useHostSlice<K extends keyof LiveHostState>(key: K): LiveHostSta
     EMPTY_HOST_STATE,
     (state) => state[key]
   );
+}
+
+export function useClientView(): ClientView {
+  const client = useSessionClient("useClientView");
+  const watch = useCallback(() => client.watchView(), [client]);
+  const read = () => client.getView();
+  return useFeedSlice(client, watch, read, EMPTY_CLIENT_VIEW, (view) => view);
+}
+
+export function useViewReader(): () => ClientView {
+  const client = useSessionClient("useViewReader");
+  return useCallback(() => client.getView() ?? EMPTY_CLIENT_VIEW, [client]);
 }
 
 export function useHostCommand(): (command: HostCommand) => Promise<CommandResult> {

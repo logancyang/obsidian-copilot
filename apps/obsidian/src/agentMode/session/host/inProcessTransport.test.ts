@@ -14,7 +14,6 @@ import {
   FakeHostSlice,
 } from "@/agentMode/session/host/testing/fakeHostChats";
 import { EMPTY_PICKER_CATALOG } from "@copilot/protocol/pickerCatalog";
-import type { SessionClient } from "@copilot/protocol/client";
 import type { HostCommand } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import { findNonPlainField } from "@copilot/protocol/plainData";
@@ -70,12 +69,12 @@ function asProductionBuild<T>(run: () => T): T {
 describe("inProcessTransport", () => {
   describe("connectInProcess()", () => {
     it.each([
-      ["a development build", (connect: () => SessionClient) => connect()],
+      ["a development build", <T>(connect: () => T) => connect()],
       ["a production build", asProductionBuild],
     ])(
       "in %s, connects a client that holds a watched chat's state as soon as watch returns",
       (_build, build) => {
-        const client = build(() => connectInProcess(hostWith(new FakeHostChat(USAGE))));
+        const { client } = build(() => connectInProcess(hostWith(new FakeHostChat(USAGE))));
 
         client.watch("chat-1");
 
@@ -91,7 +90,7 @@ describe("inProcessTransport", () => {
 
     it("delivers a chat change to the client before the chat's notification returns", () => {
       const chat = new FakeHostChat(USAGE);
-      const client = connectInProcess(hostWith(chat));
+      const { client } = connectInProcess(hostWith(chat));
       client.watch("chat-1");
       const seen: (SessionUsage | null | undefined)[] = [];
       client.subscribe(() => seen.push(client.getState("chat-1")?.usage));
@@ -104,7 +103,7 @@ describe("inProcessTransport", () => {
     it("applies, in order, a change a listener causes while the previous change is being delivered", () => {
       const chat = new FakeHostChat(USAGE);
       const other = new FakeHostChat(LATER_USAGE);
-      const client = connectInProcess(
+      const { client } = connectInProcess(
         new SessionHost(
           new FakeHostChats({ "chat-1": chat, "chat-2": other }),
           NO_COMMAND_HOST,
@@ -150,10 +149,14 @@ describe("inProcessTransport", () => {
         NO_HOST_TABS
       );
       const crossed: (ClientFrame | HostFrame)[] = [];
-      const client = connectInProcess({
+      const { client } = connectInProcess({
         connect: (toClient) => {
           const toHost = host.connect((frame) => toClient(record(frame)));
-          return (frame) => toHost(record(frame));
+          return {
+            view: toHost.view,
+            receive: (frame) => toHost.receive(record(frame)),
+            close: toHost.close,
+          };
         },
       });
       function record<F extends ClientFrame | HostFrame>(frame: F): F {
@@ -190,10 +193,14 @@ describe("inProcessTransport", () => {
         chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: "question" }))
       );
       const crossed: (ClientFrame | HostFrame)[] = [];
-      const client = connectInProcess({
+      const { client } = connectInProcess({
         connect: (toClient) => {
           const toHost = host.connect((frame) => toClient(record(frame)));
-          return (frame) => toHost(record(frame));
+          return {
+            view: toHost.view,
+            receive: (frame) => toHost.receive(record(frame)),
+            close: toHost.close,
+          };
         },
       });
       function record<F extends ClientFrame | HostFrame>(frame: F): F {
@@ -226,9 +233,49 @@ describe("inProcessTransport", () => {
       }
     });
 
+    it("ends the client's connection on the host when the client is disposed, so the host stops listening for it", () => {
+      const chat = new FakeHostChat(USAGE);
+      const { client } = connectInProcess(hostWith(chat));
+      client.watch("chat-1");
+
+      client.dispose();
+
+      expect(chat.listeners.size).toBe(0);
+    });
+
+    it("outside production, carries the connection's view in frozen frames of plain data a JSON round trip leaves unchanged", () => {
+      const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
+      const crossed: HostFrame[] = [];
+      const host = new SessionHost(
+        new FakeHostChats(),
+        NO_COMMAND_HOST,
+        new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+      );
+      const { client, view } = connectInProcess({
+        connect: (toClient) =>
+          host.connect((frame) => {
+            crossed.push(frame);
+            toClient(frame);
+          }),
+      });
+
+      manager.showChat(view, "chat-1");
+      client.watchView();
+      manager.setView(view, { shown: null, scopeId: "garden" });
+
+      expect(client.getView()).toEqual({ shown: null, scopeId: "garden" });
+      expect(crossed.map((frame) => frame.type)).toEqual(["snapshot", "ops"]);
+      for (const frame of crossed) {
+        expect(Object.isFrozen(frame)).toBe(true);
+        expect(findNonPlainField(frame)).toBeNull();
+        expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);
+      }
+    });
+
     it("outside production, rejects a host frame holding a value JSON cannot carry and names its field", () => {
       const chat = new FakeHostChat(USAGE);
-      const client = connectInProcess(hostWith(chat));
+      const { client } = connectInProcess(hostWith(chat));
       client.watch("chat-1");
       const notPlain = { ...LATER_USAGE, read: () => 2_000 } as SessionUsage;
 
@@ -238,7 +285,7 @@ describe("inProcessTransport", () => {
     });
 
     it("outside production, refuses to send a command holding a value JSON cannot carry", async () => {
-      const client = connectInProcess(hostWith(new FakeHostChat()));
+      const { client } = connectInProcess(hostWith(new FakeHostChat()));
 
       await expect(
         client.command("chat-1", {
@@ -252,7 +299,7 @@ describe("inProcessTransport", () => {
 
     it("outside production, rejects a snapshot holding a class instance before the client sees it", () => {
       const usageWithMap = { ...USAGE, byModel: new Map([["sonnet", 1_000]]) } as SessionUsage;
-      const client = connectInProcess(hostWith(new FakeHostChat(usageWithMap)));
+      const { client } = connectInProcess(hostWith(new FakeHostChat(usageWithMap)));
 
       expect(() => client.watch("chat-1")).toThrow('holds Map at "state.usage.byModel"');
       expect(client.getState("chat-1")).toBeNull();
@@ -260,7 +307,7 @@ describe("inProcessTransport", () => {
 
     it("outside production, freezes the state it hands over so neither side can change the other's copy", () => {
       const usage = { ...USAGE };
-      const client = connectInProcess(hostWith(new FakeHostChat(usage)));
+      const { client } = connectInProcess(hostWith(new FakeHostChat(usage)));
 
       client.watch("chat-1");
 
@@ -272,7 +319,9 @@ describe("inProcessTransport", () => {
 
     it("in a production build, hands over the host's objects as they are", () => {
       const usage = { ...USAGE };
-      const client = asProductionBuild(() => connectInProcess(hostWith(new FakeHostChat(usage))));
+      const { client } = asProductionBuild(() =>
+        connectInProcess(hostWith(new FakeHostChat(usage)))
+      );
 
       client.watch("chat-1");
 

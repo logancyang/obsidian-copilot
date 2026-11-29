@@ -10,7 +10,7 @@ import {
 } from "@/agentMode/backends/registry";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendId, InstallState, ModelSelection } from "@/agentMode/session/types";
+import type { BackendId, InstallState, ModelSelection, ViewId } from "@/agentMode/session/types";
 import { GLOBAL_SCOPE } from "@copilot/protocol/scope";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { logError, logWarn } from "@/logger";
@@ -83,10 +83,11 @@ export function agentBackend(
 
 export async function startCustomAgentChat(
   manager: AgentSessionManager,
+  view: ViewId,
   agent: Pick<CustomAgent, "slug" | "name" | "model">
 ): Promise<AgentSession> {
   const { backendId, seed } = agentBackend(manager, agent);
-  return manager.createSession(backendId, undefined, seed, undefined, agent.slug);
+  return manager.createSession(view, backendId, undefined, seed, undefined, agent.slug);
 }
 
 export async function listAllChats(manager: AgentSessionManager): Promise<ChatHistoryItem[]> {
@@ -121,6 +122,7 @@ export async function listAgentChatsToArchive(
 export interface DeleteAgentRequest {
   app: App;
   manager: AgentSessionManager;
+  view: ViewId;
   store: CustomAgentStore;
   slug: string;
   hostSessionId: string;
@@ -140,6 +142,7 @@ const NOTHING_DELETED: DeleteAgentResult = Object.freeze({
 export async function deleteAgentAndArchiveChats({
   app,
   manager,
+  view,
   store,
   slug,
   hostSessionId,
@@ -159,7 +162,7 @@ export async function deleteAgentAndArchiveChats({
   if (host?.agentSlug === slug && host.hasUserVisibleMessages()) {
     // A vault whose default coding agent can't start here still deletes the agent; the tab then closes with the agent's chat.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/962
-    await manager.startNewChatInPlace(hostSessionId).catch((error: unknown) => {
+    await manager.startNewChatInPlace(view, hostSessionId).catch((error: unknown) => {
       logWarn(`[Custom agents] No new chat in place of ${slug}'s chat`, error);
     });
   }

@@ -10,7 +10,7 @@ import {
   type ChatExtension,
   type ChatStateKey,
 } from "@/agentMode/session/chatExtension";
-import { chatTabs } from "@/agentMode/session/host/chatTabs";
+import { chatTabs, type HostViews } from "@/agentMode/session/host/chatTabs";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
 import { NO_COMMAND_HOST } from "@/agentMode/session/host/chatCommands";
 import {
@@ -89,8 +89,11 @@ function wire(
   deliver: (frame: HostFrame<LiveChatMessage>) => boolean = () => true
 ): Wired {
   const received: HostFrame<LiveChatMessage>[] = [];
-  const client = new SessionClient<LiveChatMessage>((frame) => send(frame));
-  const send = host.connect((frame) => {
+  const client = new SessionClient<LiveChatMessage>(
+    (frame) => connection.receive(frame),
+    () => connection.close()
+  );
+  const connection = host.connect((frame) => {
     received.push(frame);
     if (deliver(frame)) client.receive(frame);
   });
@@ -99,11 +102,29 @@ function wire(
 
 function rawConnection(host: SessionHost): {
   send: (frame: ClientFrame) => void;
+  close: () => void;
+  view: string;
   received: HostFrame[];
 } {
   const received: HostFrame[] = [];
-  const send = host.connect((frame) => received.push(frame));
-  return { send, received };
+  const { receive: send, close, view } = host.connect((frame) => received.push(frame));
+  return { send, close, view, received };
+}
+
+function recordingViews(): HostViews & { opened: string[]; closed: string[] } {
+  const opened: string[] = [];
+  const closed: string[] = [];
+  return {
+    opened,
+    closed,
+    open: () => {
+      opened.push(`view-${opened.length + 1}`);
+      return opened[opened.length - 1];
+    },
+    close: (view) => void closed.push(view),
+    read: (view) => ({ shown: `${view}-chat`, scopeId: "__global__" }),
+    subscribe: () => () => {},
+  };
 }
 
 const EMPTY_PICKER_AGENT: PickerAgent = {
@@ -276,7 +297,9 @@ describe("SessionHost", () => {
         );
         const direct = wire(host).client;
         const overJson = new SessionClient((frame) => toHost(JSON.parse(JSON.stringify(frame))));
-        const toHost = host.connect((frame) => overJson.receive(JSON.parse(JSON.stringify(frame))));
+        const toHost = host.connect((frame) =>
+          overJson.receive(JSON.parse(JSON.stringify(frame)))
+        ).receive;
         direct.watch("chat-1");
         overJson.watch("chat-1");
 
@@ -1164,7 +1187,7 @@ describe("SessionHost", () => {
           NO_HOST_TABS
         );
         const leaving = rawConnection(host);
-        const send = host.connect((frame) => {
+        const { receive: send } = host.connect((frame) => {
           if (frame.type === "ops")
             send({ type: "unsubscribe", feed: "chat", liveChatId: "chat-1" });
         });
@@ -1273,7 +1296,193 @@ describe("SessionHost", () => {
         expect(catalog.listeners.size).toBe(1);
       });
 
-      it("answers each host command to the client that sent it, under its id", async () => {
+      it("answers a view subscribe with the shown chat and project, and sends each change of either as a numbered op of that view", () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1"), new FakeTabChat("chat-2")]);
+        const connection = rawConnection(
+          new SessionHost(
+            new FakeHostChats(),
+            NO_COMMAND_HOST,
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+          )
+        );
+
+        manager.showChat(connection.view, "chat-1");
+        connection.send({ type: "subscribe", feed: "view" });
+        manager.showChat(connection.view, "chat-2");
+        manager.change({ chats: manager.chats });
+        manager.setView(connection.view, { shown: null, scopeId: "garden" });
+
+        expect(connection.received).toEqual([
+          {
+            type: "snapshot",
+            feed: "view",
+            seq: 0,
+            state: { shown: "chat-1", scopeId: "__global__" },
+          },
+          {
+            type: "ops",
+            feed: "view",
+            from: 1,
+            ops: [{ type: "slice", key: "shown", value: "chat-2" }],
+          },
+          {
+            type: "ops",
+            feed: "view",
+            from: 2,
+            ops: [
+              { type: "slice", key: "shown", value: null },
+              { type: "slice", key: "scopeId", value: "garden" },
+            ],
+          },
+        ]);
+      });
+
+      it("stops sending a connection's view once it unsubscribes, and answers a fresh subscribe with the view as it is now", () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
+        const connection = rawConnection(
+          new SessionHost(
+            new FakeHostChats(),
+            NO_COMMAND_HOST,
+            new FakeHostSlice(EMPTY_PICKER_CATALOG),
+            chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+          )
+        );
+        connection.send({ type: "subscribe", feed: "view" });
+
+        connection.send({ type: "unsubscribe", feed: "view" });
+        manager.showChat(connection.view, "chat-1");
+        expect(manager.listeners.size).toBe(0);
+        connection.send({ type: "subscribe", feed: "view" });
+
+        expect(connection.received).toEqual([
+          { type: "snapshot", feed: "view", seq: 0, state: { shown: null, scopeId: "__global__" } },
+          {
+            type: "snapshot",
+            feed: "view",
+            seq: 0,
+            state: { shown: "chat-1", scopeId: "__global__" },
+          },
+        ]);
+      });
+
+      it("opens a view of its own for each connection and sends each connection only its own view", () => {
+        const views = recordingViews();
+        const host = new SessionHost(
+          new FakeHostChats(),
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          { ...NO_HOST_TABS, views }
+        );
+        const desktop = wire(host).client;
+        const phone = wire(host).client;
+
+        desktop.watchView();
+        phone.watchView();
+
+        expect(views.opened).toEqual(["view-1", "view-2"]);
+        expect(desktop.getView()?.shown).toBe("view-1-chat");
+        expect(phone.getView()?.shown).toBe("view-2-chat");
+      });
+
+      it("releases every chat, host and view subscription of a client that is disposed without unsubscribing, and closes its view", () => {
+        const views = recordingViews();
+        const chat = new FakeHostChat();
+        const catalog = new FakeHostSlice(EMPTY_PICKER_CATALOG);
+        const host = new SessionHost(
+          new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
+          catalog,
+          { ...NO_HOST_TABS, views }
+        );
+        const staying = wire(host).client;
+        const leaving = wire(host);
+        staying.watch("chat-1");
+        leaving.client.watch("chat-1");
+        leaving.client.watchHost();
+        leaving.client.watchView();
+
+        leaving.client.dispose();
+        chat.change({ usage: usage(3_000) });
+
+        expect(views.closed).toEqual(["view-2"]);
+        expect(catalog.listeners.size).toBe(0);
+        expect(chat.listeners.size).toBe(1);
+        expect(leaving.received.map((frame) => frame.feed)).toEqual(["chat", "host", "view"]);
+        expect(staying.getState("chat-1")?.usage).toEqual(usage(3_000));
+      });
+
+      it("stops listening to a chat whose last subscriber's client is disposed", () => {
+        const chat = new FakeHostChat();
+        const host = new SessionHost(
+          new FakeHostChats({ "chat-1": chat }),
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          NO_HOST_TABS
+        );
+        const { client } = wire(host);
+        client.watch("chat-1");
+
+        client.dispose();
+
+        expect(chat.listeners.size).toBe(0);
+      });
+
+      it("sends a closed connection nothing, not even the answer to a command it sent before it closed, and ignores what it still sends", async () => {
+        let finish: () => void = () => {};
+        const started = new Promise<void>((resolve) => (finish = resolve));
+        const manager = new FakeTabsManager();
+        manager.createSession = () => started;
+        const host = new SessionHost(
+          new FakeHostChats(),
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+        );
+        const closing = rawConnection(host);
+        const staying = wire(host).client;
+        closing.send({ type: "command", feed: "host", id: 1, command: { name: "createChat" } });
+        const answeredLater = staying.hostCommand({ name: "createChat" });
+
+        closing.close();
+        finish();
+        await answeredLater;
+        closing.send({ type: "subscribe", feed: "host" });
+        closing.send({ type: "subscribe", feed: "view" });
+
+        expect(closing.received).toEqual([]);
+        expect(manager.listeners.size).toBe(0);
+      });
+
+      it("lets two clients each show their own chat and project through view commands, sends neither a frame of the other's view, and closes a client's view when it is disposed", async () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1"), new FakeTabChat("chat-2")]);
+        const host = new SessionHost(
+          new FakeHostChats(),
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+        );
+        const { client: desktop, received: desktopFrames } = wire(host);
+        const phone = wire(host).client;
+        desktop.watchView();
+        phone.watchView();
+
+        await desktop.hostCommand({ name: "showChat", liveChatId: "chat-1" });
+        const desktopViewFrames = desktopFrames.filter((frame) => frame.feed === "view").length;
+        await phone.hostCommand({ name: "enterScope", scopeId: "garden" });
+        await phone.hostCommand({ name: "showChat", liveChatId: "chat-2" });
+
+        expect(desktopFrames.filter((frame) => frame.feed === "view")).toHaveLength(
+          desktopViewFrames
+        );
+        expect(desktop.getView()).toEqual({ shown: "chat-1", scopeId: "__global__" });
+        expect(phone.getView()).toEqual({ shown: "chat-2", scopeId: "garden" });
+        phone.dispose();
+        expect(manager.closedViews).toEqual(["connection-2"]);
+        expect(desktop.getView()).toEqual({ shown: "chat-1", scopeId: "__global__" });
+      });
+
+      it("answers each host command to the client that sent it, under its id, and runs it on that client's own view", async () => {
         const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
         const host = new SessionHost(
           new FakeHostChats(),
@@ -1293,7 +1502,7 @@ describe("SessionHost", () => {
 
         await expect(renamed).resolves.toMatchObject({ ok: false, code: "invalid" });
         await expect(closed).resolves.toEqual({ ok: true });
-        expect(manager.detached).toEqual(["chat-1"]);
+        expect(manager.detached).toEqual([["connection-2", "chat-1"]]);
       });
 
       it("runs a default model save through the host's pickers, and a tab command through its tabs", async () => {
@@ -1336,7 +1545,7 @@ describe("SessionHost", () => {
 
         expect(results).toEqual([{ ok: true }, { ok: true }]);
         expect(persistDefaultSelection).toHaveBeenCalledWith("codex", selection);
-        expect(manager.detached).toEqual(["chat-1"]);
+        expect(manager.detached).toEqual([["connection-1", "chat-1"]]);
       });
 
       it("keeps the host feed's sequence apart from every chat's", () => {
@@ -1488,31 +1697,28 @@ describe("SessionHost", () => {
         expect(received.map((frame) => frame.type === "result" && frame.id)).toEqual([2, 1]);
       });
 
-      it("settles a command still in flight as disconnected when its client is disposed, and drops the host's later result", async () => {
+      it("settles a command still in flight as disconnected when its client is disposed, and the host sends that client no later result", async () => {
         const chat = new FakeHostChat(null, null, PLAN_WAITING);
         let finishDecision = () => {};
-        chat.resolvePlanProposal.mockImplementation(
-          () => new Promise<void>((resolve) => (finishDecision = resolve))
-        );
+        const decision = new Promise<void>((resolve) => (finishDecision = resolve));
+        chat.resolvePlanProposal.mockImplementation(() => decision);
         const host = new SessionHost(
           new FakeHostChats({ "chat-1": chat }),
           NO_COMMAND_HOST,
           new FakeHostSlice(EMPTY_PICKER_CATALOG),
           NO_HOST_TABS
         );
-        let resultArrived = () => {};
-        const hostAnswered = new Promise<void>((resolve) => (resultArrived = resolve));
-        const { client } = wire(host, (frame) => {
-          if (frame.type === "result") resultArrived();
-          return true;
-        });
+        const leaving = wire(host);
+        const staying = wire(host).client;
 
-        const decided = client.command("chat-1", REJECT_PLAN);
-        client.dispose();
+        const decided = leaving.client.command("chat-1", REJECT_PLAN);
+        const answeredLater = staying.command("chat-1", REJECT_PLAN);
+        leaving.client.dispose();
         finishDecision();
-        await hostAnswered;
+        await answeredLater;
 
         await expect(decided).resolves.toMatchObject({ ok: false, code: "disconnected" });
+        expect(leaving.received).toEqual([]);
       });
 
       it("runs a card kind's action registered with the host, and the card's new state reaches the client's replica", async () => {
@@ -1582,6 +1788,29 @@ describe("SessionHost", () => {
         chat.notify();
 
         expect(received.map((frame) => frame.type)).toEqual(["snapshot"]);
+      });
+
+      it("stops sending each connection's view and ends every connection, so a client disposed afterwards closes no view", () => {
+        const views = recordingViews();
+        const listening = new Set<() => void>();
+        views.subscribe = (onChange) => {
+          listening.add(onChange);
+          return () => listening.delete(onChange);
+        };
+        const host = new SessionHost(
+          new FakeHostChats(),
+          NO_COMMAND_HOST,
+          new FakeHostSlice(EMPTY_PICKER_CATALOG),
+          { ...NO_HOST_TABS, views }
+        );
+        const { client } = wire(host);
+        client.watchView();
+
+        host.dispose();
+        client.dispose();
+
+        expect(listening.size).toBe(0);
+        expect(views.closed).toEqual([]);
       });
 
       it("stops listening to the catalog source, the manager and every tabbed chat while a client still subscribes to the host feed", () => {

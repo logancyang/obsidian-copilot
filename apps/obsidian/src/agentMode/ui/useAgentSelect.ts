@@ -5,7 +5,7 @@ import {
   RECOMMENDED_BACKEND_ID,
 } from "@/agentMode/backends/registry";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendId } from "@/agentMode/session/types";
+import type { BackendId, ViewId } from "@/agentMode/session/types";
 import {
   buildAgentSelectRows,
   resolveAgentSelectCta,
@@ -30,7 +30,8 @@ export interface AgentSelectState {
 
 export function useAgentSelect(
   plugin: CopilotPlugin,
-  manager: AgentSessionManager | null | undefined
+  manager: AgentSessionManager | null | undefined,
+  view: ViewId
 ): AgentSelectState {
   const subscribe = React.useCallback(
     (listener: () => void) => manager?.subscribe(listener) ?? (() => {}),
@@ -40,7 +41,7 @@ export function useAgentSelect(
   const isStarting = React.useSyncExternalStore(subscribe, getIsStarting, getIsStarting);
   const descriptors = backendDisplayOrder();
   const states = useBackendInstallStates();
-  const sessionBackendId = useSessionBackendDescriptor(manager).id;
+  const sessionBackendId = useSessionBackendDescriptor(manager, null).id;
   const [pickedId, setPickedId] = React.useState<BackendId | null>(null);
   const selectedId = pickedId ?? sessionBackendId;
 
@@ -90,10 +91,10 @@ export function useAgentSelect(
     }
     if (!manager || manager.getIsStarting()) return;
     manager.setDefaultBackend(id);
-    manager.getOrCreateActiveSession().catch((e) => {
+    manager.getOrCreateShownSession(view).catch((e) => {
       logError("[AgentMode] agent select start failed", e);
     });
-  }, [cta.action, manager, plugin, selectedRow.id]);
+  }, [cta.action, manager, view, plugin, selectedRow.id]);
 
   return { rows, selectedId, select: setPickedId, cta, runCta };
 }
