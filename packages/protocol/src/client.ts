@@ -69,7 +69,6 @@ export class SessionClient<
   }
 
   dispose(): void {
-    if (this.disposed) return;
     this.disposed = true;
     this.disconnect();
     const settles = [...this.inFlight.values()];

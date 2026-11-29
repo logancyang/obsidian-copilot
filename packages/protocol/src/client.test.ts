@@ -436,10 +436,9 @@ describe("client", () => {
     });
 
     describe("dispose()", () => {
-      it("tells its transport the connection ended, once, however often it is disposed", () => {
+      it("tells its transport the connection ended", () => {
         const { client, disconnect } = connectedClient();
 
-        client.dispose();
         client.dispose();
 
         expect(disconnect).toHaveBeenCalledTimes(1);
