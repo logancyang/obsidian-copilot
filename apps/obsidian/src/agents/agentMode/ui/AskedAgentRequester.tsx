@@ -1,9 +1,9 @@
-import type { AskedAgentRequester as Requester } from "@/agentMode/session/types";
+import type { RequesterProfile } from "@/agentMode/session/types";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import React from "react";
 
 export interface AskedAgentRequesterProps {
-  agent: Requester;
+  agent: RequesterProfile;
 }
 
 export const AskedAgentRequester: React.FC<AskedAgentRequesterProps> = ({ agent }) => (
