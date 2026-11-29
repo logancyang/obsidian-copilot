@@ -12,6 +12,7 @@ import type { CommandResult, HostCommand } from "@copilot/protocol/commands";
 import type { ClientFrame } from "@copilot/protocol/frames";
 import { EMPTY_HOST_STATE, type HostOp } from "@copilot/protocol/host";
 import { EMPTY_SESSION_STATE, type SessionOp } from "@copilot/protocol/session";
+import { EMPTY_CLIENT_VIEW, type ClientView, type ViewOp } from "@copilot/protocol/view";
 
 export interface SentCommand {
   liveChatId: string;
@@ -29,6 +30,7 @@ export interface FakeSessionClient {
   settleCommand(index: number, result: LiveChatCommandResult): void;
   setState(liveChatId: string, state: Partial<LiveChatState>): void;
   setHostState(state: Partial<LiveHostState>): void;
+  setView(view: Partial<ClientView>): void;
   watchedLiveChats(): string[];
   watchesHost(): boolean;
 }
@@ -43,7 +45,8 @@ function opsFor(next: Partial<LiveChatState>): SessionOp<LiveChatMessage>[] {
 
 export function fakeSessionClient(
   states: Record<string, Partial<LiveChatState>> = {},
-  hostState: Partial<LiveHostState> = {}
+  hostState: Partial<LiveHostState> = {},
+  view: Partial<ClientView> = {}
 ): FakeSessionClient {
   const current = new Map<string, { state: LiveChatState; seq: number }>(
     Object.entries(states).map(([liveChatId, state]) => [
@@ -56,6 +59,7 @@ export function fakeSessionClient(
     seq: 0,
     watched: false,
   };
+  const shown = { state: { ...EMPTY_CLIENT_VIEW, ...view }, seq: 0, watched: false };
   const watched = new Set<string>();
   const commands: SentCommand[] = [];
   const commandIds: number[] = [];
@@ -75,6 +79,11 @@ export function fakeSessionClient(
         id: frame.id,
         result: hostScript(frame.command),
       });
+    } else if (frame.feed === "view") {
+      shown.watched = frame.type === "subscribe";
+      if (shown.watched) {
+        client.receive({ type: "snapshot", feed: "view", seq: shown.seq, state: shown.state });
+      }
     } else if (frame.feed === "host") {
       host.watched = frame.type === "subscribe";
       if (host.watched) {
@@ -123,6 +132,15 @@ export function fakeSessionClient(
       host.state = { ...host.state, ...next };
       host.seq += ops.length;
       if (host.watched) client.receive({ type: "ops", feed: "host", from, ops });
+    },
+    setView(next) {
+      const ops = (Object.keys(next) as (keyof ClientView)[]).map(
+        (key) => ({ type: "slice", key, value: next[key] }) as ViewOp
+      );
+      const from = shown.seq + 1;
+      shown.state = { ...shown.state, ...next };
+      shown.seq += ops.length;
+      if (shown.watched) client.receive({ type: "ops", feed: "view", from, ops });
     },
     watchedLiveChats: () => [...watched],
     watchesHost: () => host.watched,

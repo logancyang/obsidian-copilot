@@ -1,10 +1,12 @@
 import {
   SessionClientContext,
   useChatCommand,
+  useClientView,
   useHostCommand,
   useHostSlice,
   useLiveChatState,
   useSessionSlice,
+  useViewReader,
 } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import { SessionHost } from "@/agentMode/session/host/SessionHost";
@@ -214,7 +216,7 @@ describe("useSessionSlice", () => {
         sent.push(frame.type);
         toHost(frame);
       });
-      const toHost = host.connect((frame) => client.receive(frame));
+      const toHost = host.connect((frame) => client.receive(frame)).receive;
 
       const { result } = renderHook(() => useLiveChatState("chat-1"), {
         wrapper: withClient(client),
@@ -276,6 +278,51 @@ describe("useSessionSlice", () => {
       );
     });
   });
+  describe("useClientView()", () => {
+    it("returns the connection's view on its very first render, follows each op, and keeps the same object while nothing changed", () => {
+      const fake = fakeSessionClient({}, {}, { shown: "chat-1", scopeId: "garden" });
+      const seen: unknown[] = [];
+
+      const { rerender } = renderHook(
+        () => {
+          const view = useClientView();
+          seen.push(view);
+          return view;
+        },
+        { wrapper: withClient(fake.client) }
+      );
+      rerender();
+      act(() => fake.setView({ shown: "chat-2" }));
+
+      expect(seen[0]).toEqual({ shown: "chat-1", scopeId: "garden" });
+      expect(seen[1]).toBe(seen[0]);
+      expect(seen.at(-1)).toEqual({ shown: "chat-2", scopeId: "garden" });
+    });
+
+    it("watches the view while mounted and releases it on unmount", () => {
+      const fake = fakeSessionClient({}, {}, { shown: "chat-1" });
+      const { unmount } = renderHook(() => useClientView(), { wrapper: withClient(fake.client) });
+
+      expect(fake.client.getView()?.shown).toBe("chat-1");
+      unmount();
+      expect(fake.client.getView()).toBeNull();
+    });
+  });
+
+  describe("useViewReader()", () => {
+    it("reads the view the client holds at call time, and an empty view while nothing watches it", () => {
+      const fake = fakeSessionClient({}, {}, { shown: "chat-1" });
+      const { result } = renderHook(() => useViewReader(), { wrapper: withClient(fake.client) });
+      expect(result.current()).toEqual({ shown: null, scopeId: "__global__" });
+
+      const release = fake.client.watchView();
+      act(() => fake.setView({ shown: "chat-2" }));
+
+      expect(result.current()).toEqual({ shown: "chat-2", scopeId: "__global__" });
+      release();
+    });
+  });
+
   describe("useChatCommand()", () => {
     beforeEach(() => jest.clearAllMocks());
 

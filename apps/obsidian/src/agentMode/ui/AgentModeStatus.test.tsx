@@ -63,7 +63,7 @@ describe("AgentModeStatus", () => {
       const onInstallClick = jest.fn();
       const plugin = { app: {} } as unknown as CopilotPlugin;
 
-      render(<AgentModeStatus plugin={plugin} onInstallClick={onInstallClick} />);
+      render(<AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={onInstallClick} />);
 
       fireEvent.click(screen.getByRole("button", { name: "Install Claude" }));
       expect(onInstallClick).toHaveBeenCalledTimes(1);
@@ -73,7 +73,7 @@ describe("AgentModeStatus", () => {
       installState = { kind: "checking", source: "custom" };
       const plugin = { app: {} } as unknown as CopilotPlugin;
 
-      render(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      render(<AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={jest.fn()} />);
 
       expect(screen.getByText("Checking Claude version…")).toBeTruthy();
       expect(screen.queryByRole("alert")).toBeNull();
@@ -92,7 +92,14 @@ describe("AgentModeStatus", () => {
       } as unknown as AgentSessionManager;
       const plugin = { app: {} } as unknown as CopilotPlugin;
 
-      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+      render(
+        <AgentModeStatus
+          liveChatId={null}
+          manager={manager}
+          plugin={plugin}
+          onInstallClick={jest.fn()}
+        />
+      );
 
       expect(screen.getByRole("alert")).toBeTruthy();
       expect(screen.getByText("Claude ran into a problem")).toBeTruthy();
@@ -121,7 +128,14 @@ describe("AgentModeStatus", () => {
       } as unknown as AgentSessionManager;
       const plugin = { app: {}, manifest: { id: "copilot" } } as unknown as CopilotPlugin;
 
-      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+      render(
+        <AgentModeStatus
+          liveChatId={null}
+          manager={manager}
+          plugin={plugin}
+          onInstallClick={jest.fn()}
+        />
+      );
 
       expect(screen.getByText("Claude update required")).toBeTruthy();
       expect(screen.getByText(message)).toBeTruthy();
@@ -149,18 +163,20 @@ describe("AgentModeStatus", () => {
       };
       const plugin = { app: {}, manifest: { id: "copilot" } } as unknown as CopilotPlugin;
 
-      const { rerender } = render(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      const { rerender } = render(
+        <AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={jest.fn()} />
+      );
 
       fireEvent.click(screen.getByRole("button", { name: "Update" }));
       expect(run).toHaveBeenCalledWith(plugin.app, plugin.manifest);
       managedInstallState = { kind: "running", label: "Downloading… 50%" };
-      rerender(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      rerender(<AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={jest.fn()} />);
       expect(screen.getByRole("button", { name: "Updating…" }).hasAttribute("disabled")).toBe(true);
       expect(screen.getByText("Updating Claude…")).toBeTruthy();
       expect(screen.getByText("Downloading… 50%")).toBeTruthy();
 
       managedInstallState = { kind: "error", message: "npm unavailable" };
-      rerender(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      rerender(<AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={jest.fn()} />);
       expect(screen.getByText("Claude update failed")).toBeTruthy();
       expect(screen.getByText("npm unavailable")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -172,7 +188,7 @@ describe("AgentModeStatus", () => {
         "Could not read /opt/local/custom-agent-runtime/bin/claude. Check the configured path.";
       installState = { kind: "error", message };
       const plugin = { app: {}, manifest: { id: "copilot" } } as unknown as CopilotPlugin;
-      render(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      render(<AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={jest.fn()} />);
       expect(screen.getByText("Claude setup error")).toBeTruthy();
       expect(screen.getByText(message).closest("details")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Configure Claude" }));
@@ -193,7 +209,9 @@ describe("AgentModeStatus", () => {
         failed: false,
       };
       const plugin = { app: {} } as unknown as CopilotPlugin;
-      const { rerender } = render(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      const { rerender } = render(
+        <AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={jest.fn()} />
+      );
 
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
       expect(authState.signIn).toHaveBeenCalledTimes(1);
@@ -203,7 +221,7 @@ describe("AgentModeStatus", () => {
         signingIn: true,
         url: "https://example.com/sign-in",
       };
-      rerender(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      rerender(<AgentModeStatus liveChatId={null} plugin={plugin} onInstallClick={jest.fn()} />);
 
       expect(screen.getByText("Signing in to Claude…")).toBeTruthy();
       expect(screen.getByRole("link", { name: "Open sign-in page" }).getAttribute("href")).toBe(
@@ -221,7 +239,14 @@ describe("AgentModeStatus", () => {
       } as unknown as AgentSessionManager;
       const plugin = { app: {} } as unknown as CopilotPlugin;
 
-      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+      render(
+        <AgentModeStatus
+          liveChatId={null}
+          manager={manager}
+          plugin={plugin}
+          onInstallClick={jest.fn()}
+        />
+      );
 
       expect(screen.getByText("Claude settings changed")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Reload" }));
@@ -238,7 +263,14 @@ describe("AgentModeStatus", () => {
       } as unknown as AgentSessionManager;
       const plugin = { app: {} } as unknown as CopilotPlugin;
 
-      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+      render(
+        <AgentModeStatus
+          liveChatId={null}
+          manager={manager}
+          plugin={plugin}
+          onInstallClick={jest.fn()}
+        />
+      );
 
       const action = screen.getByRole("button", { name: "Reloading\u2026" });
       expect(action.hasAttribute("disabled")).toBe(true);
@@ -255,7 +287,14 @@ describe("AgentModeStatus", () => {
       } as unknown as AgentSessionManager;
       const plugin = { app: {} } as unknown as CopilotPlugin;
 
-      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+      render(
+        <AgentModeStatus
+          liveChatId={null}
+          manager={manager}
+          plugin={plugin}
+          onInstallClick={jest.fn()}
+        />
+      );
 
       expect(screen.getByText("Claude ran into a problem")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();

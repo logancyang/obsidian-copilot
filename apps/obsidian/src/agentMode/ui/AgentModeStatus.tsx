@@ -9,16 +9,23 @@ import { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { Notice } from "obsidian";
+import type { LiveChatId } from "@copilot/protocol/session";
 import React from "react";
 
 interface Props {
   manager?: AgentSessionManager;
+  liveChatId: LiveChatId | null;
   plugin: CopilotPlugin;
   onInstallClick: () => void;
 }
 
-export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallClick }) => {
-  const descriptor = useSessionBackendDescriptor(manager);
+export const AgentModeStatus: React.FC<Props> = ({
+  manager,
+  liveChatId,
+  plugin,
+  onInstallClick,
+}) => {
+  const descriptor = useSessionBackendDescriptor(manager, liveChatId);
   const installState = useBackendInstallState(descriptor);
   const managedInstall = useManagedInstallActionState(descriptor, plugin);
   const auth = useBackendAuthState(descriptor);

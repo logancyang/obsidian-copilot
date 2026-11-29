@@ -5,6 +5,7 @@ import { AgentHome } from "@/agentMode/ui/AgentHome";
 import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
 import { AgentSelectPanel } from "@/agentMode/ui/AgentSelectPanel";
 import { AgentSelectPane } from "@/agentMode/ui/AgentSelectPane";
+import { useClientView } from "@/agentMode/ui/hooks/useSessionSlice";
 import {
   useBackendInstallState,
   useManagedInstallActionState,
@@ -32,7 +33,8 @@ export const AgentModeChat: React.FC<Props> = ({
   updateUserMessageHistory,
 }) => {
   const manager = plugin.agentSessionManager;
-  const descriptor = useSessionBackendDescriptor(manager);
+  const { shown, scopeId } = useClientView();
+  const descriptor = useSessionBackendDescriptor(manager, shown);
   const installState = useBackendInstallState(descriptor);
   const auth = useBackendAuthState(descriptor);
   const awaitingAuth = Boolean(
@@ -52,7 +54,7 @@ export const AgentModeChat: React.FC<Props> = ({
   React.useEffect(() => {
     if (!manager) return;
     if (!preloadReady || managedInstall.kind === "running" || awaitingAuth || signedOut) return;
-    if (manager.getSessionsForScope(manager.getActiveProjectId()).length > 0) return;
+    if (manager.getSessionsForScope(scopeId).length > 0) return;
     if (manager.getIsStarting()) return;
     if (manager.getLastError()) return;
     if (installState.kind !== "ready") return;
@@ -66,6 +68,7 @@ export const AgentModeChat: React.FC<Props> = ({
     managedInstall.kind,
     awaitingAuth,
     signedOut,
+    scopeId,
     tick,
   ]);
 
@@ -75,12 +78,12 @@ export const AgentModeChat: React.FC<Props> = ({
 
   if (!manager) return null;
 
-  const activeSession = manager.getActiveSession();
-  if (activeSession) {
+  const shownChat = shown ? manager.getSession(shown) : null;
+  if (shownChat) {
     return (
       <AgentHome
-        sessionId={activeSession.internalId}
-        chatInputId={activeSession.chatInputId}
+        sessionId={shownChat.internalId}
+        chatInputId={shownChat.chatInputId}
         manager={manager}
         plugin={plugin}
         customAgents={customAgents}
@@ -139,7 +142,12 @@ export const AgentModeChat: React.FC<Props> = ({
   return (
     <div className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
       <div className="tw-flex-1" />
-      <AgentModeStatus manager={manager} plugin={plugin} onInstallClick={handleInstall} />
+      <AgentModeStatus
+        manager={manager}
+        liveChatId={null}
+        plugin={plugin}
+        onInstallClick={handleInstall}
+      />
       <AgentChatControls />
     </div>
   );

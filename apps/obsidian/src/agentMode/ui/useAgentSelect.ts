@@ -40,7 +40,7 @@ export function useAgentSelect(
   const isStarting = React.useSyncExternalStore(subscribe, getIsStarting, getIsStarting);
   const descriptors = backendDisplayOrder();
   const states = useBackendInstallStates();
-  const sessionBackendId = useSessionBackendDescriptor(manager).id;
+  const sessionBackendId = useSessionBackendDescriptor(manager, null).id;
   const [pickedId, setPickedId] = React.useState<BackendId | null>(null);
   const selectedId = pickedId ?? sessionBackendId;
 

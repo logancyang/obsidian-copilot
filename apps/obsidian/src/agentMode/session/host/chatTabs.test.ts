@@ -143,6 +143,26 @@ describe("chatTabs", () => {
       });
     });
 
+    describe("views", () => {
+      it("reads the chat the manager shows and its project for every connection's view, and tells its listener when the manager changes", () => {
+        const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
+        const { views } = tabsOf(manager);
+        const onChange = jest.fn();
+        const stop = views.subscribe(onChange);
+        const first = views.open();
+        const second = views.open();
+
+        manager.change({ activeId: "chat-1", activeProjectId: "garden" });
+
+        expect(views.read(first)).toEqual({ shown: "chat-1", scopeId: "garden" });
+        expect(views.read(second)).toEqual(views.read(first));
+        expect(onChange).toHaveBeenCalledTimes(1);
+        views.close(first);
+        stop();
+        expect(manager.listeners.size).toBe(0);
+      });
+    });
+
     describe("run()", () => {
       it("starts a chat for createChat and answers once the chat exists", async () => {
         const manager = new FakeTabsManager();

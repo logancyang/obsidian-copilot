@@ -1,6 +1,7 @@
 import type { AgentSessionListener } from "@/agentMode/session/AgentSession";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
 import type { HostTabs, TabChat, TabsManager } from "@/agentMode/session/host/chatTabs";
+import { EMPTY_CLIENT_VIEW } from "@copilot/protocol/view";
 import type { LiveChatTab } from "@/agentMode/session/types";
 import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
 import type { AgentSessionStatus } from "@copilot/protocol/session";
@@ -75,6 +76,8 @@ export class FakeTabsManager implements TabsManager {
   readonly detached: string[] = [];
   readonly renamed: Array<[string, string | null]> = [];
   starting = false;
+  activeId: string | null = null;
+  activeProjectId = "__global__";
   createSession: () => Promise<unknown> = async () => {
     this.created.push(this.created.length + 1);
     return null;
@@ -103,9 +106,24 @@ export class FakeTabsManager implements TabsManager {
     this.renamed.push([id, label]);
   }
 
-  change(next: { chats?: FakeTabChat[]; starting?: boolean }): void {
+  getActiveSession(): { internalId: string } | null {
+    return this.activeId ? { internalId: this.activeId } : null;
+  }
+
+  getActiveProjectId(): string {
+    return this.activeProjectId;
+  }
+
+  change(next: {
+    chats?: FakeTabChat[];
+    starting?: boolean;
+    activeId?: string | null;
+    activeProjectId?: string;
+  }): void {
     if (next.chats) this.chats = next.chats;
     if (next.starting !== undefined) this.starting = next.starting;
+    if (next.activeId !== undefined) this.activeId = next.activeId;
+    if (next.activeProjectId !== undefined) this.activeProjectId = next.activeProjectId;
     for (const listener of this.listeners) listener();
   }
 }
@@ -115,5 +133,11 @@ const NO_TABS: readonly LiveChatTab[] = Object.freeze([]);
 export const NO_HOST_TABS: HostTabs = {
   tabs: { read: () => NO_TABS, subscribe: () => () => {} },
   isCreatingChat: { read: () => false, subscribe: () => () => {} },
+  views: {
+    open: () => "view",
+    close: () => {},
+    read: () => EMPTY_CLIENT_VIEW,
+    subscribe: () => () => {},
+  },
   run: async () => ({ ok: false, code: "unsupported", message: "This host has no tabs." }),
 };

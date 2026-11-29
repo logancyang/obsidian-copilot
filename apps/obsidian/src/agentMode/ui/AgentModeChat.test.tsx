@@ -6,7 +6,9 @@ import type { InstallState } from "@/agentMode/session/types";
 import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import type CopilotPlugin from "@/main";
-import { render, screen, waitFor } from "@testing-library/react";
+import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
+import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
+import { act, render as renderTree, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 let mockInstallAction = { kind: "idle" } as { kind: string; label?: string; percent?: number };
@@ -52,29 +54,42 @@ const session = (id: string): AgentSession => ({ internalId: id }) as unknown as
 
 interface ManagerStub {
   activeProjectId: string;
+  shown?: AgentSession;
   scopeSessions: AgentSession[];
   poolSessions: AgentSession[];
   lastError?: string | null;
   starting?: boolean;
 }
 
+let shownView: { shown: string | null; scopeId: string } = { shown: null, scopeId: GLOBAL_SCOPE };
+
+function render(tree: React.ReactElement) {
+  const { client } = fakeSessionClient({}, {}, shownView);
+  return renderTree(tree, {
+    wrapper: ({ children }) => (
+      <SessionClientContext.Provider value={client}>{children}</SessionClientContext.Provider>
+    ),
+  });
+}
+
 function makeManager({
   activeProjectId,
+  shown,
   scopeSessions,
   poolSessions,
   lastError = null,
   starting = false,
 }: ManagerStub) {
   const getOrCreateActiveSession = jest.fn(async () => session("spawned"));
+  shownView = { shown: shown?.internalId ?? null, scopeId: activeProjectId };
   const manager = {
     subscribe: jest.fn(() => () => {}),
     isPreloadReady: jest.fn(() => true),
     getSessions: jest.fn(() => poolSessions),
     getSessionsForScope: jest.fn(() => scopeSessions),
-    getActiveProjectId: jest.fn(() => activeProjectId),
     getIsStarting: jest.fn(() => starting),
     getLastError: jest.fn(() => lastError),
-    getActiveSession: jest.fn(() => null),
+    getSession: jest.fn((id: string) => (id === shown?.internalId ? shown : null)),
     getOrCreateActiveSession,
   } as unknown as AgentSessionManager & { getOrCreateActiveSession: jest.Mock };
   return { manager, getOrCreateActiveSession };
@@ -171,6 +186,43 @@ describe("AgentModeChat", () => {
       renderChat(manager);
 
       await waitFor(() => expect(getOrCreateActiveSession).toHaveBeenCalledTimes(1));
+      expect(manager.getSessionsForScope).toHaveBeenCalledWith("project-1");
+    });
+
+    it("renders the chat its connection's view shows, follows the view to the next chat, and shows no chat once the view shows none", () => {
+      const first = { internalId: "s-1", chatInputId: "input-1" } as AgentSession;
+      const second = { internalId: "s-2", chatInputId: "input-2" } as AgentSession;
+      const { manager } = makeManager({
+        activeProjectId: GLOBAL_SCOPE,
+        scopeSessions: [first, second],
+        poolSessions: [first, second],
+      });
+      (manager.getSession as jest.Mock).mockImplementation(
+        (id: string) => [first, second].find((chat) => chat.internalId === id) ?? null
+      );
+      const fake = fakeSessionClient({}, {}, { shown: "s-1", scopeId: GLOBAL_SCOPE });
+      renderTree(
+        <SessionClientContext.Provider value={fake.client}>
+          <AgentModeChat
+            plugin={{ app: {}, agentSessionManager: manager } as unknown as CopilotPlugin}
+            customAgents={undefined}
+            hiddenAgentChats={undefined}
+            onSaveChat={() => {}}
+            updateUserMessageHistory={() => {}}
+          />
+        </SessionClientContext.Provider>
+      );
+      expect(mockAgentHome).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sessionId: "s-1", chatInputId: "input-1" })
+      );
+
+      act(() => fake.setView({ shown: "s-2" }));
+      expect(mockAgentHome).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sessionId: "s-2", chatInputId: "input-2" })
+      );
+
+      act(() => fake.setView({ shown: null }));
+      expect(screen.queryByTestId("agent-home")).toBeNull();
     });
 
     it("spawns the global scope's session when global is empty but a project still has sessions", async () => {
@@ -201,10 +253,10 @@ describe("AgentModeChat", () => {
     it("hands the open chat's Agent Home the custom agent store and the asked agents' chats it was given, which the plugin no longer holds (https://github.com/Brevilabs/obsidian-copilot-private/issues/984)", () => {
       const { manager } = makeManager({
         activeProjectId: GLOBAL_SCOPE,
+        shown: session("global-1"),
         scopeSessions: [session("global-1")],
         poolSessions: [session("global-1")],
       });
-      (manager.getActiveSession as jest.Mock).mockReturnValue(session("global-1"));
       const customAgents = {} as CustomAgentStore;
       const hiddenAgentChats = {} as HiddenAgentChats;
 
@@ -305,10 +357,10 @@ describe("AgentModeChat", () => {
         const active = { internalId: "s-1", chatInputId: "chat-1" } as AgentSession;
         const { manager } = makeManager({
           activeProjectId: GLOBAL_SCOPE,
+          shown: active,
           scopeSessions: [active],
           poolSessions: [active],
         });
-        (manager.getActiveSession as jest.Mock).mockReturnValue(active);
         const { rerender } = renderChat(manager);
         const home = screen.getByTestId("agent-home");
         mockInstallState = state;

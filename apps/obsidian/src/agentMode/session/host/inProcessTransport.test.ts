@@ -153,7 +153,7 @@ describe("inProcessTransport", () => {
       const client = connectInProcess({
         connect: (toClient) => {
           const toHost = host.connect((frame) => toClient(record(frame)));
-          return (frame) => toHost(record(frame));
+          return { receive: (frame) => toHost.receive(record(frame)), close: toHost.close };
         },
       });
       function record<F extends ClientFrame | HostFrame>(frame: F): F {
@@ -193,7 +193,7 @@ describe("inProcessTransport", () => {
       const client = connectInProcess({
         connect: (toClient) => {
           const toHost = host.connect((frame) => toClient(record(frame)));
-          return (frame) => toHost(record(frame));
+          return { receive: (frame) => toHost.receive(record(frame)), close: toHost.close };
         },
       });
       function record<F extends ClientFrame | HostFrame>(frame: F): F {
@@ -221,6 +221,46 @@ describe("inProcessTransport", () => {
         "invalid",
       ]);
       for (const frame of crossed) {
+        expect(findNonPlainField(frame)).toBeNull();
+        expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);
+      }
+    });
+
+    it("ends the client's connection on the host when the client is disposed, so the host stops listening for it", () => {
+      const chat = new FakeHostChat(USAGE);
+      const client = connectInProcess(hostWith(chat));
+      client.watch("chat-1");
+
+      client.dispose();
+
+      expect(chat.listeners.size).toBe(0);
+    });
+
+    it("outside production, carries the connection's view in frozen frames of plain data a JSON round trip leaves unchanged", () => {
+      const manager = new FakeTabsManager([new FakeTabChat("chat-1")]);
+      manager.activeId = "chat-1";
+      const crossed: HostFrame[] = [];
+      const host = new SessionHost(
+        new FakeHostChats(),
+        NO_COMMAND_HOST,
+        new FakeHostSlice(EMPTY_PICKER_CATALOG),
+        chatTabs(manager, ({ agentSlug }) => ({ agentSlug, askedAgentWaitsOn: null }))
+      );
+      const client = connectInProcess({
+        connect: (toClient) =>
+          host.connect((frame) => {
+            crossed.push(frame);
+            toClient(frame);
+          }),
+      });
+
+      client.watchView();
+      manager.change({ activeId: null, activeProjectId: "garden" });
+
+      expect(client.getView()).toEqual({ shown: null, scopeId: "garden" });
+      expect(crossed.map((frame) => frame.type)).toEqual(["snapshot", "ops"]);
+      for (const frame of crossed) {
+        expect(Object.isFrozen(frame)).toBe(true);
         expect(findNonPlainField(frame)).toBeNull();
         expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);
       }

@@ -6,7 +6,7 @@ import {
   type CommandHost,
 } from "@/agentMode/session/host/chatCommands";
 import { setDefaultModel } from "@/agentMode/session/host/chatPickers";
-import type { HostTabs } from "@/agentMode/session/host/chatTabs";
+import type { HostTabs, ViewId } from "@/agentMode/session/host/chatTabs";
 import { toReportedModel } from "@/agentMode/session/host/pickerCatalog";
 import { findModelEntry } from "@/agentMode/session/translateBackendState";
 import type {
@@ -39,6 +39,7 @@ import {
   type SliceKey,
 } from "@copilot/protocol/session";
 import type { TranscriptOp } from "@copilot/protocol/transcript";
+import type { ClientView, ViewOp } from "@copilot/protocol/view";
 
 export type HostChat = CommandChat &
   Pick<
@@ -204,6 +205,11 @@ export interface HostSliceSource<T> {
 
 type Connection = (frame: HostFrame<LiveChatMessage, LiveChatTab>) => void;
 
+export interface HostConnection {
+  receive(frame: ClientFrame<LiveChatMessage>): void;
+  close(): void;
+}
+
 type HostSlices = { [K in keyof LiveHostState]: HostSliceSource<LiveHostState[K]> };
 
 type LiveChatOp = SessionOp<LiveChatMessage>;
@@ -221,6 +227,11 @@ interface LiveChat extends Feed<LiveChatSlices> {
   transcriptOps: AgentTranscriptOp[];
 }
 
+interface ConnectionState {
+  viewId: ViewId;
+  viewFeed: Feed<ClientView> | null;
+}
+
 function applyToSlices(slices: LiveChatSlices, op: LiveChatOp): LiveChatSlices {
   return op.type === "slice" ? applySliceOp(slices, op) : slices;
 }
@@ -228,6 +239,7 @@ function applyToSlices(slices: LiveChatSlices, op: LiveChatOp): LiveChatSlices {
 export class SessionHost {
   private readonly liveChats = new Map<LiveChatId, LiveChat>();
   private hostFeed: Feed<LiveHostState> | null = null;
+  private readonly connections = new Map<Connection, ConnectionState>();
   private readonly hostSlices: HostSlices;
 
   constructor(
@@ -239,8 +251,16 @@ export class SessionHost {
     this.hostSlices = { pickerCatalog, tabs: tabs.tabs, isCreatingChat: tabs.isCreatingChat };
   }
 
-  connect(connection: Connection): (frame: ClientFrame<LiveChatMessage>) => void {
-    return (frame) => this.receive(connection, frame);
+  // A connection holds feeds and a view on the host until it ends, so a client that goes away without unsubscribing releases what it held. https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+  connect(connection: Connection): HostConnection {
+    const state: ConnectionState = { viewId: this.tabs.views.open(), viewFeed: null };
+    this.connections.set(connection, state);
+    return {
+      receive: (frame) => {
+        if (this.connections.has(connection)) this.receive(connection, state, frame);
+      },
+      close: () => this.disconnect(connection),
+    };
   }
 
   dispose(): void {
@@ -248,15 +268,46 @@ export class SessionHost {
     this.liveChats.clear();
     this.hostFeed?.stopListening();
     this.hostFeed = null;
+    for (const state of this.connections.values()) this.unsubscribeView(state);
+    this.connections.clear();
   }
 
-  private receive(connection: Connection, frame: ClientFrame<LiveChatMessage>): void {
+  private disconnect(connection: Connection): void {
+    const state = this.connections.get(connection);
+    if (!state) return;
+    this.connections.delete(connection);
+    for (const [liveChatId, live] of this.liveChats) {
+      if (live.subscribers.has(connection) && leave(live, connection)) {
+        this.liveChats.delete(liveChatId);
+      }
+    }
+    if (this.hostFeed?.subscribers.has(connection) && leave(this.hostFeed, connection)) {
+      this.hostFeed = null;
+    }
+    this.unsubscribeView(state);
+    this.tabs.views.close(state.viewId);
+  }
+
+  private answer(connection: Connection, frame: HostFrame<LiveChatMessage, LiveChatTab>): void {
+    if (this.connections.has(connection)) connection(frame);
+  }
+
+  private receive(
+    connection: Connection,
+    state: ConnectionState,
+    frame: ClientFrame<LiveChatMessage>
+  ): void {
+    if (frame.feed === "view") {
+      if (frame.type === "subscribe") this.subscribeView(connection, state);
+      else this.unsubscribeView(state);
+      return;
+    }
     if (frame.feed === "host") {
       if (frame.type === "subscribe") this.subscribeHost(connection);
       else if (frame.type === "command") {
         const { id, command } = frame;
         void this.runHostCommand(command).then((result) =>
-          connection({ type: "result", feed: "host", id, result })
+          this.answer(connection, { type: "result", feed: "host", id, result })
         );
       } else if (this.hostFeed && leave(this.hostFeed, connection)) this.hostFeed = null;
       return;
@@ -274,7 +325,13 @@ export class SessionHost {
         const { liveChatId, id, command } = frame;
         const chat = this.chats.getSession(liveChatId);
         void runChatCommand(chat, command, this.commandHost).then((result) =>
-          connection({ type: "result", feed: "chat", liveChatId, id, result: plainResult(result) })
+          this.answer(connection, {
+            type: "result",
+            feed: "chat",
+            liveChatId,
+            id,
+            result: plainResult(result),
+          })
         );
         return;
       }
@@ -315,6 +372,29 @@ export class SessionHost {
     const feed = this.hostFeed ?? this.openHost();
     feed.subscribers.add(connection);
     connection({ type: "snapshot", feed: "host", seq: feed.seq, state: feed.state });
+  }
+
+  private subscribeView(connection: Connection, state: ConnectionState): void {
+    const feed = state.viewFeed ?? this.openView(connection, state.viewId);
+    state.viewFeed = feed;
+    this.publishView(feed, state.viewId);
+    connection({ type: "snapshot", feed: "view", seq: feed.seq, state: feed.state });
+  }
+
+  private unsubscribeView(state: ConnectionState): void {
+    state.viewFeed?.stopListening();
+    state.viewFeed = null;
+  }
+
+  private openView(connection: Connection, viewId: ViewId): Feed<ClientView> {
+    const feed: Feed<ClientView> = {
+      state: this.tabs.views.read(viewId),
+      seq: 0,
+      subscribers: new Set([connection]),
+      stopListening: () => {},
+    };
+    feed.stopListening = this.tabs.views.subscribe(() => this.publishView(feed, viewId));
+    return feed;
   }
 
   private open(liveChatId: LiveChatId): LiveChat | null {
@@ -391,6 +471,14 @@ export class SessionHost {
     if (Object.is(value, feed.state[key])) return;
     const ops = [{ type: "slice", key, value }] as HostOp<LiveChatTab>[];
     broadcast(feed, ops, applySliceOp, (from) => ({ type: "ops", feed: "host", from, ops }));
+  }
+
+  private publishView(feed: Feed<ClientView>, viewId: ViewId): void {
+    const view = this.tabs.views.read(viewId);
+    const ops = (Object.keys(view) as (keyof ClientView)[])
+      .filter((key) => !Object.is(view[key], feed.state[key]))
+      .map((key) => ({ type: "slice", key, value: view[key] }) as ViewOp);
+    broadcast(feed, ops, applySliceOp, (from) => ({ type: "ops", feed: "view", from, ops }));
   }
 }
 
