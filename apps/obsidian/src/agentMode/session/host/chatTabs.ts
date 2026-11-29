@@ -37,7 +37,7 @@ export interface TabsManager {
   closeView(view: ViewId): void;
   getView(view: ViewId): ClientView;
   showChat(view: ViewId, id: string | null): void;
-  enterProject(view: ViewId, projectId: ProjectScopeId): Promise<void>;
+  enterProject(view: ViewId, projectId: ProjectScopeId): Promise<boolean>;
 }
 
 export interface HostViews {
@@ -163,8 +163,8 @@ export function chatTabs(
       case "enterScope":
         if (typeof command.scopeId !== "string") return refuse("invalid", "No project named.");
         try {
-          await manager.enterProject(view, command.scopeId);
-          return OK;
+          if (await manager.enterProject(view, command.scopeId)) return OK;
+          return refuse("invalid", "The host has no such project.");
         } catch (error) {
           logError("[AgentMode] enterScope failed", error);
           return refuse("failed", "The host could not open that project.");

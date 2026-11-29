@@ -83,9 +83,10 @@ export class FakeTabsManager implements TabsManager {
     this.created.push(view);
     return null;
   };
-  enterProject: (view: string, projectId: string) => Promise<void> = async (view, projectId) => {
+  enterProject: (view: string, projectId: string) => Promise<boolean> = async (view, projectId) => {
     this.entered.push([view, projectId]);
     this.setView(view, { scopeId: projectId });
+    return true;
   };
 
   constructor(public chats: FakeTabChat[] = []) {}

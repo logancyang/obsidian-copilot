@@ -1,3 +1,4 @@
+import { EMPTY_CLIENT_VIEW } from "@copilot/protocol/view";
 import { chatTabs, type TabChat } from "@/agentMode/session/host/chatTabs";
 import { FakeTabChat, FakeTabsManager } from "@/agentMode/session/host/testing/fakeTabsManager";
 import type { LiveChatTab } from "@/agentMode/session/types";
@@ -230,6 +231,16 @@ describe("chatTabs", () => {
           tabsOf(manager).run({ name: "enterScope", scopeId: "garden" }, "phone")
         ).resolves.toEqual({ ok: true });
         expect(manager.entered).toEqual([["phone", "garden"]]);
+      });
+
+      it(`refuses enterScope for a project the host does not have as invalid (${ISSUE})`, async () => {
+        const manager = new FakeTabsManager();
+        manager.enterProject = async () => false;
+
+        await expect(
+          tabsOf(manager).run({ name: "enterScope", scopeId: "deleted" }, "phone")
+        ).resolves.toMatchObject({ ok: false, code: "invalid" });
+        expect(manager.getView("phone")).toEqual(EMPTY_CLIENT_VIEW);
       });
 
       it(`answers enterScope as failed without the error's text when the project cannot open, and logs the error on the host (${ISSUE})`, async () => {

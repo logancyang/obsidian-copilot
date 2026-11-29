@@ -8547,6 +8547,17 @@ describe("AgentSessionManager", () => {
         expect(mgr.getView(VIEW)).toEqual({ shown: desktopChat.internalId, scopeId: GLOBAL_SCOPE });
       });
 
+      it(`answers whether the view entered the project, and leaves a view asked for a project that does not exist as it was (${VIEWS_ISSUE})`, async () => {
+        const mgr = buildManager();
+        mgr.openView("phone");
+        const chat = await createWorkedSession(mgr);
+
+        const entered = await mgr.enterProject(VIEW, "deleted-project");
+
+        expect([entered, await mgr.enterProject("phone", PROJECT_ID)]).toEqual([false, true]);
+        expect(mgr.getView(VIEW)).toEqual({ shown: chat.internalId, scopeId: GLOBAL_SCOPE });
+      });
+
       it(`restores each view's own last chat when it comes back to the global chats (${VIEWS_ISSUE})`, async () => {
         const mgr = buildManager();
         mgr.openView("phone");

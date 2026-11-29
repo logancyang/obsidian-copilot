@@ -1127,13 +1127,13 @@ export class AgentSessionManager {
     return ids;
   }
 
-  async enterProject(viewId: ViewId, projectId: ProjectScopeId): Promise<void> {
-    if (this.disposed) return;
+  async enterProject(viewId: ViewId, projectId: ProjectScopeId): Promise<boolean> {
+    if (this.disposed) return false;
     const view = this.views.get(viewId);
-    if (!view) return;
+    if (!view) return false;
     if (projectId !== GLOBAL_SCOPE && !getCachedProjectRecordById(projectId)) {
       new Notice("This project no longer exists. Restore it to open its chats.");
-      return;
+      return false;
     }
     const current = this.getShownSession(viewId);
     if (
@@ -1142,7 +1142,7 @@ export class AgentSessionManager {
       current.projectId === projectId &&
       current.getStatus() !== "closed"
     ) {
-      return;
+      return true;
     }
 
     const previousProjectId = view.projectId;
@@ -1159,7 +1159,7 @@ export class AgentSessionManager {
         reusable.clearNeedsAttention();
         this.notify();
         this.touchProjectUsage(view, projectId);
-        return;
+        return true;
       }
       view.shown = null;
       this.notify();
@@ -1171,7 +1171,7 @@ export class AgentSessionManager {
         scopeSeq
       );
       this.touchProjectUsage(view, projectId);
-      return;
+      return true;
     }
 
     const restored = this.restoreScopeShownSession(view, projectId);
@@ -1181,13 +1181,14 @@ export class AgentSessionManager {
       restored.clearNeedsAttention();
       this.notify();
       this.touchProjectUsage(view, projectId);
-      return;
+      return true;
     }
 
     view.shown = null;
     this.notify();
     await this.getOrCreateShownSession(viewId);
     this.touchProjectUsage(view, projectId);
+    return true;
   }
 
   private detachSessionsForProjectEntry(
