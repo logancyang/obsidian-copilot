@@ -383,12 +383,14 @@ describe("AgentTabStrip", () => {
       const element = screen.getByRole("tab", { name: /Launch video plan/ });
       expect(element.className).toContain("tw-w-32");
       expect(element.querySelector("img")?.className).toContain("tw-size-4");
+      expect(element.firstElementChild?.className).toContain("tw-size-4");
 
       openOverflow("Show 1 more chat");
 
       const row = screen.getByRole("menuitem", { name: /October books/ });
       expect(iconOf(row)).toEqual({ face: "face:leo", ring: true, spinner: false });
       expect(row.querySelector("img")?.className).toContain("tw-size-5");
+      expect(row.firstElementChild?.className).toContain("tw-size-5");
     });
 
     it(`dots a chat orange while an agent it asked waits on the user and green once it finished while the user was elsewhere, and none on a chat that doesn't want the user (${DOTS_ISSUE})`, () => {
