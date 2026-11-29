@@ -1,5 +1,6 @@
 import {
   SessionClientContext,
+  useChatCommand,
   useHostSlice,
   useLiveChatState,
   useSessionSlice,
@@ -13,18 +14,24 @@ import {
 } from "@/agentMode/session/host/testing/fakeHostChats";
 import type { LiveChatClient } from "@/agentMode/session/types";
 import { SessionClient } from "@copilot/protocol/client";
+import type { ChatCommand } from "@copilot/protocol/commands";
 import type { ClientFrame } from "@copilot/protocol/frames";
 import { EMPTY_PICKER_CATALOG, type PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import type { PlanUsage } from "@copilot/protocol/planUsage";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
+import { logWarn } from "@/logger";
 import { act, renderHook } from "@testing-library/react";
 import * as React from "react";
+
+jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 const usage = (usedTokens: number): SessionUsage => ({ usedTokens, updatedAt: 1 });
 const PLAN_USAGE: PlanUsage = {
   windows: [{ id: "weekly", label: "Weekly", percent: 4 }],
   updatedAt: 1,
 };
+
+const REJECT_PLAN: ChatCommand = { name: "resolvePlan", proposalId: "plan-1", decision: "reject" };
 
 const CATALOG: PickerCatalog = { defaultAgent: "claude", agents: [] };
 const LATER_CATALOG: PickerCatalog = { defaultAgent: "codex", agents: [] };
@@ -262,6 +269,51 @@ describe("useSessionSlice", () => {
       expect(() => renderHook(() => useHostSlice("pickerCatalog"))).toThrow(
         "useHostSlice needs a SessionClientContext provider above it."
       );
+    });
+  });
+  describe("useChatCommand()", () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it("sends a command to the hook's live chat through the client and settles with its result", async () => {
+      const fake = fakeSessionClient();
+      const { result } = renderHook(() => useChatCommand("chat-1"), {
+        wrapper: withClient(fake.client),
+      });
+
+      const outcome = await result.current(REJECT_PLAN);
+
+      expect(outcome).toEqual({ ok: true });
+      expect(fake.commands).toEqual([{ liveChatId: "chat-1", command: REJECT_PLAN }]);
+      expect(logWarn).not.toHaveBeenCalled();
+    });
+
+    it("logs a refused command with its name, code and reason, and still hands the refusal back", async () => {
+      const fake = fakeSessionClient();
+      fake.answerCommands(() => ({ ok: false, code: "not_pending", message: "Already decided." }));
+      const { result } = renderHook(() => useChatCommand("chat-1"), {
+        wrapper: withClient(fake.client),
+      });
+
+      const outcome = await result.current(REJECT_PLAN);
+
+      expect(outcome).toMatchObject({ ok: false, code: "not_pending" });
+      expect(logWarn).toHaveBeenCalledWith(
+        "[AgentMode] resolvePlan refused (not_pending): Already decided."
+      );
+    });
+
+    it("keeps the same send function across renders of the same chat, and a new one for another chat", () => {
+      const fake = fakeSessionClient();
+      const { result, rerender } = renderHook(({ id }) => useChatCommand(id), {
+        wrapper: withClient(fake.client),
+        initialProps: { id: "chat-1" },
+      });
+      const first = result.current;
+
+      rerender({ id: "chat-1" });
+      expect(result.current).toBe(first);
+      rerender({ id: "chat-2" });
+      expect(result.current).not.toBe(first);
     });
   });
 });

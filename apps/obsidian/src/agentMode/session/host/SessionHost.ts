@@ -1,5 +1,6 @@
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentTranscriptOp } from "@/agentMode/session/AgentMessageStore";
+import { runChatCommand, type CommandChat } from "@/agentMode/session/host/chatCommands";
 import type {
   AgentChatMessage,
   AskUserQuestionPrompt,
@@ -142,6 +143,7 @@ function changedSliceKeys(before: LiveChatSlices, after: LiveChatSlices): SliceK
 
 export interface HostChats {
   getSession(id: string): HostChat | null;
+  getChatUIState(id: string): CommandChat | null;
 }
 
 export interface HostSliceSource<T> {
@@ -203,6 +205,14 @@ export class SessionHost {
       case "unsubscribe": {
         const live = this.liveChats.get(frame.liveChatId);
         if (live && leave(live, connection)) this.liveChats.delete(frame.liveChatId);
+        return;
+      }
+      case "command": {
+        const { liveChatId, id, command } = frame;
+        const chat = this.chats.getChatUIState(liveChatId);
+        void runChatCommand(chat, command).then((result) =>
+          connection({ type: "result", feed: "chat", liveChatId, id, result })
+        );
         return;
       }
     }

@@ -8,7 +8,15 @@ import {
 } from "@/agentMode/session/host/testing/fakeHostChats";
 import { EMPTY_PICKER_CATALOG } from "@copilot/protocol/pickerCatalog";
 import type { SessionClient } from "@copilot/protocol/client";
+import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
+import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
+import { findNonPlainField } from "@copilot/protocol/plainData";
+import { fakeCommandChat } from "@/agentMode/session/host/testing/fakeCommandChat";
+import { writePermissionRequest } from "@/agentMode/session/testing/permissionPrompts";
+import type { CurrentPlan } from "@/agentMode/session/types";
 import type { SessionUsage } from "@copilot/protocol/sessionUsage";
+
+jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 const USAGE: SessionUsage = { usedTokens: 1_000, contextWindow: 200_000, updatedAt: 1 };
 const LATER_USAGE: SessionUsage = { usedTokens: 2_000, contextWindow: 200_000, updatedAt: 2 };
@@ -19,6 +27,23 @@ function hostWith(chat: FakeHostChat): SessionHost {
     new FakeHostSlice(EMPTY_PICKER_CATALOG)
   );
 }
+
+const EVERY_COMMAND: readonly ChatCommand[] = [
+  { name: "resolvePermission", toolCallId: "tc-write", optionId: "allow_once" },
+  { name: "resolvePermission", toolCallId: "tc-write", optionId: "allow_always" },
+  { name: "answerQuestion", requestId: "q-1", answers: { "Which?": "a" } },
+  { name: "resolvePlan", proposalId: "plan-1", decision: "feedback", feedbackText: "Shorter" },
+];
+
+const PENDING_PLAN: CurrentPlan = {
+  id: "plan-1",
+  revision: 1,
+  body: "# Plan",
+  title: "Plan",
+  permissionGated: true,
+  pendingToolCallId: "plan-call",
+  decision: "pending",
+};
 
 function asProductionBuild<T>(run: () => T): T {
   const nodeEnv = process.env.NODE_ENV;
@@ -89,6 +114,44 @@ describe("inProcessTransport", () => {
       expect(client.getState("chat-2")?.usage).toEqual(LATER_USAGE);
     });
 
+    it("carries every chat command and each kind of result as plain data a JSON round trip leaves unchanged", async () => {
+      const { chat } = fakeCommandChat({
+        permissions: [writePermissionRequest()],
+        plan: PENDING_PLAN,
+        planPermission: true,
+      });
+      chat.resolvePlanProposal.mockRejectedValue(new Error("plan decision failed"));
+      const host = new SessionHost(
+        new FakeHostChats({}, { "chat-1": chat }),
+        new FakeHostSlice(EMPTY_PICKER_CATALOG)
+      );
+      const crossed: (ClientFrame | HostFrame)[] = [];
+      const client = connectInProcess({
+        connect: (toClient) => {
+          const toHost = host.connect((frame) => toClient(record(frame)));
+          return (frame) => toHost(record(frame));
+        },
+      });
+      function record<F extends ClientFrame | HostFrame>(frame: F): F {
+        crossed.push(frame);
+        return frame;
+      }
+
+      const results: CommandResult[] = await Promise.all([
+        ...EVERY_COMMAND.map((command) => client.command("chat-1", command)),
+        client.command("chat-closed", EVERY_COMMAND[0]),
+      ]);
+
+      expect(new Set(results.map((result) => (result.ok ? "ok" : result.code)))).toEqual(
+        new Set(["ok", "invalid", "not_pending", "failed", "unknown_chat"])
+      );
+      expect(crossed).toHaveLength(2 * (EVERY_COMMAND.length + 1));
+      for (const frame of crossed) {
+        expect(findNonPlainField(frame)).toBeNull();
+        expect(JSON.parse(JSON.stringify(frame))).toEqual(frame);
+      }
+    });
+
     it("outside production, rejects a host frame holding a value JSON cannot carry and names its field", () => {
       const chat = new FakeHostChat(USAGE);
       const client = connectInProcess(hostWith(chat));
@@ -98,6 +161,24 @@ describe("inProcessTransport", () => {
       expect(() => chat.change({ usage: notPlain })).toThrow(
         'A chat protocol frame holds function at "ops[0].value.read", which cannot cross to another process.'
       );
+    });
+
+    it("outside production, refuses to send a command holding a value JSON cannot carry", async () => {
+      const { chat } = fakeCommandChat();
+      const client = connectInProcess(
+        new SessionHost(
+          new FakeHostChats({}, { "chat-1": chat }),
+          new FakeHostSlice(EMPTY_PICKER_CATALOG)
+        )
+      );
+
+      await expect(
+        client.command("chat-1", {
+          name: "answerQuestion",
+          requestId: "q-1",
+          answers: { when: new Date(0) } as never,
+        })
+      ).rejects.toThrow('holds Date at "command.answers.when"');
     });
 
     it("outside production, rejects a snapshot holding a class instance before the client sees it", () => {

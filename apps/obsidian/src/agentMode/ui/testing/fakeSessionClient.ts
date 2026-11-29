@@ -1,11 +1,22 @@
 import type { LiveChatClient, LiveChatMessage, LiveChatState } from "@/agentMode/session/types";
 import { SessionClient } from "@copilot/protocol/client";
+import type { ChatCommand, CommandResult } from "@copilot/protocol/commands";
 import type { ClientFrame } from "@copilot/protocol/frames";
 import { EMPTY_HOST_STATE, type HostOp, type HostState } from "@copilot/protocol/host";
 import { EMPTY_SESSION_STATE, type SessionOp } from "@copilot/protocol/session";
 
+export interface SentCommand {
+  liveChatId: string;
+  command: ChatCommand;
+}
+
+export type CommandScript = (sent: SentCommand) => CommandResult | null;
+
 export interface FakeSessionClient {
   client: LiveChatClient;
+  commands: SentCommand[];
+  answerCommands(script: CommandScript): void;
+  settleCommand(index: number, result: CommandResult): void;
   setState(liveChatId: string, state: Partial<LiveChatState>): void;
   setHostState(state: Partial<HostState>): void;
   watchedLiveChats(): string[];
@@ -32,6 +43,9 @@ export function fakeSessionClient(
   );
   const host = { state: { ...EMPTY_HOST_STATE, ...hostState }, seq: 0, watched: false };
   const watched = new Set<string>();
+  const commands: SentCommand[] = [];
+  const commandIds: number[] = [];
+  let script: CommandScript = () => ({ ok: true });
   const entry = (liveChatId: string) => {
     if (!current.has(liveChatId)) current.set(liveChatId, { state: EMPTY_SESSION_STATE, seq: 0 });
     return current.get(liveChatId)!;
@@ -48,11 +62,24 @@ export function fakeSessionClient(
       client.receive({ type: "snapshot", feed: "chat", liveChatId: frame.liveChatId, seq, state });
     } else if (frame.type === "unsubscribe") {
       watched.delete(frame.liveChatId);
+    } else if (frame.type === "command") {
+      const sent = { liveChatId: frame.liveChatId, command: frame.command };
+      commands.push(sent);
+      commandIds.push(frame.id);
+      const result = script(sent);
+      if (result) settle(commands.length - 1, result);
     }
+  };
+  const settle = (index: number, result: CommandResult): void => {
+    const { liveChatId } = commands[index];
+    client.receive({ type: "result", feed: "chat", liveChatId, id: commandIds[index], result });
   };
   const client = new SessionClient<LiveChatMessage>(answer);
   return {
     client,
+    commands,
+    answerCommands: (next) => (script = next),
+    settleCommand: settle,
     setState(liveChatId, next) {
       const held = entry(liveChatId);
       const ops = opsFor(next);

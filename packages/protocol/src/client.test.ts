@@ -1,4 +1,5 @@
 import { SessionClient } from "@copilot/protocol/client";
+import type { CommandResult } from "@copilot/protocol/commands";
 import type { ClientFrame, HostFrame } from "@copilot/protocol/frames";
 import type { PickerCatalog } from "@copilot/protocol/pickerCatalog";
 import { EMPTY_SESSION_STATE, type SessionState } from "@copilot/protocol/session";
@@ -22,6 +23,16 @@ function catalogOps(from: number, pickerCatalog: PickerCatalog): HostFrame {
     from,
     ops: [{ type: "slice", key: "pickerCatalog", value: pickerCatalog }],
   };
+}
+
+const NOT_PENDING: CommandResult = {
+  ok: false,
+  code: "not_pending",
+  message: "That question was already answered.",
+};
+
+function result(id: number, outcome: CommandResult, liveChatId = "chat-1"): HostFrame {
+  return { type: "result", feed: "chat", liveChatId, id, result: outcome };
 }
 
 function connectedClient(): { client: SessionClient; sent: ClientFrame[] } {
@@ -227,6 +238,112 @@ describe("client", () => {
 
         expect(client.getState("chat-1")).toBeNull();
         expect(listener).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("command()", () => {
+      it("sends the command to its live chat under a fresh id and settles with the result the host sends for that id", async () => {
+        const { client, sent } = connectedClient();
+
+        const settled = client.command("chat-1", {
+          name: "resolvePermission",
+          toolCallId: "call-1",
+          optionId: "allow_once",
+        });
+        client.receive(result(1, { ok: true }));
+
+        expect(sent).toEqual([
+          {
+            type: "command",
+            feed: "chat",
+            liveChatId: "chat-1",
+            id: 1,
+            command: { name: "resolvePermission", toolCallId: "call-1", optionId: "allow_once" },
+          },
+        ]);
+        await expect(settled).resolves.toEqual({ ok: true });
+      });
+
+      it("settles each command in flight with its own result when the results arrive out of order", async () => {
+        const { client } = connectedClient();
+
+        const first = client.command("chat-1", {
+          name: "resolvePlan",
+          proposalId: "plan-1",
+          decision: "reject",
+        });
+        const second = client.command("chat-2", {
+          name: "answerQuestion",
+          requestId: "ask-1",
+          answers: {},
+        });
+        client.receive(result(2, NOT_PENDING, "chat-2"));
+        client.receive(result(1, { ok: true }));
+
+        await expect(first).resolves.toEqual({ ok: true });
+        await expect(second).resolves.toEqual(NOT_PENDING);
+      });
+
+      it("settles with a result the host sends while the command is still being sent", async () => {
+        const client: SessionClient = new SessionClient((frame) => {
+          if (frame.type === "command") client.receive(result(frame.id, NOT_PENDING));
+        });
+
+        await expect(
+          client.command("chat-1", {
+            name: "resolvePlan",
+            proposalId: "plan-1",
+            decision: "reject",
+          })
+        ).resolves.toEqual(NOT_PENDING);
+      });
+
+      it("settles a command for a live chat nobody watches, and ignores a second result for the same id", async () => {
+        const { client } = connectedClient();
+
+        const settled = client.command("chat-1", {
+          name: "resolvePlan",
+          proposalId: "plan-1",
+          decision: "reject",
+        });
+        client.receive(result(1, NOT_PENDING));
+        client.receive(result(1, { ok: true }));
+
+        await expect(settled).resolves.toEqual(NOT_PENDING);
+        expect(client.getState("chat-1")).toBeNull();
+      });
+    });
+
+    describe("dispose()", () => {
+      it("settles every command still in flight as disconnected and ignores results that arrive afterwards", async () => {
+        const { client } = connectedClient();
+        const settled = client.command("chat-1", {
+          name: "resolvePermission",
+          toolCallId: "call-1",
+          optionId: "allow_once",
+        });
+
+        client.dispose();
+        client.receive(result(1, { ok: true }));
+
+        await expect(settled).resolves.toMatchObject({ ok: false, code: "disconnected" });
+      });
+
+      it("refuses a command sent after it was disposed as disconnected without sending it", async () => {
+        const { client, sent } = connectedClient();
+        client.dispose();
+
+        await expect(
+          client.command("chat-1", {
+            name: "resolvePlan",
+            proposalId: "plan-1",
+            decision: "reject",
+          })
+        ).resolves.toMatchObject({
+          ok: false,
+          code: "disconnected",
+        });
+        expect(sent).toEqual([]);
       });
     });
 

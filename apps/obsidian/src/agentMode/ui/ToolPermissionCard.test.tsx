@@ -35,6 +35,26 @@ describe("ToolPermissionCard", () => {
       );
     });
 
+    it("answers once and keeps every option disabled after a choice, since the request stays on screen until the host's update removes it", () => {
+      const onResolve = jest.fn();
+      render(
+        <ToolPermissionCard
+          request={makeRequest([
+            { optionId: "allow", name: "Allow", kind: "allow_once" },
+            { optionId: "deny", name: "Deny", kind: "reject_once" },
+          ])}
+          onResolve={onResolve}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+      fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+
+      expect(onResolve.mock.calls).toEqual([[TOOL_CALL_ID, "allow"]]);
+      expect(screen.getByRole("button", { name: "Allow" })).toHaveProperty("disabled", true);
+      expect(screen.getByRole("button", { name: "Deny" })).toHaveProperty("disabled", true);
+    });
+
     it("keeps the run sentence when the request title already names the tool", () => {
       const request = makeRequest([]);
       request.toolCall.title = "Edit launch brief.md";

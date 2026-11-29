@@ -458,6 +458,7 @@ export function createAgentSessionManager(
   );
   plugin.register(() => sessionHost.dispose());
   const sessionClient = connectInProcess(sessionHost);
+  plugin.register(() => sessionClient.dispose());
   // Agents read Copilot's tool list once per session, so a connected or disconnected service reaches open chats through Reload.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
   connectorTools?.subscribeToToolSetChange((affectsBackend) => {

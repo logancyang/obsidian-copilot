@@ -1151,6 +1151,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                             currentPlan={currentPlan}
                             pendingToolPermissions={pendingToolPermissions}
                             pendingAskUserQuestions={pendingQuestions}
+                            liveChatId={sessionId}
                             chatBackend={backend}
                             isLoading={isLoading}
                             chatStates={chatStates}

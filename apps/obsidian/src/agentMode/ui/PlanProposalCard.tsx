@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { logWarn } from "@/logger";
-import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
+import { useChatCommand } from "@/agentMode/ui/hooks/useSessionSlice";
 import type {
   CurrentPlan,
   PlanDecisionAction,
@@ -11,16 +11,18 @@ import { Check, ClipboardList, FileText, Send, X as XIcon } from "lucide-react";
 import { App } from "obsidian";
 import React, { useEffect, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
+import type { LiveChatId } from "@copilot/protocol/session";
 
 const FEEDBACK_PLACEHOLDER = "Give feedback to redirect the plan…";
 
 interface PlanProposalCardProps {
   plan: CurrentPlan;
   app: App;
-  chatBackend: AgentChatBackend;
+  liveChatId: LiveChatId;
 }
 
-export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, chatBackend }) => {
+export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, liveChatId }) => {
+  const command = useChatCommand(liveChatId);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const isPending = plan.decision === "pending";
@@ -38,19 +40,26 @@ export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, c
         proposalId: plan.id,
         planMarkdown: plan.body,
         title: plan.title,
-        chatBackend,
+        liveChatId,
       });
     } catch (e) {
       logWarn("[PlanProposalCard] failed to open preview", e);
     }
   };
 
-  const decide = async (decision: PlanDecisionAction, text?: string) => {
-    if (busy) return;
+  const decide = async (decision: PlanDecisionAction, text?: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     try {
-      await chatBackend.resolvePlanProposal(plan.id, decision, text);
-      if (decision === "approve") closePlanPreview(app, plan.id);
+      const result = await command({
+        name: "resolvePlan",
+        proposalId: plan.id,
+        decision,
+        feedbackText: text,
+      });
+      // A refused decision leaves the plan pending, so the typed feedback and the preview stay for a retry. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
+      if (result.ok && decision === "approve") closePlanPreview(app, plan.id);
+      return result.ok;
     } finally {
       setBusy(false);
     }
@@ -59,8 +68,7 @@ export const PlanProposalCard: React.FC<PlanProposalCardProps> = ({ plan, app, c
   const handleFeedbackSubmit = async () => {
     const text = feedback.trim();
     if (!text) return;
-    await decide("feedback", text);
-    setFeedback("");
+    if (await decide("feedback", text)) setFeedback("");
   };
 
   return (

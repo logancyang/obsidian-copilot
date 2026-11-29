@@ -1,6 +1,7 @@
 import type { AgentSessionListener, AgentTask } from "@/agentMode/session/AgentSession";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
 import { EMPTY_CHAT_STATES, type ChatStates } from "@/agentMode/session/chatExtension";
+import type { CommandChat } from "@/agentMode/session/host/chatCommands";
 import type { HostChat, HostChats, HostSliceSource } from "@/agentMode/session/host/SessionHost";
 import { TEST_TRANSCRIPT_SOURCES } from "@/agentMode/session/testing/transcriptSources";
 import type {
@@ -114,10 +115,17 @@ export class FakeHostChat implements HostChat {
 }
 
 export class FakeHostChats implements HostChats {
-  constructor(private readonly chats: Record<string, HostChat> = {}) {}
+  constructor(
+    private readonly chats: Record<string, HostChat> = {},
+    private readonly commandChats: Record<string, CommandChat> = {}
+  ) {}
 
   getSession(id: string): HostChat | null {
     return this.chats[id] ?? null;
+  }
+
+  getChatUIState(id: string): CommandChat | null {
+    return this.commandChats[id] ?? null;
   }
 }
 

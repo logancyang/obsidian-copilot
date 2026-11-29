@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 678,
+    "imports": 675,
     "clientAccess": 151
   },
   "imports": {
@@ -308,11 +308,6 @@
       "@/agentMode/session/feedback/feedbackOffer",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agentMode/ui/PlanPreviewView.tsx": ["@/agentMode/session/AgentChatBackend"],
-    "apps/obsidian/src/agentMode/ui/PlanProposalCard.stories.tsx": [
-      "@/agentMode/session/AgentChatBackend"
-    ],
-    "apps/obsidian/src/agentMode/ui/PlanProposalCard.tsx": ["@/agentMode/session/AgentChatBackend"],
     "apps/obsidian/src/agentMode/ui/QueuedMessageList.tsx": [
       "@/agentMode/session/AgentInputDraftStore"
     ],
