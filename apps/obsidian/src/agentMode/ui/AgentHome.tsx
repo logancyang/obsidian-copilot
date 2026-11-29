@@ -211,9 +211,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     canStopTasks,
     canWithdrawMessages,
     acceptsMidTurnMessages,
-    canSwitchModel,
-    canSwitchEffort,
-    canSwitchMode,
   } = useAgentChatRuntimeState(sessionId);
   const command = useChatCommand(sessionId);
   const isLoading = draft.loading || isTurnInFlight;
@@ -446,8 +443,8 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     if (isOrphanedProject) new Notice("This project no longer exists.");
   }, [isOrphanedProject]);
 
-  const modelPickerOverride = useAgentModelPicker(manager, canSwitchModel, canSwitchEffort);
-  const modePickerOverride = useAgentModePicker(manager, canSwitchMode);
+  const modelPickerOverride = useAgentModelPicker(sessionId);
+  const modePickerOverride = useAgentModePicker(sessionId);
 
   const handleCycleMode = useCallback(() => {
     if (!modePickerOverride || modePickerOverride.disabled) return;
@@ -848,7 +845,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         queuedPrompts={queuedPrompts}
         acceptsMidTurnMessages={acceptsMidTurnMessages}
         hasPendingPlanPermission={hasPendingPlanPermission}
-        modelPickerOverride={modelPickerOverride ?? undefined}
+        modelPickerOverride={modelPickerOverride}
         modePickerOverride={modePickerOverride ?? undefined}
         onCycleMode={handleCycleMode}
         disabled={isOrphanedProject}

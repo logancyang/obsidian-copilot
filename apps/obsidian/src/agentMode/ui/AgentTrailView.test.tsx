@@ -1,4 +1,5 @@
 import React from "react";
+import { hostToolPart } from "@/agentMode/session/testing/toolPartLabels";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppContext } from "@/context";
@@ -93,7 +94,7 @@ function renderTrail(props: TrailProps = {}) {
 type ToolCallPart = Extract<AgentMessagePart, { kind: "tool_call" }>;
 
 function toolCall(id: string, overrides: Partial<ToolCallPart> = {}): ToolCallPart {
-  return { kind: "tool_call", id, title: id, status: "completed", ...overrides };
+  return hostToolPart({ kind: "tool_call", id, title: id, status: "completed", ...overrides });
 }
 
 const READ_A = toolCall("r1", {

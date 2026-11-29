@@ -87,6 +87,8 @@ function partsEqual(a: AgentMessagePart, b: AgentMessagePart): boolean {
         a.userResponse === b.userResponse &&
         a.vendorToolName === b.vendorToolName &&
         a.parentToolCallId === b.parentToolCallId &&
+        a.label === b.label &&
+        a.targetPath === b.targetPath &&
         toolProgressEqual(a.progress, b.progress) &&
         boundedValueEqual(a.input, b.input) &&
         locationsEqual(a.locations, b.locations) &&

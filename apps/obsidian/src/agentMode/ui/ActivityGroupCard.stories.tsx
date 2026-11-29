@@ -85,10 +85,12 @@ export const WithFailedEdit: StoryObj<ActivityGroupCardProps> = {
         vendorToolName: "Edit",
         status: "failed",
         input: { file_path: "Projects/plan.md" },
+        targetPath: "Projects/plan.md",
       }),
       action("Edit Projects/todo.md", {
         vendorToolName: "Edit",
         input: { file_path: "Projects/todo.md" },
+        targetPath: "Projects/todo.md",
       }),
     ]),
     thinkingMs: 0,

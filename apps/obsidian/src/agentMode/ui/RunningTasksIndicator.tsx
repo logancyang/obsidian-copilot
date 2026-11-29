@@ -1,5 +1,5 @@
 import type { AgentTask } from "@copilot/protocol/tasks";
-import { lastOutputLine } from "@/agentMode/session/taskOutputTail";
+import { lastOutputLine } from "@copilot/protocol/taskOutput";
 import type { PermissionPrompt } from "@/agentMode/session/types";
 import { TaskStatusMark } from "@/agentMode/ui/TaskCard";
 import { useTaskOutputTail } from "@/agentMode/ui/hooks/useTaskOutputTail";

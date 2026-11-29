@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 656,
+    "imports": 641,
     "clientAccess": 151
   },
   "imports": {
@@ -103,7 +103,6 @@
     "apps/obsidian/src/agentMode/session/conversationHistory.ts": [
       "@/LLMProviders/chainRunner/utils/xmlParsing"
     ],
-    "apps/obsidian/src/agentMode/session/copilotToolCalls.ts": ["@/connectors/connectorTools"],
     "apps/obsidian/src/agentMode/session/expandCustomCommandPrefix.ts": [
       "@/commands/compactCommand",
       "@/commands/resolveCustomCommandPrefix",
@@ -178,7 +177,6 @@
       "@/agents/agentMode/ui/testing/relayedReply"
     ],
     "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx": [
-      "@/agentMode/session/copilotToolCalls",
       "@/agents/agentMentions",
       "@/agents/agentMode/agentRelays",
       "@/agents/agentMode/memorySaveCards",
@@ -186,10 +184,6 @@
       "@/agents/agentMode/ui/AskedAgentRequester",
       "@/agents/agentReply",
       "@/main"
-    ],
-    "apps/obsidian/src/agentMode/ui/AgentDefaultModelSetting.tsx": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/settings/model"
     ],
     "apps/obsidian/src/agentMode/ui/AgentHome.tsx": [
       "@/agentMode/backends/registry",
@@ -312,9 +306,6 @@
       "@/logFileManager",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agentMode/ui/RunningTasksIndicator.tsx": [
-      "@/agentMode/session/taskOutputTail"
-    ],
     "apps/obsidian/src/agentMode/ui/ToolPermissionCard.stories.tsx": [
       "@/agents/agentMode/ui/AskedAgentRequester",
       "@/agents/ui/testing/rosterFixtures"
@@ -324,14 +315,7 @@
       "@/selection/selectionStore"
     ],
     "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
-    "apps/obsidian/src/agentMode/ui/agentModePickerHelpers.ts": [
-      "@/agentMode/session/AgentSessionManager"
-    ],
-    "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": [
-      "@/agentMode/session/AgentSession",
-      "@/agentMode/session/AgentSessionManager",
-      "@/agents/ui/CreateAgentForm"
-    ],
+    "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": ["@/agents/ui/CreateAgentForm"],
     "apps/obsidian/src/agentMode/ui/chatBackendIcon.ts": ["@/agentMode/backends/registry"],
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts": [
       "@/agentMode/backends/registry",
@@ -383,22 +367,10 @@
       "@/excalidraw/agentMode/excalidrawCardKind",
       "@/miyo/agentMode/miyoCardKind"
     ],
-    "apps/obsidian/src/agentMode/ui/toolSummaries.ts": [
-      "@/agentMode/session/copilotToolCalls",
-      "@/agentMode/session/editTargets"
-    ],
     "apps/obsidian/src/agentMode/ui/trackTabStripShown.ts": [
       "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
       "@/agentMode/session/AgentSessionManager",
       "@/plusUtils"
-    ],
-    "apps/obsidian/src/agentMode/ui/useAgentModePicker.ts": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/agentMode/session/translateBackendState"
-    ],
-    "apps/obsidian/src/agentMode/ui/useAgentModelPicker.ts": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/agentMode/session/translateBackendState"
     ],
     "apps/obsidian/src/agentMode/ui/useAgentSelect.ts": [
       "@/agentMode/backends/registry",
@@ -412,9 +384,6 @@
       "@/agentMode/session/useBackendInstallStates",
       "@/main",
       "@/settings/model"
-    ],
-    "apps/obsidian/src/agentMode/ui/useManagerSubscribe.ts": [
-      "@/agentMode/session/AgentSessionManager"
     ],
     "apps/obsidian/src/agents/agentMode/agentChats.ts": [
       "@/agentMode/backends/registry",

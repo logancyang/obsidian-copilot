@@ -1,6 +1,6 @@
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { readOpencodeCopilotTools } from "@/agentMode/backends/opencode/opencodeCopilotToolCalls";
-import { directCopilotToolUse } from "@/agentMode/session/copilotToolCalls";
+import { hostToolPart, TEST_TOOL_PART_LABELS } from "@/agentMode/session/testing/toolPartLabels";
 import { makeTask } from "@/agentMode/ui/testing/taskFixtures";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import {
@@ -19,6 +19,7 @@ import { chatCardSlots, type ChatCardServices } from "@/agentMode/chatCardSlotOr
 import { ChatCardSlotsContext, type ChatCardSlot } from "@/agentMode/ui/chatCards";
 import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
+import { connectorToolLabel } from "@/connectors/connectorTools";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import { AppContext } from "@/context";
 import type { App } from "obsidian";
@@ -35,6 +36,8 @@ const NO_CHAT_STATES = Object.freeze({});
 const mockSingleMessageRender = jest.fn();
 const mockTrailRender = jest.fn();
 const mockScrollState = { paused: false, onResume: jest.fn() };
+
+const CONNECTOR_LABELS = { ...TEST_TOOL_PART_LABELS, labelCopilotTool: connectorToolLabel };
 
 jest.mock("@/hooks/useChatScrolling", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook; name must match the export
@@ -877,16 +880,18 @@ describe("AgentChatMessages", () => {
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/857 names a connector tool's permission request by its service and readable tool name", () => {
       const toolTurn = assistantMessage("answer-1", 62_000, {
         parts: [
-          {
-            kind: "tool_call",
-            id: "create-1",
-            title: "notion_create_page",
-            status: "pending",
-            mcpServer: "obsidian-copilot",
-            vendorToolName: "notion_create_page",
-            copilotTools: directCopilotToolUse("obsidian-copilot", "notion_create_page", {}),
-          },
-        ] as AgentChatMessage["parts"],
+          hostToolPart(
+            {
+              kind: "tool_call",
+              id: "create-1",
+              title: "notion_create_page",
+              status: "pending",
+              mcpServer: "obsidian-copilot",
+              vendorToolName: "notion_create_page",
+            },
+            CONNECTOR_LABELS
+          ),
+        ],
       });
       const request = permission("create-1");
       request.toolCall.title = "notion_create_page";
@@ -903,15 +908,18 @@ describe("AgentChatMessages", () => {
       const args = { title: "Orion" };
       const toolTurn = assistantMessage("answer-1", 62_000, {
         parts: [
-          {
-            kind: "tool_call",
-            id: "direct-1",
-            title: name,
-            status: "in_progress",
-            toolKind: "other",
-            input: args,
-            copilotTools: readOpencodeCopilotTools(args, name) ?? undefined,
-          },
+          hostToolPart(
+            {
+              kind: "tool_call",
+              id: "direct-1",
+              title: name,
+              status: "in_progress",
+              toolKind: "other",
+              input: args,
+              copilotTools: readOpencodeCopilotTools(args, name) ?? undefined,
+            },
+            CONNECTOR_LABELS
+          ),
         ],
       });
       const request = permission("direct-1");

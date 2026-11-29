@@ -2740,6 +2740,46 @@ describe("AgentSession", () => {
         await turn;
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 labels a live tool part with the composition's tool label and its target relative to the vault", async () => {
+        __resetVaultBaseCache();
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock, {
+          getApp: () => ({ vault: { adapter: new FileSystemAdapter() } }) as unknown as App,
+          labelCopilotTool: (name) => (name === "notion_search" ? "Notion · Search" : null),
+        });
+        const { turn } = session.sendPrompt("hi");
+
+        mock.emitUpdate({
+          sessionUpdate: "tool_call",
+          toolCallId: "read",
+          title: "Read",
+          kind: "read",
+          rawInput: { file_path: "/vault/notes/a.md" },
+        });
+        mock.emitUpdate({
+          sessionUpdate: "tool_call",
+          toolCallId: "search",
+          title: "notion_search",
+          mcpServer: "obsidian-copilot",
+          vendorToolName: "notion_search",
+        });
+        mock.emitUpdate({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "read",
+          status: "completed",
+          locations: [{ path: "/vault/notes/b.md" }],
+        });
+
+        expect(aiMessage(session)?.parts).toMatchObject([
+          { id: "read", targetPath: "notes/b.md" },
+          { id: "search", label: "Notion · Search" },
+        ]);
+        finishPrompt();
+        await turn;
+        __resetVaultBaseCache();
+      });
+
       it("routes a tool_call_update for a prior turn's tool call to its original message", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);
@@ -4863,6 +4903,58 @@ describe("AgentSession", () => {
         await expect(relay.turn).resolves.toBe("cancelled");
         expect(turns).toHaveLength(1);
         expect(bubbles(session).map((b) => b.message)).not.toContain("Maya says: ship it");
+      });
+    });
+
+    describe("relabelCopilotTools()", () => {
+      const acmeSearch: SessionEvent["update"] = {
+        sessionUpdate: "tool_call",
+        toolCallId: "search",
+        title: "acme_search",
+        kind: "other",
+        status: "completed",
+        mcpServer: "obsidian-copilot",
+        vendorToolName: "acme_search",
+      };
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 relabels a reopened chat's Copilot tool call once its service's tools are listed, and tells the chat's listeners", () => {
+        const mock = makeMockBackend();
+        let listed = false;
+        const session = makeAwaitingResumeSession(mock, {
+          labelCopilotTool: (name) => (listed && name === "acme_search" ? "Acme · Search" : null),
+        });
+        mock.emitUpdate(replayText("user_message_chunk", "search acme", "u1"));
+        mock.emitUpdate(acmeSearch);
+        session.completeResume(emptyState());
+        const onMessagesChanged = jest.fn();
+        subscribeTo(session, { onMessagesChanged });
+        expect(aiMessage(session)?.parts).toMatchObject([
+          { id: "search", label: "obsidian-copilot · Acme search" },
+        ]);
+
+        listed = true;
+        session.relabelCopilotTools();
+
+        expect(aiMessage(session)?.parts).toMatchObject([{ id: "search", label: "Acme · Search" }]);
+        expect(onMessagesChanged).toHaveBeenCalledTimes(1);
+      });
+
+      it("leaves the transcript and its listeners alone when every label is unchanged", () => {
+        const mock = makeMockBackend();
+        const session = makeAwaitingResumeSession(mock, {
+          labelCopilotTool: () => "Acme · Search",
+        });
+        mock.emitUpdate(replayText("user_message_chunk", "search acme", "u1"));
+        mock.emitUpdate(acmeSearch);
+        session.completeResume(emptyState());
+        const messages = session.store.getMessages();
+        const onMessagesChanged = jest.fn();
+        subscribeTo(session, { onMessagesChanged });
+
+        session.relabelCopilotTools();
+
+        expect(session.store.getMessages()).toBe(messages);
+        expect(onMessagesChanged).not.toHaveBeenCalled();
       });
     });
 

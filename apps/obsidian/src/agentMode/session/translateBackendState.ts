@@ -1,7 +1,6 @@
 import type {
   BackendConfigOption,
   BackendDescriptor,
-  BackendModelCatalog,
   BackendModelInfo,
   RawModelState,
   RawModeState,
@@ -349,38 +348,4 @@ function stripEffortSuffix(name: string, variants: { effort: string | null }[]):
   const efforts = new Set(variants.flatMap((v) => (v.effort ? [v.effort.toLowerCase()] : [])));
   if (!efforts.has(m[2].toLowerCase())) return name;
   return m[1].trim();
-}
-
-export function modelStateSignature(state: BackendState | null): string {
-  const m = state?.model;
-  if (!m) return "";
-  const apply =
-    m.apply.kind === "setConfigOption"
-      ? `setConfigOption:${m.apply.configId}:${m.apply.effortConfigId ?? ""}`
-      : m.apply.kind;
-  return [
-    m.current.baseModelId,
-    m.current.effort ?? "",
-    apply,
-    m.availableModels
-      .map(
-        (e) =>
-          `${e.baseModelId}:${e.provider ?? ""}:${e.effortOptions
-            .map((o) => o.value ?? "_")
-            .join("|")}`
-      )
-      .join(","),
-  ].join("/");
-}
-
-export function modelCatalogSignature(catalog: BackendModelCatalog | null): string {
-  if (!catalog) return "";
-  return JSON.stringify(catalog.availableModels);
-}
-
-export function modeStateSignature(state: BackendState | null): string {
-  const md = state?.mode;
-  if (!md) return "";
-  const apply = md.options.map((o) => `${o.value}:${md.apply[o.value]?.kind ?? ""}`).join(",");
-  return `${md.current ?? ""}|${apply}`;
 }

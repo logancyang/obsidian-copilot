@@ -45,7 +45,10 @@ const TURN: AgentMessagePart[] = [
   }),
   think("The first profile has no access; the second one works."),
   say("Found it — **Agentic AI Summit 2026**, August 1–2 at the Marriott. Saving it to the vault."),
-  tool("e1", "Edit", { input: { file_path: "Events/Agentic AI Summit 2026.md" } }),
+  tool("e1", "Edit", {
+    input: { file_path: "Events/Agentic AI Summit 2026.md" },
+    targetPath: "Events/Agentic AI Summit 2026.md",
+  }),
   say("Saved to [[Agentic AI Summit 2026]] with the schedule and the two talks you flagged."),
 ];
 
@@ -62,10 +65,14 @@ const UNIFIED_CARDS: AgentMessagePart[] = [
   say("The reasoning row uses the same inset and disclosure treatment as the work below."),
   tool("read-1", "Read", {
     locations: [{ path: "src/agentMode/ui/AgentTrailView.tsx" }],
+    targetPath: "src/agentMode/ui/AgentTrailView.tsx",
     output: [{ type: "text", text: "export const AgentTrail = ..." }],
   }),
   say("A single expandable tool remains its own row."),
-  tool("read-2", "Read", { locations: [{ path: "src/agentMode/ui/ActionCard.tsx" }] }),
+  tool("read-2", "Read", {
+    locations: [{ path: "src/agentMode/ui/ActionCard.tsx" }],
+    targetPath: "src/agentMode/ui/ActionCard.tsx",
+  }),
   tool("test-1", "Bash", { input: { description: "Run focused activity-card tests" } }),
   say("Consecutive work folds into a group with the same header geometry."),
   tool("delegate-1", "Task", {
@@ -74,17 +81,23 @@ const UNIFIED_CARDS: AgentMessagePart[] = [
   tool("delegate-read", "Read", {
     parentToolCallId: "delegate-1",
     locations: [{ path: "src/agentMode/ui/SubAgentCard.tsx" }],
+    targetPath: "src/agentMode/ui/SubAgentCard.tsx",
   }),
   say("Reasoning, individual tools, grouped work, and delegated work now align."),
 ];
 
 const FAILED_FILE_CHANGES: AgentMessagePart[] = [
   say("The edit was denied, so the card says the note was not edited."),
-  tool("failed-edit", "Edit", { status: "failed", input: { file_path: "Projects/plan.md" } }),
+  tool("failed-edit", "Edit", {
+    status: "failed",
+    input: { file_path: "Projects/plan.md" },
+    targetPath: "Projects/plan.md",
+  }),
   say("A denied write with no diff says the note was not edited."),
   tool("failed-write", "Write", {
     status: "failed",
     input: { file_path: "Projects/notes.md", content: "# Notes\n" },
+    targetPath: "Projects/notes.md",
     output: [{ type: "text", text: "User declined" }],
   }),
   say("A denied delete says the note was not deleted."),
@@ -92,11 +105,15 @@ const FAILED_FILE_CHANGES: AgentMessagePart[] = [
     status: "failed",
     toolKind: "delete",
     input: { filePath: "Archive/old.md" },
+    targetPath: "Archive/old.md",
   }),
   say("A failed shell command still ran, so its label is unchanged."),
   tool("failed-bash", "Bash", { status: "failed", input: { command: "npm test" } }),
   say("A completed edit keeps its past-tense label."),
-  tool("done-edit", "Edit", { input: { file_path: "Projects/plan.md" } }),
+  tool("done-edit", "Edit", {
+    input: { file_path: "Projects/plan.md" },
+    targetPath: "Projects/plan.md",
+  }),
 ];
 
 const CONNECTOR_TOOLS: AgentMessagePart[] = [
@@ -109,6 +126,7 @@ const CONNECTOR_TOOLS: AgentMessagePart[] = [
     copilotTools: {
       calls: [{ name: "notion_notion-search", args: { query: "Orion" } }],
     },
+    label: "Notion · Search",
     output: [{ type: "text", text: "Orion kickoff plan" }],
   }),
   say("Codex names the same call through Copilot's server."),
@@ -124,6 +142,7 @@ const CONNECTOR_TOOLS: AgentMessagePart[] = [
     copilotTools: {
       calls: [{ name: "linear_create_issue", args: { title: "Orion retro" } }],
     },
+    label: "Linear · Create issue",
   }),
   say("OpenCode calls each connected tool directly, with its own name and arguments."),
   tool("opencode-notion-create", "obsidian-copilot_notion_notion-create-pages", {
@@ -132,6 +151,7 @@ const CONNECTOR_TOOLS: AgentMessagePart[] = [
     toolKind: "other",
     input: { title: "Orion" },
     copilotTools: { calls: [{ name: "notion_notion-create-pages", args: { title: "Orion" } }] },
+    label: "Notion · Create pages",
   }),
   say("Native OpenCode code execution keeps its own Execute step."),
   tool("opencode-native", "execute", {
@@ -149,6 +169,7 @@ const CONNECTOR_TOOLS: AgentMessagePart[] = [
       wrapper: "Execute",
       calls: [{ name: "notion_search", args: { query: "Orion" } }],
     },
+    label: "Execute · Notion · Search",
   }),
   say("Another server's tools keep the server's name."),
   tool("context7-docs", "query-docs", { mcpServer: "context7" }),
@@ -228,11 +249,15 @@ export const StoppedAtOutputLimit: StoryObj<AgentTrailProps> = {
       parts={[
         say("I'll load the meeting note skill first."),
         tool("s1", "Skill", { input: { skill: "meeting-note" } }),
-        tool("r1", "Read", { locations: [{ path: "Meetings/2026-10-12 Weekly sync.md" }] }),
+        tool("r1", "Read", {
+          locations: [{ path: "Meetings/2026-10-12 Weekly sync.md" }],
+          targetPath: "Meetings/2026-10-12 Weekly sync.md",
+        }),
         tool("w1", "Write", {
           toolKind: "edit",
           status: "failed",
           input: { file_path: "Meetings/2026-10-19 Weekly sync.md" },
+          targetPath: "Meetings/2026-10-19 Weekly sync.md",
         }),
       ]}
       stopReason="max_tokens"

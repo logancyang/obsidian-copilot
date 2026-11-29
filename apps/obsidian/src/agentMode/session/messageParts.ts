@@ -1,4 +1,5 @@
-import { directCopilotToolUse } from "@/agentMode/session/copilotToolCalls";
+import { directCopilotToolUse, toolUseLabel } from "@/agentMode/session/copilotToolCalls";
+import { primaryEditTargetPath } from "@/agentMode/session/editTargets";
 import type { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
 import type {
   AgentMessagePart,
@@ -9,13 +10,32 @@ import type {
   ToolCallDelta,
   ToolCallSnapshot,
 } from "@/agentMode/session/types";
+import { diffTargetPaths } from "@copilot/protocol/editTargets";
 
 const MAX_TOOL_OUTPUT_TEXT_CHARS = 256_000;
 
-export function toolCallToPart(
-  call: ToolCallSnapshot & { sessionUpdate?: "tool_call" }
-): AgentMessagePart {
+type ToolCallPart = Extract<AgentMessagePart, { kind: "tool_call" }>;
+
+export interface ToolPartLabels {
+  readonly vaultBase: string | null;
+  readonly labelCopilotTool: (name: string) => string | null;
+}
+
+// A client away from the desktop has neither the vault's base path nor Copilot's tool list, so the host labels each tool part. https://github.com/Brevilabs/obsidian-copilot-private/issues/609
+function withDisplayFields(part: ToolCallPart, labels: ToolPartLabels): ToolCallPart {
+  const source = { ...part, diffPaths: diffTargetPaths(part.output) };
   return {
+    ...part,
+    label: toolUseLabel(part.copilotTools, labels.labelCopilotTool) ?? undefined,
+    targetPath: primaryEditTargetPath(source, labels.vaultBase) ?? undefined,
+  };
+}
+
+export function toolCallToPart(
+  call: ToolCallSnapshot & { sessionUpdate?: "tool_call" },
+  labels: ToolPartLabels
+): AgentMessagePart {
+  const part: ToolCallPart = {
     kind: "tool_call",
     id: call.toolCallId,
     title: call.title,
@@ -31,6 +51,7 @@ export function toolCallToPart(
     parentToolCallId: call.parentToolCallId,
     progress: call.progress,
   };
+  return withDisplayFields(part, labels);
 }
 
 export function tryReadExitPlanModeCall(args: {
@@ -57,7 +78,8 @@ export function derivePlanTitleFromMarkdown(md: string): string {
 
 export function mergeToolCallUpdate(
   existing: AgentMessagePart | undefined,
-  upd: ToolCallDelta & { sessionUpdate?: "tool_call_update" }
+  upd: ToolCallDelta & { sessionUpdate?: "tool_call_update" },
+  labels: ToolPartLabels
 ): AgentMessagePart {
   const base: AgentMessagePart =
     existing && existing.kind === "tool_call"
@@ -72,7 +94,7 @@ export function mergeToolCallUpdate(
   const input = upd.rawInput !== undefined ? upd.rawInput : base.input;
   const vendorToolName = upd.vendorToolName ?? base.vendorToolName;
   const mcpServer = upd.mcpServer ?? base.mcpServer;
-  return {
+  const part: ToolCallPart = {
     ...base,
     title: upd.title ?? base.title,
     toolKind: upd.kind ?? base.toolKind,
@@ -95,6 +117,7 @@ export function mergeToolCallUpdate(
     parentToolCallId: upd.parentToolCallId ?? base.parentToolCallId,
     progress: upd.progress === undefined ? base.progress : { ...base.progress, ...upd.progress },
   };
+  return withDisplayFields(part, labels);
 }
 
 function extractToolCallOutputs(

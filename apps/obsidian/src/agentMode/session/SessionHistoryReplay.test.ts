@@ -1,5 +1,6 @@
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import { AgentMessageStore } from "./AgentMessageStore";
+import { TEST_TOOL_PART_LABELS, TEST_VAULT_BASE } from "./testing/toolPartLabels";
 import { TEST_TRANSCRIPT_SOURCES } from "./testing/transcriptSources";
 import { OUTPUT_LIMIT_CONTINUATION_PROMPT } from "./promptEnvelope";
 import { SessionHistoryReplay } from "./SessionHistoryReplay";
@@ -18,7 +19,11 @@ function startReplay(): {
 } {
   const store = new AgentMessageStore(TEST_TRANSCRIPT_SOURCES);
   const scheduleNotifyMessages = jest.fn();
-  const replay = new SessionHistoryReplay({ store, scheduleNotifyMessages });
+  const replay = new SessionHistoryReplay({
+    store,
+    scheduleNotifyMessages,
+    toolPartLabels: () => TEST_TOOL_PART_LABELS,
+  });
   replay.start();
   return { store, replay, scheduleNotifyMessages };
 }
@@ -45,6 +50,7 @@ describe("SessionHistoryReplay", () => {
         const replay = new SessionHistoryReplay({
           store,
           scheduleNotifyMessages: jest.fn(),
+          toolPartLabels: () => TEST_TOOL_PART_LABELS,
         });
 
         replay.start();
@@ -61,6 +67,7 @@ describe("SessionHistoryReplay", () => {
         const replay = new SessionHistoryReplay({
           store: new AgentMessageStore(TEST_TRANSCRIPT_SOURCES),
           scheduleNotifyMessages: jest.fn(),
+          toolPartLabels: () => TEST_TOOL_PART_LABELS,
         });
         expect(replay.isOpen()).toBe(false);
 
@@ -217,6 +224,45 @@ describe("SessionHistoryReplay", () => {
         expect(tool).toMatchObject({ id: "t1", status: "completed" });
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/609 gives a reopened chat's replayed tool calls the same label and vault-relative target a live chat gets", () => {
+        const { store, replay } = startReplay();
+
+        replay.append(
+          {
+            sessionUpdate: "tool_call",
+            toolCallId: "t1",
+            title: "Read",
+            kind: "read",
+            rawInput: { file_path: `${TEST_VAULT_BASE}/Projects/plan.md` },
+          },
+          undefined
+        );
+        replay.append(
+          {
+            sessionUpdate: "tool_call",
+            toolCallId: "t2",
+            title: "miyo_search",
+            mcpServer: "obsidian-copilot",
+            vendorToolName: "miyo_search",
+          },
+          undefined
+        );
+        replay.append(
+          {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "t1",
+            status: "completed",
+            content: [{ type: "diff", path: `${TEST_VAULT_BASE}/Projects/plan.md`, newText: "x" }],
+          },
+          undefined
+        );
+
+        expect(store.getDisplayMessages()[0].parts).toMatchObject([
+          { id: "t1", targetPath: "Projects/plan.md" },
+          { id: "t2", label: "obsidian-copilot · Miyo search" },
+        ]);
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/638 opens a reply bubble for a replayed compaction that no reply precedes", () => {
         const { store, replay } = startReplay();
 
@@ -345,6 +391,7 @@ describe("SessionHistoryReplay", () => {
         const replay = new SessionHistoryReplay({
           store,
           scheduleNotifyMessages: jest.fn(),
+          toolPartLabels: () => TEST_TOOL_PART_LABELS,
         });
 
         expect(replay.append(replayText("agent_message_chunk", "live", "a1"), undefined)).toBe(

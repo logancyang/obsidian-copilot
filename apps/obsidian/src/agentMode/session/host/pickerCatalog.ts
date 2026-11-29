@@ -109,7 +109,7 @@ function toEnabledModel(entry: EnabledModelEntry): EnabledModelEntry {
   };
 }
 
-function toReportedModel(entry: ModelEntry): ReportedModel {
+export function toReportedModel(entry: ModelEntry): ReportedModel {
   return {
     baseModelId: entry.baseModelId,
     name: entry.name,
