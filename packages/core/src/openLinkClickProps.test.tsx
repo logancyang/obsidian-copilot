@@ -1,12 +1,12 @@
 import { useOpenLinkClickProps } from "@copilot/core/openLinkClickProps";
 import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
-import type { UiPlatform } from "@copilot/core/uiShell";
+import type { LinkClick, OpenPane, UiShell } from "@copilot/core/uiShell";
 import { UiShellContext } from "@copilot/core/uiShellContext";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 interface LinkProps {
-  open: (pane: unknown) => void;
+  open: (pane: OpenPane) => void;
 }
 
 const Link: React.FC<LinkProps> = ({ open }) => {
@@ -18,10 +18,11 @@ const Link: React.FC<LinkProps> = ({ open }) => {
   );
 };
 
-function renderLink(platform: Partial<UiPlatform> = {}, open = jest.fn()) {
+function renderLink(shell: UiShell = createFakeUiShell()) {
+  const open = jest.fn();
   const containerClick = jest.fn();
   render(
-    <UiShellContext.Provider value={createFakeUiShell(platform)}>
+    <UiShellContext.Provider value={shell}>
       <div onClick={containerClick}>
         <Link open={open} />
       </div>
@@ -32,35 +33,29 @@ function renderLink(platform: Partial<UiPlatform> = {}, open = jest.fn()) {
 
 describe("openLinkClickProps", () => {
   describe("useOpenLinkClickProps()", () => {
-    it("asks for no particular pane on a plain click and for a new tab on a middle click", () => {
+    it("opens in the pane the shell picks for the click's button and modifier keys", () => {
+      const paneForClick = jest.fn((_click: LinkClick): OpenPane => "window");
+      const { link, open } = renderLink({ ...createFakeUiShell(), paneForClick });
+
+      fireEvent.click(link, { metaKey: true, altKey: true, shiftKey: true });
+
+      expect(paneForClick).toHaveBeenCalledWith({
+        button: 0,
+        metaKey: true,
+        ctrlKey: false,
+        altKey: true,
+        shiftKey: true,
+      });
+      expect(open.mock.calls).toEqual([["window"]]);
+    });
+
+    it("opens on a plain click and on a middle click, each in the pane the shell picks", () => {
       const { link, open } = renderLink();
 
       fireEvent.click(link);
       fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 
       expect(open.mock.calls).toEqual([[false], ["tab"]]);
-    });
-
-    it("on macOS opens a tab on Cmd-click, a split with Alt, a window with Alt and Shift, and treats Ctrl-click as a plain click", () => {
-      const { link, open } = renderLink({ isMacOS: true });
-
-      fireEvent.click(link, { metaKey: true });
-      fireEvent.click(link, { metaKey: true, altKey: true });
-      fireEvent.click(link, { metaKey: true, altKey: true, shiftKey: true });
-      fireEvent.click(link, { ctrlKey: true });
-
-      expect(open.mock.calls).toEqual([["tab"], ["split"], ["window"], [false]]);
-    });
-
-    it("elsewhere opens a tab on Ctrl-click, a split with Alt, a window with Alt and Shift, and treats a Meta-click as a plain click", () => {
-      const { link, open } = renderLink({ isMacOS: false });
-
-      fireEvent.click(link, { ctrlKey: true });
-      fireEvent.click(link, { ctrlKey: true, altKey: true });
-      fireEvent.click(link, { ctrlKey: true, altKey: true, shiftKey: true });
-      fireEvent.click(link, { metaKey: true });
-
-      expect(open.mock.calls).toEqual([["tab"], ["split"], ["window"], [false]]);
     });
 
     it("ignores a right click so the context menu does not open the note", () => {

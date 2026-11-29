@@ -2,7 +2,7 @@ import { logError } from "@/logger";
 import { insertAtCursor } from "@/utils";
 import { openFileInTab, openVaultPath } from "@/utils/openVaultPath";
 import type { UiShell } from "@copilot/core/uiShell";
-import { Notice, Platform, TFile, type App } from "obsidian";
+import { Keymap, Notice, Platform, TFile, type App } from "obsidian";
 
 export function createObsidianUiShell(app: App): UiShell {
   return {
@@ -34,6 +34,9 @@ export function createObsidianUiShell(app: App): UiShell {
     },
     insertAtCursor(text) {
       void insertAtCursor(app, text);
+    },
+    paneForClick(click) {
+      return Keymap.isModEvent(new MouseEvent("click", click));
     },
   };
 }

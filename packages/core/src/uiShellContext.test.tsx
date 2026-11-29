@@ -45,5 +45,19 @@ describe("uiShellContext", () => {
         "No UI shell is provided to insert text at the cursor"
       );
     });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/994 throws when a link click is read with no provider above, so a Cmd-click does not quietly open as a plain click", () => {
+      const { result } = renderHook(() => useUiShell());
+
+      expect(() =>
+        result.current.paneForClick({
+          button: 0,
+          metaKey: true,
+          ctrlKey: false,
+          altKey: false,
+          shiftKey: false,
+        })
+      ).toThrow("No UI shell is provided to choose the pane a link click opens in");
+    });
   });
 });

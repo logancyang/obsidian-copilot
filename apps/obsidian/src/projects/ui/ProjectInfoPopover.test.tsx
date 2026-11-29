@@ -8,6 +8,8 @@ import { updateCachedProjectRecords } from "@/projects/state";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { App, EventRef, TAbstractFile, TFile, TFolder } from "obsidian";
 import React from "react";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 
 const PROJECT_FOLDER = "copilot/projects/Q4 Launch";
 
@@ -82,7 +84,9 @@ function projectFolderFixture(folderPath = PROJECT_FOLDER) {
 function renderPopover(app: App, messages: AgentChatMessage[]) {
   const view = render(
     <AppContext.Provider value={app}>
-      <ProjectInfoPopover app={app} project={PROJECT} messages={messages} />
+      <UiShellContext.Provider value={createFakeUiShell()}>
+        <ProjectInfoPopover app={app} project={PROJECT} messages={messages} />
+      </UiShellContext.Provider>
     </AppContext.Provider>
   );
   fireEvent.click(screen.getByRole("button", { name: "Project info for Q4 Launch" }));
@@ -145,16 +149,18 @@ describe("ProjectInfoPopover", () => {
     it("opens a clicked file by its vault path, in a new tab when the click asks for one", () => {
       const onOpenFile = jest.fn();
       render(
-        <ProjectInfoPanel
-          changes={[change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")]}
-          onOpenFile={onOpenFile}
-        >
-          {null}
-        </ProjectInfoPanel>
+        <UiShellContext.Provider value={createFakeUiShell()}>
+          <ProjectInfoPanel
+            changes={[change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")]}
+            onOpenFile={onOpenFile}
+          >
+            {null}
+          </ProjectInfoPanel>
+        </UiShellContext.Provider>
       );
 
       fireEvent.click(screen.getByRole("button", { name: /brief\.md/ }));
-      fireEvent.click(screen.getByRole("button", { name: /brief\.md/ }), { ctrlKey: true });
+      fireEvent.click(screen.getByRole("button", { name: /brief\.md/ }), { metaKey: true });
 
       expect(onOpenFile.mock.calls).toEqual([
         [`${PROJECT_FOLDER}/brief.md`, false],

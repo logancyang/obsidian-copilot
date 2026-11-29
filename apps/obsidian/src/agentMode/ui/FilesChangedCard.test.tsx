@@ -158,24 +158,18 @@ describe("FilesChangedCard", () => {
       expect(Notice).toHaveBeenCalledWith("notes/beta.md no longer exists.");
     });
 
-    it("opens the note in a new tab on a Ctrl-click or a middle click, and on a Cmd-click on macOS", () => {
+    it("opens the note in the pane the shell picks for a Cmd-click or a middle click", () => {
       const shell = createFakeUiShell();
-      const macShell = createFakeUiShell({ isMacOS: true });
       renderCard([change("notes/beta.md")], shell);
-      renderCard([change("notes/gamma.md")], macShell);
+      const link = screen.getByRole("link", { name: "beta.md" });
 
-      fireEvent.click(screen.getByRole("link", { name: "beta.md" }), { ctrlKey: true });
-      fireEvent(
-        screen.getByRole("link", { name: "beta.md" }),
-        new MouseEvent("auxclick", { bubbles: true, button: 1 })
-      );
-      fireEvent.click(screen.getByRole("link", { name: "gamma.md" }), { metaKey: true });
+      fireEvent.click(link, { metaKey: true });
+      fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 
       expect(shell.openedNotes).toEqual([
         { path: "notes/beta.md", options: { pane: "tab" } },
         { path: "notes/beta.md", options: { pane: "tab" } },
       ]);
-      expect(macShell.openedNotes).toEqual([{ path: "notes/gamma.md", options: { pane: "tab" } }]);
     });
 
     it(`offers a deleted file's diff only, with its name as plain text ${ISSUE_919}`, () => {

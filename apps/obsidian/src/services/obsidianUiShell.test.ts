@@ -3,7 +3,15 @@ import { createObsidianUiShell } from "@/services/obsidianUiShell";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
 import { __resetVaultBaseCache } from "@/utils/vaultPath";
 import { waitFor } from "@testing-library/react";
-import { FileSystemAdapter, MarkdownView, Notice, Platform, TFile, type App } from "obsidian";
+import {
+  FileSystemAdapter,
+  Keymap,
+  MarkdownView,
+  Notice,
+  Platform,
+  TFile,
+  type App,
+} from "obsidian";
 
 jest.mock("@/logger");
 jest.mock("@/utils/openWithSystemDefault", () => ({ openWithSystemDefault: jest.fn() }));
@@ -239,6 +247,34 @@ describe("obsidianUiShell", () => {
         editorApp({}).insertAtCursor("The reply");
 
         expect(Notice).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("paneForClick()", () => {
+      it("answers with Obsidian's Keymap.isModEvent for a mouse click carrying the same button and keys", () => {
+        const isModEvent = jest.spyOn(Keymap, "isModEvent").mockReturnValue("split");
+
+        const pane = vaultApp().shell.paneForClick({
+          button: 0,
+          metaKey: true,
+          ctrlKey: false,
+          altKey: true,
+          shiftKey: false,
+        });
+
+        expect(pane).toBe("split");
+        const click = isModEvent.mock.calls[0][0] as MouseEvent;
+        expect(click).toBeInstanceOf(MouseEvent);
+        const { type, button, metaKey, ctrlKey, altKey, shiftKey } = click;
+        expect({ type, button, metaKey, ctrlKey, altKey, shiftKey }).toEqual({
+          type: "click",
+          button: 0,
+          metaKey: true,
+          ctrlKey: false,
+          altKey: true,
+          shiftKey: false,
+        });
+        isModEvent.mockRestore();
       });
     });
   });

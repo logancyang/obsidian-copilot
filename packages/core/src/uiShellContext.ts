@@ -7,7 +7,7 @@ function missingShell(action: string): Error {
   );
 }
 
-// A notice shown or a note opened where no shell is provided would otherwise vanish, so it throws to surface the missing provider: https://github.com/Brevilabs/obsidian-copilot-private/issues/994
+// A notice shown, a note opened or a link click read where no shell is provided would otherwise vanish, so it throws to surface the missing provider: https://github.com/Brevilabs/obsidian-copilot-private/issues/994
 export const UNPROVIDED_UI_SHELL: UiShell = Object.freeze({
   platform: Object.freeze({ isMobile: false, isMacOS: false }),
   notify(message: string): void {
@@ -21,6 +21,9 @@ export const UNPROVIDED_UI_SHELL: UiShell = Object.freeze({
   },
   insertAtCursor(): void {
     throw missingShell("insert text at the cursor");
+  },
+  paneForClick(): never {
+    throw missingShell("choose the pane a link click opens in");
   },
 });
 

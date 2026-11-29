@@ -4,6 +4,8 @@ import {
 } from "@/excalidraw/agentMode/ui/ExcalidrawToolCard";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 
 const PATH = "Incidents/Investigation playbook.excalidraw.md";
 
@@ -11,18 +13,20 @@ function renderCard(props: Partial<ExcalidrawToolCardProps> = {}) {
   const onOpenDrawing = jest.fn();
   const onToggle = jest.fn();
   const result = render(
-    <ExcalidrawToolCard
-      action="create"
-      status="completed"
-      path={PATH}
-      failed={0}
-      open={false}
-      onOpenDrawing={onOpenDrawing}
-      onToggle={onToggle}
-      {...props}
-    >
-      <div>Excalidraw write failed: INVALID_INPUT</div>
-    </ExcalidrawToolCard>
+    <UiShellContext.Provider value={createFakeUiShell()}>
+      <ExcalidrawToolCard
+        action="create"
+        status="completed"
+        path={PATH}
+        failed={0}
+        open={false}
+        onOpenDrawing={onOpenDrawing}
+        onToggle={onToggle}
+        {...props}
+      >
+        <div>Excalidraw write failed: INVALID_INPUT</div>
+      </ExcalidrawToolCard>
+    </UiShellContext.Provider>
   );
   return { ...result, onOpenDrawing, onToggle };
 }

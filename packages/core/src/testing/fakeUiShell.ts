@@ -40,5 +40,8 @@ export function createFakeUiShell(platform: Partial<UiPlatform> = {}): FakeUiShe
     insertAtCursor(text) {
       insertedTexts.push(text);
     },
+    paneForClick({ button, metaKey, ctrlKey }) {
+      return button === 1 || metaKey || ctrlKey ? "tab" : false;
+    },
   };
 }
