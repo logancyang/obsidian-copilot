@@ -1,6 +1,6 @@
 import type { EffortOption } from "@copilot/core/modelEffort";
 
-export type CopilotMode = "default" | "plan" | "auto";
+export type BackendId = string;
 
 export interface ModeOption {
   value: CopilotMode;

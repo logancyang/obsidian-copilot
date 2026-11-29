@@ -14,15 +14,6 @@ import { App, MarkdownView, Notice, TFile, Vault, normalizePath, requestUrl } fr
 import { CustomModel } from "./aiParams";
 export { err2String } from "@/lib/model-display-utils";
 
-export function getDomainFromUrl(url: string): string {
-  try {
-    const urlObj = new URL(url);
-    return urlObj.hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
-
 interface APIError extends Error {
   json?: unknown;
 }
@@ -393,26 +384,6 @@ export function validateYoutubeUrl(url: string): {
   return { isValid: true, videoId };
 }
 
-export function extractYoutubeVideoId(url: string): string | null {
-  try {
-    const patterns = [
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/)([a-zA-Z0-9_-]{11})/,
-      /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
-    ];
-
-    for (const pattern of patterns) {
-      const match = url.match(pattern);
-      if (match && match[1]) {
-        return match[1];
-      }
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 export function formatYoutubeUrl(videoId: string): string {
   return `https://www.youtube.com/watch?v=${videoId}`;
 }
@@ -555,39 +526,6 @@ function createReadableStreamFromString(input: string) {
       controller.close();
     },
   });
-}
-
-export function modelSupportsVision(model: CustomModel): boolean {
-  return !!model.capabilities?.includes(ModelCapability.VISION);
-}
-
-export function cleanMessageForCopy(message: string): string {
-  let cleanedMessage = message;
-
-  cleanedMessage = removeThinkTags(cleanedMessage);
-
-  cleanedMessage = cleanedMessage.replace(
-    /```xml\s*[\s\S]*?<write(?:File|ToFile)>[\s\S]*?<\/write(?:File|ToFile)>[\s\S]*?```/g,
-    ""
-  );
-
-  cleanedMessage = cleanedMessage.replace(
-    /<write(?:File|ToFile)>[\s\S]*?<\/write(?:File|ToFile)>/g,
-    ""
-  );
-
-  cleanedMessage = cleanedMessage.replace(
-    /<!--TOOL_CALL_START:[^:]+:[^:]+:[^:]+:[^:]+:[^:]*:[^:]+-->[\s\S]*?<!--TOOL_CALL_END:[^:]+:[\s\S]*?-->/g,
-    ""
-  );
-
-  cleanedMessage = cleanedMessage.replace(/<!--AGENT_REASONING:\w+:\d+:.*-->/g, "");
-
-  cleanedMessage = cleanedMessage.replace(/\n{3,}/g, "\n\n");
-
-  cleanedMessage = cleanedMessage.trim();
-
-  return cleanedMessage;
 }
 
 export async function insertAtCursor(app: App, text: string) {
@@ -748,26 +686,6 @@ export async function checkLatestVersion(): Promise<{
       release: null,
     };
   }
-}
-
-export function extractTextFromChunk(content: unknown): string {
-  if (typeof content === "string") {
-    return content;
-  }
-  if (Array.isArray(content)) {
-    return (content as Array<{ type?: string; text?: string }>)
-      .filter((item) => item.type === "text")
-      .map((item) => item.text ?? "")
-      .join("");
-  }
-  return "";
-}
-
-export function removeThinkTags(text: unknown): string {
-  const plainText = extractTextFromChunk(text);
-  let cleanedText = plainText.replace(/<think>[\s\S]*?<\/think>/g, "");
-  cleanedText = cleanedText.replace(/<think>[\s\S]*$/g, "");
-  return cleanedText.trim();
 }
 
 export function removeErrorTags(text: unknown): string {

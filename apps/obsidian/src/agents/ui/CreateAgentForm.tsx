@@ -29,12 +29,6 @@ export interface EffortChoice {
   value: string | null;
 }
 
-export interface AgentModelChoices {
-  models: ModelSelectorEntry[];
-  effortOptionsByModelKey: Record<string, EffortChoice[]>;
-  initial: ModelSelection | null;
-}
-
 export interface CreateAgentInitialValues {
   name?: string;
   title?: string;

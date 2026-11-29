@@ -96,8 +96,6 @@ export type {
   ToolCallSnapshot,
 } from "@copilot/protocol/toolCalls";
 
-export type BackendId = string;
-
 export interface AgentBrand {
   readonly id: BackendId;
   readonly displayName: string;

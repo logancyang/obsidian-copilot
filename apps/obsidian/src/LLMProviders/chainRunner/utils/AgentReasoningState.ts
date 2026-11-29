@@ -4,8 +4,6 @@ export interface ReasoningStep {
   toolName?: string;
 }
 
-export type ReasoningStatus = "idle" | "reasoning" | "collapsed" | "complete";
-
 export interface AgentReasoningState {
   status: ReasoningStatus;
   startTime: number | null;

@@ -495,6 +495,12 @@ export function buildAgentModelPicker(args: {
   };
 }
 
+export interface AgentModelChoices {
+  models: ModelSelectorEntry[];
+  effortOptionsByModelKey: Record<string, EffortChoice[]>;
+  initial: ModelSelection | null;
+}
+
 export function buildAgentModelChoices(args: {
   manager: AgentSessionManager;
   descriptors: BackendDescriptor[];
