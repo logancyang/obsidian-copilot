@@ -53,7 +53,7 @@ const CATALOG: PickerCatalog = {
 function model(baseModelId: string, effort: string | null = "low"): ChatModelState {
   return {
     current: { baseModelId, effort },
-    availableModels: [{ baseModelId, name: baseModelId, effortOptions: LEVELS }],
+    currentEntry: { baseModelId, name: baseModelId, effortOptions: LEVELS },
   };
 }
 

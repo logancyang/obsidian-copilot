@@ -737,7 +737,7 @@ describe("SessionHost", () => {
         });
       });
 
-      it("sends a chat's agent, its model with display fields only, its modes without the steps that reach them and whether it can switch agent, and sends a change when the model changes or the chat ties to its agent", () => {
+      it("sends a chat's agent, its current model with that model's display fields only and not the agent's model list, its modes without the steps that reach them and whether it can switch agent, and sends a change when the model changes or the chat ties to its agent", () => {
         const state: BackendState = {
           model: {
             current: { baseModelId: "haiku", effort: "low" },
@@ -749,6 +749,7 @@ describe("SessionHost", () => {
                 provider: "anthropic",
                 effortOptions: [{ value: "low", label: "Low" }],
               },
+              { baseModelId: "sonnet", name: "Sonnet", provider: "anthropic", effortOptions: [] },
             ],
             apply: { kind: "setConfigOption", configId: "model", effortConfigId: "effort" },
           },
@@ -785,18 +786,16 @@ describe("SessionHost", () => {
           canSwitchAgent: true,
           model: {
             current: { baseModelId: "haiku", effort: "low" },
-            availableModels: [
-              {
-                baseModelId: "haiku",
-                name: "Haiku",
-                description: "Fast",
-                effortOptions: [{ value: "low", label: "Low" }],
-              },
-            ],
+            currentEntry: {
+              baseModelId: "haiku",
+              name: "Haiku",
+              description: "Fast",
+              effortOptions: [{ value: "low", label: "Low" }],
+            },
           },
           mode: { current: "default", options: [{ value: "default", label: "Safe" }] },
         });
-        expect(JSON.stringify(before)).not.toMatch(/anthropic|acceptEdits|configId|apply/);
+        expect(JSON.stringify(before)).not.toMatch(/anthropic|acceptEdits|configId|apply|sonnet/i);
         expect(framesAfterQuietNotify).toBe(1);
         expect(client.getState("chat-1")).toMatchObject({
           canSwitchAgent: false,
