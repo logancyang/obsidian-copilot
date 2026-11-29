@@ -20,9 +20,14 @@ import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { QueuedMessageList } from "@/agentMode/ui/QueuedMessageList";
 import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
 import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
+import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
+import { closePlanPreview, openPlanPreview } from "@/agentMode/ui/PlanPreviewView";
+import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { describeChatDelete } from "@/lib/chatDeleteText";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import {
   nextProjectLandingPlacement,
@@ -109,7 +114,7 @@ import { AppContext } from "@/context";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { useChatFileDrop } from "@/hooks/useChatFileDrop";
 import { cn } from "@/lib/utils";
-import { logError } from "@/logger";
+import { logError, logWarn } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { ProjectFileManager } from "@/projects/ProjectFileManager";
 import { getProjectLandingCaptureSignature } from "@/projects/projectContextSignature";
@@ -152,6 +157,12 @@ const NO_TASK_MESSAGES: readonly AgentChatMessage[] = Object.freeze([]);
 const AGENT_ICONS: Readonly<Record<string, AgentIcon>> = Object.freeze(
   Object.fromEntries(Object.values(backendRegistry).map(({ id, Icon }) => [id, Icon]))
 );
+
+const resolveDeleteSummary = (item: ChatHistoryItem) =>
+  describeChatDelete(item.backendId ? backendRegistry[item.backendId] : undefined);
+
+const resolveHistoryIcon = (item: ChatHistoryItem) =>
+  item.backendId ? backendRegistry[item.backendId]?.Icon : undefined;
 
 // A task's own messages are not part of the chat the pane reads from the session client, so an open task's view follows the chat directly. https://github.com/Brevilabs/obsidian-copilot-private/issues/611
 function useTaskMessages(
@@ -250,6 +261,20 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     setOpenedRun(null);
   }, [markTaskViewClosedByUser]);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const desktopViews = useMemo(
+    (): ChatDesktopViews => ({
+      openTurnDiff: (change, turnId) =>
+        void openTurnDiff(app, change, turnId).catch((error: unknown) =>
+          logError("[AgentMode] failed to open the turn diff", error)
+        ),
+      openPlanPreview: (preview) =>
+        void openPlanPreview(app, preview).catch((error: unknown) =>
+          logWarn("[AgentMode] failed to open the plan preview", error)
+        ),
+      closePlanPreview: (proposalId) => closePlanPreview(app, proposalId),
+    }),
+    [app]
+  );
 
   useEffect(() => {
     onSaveChat(async () => {
@@ -1140,6 +1165,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                         status={taskDisplayStatus(detailTask, pendingToolPermissions)}
                         messages={detailTaskMessages}
                         app={app}
+                        views={desktopViews}
                         onBack={handleCloseTask}
                         chatAwaitsAnswer={
                           pendingToolPermissions.length > 0 || pendingQuestions.length > 0
@@ -1183,6 +1209,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                             isLoading={isLoading}
                             chatStates={chatStates}
                             onContinueFrom={handleContinueFrom}
+                            views={desktopViews}
                           />
                         </ChatRunsContext.Provider>
                       </ChatAgentsContext.Provider>
@@ -1196,7 +1223,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                         onOpenChatNote={handleOpenChatNote}
                         onReportError={handleReportError}
                         onNewChat={handleNewChat}
-                        onSaveAsNote={handleSaveAsNote}
+                        onSaveAsNote={settings.autosaveChat ? undefined : handleSaveAsNote}
                         chatHistoryItems={chatHistoryItems}
                         onLoadHistory={handleLoadChatHistory}
                         onLoadChat={openSavedChat}
@@ -1206,6 +1233,8 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                         openChatIds={openChatIds}
                         runningChatIds={runningChatIds}
                         onOpenSourceFile={handleOpenSourceFile}
+                        getHistoryIcon={resolveHistoryIcon}
+                        getDeleteSummary={resolveDeleteSummary}
                         usageMeter={<AgentContextMeter liveChatId={sessionId} />}
                         tasksIndicator={
                           <RunningTasksIndicator

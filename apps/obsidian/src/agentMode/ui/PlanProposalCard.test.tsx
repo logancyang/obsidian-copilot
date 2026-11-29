@@ -5,9 +5,9 @@ import {
   fakeSessionClient,
   type FakeSessionClient,
 } from "@/agentMode/ui/testing/fakeSessionClient";
-import { PLAN_PREVIEW_VIEW_TYPE } from "@/constants";
+import { fakeChatDesktopViews } from "@/agentMode/ui/testing/chatDesktopViews";
+import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { App } from "obsidian";
 import React from "react";
 
 jest.mock("@/logger");
@@ -22,23 +22,10 @@ const PLAN: CurrentPlan = {
   decision: "pending",
 };
 
-function planApp() {
-  const previewLeaf = { view: { getProposalId: () => "plan-1" }, detach: jest.fn() };
-  const newLeaf = { setViewState: jest.fn(async () => undefined) };
-  const app = {
-    workspace: {
-      getLeavesOfType: jest.fn(() => [previewLeaf]),
-      getLeaf: jest.fn(() => newLeaf),
-      revealLeaf: jest.fn(),
-    },
-  } as unknown as App;
-  return { app, previewLeaf, newLeaf };
-}
-
-function renderCard(fake: FakeSessionClient, app: App) {
+function renderCard(fake: FakeSessionClient, views: ChatDesktopViews | undefined) {
   render(
     <SessionClientContext.Provider value={fake.client}>
-      <PlanProposalCard plan={PLAN} app={app} liveChatId="chat-1" />
+      <PlanProposalCard plan={PLAN} liveChatId="chat-1" views={views} />
     </SessionClientContext.Provider>
   );
 }
@@ -48,7 +35,7 @@ describe("PlanProposalCard", () => {
     it("rejects the plan by sending its chat a resolvePlan command, and keeps the decision buttons off until the host answers", async () => {
       const fake = fakeSessionClient();
       fake.answerCommands(() => null);
-      renderCard(fake, planApp().app);
+      renderCard(fake, fakeChatDesktopViews());
 
       fireEvent.click(screen.getByRole("button", { name: "Reject" }));
 
@@ -67,7 +54,7 @@ describe("PlanProposalCard", () => {
 
     it("sends typed feedback with a feedback decision and clears the box", async () => {
       const fake = fakeSessionClient();
-      renderCard(fake, planApp().app);
+      renderCard(fake, fakeChatDesktopViews());
       const box = screen.getByPlaceholderText("Give feedback to redirect the plan…");
 
       fireEvent.change(box, { target: { value: "  Shorter, please  " } });
@@ -84,37 +71,45 @@ describe("PlanProposalCard", () => {
       await waitFor(() => expect(box).toHaveProperty("value", ""));
     });
 
-    it("closes the plan's preview tab after an approval once the host answers", async () => {
+    it("closes the plan's preview after an approval once the host answers", async () => {
       const fake = fakeSessionClient();
       fake.answerCommands(() => null);
-      const { app, previewLeaf } = planApp();
-      renderCard(fake, app);
+      const views = fakeChatDesktopViews();
+      renderCard(fake, views);
 
       fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-      expect(previewLeaf.detach).not.toHaveBeenCalled();
+      expect(views.closePlanPreview).not.toHaveBeenCalled();
       act(() => fake.settleCommand(0, { ok: true }));
 
-      await waitFor(() => expect(previewLeaf.detach).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(views.closePlanPreview).toHaveBeenCalledWith("plan-1"));
     });
 
-    it("opens the plan in a preview tab that reads the same chat", async () => {
-      const { app, newLeaf } = planApp();
-      jest.mocked(app.workspace.getLeavesOfType).mockReturnValue([]);
-      renderCard(fakeSessionClient(), app);
+    it("opens the plan in a preview that reads the same chat", () => {
+      const views = fakeChatDesktopViews();
+      renderCard(fakeSessionClient(), views);
 
       fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
+      expect(views.openPlanPreview).toHaveBeenCalledWith({
+        proposalId: "plan-1",
+        planMarkdown: PLAN.body,
+        title: PLAN.title,
+        liveChatId: "chat-1",
+      });
+    });
+
+    it("offers no Open where the chat has no plan preview, as on a phone, and still approves through the host (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+      const fake = fakeSessionClient();
+      renderCard(fake, undefined);
+
+      expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+      expect(fake.commands.map(({ command }) => command)).toEqual([
+        { name: "resolvePlan", proposalId: "plan-1", decision: "approve" },
+      ]);
       await waitFor(() =>
-        expect(newLeaf.setViewState).toHaveBeenCalledWith({
-          type: PLAN_PREVIEW_VIEW_TYPE,
-          active: true,
-          state: {
-            proposalId: "plan-1",
-            planMarkdown: PLAN.body,
-            title: PLAN.title,
-            liveChatId: "chat-1",
-          },
-        })
+        expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty("disabled", false)
       );
     });
   });

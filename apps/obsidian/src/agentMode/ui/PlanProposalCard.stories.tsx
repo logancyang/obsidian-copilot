@@ -3,7 +3,6 @@ import type { CurrentPlan } from "@/agentMode/session/types";
 import { SessionClientContext } from "@/agentMode/ui/hooks/useSessionSlice";
 import { fakeSessionClient } from "@/agentMode/ui/testing/fakeSessionClient";
 import type { Meta, StoryObj } from "@/lib/story";
-import type { App } from "obsidian";
 import React from "react";
 
 type PlanProposalCardProps = React.ComponentProps<typeof PlanProposalCard>;
@@ -18,21 +17,15 @@ const plan = {
   decision: "pending",
 } satisfies CurrentPlan;
 
-const app = {
-  workspace: {
-    getLeavesOfType: () => [],
-    getLeaf: () => ({ setViewState: async () => undefined }),
-    revealLeaf: () => undefined,
-  },
-} as unknown as App;
+const NO_OP = () => {};
 
 const meta = {
   title: "Agent Mode/Plan Proposal Card",
   component: PlanProposalCard,
   args: {
     plan,
-    app,
     liveChatId: "gallery-chat",
+    views: { openTurnDiff: NO_OP, openPlanPreview: NO_OP, closePlanPreview: NO_OP },
   },
   parameters: { gallery: { host: "leaf", layout: "padded" } },
 } satisfies Meta<PlanProposalCardProps>;

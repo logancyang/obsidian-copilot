@@ -5,13 +5,12 @@ import { FilesChangedCard } from "@/agentMode/ui/FilesChangedCard";
 import { useTaskOutputTail } from "@/agentMode/ui/hooks/useTaskOutputTail";
 import { TaskStatusMark } from "@/agentMode/ui/TaskCard";
 import { taskKindLabel, taskTitle, type TaskDisplayStatus } from "@/agentMode/ui/taskDisplay";
-import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
+import type { ChatDesktopViews } from "@/agentMode/ui/chatDesktopViews";
 import ChatSingleMessage from "@/components/chat-components/ChatSingleMessage";
 import { Button } from "@/components/ui/button";
 import { SLIDE_IN_PAGE_CLASS } from "@/components/ui/slideIn";
 import { USER_SENDER } from "@/constants";
 import { cn } from "@/lib/utils";
-import { logError } from "@/logger";
 import { ArrowLeft, Bot, Terminal } from "lucide-react";
 import type { App } from "obsidian";
 import React, { useLayoutEffect, useMemo, useRef } from "react";
@@ -26,6 +25,7 @@ export interface TaskDetailViewProps {
   app: App;
   onBack: () => void;
   chatAwaitsAnswer?: boolean;
+  views?: ChatDesktopViews;
 }
 
 export interface TaskDetailFrameProps {
@@ -88,6 +88,7 @@ export const TaskDetailView: React.FC<TaskDetailViewProps> = ({
   app,
   onBack,
   chatAwaitsAnswer = false,
+  views,
 }) => {
   const Icon = task.kind === "command" ? Terminal : Bot;
   const subtitle =
@@ -111,7 +112,7 @@ export const TaskDetailView: React.FC<TaskDetailViewProps> = ({
       {task.kind === "command" ? (
         <CommandDetail task={task} />
       ) : (
-        <SubagentDetail task={task} messages={messages} app={app} />
+        <SubagentDetail task={task} messages={messages} app={app} views={views} />
       )}
     </TaskDetailFrame>
   );
@@ -121,7 +122,8 @@ const SubagentDetail: React.FC<{
   task: AgentTask;
   messages: readonly AgentChatMessage[];
   app: App;
-}> = ({ task, messages, app }) => {
+  views?: ChatDesktopViews;
+}> = ({ task, messages, app, views }) => {
   const running = task.status === "running";
   const parts = useMemo((): AgentMessagePart[] => {
     const own = messages.flatMap((m) => m.parts ?? []);
@@ -152,11 +154,7 @@ const SubagentDetail: React.FC<{
           {fileChanges.length > 0 ? (
             <FilesChangedCard
               changes={fileChanges}
-              onOpen={(change) =>
-                void openTurnDiff(app, change, task.toolCallId).catch((error: unknown) =>
-                  logError("[TaskDetailView] failed to open the subagent's diff", error)
-                )
-              }
+              onOpen={views && ((change) => views.openTurnDiff(change, task.toolCallId))}
             />
           ) : null}
         </div>

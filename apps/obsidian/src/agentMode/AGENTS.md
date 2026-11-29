@@ -186,6 +186,12 @@ Then in either case:
   which the slot calls with `act(name, args)`; each action checks its
   arguments and returns `INVALID_CARD_ARGS` for bad ones. Never add
   feature methods to `AgentSession` or `AgentChatMessages`.
+- "The message pane opens an Obsidian view (a turn diff, a plan preview)" →
+  a callback on `ChatDesktopViews` (`ui/chatDesktopViews.ts`), which
+  `AgentHome` fills; the pane, the plan card and the task view hide the
+  affordance when they get none. A task's output file is read through the
+  reader the app hands `CopilotAgentView` (`TaskOutputReaderContext`), so
+  chat code never reads files itself
 - "Plugin-level wiring" → `index.ts` only
 
 ## Modals and dialogs

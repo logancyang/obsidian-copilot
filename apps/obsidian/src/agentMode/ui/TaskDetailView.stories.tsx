@@ -138,6 +138,7 @@ const SUBAGENT = makeTask({
 });
 
 const NO_OP = () => {};
+const DESKTOP_VIEWS = { openTurnDiff: NO_OP, openPlanPreview: NO_OP, closePlanPreview: NO_OP };
 
 const Demo: React.FC<Partial<Props>> = ({
   task = SUBAGENT,
@@ -158,6 +159,7 @@ const Demo: React.FC<Partial<Props>> = ({
             app={app}
             onBack={onBack}
             chatAwaitsAnswer={chatAwaitsAnswer}
+            views={DESKTOP_VIEWS}
           />
         </div>
       </TooltipProvider>

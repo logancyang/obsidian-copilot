@@ -7,8 +7,8 @@ import {
 } from "@/agentMode/ui/TaskDetailView";
 import { makeCommandTask, makeTask, textOutputReader } from "@/agentMode/ui/testing/taskFixtures";
 import { AppContext } from "@/context";
+import { fakeChatDesktopViews } from "@/agentMode/ui/testing/chatDesktopViews";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
 import React from "react";
 
 jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
@@ -30,10 +30,6 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
       {parts.map((p) => p.title ?? p.text).join(" | ")}
     </div>
   ),
-}));
-
-jest.mock("@/agentMode/ui/TurnDiffView", () => ({
-  openTurnDiff: jest.fn(() => Promise.resolve()),
 }));
 
 const ISSUE_669 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/669";
@@ -59,15 +55,23 @@ function renderDetail(
   files: Record<string, string> = {}
 ) {
   const onBack = jest.fn();
+  const views = fakeChatDesktopViews();
   const app = {} as never;
   render(
     <AppContext.Provider value={app}>
       <TaskOutputReaderContext.Provider value={textOutputReader(files)}>
-        <TaskDetailView task={makeTask()} messages={[]} app={app} onBack={onBack} {...props} />
+        <TaskDetailView
+          task={makeTask()}
+          messages={[]}
+          app={app}
+          onBack={onBack}
+          views={views}
+          {...props}
+        />
       </TaskOutputReaderContext.Provider>
     </AppContext.Provider>
   );
-  return { onBack };
+  return { onBack, views };
 }
 
 const resizeCallbacks: ResizeObserverCallback[] = [];
@@ -152,14 +156,33 @@ describe("TaskDetailView", () => {
       additions: 1,
       deletions: 1,
     };
-    renderDetail({
+    const { views } = renderDetail({
       task: makeTask({ status: "completed" }),
       messages: [{ ...SUBAGENT_MESSAGES[0], fileChanges: [change] }],
     });
 
     fireEvent.click(screen.getByRole("button", { name: /b\.md/ }));
 
-    expect(openTurnDiff).toHaveBeenCalledWith({}, change, "call-1");
+    expect(views.openTurnDiff).toHaveBeenCalledWith(change, "call-1");
+  });
+
+  it("lists an ended subagent's changed files with no diff to open where the chat has no diff view, as on a phone (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+    const change = {
+      path: "notes/b.md",
+      status: "modified" as const,
+      before: "b\n",
+      after: "B\n",
+      additions: 1,
+      deletions: 1,
+    };
+    renderDetail({
+      task: makeTask({ status: "completed" }),
+      messages: [{ ...SUBAGENT_MESSAGES[0], fileChanges: [change] }],
+      views: undefined,
+    });
+
+    expect(screen.getByRole("link", { name: "b.md" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /b\.md/ })).toBeNull();
   });
 
   it("shows no Files changed card for a subagent that changed no files", () => {

@@ -125,6 +125,7 @@ const actionRailArgs: AgentChatMessagesProps = {
   liveChatId: "gallery-chat",
   isLoading: true,
   chatStates: NO_CHAT_STATES,
+  views: { openTurnDiff: () => {}, openPlanPreview: () => {}, closePlanPreview: () => {} },
 };
 
 const meta = {

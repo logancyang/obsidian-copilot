@@ -1,5 +1,4 @@
 import {
-  createNodeTaskOutputReader,
   EMPTY_TASK_OUTPUT,
   TaskOutputTail,
   type TaskOutputReader,
@@ -11,9 +10,9 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 export const TASK_OUTPUT_POLL_MS = 1000;
 
-export const TaskOutputReaderContext = createContext<() => TaskOutputReader>(
-  createNodeTaskOutputReader
-);
+export type { TaskOutputReader };
+
+export const TaskOutputReaderContext = createContext<(() => TaskOutputReader) | null>(null);
 
 interface TaskOutputTailOptions {
   live: boolean;
@@ -30,7 +29,7 @@ export function useTaskOutputTail(
   const [snapshot, setSnapshot] = useState<TaskOutputSnapshot>(EMPTY_TASK_OUTPUT);
 
   useEffect(() => {
-    if (!outputFile) return;
+    if (!outputFile || !createReader) return;
     const tail = new TaskOutputTail(outputFile, maxBytes, createReader());
     let disposed = false;
     let reading = false;
