@@ -7,6 +7,7 @@ import {
 } from "@/agentMode/session/host/chatCommands";
 import type { HostTabs } from "@/agentMode/session/host/chatTabs";
 import { toReportedModel } from "@/agentMode/session/host/pickerCatalog";
+import { findModelEntry } from "@/agentMode/session/translateBackendState";
 import type {
   AgentChatMessage,
   AskUserQuestionPrompt,
@@ -128,12 +129,11 @@ function plainTranscriptOp(op: AgentTranscriptOp): TranscriptOp<LiveChatMessage>
   }
 }
 
-const chatModel = memoized(
-  ({ current, availableModels }: ModelState): ChatModelState => ({
-    current: { baseModelId: current.baseModelId, effort: current.effort },
-    availableModels: availableModels.map(toReportedModel),
-  })
-);
+const chatModel = memoized((model: ModelState): ChatModelState => {
+  const { baseModelId, effort } = model.current;
+  const entry = findModelEntry(model, baseModelId);
+  return { current: { baseModelId, effort }, currentEntry: entry ? toReportedModel(entry) : null };
+});
 
 const chatMode = memoized(
   ({ current, options }: NonNullable<BackendState["mode"]>): ChatModeState => ({

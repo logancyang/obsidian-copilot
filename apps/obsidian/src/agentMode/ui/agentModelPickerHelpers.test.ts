@@ -18,7 +18,6 @@ import type {
   EnabledModelEntry,
   InstallState,
   ModelEntry,
-  ModelState,
 } from "@/agentMode/session/types";
 import type { ModelActiveContext } from "./agentModelPickerHelpers";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
@@ -26,6 +25,7 @@ import type { CopilotSettings } from "@/settings/model";
 import { buildPickerCatalog } from "@/agentMode/session/host/pickerCatalog";
 import type { CommandResult } from "@copilot/protocol/commands";
 import type { PickerAgent, PickerCatalog } from "@copilot/protocol/pickerCatalog";
+import type { ChatModelState } from "@copilot/protocol/session";
 import { Notice } from "obsidian";
 
 type ModelCatalog = NonNullable<ReturnType<AgentSessionManager["getCachedModelCatalog"]>>;
@@ -60,11 +60,10 @@ function makeModelEntry(baseModelId: string, name?: string): ModelEntry {
   };
 }
 
-function makeModelState(currentBaseId: string, available: ModelEntry[]): ModelState {
+function makeModelState(currentBaseId: string, available: ModelEntry[]): ChatModelState {
   return {
     current: { baseModelId: currentBaseId, effort: null },
-    availableModels: available,
-    apply: { kind: "setModel" },
+    currentEntry: available.find((entry) => entry.baseModelId === currentBaseId) ?? null,
   };
 }
 
@@ -176,7 +175,7 @@ describe("agentModelPickerHelpers", () => {
     it("reads the chat's agent, model, current model entry, start and switch flags from its client state", () => {
       const model = {
         current: { baseModelId: "active-model", effort: "low" },
-        availableModels: [{ baseModelId: "active-model", name: "Active", effortOptions: [] }],
+        currentEntry: { baseModelId: "active-model", name: "Active", effortOptions: [] },
       };
 
       expect(
@@ -196,7 +195,7 @@ describe("agentModelPickerHelpers", () => {
         activeBackendId: "codex",
         activeChatTiedToAgent: false,
         activeModelState: model,
-        activeCurrentEntry: model.availableModels[0],
+        activeCurrentEntry: model.currentEntry,
       });
     });
 

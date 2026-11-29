@@ -35,7 +35,7 @@ export interface ChatStateKey<S> {
 
 export interface ChatModelState {
   current: ModelSelection;
-  availableModels: ReportedModel[];
+  currentEntry: ReportedModel | null;
 }
 
 export interface ChatModeState {

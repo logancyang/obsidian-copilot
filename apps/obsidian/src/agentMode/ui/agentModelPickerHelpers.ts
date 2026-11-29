@@ -208,9 +208,7 @@ export function collectModelActiveContext(
     activeBackendId: chat.backendId,
     activeChatTiedToAgent: !chat.canSwitchAgent,
     activeModelState,
-    activeCurrentEntry: activeModelState?.availableModels.find(
-      (e) => e.baseModelId === activeModelState.current.baseModelId
-    ),
+    activeCurrentEntry: activeModelState?.currentEntry ?? undefined,
   };
 }
 
