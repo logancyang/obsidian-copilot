@@ -119,6 +119,7 @@ export { partitionOpencodeOnlyWireIds } from "./backends/opencode/opencodeProbeP
 export { mapProviderToOpencodeId } from "./backends/opencode/opencodeModelResolve";
 export type { CopilotMode, ModelSelection } from "./session/types";
 export { AgentDefaultModelSetting } from "./ui/AgentDefaultModelSetting";
+export { SessionClientContext } from "./ui/hooks/useSessionSlice";
 export { ModelEnableList } from "@/components/ui/ModelEnableList";
 export type { ModelEnableGroup } from "@/components/ui/ModelEnableList";
 export { PlanPreviewView } from "./ui/PlanPreviewView";

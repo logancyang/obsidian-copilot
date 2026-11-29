@@ -77,24 +77,12 @@ function makeManager(opts: {
   preloadStatusById?: Record<string, "pending" | "ready" | "error" | "absent">;
   effortCatalogById?: Record<string, Record<string, EffortOption[]>>;
   defaultSelectionById?: Record<string, { baseModelId: string; effort: string | null } | null>;
-  setDefaultBackend?: jest.Mock;
-  applySelection?: jest.Mock;
-  persistDefaultSelection?: jest.Mock;
-  createSession?: jest.Mock;
-  replaceSessionInPlace?: jest.Mock;
-  closeSession?: jest.Mock;
 }): AgentSessionManager {
   return {
     getCachedModelCatalog: (id: string) => opts.catalogById?.[id] ?? null,
     getPreloadStatus: (id: string) => opts.preloadStatusById?.[id] ?? "absent",
     getEffortCatalog: (id: string) => opts.effortCatalogById?.[id] ?? null,
     getDefaultSelection: (id: string) => opts.defaultSelectionById?.[id] ?? null,
-    setDefaultBackend: opts.setDefaultBackend ?? jest.fn(),
-    applySelection: opts.applySelection ?? jest.fn().mockResolvedValue(undefined),
-    persistDefaultSelection: opts.persistDefaultSelection ?? jest.fn().mockResolvedValue(undefined),
-    createSession: opts.createSession ?? jest.fn().mockResolvedValue(undefined),
-    replaceSessionInPlace: opts.replaceSessionInPlace ?? jest.fn().mockResolvedValue(undefined),
-    closeSession: opts.closeSession ?? jest.fn().mockResolvedValue(undefined),
   } as unknown as AgentSessionManager;
 }
 
@@ -156,7 +144,6 @@ function everyAgent(): BackendDescriptor[] {
 
 function noSessionContext(): ModelActiveContext {
   return {
-    liveChatId: null,
     isStarting: false,
     canSwitchModel: null,
     canSwitchEffort: null,
@@ -180,7 +167,7 @@ describe("agentModelPickerHelpers", () => {
       };
 
       expect(
-        collectModelActiveContext("chat-1", {
+        collectModelActiveContext({
           backendId: "codex",
           model,
           isStarting: true,
@@ -189,7 +176,6 @@ describe("agentModelPickerHelpers", () => {
           canSwitchAgent: true,
         })
       ).toEqual({
-        liveChatId: "chat-1",
         isStarting: true,
         canSwitchModel: false,
         canSwitchEffort: null,
@@ -215,7 +201,7 @@ describe("agentModelPickerHelpers", () => {
           canSwitchAgent,
         };
 
-        expect(collectModelActiveContext("continued", chat).activeChatTiedToAgent).toBe(tied);
+        expect(collectModelActiveContext(chat).activeChatTiedToAgent).toBe(tied);
       }
     );
   });
@@ -403,7 +389,6 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -427,7 +412,6 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -451,7 +435,6 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -502,7 +485,6 @@ describe("agentModelPickerHelpers", () => {
         catalogById: { opencode: makeCatalog([pushed, enabled]) },
       });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -537,7 +519,6 @@ describe("agentModelPickerHelpers", () => {
       } as unknown as BackendDescriptor;
       const manager = makeManager({ catalogById: { opencode: makeCatalog([agentDefault]) } });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: true,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -566,7 +547,6 @@ describe("agentModelPickerHelpers", () => {
       const codex = makeDescriptor("codex");
       const manager = makeManager({ catalogById: { codex: makeCatalog([agentDefault]) } });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: true,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -602,7 +582,6 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -631,7 +610,6 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -689,7 +667,6 @@ describe("agentModelPickerHelpers", () => {
         },
       });
       const ctx: ModelActiveContext = {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -786,7 +763,6 @@ describe("agentModelPickerHelpers", () => {
       const claude = claudeWithInstallState({ kind: "absent" });
       const ctx: ModelActiveContext = {
         ...noSessionContext(),
-        liveChatId: "chat-1",
         isStarting: false,
         activeBackendId: "claude",
       };
@@ -802,7 +778,6 @@ describe("agentModelPickerHelpers", () => {
 
     function ctxFor(backendId: "codex" | "claude" | "opencode"): ModelActiveContext {
       return {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: null,
@@ -1002,7 +977,6 @@ describe("agentModelPickerHelpers", () => {
         effortOptions: opts.effortOptions,
       };
       return {
-        liveChatId: "chat-1",
         isStarting: false,
         canSwitchModel: null,
         canSwitchEffort: opts.canSwitchEffort ?? null,
@@ -1080,7 +1054,6 @@ describe("agentModelPickerHelpers", () => {
 
     function ctxFor(activeBackendId: string | null): ModelActiveContext {
       return {
-        liveChatId: activeBackendId ? "tab-1" : null,
         isStarting: false,
         canSwitchModel: true,
         canSwitchEffort: null,
@@ -1091,96 +1064,99 @@ describe("agentModelPickerHelpers", () => {
       };
     }
 
-    it("same-backend pick saves the chat's agent as the default, then asks the chat to switch to the chosen base", () => {
-      const setDefaultBackend = jest.fn();
-      const command = jest.fn(async () => OK);
-      const manager = makeManager({ setDefaultBackend });
-      const entries = [pickerEntry("codex", "gpt-5")];
-      const onChange = buildModelOnChange(
-        manager,
+    function picked(ctx: ModelActiveContext, entries: ModelSelectorEntry[], modelKey: string) {
+      const command = jest.fn(async (): Promise<CommandResult> => OK);
+      const hostCommand = jest.fn(async (): Promise<CommandResult> => OK);
+      const manager = makeManager({
+        defaultSelectionById: { claude: { baseModelId: "old", effort: "low" } },
+      });
+      buildModelOnChange(
         command,
+        hostCommand,
         catalogOf(manager, everyAgent()),
-        ctxFor("codex"),
+        ctx,
         entries
+      )(modelKey);
+      return { command, hostCommand };
+    }
+
+    it("same-backend pick saves the chat's agent as the default agent, then asks the chat to switch to the chosen base", () => {
+      const { command, hostCommand } = picked(
+        ctxFor("codex"),
+        [pickerEntry("codex", "gpt-5")],
+        "codex:gpt-5|agent"
       );
-      onChange("codex:gpt-5|agent");
-      expect(setDefaultBackend).toHaveBeenCalledWith("codex");
+
+      expect(hostCommand).toHaveBeenCalledWith({ name: "setDefaultAgent", backendId: "codex" });
       expect(command).toHaveBeenCalledWith({ name: "selectModel", baseModelId: "gpt-5" });
     });
 
     it("same-backend pick on a chat that cannot switch model says so and asks the chat for nothing", () => {
-      const command = jest.fn(async () => OK);
       const ctx = ctxFor("codex");
       ctx.canSwitchModel = false;
-      const manager = makeManager({});
-      const entries = [pickerEntry("codex", "gpt-5")];
       jest.mocked(Notice).mockClear();
-      const onChange = buildModelOnChange(
-        manager,
-        command,
-        catalogOf(manager, everyAgent()),
-        ctx,
-        entries
-      );
-      onChange("codex:gpt-5|agent");
+
+      const { command } = picked(ctx, [pickerEntry("codex", "gpt-5")], "codex:gpt-5|agent");
+
       expect(command).not.toHaveBeenCalled();
       expect(jest.mocked(Notice).mock.calls).toEqual([
         ["This agent doesn't support switching models mid-chat."],
       ]);
     });
 
-    it("cross-backend pick seeds the new session transiently without persisting the default", async () => {
-      const persistDefaultSelection = jest.fn().mockResolvedValue(undefined);
-      const replaceSessionInPlace = jest.fn().mockResolvedValue(undefined);
-      const setDefaultBackend = jest.fn();
-      const closeSession = jest.fn().mockResolvedValue(undefined);
-      const manager = makeManager({
-        persistDefaultSelection,
-        replaceSessionInPlace,
-        setDefaultBackend,
-        closeSession,
-        defaultSelectionById: { claude: { baseModelId: "old", effort: "low" } },
-      });
-      const entries = [pickerEntry("claude", "opus")];
-      const onChange = buildModelOnChange(
-        manager,
-        jest.fn(async () => OK),
-        catalogOf(manager, everyAgent()),
+    it("cross-backend pick asks the chat to switch agent, seeded with the other agent's saved effort, and saves no default itself", () => {
+      const { command, hostCommand } = picked(
         ctxFor("codex"),
-        entries
+        [pickerEntry("claude", "opus")],
+        "claude:opus|agent"
       );
-      onChange("claude:opus|agent");
-      await new Promise((r) => window.setTimeout(r, 0));
-      expect(persistDefaultSelection).not.toHaveBeenCalled();
-      expect(replaceSessionInPlace).toHaveBeenCalledWith("tab-1", "claude", {
-        seedSelection: { baseModelId: "opus", effort: "low" },
+
+      expect(command).toHaveBeenCalledWith({
+        name: "switchAgent",
+        backendId: "claude",
+        baseModelId: "opus",
+        effort: "low",
       });
-      expect(setDefaultBackend).toHaveBeenCalledWith("claude");
-      expect(closeSession).not.toHaveBeenCalled();
+      expect(hostCommand).not.toHaveBeenCalled();
     });
 
+    it.each<[string, CommandResult, string[]]>([
+      [
+        "a switch that failed",
+        { ok: false, code: "failed", message: "x" },
+        ["Failed to start claude. Check the Copilot log for details."],
+      ],
+      ["a chat tied to its agent", { ok: false, code: "unsupported", message: "x" }, []],
+      ["a switch that happened", { ok: true }, []],
+    ])(
+      "cross-backend pick shows the notice the desktop showed for %s",
+      async (_case, result, notices) => {
+        const command = jest.fn(async () => result);
+        const manager = makeManager({});
+        jest.mocked(Notice).mockClear();
+
+        buildModelOnChange(
+          command,
+          jest.fn(async () => OK),
+          catalogOf(manager, everyAgent()),
+          ctxFor("codex"),
+          [pickerEntry("claude", "opus")]
+        )("claude:opus|agent");
+        await command.mock.results[0].value;
+
+        expect(jest.mocked(Notice).mock.calls.map(([text]) => text)).toEqual(notices);
+      }
+    );
+
     it("ignores entries with no _backendId or unresolvable baseModelId", () => {
-      const setDefaultBackend = jest.fn();
-      const applySelection = jest.fn();
-      const manager = makeManager({ setDefaultBackend, applySelection });
-      const entries = [
-        {
-          name: "no-backend",
-          provider: "agent",
-          enabled: true,
-          displayName: "x",
-        },
-      ];
-      const onChange = buildModelOnChange(
-        manager,
-        jest.fn(async () => OK),
-        catalogOf(manager, everyAgent()),
+      const { command, hostCommand } = picked(
         ctxFor("codex"),
-        entries
+        [{ name: "no-backend", provider: "agent", enabled: true, displayName: "x" }],
+        "no-backend|agent"
       );
-      onChange("no-backend|agent");
-      expect(setDefaultBackend).not.toHaveBeenCalled();
-      expect(applySelection).not.toHaveBeenCalled();
+
+      expect(hostCommand).not.toHaveBeenCalled();
+      expect(command).not.toHaveBeenCalled();
     });
   });
 

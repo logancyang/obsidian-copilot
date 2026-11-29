@@ -127,9 +127,10 @@ jest.mock("@/agentMode", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook export
   useManagedInstallActionState: (descriptor: { id: string }) =>
     managedInstallStates[descriptor.id] ?? { kind: "idle" },
-  AgentDefaultModelSetting: ({ descriptor }: { descriptor: { id: string } }) => (
-    <div data-testid={`default-model-${descriptor.id}`}>default model</div>
+  AgentDefaultModelSetting: ({ backendId }: { backendId: string }) => (
+    <div data-testid={`default-model-${backendId}`}>default model</div>
   ),
+  SessionClientContext: React.createContext(null),
 }));
 
 jest.mock("@/contexts/PluginContext", () => ({
@@ -140,6 +141,7 @@ jest.mock("@/contexts/PluginContext", () => ({
       getCachedModelCatalog: mockGetCachedModelCatalog,
       preloadModels: mockPreloadModels,
     },
+    agentSessionClient: {},
   }),
 }));
 
