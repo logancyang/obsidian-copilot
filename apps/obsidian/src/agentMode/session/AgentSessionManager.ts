@@ -784,7 +784,7 @@ export class AgentSessionManager {
   ): Promise<AgentSession> {
     const view = viewId === null ? undefined : this.views.get(viewId);
     return this.startSession(
-      view ? [view] : [],
+      () => (view ? [view] : []),
       backendId,
       projectId ?? view?.projectId ?? GLOBAL_SCOPE,
       seedSelection,
@@ -794,7 +794,7 @@ export class AgentSessionManager {
   }
 
   private async startSession(
-    askers: readonly ChatView[],
+    askers: () => readonly ChatView[],
     backendId: BackendId | undefined,
     projectId: ProjectScopeId,
     seedSelection?: ModelSelection,
@@ -884,7 +884,12 @@ export class AgentSessionManager {
       this.landingCaptureSignatures.delete(session.internalId);
     }
     this.detachedFromTabIds.delete(session.internalId);
-    for (const view of askers) {
+    // Views are read once the chat exists: a connection can show the chat being replaced, or disconnect, while its agent starts.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/612
+    const requested = askers();
+    const open = new Set(this.views.values());
+    const viewers = requested.filter((view) => open.has(view));
+    for (const view of viewers) {
       view.lastShownByProject.set(projectId, session.internalId);
       // A restart reselects the user's chat once every chat is rebuilt; a rebuilt chat taking the selection meanwhile would receive the user's next message.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/877
@@ -895,6 +900,7 @@ export class AgentSessionManager {
     this.attachAutoSave(session);
     this.attachAttentionTracking(session);
     this.notify();
+    if (requested.length > 0 && viewers.length === 0) this.closeSessionIfLeft(session.internalId);
     refreshLatestVersion();
 
     void session.ready
@@ -1785,7 +1791,7 @@ export class AgentSessionManager {
   ): Promise<AgentSession> {
     const oldIdx = Array.from(this.sessions.keys()).indexOf(oldId);
     const replaced = this.sessions.get(oldId);
-    const showing = [...this.views.values()].filter((view) => view.shown === oldId);
+    const viewsAtStart = [...this.views.values()];
     // A chat with messages its agent never received moves with its note: the note is opened again on the other agent, as a restart opens it, and then names that agent.
     // Its pending save is written first, or it would land after the note names the new agent and point it back.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
@@ -1796,7 +1802,8 @@ export class AgentSessionManager {
     const persistence = this.opts.persistenceManager;
     const loaded = note instanceof TFile && persistence ? await persistence.loadFile(note) : null;
     const created = await this.startSession(
-      showing,
+      () =>
+        [...new Set([...viewsAtStart, ...this.views.values()])].filter((v) => v.shown === oldId),
       backendId,
       replaced?.projectId ?? GLOBAL_SCOPE,
       options.seedSelection,
@@ -1806,6 +1813,7 @@ export class AgentSessionManager {
     // A message sent before the other agent is up ties the chat to the agent that received it, so the switch is dropped.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
     if (replaced && this.isTiedToAgent(oldId)) {
+      const showing = [...this.views.values()].filter((v) => v.shown === created.internalId);
       await this.closeSession(created.internalId);
       for (const view of showing) this.showIn(view, oldId);
       return replaced;

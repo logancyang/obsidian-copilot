@@ -2515,12 +2515,40 @@ describe("AgentSessionManager", () => {
         const phoneChat = await createWorkedSession(mgr);
         mgr.showChat(VIEW, desktopChat.internalId);
         mgr.showChat("phone", phoneChat.internalId);
+        const closed = untilClosed(mgr, phoneChat);
 
         const replacement = await mgr.replaceSessionInPlace(phoneChat.internalId);
-        await flushBackgroundClose();
+        await closed;
 
         expect(mgr.getShownSession("phone")).toBe(replacement);
         expect(mgr.getShownSession(VIEW)).toBe(desktopChat);
+      });
+
+      it(`moves a view that opened the replaced chat while the other agent started to the replacement (${VIEWS_ISSUE})`, async () => {
+        const reached = deferred();
+        const agentUp = deferred();
+        const mgr = buildManager({
+          otherDescriptors: [buildDescriptor({ id: "claude" })],
+          beforeBackendStart: async (backendId) => {
+            if (backendId !== "claude") return;
+            reached.resolve();
+            await agentUp.promise;
+          },
+        });
+        mgr.openView("phone");
+        const switching = await mgr.createSession(VIEW);
+        getSessionTestHandle(await mgr.createSession("phone")).sendPrompt();
+        const closed = untilClosed(mgr, switching);
+
+        const replacing = mgr.replaceSessionInPlace(switching.internalId, "claude");
+        await reached.promise;
+        mgr.showChat("phone", switching.internalId);
+        agentUp.resolve();
+        const replacement = await replacing;
+        await closed;
+
+        expect(mgr.getShownSession("phone")).toBe(replacement);
+        expect(mgr.getShownSession(VIEW)).toBe(replacement);
       });
 
       it("keeps the chat's custom agent when the chat moves to another agent backend before its first message", async () => {
@@ -3825,6 +3853,32 @@ describe("AgentSessionManager", () => {
     });
 
     describe("closeView()", () => {
+      it(`releases a chat the view asked for when the view closes while the chat starts (${VIEWS_ISSUE})`, async () => {
+        const mgr = buildManager();
+        mgr.openView("phone");
+        await createWorkedSession(mgr);
+        const started = deferred();
+        sessionCreateSpy.mockImplementationOnce((opts) => {
+          const session = makeMockSession({
+            ...opts,
+            cwd: opts.cwd ?? undefined,
+            ready: started.promise,
+          });
+          getSessionTestHandle(session).setStatus("starting");
+          return session;
+        });
+
+        const starting = mgr.createSession("phone");
+        mgr.closeView("phone");
+        const phoneChat = await starting;
+        const closed = untilClosed(mgr, phoneChat);
+        getSessionTestHandle(phoneChat).setStatus("idle");
+        started.resolve();
+        await closed;
+
+        expect(closedSessions()).toEqual([phoneChat]);
+      });
+
       it(`releases the chat without a sent message that a closed view showed, by the rule for a chat left behind (${VIEWS_ISSUE})`, async () => {
         const mgr = buildManager();
         mgr.openView("phone");
