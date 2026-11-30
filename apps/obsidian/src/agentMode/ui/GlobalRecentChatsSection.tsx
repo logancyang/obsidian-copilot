@@ -1,4 +1,5 @@
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
+import { RecentChatCard, type RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { AgentHomePreviewList } from "@/agentMode/ui/AgentHomeSection";
 import { RecentChatProjectBadge, RecentChatTitle } from "@/agentMode/ui/RecentChatTitle";
 import {
@@ -11,6 +12,7 @@ import {
 import type { ChatBookmarkState } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useChatSelection, type ChatSelection } from "@/agentMode/ui/hooks/useChatSelection";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { type ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -19,12 +21,13 @@ import { cn } from "@/lib/utils";
 import { isNativeChatId } from "@/utils/nativeChatId";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { sortByStrategy, type SortStrategy } from "@/utils/recentUsageManager";
-import { Archive, FileText, LoaderCircle, Pin, PinOff, Power } from "lucide-react";
+import { Archive, CheckCheck, FileText, LoaderCircle, Pin, PinOff, Power } from "lucide-react";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 export type RecentChatsVariant = "global" | "project";
+export type RecentChatsView = "all" | "needs-attention";
 
 interface GlobalRecentChatsSectionProps {
   items: ChatHistoryItem[];
@@ -40,6 +43,12 @@ interface GlobalRecentChatsSectionProps {
   onDeleteChats: (ids: readonly string[]) => Promise<void>;
   onArchiveChats: (ids: readonly string[]) => Promise<void>;
   onViewArchived?: () => void;
+  view?: RecentChatsView;
+  onViewChange: (view: RecentChatsView) => void;
+  onMarkRead: (id: string) => Promise<void>;
+  waitingChatIds?: ReadonlySet<string>;
+  getTeammate?: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
+  resolveImageSrc: (image: string) => string | undefined;
   getChatBookmarkState: (id: string) => Promise<ChatBookmarkState>;
   onSetChatBookmarked: (id: string, title: string, bookmarked: boolean) => Promise<void>;
   onLoadHistory?: () => void;
@@ -78,6 +87,11 @@ function orderChats(items: ChatHistoryItem[], strategy: SortStrategy): ChatHisto
       strategy
     ),
   ];
+}
+
+function newestReplyFirst(items: ChatHistoryItem[]): ChatHistoryItem[] {
+  const repliedAt = (item: ChatHistoryItem) => item.lastReplyAt ?? item.lastAccessedAt.getTime();
+  return [...items].sort((a, b) => repliedAt(b) - repliedAt(a));
 }
 
 const ChatIconTile = memo(
@@ -160,7 +174,7 @@ const RecentChatRow = memo(function RecentChatRow({
       {/* Session ownership and active response are independent indicators.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/429 */}
       <ChatIconTile Icon={Icon} needsAttention={hasAttention} isSessionLive={isSessionOpen} />
-      <RecentChatTitle title={item.title} />
+      <RecentChatTitle title={item.title} className={cn(hasAttention && "tw-font-semibold")} />
 
       <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5">
         {projectName && <RecentChatProjectBadge name={projectName} />}
@@ -239,6 +253,12 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
   onDeleteChats,
   onArchiveChats,
   onViewArchived,
+  view = "all",
+  onViewChange,
+  onMarkRead,
+  waitingChatIds,
+  getTeammate,
+  resolveImageSrc,
   getChatBookmarkState,
   onSetChatBookmarked,
   onLoadHistory,
@@ -259,12 +279,24 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
     onLoadHistory?.();
   }, [onLoadHistory]);
 
+  // A finished turn flags its live chat before its saved reply lands, so either one makes the chat unread.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1061
+  const isUnread = useCallback(
+    (item: ChatHistoryItem) =>
+      !!item.unread || !!item.needsAttention || (attentionChatIds?.has(item.id) ?? false),
+    [attentionChatIds]
+  );
+  const unreadItems = useMemo(() => newestReplyFirst(items.filter(isUnread)), [items, isUnread]);
+  // With no chats the switch is hidden, so the list falls back to All and View archived stays reachable.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1061
+  const showNeedsAttention = view === "needs-attention" && items.length > 0;
   const sortedItems = useMemo(() => orderChats(items, sortStrategy), [items, sortStrategy]);
   const filteredItems = useMemo(() => {
+    const listed = showNeedsAttention ? unreadItems : sortedItems;
     const q = query.trim().toLowerCase();
-    if (!q) return sortedItems;
-    return sortedItems.filter((item) => item.title.toLowerCase().includes(q));
-  }, [sortedItems, query]);
+    if (!q) return listed;
+    return listed.filter((item) => item.title.toLowerCase().includes(q));
+  }, [showNeedsAttention, unreadItems, sortedItems, query]);
   const { displayCount, sentinelRef } = useIncrementalPaging(filteredItems.length, query);
   const visibleItems = useMemo(
     () => filteredItems.slice(0, displayCount),
@@ -280,6 +312,13 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
     },
     [clearSelection]
   );
+  const handleViewChange = useCallback(
+    (next: RecentChatsView) => {
+      clearSelection();
+      onViewChange(next);
+    },
+    [clearSelection, onViewChange]
+  );
 
   const handleOpenSourceFile = useCallback(
     (id: string) => {
@@ -289,6 +328,25 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
   );
 
   const handleOpen = safeAsyncHandler(onLoadChat);
+  const handleMarkRead = safeAsyncHandler(onMarkRead);
+  const handleArchive = useCallback(
+    (id: string) => safeAsyncHandler(onSetChatArchived)(id, true),
+    [onSetChatArchived]
+  );
+  const markableIds = useMemo(
+    () =>
+      showNeedsAttention
+        ? filteredItems.filter((item) => !waitingChatIds?.has(item.id)).map((item) => item.id)
+        : [],
+    [showNeedsAttention, filteredItems, waitingChatIds]
+  );
+  const bottomAction = showNeedsAttention
+    ? markableIds.length > 0 && {
+        Icon: CheckCheck,
+        label: "Mark all as read",
+        onClick: () => markableIds.forEach(handleMarkRead),
+      }
+    : onViewArchived && { Icon: Archive, label: "View archived", onClick: onViewArchived };
 
   const actions = useMemo(
     () => ({
@@ -335,7 +393,21 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
       isNoteBacked={!isNativeChatId(item.id)}
       isRunning={runningChatIds?.has(item.id) ?? false}
       isSessionOpen={openChatIds?.has(item.id) ?? false}
-      hasAttention={!!item.needsAttention || (attentionChatIds?.has(item.id) ?? false)}
+      hasAttention={isUnread(item)}
+    />
+  );
+  const renderCard = (item: ChatHistoryItem) => (
+    <RecentChatCard
+      key={item.id}
+      item={item}
+      teammate={getTeammate?.(item)}
+      projectName={getProjectName(item)}
+      resolveImageSrc={resolveImageSrc}
+      onOpen={handleOpen}
+      // A chat whose agent waits on the user clears only when the request is answered.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+      onMarkRead={waitingChatIds?.has(item.id) ? undefined : handleMarkRead}
+      onArchive={handleArchive}
     />
   );
   return (
@@ -346,22 +418,56 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
       onKeyDown={selection.handleKeyDown}
     >
       {items.length > 0 && (
-        <div className="tw-p-1">
-          <SearchBar
-            value={query}
-            onChange={handleQueryChange}
-            placeholder={searchPlaceholder}
-            inputClassName="!tw-h-7"
+        <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1.5 tw-p-1">
+          <div className="tw-min-w-32 tw-flex-1">
+            <SearchBar
+              value={query}
+              onChange={handleQueryChange}
+              placeholder={searchPlaceholder}
+              inputClassName="!tw-h-7"
+            />
+          </div>
+          <SegmentedControl
+            aria-label="Show"
+            className="tw-shrink-0"
+            value={showNeedsAttention ? "needs-attention" : "all"}
+            onChange={handleViewChange}
+            options={[
+              { value: "all", label: "All" },
+              {
+                value: "needs-attention",
+                label: (
+                  <span className="tw-flex tw-items-center tw-gap-1">
+                    {unreadItems.length > 0 && (
+                      <span
+                        aria-hidden="true"
+                        data-unread-dot=""
+                        className={cn(
+                          "tw-size-1.5 tw-rounded-full",
+                          showNeedsAttention ? "tw-bg-current" : "tw-bg-interactive-accent"
+                        )}
+                      />
+                    )}
+                    Needs attention{unreadItems.length > 0 && " "}
+                    {unreadItems.length > 0 && <span>{unreadItems.length}</span>}
+                  </span>
+                ),
+              },
+            ]}
           />
         </div>
       )}
       {filteredItems.length === 0 ? (
         <div className="tw-flex tw-flex-1 tw-items-center tw-justify-center tw-px-2 tw-py-1.5 tw-text-xs tw-text-muted">
-          {items.length > 0
-            ? "No matching chats"
-            : (emptyState ??
-              (variant === "project" ? "No chats in this project yet" : "No recent chats"))}
+          {showNeedsAttention && !query.trim()
+            ? "Nothing needs you right now"
+            : items.length > 0
+              ? "No matching chats"
+              : (emptyState ??
+                (variant === "project" ? "No chats in this project yet" : "No recent chats"))}
         </div>
+      ) : showNeedsAttention ? (
+        <AgentHomePreviewList>{filteredItems.map(renderCard)}</AgentHomePreviewList>
       ) : (
         <AgentHomePreviewList>
           {visiblePinnedCount > 0 && (
@@ -380,16 +486,16 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
           </div>
         </AgentHomePreviewList>
       )}
-      {onViewArchived && (
+      {bottomAction && (
         <Button
           type="button"
           variant="ghost2"
           size="sm"
           className="tw-mt-1 tw-w-full tw-shrink-0 tw-text-muted"
-          onClick={onViewArchived}
+          onClick={bottomAction.onClick}
         >
-          <Archive className="tw-size-3" aria-hidden="true" />
-          View archived
+          <bottomAction.Icon className="tw-size-3" aria-hidden="true" />
+          {bottomAction.label}
         </Button>
       )}
     </div>

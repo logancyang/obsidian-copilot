@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 export const HOME_SHELF_TAB_STORAGE_KEY = "copilot:home-shelf-tab:v1";
 export const PROJECT_SHELF_TAB_STORAGE_KEY = "copilot:project-shelf-tab:v1";
+export const RECENT_CHATS_VIEW_STORAGE_KEY = "copilot:recent-chats-view:v1";
 
 function loadPref(app: App, key: string): string | null {
   try {
