@@ -418,8 +418,8 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
       onKeyDown={selection.handleKeyDown}
     >
       {items.length > 0 && (
-        <div className="tw-flex tw-items-center tw-gap-1.5 tw-p-1">
-          <div className="tw-min-w-0 tw-flex-1">
+        <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1.5 tw-p-1">
+          <div className="tw-min-w-32 tw-flex-1">
             <SearchBar
               value={query}
               onChange={handleQueryChange}
