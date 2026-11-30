@@ -110,7 +110,7 @@ describe("AgentSessionIndex", () => {
       });
     });
 
-    it(`keeps a chat's last reply and unread state when the chat is recorded again (${ISSUE_1059})`, async () => {
+    it(`keeps a chat's last reply and unread state when the chat is recorded again, and takes a newer summary of that reply when given one (${ISSUE_1059})`, async () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());
       await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
@@ -122,6 +122,15 @@ describe("AgentSessionIndex", () => {
         lastReplyAtMs: 7_000,
         unread: true,
         reply: FINISHED_REPLY,
+      });
+
+      const completed = { ...FINISHED_REPLY, text: `${FINISHED_REPLY.text} It covers the video.` };
+      await index.recordSession(entry({ lastAccessedAtMs: 9_500, reply: completed }));
+
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        unread: true,
+        reply: completed,
       });
     });
   });
