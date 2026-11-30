@@ -55,7 +55,7 @@ describe("chatReply", () => {
 
       expect(summarizeTurnEnd(finished, resolveImage)).toEqual({
         kind: "reply",
-        text: "The budget is $8k.\n\nSee the cover:",
+        text: "The budget is $8k. See the cover:",
         images: [
           "Attachments/budget.png",
           "Attachments/chart.JPG",
@@ -64,9 +64,37 @@ describe("chatReply", () => {
       });
     });
 
+    it(`summarizes a reply written in Markdown as plain prose that keeps the words of its links and code (${ISSUE_1059})`, () => {
+      const finished = session({
+        messages: [
+          message(
+            AI_SENDER,
+            [
+              "## Launch **budget**",
+              "",
+              "> The *final* number is `$8k`, per __finance__ and ~~old~~ ==new== plans.",
+              "",
+              "- See [the plan](https://example.com/plan) and [[Launch plan|our plan]].",
+              "2. Check [[Budget]] in snake_case_names.",
+              "- [x] Done",
+              "```bash",
+              "echo hi",
+              "```",
+            ].join("\n")
+          ),
+        ],
+      });
+
+      expect(summarizeTurnEnd(finished, resolveImage).text).toBe(
+        "Launch budget The final number is $8k, per finance and old new plans. See the plan and our plan. Check Budget in snake_case_names. Done echo hi"
+      );
+    });
+
     it(`keeps a long reply's first 300 characters and marks the cut with an ellipsis (${ISSUE_1059})`, () => {
       const sentence = "The budget is $8k. ";
-      const finished = session({ messages: [message(AI_SENDER, sentence.repeat(20))] });
+      const finished = session({
+        messages: [message(AI_SENDER, `**${sentence.repeat(20)}**`)],
+      });
 
       expect(summarizeTurnEnd(finished, resolveImage).text).toBe(
         `${sentence.repeat(20).slice(0, 300).trimEnd()}…`
