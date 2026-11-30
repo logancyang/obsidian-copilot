@@ -2406,6 +2406,19 @@ describe("AgentSessionManager", () => {
         expect(mockSessionDispose).toHaveBeenCalled();
       });
 
+      it(`clears the saved unread state of the chat it selects in place of the closed one (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { active, background } = await finishBackgroundReply(mgr);
+        const cleared = untilHistoryChanged(mgr);
+
+        await mgr.closeSession(active.internalId);
+        await cleared;
+
+        expect(mgr.getActiveSession()).toBe(background);
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(await savedUnread(index, background)).toBeUndefined();
+      });
+
       it("revokes the closed session's feedback server token", async () => {
         const copilotMcpServer = buildCopilotMcpServer();
         const mgr = buildManager({ copilotMcpServer });
@@ -3307,6 +3320,19 @@ describe("AgentSessionManager", () => {
     });
 
     describe("detachSessionFromTab()", () => {
+      it(`clears the saved unread state of the chat it selects in place of the closed tab (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { active, background } = await finishBackgroundReply(mgr);
+        const cleared = untilHistoryChanged(mgr);
+
+        mgr.detachSessionFromTab(active.internalId);
+        await cleared;
+
+        expect(mgr.getActiveSession()).toBe(background);
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(await savedUnread(index, background)).toBeUndefined();
+      });
+
       it("keeps a chat the user sent a message in open and discoverable in history for https://github.com/Brevilabs/obsidian-copilot-private/issues/429", async () => {
         const mgr = buildManager();
         const session = await mgr.createSession();
@@ -6376,6 +6402,29 @@ describe("AgentSessionManager", () => {
         expect(item?.reply).toMatchObject({ kind: "reply", text: "Here you go." });
       });
 
+      it(`lists the late end of a reply that arrives after its turn ended, still unread (${ISSUE_1059})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await finishBackgroundReply(mgr);
+        const before = (await mgr.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(background)
+        );
+
+        getSessionTestHandle(background).setMessages(
+          [{ message: "The budget is $8k. It covers the launch video." }],
+          true
+        );
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const item = (await mgr.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(background)
+        );
+        expect(item).toMatchObject({
+          unread: true,
+          lastReplyAt: before?.lastReplyAt,
+          reply: { kind: "reply", text: "The budget is $8k. It covers the launch video." },
+        });
+      });
+
       it(`lists a chat left waiting on a permission as unread with the request, and as having been waiting after Copilot restarts (${ISSUE_1059})`, async () => {
         const storage = makeIndexStorage();
         const { mgr, index } = buildIndexedManager(storage);
@@ -8077,10 +8126,15 @@ describe("AgentSessionManager", () => {
     });
 
     describe("loadNativeSessionFromHistory()", () => {
-      it(`clears the saved unread state of a chat opened after Copilot restarted (${ISSUE_1059})`, async () => {
+      it(`clears the saved unread state of a chat opened after Copilot restarted, and keeps the summary saved before the restart as its messages load (${ISSUE_1059})`, async () => {
         jest.useFakeTimers();
         getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: false });
-        const replay = buildReplayingBackend();
+        const replay = buildReplayingBackend({
+          onLoad: (emit) => {
+            emit(replayChunk("user_message_chunk", "Run echo hi.", "u1"));
+            emit(replayChunk("agent_message_chunk", "I'll run echo hi.", "a1"));
+          },
+        });
         const { manager, index } = buildHistoryHarness({
           createBackendProcess: jest.fn(() => replay.backend),
         });
@@ -8094,7 +8148,13 @@ describe("AgentSessionManager", () => {
         const reply = { kind: "was_waiting" as const, text: "Run echo hi", images: [] };
         await index.recordReply("opencode", "s1", reply, true, 3_000);
 
-        await manager.loadNativeSessionFromHistory("opencode", "s1");
+        const reopened = await manager.loadNativeSessionFromHistory("opencode", "s1");
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(senderAndText(reopened)).toEqual([
+          [USER_SENDER, "Run echo hi."],
+          [AI_SENDER, "I'll run echo hi."],
+        ]);
 
         expect(await index.getEntry("opencode", "s1")).toMatchObject({ unread: undefined, reply });
       });

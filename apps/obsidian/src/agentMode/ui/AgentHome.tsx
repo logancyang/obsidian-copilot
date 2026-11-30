@@ -54,6 +54,7 @@ import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryCon
 import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { useAttentionChatIds } from "@/agentMode/ui/hooks/useAttentionChatIds";
+import { useHistoryRevision } from "@/agentMode/ui/hooks/useHistoryRevision";
 import { useRunningChatIds } from "@/agentMode/ui/hooks/useRunningChatIds";
 import { useChatInputAutoFocus } from "@/agentMode/ui/hooks/useChatInputAutoFocus";
 import { useComposerFocusAfterLandingSend } from "@/agentMode/ui/hooks/useComposerFocusAfterLandingSend";
@@ -128,15 +129,7 @@ import {
 import { getSettings, useSettingsValue } from "@/settings/model";
 import { FileSearch, Files, Folder, MessageSquare } from "lucide-react";
 import { Notice } from "obsidian";
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 interface AgentHomeProps {
@@ -364,9 +357,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
   const waitingChatIds = useManagerSetSnapshot(manager, (m) => m.getWaitingChatIds());
-  const subscribeToManager = useCallback((l: () => void) => manager.subscribe(l), [manager]);
-  const getHistoryRevision = useCallback(() => manager.getHistoryRevision(), [manager]);
-  const historyRevision = useSyncExternalStore(subscribeToManager, getHistoryRevision);
+  const historyRevision = useHistoryRevision(manager);
   const handleMarkRead = useCallback((id: string) => manager.markRead(id), [manager]);
   const resolveReplyImageSrc = useCallback((image: string) => resolveImageSrc(app, image), [app]);
   const openChangedFile = useCallback((path: string) => openChangedNote(app, path, false), [app]);

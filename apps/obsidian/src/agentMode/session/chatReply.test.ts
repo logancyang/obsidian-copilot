@@ -8,6 +8,7 @@ const VAULT_FILES: Record<string, { path: string; extension: string }> = {
   "budget.png": { path: "Attachments/budget.png", extension: "png" },
   "Attachments/chart.JPG": { path: "Attachments/chart.JPG", extension: "JPG" },
   "Launch plan": { path: "Projects/Launch plan.md", extension: "md" },
+  "Attachments/launch chart.png": { path: "Attachments/launch chart.png", extension: "png" },
 };
 const resolveImage = (linkpath: string) => VAULT_FILES[linkpath] ?? null;
 
@@ -70,6 +71,23 @@ describe("chatReply", () => {
       expect(summarizeTurnEnd(finished, resolveImage).text).toBe(
         `${sentence.repeat(20).slice(0, 300).trimEnd()}…`
       );
+    });
+
+    it(`keeps a whole image destination written in angle brackets or with parentheses (${ISSUE_1059})`, () => {
+      const finished = session({
+        messages: [
+          message(
+            AI_SENDER,
+            'Charts:\n![launch](<Attachments/launch chart.png> "Launch")\n![](https://example.com/chart(1).png)'
+          ),
+        ],
+      });
+
+      expect(summarizeTurnEnd(finished, resolveImage)).toEqual({
+        kind: "reply",
+        text: "Charts:",
+        images: ["Attachments/launch chart.png", "https://example.com/chart(1).png"],
+      });
     });
 
     it(`leaves out embedded notes, links it cannot find in the vault and inline image data (${ISSUE_1059})`, () => {

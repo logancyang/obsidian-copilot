@@ -232,7 +232,7 @@ export class AgentSessionIndex {
       teammate: entry.teammate ?? existing?.teammate,
       lastReplyAtMs: existing?.lastReplyAtMs,
       unread: existing?.unread,
-      reply: existing?.reply,
+      reply: entry.reply ?? existing?.reply,
       changedFiles: existing?.changedFiles,
     });
     this.scheduleSave();

@@ -182,7 +182,7 @@ describe("RecentChatCard", () => {
       expect(screen.queryByText(/^\+\d+$/)).toBeNull();
     });
 
-    it("leaves out images the resolver cannot find and counts +N from the rest, so a deleted image never shows as broken or leaves a gap", () => {
+    it("leaves out images the resolver cannot find and counts +N from the rest, so a deleted image never shows as broken or leaves a gap (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
       renderCard({
         item: chat({ reply: reply({ images: ["a.png", "gone.png", "b.png", "c.png", "d.png"] }) }),
         resolveImageSrc: (image: string) =>
