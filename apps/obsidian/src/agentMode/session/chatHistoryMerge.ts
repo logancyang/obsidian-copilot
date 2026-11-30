@@ -78,6 +78,7 @@ export function mergeChatHistoryItems(
             : item.lastAccessedAt,
         projectId: item.projectId ?? twin.projectId,
         agent: item.agent ?? twin.teammate,
+        ...replyState(twin),
       });
       continue;
     }
@@ -94,8 +95,15 @@ export function mergeChatHistoryItems(
       sessionId: entry.sessionId,
       projectId: entry.projectId,
       agent: entry.teammate,
+      ...replyState(entry),
     });
   }
 
   return merged;
+}
+
+function replyState(
+  entry: AgentSessionIndexEntry
+): Pick<ChatHistoryItem, "unread" | "lastReplyAt" | "reply"> {
+  return { unread: entry.unread, lastReplyAt: entry.lastReplyAtMs, reply: entry.reply };
 }

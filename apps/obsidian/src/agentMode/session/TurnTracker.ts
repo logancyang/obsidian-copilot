@@ -68,7 +68,7 @@ export class TurnTracker {
   private replyStartedAtMs = 0;
   private openTurnId: string | null = null;
   private sendController: AbortController | null = null;
-  private lastTurnFailed = false;
+  private lastTurnError: string | null = null;
   private pendingPrompts = new Map<string, PendingPrompt>();
   private queuedPrompts: readonly QueuedPrompt[] = EMPTY_QUEUED_PROMPTS;
   private withdrawnPrompts: readonly QueuedPrompt[] = EMPTY_QUEUED_PROMPTS;
@@ -103,7 +103,11 @@ export class TurnTracker {
   }
 
   hasLastTurnFailed(): boolean {
-    return this.lastTurnFailed;
+    return this.lastTurnError !== null;
+  }
+
+  getLastTurnError(): string | null {
+    return this.lastTurnError;
   }
 
   isStopping(): boolean {
@@ -137,7 +141,7 @@ export class TurnTracker {
   startSend(): TurnSend {
     const controller = new AbortController();
     this.sendController = controller;
-    this.lastTurnFailed = false;
+    this.lastTurnError = null;
     this.deps.notifyStatus();
     return { signal: controller.signal, pushed: this.takeSendOrder().done };
   }
@@ -361,7 +365,7 @@ export class TurnTracker {
     this.deps.store.markMessageError(placeholderId, errorText, Date.now() - this.replyStartedAtMs);
     this.placeholderId = null;
     this.currentMessageIds = new Set();
-    this.lastTurnFailed = true;
+    this.lastTurnError = errorText;
     this.deps.onTurnFailed(errorText, err);
     this.deps.notifyMessages();
   }
