@@ -41,16 +41,22 @@ export function useAgentChatIcon(agents: readonly CustomAgent[]): AgentRecentCha
   }, [agents]);
 }
 
+export function useAgentTeammate(
+  agents: readonly CustomAgent[]
+): (item: ChatHistoryItem) => CustomAgent | undefined {
+  return useMemo(() => {
+    const bySlug = new Map(agents.map((agent) => [agent.slug, agent]));
+    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
+  }, [agents]);
+}
+
 export function useAgentRecentChats(
   items: ChatHistoryItem[],
   agents: readonly CustomAgent[],
   selected: CustomAgent | null
 ): AgentRecentChats {
   const getIcon = useAgentChatIcon(agents);
-  const getTeammate = useMemo(() => {
-    const bySlug = new Map(agents.map((agent) => [agent.slug, agent]));
-    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
-  }, [agents]);
+  const getTeammate = useAgentTeammate(agents);
 
   return useMemo(() => {
     // Picking an agent's face narrows Recent chats to that agent's chats; Copilot lists every chat.

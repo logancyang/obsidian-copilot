@@ -1,5 +1,9 @@
 import type { CustomAgent } from "@/agents/CustomAgentStore";
-import { useAgentChatIcon, useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
+import {
+  useAgentChatIcon,
+  useAgentRecentChats,
+  useAgentTeammate,
+} from "@/agents/ui/useAgentRecentChats";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { render, renderHook, screen } from "@testing-library/react";
 import React from "react";
@@ -32,6 +36,7 @@ describe("useAgentRecentChats", () => {
       expect(renderIcon(result.current.getIcon?.(CHATS[0]))?.getAttribute("src")).toBe("face:coco");
       expect(result.current.getIcon?.(CHATS[1])).toBeUndefined();
       expect(result.current.getIcon?.(CHATS[2])).toBeUndefined();
+      expect(result.current.getTeammate?.(CHATS[0])).toBe(COCO);
       expect(result.current.searchPlaceholder).toBeUndefined();
       expect(result.current.emptyState).toBeUndefined();
     });
@@ -59,13 +64,15 @@ describe("useAgentRecentChats", () => {
       expect(result.current.items).toBe(CHATS);
       expect(result.current.getIcon).toBeUndefined();
     });
+  });
 
+  describe("useAgentTeammate()", () => {
     it("names the teammate of each teammate chat for its card, and no one for a Copilot chat or a chat whose teammate is gone (https://github.com/Brevilabs/obsidian-copilot-private/issues/1061)", () => {
-      const { result } = renderHook(() => useAgentRecentChats(CHATS, [COCO, NORA], null));
+      const { result } = renderHook(() => useAgentTeammate([COCO, NORA]));
 
-      expect(result.current.getTeammate?.(CHATS[0])).toBe(COCO);
-      expect(result.current.getTeammate?.(CHATS[1])).toBeUndefined();
-      expect(result.current.getTeammate?.(CHATS[2])).toBeUndefined();
+      expect(result.current(CHATS[0])).toBe(COCO);
+      expect(result.current(CHATS[1])).toBeUndefined();
+      expect(result.current(CHATS[2])).toBeUndefined();
     });
   });
 

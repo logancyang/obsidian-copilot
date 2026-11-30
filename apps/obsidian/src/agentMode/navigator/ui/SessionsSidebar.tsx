@@ -1,8 +1,6 @@
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { RecentChatActions } from "@/agentMode/ui/RecentChatMenu";
-import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
-import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
-import { useAgentChatIcon } from "@/agents/ui/useAgentRecentChats";
+import { useAgentChatIcon, useAgentTeammate } from "@/agents/ui/useAgentRecentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { createProjectAndEnter } from "@/projects/ui/AgentProjectCreateForm";
@@ -54,12 +52,7 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   const { app } = plugin;
   const agents = useCustomAgents(customAgents);
   const getChatIcon = useAgentChatIcon(agents);
-  const getTeammate = useMemo(() => {
-    const teammates = new Map<string, RecentChatCardTeammate>(
-      agents.map((agent) => [agent.slug, { name: agent.name, faceSrc: agent.faceSrc }])
-    );
-    return (item: ChatHistoryItem) => (item.agent ? teammates.get(item.agent) : undefined);
-  }, [agents]);
+  const getTeammate = useAgentTeammate(agents);
   const resolveReplyImage = useCallback((image: string) => resolveImageSrc(app, image), [app]);
   const markRead = useCallback(
     (id: string) => {
