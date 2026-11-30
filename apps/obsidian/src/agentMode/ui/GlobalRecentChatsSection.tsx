@@ -327,8 +327,8 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
     [onOpenSourceFile]
   );
 
-  const handleOpen = useMemo(() => safeAsyncHandler(onLoadChat), [onLoadChat]);
-  const handleMarkRead = useMemo(() => safeAsyncHandler(onMarkRead), [onMarkRead]);
+  const handleOpen = safeAsyncHandler(onLoadChat);
+  const handleMarkRead = safeAsyncHandler(onMarkRead);
   const handleArchive = useCallback(
     (id: string) => safeAsyncHandler(onSetChatArchived)(id, true),
     [onSetChatArchived]

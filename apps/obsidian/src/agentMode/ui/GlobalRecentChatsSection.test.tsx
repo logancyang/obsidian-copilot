@@ -1146,15 +1146,21 @@ describe("GlobalRecentChatsSection", () => {
       expect(screen.getByText("Waiting for your approval:")).toBeTruthy();
     });
 
-    it(`counts a chat flagged only by the live attention set as unread under Needs attention (${ATTENTION_ISSUE})`, () => {
+    it(`counts a chat flagged only by the live attention set as unread under Needs attention, ordered by its last use until its reply is saved (${ATTENTION_ISSUE})`, () => {
       renderSection({
-        items: [makeItem("chats/live.md", { title: "Live finish" })],
+        items: [
+          ...attentionChats(),
+          makeItem("chats/live.md", {
+            title: "Live finish",
+            lastAccessedAt: new Date(REPLY_AT + 60_000),
+          }),
+        ],
         attentionChatIds: new Set(["chats/live.md"]),
         view: "needs-attention",
       });
 
-      expect(cardTitles()).toEqual(["Live finish"]);
-      expect(needsAttentionRadio().textContent).toBe("Needs attention 1");
+      expect(cardTitles()).toEqual(["Live finish", "Newest reply", "Waiting chat", "Older reply"]);
+      expect(needsAttentionRadio().textContent).toBe("Needs attention 4");
     });
 
     it(`shows a dot and the unread count on Needs attention, and neither once nothing is unread (${ATTENTION_ISSUE})`, () => {
