@@ -121,6 +121,8 @@ export const RecentChatCard = memo(function RecentChatCard({
   const who = teammate?.name ?? "Copilot";
   const AgentIcon = chatBackendIcon(item);
   const repliedAt = item.lastReplyAt ?? item.lastAccessedAt.getTime();
+  // A reply image deleted from the vault since the reply would render as a broken tile, so it is left out of the strip and the +N count.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
   const imageSrcs = (item.reply?.images ?? []).flatMap((image) => resolveImageSrc(image) ?? []);
 
   return (
