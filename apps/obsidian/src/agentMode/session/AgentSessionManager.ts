@@ -82,6 +82,7 @@ import type {
   BackendId,
   BackendModelCatalog,
   BackendProcess,
+  ChatReply,
   CopilotMode,
   EffortOption,
   LoadSessionInput,
@@ -266,6 +267,7 @@ export class AgentSessionManager {
       withholdsSessionId?: boolean;
       replacedSessionId?: string;
       carriedMessages?: number;
+      repliedThisRun?: boolean;
     }
   >();
 
@@ -2591,6 +2593,7 @@ export class AgentSessionManager {
       : label && session.getLabelSource() === "user"
         ? "user"
         : "agent";
+    const state = this.sessionState.get(session.internalId);
     await index.recordSession({
       backendId: session.backendId,
       sessionId,
@@ -2601,10 +2604,15 @@ export class AgentSessionManager {
       projectId: session.projectId === GLOBAL_SCOPE ? undefined : session.projectId,
       model: session.getState()?.model?.current,
       teammate: session.agentSlug ?? undefined,
+      // A backend can send a reply's last chunks after its turn ends, and the chat shows them.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+      reply:
+        state?.repliedThisRun && session.getStatus() === "idle"
+          ? this.summarizeReply(session)
+          : undefined,
     });
     // The note now points at the session that replaced its unresumable one, so the old entry would list the chat twice.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/902
-    const state = this.sessionState.get(session.internalId);
     if (state?.replacedSessionId) {
       await index.deleteSession(session.backendId, state.replacedSessionId);
       state.replacedSessionId = undefined;
@@ -2799,9 +2807,8 @@ export class AgentSessionManager {
   private recordTurnEnd(session: AgentSession): void {
     const index = this.opts.sessionIndex;
     if (!index) return;
-    const reply = summarizeTurnEnd(session, (linkpath) =>
-      this.app.metadataCache.getFirstLinkpathDest(linkpath, "")
-    );
+    const reply = this.summarizeReply(session);
+    this.getSessionState(session.internalId).repliedThisRun = true;
     const atMs = Date.now();
     const record = async () => {
       // A first turn can end before its debounced index entry is written, and the reply needs that entry.
@@ -2820,6 +2827,12 @@ export class AgentSessionManager {
     };
     record().catch((e) =>
       logWarn(`[AgentMode] saving the reply failed for ${session.internalId}`, e)
+    );
+  }
+
+  private summarizeReply(session: AgentSession): ChatReply {
+    return summarizeTurnEnd(session, (linkpath) =>
+      this.app.metadataCache.getFirstLinkpathDest(linkpath, "")
     );
   }
 
