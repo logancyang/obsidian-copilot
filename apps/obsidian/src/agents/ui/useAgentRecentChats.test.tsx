@@ -59,6 +59,14 @@ describe("useAgentRecentChats", () => {
       expect(result.current.items).toBe(CHATS);
       expect(result.current.getIcon).toBeUndefined();
     });
+
+    it("names the teammate of each teammate chat for its card, and no one for a Copilot chat or a chat whose teammate is gone (https://github.com/Brevilabs/obsidian-copilot-private/issues/1061)", () => {
+      const { result } = renderHook(() => useAgentRecentChats(CHATS, [COCO, NORA], null));
+
+      expect(result.current.getTeammate?.(CHATS[0])).toBe(COCO);
+      expect(result.current.getTeammate?.(CHATS[1])).toBeUndefined();
+      expect(result.current.getTeammate?.(CHATS[2])).toBeUndefined();
+    });
   });
 
   describe("useAgentChatIcon()", () => {

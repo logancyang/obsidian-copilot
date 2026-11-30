@@ -31,6 +31,9 @@ const defaultArgs: GlobalRecentChatsSectionProps = {
   onSetChatArchived: noop,
   onDeleteChats: noop,
   onArchiveChats: noop,
+  onViewChange: noopSync,
+  onMarkRead: noop,
+  resolveImageSrc: (image) => image,
   getChatBookmarkState: async () => "not-bookmarked",
   onSetChatBookmarked: noop,
   onLoadHistory: noopSync,
@@ -207,4 +210,126 @@ export const SelectedChats: StoryObj<GlobalRecentChatsSectionProps> = {
 export const SelectedChatsMenu: StoryObj<GlobalRecentChatsSectionProps> = {
   args: { items: items.slice(0, 6), openMenu: true } as Partial<GlobalRecentChatsSectionProps>,
   render: SelectedRowsShelf as React.ComponentType<Partial<GlobalRecentChatsSectionProps>>,
+};
+
+const MINUTE = 60_000;
+const NOW = Date.now();
+
+function svgData(svg: string): string {
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function picture(top: string, bottom: string, mark: string): string {
+  return svgData(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64"><defs><linearGradient id="g" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>` +
+      `<rect width="96" height="64" fill="url(#g)"/><path d="M8 52 30 30l14 12 18-20 26 30z" fill="${mark}" opacity=".8"/></svg>`
+  );
+}
+
+const MAYA = {
+  name: "Maya",
+  faceSrc: svgData(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#4a3433"/>` +
+      `<circle cx="32" cy="25" r="12" fill="#c99a76"/><path d="M8 64c0-14 11-23 24-23s24 9 24 23z" fill="#b5675a"/></svg>`
+  ),
+};
+
+function attentionChat(
+  id: string,
+  title: string,
+  minutesAgo: number,
+  overrides: Partial<GlobalRecentChatsSectionProps["items"][number]> = {}
+): GlobalRecentChatsSectionProps["items"][number] {
+  const at = new Date(NOW - minutesAgo * MINUTE);
+  return {
+    id,
+    title,
+    createdAt: at,
+    lastAccessedAt: at,
+    lastReplyAt: at.getTime(),
+    backendId: "claude",
+    ...overrides,
+  };
+}
+
+const attentionItems: GlobalRecentChatsSectionProps["items"] = [
+  attentionChat("chats/q4-reading-list.md", "Q4 reading list", 2, {
+    agent: "maya",
+    unread: true,
+    reply: {
+      kind: "reply",
+      text: "I grouped the 14 papers into four themes and flagged three you haven't opened yet. The summary is in Reading/Q4 themes.md.",
+      images: [picture("#3b4a6b", "#1f2638", "#8fb3ff"), picture("#5b3b4a", "#2b1d24", "#ff9fb8")],
+    },
+  }),
+  attentionChat("chats/lisbon-itinerary.md", "Lisbon itinerary", 15, {
+    projectId: "travel",
+    unread: true,
+    reply: { kind: "waiting", text: "Edit Travel/Lisbon.md", images: [] },
+  }),
+  attentionChat("chats/daily-journal.md", "Daily journal prompts", 30, {
+    pinnedAt: NOW - 3 * 24 * 60 * MINUTE,
+  }),
+  attentionChat("chats/fix-embeds.md", "Fix broken embeds", 180, {
+    backendId: "codex",
+    unread: true,
+    reply: { kind: "failed", text: "Request timed out after 45 s.", images: [] },
+  }),
+  attentionChat("chats/grocery-planner.md", "Grocery planner", 240),
+  attentionChat("chats/walking-route.md", "Day two walking route", 300, {
+    projectId: "travel",
+    unread: true,
+    reply: {
+      kind: "reply",
+      text: "Here's the walking route for day two, with a stop at each of the three viewpoints you saved.",
+      images: [picture("#2f5b48", "#17291f", "#9be3b5")],
+    },
+  }),
+  attentionChat("chats/meeting-notes.md", "Meeting notes cleanup", 4 * 24 * 60, {
+    projectId: "work",
+    backendId: "codex",
+  }),
+];
+
+const attentionArgs: Partial<GlobalRecentChatsSectionProps> = {
+  items: attentionItems,
+  projectNamesById: { travel: "Travel", work: "Work" },
+  waitingChatIds: new Set(["chats/lisbon-itinerary.md"]),
+  getTeammate: (item) => (item.agent === "maya" ? MAYA : undefined),
+  onViewArchived: noopSync,
+};
+
+function SwitchableShelf(args: Partial<GlobalRecentChatsSectionProps>) {
+  const [view, setView] = useState(args.view ?? "all");
+  return renderShelf({ ...args, view, onViewChange: setView });
+}
+
+export const NeedsAttention: StoryObj<GlobalRecentChatsSectionProps> = {
+  args: { ...attentionArgs, view: "needs-attention" },
+  render: SwitchableShelf,
+};
+
+export const NeedsAttentionInProject: StoryObj<GlobalRecentChatsSectionProps> = {
+  args: {
+    ...attentionArgs,
+    variant: "project",
+    items: attentionItems.filter((item) => item.projectId === "travel"),
+    view: "needs-attention",
+  },
+  render: SwitchableShelf,
+};
+
+export const NothingNeedsAttention: StoryObj<GlobalRecentChatsSectionProps> = {
+  args: {
+    ...attentionArgs,
+    items: attentionItems.map(({ unread: _unread, ...item }) => item),
+    view: "needs-attention",
+  },
+  render: SwitchableShelf,
+};
+
+export const UnreadChatsInAll: StoryObj<GlobalRecentChatsSectionProps> = {
+  args: { ...attentionArgs, view: "all" },
+  render: SwitchableShelf,
 };

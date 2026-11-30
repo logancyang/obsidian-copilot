@@ -8,6 +8,7 @@ type ChatIcon = React.ComponentType<{ className?: string }>;
 export interface AgentRecentChats {
   items: ChatHistoryItem[];
   getIcon?: (item: ChatHistoryItem) => ChatIcon | undefined;
+  getTeammate?: (item: ChatHistoryItem) => CustomAgent | undefined;
   searchPlaceholder?: string;
   emptyState?: React.ReactNode;
 }
@@ -46,17 +47,22 @@ export function useAgentRecentChats(
   selected: CustomAgent | null
 ): AgentRecentChats {
   const getIcon = useAgentChatIcon(agents);
+  const getTeammate = useMemo(() => {
+    const bySlug = new Map(agents.map((agent) => [agent.slug, agent]));
+    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
+  }, [agents]);
 
   return useMemo(() => {
     // Picking an agent's face narrows Recent chats to that agent's chats; Copilot lists every chat.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-    if (!selected) return { items, getIcon };
+    if (!selected) return { items, getIcon, getTeammate };
     const shown = items.filter((item) => item.agent === selected.slug);
     return {
       items: shown.length === 0 ? NO_CHATS : shown,
       getIcon,
+      getTeammate,
       searchPlaceholder: `Search chats with ${selected.name}...`,
       emptyState: <NoChatsWithAgent agent={selected} />,
     };
-  }, [items, getIcon, selected]);
+  }, [items, getIcon, getTeammate, selected]);
 }
