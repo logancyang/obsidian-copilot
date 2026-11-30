@@ -2,6 +2,7 @@ import { CreateProjectPanel } from "@/projects/ui/CreateProjectPanel";
 import { useChatSelection } from "@/agentMode/ui/hooks/useChatSelection";
 import type { RecentChatActions } from "@/agentMode/ui/RecentChatMenu";
 import { RowActionButton } from "@/agentMode/ui/RecentChatMenu";
+import { RecentChatCard, type RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { SessionsSidebarFolderRow } from "@/agentMode/navigator/ui/SessionsSidebarFolderRow";
 import {
   SessionsSidebarRow,
@@ -13,7 +14,9 @@ import {
   RECENTS_PAGE_SIZE,
   VISIBLE_CHATS_PER_PROJECT,
   VISIBLE_PROJECTS,
+  activityChats,
   filterChatsByTitle,
+  type ActivityFilter,
   groupSessionsSidebarChats,
   pinnedAtAfterMove,
 } from "@/agentMode/navigator/ui/sessionsSidebarGroups";
@@ -28,6 +31,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { SearchBar } from "@/components/ui/SearchBar";
+import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { useKeyboardFocusWithin } from "@/hooks/useKeyboardFocusWithin";
 import { cn } from "@/lib/utils";
@@ -49,7 +53,8 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Archive, ChevronRight, MoreHorizontal, Plus, Search, SquarePen } from "lucide-react";
+import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
+import { Archive, Bell, ChevronRight, MoreHorizontal, Plus, Search, SquarePen } from "lucide-react";
 import React, { useCallback, useId, useMemo, useRef, useState } from "react";
 
 interface SessionsSidebarPanelProps {
@@ -75,7 +80,15 @@ interface SessionsSidebarPanelProps {
   onCreateProject: (name: string) => Promise<void>;
   onProjectDeleted: (projectId: string) => void;
   onViewArchived: () => void;
+  getTeammate?: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
+  resolveImageSrc: (image: string) => string | undefined;
+  onMarkRead: (id: string) => void;
 }
+
+const ACTIVITY_FILTERS: SegmentedControlOption<ActivityFilter>[] = [
+  { label: "All", value: "all" },
+  { label: "Unread", value: "unread" },
+];
 
 interface GroupProps {
   title: string;
@@ -264,8 +277,15 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
   onCreateProject,
   onProjectDeleted,
   onViewArchived,
+  getTeammate,
+  resolveImageSrc,
+  onMarkRead,
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
+  // Activity and its filter start off on every launch: the bell's count already shows unread chats while it is off.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+  const [activityOn, setActivityOn] = useState(false);
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [query, setQuery] = useState("");
   const [allProjectsShown, setAllProjectsShown] = useState(false);
   const [fullyShownProjectIds, setFullyShownProjectIds] = useState<ReadonlySet<string>>(
@@ -296,6 +316,18 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
     query,
     RECENTS_PAGE_SIZE
   );
+  const unreadCount = useMemo(() => items.filter((item) => item.unread).length, [items]);
+  const activity = useMemo(
+    () => activityChats(items, activityFilter, activeChatIds),
+    [items, activityFilter, activeChatIds]
+  );
+  const { displayCount: activityDisplayCount, sentinelRef: activitySentinelRef } =
+    useIncrementalPaging(activity.length, activityFilter, RECENTS_PAGE_SIZE);
+  const archiveChat = useCallback(
+    (id: string) => safeAsyncHandler(actions.onSetChatArchived)(id, true),
+    [actions]
+  );
+  const bellLabel = `${activityOn ? "Hide" : "Show"} activity${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`;
 
   const visibleProjects = allProjectsShown
     ? groups.projects
@@ -383,14 +415,18 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
   return (
     <div className="tw-flex tw-size-full tw-min-h-0 tw-flex-col tw-gap-2 tw-p-2">
       <div className="tw-flex tw-items-center tw-gap-1 tw-@container/sidebar-header">
-        <h2 className="tw-m-0 tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-1 tw-pl-2 tw-text-ui-medium tw-font-semibold tw-text-normal">
+        {/* Copilot keeps its full name, and New chat gives up its label first.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1062 */}
+        <h2 className="tw-m-0 tw-flex tw-flex-1 tw-shrink-0 tw-items-center tw-gap-1 tw-whitespace-nowrap tw-pl-2 tw-text-ui-medium tw-font-semibold tw-text-normal">
           <CopilotBrandIcon className="tw-size-5 tw-shrink-0" />
-          <span className="tw-truncate">Copilot</span>
+          <span>Copilot</span>
         </h2>
         {/* New chat keeps its label only while at least 16px stays between it and the Copilot title, and drops to its icon
             otherwise; the label stays as its screen-reader name, since an aria-label would show as a tooltip.
             Obsidian's grey focus shadow beats the Button ring and barely shows beside the accent fill, so focus adds an outline.
-            https://github.com/Brevilabs/obsidian-copilot-private/issues/802 */}
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/802
+            The bell's unread count widens the header, so the label needs room for a two-digit count while one shows.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1062 */}
         <Button
           variant="default"
           className={cn(
@@ -400,7 +436,35 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
           onClick={onNewChat}
         >
           <SquarePen className="tw-size-4" />
-          <span className="tw-sr-only @[272px]/sidebar-header:tw-not-sr-only">New chat</span>
+          <span
+            className={cn(
+              "tw-sr-only",
+              unreadCount > 0
+                ? "@[328px]/sidebar-header:tw-not-sr-only"
+                : "@[312px]/sidebar-header:tw-not-sr-only"
+            )}
+          >
+            New chat
+          </span>
+        </Button>
+        <Button
+          variant="ghost2"
+          aria-label={bellLabel}
+          aria-pressed={activityOn}
+          title={bellLabel}
+          className={cn(
+            "tw-h-8 tw-min-w-8 tw-shrink-0 tw-gap-1 tw-px-2",
+            activityOn &&
+              "tw-bg-modifier-active-hover tw-text-accent hover:tw-bg-modifier-active-hover hover:tw-text-accent"
+          )}
+          onClick={() => setActivityOn((on) => !on)}
+        >
+          <Bell className="tw-size-4" />
+          {unreadCount > 0 && (
+            <span className="tw-text-ui-smaller tw-font-semibold tw-text-accent">
+              {unreadCount}
+            </span>
+          )}
         </Button>
         <Button
           variant="ghost2"
@@ -459,6 +523,32 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
               {matches.slice(0, matchDisplayCount).map((item) => renderChat(item, true))}
               {matchDisplayCount < matches.length && (
                 <div ref={matchSentinelRef} className="tw-h-1" aria-hidden="true" />
+              )}
+            </div>
+          )
+        ) : activityOn ? (
+          activity.length === 0 ? (
+            <div className="tw-px-2 tw-py-1.5 tw-text-xs tw-text-muted">
+              {activityFilter === "unread" ? "No unread chats" : "No chats yet"}
+            </div>
+          ) : (
+            <div className="tw-flex tw-flex-col tw-gap-0.5">
+              {activity.slice(0, activityDisplayCount).map((item) => (
+                <RecentChatCard
+                  key={item.id}
+                  item={item}
+                  teammate={getTeammate?.(item)}
+                  projectName={item.projectId ? projectNamesById.get(item.projectId) : undefined}
+                  variant="activity"
+                  active={activeChatIds.has(item.id)}
+                  resolveImageSrc={resolveImageSrc}
+                  onOpen={onOpenChat}
+                  onMarkRead={item.unread && !waitingChatIds.has(item.id) ? onMarkRead : undefined}
+                  onArchive={archiveChat}
+                />
+              ))}
+              {activityDisplayCount < activity.length && (
+                <div ref={activitySentinelRef} className="tw-h-1" aria-hidden="true" />
               )}
             </div>
           )
@@ -577,6 +667,16 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
           </>
         )}
       </div>
+      {activityOn && !matches && (
+        <div className="tw-flex tw-shrink-0 tw-justify-center">
+          <SegmentedControl<ActivityFilter>
+            aria-label="Show"
+            options={ACTIVITY_FILTERS}
+            value={activityFilter}
+            onChange={setActivityFilter}
+          />
+        </div>
+      )}
       {createAnchor && (
         <CreateProjectPanel
           anchorEl={createAnchor}
