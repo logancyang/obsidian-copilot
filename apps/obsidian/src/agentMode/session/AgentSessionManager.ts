@@ -586,9 +586,11 @@ export class AgentSessionManager {
 
   async markRead(chatId: string): Promise<void> {
     for (const [internalId, session] of this.sessions) {
-      if (this.recentChatIdsForSession(internalId, session).includes(chatId)) {
-        session.clearNeedsAttention();
-      }
+      if (!this.recentChatIdsForSession(internalId, session).includes(chatId)) continue;
+      // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+      if (session.getStatus() === "awaiting_permission") return;
+      session.clearNeedsAttention();
     }
     const ref = parseNativeChatId(chatId) ?? (await this.readSessionRefFromFile(chatId));
     if (ref) await this.opts.sessionIndex?.markRead(ref.backendId, ref.sessionId);
@@ -597,10 +599,21 @@ export class AgentSessionManager {
 
   async markAllRead(scope: ProjectScopeId = GLOBAL_SCOPE): Promise<void> {
     const everywhere = scope === GLOBAL_SCOPE;
+    const waitingChatIds = new Set<string>();
     for (const session of this.sessions.values()) {
-      if (everywhere || session.projectId === scope) session.clearNeedsAttention();
+      if (!everywhere && session.projectId !== scope) continue;
+      const sessionId = session.getBackendSessionId();
+      // Mark all as read skips chats whose agent waits on the user; only an answer clears them.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+      if (session.getStatus() === "awaiting_permission" && sessionId) {
+        waitingChatIds.add(buildNativeChatId(session.backendId, sessionId));
+      } else {
+        session.clearNeedsAttention();
+      }
     }
-    await this.opts.sessionIndex?.markAllRead(everywhere ? undefined : scope);
+    await this.opts.sessionIndex?.markAllRead(everywhere ? undefined : scope, (entry) =>
+      waitingChatIds.has(buildNativeChatId(entry.backendId, entry.sessionId))
+    );
     this.markHistoryChanged();
   }
 
@@ -1698,6 +1711,9 @@ export class AgentSessionManager {
     session: AgentSession,
     sessionId = session.getBackendSessionId()
   ): void {
+    // A chat whose agent waits on the user stays unread until the request is answered, so a glance does not hide that the agent is stuck.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+    if (session.getStatus() === "awaiting_permission") return;
     session.clearNeedsAttention();
     const index = this.opts.sessionIndex;
     if (!sessionId || !index) return;
@@ -2772,7 +2788,11 @@ export class AgentSessionManager {
       onStatusChanged: (next) => {
         const wasRunning = prev === "running";
         const isRunning = next === "running";
+        // Allow, deny and Stop each resume the waiting turn; a turn that fails while waiting keeps the chat unread.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+        const answered = prev === "awaiting_permission" && isRunning;
         prev = next;
+        if (answered) this.endWait(session);
         void this.flushDeferredBackendRestartIfReady(session.backendId);
         // Only a turn that actually ran can newly demand attention.
         // https://github.com/logancyang/obsidian-copilot/issues/2987
@@ -2785,6 +2805,16 @@ export class AgentSessionManager {
       },
     });
     this.getSessionState(session.internalId).attentionUnsub = unsubscribe;
+  }
+
+  private endWait(session: AgentSession): void {
+    session.clearNeedsAttention();
+    const index = this.opts.sessionIndex;
+    const sessionId = session.getBackendSessionId();
+    if (!index || !sessionId) return;
+    void index.endWait(session.backendId, sessionId).then((ended) => {
+      if (ended) this.markHistoryChanged();
+    });
   }
 
   private recordTurnEnd(session: AgentSession): void {
