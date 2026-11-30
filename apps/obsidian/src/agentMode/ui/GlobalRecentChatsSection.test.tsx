@@ -37,14 +37,19 @@ type SectionItems = React.ComponentProps<typeof GlobalRecentChatsSection>["items
 const noop = async () => {};
 const unsettledBookmarkState = () => new Promise<never>(() => {});
 
-function renderSection(
-  props: Partial<React.ComponentProps<typeof GlobalRecentChatsSection>> & {
-    openChatIds?: ReadonlySet<string>;
-    onCloseSession?: (id: string) => Promise<void>;
-    app?: App;
-  } = {}
-) {
-  return render(
+type SectionProps = Partial<React.ComponentProps<typeof GlobalRecentChatsSection>> & {
+  openChatIds?: ReadonlySet<string>;
+  onCloseSession?: (id: string) => Promise<void>;
+  app?: App;
+};
+
+function renderSection(props: SectionProps = {}) {
+  const view = render(sectionElement(props));
+  return { ...view, rerender: (next: SectionProps) => view.rerender(sectionElement(next)) };
+}
+
+function sectionElement(props: SectionProps) {
+  return (
     <AppContext.Provider value={props.app ?? new App()}>
       <GlobalRecentChatsSection
         {...{ openChatIds: props.openChatIds, onCloseSession: props.onCloseSession }}
@@ -1239,6 +1244,26 @@ describe("GlobalRecentChatsSection", () => {
         "chats/newest.md",
         "chats/older.md",
       ]);
+    });
+
+    it(`moves focus to the Needs attention switch when the last focused card leaves or Mark all as read hides itself, so a keyboard user keeps their place (${ATTENTION_ISSUE})`, async () => {
+      const lastCard = attentionChats().filter((item) => item.id === "chats/newest.md");
+      const { rerender } = renderSection({ items: lastCard, view: "needs-attention" });
+      screen.getByRole("button", { name: "Archive chat" }).focus();
+      const readItem = { ...lastCard[0], unread: undefined };
+      const rerenderWith = (items: SectionItems) => rerender({ items, view: "needs-attention" });
+
+      rerenderWith([readItem]);
+      expect(document.activeElement).toBe(needsAttentionRadio());
+
+      rerenderWith(lastCard);
+      const markAll = screen.getByRole("button", { name: "Mark all as read" });
+      markAll.focus();
+      await act(async () => {
+        fireEvent.click(markAll);
+      });
+      rerenderWith([readItem]);
+      expect(document.activeElement).toBe(needsAttentionRadio());
     });
 
     it(`offers View archived and not Mark all as read under All (${ATTENTION_ISSUE})`, () => {
