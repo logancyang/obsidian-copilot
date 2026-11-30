@@ -685,7 +685,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
       {activityOn && !matches && (
         <div ref={activitySwitchRef} className="tw-flex tw-shrink-0 tw-justify-center">
           <SegmentedControl<ActivityFilter>
-            aria-label="Show"
+            aria-label="Filter activity"
             options={ACTIVITY_FILTERS}
             value={activityFilter}
             onChange={setActivityFilter}

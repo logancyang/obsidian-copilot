@@ -689,10 +689,11 @@ describe("SessionsSidebarPanel", () => {
         expect(onOpenChat).not.toHaveBeenCalled();
       });
 
-      it(`lists only unread chats and the open chat under Unread, and every chat again under All, for ${ACTIVITY}`, () => {
+      it(`lists only unread chats and the open chat under Unread, and every chat again under All, in the Filter activity switch, for ${ACTIVITY}`, () => {
         renderPanel({ items, activeChatIds: new Set(["chats/bravo.md"]) });
         fireEvent.click(bell());
 
+        expect(screen.getByRole("radiogroup", { name: "Filter activity" })).toBeTruthy();
         fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
         expect(cardTitles()).toEqual(["Alpha notes", "Charlie draft", "Bravo plan"]);
 
