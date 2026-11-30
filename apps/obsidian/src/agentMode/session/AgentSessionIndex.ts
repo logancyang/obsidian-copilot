@@ -112,7 +112,7 @@ function sanitizeChangedFiles(raw: unknown): readonly ChatChangedFile[] | undefi
 function addTurnFiles(
   earlier: readonly ChatChangedFile[],
   turnFiles: readonly TurnFileChange[]
-): readonly ChatChangedFile[] | undefined {
+): readonly ChatChangedFile[] {
   const rest = new Map(earlier.map((file) => [file.path, file]));
   const latest: ChatChangedFile[] = [];
   for (const { path, status } of [...turnFiles].sort((a, b) => a.path.localeCompare(b.path))) {
@@ -121,7 +121,14 @@ function addTurnFiles(
     if (status === "deleted") continue;
     latest.push({ path, status: known?.status === "created" ? "created" : status });
   }
-  const files = [...latest, ...rest.values()].slice(0, MAX_CHANGED_FILES);
+  return [...latest, ...rest.values()].slice(0, MAX_CHANGED_FILES);
+}
+
+function addReplyFiles(
+  earlier: readonly ChatChangedFile[],
+  replyFiles: readonly (readonly TurnFileChange[])[]
+): readonly ChatChangedFile[] | undefined {
+  const files = replyFiles.reduce(addTurnFiles, earlier);
   return files.length > 0 ? files : undefined;
 }
 
@@ -244,7 +251,7 @@ export class AgentSessionIndex {
     reply: ChatReply,
     unread: boolean,
     atMs: number,
-    turnFiles: readonly TurnFileChange[] = []
+    replyFiles: readonly (readonly TurnFileChange[])[] = []
   ): Promise<void> {
     await this.ensureLoaded();
     const key = entryKey(backendId, sessionId);
@@ -256,10 +263,27 @@ export class AgentSessionIndex {
       unread: unread ? true : undefined,
       reply,
       changedFiles: unread
-        ? addTurnFiles((existing.unread && existing.changedFiles) || [], turnFiles)
+        ? addReplyFiles((existing.unread && existing.changedFiles) || [], replyFiles)
         : undefined,
     });
     this.scheduleSave();
+  }
+
+  async addChangedFiles(
+    backendId: BackendId,
+    sessionId: string,
+    replyFiles: readonly (readonly TurnFileChange[])[]
+  ): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing?.unread) return false;
+    this.entries.set(key, {
+      ...existing,
+      changedFiles: addReplyFiles(existing.changedFiles ?? [], replyFiles),
+    });
+    this.scheduleSave();
+    return true;
   }
 
   async markRead(backendId: BackendId, sessionId: string): Promise<AgentSessionIndexEntry | null> {

@@ -1048,6 +1048,10 @@ export class AgentSession implements ChatStateHost, ChatView {
     return this.turns.isMainTurnRunning();
   }
 
+  whenReplyClosed(): Promise<void> {
+    return this.turns.whenReplyClosed();
+  }
+
   async releaseBackendSession(): Promise<void> {
     const backendSessionId = this.backendSessionId;
     if (!backendSessionId || !this.backend.closeSession) {

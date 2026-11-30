@@ -151,7 +151,7 @@ describe("AgentSessionIndex", () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());
       await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
-        change("Budget.md", "modified"),
+        [change("Budget.md", "modified")],
       ]);
 
       await index.recordSession(entry({ lastAccessedAtMs: 9_000 }));
@@ -206,12 +206,10 @@ describe("AgentSessionIndex", () => {
       await first.recordSession(entry());
 
       await first.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
-        change("Launch/Plan.md", "created"),
-        change("Budget.md", "modified"),
+        [change("Launch/Plan.md", "created"), change("Budget.md", "modified")],
       ]);
       await first.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [
-        change("Launch/Plan.md", "modified"),
-        change("Inbox.md", "modified"),
+        [change("Launch/Plan.md", "modified"), change("Inbox.md", "modified")],
       ]);
       await first.flush();
 
@@ -227,13 +225,11 @@ describe("AgentSessionIndex", () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());
       await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
-        change("Draft.md", "created"),
-        change("Budget.md", "modified"),
+        [change("Draft.md", "created"), change("Budget.md", "modified")],
       ]);
 
       await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [
-        change("Draft.md", "deleted"),
-        change("Old notes.md", "deleted"),
+        [change("Draft.md", "deleted"), change("Old notes.md", "deleted")],
       ]);
 
       expect((await index.getEntry("opencode", "s1"))?.changedFiles).toEqual([
@@ -245,16 +241,32 @@ describe("AgentSessionIndex", () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());
       await index.recordReply("opencode", "s1", FINISHED_REPLY, false, 7_000, [
-        change("Seen.md", "modified"),
+        [change("Seen.md", "modified")],
       ]);
       expect((await index.getEntry("opencode", "s1"))?.changedFiles).toBeUndefined();
 
       await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [
-        change("Unseen.md", "created"),
+        [change("Unseen.md", "created")],
       ]);
 
       expect((await index.getEntry("opencode", "s1"))?.changedFiles).toEqual([
         { path: "Unseen.md", status: "created" },
+      ]);
+    });
+
+    it(`lists the files of several replies recorded at once, newest reply first, with a later reply's delete or edit applied (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Draft.md", "created"), change("Research/Plan.md", "created")],
+        [change("Draft.md", "deleted"), change("Research/Plan.md", "modified")],
+        [change("Budget.md", "modified")],
+      ]);
+
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toEqual([
+        { path: "Budget.md", status: "modified" },
+        { path: "Research/Plan.md", status: "created" },
       ]);
     });
 
@@ -263,13 +275,47 @@ describe("AgentSessionIndex", () => {
       await index.recordSession(entry());
       const older = Array.from({ length: 40 }, (_, i) => change(`older/${i}.md`, "modified"));
       const newer = Array.from({ length: 30 }, (_, i) => change(`newer/${i}.md`, "modified"));
-      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, older);
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [older]);
 
-      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, newer);
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [newer]);
 
       const files = (await index.getEntry("opencode", "s1"))?.changedFiles ?? [];
       expect(files).toHaveLength(50);
       expect(files.filter((file) => file.path.startsWith("newer/"))).toHaveLength(30);
+    });
+  });
+
+  describe("addChangedFiles()", () => {
+    it(`adds files to an unread chat's list after its reply was recorded, newest reply first (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Budget.md", "modified")],
+      ]);
+
+      expect(
+        await index.addChangedFiles("opencode", "s1", [[change("Launch/Plan.md", "created")]])
+      ).toBe(true);
+
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        reply: FINISHED_REPLY,
+        changedFiles: [
+          { path: "Launch/Plan.md", status: "created" },
+          { path: "Budget.md", status: "modified" },
+        ],
+      });
+    });
+
+    it(`adds nothing to a chat that was read or is not listed (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, false, 7_000);
+      const files = [[change("Budget.md", "modified")]];
+
+      expect(await index.addChangedFiles("opencode", "s1", files)).toBe(false);
+      expect(await index.addChangedFiles("opencode", "missing", files)).toBe(false);
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toBeUndefined();
     });
   });
 
@@ -293,7 +339,7 @@ describe("AgentSessionIndex", () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());
       await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
-        change("Budget.md", "modified"),
+        [change("Budget.md", "modified")],
       ]);
 
       await index.markRead("opencode", "s1");
@@ -336,8 +382,8 @@ describe("AgentSessionIndex", () => {
       await index.recordSession(entry({ sessionId: "done" }));
       await index.recordSession(entry({ sessionId: "asking" }));
       const files = [change("Budget.md", "modified")];
-      await index.recordReply("opencode", "done", FINISHED_REPLY, true, 7_000, files);
-      await index.recordReply("opencode", "asking", WAITING_REPLY, true, 7_000, files);
+      await index.recordReply("opencode", "done", FINISHED_REPLY, true, 7_000, [files]);
+      await index.recordReply("opencode", "asking", WAITING_REPLY, true, 7_000, [files]);
 
       await index.markAllRead(undefined, (chat) => chat.sessionId === "asking");
 
@@ -381,7 +427,7 @@ describe("AgentSessionIndex", () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());
       await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 6_000, [
-        change("Budget.md", "modified"),
+        [change("Budget.md", "modified")],
       ]);
       await index.recordReply("opencode", "s1", WAITING_REPLY, true, 7_000);
 

@@ -202,6 +202,7 @@ interface MockSessionTestHandle {
   setTaskStatuses(statuses: AgentTask["status"][], kinds?: AgentTask["kind"][]): void;
   setPendingPermissionCount(count: number): void;
   setQueuedPromptCount(count: number): void;
+  holdReplyClose(): () => void;
   setModel(current: { baseModelId: string; effort: string | null }): void;
   sendPrompt(): void;
   disconnect(): void;
@@ -238,6 +239,7 @@ function makeMockSession(overrides: {
   let pendingPermissions: unknown[] = [];
   let queuedPrompts: unknown[] = [];
   let modelState: unknown = null;
+  let replyClosed = Promise.resolve();
   const listeners = new Set<{
     onMessagesChanged?: () => void;
     onStatusChanged?: (s: typeof status) => void;
@@ -257,6 +259,7 @@ function makeMockSession(overrides: {
     ready: overrides.ready ?? Promise.resolve(),
     getBackendSessionId: () => sessionId,
     getStatus: () => status,
+    whenReplyClosed: () => replyClosed,
     store: { getDisplayMessages: () => displayMessages },
     cancel: mockSessionCancel,
     backend: overrides.backend,
@@ -324,6 +327,11 @@ function makeMockSession(overrides: {
     },
     setHasUserVisibleMessages: (value) => {
       hasUserVisibleMessages = value;
+    },
+    holdReplyClose: () => {
+      let close!: () => void;
+      replyClosed = new Promise((resolve) => (close = resolve));
+      return close;
     },
     setTaskStatuses: (statuses, kinds = []) => {
       tasks = statuses.map((taskStatus, i) => ({
@@ -566,6 +574,21 @@ const flushTimers = () => new Promise((resolve) => window.setTimeout(resolve, 0)
 
 function nativeIdOf(session: AgentSession): string {
   return buildNativeChatId(session.backendId, session.getBackendSessionId()!);
+}
+
+function turnChange(path: string, before: string | null = null): TurnFileChange {
+  return {
+    path,
+    status: before === null ? "created" : "modified",
+    before,
+    after: "Launch on Monday.",
+    additions: 1,
+    deletions: before === null ? 0 : 1,
+  };
+}
+
+async function listedChat(manager: AgentSessionManager, session: AgentSession) {
+  return (await manager.getChatHistoryItems()).find((chat) => chat.id === nativeIdOf(session));
 }
 
 function endTurn(session: AgentSession, endStatus: MockSessionStatus = "idle"): void {
@@ -6353,22 +6376,16 @@ describe("AgentSessionManager", () => {
         const storage = makeIndexStorage();
         const { mgr, index } = buildIndexedManager(storage);
         const { background } = await createActiveAndBackgroundSessions(mgr);
-        const turnChange = (path: string, before: string | null): TurnFileChange => ({
-          path,
-          status: before === null ? "created" : "modified",
-          before,
-          after: "Launch on Monday.",
-          additions: 1,
-          deletions: before === null ? 0 : 1,
-        });
         const handle = getSessionTestHandle(background);
-        handle.setMessages([
-          { message: "Drafted the plan.", fileChanges: [turnChange("Launch/Plan.md", null)] },
-        ]);
+        const drafted = {
+          message: "Drafted the plan.",
+          fileChanges: [turnChange("Launch/Plan.md")],
+        };
+        handle.setMessages([drafted]);
         endTurn(background);
         await jest.advanceTimersByTimeAsync(2000);
         handle.setMessages([
-          { message: "Drafted the plan.", fileChanges: [turnChange("Launch/Plan.md", null)] },
+          drafted,
           { message: "Updated the budget.", fileChanges: [turnChange("Budget.md", "$6k")] },
         ]);
         endTurn(background);
@@ -6376,15 +6393,52 @@ describe("AgentSessionManager", () => {
         await index.flush();
 
         const restarted = buildIndexedManager(storage).mgr;
-        const listed = async (manager: AgentSessionManager) =>
-          (await manager.getChatHistoryItems()).find((c) => c.id === nativeIdOf(background));
-        expect((await listed(restarted))?.changedFiles).toEqual([
+        expect((await listedChat(restarted, background))?.changedFiles).toEqual([
           { path: "Budget.md", status: "modified" },
           { path: "Launch/Plan.md", status: "created" },
         ]);
 
         await restarted.markRead(nativeIdOf(background));
-        expect((await listed(restarted))?.changedFiles).toBeUndefined();
+        expect((await listedChat(restarted, background))?.changedFiles).toBeUndefined();
+      });
+
+      it(`lists the files of every reply a chat ended while its subagents kept it busy, not only the last reply's (${ISSUE_1064})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+        handle.setStatus("running");
+        handle.setMessages([
+          { message: "Started two researchers.", fileChanges: [turnChange("Research/Plan.md")] },
+          { message: "Both researchers finished." },
+        ]);
+        handle.setStatus("idle");
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect((await listedChat(mgr, background))?.changedFiles).toEqual([
+          { path: "Research/Plan.md", status: "created" },
+        ]);
+      });
+
+      it(`lists the files a stopped reply reads after the chat is already idle (${ISSUE_1064})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+        const closeReply = handle.holdReplyClose();
+        handle.setStatus("running");
+        handle.setMessages([{ message: "Updating the budget" }]);
+        handle.setStatus("idle");
+        await jest.advanceTimersByTimeAsync(2000);
+        expect((await listedChat(mgr, background))?.changedFiles).toBeUndefined();
+
+        handle.setMessages([
+          { message: "Updating the budget", fileChanges: [turnChange("Budget.md", "$6k")] },
+        ]);
+        closeReply();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect((await listedChat(mgr, background))?.changedFiles).toEqual([
+          { path: "Budget.md", status: "modified" },
+        ]);
       });
 
       it(`lists the reply of the chat the user is on as read (${ISSUE_1059})`, async () => {

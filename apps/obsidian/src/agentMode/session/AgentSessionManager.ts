@@ -94,6 +94,7 @@ import type {
   PermissionDecision,
   PermissionPrompt,
   SessionId,
+  TurnFileChange,
 } from "./types";
 import type { BackendStartServices } from "./descriptor";
 
@@ -272,6 +273,7 @@ export class AgentSessionManager {
   >();
 
   private readonly defaultApplyChains = new Map<string, Promise<void>>();
+  private readonly listedFileChanges = new WeakSet<readonly TurnFileChange[]>();
   private readonly settingsUnsub: () => void;
 
   private getSessionState(internalId: string) {
@@ -2835,11 +2837,7 @@ export class AgentSessionManager {
     if (!index) return;
     const reply = this.summarizeReply(session);
     this.getSessionState(session.internalId).repliedThisRun = true;
-    // A turn's file changes all land on its last reply, also when a message sent mid-turn split the reply.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
-    const turnFiles = session.store
-      .getDisplayMessages()
-      .findLast((message) => message.sender !== USER_SENDER)?.fileChanges;
+    const replyFiles = this.takeUnlistedFileChanges(session);
     const atMs = Date.now();
     const record = async () => {
       // A first turn can end before its debounced index entry is written, and the reply needs that entry.
@@ -2853,13 +2851,31 @@ export class AgentSessionManager {
         reply,
         session.getNeedsAttention(),
         atMs,
-        turnFiles
+        replyFiles
       );
       this.markHistoryChanged();
+      // Stop hands the chat back before its reply has read the changed files, so they are listed once that reply closes.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+      await session.whenReplyClosed();
+      const lateFiles = this.takeUnlistedFileChanges(session);
+      if (lateFiles.length === 0) return;
+      if (await index.addChangedFiles(session.backendId, sessionId, lateFiles)) {
+        this.markHistoryChanged();
+      }
     };
     record().catch((e) =>
       logWarn(`[AgentMode] saving the reply failed for ${session.internalId}`, e)
     );
+  }
+
+  // A chat working through subagents ends several replies before it goes idle, and each one's files belong on its card.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+  private takeUnlistedFileChanges(session: AgentSession): readonly (readonly TurnFileChange[])[] {
+    return session.store.getDisplayMessages().flatMap(({ fileChanges }) => {
+      if (!fileChanges || this.listedFileChanges.has(fileChanges)) return [];
+      this.listedFileChanges.add(fileChanges);
+      return [fileChanges];
+    });
   }
 
   private summarizeReply(session: AgentSession): ChatReply {
