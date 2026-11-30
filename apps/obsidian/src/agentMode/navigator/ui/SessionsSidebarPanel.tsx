@@ -414,10 +414,16 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
 
   return (
     <div className="tw-flex tw-size-full tw-min-h-0 tw-flex-col tw-gap-2 tw-p-2">
-      <div className="tw-flex tw-items-center tw-gap-1 tw-@container/sidebar-header">
-        {/* Copilot keeps its full name, and New chat gives up its label first.
+      <div className="tw-flex tw-items-center tw-justify-end tw-gap-1 tw-@container/sidebar-header">
+        {/* Copilot keeps its full name, and New chat gives up its label first. A sidebar narrower than the full name
+            beside the icon buttons (Obsidian allows 200px) hides the name, so every button stays on screen.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1062 */}
-        <h2 className="tw-m-0 tw-flex tw-flex-1 tw-shrink-0 tw-items-center tw-gap-1 tw-whitespace-nowrap tw-pl-2 tw-text-ui-medium tw-font-semibold tw-text-normal">
+        <h2
+          className={cn(
+            "tw-m-0 tw-hidden tw-flex-1 tw-shrink-0 tw-items-center tw-gap-1 tw-whitespace-nowrap tw-pl-2 tw-text-ui-medium tw-font-semibold tw-text-normal",
+            unreadCount > 0 ? "@[244px]/sidebar-header:tw-flex" : "@[226px]/sidebar-header:tw-flex"
+          )}
+        >
           <CopilotBrandIcon className="tw-size-5 tw-shrink-0" />
           <span>Copilot</span>
         </h2>
