@@ -45,6 +45,9 @@ function readServerReason(text: string): string | undefined {
 function readUploadResult(status: number, text: string): ReportUploadResult {
   if (status < 200 || status >= 300) {
     const reason = readServerReason(text);
+    // The server refuses reports from outdated versions with a message that already says to update, so it stands alone.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1025
+    if (status === 426 && reason) throw new ReportUploadError(reason, true);
     throw new ReportUploadError(`Upload failed (HTTP ${status})${reason ? `: ${reason}` : ""}`);
   }
 

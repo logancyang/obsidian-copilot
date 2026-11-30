@@ -31,7 +31,7 @@ export interface PreparedReport {
 
 export type UploadOutcome =
   | { ok: true; reportId: string; issueUrl: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; updateRequired?: boolean };
 
 export interface ReportIssueFlowProps {
   initialNote?: string;
@@ -245,7 +245,7 @@ interface ReviewPageProps {
   onCancel: () => void;
 }
 
-type UploadState = "idle" | "uploading" | { failed: string };
+type UploadState = "idle" | "uploading" | Extract<UploadOutcome, { ok: false }>;
 
 function ReviewPage({
   report,
@@ -258,7 +258,7 @@ function ReviewPage({
   const [uploadState, setUploadState] = React.useState<UploadState>("idle");
   const mountedRef = useMountedRef();
   const uploading = uploadState === "uploading";
-  const failure = typeof uploadState === "object" ? uploadState.failed : null;
+  const failure = typeof uploadState === "object" ? uploadState : null;
 
   const runUpload = async (packed: PreparedReport) => {
     setUploadState("uploading");
@@ -271,7 +271,7 @@ function ReviewPage({
     if (outcome.ok) {
       onUploaded({ reportId: outcome.reportId, issueUrl: outcome.issueUrl });
     } else {
-      setUploadState({ failed: outcome.error });
+      setUploadState(outcome);
     }
   };
 
@@ -307,9 +307,16 @@ function ReviewPage({
 
       {failure !== null && (
         <Callout tone="error" title="Could not upload the report">
-          {failure} The zip is still on your machine; retrying sends the same report and stores it
-          at most once. Or use <span className="tw-font-medium">Open issue anyway</span> — that
-          issue carries no report ID, so you would have to attach the zip to it yourself.
+          {failure.updateRequired ? (
+            failure.error
+          ) : (
+            <>
+              {failure.error} The zip is still on your machine; retrying sends the same report and
+              stores it at most once. Or use{" "}
+              <span className="tw-font-medium">Open issue anyway</span> — that issue carries no
+              report ID, so you would have to attach the zip to it yourself.
+            </>
+          )}
         </Callout>
       )}
 

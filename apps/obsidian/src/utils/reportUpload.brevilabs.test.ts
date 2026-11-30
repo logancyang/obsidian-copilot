@@ -160,8 +160,23 @@ describe("reportUpload.brevilabs", () => {
       async (status) => {
         const err = await rejection(makeUploader(respondWith(status, "nope"))(ATTEMPT));
         expect(err.message).toBe(`Upload failed (HTTP ${status})`);
+        expect(err.updateRequired).toBe(false);
       }
     );
+
+    it("reports a 426 as the server's message alone, flagged as needing an update, since that message already says what to do (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)", async () => {
+      const detail =
+        "Your Copilot 4.0.20 is out of date. Update to 4.1.0, the latest version, then report again.";
+      const err = await rejection(makeUploader(respondWith(426, { detail }))(ATTEMPT));
+      expect(err.message).toBe(detail);
+      expect(err.updateRequired).toBe(true);
+    });
+
+    it("reports a 426 without a server reason like any other failed status (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)", async () => {
+      const err = await rejection(makeUploader(respondWith(426, "nope"))(ATTEMPT));
+      expect(err.message).toBe("Upload failed (HTTP 426)");
+      expect(err.updateRequired).toBe(false);
+    });
 
     it("appends the server's own reason on a 413, so the user learns the size limit (https://github.com/Brevilabs/obsidian-copilot-private/issues/202)", async () => {
       const body = { detail: "Report ZIP exceeds 25 MiB" };

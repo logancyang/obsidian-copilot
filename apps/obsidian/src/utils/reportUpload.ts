@@ -9,7 +9,10 @@ export interface ReportUploadResult {
 }
 
 export class ReportUploadError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly updateRequired = false
+  ) {
     super(message);
     this.name = "ReportUploadError";
   }

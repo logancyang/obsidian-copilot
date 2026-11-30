@@ -203,6 +203,19 @@ describe("ReportIssueModal", () => {
       await expect(uploadReport(uploader, prepared)).resolves.toEqual({
         ok: false,
         error: "Upload failed (HTTP 413): too large",
+        updateRequired: false,
+      });
+    });
+
+    it("passes on that an upload was refused until Copilot is updated (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)", async () => {
+      const uploader: ReportUploader = jest
+        .fn()
+        .mockRejectedValue(new ReportUploadError("Update to 4.1.0, then report again.", true));
+
+      await expect(uploadReport(uploader, prepared)).resolves.toEqual({
+        ok: false,
+        error: "Update to 4.1.0, then report again.",
+        updateRequired: true,
       });
     });
 
