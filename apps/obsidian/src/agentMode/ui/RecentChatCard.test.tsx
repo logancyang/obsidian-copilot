@@ -260,6 +260,80 @@ describe("RecentChatCard", () => {
       expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
+    it("keeps focus on the card when Mark as read leaves it listed without the Mark as read button (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
+      const { rerender, onMarkRead, onArchive, onOpen } = renderCard({ variant: "activity" });
+      const markRead = screen.getByRole("button", { name: "Mark as read" });
+      markRead.focus();
+
+      fireEvent.click(markRead);
+      rerender(
+        <RecentChatCard
+          item={chat({ unread: undefined })}
+          variant="activity"
+          resolveImageSrc={(image) => `app://vault/${image}`}
+          onOpen={onOpen}
+          onArchive={onArchive}
+        />
+      );
+
+      expect(onMarkRead).toHaveBeenCalledWith("Copilot/Chats/q4-reading-list.md");
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /Q4 reading list/ }));
+    });
+
+    it("hands focus to the next card, or to the previous one after the last, when a focused card leaves the list (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
+      const items = ["Alpha", "Bravo", "Charlie"].map((title) => chat({ id: title, title }));
+      const renderList = (listed: ChatHistoryItem[]) => (
+        <div>
+          {listed.map((item) => (
+            <RecentChatCard
+              key={item.id}
+              item={item}
+              resolveImageSrc={() => undefined}
+              onOpen={jest.fn()}
+              onMarkRead={jest.fn()}
+              onArchive={jest.fn()}
+            />
+          ))}
+        </div>
+      );
+      const { rerender } = render(renderList(items));
+      const bravoArchive = screen.getAllByRole("button", { name: "Archive chat" })[1];
+      bravoArchive.focus();
+
+      fireEvent.click(bravoArchive);
+      rerender(renderList([items[0], items[2]]));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /Charlie/ }));
+
+      rerender(renderList([items[0]]));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /Alpha/ }));
+    });
+
+    it("calls onFocusLost when the focused card leaves and no other card is listed, and leaves focus alone when an unfocused card leaves (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
+      const onFocusLost = jest.fn();
+      const outside = document.createElement("button");
+      document.body.appendChild(outside);
+      const { rerender } = renderCard({ onFocusLost, item: chat({ id: "a" }) });
+      outside.focus();
+
+      rerender(<div />);
+      expect(onFocusLost).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(outside);
+
+      rerender(
+        <RecentChatCard
+          item={chat({ id: "b" })}
+          resolveImageSrc={() => undefined}
+          onOpen={jest.fn()}
+          onArchive={jest.fn()}
+          onFocusLost={onFocusLost}
+        />
+      );
+      screen.getByRole("button", { name: "Archive chat" }).focus();
+      rerender(<div />);
+      expect(onFocusLost).toHaveBeenCalledTimes(1);
+      outside.remove();
+    });
+
     it("hides Mark as read when the caller passes no handler for it", () => {
       renderCard({ onMarkRead: undefined });
 

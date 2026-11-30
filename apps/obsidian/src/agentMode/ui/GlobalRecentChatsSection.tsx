@@ -22,7 +22,7 @@ import { isNativeChatId } from "@/utils/nativeChatId";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { sortByStrategy, type SortStrategy } from "@/utils/recentUsageManager";
 import { Archive, CheckCheck, FileText, LoaderCircle, Pin, PinOff, Power } from "lucide-react";
-import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
@@ -335,6 +335,14 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
     (id: string) => safeAsyncHandler(onSetChatArchived)(id, true),
     [onSetChatArchived]
   );
+  const filterRowRef = useRef<HTMLDivElement>(null);
+  // A keyboard user whose card or Mark all as read button disappears lands on the switch instead of the page body.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1061
+  const focusSwitch = useCallback(() => {
+    filterRowRef.current
+      ?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+      ?.focus();
+  }, []);
   const markableIds = useMemo(
     () =>
       showNeedsAttention
@@ -346,7 +354,10 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
     ? markableIds.length > 0 && {
         Icon: CheckCheck,
         label: "Mark all as read",
-        onClick: () => markableIds.forEach(handleMarkRead),
+        onClick: () => {
+          focusSwitch();
+          markableIds.forEach(handleMarkRead);
+        },
       }
     : onViewArchived && { Icon: Archive, label: "View archived", onClick: onViewArchived };
 
@@ -411,6 +422,7 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
       onMarkRead={waitingChatIds?.has(item.id) ? undefined : handleMarkRead}
       onArchive={handleArchive}
+      onFocusLost={focusSwitch}
     />
   );
   return (
@@ -421,7 +433,7 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
       onKeyDown={selection.handleKeyDown}
     >
       {items.length > 0 && (
-        <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1.5 tw-p-1">
+        <div ref={filterRowRef} className="tw-flex tw-flex-wrap tw-items-center tw-gap-1.5 tw-p-1">
           <div className="tw-min-w-32 tw-flex-1">
             <SearchBar
               value={query}
@@ -431,7 +443,7 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
             />
           </div>
           <SegmentedControl
-            aria-label="Show"
+            aria-label="Filter chats"
             className="tw-shrink-0"
             value={showNeedsAttention ? "needs-attention" : "all"}
             onChange={handleViewChange}

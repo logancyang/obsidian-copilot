@@ -705,10 +705,11 @@ describe("SessionsSidebarPanel", () => {
         expect(onOpenChat).not.toHaveBeenCalled();
       });
 
-      it(`lists only unread chats and the open chat under Unread, and every chat again under All, for ${ACTIVITY}`, () => {
+      it(`lists only unread chats and the open chat under Unread, and every chat again under All, in the Filter activity switch, for ${ACTIVITY}`, () => {
         renderPanel({ items, activeChatIds: new Set(["chats/bravo.md"]) });
         fireEvent.click(bell());
 
+        expect(screen.getByRole("radiogroup", { name: "Filter activity" })).toBeTruthy();
         fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
         expect(cardTitles()).toEqual(["Alpha notes", "Charlie draft", "Bravo plan"]);
 
@@ -719,6 +720,23 @@ describe("SessionsSidebarPanel", () => {
           "Charlie draft",
           "Bravo plan",
         ]);
+      });
+
+      it(`moves focus to the All / Unread switch when the last focused card leaves Unread, so a keyboard user keeps their place, for ${ACTIVITY}`, () => {
+        const panel = (listed: ChatHistoryItem[]) => (
+          <AppContext.Provider value={new App()}>
+            <SessionsSidebarPanel {...baseProps({ items: listed })} />
+          </AppContext.Provider>
+        );
+        const { rerender } = render(panel([items[0], items[3]]));
+        fireEvent.click(bell());
+        fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
+        cardActions("Alpha notes").getByRole("button", { name: "Mark as read" }).focus();
+
+        rerender(panel([{ ...items[0], unread: undefined }, items[3]]));
+
+        expect(screen.getByText("No unread chats")).toBeTruthy();
+        expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Unread" }));
       });
 
       it(`says so when there is nothing to list under All or Unread for ${ACTIVITY}`, () => {

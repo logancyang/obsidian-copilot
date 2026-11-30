@@ -25,6 +25,7 @@ export function SegmentedControl<T extends string>({
   className,
 }: SegmentedControlProps<T>) {
   const buttonRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const labelId = React.useId();
 
   const enabledIndices = options
     .map((option, index) => (option.disabled || disabled ? -1 : index))
@@ -63,15 +64,23 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
+    // Obsidian shows any aria-label as a hover tooltip, which covered the content below the switch, so the group takes its
+    // name from a hidden label instead.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1061
     <div
       role="radiogroup"
-      aria-label={ariaLabel}
+      aria-labelledby={ariaLabel ? labelId : undefined}
       aria-disabled={disabled || undefined}
       className={cn(
         "tw-inline-flex tw-overflow-hidden tw-rounded-md tw-border tw-border-solid tw-border-border tw-text-ui-smaller tw-font-medium",
         className
       )}
     >
+      {ariaLabel && (
+        <span id={labelId} className="tw-hidden">
+          {ariaLabel}
+        </span>
+      )}
       {options.map((option, index) => {
         const isSelected = option.value === value;
         const isDisabled = disabled || option.disabled;

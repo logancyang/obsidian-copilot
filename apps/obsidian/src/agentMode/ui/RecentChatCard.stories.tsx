@@ -212,7 +212,7 @@ export const ActivityOpenChat: StoryObj<RecentChatCardProps> = {
 
 export const ActivityFeed: StoryObj<RecentChatCardProps> = {
   render: () => (
-    <div className="tw-flex tw-flex-col tw-divide-y tw-divide-border">
+    <div className="tw-flex tw-flex-col tw-divide-y tw-divide-border tw-bg-secondary tw-p-2">
       <RecentChatCard {...BASE_ARGS} teammate={MAYA} variant="activity" />
       <RecentChatCard
         {...BASE_ARGS}
