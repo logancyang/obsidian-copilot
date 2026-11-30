@@ -236,15 +236,6 @@ export const RecentChatCard = memo(function RecentChatCard({
           <ReplyImages srcs={imageSrcs} />
         </span>
       </button>
-      {item.changedFiles && (
-        // A file opens from its own button, which cannot sit inside the chat's, so empty slots line the list up under the reply.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
-        <div className="-tw-mt-1 tw-flex tw-gap-2.5 tw-px-2 tw-pb-2">
-          {variant === "activity" && <span className="-tw-mr-1 tw-w-1.5 tw-shrink-0" />}
-          <span className="tw-w-7 tw-shrink-0" />
-          <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />
-        </div>
-      )}
       <div className="tw-absolute tw-right-2 tw-top-2 tw-hidden tw-items-center tw-gap-1.5 group-focus-within:tw-flex group-hover:tw-flex">
         {onMarkRead && (
           <RowActionButton label="Mark as read" onClick={() => onMarkRead(item.id)}>
@@ -255,6 +246,15 @@ export const RecentChatCard = memo(function RecentChatCard({
           <Archive className="tw-size-3.5" />
         </RowActionButton>
       </div>
+      {item.changedFiles && (
+        // A file opens from its own button, which cannot sit inside the chat's, so empty slots line the list up under the reply.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+        <div className="-tw-mt-1 tw-flex tw-gap-2.5 tw-px-2 tw-pb-2">
+          {variant === "activity" && <span className="-tw-mr-1 tw-w-1.5 tw-shrink-0" />}
+          <span className="tw-w-7 tw-shrink-0" />
+          <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />
+        </div>
+      )}
     </div>
   );
 });
