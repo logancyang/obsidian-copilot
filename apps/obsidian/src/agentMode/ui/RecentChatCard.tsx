@@ -2,6 +2,7 @@ import type { ChatReply } from "@/agentMode/session/types";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import { RowActionButton } from "@/agentMode/ui/RecentChatMenu";
 import { RecentChatProjectBadge } from "@/agentMode/ui/RecentChatTitle";
+import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
@@ -89,7 +90,7 @@ function ReplyImages({ srcs }: { srcs: readonly string[] }): React.ReactElement 
       {more > 0 && (
         <span
           role="img"
-          aria-label={`${more} more images`}
+          aria-label={pluralize(more, "more image")}
           className={cn(
             tileClass,
             "tw-flex tw-items-center tw-justify-center tw-bg-secondary tw-text-ui-small tw-font-semibold tw-text-normal"

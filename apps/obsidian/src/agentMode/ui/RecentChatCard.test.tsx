@@ -99,6 +99,23 @@ describe("RecentChatCard", () => {
       expect(screen.queryByText(/approval|ran into a problem/)).toBeNull();
     });
 
+    it("shows nothing under the title when the saved reply has no text, as after a stopped turn, or when no reply is saved", () => {
+      const { rerender } = renderCard({
+        item: chat({ reply: reply({ kind: "reply", text: "" }) }),
+      });
+      expect(screen.getByText("Q4 reading list").nextElementSibling).toBeNull();
+
+      rerender(
+        <RecentChatCard
+          item={chat({ reply: undefined })}
+          resolveImageSrc={(image) => image}
+          onOpen={jest.fn()}
+          onArchive={jest.fn()}
+        />
+      );
+      expect(screen.getByText("Q4 reading list").nextElementSibling).toBeNull();
+    });
+
     it("shows what a waiting chat asks the user to approve", () => {
       renderCard({
         item: chat({ reply: reply({ kind: "waiting", text: "Edit Travel/Lisbon.md" }) }),
@@ -140,6 +157,15 @@ describe("RecentChatCard", () => {
       expect(screen.getByLabelText("2 more images")).toBeTruthy();
     });
 
+    it("counts a single image past the first three as +1", () => {
+      renderCard({
+        item: chat({ reply: reply({ images: ["a.png", "b.png", "c.png", "d.png"] }) }),
+      });
+
+      expect(screen.getAllByRole("img", { name: "Image from the reply" })).toHaveLength(3);
+      expect(screen.getByLabelText("1 more image").textContent).toBe("+1");
+    });
+
     it("shows every image and no +N tile when the reply has three or fewer", () => {
       renderCard({ item: chat({ reply: reply({ images: ["a.png", "b.png", "c.png"] }) }) });
 
@@ -147,9 +173,9 @@ describe("RecentChatCard", () => {
       expect(screen.queryByText(/^\+\d+$/)).toBeNull();
     });
 
-    it("leaves out images the resolver cannot find, so a deleted image never shows as broken", () => {
+    it("leaves out images the resolver cannot find and counts +N from the rest, so a deleted image never shows as broken or leaves a gap", () => {
       renderCard({
-        item: chat({ reply: reply({ images: ["gone.png", "kept.png"] }) }),
+        item: chat({ reply: reply({ images: ["a.png", "gone.png", "b.png", "c.png", "d.png"] }) }),
         resolveImageSrc: (image: string) =>
           image === "gone.png" ? undefined : `app://vault/${image}`,
       });
@@ -158,7 +184,8 @@ describe("RecentChatCard", () => {
         screen
           .getAllByRole("img", { name: "Image from the reply" })
           .map((img) => img.getAttribute("src"))
-      ).toEqual(["app://vault/kept.png"]);
+      ).toEqual(["app://vault/a.png", "app://vault/b.png", "app://vault/c.png"]);
+      expect(screen.getByLabelText("1 more image").textContent).toBe("+1");
     });
 
     it("opens the chat on click, and marks it read or archives it from the hover actions without opening it", () => {
