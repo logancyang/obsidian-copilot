@@ -600,6 +600,11 @@ export interface TurnFileChange {
   deletions: number;
 }
 
+export interface ChatChangedFile {
+  path: string;
+  status: "created" | "modified";
+}
+
 export type ChatReplyKind = "reply" | "waiting" | "was_waiting" | "failed";
 
 export interface ChatReply {

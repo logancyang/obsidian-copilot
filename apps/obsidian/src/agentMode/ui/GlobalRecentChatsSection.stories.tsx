@@ -34,6 +34,7 @@ const defaultArgs: GlobalRecentChatsSectionProps = {
   onViewChange: noopSync,
   onMarkRead: noop,
   resolveImageSrc: (image) => image,
+  onOpenFile: () => {},
   getChatBookmarkState: async () => "not-bookmarked",
   onSetChatBookmarked: noop,
   onLoadHistory: noopSync,

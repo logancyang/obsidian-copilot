@@ -40,6 +40,7 @@ const meta = {
     onProjectDeleted: () => {},
     onViewArchived: () => {},
     resolveImageSrc: (image: string) => image,
+    onOpenFile: () => {},
     onMarkRead: () => {},
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },

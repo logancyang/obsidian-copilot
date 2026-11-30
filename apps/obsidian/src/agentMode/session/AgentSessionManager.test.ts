@@ -45,6 +45,7 @@ import type {
   InstallState,
   ModelSelection,
   SessionEvent,
+  TurnFileChange,
 } from "./types";
 
 const mockBuildProjectContext = buildProjectContext as jest.Mock;
@@ -189,9 +190,14 @@ type MockSessionStatus =
   | "error"
   | "closed";
 
+interface MockDisplayMessage {
+  message: string;
+  fileChanges?: TurnFileChange[];
+}
+
 interface MockSessionTestHandle {
   setStatus(status: MockSessionStatus): void;
-  setMessages(messages: { message: string }[], notify?: boolean): void;
+  setMessages(messages: MockDisplayMessage[], notify?: boolean): void;
   setHasUserVisibleMessages(value: boolean): void;
   setTaskStatuses(statuses: AgentTask["status"][], kinds?: AgentTask["kind"][]): void;
   setPendingPermissionCount(count: number): void;
@@ -226,7 +232,7 @@ function makeMockSession(overrides: {
   let labelSource: "user" | "agent" | null = overrides.label ? "agent" : null;
   let status: MockSessionStatus = "idle";
   let needsAttention = false;
-  let displayMessages: { message: string }[] = [];
+  let displayMessages: MockDisplayMessage[] = [];
   let hasUserVisibleMessages = false;
   let tasks: AgentTask[] = [];
   let pendingPermissions: unknown[] = [];
@@ -904,6 +910,7 @@ function makeIndexStorage() {
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
+const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
 function buildIndexedManager(storage = makeIndexStorage()) {
@@ -6314,6 +6321,44 @@ describe("AgentSessionManager", () => {
           lastReplyAt: landedAt,
           reply: { kind: "reply", text: "The budget is $8k.", images: [] },
         });
+      });
+
+      it(`lists the files every unread turn of a background chat edited or created, also after Copilot restarts, and none once the chat is opened (${ISSUE_1064})`, async () => {
+        const storage = makeIndexStorage();
+        const { mgr, index } = buildIndexedManager(storage);
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const turnChange = (path: string, before: string | null): TurnFileChange => ({
+          path,
+          status: before === null ? "created" : "modified",
+          before,
+          after: "Launch on Monday.",
+          additions: 1,
+          deletions: before === null ? 0 : 1,
+        });
+        const handle = getSessionTestHandle(background);
+        handle.setMessages([
+          { message: "Drafted the plan.", fileChanges: [turnChange("Launch/Plan.md", null)] },
+        ]);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+        handle.setMessages([
+          { message: "Drafted the plan.", fileChanges: [turnChange("Launch/Plan.md", null)] },
+          { message: "Updated the budget.", fileChanges: [turnChange("Budget.md", "$6k")] },
+        ]);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+        await index.flush();
+
+        const restarted = buildIndexedManager(storage).mgr;
+        const listed = async (manager: AgentSessionManager) =>
+          (await manager.getChatHistoryItems()).find((c) => c.id === nativeIdOf(background));
+        expect((await listed(restarted))?.changedFiles).toEqual([
+          { path: "Budget.md", status: "modified" },
+          { path: "Launch/Plan.md", status: "created" },
+        ]);
+
+        await restarted.markRead(nativeIdOf(background));
+        expect((await listed(restarted))?.changedFiles).toBeUndefined();
       });
 
       it(`lists the reply of the chat the user is on as read (${ISSUE_1059})`, async () => {

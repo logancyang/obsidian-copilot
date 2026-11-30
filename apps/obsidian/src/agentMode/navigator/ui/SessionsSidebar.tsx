@@ -21,6 +21,7 @@ import React, { useCallback, useEffect, useMemo, useSyncExternalStore } from "re
 import { debounce } from "@/utils/debounce";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import { resolveImageSrc } from "@/utils/vaultPath";
+import { openChangedNote } from "@/agentMode/ui/openChangedNote";
 
 interface SessionsSidebarProps {
   manager: AgentSessionManager;
@@ -54,6 +55,7 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   const getChatIcon = useAgentChatIcon(agents);
   const getTeammate = useAgentTeammate(agents);
   const resolveReplyImage = useCallback((image: string) => resolveImageSrc(app, image), [app]);
+  const openChangedFile = useCallback((path: string) => openChangedNote(app, path, false), [app]);
   const markRead = useCallback(
     (id: string) => {
       manager
@@ -228,6 +230,7 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
       onOpenChat={safeAsyncHandler(loadChat)}
       getTeammate={getTeammate}
       resolveImageSrc={resolveReplyImage}
+      onOpenFile={openChangedFile}
       onMarkRead={markRead}
     />
   );

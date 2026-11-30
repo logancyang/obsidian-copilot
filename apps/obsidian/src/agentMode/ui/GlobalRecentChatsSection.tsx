@@ -49,6 +49,7 @@ interface GlobalRecentChatsSectionProps {
   waitingChatIds?: ReadonlySet<string>;
   getTeammate?: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
   resolveImageSrc: (image: string) => string | undefined;
+  onOpenFile: (path: string) => void;
   getChatBookmarkState: (id: string) => Promise<ChatBookmarkState>;
   onSetChatBookmarked: (id: string, title: string, bookmarked: boolean) => Promise<void>;
   onLoadHistory?: () => void;
@@ -259,6 +260,7 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
   waitingChatIds,
   getTeammate,
   resolveImageSrc,
+  onOpenFile,
   getChatBookmarkState,
   onSetChatBookmarked,
   onLoadHistory,
@@ -404,6 +406,7 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
       projectName={getProjectName(item)}
       resolveImageSrc={resolveImageSrc}
       onOpen={handleOpen}
+      onOpenFile={onOpenFile}
       // A chat whose agent waits on the user clears only when the request is answered.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
       onMarkRead={waitingChatIds?.has(item.id) ? undefined : handleMarkRead}

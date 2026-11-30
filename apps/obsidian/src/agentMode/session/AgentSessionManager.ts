@@ -2819,6 +2819,11 @@ export class AgentSessionManager {
     const reply = summarizeTurnEnd(session, (linkpath) =>
       this.app.metadataCache.getFirstLinkpathDest(linkpath, "")
     );
+    // A turn's file changes all land on its last reply, also when a message sent mid-turn split the reply.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+    const turnFiles = session.store
+      .getDisplayMessages()
+      .findLast((message) => message.sender !== USER_SENDER)?.fileChanges;
     const atMs = Date.now();
     const record = async () => {
       // A first turn can end before its debounced index entry is written, and the reply needs that entry.
@@ -2831,7 +2836,8 @@ export class AgentSessionManager {
         sessionId,
         reply,
         session.getNeedsAttention(),
-        atMs
+        atMs,
+        turnFiles
       );
       this.markHistoryChanged();
     };

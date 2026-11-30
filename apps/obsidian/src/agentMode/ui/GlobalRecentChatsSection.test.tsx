@@ -74,6 +74,7 @@ function renderSection(
         waitingChatIds={props.waitingChatIds}
         getTeammate={props.getTeammate}
         resolveImageSrc={props.resolveImageSrc ?? ((image) => image)}
+        onOpenFile={props.onOpenFile ?? (() => {})}
         getChatBookmarkState={props.getChatBookmarkState ?? unsettledBookmarkState}
         onSetChatBookmarked={props.onSetChatBookmarked ?? noop}
       />
@@ -940,6 +941,7 @@ describe("GlobalRecentChatsSection", () => {
             onViewChange={() => {}}
             onMarkRead={noop}
             resolveImageSrc={(image) => image}
+            onOpenFile={() => {}}
             getChatBookmarkState={async () => "unavailable"}
             onSetChatBookmarked={noop}
             onLoadHistory={safeAsyncHandler(loadHistory)}
@@ -1195,6 +1197,22 @@ describe("GlobalRecentChatsSection", () => {
       fireEvent.click(screen.getByText("Newest reply"));
 
       expect(onLoadChat).toHaveBeenCalledWith("chats/newest.md");
+    });
+
+    it("opens a file the chat changed from its card without opening the chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1064)", () => {
+      const onLoadChat = jest.fn(noop);
+      const onOpenFile = jest.fn();
+      const items = attentionChats().map((item) =>
+        item.id === "chats/newest.md"
+          ? { ...item, changedFiles: [{ path: "Reading/Themes.md", status: "created" as const }] }
+          : item
+      );
+      renderSection({ items, view: "needs-attention", onLoadChat, onOpenFile });
+
+      fireEvent.click(screen.getByRole("button", { name: "Themes.md" }));
+
+      expect(onOpenFile).toHaveBeenCalledWith("Reading/Themes.md");
+      expect(onLoadChat).not.toHaveBeenCalled();
     });
 
     it(`marks one card read with Mark as read and archives one with Archive chat, offering no Mark as read on a chat waiting on the user (${ATTENTION_ISSUE})`, () => {

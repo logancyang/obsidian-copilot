@@ -60,6 +60,7 @@ function baseProps(
     onProjectDeleted: jest.fn(),
     onViewArchived: jest.fn(),
     resolveImageSrc: (image: string) => image,
+    onOpenFile: jest.fn(),
     onMarkRead: jest.fn(),
     ...overrides,
   };
@@ -664,6 +665,21 @@ describe("SessionsSidebarPanel", () => {
         expect(card("Delta review").getAttribute("aria-current")).toBe("true");
         fireEvent.click(card("Alpha notes"));
         expect(onOpenChat).toHaveBeenCalledWith("chats/alpha.md");
+      });
+
+      it("opens a file the chat changed from its card without opening the chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1064", () => {
+        const changed = items.map((item) =>
+          item.id === "chats/alpha.md"
+            ? { ...item, changedFiles: [{ path: "Notes/Alpha.md", status: "modified" as const }] }
+            : item
+        );
+        const { onOpenChat, onOpenFile } = renderPanel({ items: changed });
+        fireEvent.click(bell());
+
+        fireEvent.click(screen.getByRole("button", { name: "Alpha.md" }));
+
+        expect(onOpenFile).toHaveBeenCalledWith("Notes/Alpha.md");
+        expect(onOpenChat).not.toHaveBeenCalled();
       });
 
       it(`offers Mark as read only on an unread card that is not waiting on the user, and Archive on every card, for ${ACTIVITY}`, () => {
