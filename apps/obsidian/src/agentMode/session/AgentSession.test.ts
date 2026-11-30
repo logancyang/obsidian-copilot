@@ -6036,6 +6036,30 @@ describe("AgentSession", () => {
         }
       );
 
+      it(`stays awaiting permission until the user answers the last of two pending requests (${ISSUE_1063})`, async () => {
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock, { backendId: "claude" });
+        const statusChanges: string[] = [];
+        subscribeTo(session, { onStatusChanged: (status) => statusChanges.push(status) });
+        const { turn } = session.sendPrompt("edit two files");
+        const first = session.handleToolPermission(writePermissionRequest());
+        const second = session.handleToolPermission({
+          ...writePermissionRequest(),
+          toolCall: { ...writePermissionRequest().toolCall, toolCallId: "tc-second" },
+        });
+
+        session.resolveToolPermission("tc-write", "allow_once");
+        await first;
+        expect(statusChanges).toEqual(["running", "awaiting_permission"]);
+
+        session.resolveToolPermission("tc-second", "allow_once");
+        await second;
+        expect(statusChanges).toEqual(["running", "awaiting_permission", "running"]);
+        finishPrompt();
+        await turn;
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/805 fires onPromptSent once for a message sent and once for a message queued while the agent works", () => {
         const mock = makeMockBackend();
         recordPrompts(mock);

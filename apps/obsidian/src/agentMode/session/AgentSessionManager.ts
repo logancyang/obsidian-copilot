@@ -585,12 +585,13 @@ export class AgentSessionManager {
   }
 
   async markRead(chatId: string): Promise<void> {
+    // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+    if (this.getWaitingChatIds().has(chatId)) return;
     for (const [internalId, session] of this.sessions) {
-      if (!this.recentChatIdsForSession(internalId, session).includes(chatId)) continue;
-      // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
-      if (session.getStatus() === "awaiting_permission") return;
-      session.clearNeedsAttention();
+      if (this.recentChatIdsForSession(internalId, session).includes(chatId)) {
+        session.clearNeedsAttention();
+      }
     }
     const ref = parseNativeChatId(chatId) ?? (await this.readSessionRefFromFile(chatId));
     if (ref) await this.opts.sessionIndex?.markRead(ref.backendId, ref.sessionId);
@@ -599,20 +600,15 @@ export class AgentSessionManager {
 
   async markAllRead(scope: ProjectScopeId = GLOBAL_SCOPE): Promise<void> {
     const everywhere = scope === GLOBAL_SCOPE;
-    const waitingChatIds = new Set<string>();
+    // Mark all as read skips chats whose agent waits on the user; only an answer clears them.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+    const waiting = this.getWaitingChatIds();
     for (const session of this.sessions.values()) {
-      if (!everywhere && session.projectId !== scope) continue;
-      const sessionId = session.getBackendSessionId();
-      // Mark all as read skips chats whose agent waits on the user; only an answer clears them.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
-      if (session.getStatus() === "awaiting_permission" && sessionId) {
-        waitingChatIds.add(buildNativeChatId(session.backendId, sessionId));
-      } else {
-        session.clearNeedsAttention();
-      }
+      if (session.getStatus() === "awaiting_permission") continue;
+      if (everywhere || session.projectId === scope) session.clearNeedsAttention();
     }
     await this.opts.sessionIndex?.markAllRead(everywhere ? undefined : scope, (entry) =>
-      waitingChatIds.has(buildNativeChatId(entry.backendId, entry.sessionId))
+      waiting.has(buildNativeChatId(entry.backendId, entry.sessionId))
     );
     this.markHistoryChanged();
   }
