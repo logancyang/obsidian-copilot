@@ -1694,9 +1694,11 @@ export class AgentSessionManager {
     this.notify();
   }
 
-  private markSessionOpened(session: AgentSession): void {
+  private markSessionOpened(
+    session: AgentSession,
+    sessionId = session.getBackendSessionId()
+  ): void {
     session.clearNeedsAttention();
-    const sessionId = session.getBackendSessionId();
     const index = this.opts.sessionIndex;
     if (!sessionId || !index) return;
     void index.markRead(session.backendId, sessionId).then((unseen) => {
@@ -2132,6 +2134,9 @@ export class AgentSessionManager {
     }
     if (requestId === this.latestHistoryLoadRequestId) {
       this.setActiveSession(session.internalId);
+      // A chat its agent can no longer resume opens in a new, already selected session, so its unread state stays under the old one.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+      if (!resumed) this.markSessionOpened(session, loaded.sessionId);
       this.absorbIntoEmptyActiveTab(session, previousActiveId);
       this.notify();
     }

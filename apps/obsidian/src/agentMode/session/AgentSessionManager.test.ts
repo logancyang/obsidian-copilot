@@ -41,6 +41,7 @@ import type {
   BackendId,
   BackendModelCatalog,
   BackendState,
+  ChatReply,
   InstallState,
   ModelSelection,
   SessionEvent,
@@ -2140,6 +2141,20 @@ describe("AgentSessionManager", () => {
         expect(jest.mocked(logInfo)).toHaveBeenCalledWith("[AgentMode] chat_unread_opened", {
           msSinceReply: 62_000,
         });
+      });
+
+      it(`saves a reply as read when the user opens its chat while the reply is still being saved (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        getSessionTestHandle(background).setMessages([{ message: "The budget is $8k." }], true);
+
+        endTurn(background);
+        mgr.setActiveSession(background.internalId);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const saved = await index.getEntry(background.backendId, background.getBackendSessionId()!);
+        expect(saved?.reply).toMatchObject({ kind: "reply", text: "The budget is $8k." });
+        expect(saved?.unread).toBeUndefined();
       });
 
       it(`logs an open only for a chat with an unseen reply, once (${ISSUE_1059})`, async () => {
@@ -7673,7 +7688,7 @@ describe("AgentSessionManager", () => {
         const issue = "https://github.com/Brevilabs/obsidian-copilot-private/issues/814";
         const NOTE = "chats/agent__browsed.md";
 
-        async function openBrowsedChat(goneSessionId?: string) {
+        async function openBrowsedChat(goneSessionId?: string, unreadReply?: ChatReply) {
           jest.useFakeTimers();
           getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: true });
           const files: Record<string, FakeFrontmatter> = {
@@ -7697,6 +7712,9 @@ describe("AgentSessionManager", () => {
               createdAtMs: 1_000,
               lastAccessedAtMs: 1_000,
             });
+            if (unreadReply) {
+              await harness.index.recordReply("opencode", goneSessionId, unreadReply, true, 1_000);
+            }
           }
           Object.assign(harness.persistence, {
             loadFile: jest.fn(async () => ({
@@ -7763,6 +7781,18 @@ describe("AgentSessionManager", () => {
             session.getBackendSessionId(),
           ]);
           expect((await manager.getChatHistoryItems()).map((i) => i.id)).toEqual([NOTE]);
+        });
+
+        it(`clears the unread state the chat has under its unresumable session when it is opened (${ISSUE_1059})`, async () => {
+          const reply = { kind: "reply" as const, text: "Done.", images: [] };
+          const { manager, index } = await openBrowsedChat("gone-1", reply);
+
+          expect(await index.getEntry("opencode", "gone-1")).toMatchObject({
+            unread: undefined,
+            reply,
+          });
+          expect((await manager.getChatHistoryItems())[0]).toMatchObject({ id: NOTE, reply });
+          expect((await manager.getChatHistoryItems())[0].unread).toBeUndefined();
         });
 
         it("https://github.com/Brevilabs/obsidian-copilot-private/issues/902 keeps its unresumable session in the session index when it is opened and left before a message is sent", async () => {
