@@ -40,6 +40,7 @@ export class AntigravityBackend implements AcpBackend {
   readonly reopensWithResume = true;
   readonly acceptsStandardElicitationForms = true;
   readonly endsTurnWhenPermissionDeclined = true;
+  readonly repliesAfterTurnEnds = true;
 
   private spawned: AcpSpawnDescriptor | null = null;
   private quotaGroups: ReadonlyArray<AntigravityQuotaGroup> = [];

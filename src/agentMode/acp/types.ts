@@ -35,6 +35,7 @@ export interface AcpBackend {
   readonly reopensWithResume?: boolean;
   readonly acceptsStandardElicitationForms?: boolean;
   readonly endsTurnWhenPermissionDeclined?: boolean;
+  readonly repliesAfterTurnEnds?: boolean;
   readTurnDiff?(
     promptResultMeta: Readonly<Record<string, unknown>> | null | undefined
   ): TurnDiff | null;

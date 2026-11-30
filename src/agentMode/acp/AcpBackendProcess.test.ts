@@ -1963,6 +1963,123 @@ describe("AcpBackendProcess", () => {
         expect(turnEnd).toMatchObject({ stopReason: expected });
       });
 
+      describe("replies the agent starts after its turn ends", () => {
+        type Wire = Parameters<VaultClient["sessionUpdate"]>[0];
+
+        async function afterFirstTurn(repliesAfterTurnEnds: boolean): Promise<{
+          backend: AcpBackendProcess;
+          send: (update: Record<string, unknown>) => Promise<void>;
+          updates: SessionEvent["update"][];
+        }> {
+          mockInitializeResult = { protocolVersion: 1, agentCapabilities: {} };
+          const backend = new AcpBackendProcess(
+            buildApp(),
+            buildStubBackend({ repliesAfterTurnEnds }),
+            "1.0.0",
+            buildStubDescriptor()
+          );
+          await backend.start();
+          const updates: SessionEvent["update"][] = [];
+          await promptTurn(backend, [], jest.fn());
+          backend.registerSessionHandler("s1", ({ update }) => updates.push(update));
+          const client = getVaultClient(backend);
+          const send = (update: Record<string, unknown>) =>
+            client.sessionUpdate({ sessionId: "s1", update } as unknown as Wire);
+          return { backend, send, updates };
+        }
+
+        const reportChunk = {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "The service exited with code 0." },
+        };
+        const usage = { sessionUpdate: "usage_update", used: 16514, size: 1048576 };
+
+        it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1055 gives a report the agent streams after its turn ended a turn of its own, ended by the usage agy reports after the model call", async () => {
+          const { send, updates } = await afterFirstTurn(true);
+
+          await send(reportChunk);
+          await send(usage);
+
+          const kinds = updates.map((u) => u.sessionUpdate);
+          expect(kinds).toEqual([
+            "turn_started",
+            "agent_message_chunk",
+            "usage_update",
+            "turn_ended",
+          ]);
+          const started = updates[0] as { turnId: string };
+          expect(started.turnId).not.toBe("p1");
+          expect(updates[3]).toEqual({
+            sessionUpdate: "turn_ended",
+            turnId: started.turnId,
+            stopReason: "end_turn",
+          });
+        });
+
+        it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1055 keeps a late update to an earlier turn's tool call on that call without opening a reply", async () => {
+          const { send, updates } = await afterFirstTurn(true);
+
+          await send({
+            sessionUpdate: "tool_call_update",
+            toolCallId: "daemon",
+            status: "completed",
+          });
+
+          expect(updates.map((u) => u.sessionUpdate)).toEqual(["tool_call_update"]);
+        });
+
+        it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1055 ends the agent's own reply as cancelled when the user stops it", async () => {
+          const { backend, send, updates } = await afterFirstTurn(true);
+          await send(reportChunk);
+
+          await backend.cancel({ sessionId: "s1" });
+
+          expect(updates.at(-1)).toEqual({
+            sessionUpdate: "turn_ended",
+            turnId: (updates[0] as { turnId: string }).turnId,
+            stopReason: "cancelled",
+          });
+        });
+
+        it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1055 opens no extra turn for text that arrives while a prompt is open", async () => {
+          mockInitializeResult = { protocolVersion: 1, agentCapabilities: {} };
+          const backend = new AcpBackendProcess(
+            buildApp(),
+            buildStubBackend({ repliesAfterTurnEnds: true }),
+            "1.0.0",
+            buildStubDescriptor()
+          );
+          await backend.start();
+          const updates: SessionEvent["update"][] = [];
+          backend.registerSessionHandler("s1", ({ update }) => updates.push(update));
+          promptMock(backend).mockReturnValueOnce(new Promise(() => undefined));
+          await backend.prompt({ sessionId: "s1", promptId: "p1", prompt: [] });
+
+          await getVaultClient(backend).sessionUpdate({
+            sessionId: "s1",
+            update: reportChunk,
+          } as unknown as Wire);
+
+          expect(updates.map((u) => u.sessionUpdate)).toEqual([
+            "message_delivered",
+            "turn_started",
+            "agent_message_chunk",
+          ]);
+        });
+
+        it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1055 opens no turn for a backend that does not reply after its turns", async () => {
+          const { send, updates } = await afterFirstTurn(false);
+
+          await send(reportChunk);
+          await send(usage);
+
+          expect(updates.map((u) => u.sessionUpdate)).toEqual([
+            "agent_message_chunk",
+            "usage_update",
+          ]);
+        });
+      });
+
       describe("synthesized manual compaction", () => {
         async function compactionUpdates(
           synthesizesManualCompaction: boolean,

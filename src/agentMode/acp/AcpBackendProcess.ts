@@ -18,6 +18,7 @@ import {
   type SessionNotification,
 } from "@agentclientprotocol/sdk";
 import { App, FileSystemAdapter } from "obsidian";
+import { v4 as uuidv4 } from "uuid";
 import { AcpProcessManager, AcpProcessManagerOptions } from "./AcpProcessManager";
 import { VaultClient } from "./VaultClient";
 import { JSONRPC_METHOD_NOT_FOUND, MethodUnsupportedError } from "@/agentMode/session/errors";
@@ -122,6 +123,8 @@ export class AcpBackendProcess implements BackendProcess {
   private readonly sessionsLastDeclined = new Set<SessionId>();
   private readonly loadingSessions = new Set<SessionId>();
   private readonly sawLiveUsage = new Set<SessionId>();
+  private readonly promptsOpen = new Set<SessionId>();
+  private readonly agentTurnIds = new Map<SessionId, string>();
   private lastPlanUsage: PlanUsage | null = null;
   private planUsageRead: Promise<void> | null = null;
   private planUsageReadQueued = false;
@@ -173,6 +176,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.sessionWireState.clear();
       this.todoToolCallIdsBySession.clear();
       this.sawLiveUsage.clear();
+      this.agentTurnIds.clear();
       this.permissionPrompter = null;
       this.askUserQuestionPrompter = null;
       this.capabilities.clear();
@@ -364,11 +368,13 @@ export class AcpBackendProcess implements BackendProcess {
       this.backend.synthesizesManualCompaction && isCompactPrompt(params.prompt)
         ? { sessionUpdate: "compaction" as const, id: promptId, trigger: "manual" as const }
         : null;
+    this.promptsOpen.add(sessionId);
     emit({ sessionUpdate: "message_delivered", promptId });
     emit({ sessionUpdate: "turn_started", turnId: promptId });
     if (compaction) emit({ ...compaction, status: "in_progress" });
     void turn.then(
       (end) => {
+        this.promptsOpen.delete(sessionId);
         if (compaction) {
           emit({
             ...compaction,
@@ -383,6 +389,7 @@ export class AcpBackendProcess implements BackendProcess {
         emit({ sessionUpdate: "turn_ended", turnId: promptId, ...end });
       },
       (error: unknown) => {
+        this.promptsOpen.delete(sessionId);
         const failure = error instanceof Error ? error : new Error(err2String(error));
         if (compaction) emit({ ...compaction, status: "failed", error: failure.message });
         emit({
@@ -514,11 +521,13 @@ export class AcpBackendProcess implements BackendProcess {
         mustBeAdvertised: true,
       }
     );
+    this.agentTurnIds.delete(params.sessionId);
     this.sessionWireState.delete(params.sessionId);
     this.pendingUpdates.delete(params.sessionId);
   }
 
   async cancel(params: CancelInput): Promise<void> {
+    this.endAgentTurn(params.sessionId, "cancelled");
     return this.requireConnection().agent.notify("session/cancel", cancelInputToAcp(params));
   }
 
@@ -698,6 +707,7 @@ export class AcpBackendProcess implements BackendProcess {
     this.sessionWireState.clear();
     this.todoToolCallIdsBySession.clear();
     this.sawLiveUsage.clear();
+    this.agentTurnIds.clear();
     this.permissionPrompter = null;
     this.askUserQuestionPrompter = null;
     this.capabilities.clear();
@@ -828,6 +838,7 @@ export class AcpBackendProcess implements BackendProcess {
       return;
     }
 
+    this.startAgentTurn(sessionId, sub, handler);
     for (const event of acpNotificationToEvents(
       update,
       this.todoToolCallIdsFor(sessionId),
@@ -835,6 +846,35 @@ export class AcpBackendProcess implements BackendProcess {
     ))
       for (const backendEvent of this.withBackendToolReadings(event))
         handler(this.withBackendContextWindow(backendEvent));
+    if (sub === "usage_update") this.endAgentTurn(sessionId, "end_turn");
+  }
+
+  // agy wakes the agent when a daemon command exits after its turn and streams the agent's report
+  // with no prompt open; that report gets a reply of its own, which ends with the usage agy reports
+  // after each model call. https://github.com/Brevilabs/obsidian-copilot-private/issues/1055
+  private startAgentTurn(
+    sessionId: SessionId,
+    sub: SessionNotification["update"]["sessionUpdate"],
+    handler: DomainSessionUpdateHandler
+  ): void {
+    if (!this.backend.repliesAfterTurnEnds) return;
+    if (this.promptsOpen.has(sessionId) || this.agentTurnIds.has(sessionId)) return;
+    if (sub !== "agent_message_chunk" && sub !== "agent_thought_chunk" && sub !== "tool_call") {
+      return;
+    }
+    const turnId = uuidv4();
+    this.agentTurnIds.set(sessionId, turnId);
+    handler({ sessionId, update: { sessionUpdate: "turn_started", turnId } });
+  }
+
+  private endAgentTurn(sessionId: SessionId, stopReason: "end_turn" | "cancelled"): void {
+    const turnId = this.agentTurnIds.get(sessionId);
+    if (!turnId) return;
+    this.agentTurnIds.delete(sessionId);
+    this.domainHandlers.get(sessionId)?.({
+      sessionId,
+      update: { sessionUpdate: "turn_ended", turnId, stopReason },
+    });
   }
 
   private withBackendToolReadings(event: SessionEvent): SessionEvent[] {
