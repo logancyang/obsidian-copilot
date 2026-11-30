@@ -31,6 +31,19 @@ const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
 const EMBED =
   /!\[\[([^\]\r\n]+)\]\]|!\[[^\]\r\n]*\]\(\s*(?:<([^>\r\n]+)>|((?:[^\s()]|\([^\s()]*\))+))[^)\r\n]*\)/g;
 const NO_IMAGES: readonly string[] = Object.freeze([]);
+// A card shows a reply's opening as plain prose, so Copilot drops its Markdown syntax and line breaks and keeps the words.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+const MARKDOWN_SYNTAX: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^ {0,3}(?:```|~~~).*$/gm, ""],
+  [/^ {0,3}#{1,6}\s+/gm, ""],
+  [/^\s*(?:>\s?)+/gm, ""],
+  [/^\s*(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/gm, ""],
+  [/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1"],
+  [/\[([^\]]*)\]\([^)]*\)/g, "$1"],
+  [/`+([^`]+?)`+/g, "$1"],
+  [/(\*\*|__|~~|==)(.+?)\1/g, "$2"],
+  [/(^|[^\w*])([*_])(\S(?:.*?\S)?)\2(?![\w*])/gm, "$1$3"],
+];
 
 export function summarizeTurnEnd(
   session: TurnEndSession,
@@ -49,11 +62,7 @@ export function summarizeTurnEnd(
       const images = replyImages(reply.message, resolveImage);
       return {
         kind: "reply",
-        text: cut(
-          closingText(reply)
-            .replace(EMBED, "")
-            .replace(/\n{3,}/g, "\n\n")
-        ),
+        text: cut(plainText(closingText(reply).replace(EMBED, ""))),
         images: images.length > 0 ? images : NO_IMAGES,
       };
     }
@@ -96,6 +105,13 @@ function safeDecode(destination: string): string {
   } catch {
     return destination;
   }
+}
+
+function plainText(markdown: string): string {
+  return MARKDOWN_SYNTAX.reduce(
+    (text, [syntax, replacement]) => text.replace(syntax, replacement),
+    markdown
+  ).replace(/\s+/g, " ");
 }
 
 function cut(text: string): string {
