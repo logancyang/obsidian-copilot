@@ -2347,6 +2347,19 @@ describe("AgentSessionManager", () => {
         expect(mockSessionDispose).toHaveBeenCalled();
       });
 
+      it(`clears the saved unread state of the chat it selects in place of the closed one (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { active, background } = await finishBackgroundReply(mgr);
+        const cleared = untilHistoryChanged(mgr);
+
+        await mgr.closeSession(active.internalId);
+        await cleared;
+
+        expect(mgr.getActiveSession()).toBe(background);
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(await savedUnread(index, background)).toBeUndefined();
+      });
+
       it("revokes the closed session's feedback server token", async () => {
         const copilotMcpServer = buildCopilotMcpServer();
         const mgr = buildManager({ copilotMcpServer });
@@ -3248,6 +3261,19 @@ describe("AgentSessionManager", () => {
     });
 
     describe("detachSessionFromTab()", () => {
+      it(`clears the saved unread state of the chat it selects in place of the closed tab (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { active, background } = await finishBackgroundReply(mgr);
+        const cleared = untilHistoryChanged(mgr);
+
+        mgr.detachSessionFromTab(active.internalId);
+        await cleared;
+
+        expect(mgr.getActiveSession()).toBe(background);
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(await savedUnread(index, background)).toBeUndefined();
+      });
+
       it("keeps a chat the user sent a message in open and discoverable in history for https://github.com/Brevilabs/obsidian-copilot-private/issues/429", async () => {
         const mgr = buildManager();
         const session = await mgr.createSession();

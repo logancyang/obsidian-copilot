@@ -532,6 +532,7 @@ export class AgentSessionManager {
       );
       this.activeSessionId = nextId;
       if (nextId) this.lastActiveByScope.set(session.projectId, nextId);
+      this.markNeighborOpened(nextId);
     }
     this.closeSessionIfLeft(id);
     this.notify();
@@ -1674,6 +1675,7 @@ export class AgentSessionManager {
       );
       this.activeSessionId = nextId;
       if (nextId) this.lastActiveByScope.set(closedScope, nextId);
+      this.markNeighborOpened(nextId);
     }
     this.notify();
     // Closing an idle chat ends its subagents without a status change, so a restart they held runs now. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
@@ -1692,6 +1694,13 @@ export class AgentSessionManager {
     this.lastActiveByScope.set(session.projectId, id);
     this.markSessionOpened(session);
     this.notify();
+  }
+
+  // Closing a chat shows its neighbor, which the user then reads as surely as one they clicked.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+  private markNeighborOpened(nextId: string | null): void {
+    const next = nextId ? this.sessions.get(nextId) : undefined;
+    if (next) this.markSessionOpened(next);
   }
 
   private markSessionOpened(
