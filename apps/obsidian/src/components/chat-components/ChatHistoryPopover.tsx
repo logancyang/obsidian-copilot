@@ -396,12 +396,15 @@ function ChatHistoryItem({
   getDeleteSummary,
 }: ChatHistoryItemProps) {
   const RowIcon = getIcon?.(chat) ?? MessageCircle;
+  // After a restart a chat's unread state lives only in the saved chat index, so the row dots it like Home does.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+  const needsAttention = chat.needsAttention || chat.unread === true;
   if (isEditing) {
     return (
       <div className="tw-flex tw-items-center tw-gap-2 tw-rounded-md tw-p-2">
         <ChatIconWithAttention
           icon={RowIcon}
-          needsAttention={chat.needsAttention}
+          needsAttention={needsAttention}
           iconClassName="tw-size-3 tw-text-muted"
         />
         <Input
@@ -452,7 +455,7 @@ function ChatHistoryItem({
       >
         <ChatIconWithAttention
           icon={RowIcon}
-          needsAttention={chat.needsAttention}
+          needsAttention={needsAttention}
           isSessionLive={isSessionOpen}
           iconClassName="tw-size-3 tw-text-muted"
         />
