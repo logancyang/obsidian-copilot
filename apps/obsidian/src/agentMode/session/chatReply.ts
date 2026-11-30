@@ -28,7 +28,8 @@ const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
   "svg",
   "webp",
 ]);
-const EMBED = /!\[\[([^\]\r\n]+)\]\]|!\[[^\]\r\n]*\]\(\s*<?([^\s)>]+)>?[^)\r\n]*\)/g;
+const EMBED =
+  /!\[\[([^\]\r\n]+)\]\]|!\[[^\]\r\n]*\]\(\s*(?:<([^>\r\n]+)>|((?:[^\s()]|\([^\s()]*\))+))[^)\r\n]*\)/g;
 const NO_IMAGES: readonly string[] = Object.freeze([]);
 
 export function summarizeTurnEnd(
@@ -76,7 +77,8 @@ function closingText(reply: AgentChatMessage): string {
 
 function replyImages(markdown: string, resolveImage: ResolveReplyImage): string[] {
   const images = new Set<string>();
-  for (const [, wikilink, destination] of markdown.matchAll(EMBED)) {
+  for (const [, wikilink, angled, bare] of markdown.matchAll(EMBED)) {
+    const destination = angled ?? bare;
     if (destination && /^https?:\/\//i.test(destination)) {
       images.add(destination);
       continue;
