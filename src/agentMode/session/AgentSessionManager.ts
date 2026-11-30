@@ -1927,6 +1927,14 @@ export class AgentSessionManager {
         } catch (e) {
           logError("[AgentMode] cancel during shutdown failed", e);
         }
+        // Antigravity keeps a chat's daemon commands running after its process exits, unless the chat's session is closed first. https://github.com/Brevilabs/obsidian-copilot-private/issues/1057
+        if (session.getBackendSessionId()) {
+          try {
+            await session.releaseBackendSession();
+          } catch (e) {
+            logWarn("[AgentMode] releasing the backend session during shutdown failed", e);
+          }
+        }
         try {
           await session.dispose();
         } catch (e) {

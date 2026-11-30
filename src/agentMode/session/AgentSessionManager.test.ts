@@ -2173,6 +2173,24 @@ describe("AgentSessionManager", () => {
         expect(mockBackendShutdown).toHaveBeenCalledTimes(1);
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1057 closes each chat's backend session before stopping the agent, so the agent stops that chat's background work", async () => {
+        const mgr = buildManager();
+        const a = await mgr.createSession();
+        const proc = mgr.getBackendProcess(a.backendId)!;
+        const order: string[] = [];
+        (proc.closeSession as jest.Mock).mockImplementationOnce(async () => {
+          order.push("closeSession");
+        });
+        mockBackendShutdown.mockImplementationOnce(async () => {
+          order.push("shutdown");
+        });
+
+        await mgr.shutdown();
+
+        expect(proc.closeSession).toHaveBeenCalledWith({ sessionId: a.getBackendSessionId() });
+        expect(order).toEqual(["closeSession", "shutdown"]);
+      });
+
       it("closes the feedback server", async () => {
         const copilotMcpServer = buildCopilotMcpServer();
         const mgr = buildManager({ copilotMcpServer });
