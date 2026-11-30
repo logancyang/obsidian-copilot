@@ -372,6 +372,27 @@ describe("AcpBackendProcess", () => {
         );
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1056 fails to start and stops the agent when the backend rejects the version the agent reports", async () => {
+        mockInitializeResult = {
+          protocolVersion: 1,
+          agentInfo: { name: "agy", version: "1.5.13" },
+        };
+        const checkAgentVersion = jest.fn(() => {
+          throw new Error("too old");
+        });
+        const backend = new AcpBackendProcess(
+          buildApp(),
+          buildStubBackend({ checkAgentVersion }),
+          "1.0.0",
+          buildStubDescriptor()
+        );
+
+        await expect(backend.start()).rejects.toThrow("too old");
+
+        expect(checkAgentVersion).toHaveBeenCalledWith("1.5.13");
+        expect(backend.isRunning()).toBe(false);
+      });
+
       it("advertises compaction updates so an agent reports compaction as status instead of a tool card (https://github.com/Brevilabs/obsidian-copilot-private/issues/636)", async () => {
         await startBackend();
 

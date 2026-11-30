@@ -229,6 +229,7 @@ export class AcpBackendProcess implements BackendProcess {
           version: this.clientVersion,
         },
       });
+      this.backend.checkAgentVersion?.(init.agentInfo?.version);
       if (init.agentCapabilities?.sessionCapabilities?.close != null) {
         this.capabilities.set("session/close", true);
       }

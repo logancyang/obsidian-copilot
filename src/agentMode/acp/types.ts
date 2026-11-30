@@ -29,6 +29,7 @@ export interface AcpBackend {
   readContextWindow?(wireModelId: string | null | undefined): Promise<number | null>;
   readonly clientCapabilitiesMeta?: Readonly<Record<string, unknown>>;
   prepareSession?(ctx: { vaultBasePath: string }): Promise<void>;
+  checkAgentVersion?(version: string | undefined): void;
   newSessionMeta?(): Record<string, unknown>;
   resumeSessionMeta?(): Record<string, unknown>;
   readonly synthesizesManualCompaction?: boolean;

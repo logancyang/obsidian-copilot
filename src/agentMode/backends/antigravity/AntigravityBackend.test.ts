@@ -140,6 +140,26 @@ describe("AntigravityBackend", () => {
       });
     });
 
+    describe("checkAgentVersion()", () => {
+      it("accepts agy 1.5.16 and later", () => {
+        const backend = new AntigravityBackend(APP);
+
+        expect(() => backend.checkAgentVersion("1.5.16")).not.toThrow();
+        expect(() => backend.checkAgentVersion("1.5.20")).not.toThrow();
+        expect(() => backend.checkAgentVersion("1.6.0")).not.toThrow();
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1056 refuses an older agy, naming both versions and the update command", () => {
+        expect(() => new AntigravityBackend(APP).checkAgentVersion("1.5.13")).toThrow(
+          "Copilot needs Antigravity 1.5.16 or later, and this computer has 1.5.13. Run agy update in a terminal, then select Retry."
+        );
+      });
+
+      it("accepts an agy that reports no version", () => {
+        expect(() => new AntigravityBackend(APP).checkAgentVersion(undefined)).not.toThrow();
+      });
+    });
+
     describe("newSessionMeta()", () => {
       beforeEach(() => resetSettings());
 

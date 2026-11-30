@@ -12,6 +12,7 @@ import {
   type PlanUsageReading,
 } from "@/agentMode/session/planUsage";
 import { getSettings } from "@/settings/model";
+import { compareSemver } from "@/utils/semver";
 import { resolveAntigravityBinaryPath } from "./antigravityCli";
 import { readAntigravityArtifactWrite } from "./antigravityArtifactWrites";
 import { readAntigravityCopilotTools } from "./antigravityCopilotToolCalls";
@@ -26,6 +27,8 @@ import {
 
 export const ANTIGRAVITY_NOT_SET_UP_MESSAGE =
   "Antigravity isn't set up. Install the Antigravity CLI (agy), then detect it in Settings → Copilot → Basic → Agents.";
+
+const MINIMUM_AGY_VERSION = "1.5.16";
 
 const USAGE_READ_INTERVAL_MS = 60_000;
 const USAGE_MAX_BACKOFF_MS = 30 * 60_000;
@@ -67,6 +70,14 @@ export class AntigravityBackend implements AcpBackend {
 
   prepareSession(ctx: { vaultBasePath: string }): Promise<void> {
     return installAntigravityLateWorkGuard(ctx.vaultBasePath);
+  }
+
+  // agy acp never updates itself, and an older agy ends a turn while its background work still runs, so that work's results go missing. https://github.com/Brevilabs/obsidian-copilot-private/issues/1056
+  checkAgentVersion(version: string | undefined): void {
+    if (!version || compareSemver(version, MINIMUM_AGY_VERSION) >= 0) return;
+    throw new Error(
+      `Copilot needs Antigravity ${MINIMUM_AGY_VERSION} or later, and this computer has ${version}. Run agy update in a terminal, then select Retry.`
+    );
   }
 
   newSessionMeta(): Record<string, unknown> {
