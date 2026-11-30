@@ -7,7 +7,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { Archive, Check, CircleAlert, Hand } from "lucide-react";
-import React, { memo } from "react";
+import React, { memo, useLayoutEffect, useRef } from "react";
 
 export type RecentChatCardVariant = "home" | "activity";
 
@@ -26,9 +26,19 @@ export interface RecentChatCardProps {
   onOpen: (id: string) => void;
   onMarkRead?: (id: string) => void;
   onArchive: (id: string) => void;
+  onFocusLost?: () => void;
 }
 
 const SHOWN_IMAGES = 3;
+
+function siblingCard(
+  card: Element,
+  direction: "nextElementSibling" | "previousElementSibling"
+): Element | null {
+  let sibling = card[direction];
+  while (sibling && !sibling.hasAttribute("data-recent-chat-card")) sibling = sibling[direction];
+  return sibling;
+}
 
 function statusLabel(who: string, kind: ChatReply["kind"]): string | undefined {
   switch (kind) {
@@ -113,7 +123,26 @@ export const RecentChatCard = memo(function RecentChatCard({
   onOpen,
   onMarkRead,
   onArchive,
+  onFocusLost,
 }: RecentChatCardProps): React.ReactElement {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const onFocusLostRef = useRef(onFocusLost);
+  onFocusLostRef.current = onFocusLost;
+  // A keyboard user who clears or archives a card keeps their place: focus moves to the next card, else the previous,
+  // else the list's own fallback, instead of dropping to the page body.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return () => {
+      if (!root?.contains(root.ownerDocument.activeElement)) return;
+      const neighbor =
+        siblingCard(root, "nextElementSibling") ?? siblingCard(root, "previousElementSibling");
+      const neighborOpen = neighbor?.querySelector<HTMLElement>(":scope > button");
+      if (neighborOpen) neighborOpen.focus();
+      else onFocusLostRef.current?.();
+    };
+  }, []);
   const unread = !!item.unread;
   // A read Activity card stays listed, so it dims instead of moving, and its name keeps its weight so nothing shifts.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
@@ -127,12 +156,15 @@ export const RecentChatCard = memo(function RecentChatCard({
 
   return (
     <div
+      ref={rootRef}
+      data-recent-chat-card=""
       className={cn(
         "tw-group tw-relative tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
         active && "tw-bg-modifier-active-hover hover:tw-bg-modifier-active-hover"
       )}
     >
       <button
+        ref={openRef}
         type="button"
         aria-current={active ? "true" : undefined}
         onClick={() => onOpen(item.id)}
@@ -202,7 +234,15 @@ export const RecentChatCard = memo(function RecentChatCard({
       </button>
       <div className="tw-absolute tw-right-2 tw-top-2 tw-hidden tw-items-center tw-gap-1.5 group-focus-within:tw-flex group-hover:tw-flex">
         {onMarkRead && (
-          <RowActionButton label="Mark as read" onClick={() => onMarkRead(item.id)}>
+          <RowActionButton
+            label="Mark as read"
+            onClick={() => {
+              // Mark as read drops its own button even when the card stays listed, so focus moves to the card first.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+              openRef.current?.focus();
+              onMarkRead(item.id);
+            }}
+          >
             <Check className="tw-size-3.5" />
           </RowActionButton>
         )}
