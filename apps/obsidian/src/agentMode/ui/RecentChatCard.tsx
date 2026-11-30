@@ -194,7 +194,7 @@ export const RecentChatCard = memo(function RecentChatCard({
         ) : (
           <span
             aria-hidden="true"
-            className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-md tw-bg-secondary"
+            className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-md tw-bg-modifier-hover"
           >
             <AgentIcon className="tw-size-4" />
           </span>
