@@ -272,6 +272,7 @@ describe("RecentChatCard", () => {
           variant="activity"
           resolveImageSrc={(image) => `app://vault/${image}`}
           onOpen={onOpen}
+          onOpenFile={jest.fn()}
           onArchive={onArchive}
         />
       );
@@ -290,6 +291,7 @@ describe("RecentChatCard", () => {
               item={item}
               resolveImageSrc={() => undefined}
               onOpen={jest.fn()}
+              onOpenFile={jest.fn()}
               onMarkRead={jest.fn()}
               onArchive={jest.fn()}
             />
@@ -324,6 +326,7 @@ describe("RecentChatCard", () => {
           item={chat({ id: "b" })}
           resolveImageSrc={() => undefined}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
           onFocusLost={onFocusLost}
         />
