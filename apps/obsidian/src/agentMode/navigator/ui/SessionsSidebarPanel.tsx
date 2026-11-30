@@ -323,6 +323,14 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
   );
   const { displayCount: activityDisplayCount, sentinelRef: activitySentinelRef } =
     useIncrementalPaging(activity.length, activityFilter, RECENTS_PAGE_SIZE);
+  const activitySwitchRef = useRef<HTMLDivElement>(null);
+  // A keyboard user whose last card leaves the list lands on the switch instead of the page body.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+  const focusActivitySwitch = useCallback(() => {
+    activitySwitchRef.current
+      ?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+      ?.focus();
+  }, []);
   const archiveChat = useCallback(
     (id: string) => safeAsyncHandler(actions.onSetChatArchived)(id, true),
     [actions]
@@ -551,6 +559,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
                   onOpen={onOpenChat}
                   onMarkRead={item.unread && !waitingChatIds.has(item.id) ? onMarkRead : undefined}
                   onArchive={archiveChat}
+                  onFocusLost={focusActivitySwitch}
                 />
               ))}
               {activityDisplayCount < activity.length && (
@@ -674,7 +683,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
         )}
       </div>
       {activityOn && !matches && (
-        <div className="tw-flex tw-shrink-0 tw-justify-center">
+        <div ref={activitySwitchRef} className="tw-flex tw-shrink-0 tw-justify-center">
           <SegmentedControl<ActivityFilter>
             aria-label="Show"
             options={ACTIVITY_FILTERS}

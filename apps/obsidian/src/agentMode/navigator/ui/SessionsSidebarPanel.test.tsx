@@ -705,6 +705,23 @@ describe("SessionsSidebarPanel", () => {
         ]);
       });
 
+      it(`moves focus to the All / Unread switch when the last focused card leaves Unread, so a keyboard user keeps their place, for ${ACTIVITY}`, () => {
+        const panel = (listed: ChatHistoryItem[]) => (
+          <AppContext.Provider value={new App()}>
+            <SessionsSidebarPanel {...baseProps({ items: listed })} />
+          </AppContext.Provider>
+        );
+        const { rerender } = render(panel([items[0], items[3]]));
+        fireEvent.click(bell());
+        fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
+        cardActions("Alpha notes").getByRole("button", { name: "Mark as read" }).focus();
+
+        rerender(panel([{ ...items[0], unread: undefined }, items[3]]));
+
+        expect(screen.getByText("No unread chats")).toBeTruthy();
+        expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Unread" }));
+      });
+
       it(`says so when there is nothing to list under All or Unread for ${ACTIVITY}`, () => {
         renderPanel({ items: [items[3]] });
         fireEvent.click(bell());
