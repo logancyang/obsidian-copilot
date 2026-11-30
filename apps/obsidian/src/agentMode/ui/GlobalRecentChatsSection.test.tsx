@@ -1179,9 +1179,10 @@ describe("GlobalRecentChatsSection", () => {
       expect(needsAttentionRadio().querySelector("[data-unread-dot]")).toBeNull();
     });
 
-    it(`asks the home to switch views when the user chooses Needs attention or All (${ATTENTION_ISSUE})`, () => {
+    it(`asks the home to switch views when the user chooses Needs attention or All in the Filter chats switch (${ATTENTION_ISSUE})`, () => {
       const onViewChange = jest.fn();
       const { unmount } = renderSection({ items: attentionChats(), onViewChange });
+      expect(screen.getByRole("radiogroup", { name: "Filter chats" })).toBeTruthy();
       expect(screen.getByRole("radio", { name: "All" }).getAttribute("aria-checked")).toBe("true");
       fireEvent.click(needsAttentionRadio());
       expect(onViewChange).toHaveBeenLastCalledWith("needs-attention");

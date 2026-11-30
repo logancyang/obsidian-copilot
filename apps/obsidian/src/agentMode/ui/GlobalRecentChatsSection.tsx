@@ -440,7 +440,7 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
             />
           </div>
           <SegmentedControl
-            aria-label="Show"
+            aria-label="Filter chats"
             className="tw-shrink-0"
             value={showNeedsAttention ? "needs-attention" : "all"}
             onChange={handleViewChange}
