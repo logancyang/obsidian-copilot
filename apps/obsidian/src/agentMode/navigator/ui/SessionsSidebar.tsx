@@ -8,6 +8,7 @@ import { leaveDeletedProject } from "@/projects/ui/AgentProjectRowActions";
 import { ArchivedChatsModal, createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useAttentionChatIds } from "@/agentMode/ui/hooks/useAttentionChatIds";
+import { useHistoryRevision } from "@/agentMode/ui/hooks/useHistoryRevision";
 import { useStoredIdSet } from "@/hooks/useStoredIdSet";
 import { useManagerSetSnapshot } from "@/agentMode/ui/hooks/useManagerSetSnapshot";
 import { useRunningChatIds } from "@/agentMode/ui/hooks/useRunningChatIds";
@@ -56,8 +57,7 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   const attentionChatIds = useAttentionChatIds(manager);
   const activeChatIds = useManagerSetSnapshot(manager, (m) => m.getActiveChatIds());
   const subscribeToManager = useCallback((l: () => void) => manager.subscribe(l), [manager]);
-  const getHistoryRevision = useCallback(() => manager.getHistoryRevision(), [manager]);
-  const historyRevision = useSyncExternalStore(subscribeToManager, getHistoryRevision);
+  const historyRevision = useHistoryRevision(manager);
   const getActiveProjectId = useCallback(() => manager.getActiveProjectId(), [manager]);
   const activeProjectId = useSyncExternalStore(subscribeToManager, getActiveProjectId);
   const archivedProjects = useArchivedProjects();
