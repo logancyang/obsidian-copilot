@@ -4,17 +4,38 @@ import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 
 const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
 
+interface TlsModule {
+  createSecureContext(options: { ca: string[] }): import("node:tls").SecureContext;
+  getCACertificates?: (type: "default" | "system") => string[];
+}
+
+let systemTrust: import("node:tls").SecureContext | undefined;
+
+// Antivirus and company proxies re-sign traffic with a root only the system trusts, which Node's own list rejects; installers whose Node can't read the system list keep Node's.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/876
+function systemTrustContext(): import("node:tls").SecureContext | undefined {
+  const tls = requireNodeModule<TlsModule>("tls");
+  if (!tls.getCACertificates) return undefined;
+  systemTrust ??= tls.createSecureContext({
+    ca: [...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")])],
+  });
+  return systemTrust;
+}
+
 // requestUrl hands over a reply only after the service closes it, and some services keep a reply's event stream open; it also follows redirects to other origins with the login token.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
 export const nodeFetch: FetchLike = (url, init) =>
   new Promise((resolve, reject) => {
     const target = new URL(url);
-    const http = requireNodeModule<typeof import("node:http")>(
-      target.protocol === "http:" ? "http" : "https"
-    );
+    const secure = target.protocol !== "http:";
+    const http = requireNodeModule<typeof import("node:http")>(secure ? "https" : "http");
     const request = http.request(
       target,
-      { method: init?.method ?? "GET", headers: Object.fromEntries(new Headers(init?.headers)) },
+      {
+        method: init?.method ?? "GET",
+        headers: Object.fromEntries(new Headers(init?.headers)),
+        ...(secure ? { secureContext: systemTrustContext() } : {}),
+      },
       (response) => {
         const status = response.statusCode ?? 0;
         const body = new ReadableStream<Uint8Array>({
