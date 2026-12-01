@@ -30,7 +30,7 @@ export async function searchNotesWithMiyo(
 
   const seen = new Set<string>();
   const files: TFile[] = [];
-  for (const result of response.results ?? []) {
+  for (const result of response.results) {
     const path = getVaultRelativeMiyoPath(app, result.path);
     // Miyo ranks chunks, so a note is listed once, at the rank of its best chunk.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
