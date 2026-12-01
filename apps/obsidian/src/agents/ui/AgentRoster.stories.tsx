@@ -25,7 +25,7 @@ const meta = {
     emptyHero: (
       <div className="tw-flex tw-min-w-0 tw-items-center tw-justify-center tw-gap-3">
         <CopilotBrandIcon className="tw-size-6 tw-shrink-0 tw-text-normal" />
-        <span className="tw-text-3xl tw-font-[330] tw-text-normal">What are you working on?</span>
+        <span className="tw-text-3xl tw-font-[330] tw-text-normal">Chat in Research</span>
       </div>
     ),
   },
@@ -145,9 +145,7 @@ export const NoAgentsWithNewAgentButton: StoryObj<AgentRosterProps> = {
   render,
   args: {
     agents: [],
-    emptyHero: (
-      <span className="tw-text-3xl tw-font-[330] tw-text-normal">What are you working on?</span>
-    ),
+    emptyHero: null,
     newAgentButton: <NewAgentButton emphasized onClick={() => {}} />,
   },
 };
@@ -156,9 +154,7 @@ export const NoAgentsWithLockedNewAgentButton: StoryObj<AgentRosterProps> = {
   render,
   args: {
     agents: [],
-    emptyHero: (
-      <span className="tw-text-3xl tw-font-[330] tw-text-normal">What are you working on?</span>
-    ),
+    emptyHero: null,
     newAgentButton: <NewAgentButton emphasized locked onClick={() => {}} />,
   },
 };

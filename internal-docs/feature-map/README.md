@@ -23,7 +23,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 
 ## Start
 
-- [start-screen](start-screen.md): the start screen of a new chat: a greeting, the chat input for the first message, and the Recent chats / Relevant Notes / Projects shelf.
+- [start-screen](start-screen.md): the start screen of a new chat: the row of faces, the chat input for the first message, and the Recent chats / Relevant Notes / Projects shelf.
 - [new-teammate-dialog](new-teammate-dialog.md): the `New teammate` dialog that makes a teammate.
 
 ## Chats
