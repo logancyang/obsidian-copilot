@@ -37,14 +37,19 @@ type SectionItems = React.ComponentProps<typeof GlobalRecentChatsSection>["items
 const noop = async () => {};
 const unsettledBookmarkState = () => new Promise<never>(() => {});
 
-function renderSection(
-  props: Partial<React.ComponentProps<typeof GlobalRecentChatsSection>> & {
-    openChatIds?: ReadonlySet<string>;
-    onCloseSession?: (id: string) => Promise<void>;
-    app?: App;
-  } = {}
-) {
-  return render(
+type SectionProps = Partial<React.ComponentProps<typeof GlobalRecentChatsSection>> & {
+  openChatIds?: ReadonlySet<string>;
+  onCloseSession?: (id: string) => Promise<void>;
+  app?: App;
+};
+
+function renderSection(props: SectionProps = {}) {
+  const view = render(sectionElement(props));
+  return { ...view, rerender: (next: SectionProps) => view.rerender(sectionElement(next)) };
+}
+
+function sectionElement(props: SectionProps) {
+  return (
     <AppContext.Provider value={props.app ?? new App()}>
       <GlobalRecentChatsSection
         {...{ openChatIds: props.openChatIds, onCloseSession: props.onCloseSession }}
@@ -68,6 +73,12 @@ function renderSection(
         onDeleteChats={props.onDeleteChats ?? noop}
         onArchiveChats={props.onArchiveChats ?? noop}
         onViewArchived={props.onViewArchived}
+        view={props.view}
+        onViewChange={props.onViewChange ?? (() => {})}
+        onMarkRead={props.onMarkRead ?? noop}
+        waitingChatIds={props.waitingChatIds}
+        getTeammate={props.getTeammate}
+        resolveImageSrc={props.resolveImageSrc ?? ((image) => image)}
         getChatBookmarkState={props.getChatBookmarkState ?? unsettledBookmarkState}
         onSetChatBookmarked={props.onSetChatBookmarked ?? noop}
       />
@@ -931,6 +942,9 @@ describe("GlobalRecentChatsSection", () => {
             onSetChatArchived={noop}
             onDeleteChats={noop}
             onArchiveChats={noop}
+            onViewChange={() => {}}
+            onMarkRead={noop}
+            resolveImageSrc={(image) => image}
             getChatBookmarkState={async () => "unavailable"}
             onSetChatBookmarked={noop}
             onLoadHistory={safeAsyncHandler(loadHistory)}
@@ -1098,6 +1112,248 @@ describe("GlobalRecentChatsSection", () => {
       fireEvent.contextMenu(rowFor("Chat A"));
 
       expect(menuEntries(screen.getByRole("menu"))).toContain("Rename");
+    });
+    const ATTENTION_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1061";
+    const REPLY_AT = Date.parse("2026-11-30T12:00:00Z");
+    const attentionChats = (): SectionItems => [
+      makeItem("chats/older.md", {
+        title: "Older reply",
+        unread: true,
+        lastReplyAt: REPLY_AT - 60 * 60_000,
+        reply: { kind: "reply", text: "The draft is ready.", images: [] },
+      }),
+      makeItem("chats/read.md", { title: "Read chat", lastReplyAt: REPLY_AT }),
+      makeItem("chats/newest.md", {
+        title: "Newest reply",
+        unread: true,
+        lastReplyAt: REPLY_AT,
+        reply: { kind: "reply", text: "I grouped the papers into four themes.", images: [] },
+      }),
+      makeItem("chats/waiting.md", {
+        title: "Waiting chat",
+        unread: true,
+        lastReplyAt: REPLY_AT - 30 * 60_000,
+        reply: { kind: "waiting", text: "Bash: touch notes.md", images: [] },
+      }),
+    ];
+    const cardTitles = () =>
+      Array.from(document.querySelectorAll("button[type=button] [title]"))
+        .map((element) => element.getAttribute("title") ?? "")
+        .filter((title) => title.length > 0 && !title.includes(":"));
+    const needsAttentionRadio = () => screen.getByRole("radio", { name: /Needs attention/ });
+
+    it(`lists only the unread chats under Needs attention, as cards with their reply, newest reply first (${ATTENTION_ISSUE})`, () => {
+      renderSection({ items: attentionChats(), view: "needs-attention" });
+
+      expect(cardTitles()).toEqual(["Newest reply", "Waiting chat", "Older reply"]);
+      expect(screen.queryByText("Read chat")).toBeNull();
+      expect(screen.getByText("I grouped the papers into four themes.")).toBeTruthy();
+      expect(screen.getByText("Waiting for your approval:")).toBeTruthy();
+    });
+
+    it(`counts a chat flagged only by the live attention set as unread under Needs attention, ordered by its last use until its reply is saved (${ATTENTION_ISSUE})`, () => {
+      renderSection({
+        items: [
+          ...attentionChats(),
+          makeItem("chats/live.md", {
+            title: "Live finish",
+            lastAccessedAt: new Date(REPLY_AT + 60_000),
+          }),
+        ],
+        attentionChatIds: new Set(["chats/live.md"]),
+        view: "needs-attention",
+      });
+
+      expect(cardTitles()).toEqual(["Live finish", "Newest reply", "Waiting chat", "Older reply"]);
+      expect(needsAttentionRadio().textContent).toBe("Needs attention 4");
+    });
+
+    it(`shows a dot and the unread count on Needs attention, and neither once nothing is unread (${ATTENTION_ISSUE})`, () => {
+      const { unmount } = renderSection({ items: attentionChats() });
+      expect(needsAttentionRadio().textContent).toBe("Needs attention 3");
+      expect(needsAttentionRadio().querySelector("[data-unread-dot]")).not.toBeNull();
+      unmount();
+
+      renderSection({ items: [makeItem("chats/read.md", { title: "Read chat" })] });
+      expect(needsAttentionRadio().textContent).toBe("Needs attention");
+      expect(needsAttentionRadio().querySelector("[data-unread-dot]")).toBeNull();
+    });
+
+    it(`asks the home to switch views when the user chooses Needs attention or All in the Filter chats switch (${ATTENTION_ISSUE})`, () => {
+      const onViewChange = jest.fn();
+      const { unmount } = renderSection({ items: attentionChats(), onViewChange });
+      expect(screen.getByRole("radiogroup", { name: "Filter chats" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "All" }).getAttribute("aria-checked")).toBe("true");
+      fireEvent.click(needsAttentionRadio());
+      expect(onViewChange).toHaveBeenLastCalledWith("needs-attention");
+      unmount();
+
+      renderSection({ items: attentionChats(), view: "needs-attention", onViewChange });
+      expect(needsAttentionRadio().getAttribute("aria-checked")).toBe("true");
+      fireEvent.click(screen.getByRole("radio", { name: "All" }));
+      expect(onViewChange).toHaveBeenLastCalledWith("all");
+    });
+
+    it(`opens the chat when its card is chosen (${ATTENTION_ISSUE})`, () => {
+      const onLoadChat = jest.fn(noop);
+      renderSection({ items: attentionChats(), view: "needs-attention", onLoadChat });
+
+      fireEvent.click(screen.getByText("Newest reply"));
+
+      expect(onLoadChat).toHaveBeenCalledWith("chats/newest.md");
+    });
+
+    it(`marks one card read with Mark as read and archives one with Archive chat, offering no Mark as read on a chat waiting on the user (${ATTENTION_ISSUE})`, () => {
+      const onMarkRead = jest.fn(async (_id: string) => {});
+      const onSetChatArchived = jest.fn(noop);
+      renderSection({
+        items: attentionChats(),
+        view: "needs-attention",
+        waitingChatIds: new Set(["chats/waiting.md"]),
+        onMarkRead,
+        onSetChatArchived,
+      });
+      const card = (title: string) =>
+        screen.getByText(title).closest("button")?.parentElement as HTMLElement;
+
+      fireEvent.click(within(card("Newest reply")).getByRole("button", { name: "Mark as read" }));
+      fireEvent.click(within(card("Older reply")).getByRole("button", { name: "Archive chat" }));
+
+      expect(onMarkRead).toHaveBeenCalledWith("chats/newest.md");
+      expect(onSetChatArchived).toHaveBeenCalledWith("chats/older.md", true);
+      expect(
+        within(card("Waiting chat")).queryByRole("button", { name: "Mark as read" })
+      ).toBeNull();
+    });
+
+    it(`offers Mark all as read instead of View archived under Needs attention, marking every listed chat except one waiting on the user (${ATTENTION_ISSUE})`, async () => {
+      const onMarkRead = jest.fn(async (_id: string) => {});
+      renderSection({
+        items: attentionChats(),
+        view: "needs-attention",
+        waitingChatIds: new Set(["chats/waiting.md"]),
+        onMarkRead,
+        onViewArchived: jest.fn(),
+      });
+      expect(screen.queryByRole("button", { name: "View archived" })).toBeNull();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+      });
+
+      expect(onMarkRead.mock.calls.map(([id]) => id).sort()).toEqual([
+        "chats/newest.md",
+        "chats/older.md",
+      ]);
+    });
+
+    it(`moves focus to the Needs attention switch when the last focused card leaves or Mark all as read hides itself, so a keyboard user keeps their place (${ATTENTION_ISSUE})`, async () => {
+      const lastCard = attentionChats().filter((item) => item.id === "chats/newest.md");
+      const { rerender } = renderSection({ items: lastCard, view: "needs-attention" });
+      screen.getByRole("button", { name: "Archive chat" }).focus();
+      const readItem = { ...lastCard[0], unread: undefined };
+      const rerenderWith = (items: SectionItems) => rerender({ items, view: "needs-attention" });
+
+      rerenderWith([readItem]);
+      expect(document.activeElement).toBe(needsAttentionRadio());
+
+      rerenderWith(lastCard);
+      const markAll = screen.getByRole("button", { name: "Mark all as read" });
+      markAll.focus();
+      await act(async () => {
+        fireEvent.click(markAll);
+      });
+      rerenderWith([readItem]);
+      expect(document.activeElement).toBe(needsAttentionRadio());
+    });
+
+    it(`offers View archived and not Mark all as read under All (${ATTENTION_ISSUE})`, () => {
+      renderSection({ items: attentionChats(), view: "all", onViewArchived: jest.fn() });
+
+      expect(screen.getByRole("button", { name: "View archived" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+    });
+
+    it(`hides Mark all as read when no listed chat can be marked read, as when the only one waits on the user (${ATTENTION_ISSUE})`, () => {
+      renderSection({
+        items: attentionChats().filter((item) => item.id === "chats/waiting.md"),
+        view: "needs-attention",
+        waitingChatIds: new Set(["chats/waiting.md"]),
+      });
+
+      expect(cardTitles()).toEqual(["Waiting chat"]);
+      expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+    });
+
+    it(`says "Nothing needs you right now" when no chat is unread, and "No matching chats" when a search matches no unread chat (${ATTENTION_ISSUE})`, () => {
+      const { unmount } = renderSection({
+        items: [makeItem("chats/read.md", { title: "Read chat" })],
+        view: "needs-attention",
+      });
+      expect(screen.getByText("Nothing needs you right now")).toBeTruthy();
+      expect(screen.queryByText("Read chat")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+      unmount();
+
+      renderSection({ items: attentionChats(), view: "needs-attention" });
+      fireEvent.change(screen.getByPlaceholderText("Search chats..."), {
+        target: { value: "older" },
+      });
+      expect(cardTitles()).toEqual(["Older reply"]);
+      fireEvent.change(screen.getByPlaceholderText("Search chats..."), {
+        target: { value: "zzz" },
+      });
+      expect(screen.getByText("No matching chats")).toBeTruthy();
+    });
+
+    it(`shows each card's project and teammate on the global home and no project on a project's landing (${ATTENTION_ISSUE})`, () => {
+      const items = [
+        makeItem("chats/travel.md", {
+          title: "Lisbon itinerary",
+          projectId: "travel",
+          agent: "maya",
+          unread: true,
+        }),
+      ];
+      const getTeammate = (item: SectionItems[number]) =>
+        item.agent === "maya" ? { name: "Maya", faceSrc: "face:maya" } : undefined;
+      const { unmount } = renderSection({
+        items,
+        view: "needs-attention",
+        projectNamesById: { travel: "Travel" },
+        getTeammate,
+      });
+      expect(screen.getByLabelText("Project: Travel")).toBeTruthy();
+      expect(screen.getByText("Maya")).toBeTruthy();
+      unmount();
+
+      renderSection({
+        items,
+        variant: "project",
+        view: "needs-attention",
+        projectNamesById: { travel: "Travel" },
+        getTeammate,
+      });
+      expect(screen.queryByLabelText("Project: Travel")).toBeNull();
+      expect(cardTitles()).toEqual(["Lisbon itinerary"]);
+    });
+
+    it(`keeps every chat under All, with an unread chat's title bold and its icon dotted (${ATTENTION_ISSUE})`, () => {
+      renderSection({ items: attentionChats(), view: "all" });
+
+      expect(rowTitles()).toHaveLength(4);
+      expect(screen.getByText("Older reply").className).toContain("tw-font-semibold");
+      expect(queryAttentionDot(rowFor("Older reply"))).not.toBeNull();
+      expect(screen.getByText("Read chat").className).not.toContain("tw-font-semibold");
+      expect(queryAttentionDot(rowFor("Read chat"))).toBeNull();
+    });
+
+    it(`shows the full list with View archived and no switch while there are no chats, whatever view the home remembers (${ATTENTION_ISSUE})`, () => {
+      renderSection({ items: [], view: "needs-attention", onViewArchived: jest.fn() });
+
+      expect(screen.getByText("No recent chats")).toBeTruthy();
+      expect(screen.queryByRole("radio", { name: /Needs attention/ })).toBeNull();
+      expect(screen.getByRole("button", { name: "View archived" })).toBeTruthy();
     });
   });
 });

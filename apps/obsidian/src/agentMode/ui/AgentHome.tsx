@@ -30,11 +30,16 @@ import {
 } from "@/projects/projectLandingPlacement";
 import { AgentHomeShelf, type AgentHomeShelfSection } from "@/agentMode/ui/AgentHomeShelf";
 import { ArchivedChatsModal, createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
-import { GlobalRecentChatsSection } from "@/agentMode/ui/GlobalRecentChatsSection";
+import {
+  GlobalRecentChatsSection,
+  type RecentChatsView,
+} from "@/agentMode/ui/GlobalRecentChatsSection";
+import { resolveImageSrc } from "@/utils/vaultPath";
 import {
   useHomeShelfTab,
   HOME_SHELF_TAB_STORAGE_KEY,
   PROJECT_SHELF_TAB_STORAGE_KEY,
+  RECENT_CHATS_VIEW_STORAGE_KEY,
 } from "@/agentMode/ui/homeShelfPrefs";
 import { leaveDeletedProject, projectRowActions } from "@/projects/ui/AgentProjectRowActions";
 import { ProjectPickerList } from "@/projects/ui/ProjectPickerList";
@@ -48,6 +53,7 @@ import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryCon
 import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { useAttentionChatIds } from "@/agentMode/ui/hooks/useAttentionChatIds";
+import { useHistoryRevision } from "@/agentMode/ui/hooks/useHistoryRevision";
 import { useRunningChatIds } from "@/agentMode/ui/hooks/useRunningChatIds";
 import { useChatInputAutoFocus } from "@/agentMode/ui/hooks/useChatInputAutoFocus";
 import { useComposerFocusAfterLandingSend } from "@/agentMode/ui/hooks/useComposerFocusAfterLandingSend";
@@ -349,6 +355,16 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const openChatIds = useManagerSetSnapshot(manager, (m) => m.getOpenChatIds());
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
+  const waitingChatIds = useManagerSetSnapshot(manager, (m) => m.getWaitingChatIds());
+  const historyRevision = useHistoryRevision(manager);
+  const handleMarkRead = useCallback((id: string) => manager.markRead(id), [manager]);
+  const resolveReplyImageSrc = useCallback((image: string) => resolveImageSrc(app, image), [app]);
+  const [savedRecentChatsView, setRecentChatsView] = useHomeShelfTab(
+    app,
+    RECENT_CHATS_VIEW_STORAGE_KEY
+  );
+  const recentChatsView: RecentChatsView =
+    savedRecentChatsView === "needs-attention" ? "needs-attention" : "all";
 
   const handleOpenSessionsSidebar = useCallback(() => {
     openSessionsSidebar(plugin).catch((e) => logError("[AgentMode] open sidebar failed", e));
@@ -604,9 +620,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sessionId intentionally re-rolls the otherwise argument-free greeting factory
   const greeting = useMemo(() => pickRandomGreeting(), [sessionId]);
 
+  // A reply that lands or a chat marked read while Home shows must reach Needs attention without leaving Home.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1061
   useEffect(() => {
     if (isLanding) void handleLoadChatHistory();
-  }, [isLanding, handleLoadChatHistory, archivedProjectKey]);
+  }, [isLanding, handleLoadChatHistory, archivedProjectKey, historyRevision]);
 
   const [globalShelfTab, setGlobalShelfTab] = useHomeShelfTab(app, HOME_SHELF_TAB_STORAGE_KEY);
   const [projectShelfTab, setProjectShelfTab] = useHomeShelfTab(app, PROJECT_SHELF_TAB_STORAGE_KEY);
@@ -637,6 +655,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
             onLoadHistory={handleLoadChatHistorySafely}
             runningChatIds={runningChatIds}
             attentionChatIds={attentionChatIds}
+            waitingChatIds={waitingChatIds}
+            view={recentChatsView}
+            onViewChange={setRecentChatsView}
+            onMarkRead={handleMarkRead}
+            resolveImageSrc={resolveReplyImageSrc}
             projectNamesById={projectNamesById}
             sortStrategy={settings.chatHistorySortStrategy}
           />
@@ -702,6 +725,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       handleCloseSession,
       runningChatIds,
       attentionChatIds,
+      waitingChatIds,
+      recentChatsView,
+      setRecentChatsView,
+      handleMarkRead,
+      resolveReplyImageSrc,
       isRelevantNotesPaneOpen,
       plugin,
       settings.chatHistorySortStrategy,
@@ -741,6 +769,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
             onLoadHistory={handleLoadChatHistorySafely}
             runningChatIds={runningChatIds}
             attentionChatIds={attentionChatIds}
+            waitingChatIds={waitingChatIds}
+            view={recentChatsView}
+            onViewChange={setRecentChatsView}
+            onMarkRead={handleMarkRead}
+            resolveImageSrc={resolveReplyImageSrc}
             sortStrategy={settings.chatHistorySortStrategy}
           />
         ),
@@ -766,6 +799,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       handleCloseSession,
       runningChatIds,
       attentionChatIds,
+      waitingChatIds,
+      recentChatsView,
+      setRecentChatsView,
+      handleMarkRead,
+      resolveReplyImageSrc,
       settings.chatHistorySortStrategy,
     ]
   );
