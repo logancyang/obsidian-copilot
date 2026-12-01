@@ -93,7 +93,7 @@ import {
   unlockCustomAgents,
   useReadOnlyChatAgent,
 } from "@/agents/ui/LockedAgentNotices";
-import { openLockedAgentProfile, renderNewAgentButton } from "@/agents/ui/lockedCustomAgents";
+import { openLockedAgentProfile, useNewAgentAction } from "@/agents/ui/lockedCustomAgents";
 import { agentComposerHint, useAgentHomeSelection } from "@/agents/ui/useAgentHomeSelection";
 import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { useAgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
@@ -499,7 +499,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         }),
     }).open();
   }, [app, customAgents, getAgentModelChoices, selectAgent, focusInput, insertTextWithPills]);
-  const newAgentButton = renderNewAgentButton(customAgentsGate, {
+  const newAgent = useNewAgentAction(customAgentsGate, {
     emphasized: agentHome.agents.length === 0,
     onCreate: openCreateAgentDialog,
   });
@@ -850,7 +850,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       agents={agentHome.agents}
       selectedSlug={agentHome.selected?.slug ?? null}
       onSelect={(slug) => void agentHome.select(slug)}
-      newAgentButton={newAgentButton}
+      newAgent={newAgent}
       compact={shortPane}
       onOpenProfile={profile.open}
       onTogglePin={(agent) => {
@@ -872,9 +872,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       emptyHero={
         showProjectHero && (
           <div className="tw-flex tw-min-w-0 tw-items-center tw-justify-center tw-gap-3">
-            {!newAgentButton && (
-              <CopilotBrandIcon className="tw-size-6 tw-shrink-0 tw-text-normal" />
-            )}
+            {!newAgent && <CopilotBrandIcon className="tw-size-6 tw-shrink-0 tw-text-normal" />}
             <TruncatedText
               className="tw-min-w-0 tw-text-3xl tw-font-[330] tw-text-normal"
               tooltipContent={heroText}

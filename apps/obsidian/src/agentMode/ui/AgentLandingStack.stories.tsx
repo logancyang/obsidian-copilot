@@ -1,5 +1,5 @@
 import type { CustomAgent } from "@/agents/CustomAgentStore";
-import { AgentRoster, NewAgentButton } from "@/agents/ui/AgentRoster";
+import { AgentRoster } from "@/agents/ui/AgentRoster";
 import { FirstAgentBannerView } from "@/agents/ui/FirstAgentBanner";
 import { FIVE_AGENTS, RECENT_CHATS } from "@/agents/ui/testing/rosterFixtures";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
@@ -284,10 +284,10 @@ function AgentHomeCanvas({
                 onTogglePin={() => {}}
                 emptyHero={null}
                 compact={compact}
-                newAgentButton={
-                  customAgentsAvailable && (
-                    <NewAgentButton emphasized={agents.length === 0} onClick={() => {}} />
-                  )
+                newAgent={
+                  customAgentsAvailable
+                    ? { emphasized: agents.length === 0, onClick: () => {} }
+                    : undefined
                 }
               />
             }

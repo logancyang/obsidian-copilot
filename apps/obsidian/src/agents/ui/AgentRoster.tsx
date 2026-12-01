@@ -13,13 +13,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Check, ChevronDown, Lock, Pencil, Pin, PinOff, Plus, Settings } from "lucide-react";
+import { ChevronDown, Lock, Pencil, Pin, PinOff, Plus, Settings } from "lucide-react";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 
 export type RosterAgent = Pick<
@@ -32,7 +33,7 @@ export interface AgentRosterProps {
   selectedSlug: string | null;
   onSelect: (slug: string | null) => void;
   emptyHero: React.ReactNode;
-  newAgentButton?: React.ReactNode;
+  newAgent?: NewAgentButtonProps;
   onOpenProfile?: (slug: string) => void;
   onTogglePin: (agent: RosterAgent) => void;
   locked?: LockedRoster;
@@ -69,7 +70,7 @@ export function AgentRoster({
   selectedSlug,
   onSelect,
   emptyHero,
-  newAgentButton,
+  newAgent,
   onOpenProfile,
   onTogglePin,
   locked,
@@ -77,7 +78,7 @@ export function AgentRoster({
   compact,
 }: AgentRosterProps): React.ReactElement {
   const labelId = useId();
-  if (agents.length === 0 && !newAgentButton) return <>{emptyHero}</>;
+  if (agents.length === 0 && !newAgent) return <>{emptyHero}</>;
   // Locked agents can't be picked for a chat, so Copilot stays selected and a face opens its locked profile.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/950
   const selected = locked ? null : (agents.find((agent) => agent.slug === selectedSlug) ?? null);
@@ -96,7 +97,7 @@ export function AgentRoster({
   };
   // A short pane gets one "Talking to" dropdown in place of the large face and the row, so the chat input keeps its room.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1078
-  if (compact && agents.length > 0) {
+  if (compact) {
     return (
       <CompactAgentPicker
         agents={agents}
@@ -104,6 +105,7 @@ export function AgentRoster({
         lockOf={lockOf}
         onSelect={select}
         onChoose={choose}
+        newAgent={newAgent}
       />
     );
   }
@@ -116,7 +118,7 @@ export function AgentRoster({
       lockOf={lockOf}
       onTogglePin={onTogglePin}
       onOpenProfile={onOpenProfile}
-      newAgentButton={newAgentButton}
+      newAgent={newAgent}
       labelledBy={labelId}
     />
   );
@@ -245,7 +247,7 @@ interface FaceRowProps {
   lockOf: (slug: string) => AgentLock | undefined;
   onTogglePin: (agent: RosterAgent) => void;
   onOpenProfile?: (slug: string) => void;
-  newAgentButton?: React.ReactNode;
+  newAgent?: NewAgentButtonProps;
   labelledBy: string;
 }
 
@@ -257,7 +259,7 @@ function FaceRow({
   lockOf,
   onTogglePin,
   onOpenProfile,
-  newAgentButton,
+  newAgent,
   labelledBy,
 }: FaceRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
@@ -276,7 +278,7 @@ function FaceRow({
 
   // Copilot and the new-agent button never move into the menu, and the selected agent always stays in the row.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-  const fixedCells = newAgentButton ? 2 : 1;
+  const fixedCells = newAgent ? 2 : 1;
   // Copilot counts as pinned, so a divider sits before the first unpinned agent, or before More once they all move there.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1041
   const hasUnpinned = agents.some((agent) => agent.pinnedAt === null);
@@ -325,7 +327,7 @@ function FaceRow({
       {overflow.length > 0 && (
         <MoreAgentsMenu agents={overflow} lockOf={lockOf} onSelect={onChoose} />
       )}
-      {newAgentButton}
+      {newAgent && <NewAgentButton {...newAgent} />}
     </div>
   );
 }
@@ -478,16 +480,51 @@ interface AgentMenuItemProps {
 
 function AgentMenuItem({ agent, locked, selected, onSelect }: AgentMenuItemProps) {
   return (
-    <DropdownMenuItem onSelect={() => onSelect(agent.slug)} className="tw-gap-2">
-      <AgentFace src={agent.faceSrc} size="s" className={cn(locked && LOCKED_FACE_CLASS)} />
-      <span className="tw-min-w-0 tw-max-w-[45%] tw-shrink-0 tw-truncate tw-text-normal">
-        {agent.name}
-      </span>
-      <span className="tw-ml-auto tw-min-w-0 tw-max-w-[55%] tw-truncate tw-text-ui-smaller tw-text-muted">
-        {agentTitle(agent)}
-      </span>
+    <MenuRow
+      icon={<AgentFace src={agent.faceSrc} size="s" className={cn(locked && LOCKED_FACE_CLASS)} />}
+      name={agent.name}
+      title={agentTitle(agent)}
+      selected={selected}
+      onSelect={() => onSelect(agent.slug)}
+    >
+      {agent.pinnedAt !== null && (
+        <Pin aria-label="Pinned" className="tw-size-3 tw-shrink-0 tw-text-faint" />
+      )}
       {locked && <Lock aria-label="Locked" className="tw-size-3.5 tw-shrink-0 tw-text-muted" />}
-      {selected && <Check aria-label="Current" className="tw-size-3.5 tw-shrink-0" />}
+    </MenuRow>
+  );
+}
+
+interface MenuRowProps {
+  icon: React.ReactNode;
+  name: string;
+  title?: string;
+  selected?: boolean;
+  onSelect: () => void;
+  children?: React.ReactNode;
+}
+
+// The current pick is told by color alone, so marking it moves nothing in the row.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1078
+function MenuRow({ icon, name, title, selected, onSelect, children }: MenuRowProps) {
+  return (
+    <DropdownMenuItem onSelect={onSelect} aria-current={selected || undefined} className="tw-gap-2">
+      {icon}
+      <span
+        className={cn(
+          "tw-min-w-0 tw-truncate",
+          title && "tw-max-w-[45%] tw-shrink-0",
+          selected ? "tw-font-semibold tw-text-accent" : "tw-text-normal"
+        )}
+      >
+        {name}
+      </span>
+      {title && (
+        <span className="tw-ml-auto tw-min-w-0 tw-max-w-[55%] tw-truncate tw-text-ui-smaller tw-text-muted">
+          {title}
+        </span>
+      )}
+      {children}
     </DropdownMenuItem>
   );
 }
@@ -498,6 +535,7 @@ interface CompactAgentPickerProps {
   lockOf: (slug: string) => AgentLock | undefined;
   onSelect: (slug: string | null) => void;
   onChoose: (slug: string) => void;
+  newAgent?: NewAgentButtonProps;
 }
 
 function CompactAgentPicker({
@@ -506,37 +544,35 @@ function CompactAgentPicker({
   lockOf,
   onSelect,
   onChoose,
+  newAgent,
 }: CompactAgentPickerProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="clickable-icon tw-mx-auto tw-flex tw-h-auto tw-max-w-full tw-items-center tw-gap-1.5 tw-rounded-md tw-bg-transparent tw-px-2 tw-py-1 tw-text-ui-small tw-shadow-none"
+          className="clickable-icon tw-flex tw-h-auto tw-max-w-full tw-items-center tw-gap-1 tw-rounded-md tw-bg-transparent tw-px-1 tw-py-0.5 tw-text-ui-smaller tw-shadow-none"
         >
           <span className="tw-shrink-0 tw-text-muted">Talking to</span>
           {selected ? (
-            <AgentFace src={selected.faceSrc} size="s" />
+            <AgentFace src={selected.faceSrc} size="xs" />
           ) : (
-            <CopilotBrandIcon className="tw-size-4 tw-shrink-0 tw-text-normal" />
+            <CopilotBrandIcon className="tw-size-3.5 tw-shrink-0 tw-text-normal" />
           )}
           <span className="tw-min-w-0 tw-truncate tw-font-semibold tw-text-normal">
             {selected?.name ?? COPILOT_NAME}
           </span>
-          <ChevronDown className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+          <ChevronDown className="tw-size-3 tw-shrink-0 tw-text-muted" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className={AGENT_MENU_CLASS}>
-        <DropdownMenuItem onSelect={() => onSelect(null)} className="tw-gap-2">
-          <CopilotBrandIcon className="tw-size-5 tw-shrink-0 tw-text-normal" />
-          <span className="tw-min-w-0 tw-max-w-[45%] tw-shrink-0 tw-truncate tw-text-normal">
-            {COPILOT_NAME}
-          </span>
-          <span className="tw-ml-auto tw-min-w-0 tw-max-w-[55%] tw-truncate tw-text-ui-smaller tw-text-muted">
-            {COPILOT_TITLE}
-          </span>
-          {!selected && <Check aria-label="Current" className="tw-size-3.5 tw-shrink-0" />}
-        </DropdownMenuItem>
+      <DropdownMenuContent align="start" className={AGENT_MENU_CLASS}>
+        <MenuRow
+          icon={<CopilotBrandIcon className="tw-size-5 tw-shrink-0 tw-text-normal" />}
+          name={COPILOT_NAME}
+          title={COPILOT_TITLE}
+          selected={!selected}
+          onSelect={() => onSelect(null)}
+        />
         {agents.map((agent) => (
           <AgentMenuItem
             key={agent.slug}
@@ -546,6 +582,20 @@ function CompactAgentPicker({
             onSelect={onChoose}
           />
         ))}
+        {newAgent && (
+          <>
+            <DropdownMenuSeparator />
+            <MenuRow
+              icon={<Plus className="tw-size-5 tw-shrink-0 tw-text-muted" />}
+              name="New teammate"
+              onSelect={newAgent.onClick}
+            >
+              {newAgent.locked && (
+                <Lock aria-label="Locked" className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+              )}
+            </MenuRow>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
