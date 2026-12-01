@@ -1,7 +1,7 @@
 import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
 import { TextButton } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@/lib/story";
-import type * as React from "react";
+import React from "react";
 
 type AgentStatusCardProps = React.ComponentProps<typeof AgentStatusCard>;
 
