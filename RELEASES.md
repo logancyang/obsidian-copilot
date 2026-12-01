@@ -14,12 +14,21 @@ Your favorite teammates can now stay up front: pin them to the start of the row.
   ![The Copilot start screen with Nora and Leo pinned right after Copilot, a thin divider, then June, Kai and Maya, and a menu with Pin and Edit profile open under Maya's face](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-pin-teammates-b2258a9e.png)
 - Claude chats can open pages and work in Chrome. Turn on **Claude in Chrome** in Copilot settings → Claude, with the Claude in Chrome extension connected to Claude Code. ([#4691](https://github.com/logancyang/obsidian-copilot/pull/4691), @zeroliu)
   ![Copilot's Claude settings with Claude in Chrome switched on, described as "Let Claude use your Chrome browser. Requires the Claude in Chrome extension." with a link to the extension, between Show extended thinking and Auto memory](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-claude-in-chrome-02678c5f.png)
+- Copilot Chat fits in half a sidebar. In a short pane the teammate row folds into one line you can open to switch teammates, so the message box and your recent chats stay in view. ([#4777](https://github.com/logancyang/obsidian-copilot/pull/4777), [#4772](https://github.com/logancyang/obsidian-copilot/pull/4772), @zeroliu)
+- If your Claude or ChatGPT login expires mid-chat, sign in again right from the failed reply. ([#4686](https://github.com/logancyang/obsidian-copilot/pull/4686), @zeroliu)
 - Miyo search stays out of the way when you aren't asking about your notes. ([#4680](https://github.com/logancyang/obsidian-copilot/pull/4680), @zeroliu)
 - Ask an agent to rename a column in a base and the header changes. ([#4678](https://github.com/logancyang/obsidian-copilot/pull/4678), @zeroliu)
+- Still told to update an agent after you updated it? The card now reminds you to check for a second, older install and takes you to the path setting. ([#4774](https://github.com/logancyang/obsidian-copilot/pull/4774), @zeroliu)
 
 ## 🛠️ Bug Fixes
 
 - OpenCode chats keep Copilot's tools, such as Miyo search, connectors and teammates, after you leave them idle for an hour. ([#4690](https://github.com/logancyang/obsidian-copilot/pull/4690), @zeroliu)
+- Opening a synced vault on a device without your license key, such as a phone, no longer signs out your other devices. ([#4775](https://github.com/logancyang/obsidian-copilot/pull/4775), @zeroliu)
+- Copilot models you turn off stay off after updates, restarts and syncs. ([#4744](https://github.com/logancyang/obsidian-copilot/pull/4744), @zeroliu)
+- Connectors such as ClickUp and Canva work behind antivirus software or a company proxy, and a connector that can't be reached no longer leaves OpenCode chats stuck loading. ([#4745](https://github.com/logancyang/obsidian-copilot/pull/4745), [#4685](https://github.com/logancyang/obsidian-copilot/pull/4685), @zeroliu)
+- Agents can finish slow Obsidian searches on large vaults, and no longer take a cut-off result for the full answer. ([#4682](https://github.com/logancyang/obsidian-copilot/pull/4682), @zeroliu)
+- Clicking a shape in an Excalidraw drawing adds it to the chat again after you update Copilot from Settings in its own window. ([#4607](https://github.com/logancyang/obsidian-copilot/pull/4607), @zeroliu)
+- The **Report this to the Copilot team?** card no longer asks you to report failures of commands the agent ran on its own. ([#4687](https://github.com/logancyang/obsidian-copilot/pull/4687), @zeroliu)
 
 ## 🧰 Troubleshoot
 
