@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 709,
+    "imports": 706,
     "clientAccess": 151
   },
   "imports": {
@@ -417,11 +417,6 @@
     ],
     "apps/obsidian/src/agentMode/ui/hooks/useTaskOutputTail.ts": [
       "@/agentMode/session/taskOutputTail"
-    ],
-    "apps/obsidian/src/agentMode/ui/permissionPrompter.ts": [
-      "@/agentMode/session/AgentSession",
-      "@/agentMode/session/AgentSessionManager",
-      "@/agentMode/session/messageParts"
     ],
     "apps/obsidian/src/agentMode/ui/taskDisplay.ts": ["@/agentMode/session/AgentSession"],
     "apps/obsidian/src/agentMode/ui/testing/navigatorAccess.ts": [
