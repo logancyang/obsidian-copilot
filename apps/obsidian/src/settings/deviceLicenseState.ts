@@ -27,22 +27,6 @@ function pickLicenseFlags(settings: LicenseFlags): LicenseFlags {
   };
 }
 
-function readStoredFlags(storage: LocalStorage): LicenseFlags | null {
-  const stored = storage.loadLocalStorage(DEVICE_LICENSE_STATE_STORAGE_KEY) as
-    | Partial<LicenseFlags>
-    | null
-    | undefined;
-  if (
-    !stored ||
-    typeof stored.isPaidUser !== "boolean" ||
-    typeof stored.isPlusUser !== "boolean" ||
-    typeof stored.entitlementExpiresAt !== "number"
-  ) {
-    return null;
-  }
-  return pickLicenseFlags(stored as LicenseFlags);
-}
-
 export class DeviceLicenseState {
   #synced: LicenseFlags = NOT_PAID;
 
@@ -54,8 +38,10 @@ export class DeviceLicenseState {
 
   hydrate(settings: CopilotSettings): CopilotSettings {
     this.#synced = pickLicenseFlags(settings);
-    const stored = readStoredFlags(this.storage);
-    if (stored) return { ...settings, ...stored };
+    const stored = this.storage.loadLocalStorage(
+      DEVICE_LICENSE_STATE_STORAGE_KEY
+    ) as LicenseFlags | null;
+    if (stored) return { ...settings, ...pickLicenseFlags(stored) };
     // The first launch after the update starts from the synced status only when this device holds
     // a key, so paid devices keep working and keyless ones start signed out without the renew popup:
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1077

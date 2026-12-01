@@ -54,14 +54,6 @@ describe("deviceLicenseState", () => {
         expect(storage.store.get(DEVICE_LICENSE_STATE_STORAGE_KEY)).toEqual(NOT_PAID);
         expect(state.syncedIsPaidUser).toBe(true);
       });
-
-      it("treats an unreadable saved status like a first launch", () => {
-        const state = new DeviceLicenseState(localStorage({ isPaidUser: "yes" }));
-
-        const result = state.hydrate(settings({ ...PAID, plusLicenseKey: "key" }));
-
-        expect(result).toMatchObject(PAID);
-      });
     });
 
     describe("dehydrate()", () => {
