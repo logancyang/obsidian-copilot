@@ -365,11 +365,11 @@ export class OpencodeBinaryManager extends ManagedBinaryManager<InstallOptions> 
       this.throwIfAborted(signal);
       const version = parseVersionFromStdout(stdout);
       if (!version) {
-        throw new Error(`${binaryPath} --version didn't report a version after upgrade.`);
+        throw new Error(`${binaryPath} --version didn't report a version after the update.`);
       }
       if (isOpencodeVersionOutdated(version)) {
         throw new Error(
-          `opencode upgrade did not reach the required version ${OPENCODE_MIN_VERSION}+ ` +
+          `OpenCode did not update to the required version ${OPENCODE_MIN_VERSION}+ ` +
             `(still v${version}).`
         );
       }

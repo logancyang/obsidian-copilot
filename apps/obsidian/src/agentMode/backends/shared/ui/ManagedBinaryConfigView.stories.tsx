@@ -47,7 +47,7 @@ const meta = {
     customDescription: "Point Agent Mode at a binary you already have on disk.",
     customPathPlaceholder: "/absolute/path/to/agent",
     customPathNotFoundHint: "No agent found. Apply a custom path or choose Managed by Copilot.",
-    upgradeLabel: "Upgrade to latest",
+    upgradeLabel: "Update to latest",
     state: { kind: "absent" },
     source: "managed",
     onSourceChange: () => undefined,
@@ -115,7 +115,7 @@ export const Incompatible: StoryObj<ManagedBinaryConfigViewProps> = {
       source: "managed",
       currentVersion: "1.0.0",
       minVersion: MANAGED.version,
-      message: "The installed agent is not supported. Upgrade to the version tested with Copilot.",
+      message: "The installed agent is not supported. Update to the version tested with Copilot.",
     },
   },
 };
