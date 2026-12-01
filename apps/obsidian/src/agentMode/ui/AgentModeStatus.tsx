@@ -14,6 +14,7 @@ import {
   useSessionBackendDescriptor,
 } from "@/agentMode/ui/useBackendDescriptor";
 import { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { TextButton } from "@/components/ui/button";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { Notice } from "obsidian";
@@ -110,6 +111,22 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
             ? handleUpgrade
             : () => descriptor.openInstallUI(plugin.app, plugin.manifest),
         }}
+        // An older second install can stay selected after the user updates, so the card keeps asking.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1075
+        note={
+          !upgrading && (
+            <>
+              Also check whether you have multiple versions installed and make sure you{" "}
+              <TextButton
+                className="tw-text-xs"
+                onClick={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}
+              >
+                set up the correct path
+              </TextButton>
+              .
+            </>
+          )
+        }
       />
     );
   }
