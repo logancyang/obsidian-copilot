@@ -56,6 +56,8 @@ export class DeviceLicenseState {
     // Older Copilot versions on other devices still read the synced flags, and a false there makes
     // them delete the Copilot models at startup, so only a paid device updates it:
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1077
+    // Once those versions are gone, stop writing the synced flags at all:
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1079
     if (device.isPaidUser === true) this.#synced = device;
     return { ...data, ...this.#synced };
   }
