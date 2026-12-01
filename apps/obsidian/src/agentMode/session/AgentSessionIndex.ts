@@ -1,5 +1,5 @@
 import { logWarn } from "@/logger";
-import type { BackendId, ModelSelection } from "./types";
+import type { BackendId, ChatReply, ChatReplyKind, ModelSelection } from "./types";
 
 export interface AgentSessionIndexEntry {
   backendId: BackendId;
@@ -11,6 +11,9 @@ export interface AgentSessionIndexEntry {
   projectId?: string;
   model?: ModelSelection;
   teammate?: string;
+  lastReplyAtMs?: number;
+  unread?: true;
+  reply?: ChatReply;
 }
 
 export interface AskedConversation {
@@ -46,6 +49,8 @@ const MAX_ENTRIES = 500;
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/980
 const MAX_ASKED_CONVERSATIONS = 100;
 const ENDINGS: ReadonlySet<unknown> = new Set(["finished", "stopped", "didnt_finish"]);
+const REPLY_KINDS: ReadonlySet<unknown> = new Set(["reply", "waiting", "was_waiting", "failed"]);
+const NO_IMAGES: readonly string[] = Object.freeze([]);
 
 function entryKey(backendId: string, sessionId: string): string {
   return `${backendId}:${sessionId}`;
@@ -72,6 +77,26 @@ function sanitizeEntry(raw: unknown): AgentSessionIndexEntry | null {
     projectId: typeof r.projectId === "string" && r.projectId.trim() ? r.projectId : undefined,
     model: sanitizeModel(r.model),
     teammate: typeof r.teammate === "string" && r.teammate ? r.teammate : undefined,
+    lastReplyAtMs:
+      typeof r.lastReplyAtMs === "number" && r.lastReplyAtMs > 0 ? r.lastReplyAtMs : undefined,
+    unread: r.unread === true ? true : undefined,
+    reply: sanitizeReply(r.reply),
+  };
+}
+
+function sanitizeReply(raw: unknown): ChatReply | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const { kind, text, images } = raw as Record<string, unknown>;
+  if (!REPLY_KINDS.has(kind) || typeof text !== "string") return undefined;
+  const paths = Array.isArray(images)
+    ? images.filter((image): image is string => typeof image === "string")
+    : [];
+  return {
+    // The index is read once per start, so a saved wait is from before Copilot restarted and its request is gone.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+    kind: kind === "waiting" ? "was_waiting" : (kind as ChatReplyKind),
+    text,
+    images: paths.length > 0 ? paths : NO_IMAGES,
   };
 }
 
@@ -164,7 +189,50 @@ export class AgentSessionIndex {
       projectId: entry.projectId ?? existing?.projectId,
       model: entry.model ?? existing?.model,
       teammate: entry.teammate ?? existing?.teammate,
+      lastReplyAtMs: existing?.lastReplyAtMs,
+      unread: existing?.unread,
+      reply: entry.reply ?? existing?.reply,
     });
+    this.scheduleSave();
+  }
+
+  async recordReply(
+    backendId: BackendId,
+    sessionId: string,
+    reply: ChatReply,
+    unread: boolean,
+    atMs: number
+  ): Promise<void> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing) return;
+    this.entries.set(key, {
+      ...existing,
+      lastReplyAtMs: atMs,
+      unread: unread ? true : undefined,
+      reply,
+    });
+    this.scheduleSave();
+  }
+
+  async markRead(backendId: BackendId, sessionId: string): Promise<AgentSessionIndexEntry | null> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing?.unread) return null;
+    this.entries.set(key, { ...existing, unread: undefined });
+    this.scheduleSave();
+    return existing;
+  }
+
+  async markAllRead(projectId?: string): Promise<void> {
+    await this.ensureLoaded();
+    for (const [key, existing] of this.entries) {
+      if (!existing.unread) continue;
+      if (projectId !== undefined && existing.projectId !== projectId) continue;
+      this.entries.set(key, { ...existing, unread: undefined });
+    }
     this.scheduleSave();
   }
 
