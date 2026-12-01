@@ -117,10 +117,7 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
           !upgrading && (
             <>
               Also check whether you have multiple versions installed and make sure you{" "}
-              <TextButton
-                className="tw-text-xs"
-                onClick={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}
-              >
+              <TextButton onClick={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}>
                 set up the correct path
               </TextButton>
               .

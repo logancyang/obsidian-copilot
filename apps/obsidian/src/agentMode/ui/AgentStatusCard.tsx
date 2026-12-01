@@ -118,6 +118,8 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
           {action.label}
         </Button>
       ))}
-    {note && <p className="tw-m-0 tw-w-full tw-select-text tw-text-muted">{note}</p>}
+    {note && (
+      <p className="tw-m-0 tw-w-full tw-select-text tw-text-ui-smaller tw-text-muted">{note}</p>
+    )}
   </Card>
 );

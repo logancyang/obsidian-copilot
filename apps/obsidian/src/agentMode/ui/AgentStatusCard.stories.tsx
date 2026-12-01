@@ -69,10 +69,7 @@ export const UpdateRequiredWithPathHint: StoryObj<AgentStatusCardProps> = {
     note: (
       <>
         Also check whether you have multiple versions installed and make sure you{" "}
-        <TextButton className="tw-text-xs" onClick={() => undefined}>
-          set up the correct path
-        </TextButton>
-        .
+        <TextButton onClick={() => undefined}>set up the correct path</TextButton>.
       </>
     ),
   },
