@@ -90,7 +90,7 @@ interface LoadedService extends ListedTools {
 }
 
 export interface ConnectorToolsDeps {
-  manager: Pick<ConnectionManager, "getSnapshot" | "subscribe" | "accessToken" | "reportFailure">;
+  manager: Pick<ConnectionManager, "getSnapshot" | "subscribe" | "accessToken" | "reportStatus">;
   catalog: readonly ConnectorCatalogEntry[];
   isEnabled: () => boolean;
   subscribeToEnabledChange: (listener: () => void) => () => void;
@@ -217,7 +217,6 @@ export class ConnectorTools {
       if (lacking.size > 0) listener((backendId) => lacking.has(backendId));
     };
     const unsubscribers = [
-      this.subscribe(onChange),
       this.deps.manager.subscribe(onChange),
       this.deps.subscribeToEnabledChange(onChange),
       ...(this.deps.custom ? [this.deps.custom.subscribe(onChange)] : []),
@@ -254,14 +253,7 @@ export class ConnectorTools {
         ...runnable.map(({ config }) => JSON.stringify(config)),
       ].join("\n"),
       connected: new Set([
-        // A login check passing mid-listing says nothing about the tools, so counting it restarted the agent on every new chat while a service couldn't be reached.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1030
-        ...connections
-          .filter(
-            ({ id, status }) =>
-              status === "connected" && (this.loaded.has(id) || !this.loading.has(id))
-          )
-          .map(({ id }) => id),
+        ...connections.filter(({ status }) => status === "connected").map(({ id }) => id),
         ...custom
           .filter(({ status }) => status.kind === "connected")
           .map(({ config }) => config.id),
@@ -298,25 +290,29 @@ export class ConnectorTools {
       const tools = await withTimeout(
         async () => {
           const { status } = await this.deps.manager.accessToken(connection.id);
-          return status === "connected" && !this.loaded.has(connection.id)
-            ? listTools(session)
-            : null;
+          // Only a listing marks a service connected again, so one listed before it became unreachable lists again.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1030
+          const upToDate = this.loaded.has(connection.id) && connection.status === "connected";
+          return status === "connected" && !upToDate ? listTools(session) : null;
         },
         SERVICE_TIMEOUT_MS,
         `Loading ${service.name} tools`
       );
       if (!tools) return;
       const listed = defineTools(service, tools, this.deps.maxToolNameLength);
+      const previous = this.loaded.get(connection.id);
       this.updateLoaded(() =>
         this.loaded.set(connection.id, { connectionId: connection.id, service, session, ...listed })
       );
+      void previous?.session.close();
+      this.deps.manager.reportStatus(connection.id, "connected");
     } catch (error) {
       void session.close();
       logWarn(
         `[Connectors] Couldn't load ${service.name} tools`,
         session.mask(err2String(error, true))
       );
-      this.deps.manager.reportFailure(
+      this.deps.manager.reportStatus(
         connection.id,
         error instanceof NeedsLoginError ? "needs-login" : "unreachable"
       );
@@ -338,7 +334,7 @@ export class ConnectorTools {
       return toToolResult(result);
     } catch (error) {
       if (error instanceof NeedsLoginError) {
-        this.deps.manager.reportFailure(loaded.connectionId, "needs-login");
+        this.deps.manager.reportStatus(loaded.connectionId, "needs-login");
         // Agents offer a Copilot bug report for an obsidian-copilot tool that fails, or stops working mid-chat even without isError, but an expired login only needs the user to reconnect.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
         // The agent raises the Reconnect card itself, so the card lands in the chat that hit the failure.
@@ -349,7 +345,7 @@ export class ConnectorTools {
         );
       }
       if (error instanceof ServiceUnreachableError) {
-        this.deps.manager.reportFailure(loaded.connectionId, "unreachable");
+        this.deps.manager.reportStatus(loaded.connectionId, "unreachable");
         return toolText(`Couldn't reach ${name}, which isn't a Copilot failure. Try again later.`);
       }
       const message = error instanceof Error ? error.message : String(error);

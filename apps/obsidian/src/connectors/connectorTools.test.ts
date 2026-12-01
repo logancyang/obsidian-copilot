@@ -251,6 +251,26 @@ describe("connectorTools", () => {
         expect(fake.statusOf("c-atlassian")).toBe("unreachable");
       });
 
+      it(`${LISTING_LOOP_ISSUE} lists a service again once it answers after a tool call couldn't reach it, shows it connected and closes its old connections`, async () => {
+        const fake = setUp();
+        await fake.tools.refresh();
+        fake.notion.unreachable = true;
+        await fake.tools.call("notion_search_notes", {});
+        expect(fake.statusOf("c-notion")).toBe("unreachable");
+        const oldRequests = [...fake.notion.requests];
+        fake.notion.unreachable = false;
+
+        await fake.tools.refresh();
+
+        expect(fake.statusOf("c-notion")).toBe("connected");
+        expect(fake.notion.callsOf("tools/list")).toHaveLength(2);
+        expect(fake.tools.tools().map(({ name }) => name)).toEqual([
+          "notion_search_notes",
+          "notion_create_note",
+        ]);
+        expect(oldRequests.every(({ signal }) => signal?.aborted)).toBe(true);
+      });
+
       it(`${ISSUE} logs *** in place of the connection's access token when the service's tool-list error echoes it`, async () => {
         const fake = setUp();
         fake.notion.failWithStatus = 400;
@@ -371,7 +391,7 @@ describe("connectorTools", () => {
       it(`${TOOLS_PAGE_ISSUE} keeps a listed service that has since become unreachable as couldn't reach, without contacting it, until Check again`, async () => {
         const fake = setUp();
         await fake.tools.loadConnected();
-        fake.manager.reportFailure("c-notion", "unreachable");
+        fake.manager.reportStatus("c-notion", "unreachable");
         const requests = fake.notion.requests.length;
 
         await fake.tools.loadConnected();
@@ -453,7 +473,7 @@ describe("connectorTools", () => {
         const fake = setUp();
         await fake.tools.refresh();
         fake.notion.unreachable = true;
-        fake.manager.reportFailure("c-notion", "unreachable");
+        fake.manager.reportStatus("c-notion", "unreachable");
 
         await fake.tools.checkAgain("c-notion");
 
@@ -533,7 +553,7 @@ describe("connectorTools", () => {
         const fake = setUp();
         await fake.tools.refresh();
 
-        fake.manager.reportFailure("c-notion", "needs-login");
+        fake.manager.reportStatus("c-notion", "needs-login");
 
         expect(fake.tools.tools()).toEqual([]);
       });
@@ -863,7 +883,7 @@ describe("connectorTools", () => {
         await fake.tools.refresh();
         fake.tools.tools({ sessionKey: "chat-a", backendId: "claude" });
 
-        fake.manager.reportFailure("c-notion", "needs-login");
+        fake.manager.reportStatus("c-notion", "needs-login");
         await fake.manager.reconnect("c-notion");
 
         expect(fake.statusOf("c-notion")).toBe("connected");

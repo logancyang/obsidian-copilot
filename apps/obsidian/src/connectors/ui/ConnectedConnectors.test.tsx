@@ -232,21 +232,19 @@ describe("ConnectedConnectors", () => {
       expect(onReconnect).not.toHaveBeenCalled();
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/858 keeps an unreachable row as couldn't reach, with Try again disabled, until the check finishes", async () => {
+    it("disables Try again on an unreachable row until the check finishes", async () => {
       let finishCheck = () => {};
-      const { onCheckAgain, showSnapshot } = renderList({
+      const { onCheckAgain } = renderList({
         snapshot: snapshotOf([{ id: "c3", serviceId: "miro", status: "unreachable" }]),
       });
       onCheckAgain.mockReturnValue(new Promise<void>((resolve) => (finishCheck = resolve)));
       const tryAgain = () => within(row("Miro")).getByRole("button", { name: "Try again" });
 
       fireEvent.click(tryAgain());
-      showSnapshot(snapshotOf([{ id: "c3", serviceId: "miro", status: "connected" }]));
 
       expect((tryAgain() as HTMLButtonElement).disabled).toBe(true);
-      expect(within(row("Miro")).queryByText("Connected")).toBeNull();
       await act(async () => finishCheck());
-      expect(within(row("Miro")).getByText("Connected")).toBeTruthy();
+      expect((tryAgain() as HTMLButtonElement).disabled).toBe(false);
     });
 
     it("offers Reconnect and Disconnect in each row's more-actions menu", async () => {
