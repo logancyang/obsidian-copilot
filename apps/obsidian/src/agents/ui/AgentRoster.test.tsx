@@ -14,6 +14,7 @@ const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issu
 const LOCKED_AGENTS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
 const PIN_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1041";
+const COMPACT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1078";
 const HEADING_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/978";
 
 function agent(name: string, title = `${name}'s job`): RosterAgent {
@@ -44,6 +45,7 @@ interface RenderOptions {
   locked?: LockedRoster;
   needsSetup?: ReadonlySet<string>;
   emptyHero?: React.ReactNode;
+  compact?: boolean;
 }
 
 function renderRoster({
@@ -55,6 +57,7 @@ function renderRoster({
   locked,
   needsSetup,
   emptyHero = <h2>What are you working on?</h2>,
+  compact,
 }: RenderOptions = {}) {
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   const onSelect = jest.fn();
@@ -66,6 +69,7 @@ function renderRoster({
         selectedSlug={selectedSlug}
         onSelect={onSelect}
         emptyHero={emptyHero}
+        compact={compact}
         newAgentButton={newAgentButton}
         onOpenProfile={onOpenProfile}
         onTogglePin={onTogglePin}
@@ -115,6 +119,13 @@ function rowLayout(): string[] {
       ? "|"
       : (cell.getAttribute("aria-label") ?? cell.textContent ?? "")
   );
+}
+
+function openCompactPicker(name: string) {
+  fireEvent.pointerDown(screen.getByRole("button", { name: `Talking to ${name}` }), {
+    button: 0,
+    ctrlKey: false,
+  });
 }
 
 function openMoreMenu(count: number) {
@@ -499,6 +510,73 @@ describe("AgentRoster", () => {
       });
 
       expect(rowLayout()).toEqual(["Copilot", "Coco", "Maya", "Leo", "|", "Show 9 more teammates"]);
+    });
+
+    it(`shows only a "Talking to" dropdown in a short pane, with no large face and no row (${COMPACT_ISSUE})`, () => {
+      renderRoster({ selectedSlug: "maya", compact: true, newAgentButton: NEW_BUTTON });
+
+      expect(screen.getByRole("button", { name: "Talking to Maya" })).not.toBeNull();
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open Maya's profile" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+    });
+
+    it(`lists Copilot and every agent with its title in the short-pane dropdown, marks the current one, and picks the chosen one (${COMPACT_ISSUE})`, () => {
+      const { onSelect } = renderRoster({ agents: SIX, compact: true });
+
+      openCompactPicker("Copilot");
+      const items = screen.getAllByRole("menuitem");
+      expect(items.map((item) => item.textContent)).toEqual([
+        "CopilotStarts fresh every chat.",
+        "CocoKeeps the whole vault in view",
+        "MayaProduct critic. Pushes back on plans",
+        "LeoKeeps the company books",
+        "NoraNora's job",
+        "KaiKai's job",
+        "AdaAda's job",
+      ]);
+      expect(within(items[0]).queryByLabelText("Current")).not.toBeNull();
+      fireEvent.click(items[5]);
+
+      expect(onSelect).toHaveBeenCalledWith("kai");
+    });
+
+    it(`picks Copilot from the short-pane dropdown while an agent is picked (${COMPACT_ISSUE})`, () => {
+      const { onSelect } = renderRoster({ selectedSlug: "leo", compact: true });
+
+      openCompactPicker("Leo");
+      expect(
+        within(screen.getByRole("menuitem", { name: /Leo/ })).queryByLabelText("Current")
+      ).not.toBeNull();
+      fireEvent.click(screen.getByRole("menuitem", { name: /Copilot/ }));
+
+      expect(onSelect).toHaveBeenCalledWith(null);
+    });
+
+    it(`opens a locked agent's profile from the short-pane dropdown instead of picking it (${COMPACT_ISSUE})`, () => {
+      const onOpenLocked = jest.fn();
+      const { onSelect } = renderRoster({
+        compact: true,
+        locked: {
+          onOpen: onOpenLocked,
+          note: "Your teammates need a valid Supporter license to chat.",
+        },
+      });
+
+      openCompactPicker("Copilot");
+      const maya = screen.getByRole("menuitem", { name: /Maya/ });
+      expect(within(maya).queryByLabelText("Locked")).not.toBeNull();
+      fireEvent.click(maya);
+
+      expect(onOpenLocked).toHaveBeenCalledWith("maya");
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it(`keeps the row of Copilot and the new-agent button in a short pane while there are no agents yet, since it is already small (${COMPACT_ISSUE})`, () => {
+      renderRoster({ agents: [], compact: true, emptyHero: null, newAgentButton: NEW_BUTTON });
+
+      expect(rowNames()).toEqual(["Copilot", "New"]);
+      expect(screen.queryByRole("button", { name: /Talking to/ })).toBeNull();
     });
 
     it("selects an agent picked from the More menu, which lists each agent's name and title", () => {

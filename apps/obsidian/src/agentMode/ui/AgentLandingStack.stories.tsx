@@ -229,11 +229,13 @@ function AgentHomeCanvas({
   initialSlug,
   project = false,
   customAgentsAvailable = true,
+  compact = false,
 }: {
   agents: readonly CustomAgent[];
   initialSlug: string | null;
   project?: boolean;
   customAgentsAvailable?: boolean;
+  compact?: boolean;
 }) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState(initialSlug);
@@ -281,6 +283,7 @@ function AgentHomeCanvas({
                 onSelect={setSelectedSlug}
                 onTogglePin={() => {}}
                 emptyHero={null}
+                compact={compact}
                 newAgentButton={
                   customAgentsAvailable && (
                     <NewAgentButton emphasized={agents.length === 0} onClick={() => {}} />
@@ -330,6 +333,14 @@ export const AgentHomeAgentSelected: StoryObj<AgentLandingStackProps> = {
 
 export const AgentHomeCopilotSelected: StoryObj<AgentLandingStackProps> = {
   render: () => <AgentHomeCanvas agents={FIVE_AGENTS} initialSlug={null} />,
+};
+
+export const ShortPaneAgentHomeAgentSelected: StoryObj<AgentLandingStackProps> = {
+  render: () => <AgentHomeCanvas agents={FIVE_AGENTS} initialSlug="coco" compact />,
+};
+
+export const ShortPaneAgentHomeCopilotSelected: StoryObj<AgentLandingStackProps> = {
+  render: () => <AgentHomeCanvas agents={FIVE_AGENTS} initialSlug={null} compact />,
 };
 
 export const AgentHomeAgentWithoutChats: StoryObj<AgentLandingStackProps> = {

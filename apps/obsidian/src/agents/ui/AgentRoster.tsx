@@ -19,7 +19,7 @@ import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Lock, Pencil, Pin, PinOff, Plus, Settings } from "lucide-react";
+import { Check, ChevronDown, Lock, Pencil, Pin, PinOff, Plus, Settings } from "lucide-react";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 
 export type RosterAgent = Pick<
@@ -37,6 +37,7 @@ export interface AgentRosterProps {
   onTogglePin: (agent: RosterAgent) => void;
   locked?: LockedRoster;
   needsSetup?: Pick<ReadonlySet<string>, "has">;
+  compact?: boolean;
 }
 
 export interface LockedRoster {
@@ -73,6 +74,7 @@ export function AgentRoster({
   onTogglePin,
   locked,
   needsSetup,
+  compact,
 }: AgentRosterProps): React.ReactElement {
   const labelId = useId();
   if (agents.length === 0 && !newAgentButton) return <>{emptyHero}</>;
@@ -92,6 +94,19 @@ export function AgentRoster({
     else if (lock === "setup") onOpenProfile?.(slug);
     else select(slug);
   };
+  // A short pane gets one "Talking to" dropdown in place of the large face and the row, so the chat input keeps its room.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1078
+  if (compact && agents.length > 0) {
+    return (
+      <CompactAgentPicker
+        agents={agents}
+        selected={selected}
+        lockOf={lockOf}
+        onSelect={select}
+        onChoose={choose}
+      />
+    );
+  }
   const row = (
     <FaceRow
       agents={agents}
@@ -438,26 +453,99 @@ function MoreAgentsMenu({ agents, lockOf, onSelect }: MoreAgentsMenuProps) {
           </span>
         </RosterCell>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="tw-max-h-72 tw-w-56 tw-overflow-y-auto">
-        {agents.map((agent) => {
-          const locked = !!lockOf(agent.slug);
-          return (
-            <DropdownMenuItem
-              key={agent.slug}
-              onSelect={() => onSelect(agent.slug)}
-              className="tw-gap-2"
-            >
-              <AgentFace src={agent.faceSrc} size="s" className={cn(locked && LOCKED_FACE_CLASS)} />
-              <span className="tw-min-w-0 tw-shrink tw-truncate tw-text-normal">{agent.name}</span>
-              <span className="tw-ml-auto tw-min-w-0 tw-max-w-[55%] tw-truncate tw-text-ui-smaller tw-text-muted">
-                {agentTitle(agent)}
-              </span>
-              {locked && (
-                <Lock aria-label="Locked" className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
-              )}
-            </DropdownMenuItem>
-          );
-        })}
+      <DropdownMenuContent align="center" className={AGENT_MENU_CLASS}>
+        {agents.map((agent) => (
+          <AgentMenuItem
+            key={agent.slug}
+            agent={agent}
+            locked={!!lockOf(agent.slug)}
+            onSelect={onSelect}
+          />
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const AGENT_MENU_CLASS = "tw-max-h-72 tw-w-56 tw-overflow-y-auto";
+
+interface AgentMenuItemProps {
+  agent: RosterAgent;
+  locked: boolean;
+  selected?: boolean;
+  onSelect: (slug: string) => void;
+}
+
+function AgentMenuItem({ agent, locked, selected, onSelect }: AgentMenuItemProps) {
+  return (
+    <DropdownMenuItem onSelect={() => onSelect(agent.slug)} className="tw-gap-2">
+      <AgentFace src={agent.faceSrc} size="s" className={cn(locked && LOCKED_FACE_CLASS)} />
+      <span className="tw-min-w-0 tw-max-w-[45%] tw-shrink-0 tw-truncate tw-text-normal">
+        {agent.name}
+      </span>
+      <span className="tw-ml-auto tw-min-w-0 tw-max-w-[55%] tw-truncate tw-text-ui-smaller tw-text-muted">
+        {agentTitle(agent)}
+      </span>
+      {locked && <Lock aria-label="Locked" className="tw-size-3.5 tw-shrink-0 tw-text-muted" />}
+      {selected && <Check aria-label="Current" className="tw-size-3.5 tw-shrink-0" />}
+    </DropdownMenuItem>
+  );
+}
+
+interface CompactAgentPickerProps {
+  agents: readonly RosterAgent[];
+  selected: RosterAgent | null;
+  lockOf: (slug: string) => AgentLock | undefined;
+  onSelect: (slug: string | null) => void;
+  onChoose: (slug: string) => void;
+}
+
+function CompactAgentPicker({
+  agents,
+  selected,
+  lockOf,
+  onSelect,
+  onChoose,
+}: CompactAgentPickerProps) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="clickable-icon tw-mx-auto tw-flex tw-h-auto tw-max-w-full tw-items-center tw-gap-1.5 tw-rounded-md tw-bg-transparent tw-px-2 tw-py-1 tw-text-ui-small tw-shadow-none"
+        >
+          <span className="tw-shrink-0 tw-text-muted">Talking to</span>
+          {selected ? (
+            <AgentFace src={selected.faceSrc} size="s" />
+          ) : (
+            <CopilotBrandIcon className="tw-size-4 tw-shrink-0 tw-text-normal" />
+          )}
+          <span className="tw-min-w-0 tw-truncate tw-font-semibold tw-text-normal">
+            {selected?.name ?? COPILOT_NAME}
+          </span>
+          <ChevronDown className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="center" className={AGENT_MENU_CLASS}>
+        <DropdownMenuItem onSelect={() => onSelect(null)} className="tw-gap-2">
+          <CopilotBrandIcon className="tw-size-5 tw-shrink-0 tw-text-normal" />
+          <span className="tw-min-w-0 tw-max-w-[45%] tw-shrink-0 tw-truncate tw-text-normal">
+            {COPILOT_NAME}
+          </span>
+          <span className="tw-ml-auto tw-min-w-0 tw-max-w-[55%] tw-truncate tw-text-ui-smaller tw-text-muted">
+            {COPILOT_TITLE}
+          </span>
+          {!selected && <Check aria-label="Current" className="tw-size-3.5 tw-shrink-0" />}
+        </DropdownMenuItem>
+        {agents.map((agent) => (
+          <AgentMenuItem
+            key={agent.slug}
+            agent={agent}
+            locked={!!lockOf(agent.slug)}
+            selected={agent === selected}
+            onSelect={onChoose}
+          />
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -55,6 +55,16 @@ export const NoAgents: StoryObj<AgentRosterProps> = {
 
 export const ThreeAgentsCopilotSelected: StoryObj<AgentRosterProps> = { render };
 
+export const CompactCopilotSelected: StoryObj<AgentRosterProps> = {
+  render,
+  args: { compact: true },
+};
+
+export const CompactAgentPicked: StoryObj<AgentRosterProps> = {
+  render,
+  args: { compact: true, selectedSlug: "coco" },
+};
+
 export const AgentPickedWithTitle: StoryObj<AgentRosterProps> = {
   render,
   args: { selectedSlug: "coco", onOpenProfile: () => {} },

@@ -56,6 +56,7 @@ import { useRefreshEmptyLandingOnContextSourceChange } from "@/projects/hooks/us
 import { useAgentModelPicker } from "@/agentMode/ui/useAgentModelPicker";
 import { useAgentModePicker } from "@/agentMode/ui/useAgentModePicker";
 import { useSessionBackendDescriptor } from "@/agentMode/ui/useBackendDescriptor";
+import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { backendRegistry, listBackendDescriptors } from "@/agentMode/backends/registry";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import {
@@ -137,6 +138,9 @@ interface AgentHomeProps {
 }
 
 const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
+// A chat pane under this height, as in a sidebar split top and bottom, picks its teammate from one dropdown line.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1078
+const SHORT_PANE_PX = 600;
 
 const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   backend,
@@ -174,6 +178,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const replyRunning = draft.loading || isReplyRunning;
 
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const shortPane = useIsShorterThan(rootEl, SHORT_PANE_PX);
   const [transcriptEl, setTranscriptEl] = useState<HTMLDivElement | null>(null);
   const [openedTask, setOpenedTask] = useState<{ sessionId: string; toolCallId: string } | null>(
     null
@@ -846,6 +851,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       selectedSlug={agentHome.selected?.slug ?? null}
       onSelect={(slug) => void agentHome.select(slug)}
       newAgentButton={newAgentButton}
+      compact={shortPane}
       onOpenProfile={profile.open}
       onTogglePin={(agent) => {
         if (customAgents) void toggleAgentPin(customAgents, agent);
