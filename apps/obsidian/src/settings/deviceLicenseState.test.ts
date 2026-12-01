@@ -54,6 +54,21 @@ describe("deviceLicenseState", () => {
         expect(storage.store.get(DEVICE_LICENSE_STATE_STORAGE_KEY)).toEqual(NOT_PAID);
         expect(state.syncedIsPaidUser).toBe(true);
       });
+      it("falls back to the synced paid status when this device's storage cannot be read (https://github.com/Brevilabs/obsidian-copilot-private/issues/1077)", () => {
+        const state = new DeviceLicenseState({
+          loadLocalStorage: () => {
+            throw new Error("storage unavailable");
+          },
+          saveLocalStorage: () => {
+            throw new Error("storage unavailable");
+          },
+        });
+
+        const result = state.hydrate(settings({ ...PAID, plusLicenseKey: "key" }));
+
+        expect(result).toMatchObject(PAID);
+        expect(state.dehydrate(settings({ ...PAID, plusLicenseKey: "key" }))).toMatchObject(PAID);
+      });
     });
 
     describe("dehydrate()", () => {

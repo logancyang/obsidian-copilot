@@ -1,3 +1,4 @@
+import { logWarn } from "@/logger";
 import type { CopilotSettings } from "@/settings/model";
 import type { App } from "obsidian";
 
@@ -27,6 +28,25 @@ function pickLicenseFlags(settings: LicenseFlags): LicenseFlags {
   };
 }
 
+// Unreadable or full local storage must not stop Copilot loading or saving; the synced flags stand in:
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1077
+function readStored(storage: LocalStorage): LicenseFlags | null {
+  try {
+    return storage.loadLocalStorage(DEVICE_LICENSE_STATE_STORAGE_KEY) as LicenseFlags | null;
+  } catch (error) {
+    logWarn("Could not read this device's Copilot license state; using the synced one.", error);
+    return null;
+  }
+}
+
+function writeStored(storage: LocalStorage, flags: LicenseFlags): void {
+  try {
+    storage.saveLocalStorage(DEVICE_LICENSE_STATE_STORAGE_KEY, flags);
+  } catch (error) {
+    logWarn("Could not save this device's Copilot license state.", error);
+  }
+}
+
 export class DeviceLicenseState {
   #synced: LicenseFlags = NOT_PAID;
 
@@ -38,21 +58,19 @@ export class DeviceLicenseState {
 
   hydrate(settings: CopilotSettings): CopilotSettings {
     this.#synced = pickLicenseFlags(settings);
-    const stored = this.storage.loadLocalStorage(
-      DEVICE_LICENSE_STATE_STORAGE_KEY
-    ) as LicenseFlags | null;
+    const stored = readStored(this.storage);
     if (stored) return { ...settings, ...pickLicenseFlags(stored) };
     // The first launch after the update starts from the synced status only when this device holds
     // a key, so paid devices keep working and keyless ones start signed out without the renew popup:
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1077
     const seeded = settings.plusLicenseKey ? this.#synced : NOT_PAID;
-    this.storage.saveLocalStorage(DEVICE_LICENSE_STATE_STORAGE_KEY, seeded);
+    writeStored(this.storage, seeded);
     return { ...settings, ...seeded };
   }
 
   dehydrate(data: CopilotSettings): CopilotSettings {
     const device = pickLicenseFlags(data);
-    this.storage.saveLocalStorage(DEVICE_LICENSE_STATE_STORAGE_KEY, device);
+    writeStored(this.storage, device);
     // Older Copilot versions on other devices still read the synced flags, and a false there makes
     // them delete the Copilot models at startup, so only a paid device updates it:
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1077
