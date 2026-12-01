@@ -10,7 +10,8 @@ import {
 } from "@/connectors/connectorsEntitlement";
 import { loginFailureMessage } from "@/connectors/oauth/connectorAuth";
 import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
-import { LoginButton, TextButton } from "@/connectors/ui/ConnectorRow";
+import { TextButton } from "@/components/ui/button";
+import { LoginButton } from "@/connectors/ui/ConnectorRow";
 import { useConnectorsSnapshot } from "@/connectors/ui/useConnectorsSnapshot";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/context";

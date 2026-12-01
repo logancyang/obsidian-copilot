@@ -52,4 +52,18 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = "Button";
 
+export function TextButton({ className, ...props }: ButtonProps): React.ReactElement {
+  return (
+    <Button
+      variant="link"
+      size="fit"
+      className={cn(
+        "clickable-icon tw-h-auto tw-border-none tw-bg-transparent tw-p-0 tw-text-ui-smaller tw-shadow-none hover:tw-bg-transparent",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 export { Button, buttonVariants };
