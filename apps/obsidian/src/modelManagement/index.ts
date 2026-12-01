@@ -4,6 +4,7 @@ export type {
   BackendConfig,
   BackendType,
   ConfiguredModel,
+  CopilotPlusModelChoices,
   PersistedCopilotPlusCatalog,
   Provider,
   ProviderOrigin,
@@ -31,7 +32,7 @@ export { findChatBackendEntry, resolveChatModelSelectionId } from "./chatModel/c
 export { resolveChatBackendModel } from "./chatModel/resolveChatBackendModel";
 export { capabilitiesFromConfiguredInfo } from "./chatModel/modelCapabilityFlags";
 
-export type { SetupProviderInput } from "./setup/ByokSetupApi";
+export { BYOK_DEFAULT_AUTO_ENROLL, type SetupProviderInput } from "./setup/ByokSetupApi";
 
 export { plusSyncNeeded, syncCopilotPlusProvider } from "./setup/copilotPlusSync";
 

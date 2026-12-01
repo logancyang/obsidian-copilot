@@ -12,6 +12,7 @@ import { executeAzureRemoval } from "./azureRemovalMigration";
 import { executeBedrockRemoval } from "./bedrockRemovalMigration";
 import { executeByokMigration } from "./byokMigration";
 import { planCodexModelIdCollapse } from "./codexModelIdMigration";
+import { planCopilotPlusModelChoiceSeed } from "./copilotPlusModelChoicesMigration";
 import { executeGitHubCopilotRemoval } from "./githubCopilotRemovalMigration";
 import { planOptionalCustomProviderAuthMigration } from "./optionalCustomProviderAuthMigration";
 import { planRequiresApiKeyBackfill } from "./requiresApiKeyMigration";
@@ -24,6 +25,12 @@ export async function runSettingsMigrations(api: ModelManagementApi): Promise<vo
   if (fromVersion >= CURRENT_SETTINGS_VERSION) return;
 
   logInfo(`[settings-migration] migrating from v${fromVersion} to v${CURRENT_SETTINGS_VERSION}`);
+
+  // v17 reads the Copilot models before the first await: the startup Copilot sync runs alongside these
+  // migrations and deletes a signed-out install's Copilot models as soon as one yields.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
+  const copilotPlusModelChoiceSeed =
+    fromVersion < 17 ? planCopilotPlusModelChoiceSeed(getSettings()) : null;
 
   if (fromVersion < 4) {
     await executeByokMigration(api, getSettings());
@@ -101,6 +108,13 @@ export async function runSettingsMigrations(api: ModelManagementApi): Promise<vo
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/716
   if (fromVersion < 16 && getSettings().enableMiyo !== true) {
     setSettings({ enableMiyoSearchSkill: true });
+  }
+
+  // v17: record each Copilot model's current on/off state, so an install that upgrades keeps the models
+  // it turned off when a later sign-in re-adds them.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
+  if (copilotPlusModelChoiceSeed) {
+    setSettings({ copilotPlusModelChoices: copilotPlusModelChoiceSeed });
   }
 
   setSettings({ settingsVersion: CURRENT_SETTINGS_VERSION });
