@@ -39,6 +39,8 @@ const meta = {
     onCreateProject: async () => {},
     onProjectDeleted: () => {},
     onViewArchived: () => {},
+    resolveImageSrc: (image: string) => image,
+    onMarkRead: () => {},
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<SessionsSidebarPanelProps>;
@@ -396,4 +398,139 @@ export const AgentAndCopilotChats: StoryObj<SessionsSidebarPanelProps> = {
     attentionChatIds: new Set(["chats/cut.md"]),
   },
   render: WithAgentFaces,
+};
+
+const MINUTE = 60_000;
+
+function picture(top: string, bottom: string, mark: string): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64"><defs><linearGradient id="g" x2="0" y2="1">` +
+    `<stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>` +
+    `<rect width="96" height="64" fill="url(#g)"/><path d="M8 52 30 30l14 12 18-20 26 30z" fill="${mark}" opacity=".8"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function activityChat(
+  id: string,
+  title: string,
+  minutesAgo: number,
+  extra: Partial<SessionsSidebarPanelProps["items"][number]> = {}
+) {
+  return sidebarChat(`chats/${id}.md`, title, minutesAgo + 600, {
+    backendId: "claude",
+    lastReplyAt: Date.now() - minutesAgo * MINUTE,
+    ...extra,
+  });
+}
+
+const activityItems = [
+  activityChat("q4", "Q4 reading list", 2, {
+    agent: "maya",
+    unread: true,
+    reply: {
+      kind: "reply",
+      text: "I grouped the 14 papers into four themes and flagged three you haven't opened yet. The summary is in Reading/Q4 themes.md.",
+      images: [picture("#3b4a6b", "#1f2638", "#8fb3ff"), picture("#5b3b4a", "#2b1d24", "#ff9fb8")],
+    },
+  }),
+  activityChat("lisbon", "Lisbon itinerary", 15, {
+    projectId: "garden",
+    unread: true,
+    reply: { kind: "waiting", text: "Edit Travel/Lisbon.md", images: [] },
+  }),
+  activityChat("grocery", "Grocery planner", 40, {
+    reply: {
+      kind: "reply",
+      text: "Added oat milk and the pasta ingredients. The list has 18 items now.",
+      images: [],
+    },
+  }),
+  activityChat("weekly", "Weekly review draft", 60, {
+    agent: "leo",
+    unread: true,
+    reply: {
+      kind: "reply",
+      text: "The draft is ready. I moved the five unfinished tasks to Monday and left two questions for you at the top.",
+      images: [],
+    },
+  }),
+  activityChat("embeds", "Fix broken embeds", 180, {
+    backendId: "codex",
+    reply: { kind: "failed", text: "Request timed out after 45 s.", images: [] },
+  }),
+  activityChat("journal", "Daily journal prompts", 2880, {
+    pinnedAt: 1,
+    reply: {
+      kind: "reply",
+      text: "Here are seven prompts for next week, one for each day.",
+      images: [],
+    },
+  }),
+];
+
+const allRead = activityItems.map((item) => ({ ...item, unread: undefined }));
+
+function getActivityTeammate(item: SessionsSidebarPanelProps["items"][number]) {
+  const agent = NAVIGATOR_AGENTS.find((each) => each.slug === item.agent);
+  return agent && { name: agent.name, faceSrc: agent.faceSrc };
+}
+
+function clickButton(root: HTMLElement | null, selector: string): void {
+  root?.querySelector<HTMLElement>(selector)?.click();
+}
+
+function ActivityPanel(args: Partial<SessionsSidebarPanelProps> & { unreadOnly?: boolean }) {
+  const { unreadOnly, ...panelArgs } = args;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [steps] = useState(() => [
+    () => clickButton(containerRef.current, "button[aria-label^='Show activity']"),
+    () => unreadOnly && clickButton(containerRef.current, "[role=radio]:last-child"),
+  ]);
+  useStepsAcrossRenders(steps);
+  return (
+    <div ref={containerRef} className="tw-size-full">
+      <WithToggleableFolders {...panelArgs} getTeammate={getActivityTeammate} />
+    </div>
+  );
+}
+
+export const ActivityBellOffWithCount: StoryObj<SessionsSidebarPanelProps> = {
+  args: { items: activityItems, projects, getTeammate: getActivityTeammate },
+  render: WithAgentFaces,
+};
+
+export const ActivityBellOffNoCount: StoryObj<SessionsSidebarPanelProps> = {
+  args: { items: allRead, projects, getTeammate: getActivityTeammate },
+  render: WithAgentFaces,
+};
+
+export const ActivityAll: StoryObj<SessionsSidebarPanelProps> = {
+  args: {
+    items: activityItems,
+    projects,
+    activeChatIds: new Set(["chats/grocery.md"]),
+    waitingChatIds: new Set(["chats/lisbon.md"]),
+  },
+  render: ActivityPanel,
+};
+
+export const ActivityAllNoCount: StoryObj<SessionsSidebarPanelProps> = {
+  args: { items: allRead, projects },
+  render: ActivityPanel,
+};
+
+export const ActivityUnreadKeepsOpenChat: StoryObj<SessionsSidebarPanelProps> = {
+  args: {
+    items: activityItems,
+    projects,
+    activeChatIds: new Set(["chats/grocery.md"]),
+    waitingChatIds: new Set(["chats/lisbon.md"]),
+    unreadOnly: true,
+  } as Partial<SessionsSidebarPanelProps>,
+  render: ActivityPanel as React.ComponentType<Partial<SessionsSidebarPanelProps>>,
+};
+
+export const ActivityUnreadEmpty: StoryObj<SessionsSidebarPanelProps> = {
+  args: { items: allRead, projects, unreadOnly: true } as Partial<SessionsSidebarPanelProps>,
+  render: ActivityPanel as React.ComponentType<Partial<SessionsSidebarPanelProps>>,
 };

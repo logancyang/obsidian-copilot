@@ -1,6 +1,6 @@
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { RecentChatActions } from "@/agentMode/ui/RecentChatMenu";
-import { useAgentChatIcon } from "@/agents/ui/useAgentRecentChats";
+import { useAgentChatIcon, useAgentTeammate } from "@/agents/ui/useAgentRecentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { createProjectAndEnter } from "@/projects/ui/AgentProjectCreateForm";
@@ -21,6 +21,7 @@ import { Notice } from "obsidian";
 import React, { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { debounce } from "@/utils/debounce";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
+import { resolveImageSrc } from "@/utils/vaultPath";
 
 interface SessionsSidebarProps {
   manager: AgentSessionManager;
@@ -50,7 +51,18 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
     setChatBookmarked,
   } = useAgentHistoryControls(manager, plugin);
   const { app } = plugin;
-  const getChatIcon = useAgentChatIcon(useCustomAgents(customAgents));
+  const agents = useCustomAgents(customAgents);
+  const getChatIcon = useAgentChatIcon(agents);
+  const getTeammate = useAgentTeammate(agents);
+  const resolveReplyImage = useCallback((image: string) => resolveImageSrc(app, image), [app]);
+  const markRead = useCallback(
+    (id: string) => {
+      manager
+        .markRead(id)
+        .catch((error) => logError("[AgentMode] mark chat as read failed", error));
+    },
+    [manager]
+  );
   const openChatIds = useManagerSetSnapshot(manager, (m) => m.getOpenChatIds());
   const runningChatIds = useRunningChatIds(manager);
   const waitingChatIds = useManagerSetSnapshot(manager, (m) => m.getWaitingChatIds());
@@ -214,6 +226,9 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
       attentionChatIds={attentionChatIds}
       onNewChat={safeAsyncHandler(handleNewChat)}
       onOpenChat={safeAsyncHandler(loadChat)}
+      getTeammate={getTeammate}
+      resolveImageSrc={resolveReplyImage}
+      onMarkRead={markRead}
     />
   );
 };
