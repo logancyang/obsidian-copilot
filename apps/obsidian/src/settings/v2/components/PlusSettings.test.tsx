@@ -1,6 +1,8 @@
-import { DEFAULT_SETTINGS } from "@/constants";
 import { act, render, screen } from "@testing-library/react";
 import React from "react";
+
+const { DEFAULT_SETTINGS } =
+  jest.requireActual<typeof import("@/settings/model")>("@/settings/model");
 
 const updateSetting = jest.fn<void, unknown[]>();
 const mockApp = {};

@@ -1,4 +1,3 @@
-import { DEFAULT_SETTINGS } from "@/constants";
 import { stripLegacyIndexSettings } from "@/settings/migrations/legacyIndexSettings";
 import { type CopilotSettings } from "@/settings/model";
 import { type CustomModel } from "@/aiParams";
@@ -17,10 +16,6 @@ export function isSensitiveKey(key: string): boolean {
     lower.endsWith("licensekey")
   );
 }
-
-export const TOP_LEVEL_SECRET_FIELDS: readonly string[] = Object.freeze(
-  Object.keys(DEFAULT_SETTINGS as unknown as Record<string, unknown>).filter(isSensitiveKey)
-);
 
 function asRecord(obj: CopilotSettings): Record<string, unknown> {
   return obj as unknown as Record<string, unknown>;

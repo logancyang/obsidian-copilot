@@ -6,7 +6,7 @@ import {
 import { CodexBackendDescriptor } from "@/agentMode/backends/codex/descriptor";
 import { ManagedInstallOperationInFlightError } from "@/agentMode/backends/shared/managedInstall";
 import type { ManagedInstallActionState } from "@/agentMode/session/types";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { logError } from "@/logger";
 import {
   getSettings,

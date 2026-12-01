@@ -1,5 +1,6 @@
 import type { CustomModel } from "@/aiParams";
-import { ChatModelProviders, DEFAULT_SETTINGS } from "@/constants";
+import { ChatModelProviders } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { KeychainService } from "@/services/keychainService";
 import { type CopilotSettings, setSettings } from "@/settings/model";
 

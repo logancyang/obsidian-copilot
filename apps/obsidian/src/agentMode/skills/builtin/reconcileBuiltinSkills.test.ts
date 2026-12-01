@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { BUILTIN_SKILLS, RETIRED_BUILTIN_SKILLS } from "@/builtinSkills/builtinSkills";
 import {
   availableBuiltinAgents,

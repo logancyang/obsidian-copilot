@@ -96,7 +96,8 @@ import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import * as obsidianModule from "obsidian";
 import CopilotView from "@/components/CopilotView";
 import { getSelectedTextContexts } from "@/selection/selectionStore";
-import { DEFAULT_SETTINGS, EVENT_NAMES } from "@/constants";
+import { EVENT_NAMES } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import {
   APPLY_VIEW_TYPE,
   CHAT_AGENT_VIEWTYPE,

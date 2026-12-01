@@ -1,5 +1,5 @@
 import type { CustomModel } from "@/aiParams";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { logWarn } from "@/logger";
 import type {
   ConfiguredModel,

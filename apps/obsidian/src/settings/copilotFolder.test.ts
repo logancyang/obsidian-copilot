@@ -19,7 +19,7 @@ import {
 } from "@/settings/copilotFolder";
 import type { CopilotSettings } from "@/settings/model";
 import { settingsAtom, settingsStore } from "@/settings/model";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 
 jest.mock("@/utils", () => ({
   ensureFolderExists: jest.fn().mockResolvedValue(undefined),

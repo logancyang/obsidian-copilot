@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
 
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import { KeychainService } from "@/services/keychainService";
 import {
   loadSettingsWithKeychain,

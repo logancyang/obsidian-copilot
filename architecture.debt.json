@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 709,
+    "imports": 703,
     "clientAccess": 151
   },
   "imports": {
@@ -669,7 +669,6 @@
     ],
     "apps/obsidian/src/commands/customCommandChatEngine.ts": ["@/LLMProviders/chatModelManager"],
     "apps/obsidian/src/commands/customCommandManager.ts": ["@/error"],
-    "apps/obsidian/src/commands/customCommandUtils.ts": ["@/types"],
     "apps/obsidian/src/components/RelevantNotesView.tsx": [
       "@/components/chat-components/RelevantNotes"
     ],
@@ -889,12 +888,6 @@
     ],
     "apps/obsidian/src/connectors/ui/testing/serviceTools.ts": ["@/connectors/connectorTools"],
     "apps/obsidian/src/connectors/ui/useConnectorsSnapshot.ts": ["@/connectors/connectionManager"],
-    "apps/obsidian/src/constants.ts": [
-      "./chainType",
-      "./types",
-      "@/builtinSkills/builtinSkills",
-      "@/settings/model"
-    ],
     "apps/obsidian/src/core/ChatManager.ts": [
       "@/commands/customCommandUtils",
       "@/commands/resolveCustomCommandPrefix",
@@ -1067,8 +1060,7 @@
       "@/settings/v2/components/QuickChatPanel"
     ],
     "apps/obsidian/src/settings/v2/components/CommandSettings.tsx": [
-      "@/hooks/useChatBackendModelOptions",
-      "@/types"
+      "@/hooks/useChatBackendModelOptions"
     ],
     "apps/obsidian/src/settings/v2/components/ConfiguredModelEnableList.tsx": ["@/agentMode"],
     "apps/obsidian/src/settings/v2/components/ConnectorsSettings.tsx": [

@@ -2,7 +2,10 @@ import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { readdirSync, readFileSync } from "fs";
 import { join, relative } from "path";
 
-const UNTAGGED_BY_DESIGN = [["constants.ts"], ["LLMProviders", "chatModelManager.ts"]];
+const UNTAGGED_BY_DESIGN = [
+  ["packages", "core", "src", "constants.ts"],
+  ["apps", "obsidian", "src", "LLMProviders", "chatModelManager.ts"],
+];
 
 describe("productLinks", () => {
   describe("createProductUrl()", () => {
@@ -26,10 +29,10 @@ describe("productLinks", () => {
   });
 
   it("keeps product website URLs centralized so new links cannot bypass attribution — https://github.com/Brevilabs/obsidian-copilot-private/issues/318", () => {
-    const sourceRoot = join(__dirname, "..");
+    const repoRoot = join(__dirname, "..", "..", "..", "..");
     const allowed = new Set([
       join(__dirname, "productLinks.ts"),
-      ...UNTAGGED_BY_DESIGN.map((segments) => join(sourceRoot, ...segments)),
+      ...UNTAGGED_BY_DESIGN.map((segments) => join(repoRoot, ...segments)),
     ]);
     const bypasses: string[] = [];
     function scan(directory: string): void {
@@ -44,11 +47,12 @@ describe("productLinks", () => {
             readFileSync(path, "utf8")
           )
         ) {
-          bypasses.push(relative(sourceRoot, path));
+          bypasses.push(relative(repoRoot, path));
         }
       }
     }
-    scan(sourceRoot);
+    scan(join(repoRoot, "apps", "obsidian", "src"));
+    scan(join(repoRoot, "packages"));
     expect(bypasses).toEqual([]);
   });
 });

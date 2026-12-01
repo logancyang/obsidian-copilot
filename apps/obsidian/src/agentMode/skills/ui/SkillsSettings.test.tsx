@@ -2,7 +2,7 @@ import type { AgentBrand, InstallState } from "@/agentMode/session/types";
 import { Bot } from "lucide-react";
 import { AppContext } from "@/context";
 import { PluginProvider } from "@/contexts/PluginContext";
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import type { RejectedSkill, Skill } from "@/agentMode/skills/types";
 import { settingsAtom, settingsStore, updateSetting } from "@/settings/model";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";

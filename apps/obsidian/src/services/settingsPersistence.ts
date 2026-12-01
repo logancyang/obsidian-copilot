@@ -1,11 +1,10 @@
-import { DEFAULT_SETTINGS } from "@/constants";
 import { logWarn } from "@/logger";
 import { KeychainService } from "@/services/keychainService";
 import { type LegacyBackupResult } from "@/services/legacyCredentialBackup";
 import { cleanupLegacyFields, stripKeychainFields } from "@/services/settingsSecretTransforms";
 import type { StartupMigrationItem } from "@/services/startupMigration";
 import { CURRENT_SETTINGS_VERSION } from "@/settings/migrations/version";
-import { type CopilotSettings, sanitizeSettings } from "@/settings/model";
+import { type CopilotSettings, DEFAULT_SETTINGS, sanitizeSettings } from "@/settings/model";
 import { getDeviceId } from "@/utils/deviceId";
 import { type App, Notice } from "obsidian";
 

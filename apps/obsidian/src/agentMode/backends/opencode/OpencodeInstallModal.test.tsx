@@ -15,7 +15,7 @@ jest.mock("@/components/modals/ConfirmModal", () => ({
   }),
 }));
 
-import { DEFAULT_SETTINGS } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import {
   AbortError,
   OperationInFlightError,

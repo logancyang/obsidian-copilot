@@ -1,5 +1,6 @@
 import type { CustomModel } from "@/aiParams";
-import { ChatModelProviders, DEFAULT_COPILOT_FOLDER, DEFAULT_SETTINGS } from "@/constants";
+import { ChatModelProviders, DEFAULT_COPILOT_FOLDER } from "@/constants";
+import { DEFAULT_SETTINGS } from "@/settings/model";
 import type { ModelManagementApi, ProviderType } from "@/modelManagement";
 import { getSettings, settingsAtom, settingsStore, type CopilotSettings } from "@/settings/model";
 import { Platform } from "obsidian";
