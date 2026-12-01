@@ -1,4 +1,4 @@
-import { Platform } from "obsidian";
+import { isDesktopRuntime } from "@/utils/desktopRuntime";
 
 const DEFAULT_OBSIDIAN_CLI_BINARY = "obsidian";
 
@@ -7,16 +7,13 @@ const OBSIDIAN_CLI_MACOS_FALLBACK_BINARIES = [
   "/Applications/Obsidian.app/Contents/MacOS/Obsidian",
 ];
 
-const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 15_000;
+// A search on a large vault can need more than 15 s; 45 s still kills the call before Codex's 60 s default MCP tool limit, so the agent gets this error rather than Codex's.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
+const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 45_000;
 
 const DEFAULT_OBSIDIAN_CLI_MAX_BUFFER_BYTES = 1_048_576;
 
-export type ObsidianCliParamValue = string | number | boolean | null | undefined;
-
-export interface ObsidianCliInvocation {
-  command: string;
-  vault?: string;
-  params?: Record<string, ObsidianCliParamValue>;
+export interface ObsidianCliRunOptions {
   timeoutMs?: number;
   maxBufferBytes?: number;
   binary?: string;
@@ -49,12 +46,16 @@ interface ExecFileOptions {
   windowsHide?: boolean;
 }
 
+interface ExecFileChild {
+  killed: boolean;
+}
+
 type ExecFileFn = (
   file: string,
   args: string[],
   options: ExecFileOptions,
   callback: ExecFileCallback
-) => void;
+) => ExecFileChild;
 
 interface ChildProcessModule {
   execFile?: ExecFileFn;
@@ -72,11 +73,6 @@ interface ProcessContainer {
   process?: {
     env?: Record<string, string | undefined>;
   };
-}
-
-export function isDesktopRuntime(): boolean {
-  const platform = Platform as unknown as { isDesktopApp?: boolean; isDesktop?: boolean };
-  return Boolean(platform.isDesktopApp ?? platform.isDesktop);
 }
 
 function getRuntimeRequire(): (id: string) => unknown {
@@ -106,10 +102,6 @@ function getExecFileFunction(): ExecFileFn {
   return childProcessModule.execFile;
 }
 
-function normalizeCliParameterValue(value: string): string {
-  return value.replace(/\n/g, "\\n").replace(/\t/g, "\\t");
-}
-
 function getCliBinaryCandidatesFromEnv(): string[] {
   const container = window as unknown as ProcessContainer;
   const env = container.process?.env;
@@ -136,37 +128,6 @@ function resolveBinaryCandidates(explicitBinary?: string): string[] {
   return Array.from(new Set(candidates.map((candidate) => candidate.trim()).filter(Boolean)));
 }
 
-export function buildObsidianCliArgs(invocation: ObsidianCliInvocation): string[] {
-  const args: string[] = [];
-
-  const trimmedVault = invocation.vault?.trim();
-  if (trimmedVault) {
-    args.push(`vault=${trimmedVault}`);
-  }
-
-  args.push(invocation.command);
-
-  const entries = Object.entries(invocation.params || {});
-  entries.sort(([left], [right]) => left.localeCompare(right));
-
-  for (const [key, value] of entries) {
-    if (value === undefined || value === null) {
-      continue;
-    }
-
-    if (typeof value === "boolean") {
-      if (value) {
-        args.push(key);
-      }
-      continue;
-    }
-
-    args.push(`${key}=${normalizeCliParameterValue(String(value))}`);
-  }
-
-  return args;
-}
-
 function toExitCode(code: string | number | null | undefined): number | null {
   return typeof code === "number" ? code : null;
 }
@@ -181,71 +142,45 @@ async function executeOnce(
   attemptedBinaries: string[]
 ): Promise<ObsidianCliProcessResult> {
   const startedAt = Date.now();
-
-  return await new Promise<ObsidianCliProcessResult>((resolve) => {
-    execFile(
+  let child!: ExecFileChild;
+  const [error, stdout, stderr] = await new Promise<Parameters<ExecFileCallback>>((resolve) => {
+    child = execFile(
       binary,
       args,
-      {
-        timeout: timeoutMs,
-        maxBuffer: maxBufferBytes,
-        windowsHide: true,
-      },
-      (error, stdout, stderr) => {
-        const durationMs = Date.now() - startedAt;
-        if (error) {
-          resolve({
-            command,
-            args,
-            binary,
-            attemptedBinaries: [...attemptedBinaries],
-            ok: false,
-            stdout: stdout || "",
-            stderr: stderr || "",
-            exitCode: toExitCode(error.code),
-            errorCode: error.code ?? null,
-            signal: error.signal ?? null,
-            durationMs,
-          });
-          return;
-        }
-
-        resolve({
-          command,
-          args,
-          binary,
-          attemptedBinaries: [...attemptedBinaries],
-          ok: true,
-          stdout: stdout || "",
-          stderr: stderr || "",
-          exitCode: 0,
-          errorCode: null,
-          signal: null,
-          durationMs,
-        });
-      }
+      { timeout: timeoutMs, maxBuffer: maxBufferBytes, windowsHide: true },
+      (...outcome) => resolve(outcome)
     );
   });
-}
-
-export async function runObsidianCliCommand(
-  invocation: ObsidianCliInvocation
-): Promise<ObsidianCliProcessResult> {
-  const command = invocation.command?.trim();
-  if (!command) {
-    throw new Error("Obsidian CLI command is required");
-  }
-  return await runObsidianCliArgs(
+  const outcome = {
     command,
-    buildObsidianCliArgs({ ...invocation, command }),
-    invocation
-  );
+    args,
+    binary,
+    attemptedBinaries: [...attemptedBinaries],
+    stdout: stdout || "",
+    stderr: stderr || "",
+    durationMs: Date.now() - startedAt,
+  };
+  if (error) {
+    return {
+      ...outcome,
+      ok: false,
+      exitCode: toExitCode(error.code),
+      errorCode: error.code ?? null,
+      signal: error.signal ?? null,
+    };
+  }
+  // On macOS the CLI exits 0 when the timeout's SIGTERM stops it, so execFile reports a killed call as a success.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
+  if (child.killed) {
+    return { ...outcome, ok: false, exitCode: null, errorCode: null, signal: "SIGTERM" };
+  }
+  return { ...outcome, ok: true, exitCode: 0, errorCode: null, signal: null };
 }
 
 export async function runObsidianCliArgs(
   command: string,
   args: string[],
-  options: Pick<ObsidianCliInvocation, "timeoutMs" | "maxBufferBytes" | "binary"> = {}
+  options: ObsidianCliRunOptions = {}
 ): Promise<ObsidianCliProcessResult> {
   if (!isDesktopRuntime()) {
     throw new Error("Obsidian CLI commands are only supported in desktop Obsidian.");
@@ -285,11 +220,4 @@ export async function runObsidianCliArgs(
   }
 
   throw new Error("Obsidian CLI execution failed before process spawn.");
-}
-
-export async function runRandomReadCommand(vault?: string): Promise<ObsidianCliProcessResult> {
-  return await runObsidianCliCommand({
-    command: "random:read",
-    vault,
-  });
 }
