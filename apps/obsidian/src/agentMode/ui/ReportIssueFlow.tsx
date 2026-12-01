@@ -307,9 +307,7 @@ function ReviewPage({
 
       {failure !== null && (
         <Callout tone="error" title="Could not upload the report">
-          {failure} The zip is still on your machine; retrying sends the same report and stores it
-          at most once. Or use <span className="tw-font-medium">Open issue anyway</span> — that
-          issue carries no report ID, so you would have to attach the zip to it yourself.
+          {failure}
         </Callout>
       )}
 
