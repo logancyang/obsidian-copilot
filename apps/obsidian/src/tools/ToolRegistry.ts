@@ -4,7 +4,7 @@ export interface ToolMetadata {
   id: string;
   displayName: string;
   description: string;
-  category: "search" | "time" | "file" | "media" | "mcp" | "memory" | "custom" | "cli";
+  category: "search" | "time" | "file" | "media" | "mcp" | "memory" | "custom";
   isAlwaysEnabled?: boolean;
   requiresVault?: boolean;
   customPromptInstructions?: string;

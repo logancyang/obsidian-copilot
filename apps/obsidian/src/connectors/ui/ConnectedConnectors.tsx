@@ -184,8 +184,6 @@ function ConnectedRow({
   onDisconnect,
   onShowTools,
 }: ConnectedRowProps): React.ReactElement {
-  // The check reads the stored login before contacting the service, so the row would show Connected while the service is still down.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/858
   const [checking, setChecking] = useState(false);
   if (waitingLogin?.connectionId === connection.id) {
     return <WaitingConnectorRow service={service} waitingLogin={waitingLogin} />;
@@ -211,7 +209,7 @@ function ConnectedRow({
         Reconnect
       </LoginButton>
     );
-  } else if (connection.status === "unreachable" || checking) {
+  } else if (connection.status === "unreachable") {
     detail = (
       <StatusLine tone="idle">
         Couldn&apos;t reach {service.name} just now. Copilot tries again in your next chat.

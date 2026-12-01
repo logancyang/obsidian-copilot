@@ -432,7 +432,7 @@ export const ClaudeBackendDescriptor: ClaudeDescriptor = {
       const claudePath = resolveClaudeCliPath(settings);
       if (!claudePath) return { signedIn: false };
       const status = await getClaudeAuthStatus(claudePath, claudeChildEnv(settings));
-      return { signedIn: status.loggedIn, label: status.label };
+      return { signedIn: status.loggedIn, label: status.label, accountLogin: status.accountLogin };
     },
     async signOut(settings, options) {
       const claudePath = resolveClaudeCliPath(settings);

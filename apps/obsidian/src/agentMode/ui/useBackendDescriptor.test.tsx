@@ -11,6 +11,7 @@ import type CopilotPlugin from "@/main";
 import type { App, PluginManifest } from "obsidian";
 import type { CopilotSettings } from "@/settings/model";
 import {
+  findBackendDescriptor,
   useBackendInstallState,
   useBackendInstallStates,
   useManagedInstallActionState,
@@ -118,6 +119,16 @@ describe("useBackendDescriptor", () => {
     mockSettings = {} as CopilotSettings;
     mockGetActiveBackendDescriptor.mockReset();
     for (const id of Object.keys(registry)) delete registry[id];
+  });
+
+  describe("findBackendDescriptor()", () => {
+    it("returns the registered agent for its ID, and nothing for an unknown one", () => {
+      const codex = descriptor("codex");
+      registry.codex = codex;
+
+      expect(findBackendDescriptor("codex")).toBe(codex);
+      expect(findBackendDescriptor("retired-agent")).toBeUndefined();
+    });
   });
 
   describe("useSessionBackendDescriptor()", () => {

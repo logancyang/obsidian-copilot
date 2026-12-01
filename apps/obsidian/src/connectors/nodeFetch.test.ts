@@ -3,14 +3,46 @@
  */
 import { nodeFetch } from "@/connectors/nodeFetch";
 import { ServiceUnreachableError } from "@/connectors/oauth/requestUrlFetch";
+import {
+  TEST_SERVICE_CERT,
+  TEST_SERVICE_KEY,
+  TEST_SYSTEM_ROOT,
+} from "@/connectors/testing/tlsFixtures";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer as createTlsServer } from "node:https";
 import type { AddressInfo, Socket } from "node:net";
+import * as tls from "node:tls";
 
+let mockTls: unknown;
 jest.mock("@/utils/desktopRuntime", () => ({
-  requireNodeModule: (id: string): unknown => jest.requireActual(`node:${id}`),
+  requireNodeModule: (id: string): unknown =>
+    id === "tls" && mockTls ? mockTls : jest.requireActual(`node:${id}`),
 }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/857";
+const CERT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/876";
+
+async function serveTls(): Promise<{ origin: string; stop: () => Promise<void> }> {
+  const server = createTlsServer({ key: TEST_SERVICE_KEY, cert: TEST_SERVICE_CERT }, (_, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end('{"ok":true}');
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    origin: `https://127.0.0.1:${port}`,
+    stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+async function loadNodeFetch(tlsModule: unknown): Promise<typeof nodeFetch> {
+  mockTls = tlsModule;
+  let fresh: typeof nodeFetch = nodeFetch;
+  await jest.isolateModulesAsync(async () => {
+    ({ nodeFetch: fresh } = await import("@/connectors/nodeFetch"));
+  });
+  return fresh;
+}
 
 interface Received {
   method?: string;
@@ -60,6 +92,7 @@ describe("nodeFetch", () => {
     afterEach(async () => {
       await stop?.();
       stop = undefined;
+      mockTls = undefined;
     });
 
     it("sends the method, headers and body, and returns the service's status, headers and body", async () => {
@@ -134,6 +167,31 @@ describe("nodeFetch", () => {
 
       expect(response.status).toBe(307);
       expect(service.received.map(({ url }) => url)).toEqual(["/mcp"]);
+    });
+
+    it(`${CERT_ISSUE} reaches an HTTPS service whose certificate comes from a root only the system trusts`, async () => {
+      const service = await serveTls();
+      stop = service.stop;
+      const fetchWithSystemRoot = await loadNodeFetch({
+        ...tls,
+        getCACertificates: (type: "default" | "system") =>
+          type === "system" ? [TEST_SYSTEM_ROOT] : [...tls.rootCertificates],
+      });
+
+      const response = await fetchWithSystemRoot(`${service.origin}/mcp`);
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('{"ok":true}');
+    });
+
+    it(`${CERT_ISSUE} keeps Node's own certificate list where Node can't read the system's, so a root only the system trusts is rejected`, async () => {
+      const service = await serveTls();
+      stop = service.stop;
+      const fetchOnOlderNode = await loadNodeFetch({ ...tls, getCACertificates: undefined });
+
+      await expect(fetchOnOlderNode(`${service.origin}/mcp`)).rejects.toMatchObject({
+        name: "ServiceUnreachableError",
+      });
     });
 
     it("rejects with ServiceUnreachableError when nothing answers", async () => {

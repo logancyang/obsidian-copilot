@@ -86,6 +86,7 @@ async function readCodexAuthStatus(settings: CopilotSettings) {
               status = {
                 signedIn: true,
                 ...(email ? { label: plan ? `${email} (${plan})` : email } : {}),
+                accountLogin: account.type === "chatgpt",
               };
             }
             input.end();

@@ -363,6 +363,17 @@ export const PERMISSION_REJECT_KINDS: readonly PermissionOptionKind[] = [
   "reject_always",
 ];
 
+export interface SignInOffer {
+  backendId: BackendId;
+  afterUserMessageId: string | null;
+  signInStarted: boolean;
+}
+
+export const SIGN_IN_OFFER = Object.freeze({
+  id: "sign-in-offer",
+  initial: null as SignInOffer | null,
+});
+
 export interface PermissionOption {
   optionId: string;
   name: string;

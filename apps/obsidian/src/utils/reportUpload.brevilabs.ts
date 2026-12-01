@@ -44,8 +44,9 @@ function readServerReason(text: string): string | undefined {
 
 function readUploadResult(status: number, text: string): ReportUploadResult {
   if (status < 200 || status >= 300) {
-    const reason = readServerReason(text);
-    throw new ReportUploadError(`Upload failed (HTTP ${status})${reason ? `: ${reason}` : ""}`);
+    throw new ReportUploadError(
+      readServerReason(text) || "The report server did not accept the report."
+    );
   }
 
   const malformed = () =>

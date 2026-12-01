@@ -165,7 +165,7 @@ describe("ConnectorChatCard", () => {
       const { manager } = fakeServices(["c-notion"]);
       renderCard({ manager });
 
-      act(() => manager.reportFailure("c-notion", "unreachable"));
+      act(() => manager.reportStatus("c-notion", "unreachable"));
 
       expect(screen.getByText("Couldn't reach Notion")).toBeTruthy();
       expect(screen.getByText("Copilot tries again in your next chat.")).toBeTruthy();

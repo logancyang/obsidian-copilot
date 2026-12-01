@@ -1,4 +1,4 @@
-import { Platform } from "obsidian";
+import { isDesktopRuntime } from "@/utils/desktopRuntime";
 
 const DEFAULT_OBSIDIAN_CLI_BINARY = "obsidian";
 
@@ -13,12 +13,7 @@ const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 45_000;
 
 const DEFAULT_OBSIDIAN_CLI_MAX_BUFFER_BYTES = 1_048_576;
 
-export type ObsidianCliParamValue = string | number | boolean | null | undefined;
-
-export interface ObsidianCliInvocation {
-  command: string;
-  vault?: string;
-  params?: Record<string, ObsidianCliParamValue>;
+export interface ObsidianCliRunOptions {
   timeoutMs?: number;
   maxBufferBytes?: number;
   binary?: string;
@@ -80,11 +75,6 @@ interface ProcessContainer {
   };
 }
 
-export function isDesktopRuntime(): boolean {
-  const platform = Platform as unknown as { isDesktopApp?: boolean; isDesktop?: boolean };
-  return Boolean(platform.isDesktopApp ?? platform.isDesktop);
-}
-
 function getRuntimeRequire(): (id: string) => unknown {
   const container = window as unknown as RequireContainer;
   if (typeof container.require !== "function") {
@@ -112,10 +102,6 @@ function getExecFileFunction(): ExecFileFn {
   return childProcessModule.execFile;
 }
 
-function normalizeCliParameterValue(value: string): string {
-  return value.replace(/\n/g, "\\n").replace(/\t/g, "\\t");
-}
-
 function getCliBinaryCandidatesFromEnv(): string[] {
   const container = window as unknown as ProcessContainer;
   const env = container.process?.env;
@@ -140,37 +126,6 @@ function resolveBinaryCandidates(explicitBinary?: string): string[] {
   ];
 
   return Array.from(new Set(candidates.map((candidate) => candidate.trim()).filter(Boolean)));
-}
-
-export function buildObsidianCliArgs(invocation: ObsidianCliInvocation): string[] {
-  const args: string[] = [];
-
-  const trimmedVault = invocation.vault?.trim();
-  if (trimmedVault) {
-    args.push(`vault=${trimmedVault}`);
-  }
-
-  args.push(invocation.command);
-
-  const entries = Object.entries(invocation.params || {});
-  entries.sort(([left], [right]) => left.localeCompare(right));
-
-  for (const [key, value] of entries) {
-    if (value === undefined || value === null) {
-      continue;
-    }
-
-    if (typeof value === "boolean") {
-      if (value) {
-        args.push(key);
-      }
-      continue;
-    }
-
-    args.push(`${key}=${normalizeCliParameterValue(String(value))}`);
-  }
-
-  return args;
 }
 
 function toExitCode(code: string | number | null | undefined): number | null {
@@ -222,24 +177,10 @@ async function executeOnce(
   return { ...outcome, ok: true, exitCode: 0, errorCode: null, signal: null };
 }
 
-export async function runObsidianCliCommand(
-  invocation: ObsidianCliInvocation
-): Promise<ObsidianCliProcessResult> {
-  const command = invocation.command?.trim();
-  if (!command) {
-    throw new Error("Obsidian CLI command is required");
-  }
-  return await runObsidianCliArgs(
-    command,
-    buildObsidianCliArgs({ ...invocation, command }),
-    invocation
-  );
-}
-
 export async function runObsidianCliArgs(
   command: string,
   args: string[],
-  options: Pick<ObsidianCliInvocation, "timeoutMs" | "maxBufferBytes" | "binary"> = {}
+  options: ObsidianCliRunOptions = {}
 ): Promise<ObsidianCliProcessResult> {
   if (!isDesktopRuntime()) {
     throw new Error("Obsidian CLI commands are only supported in desktop Obsidian.");
@@ -279,11 +220,4 @@ export async function runObsidianCliArgs(
   }
 
   throw new Error("Obsidian CLI execution failed before process spawn.");
-}
-
-export async function runRandomReadCommand(vault?: string): Promise<ObsidianCliProcessResult> {
-  return await runObsidianCliCommand({
-    command: "random:read",
-    vault,
-  });
 }

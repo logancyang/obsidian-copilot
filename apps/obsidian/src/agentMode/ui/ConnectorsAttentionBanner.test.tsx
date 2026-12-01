@@ -71,7 +71,7 @@ describe("ConnectorsAttentionBanner", () => {
       expect(screen.queryByText(BANNER_TEXT)).toBeNull();
     });
 
-    it("appears when a connector's login is revoked and goes away once it is connected again, without a reload", async () => {
+    it("appears when a connector's login is revoked and goes away once its tools list again, without a reload", async () => {
       const { manager, setStatus } = linearManager();
       renderBanner(manager);
       await act(() => manager.checkStatus());
@@ -80,8 +80,7 @@ describe("ConnectorsAttentionBanner", () => {
       await act(() => manager.accessToken(LINEAR_CONNECTION.id));
       expect(screen.getByText(BANNER_TEXT)).toBeTruthy();
 
-      setStatus({ status: "connected", accessToken: "fresh" });
-      await act(() => manager.accessToken(LINEAR_CONNECTION.id));
+      act(() => manager.reportStatus(LINEAR_CONNECTION.id, "connected"));
       expect(screen.queryByText(BANNER_TEXT)).toBeNull();
     });
 
