@@ -113,9 +113,13 @@ export function watchSelections(
   };
   // Loading while a popout such as Settings had focus left the main window unwatched until an app reload.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1017
+  // On an app restart Copilot can finish starting before the workspace exists, so the windows are read once it loads.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1080
   const { workspace } = plugin.app;
-  const openDocs = new Set([workspace.rootSplit.doc]);
-  workspace.iterateAllLeaves((leaf) => openDocs.add(leaf.getContainer().doc));
-  openDocs.forEach(watchDocument);
-  plugin.registerEvent(workspace.on("window-open", (win) => watchDocument(win.doc)));
+  workspace.onLayoutReady(() => {
+    const openDocs = new Set([workspace.rootSplit.doc]);
+    workspace.iterateAllLeaves((leaf) => openDocs.add(leaf.getContainer().doc));
+    openDocs.forEach(watchDocument);
+    plugin.registerEvent(workspace.on("window-open", (win) => watchDocument(win.doc)));
+  });
 }
