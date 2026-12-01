@@ -1047,6 +1047,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                 )}
                 {isLanding ? (
                   <AgentLandingStack
+                    compactHero={shortPane}
                     hero={hero}
                     composer={
                       <>

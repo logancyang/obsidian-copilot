@@ -26,6 +26,21 @@ describe("AgentLandingStack", () => {
       ]);
     });
 
+    it("keeps the full gap under the hero by default and a small one under the short-pane picker for https://github.com/Brevilabs/obsidian-copilot-private/issues/1078", () => {
+      const { rerender } = render(
+        <AgentLandingStack hero={<div>Hero</div>} composer={<div>Composer</div>} />
+      );
+      expect(screen.getByText("Hero").parentElement?.classList.contains("tw-pb-7")).toBe(true);
+
+      rerender(
+        <AgentLandingStack hero={<div>Hero</div>} composer={<div>Composer</div>} compactHero />
+      );
+
+      const heroRegion = screen.getByText("Hero").parentElement;
+      expect(heroRegion?.classList.contains("tw-pb-2")).toBe(true);
+      expect(heroRegion?.classList.contains("tw-pb-7")).toBe(false);
+    });
+
     it("centers the greeting and message box vertically when there is no shelf below them for https://github.com/Brevilabs/obsidian-copilot-private/issues/804", () => {
       const { container } = render(
         <AgentLandingStack hero={<div>Hero</div>} composer={<div>Composer</div>} />
