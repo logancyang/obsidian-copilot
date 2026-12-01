@@ -55,7 +55,7 @@ const renderView = (
       customDescription="Use your own binary."
       customPathPlaceholder="/absolute/path/to/opencode"
       customPathNotFoundHint="No binary found."
-      upgradeLabel={overrides.activeSource === "custom" ? "Update OpenCode" : "Upgrade to latest"}
+      upgradeLabel={overrides.activeSource === "custom" ? "Update OpenCode" : "Update to latest"}
       state={{ kind: "absent" }}
       source="managed"
       onSourceChange={onSourceChange}
@@ -336,7 +336,7 @@ describe("ManagedBinaryConfigView", () => {
       const { actions } = renderView({ state: OUTDATED, activeSource: "managed" });
 
       expect(screen.getByRole("alert").textContent).toContain("is not supported");
-      fireEvent.click(screen.getByRole("button", { name: "Upgrade to latest" }));
+      fireEvent.click(screen.getByRole("button", { name: "Update to latest" }));
       expect(actions.upgrade).toHaveBeenCalledTimes(1);
     });
 
@@ -354,7 +354,7 @@ describe("ManagedBinaryConfigView", () => {
       });
 
       expect(screen.getByText("Resolving platform asset…")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Upgrade to latest" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Update to latest" })).toBeNull();
     });
 
     it("keeps the upgrade button beside the reason it failed (https://github.com/Brevilabs/obsidian-copilot-private/issues/368)", () => {
@@ -365,7 +365,7 @@ describe("ManagedBinaryConfigView", () => {
       });
 
       expect(screen.getByText("GitHub API rate-limited")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Upgrade to latest" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Update to latest" })).toBeTruthy();
     });
 
     it("shows no warning strip while the install state is healthy (https://github.com/Brevilabs/obsidian-copilot-private/issues/368)", () => {
