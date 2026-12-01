@@ -80,7 +80,7 @@ export const UpdateRequiredWithUpgrade: StoryObj<ConfigDialogShellProps> = {
         state={OUTDATED}
         action={
           <div className="tw-flex tw-justify-end">
-            <Button size="sm">Upgrade to latest</Button>
+            <Button size="sm">Update to latest</Button>
           </div>
         }
       />

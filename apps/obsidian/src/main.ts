@@ -106,6 +106,7 @@ import {
 import { ensureCopilotSubfolders, getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import { revealHiddenCopilotFolder } from "@/settings/revealCopilotFolder";
 import { buildUpgradeRelocationEntries } from "@/settings/upgradeNotice";
+import { DeviceLicenseState } from "@/settings/deviceLicenseState";
 import { dehydrateDeviceProfile, hydrateDeviceProfile } from "@/settings/deviceProfiles";
 import { getDeviceId } from "@/utils/deviceId";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
@@ -202,6 +203,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private readonly chatHistoryLastAccessedAtManager = new RecentUsageManager<string>();
   private startupMigrationItems: StartupMigrationItem[] = [];
   private loadedCopilotFolder: unknown;
+  private readonly deviceLicenseState = new DeviceLicenseState({
+    loadLocalStorage: (key) => this.app.loadLocalStorage(key),
+    saveLocalStorage: (key, value) => this.app.saveLocalStorage(key, value),
+  });
   private pluginLifecycleActive = true;
   private initialization: Promise<void> = Promise.resolve();
   private readonly startedViewCreators = new Map<string, ViewCreator>();
@@ -643,7 +648,9 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private async runStartupMigrations(isLegacyUpgrade: boolean): Promise<void> {
     const initialSettings = getSettings();
     const needsLicenseReentry =
-      isLegacyUpgrade && initialSettings.isPaidUser === true && !initialSettings.plusLicenseKey;
+      isLegacyUpgrade &&
+      this.deviceLicenseState.syncedIsPaidUser &&
+      !initialSettings.plusLicenseKey;
     const task = (
       result: Promise<StartupMigrationItem | null>,
       failure: StartupMigrationItem,
@@ -702,7 +709,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           id: "copilot-license",
           title: "Copilot license",
           status: "action-required",
-          summary: "Copilot could not restore the previous paid status after the upgrade.",
+          summary: "Copilot could not restore the previous paid status after the update.",
           details: ["Re-enter the license key in Copilot Settings to restore paid features."],
         }
       : null;
@@ -719,7 +726,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           this.app,
           () => {},
           formatStartupMigrationSummary(items),
-          "Copilot upgrade summary",
+          "Copilot update summary",
           "Done",
           ""
         ).open();
@@ -1154,14 +1161,21 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         }),
       (item) => this.startupMigrationItems.push(item)
     );
-    setSettings(hydrateDeviceProfile(settings, getDeviceId(this.app)));
+    setSettings(
+      hydrateDeviceProfile(this.deviceLicenseState.hydrate(settings), getDeviceId(this.app))
+    );
   }
 
   // Single choke point for persisted writes; the load-time keychain bootstrap bypasses it via
   // `super.saveData` (see `loadSettings`).
   // https://github.com/logancyang/obsidian-copilot/issues/2539
   async saveData(data: unknown): Promise<void> {
-    return super.saveData(dehydrateDeviceProfile(data as CopilotSettings, getDeviceId(this.app)));
+    return super.saveData(
+      dehydrateDeviceProfile(
+        this.deviceLicenseState.dehydrate(data as CopilotSettings),
+        getDeviceId(this.app)
+      )
+    );
   }
 
   async loadCopilotChatHistory() {

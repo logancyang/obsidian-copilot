@@ -39,10 +39,9 @@ export const ChatModelEnableList: React.FC = () => {
 
   const handleToggle = React.useCallback(
     (id: string, enabled: boolean) => {
-      const run = enabled
-        ? api.backendConfigRegistry.enableModel("chat", id)
-        : api.backendConfigRegistry.disableModel("chat", id);
-      run.catch((err) => logError(`[QuickChat] toggle model ${id} failed`, err));
+      api.backendConfigRegistry
+        .setModelEnabled("chat", id, enabled)
+        .catch((err) => logError(`[QuickChat] toggle model ${id} failed`, err));
     },
     [api]
   );

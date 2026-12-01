@@ -6,6 +6,7 @@ import type { BackendConfigRegistry } from "@/modelManagement/backends/BackendCo
 import type { ConfiguredModelRegistry } from "@/modelManagement/models/ConfiguredModelRegistry";
 import type { ProviderRegistry } from "@/modelManagement/providers/ProviderRegistry";
 import { BYOK_DEFAULT_AUTO_ENROLL } from "@/modelManagement/setup/ByokSetupApi";
+import { getSettings } from "@/settings/model";
 
 export interface RegisterPlusProviderInput {
   providerType: ProviderType;
@@ -110,8 +111,13 @@ export class CopilotPlusSetupApi {
       const current = existingByWireId.get(info.id);
       if (!current) {
         const configuredModelId = await this.#models.add({ providerId, info });
-        if (!info.isEmbedding && (!autoEnrollFilter || autoEnrollFilter.has(info.id))) {
-          for (const backend of autoEnrollIn) {
+        if (info.isEmbedding) continue;
+        const enabledByDefault = !autoEnrollFilter || autoEnrollFilter.has(info.id);
+        for (const backend of autoEnrollIn) {
+          // A re-added model keeps the user's last toggle instead of the service default:
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
+          const choice = getSettings().copilotPlusModelChoices[backend]?.[info.id];
+          if (typeof choice === "boolean" ? choice : enabledByDefault) {
             await this.#backends.enableModel(backend, configuredModelId);
           }
         }

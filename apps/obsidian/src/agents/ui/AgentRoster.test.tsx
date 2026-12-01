@@ -2,6 +2,7 @@ import {
   AgentRoster,
   type LockedRoster,
   NewAgentButton,
+  type NewAgentButtonProps,
   type RosterAgent,
 } from "@/agents/ui/AgentRoster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,6 +15,7 @@ const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issu
 const LOCKED_AGENTS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
 const PIN_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1041";
+const COMPACT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1078";
 const HEADING_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/978";
 
 function agent(name: string, title = `${name}'s job`): RosterAgent {
@@ -33,26 +35,30 @@ const LEO = agent("Leo", "Keeps the company books");
 const FIVE = [COCO, MAYA, LEO, agent("Nora"), agent("Kai")];
 const SIX = [...FIVE, agent("Ada")];
 const TWELVE = [...SIX, ...["Bo", "Cy", "Di", "Ed", "Fay", "Gus"].map((n) => agent(n))];
-const NEW_BUTTON = <button type="button">New</button>;
+const NEW_AGENT = { onClick: () => {} };
 
 interface RenderOptions {
   agents?: readonly RosterAgent[];
   selectedSlug?: string | null;
   width?: number;
-  newAgentButton?: React.ReactNode;
+  newAgent?: NewAgentButtonProps;
   onOpenProfile?: (slug: string) => void;
   locked?: LockedRoster;
   needsSetup?: ReadonlySet<string>;
+  emptyHero?: React.ReactNode;
+  compact?: boolean;
 }
 
 function renderRoster({
   agents = [COCO, MAYA, LEO],
   selectedSlug = null,
   width = 400,
-  newAgentButton,
+  newAgent,
   onOpenProfile,
   locked,
   needsSetup,
+  emptyHero = <h2>What are you working on?</h2>,
+  compact,
 }: RenderOptions = {}) {
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   const onSelect = jest.fn();
@@ -63,8 +69,9 @@ function renderRoster({
         agents={agents}
         selectedSlug={selectedSlug}
         onSelect={onSelect}
-        emptyHero={<h2>What are you working on?</h2>}
-        newAgentButton={newAgentButton}
+        emptyHero={emptyHero}
+        compact={compact}
+        newAgent={newAgent}
         onOpenProfile={onOpenProfile}
         onTogglePin={onTogglePin}
         locked={locked}
@@ -115,6 +122,13 @@ function rowLayout(): string[] {
   );
 }
 
+function openCompactPicker(name: string) {
+  fireEvent.pointerDown(screen.getByRole("button", { name: `Talking to ${name}` }), {
+    button: 0,
+    ctrlKey: false,
+  });
+}
+
 function openMoreMenu(count: number) {
   fireEvent.pointerDown(screen.getByRole("button", { name: `Show ${count} more teammates` }), {
     button: 0,
@@ -134,7 +148,7 @@ describe("AgentRoster", () => {
 
   describe("AgentRoster()", () => {
     it(`shows Copilot's face and then each agent's face, each with its name under it, under no heading; screen readers hear the row as "Who do you want to talk to?" from a hidden label, with no aria-label that Obsidian would show as the whole row's tooltip (${HEADING_ISSUE})`, () => {
-      renderRoster({ newAgentButton: <NewAgentButton onClick={jest.fn()} /> });
+      renderRoster({ newAgent: { onClick: jest.fn() } });
 
       const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
       expect(screen.queryByRole("heading")).toBeNull();
@@ -282,17 +296,32 @@ describe("AgentRoster", () => {
       expect(screen.queryByText("Starts fresh every chat.")).toBeNull();
     });
 
-    it(`keeps the hero it is given above a row of Copilot and the new-agent button while there are no agents yet (${CREATE_ISSUE})`, () => {
-      renderRoster({ agents: [], newAgentButton: <button type="button">New</button> });
+    it(`keeps the hero it is given above a row of Copilot and the new-agent button, named Who do you want to talk to?, while there are no agents yet (${CREATE_ISSUE})`, () => {
+      renderRoster({ agents: [], newAgent: NEW_AGENT });
 
       expect(screen.getByRole("heading", { name: "What are you working on?" })).not.toBeNull();
       expect(
-        within(screen.getByRole("group", { name: "What are you working on?" }))
+        within(screen.getByRole("group", { name: "Who do you want to talk to?" }))
           .getAllByRole("button")
           .map((button) => button.textContent)
       ).toEqual(["Copilot", "New"]);
       expect(screen.getByRole("button", { name: "Copilot", pressed: true })).not.toBeNull();
       expect(screen.queryByText("Starts fresh every chat.")).toBeNull();
+    });
+
+    it("shows only the named row of Copilot and the new-agent button when the home gives no hero, so a short pane keeps its room for https://github.com/Brevilabs/obsidian-copilot-private/issues/1072", () => {
+      renderRoster({
+        agents: [],
+        emptyHero: null,
+        newAgent: NEW_AGENT,
+      });
+
+      expect(screen.queryByRole("heading")).toBeNull();
+      expect(
+        within(screen.getByRole("group", { name: "Who do you want to talk to?" }))
+          .getAllByRole("button")
+          .map((button) => button.textContent)
+      ).toEqual(["Copilot", "New"]);
     });
 
     it(`opens the selected agent's profile from its big face above the row, named Open <name>'s profile and placed before the row in the tab order (${ISSUE})`, () => {
@@ -348,25 +377,25 @@ describe("AgentRoster", () => {
     });
 
     it(`fits Copilot, five agents and the new-agent button in one row of a 440px sidebar (${ISSUE})`, () => {
-      renderRoster({ agents: FIVE, newAgentButton: NEW_BUTTON });
+      renderRoster({ agents: FIVE, newAgent: NEW_AGENT });
 
-      expect(rowNames()).toEqual(["Copilot", "Coco", "Maya", "Leo", "Nora", "Kai", "New"]);
+      expect(rowNames()).toEqual(["Copilot", "Coco", "Maya", "Leo", "Nora", "Kai", "New teammate"]);
     });
 
     it(`fits Copilot, three agents and the new-agent button in one row of a 340px sidebar (${ISSUE})`, () => {
-      renderRoster({ width: 300, newAgentButton: NEW_BUTTON });
+      renderRoster({ width: 300, newAgent: NEW_AGENT });
 
-      expect(rowNames()).toEqual(["Copilot", "Coco", "Maya", "Leo", "New"]);
+      expect(rowNames()).toEqual(["Copilot", "Coco", "Maya", "Leo", "New teammate"]);
     });
 
     it(`fits Copilot, two agents and the new-agent button in one row of a 300px sidebar (${ISSUE})`, () => {
-      renderRoster({ agents: [COCO, MAYA], width: 260, newAgentButton: NEW_BUTTON });
+      renderRoster({ agents: [COCO, MAYA], width: 260, newAgent: NEW_AGENT });
 
-      expect(rowNames()).toEqual(["Copilot", "Coco", "Maya", "New"]);
+      expect(rowNames()).toEqual(["Copilot", "Coco", "Maya", "New teammate"]);
     });
 
     it(`moves the agents that do not fit a 440px sidebar into a +N More menu, keeping Copilot and the new-agent button in the row (${ISSUE})`, () => {
-      renderRoster({ agents: TWELVE, newAgentButton: NEW_BUTTON });
+      renderRoster({ agents: TWELVE, newAgent: NEW_AGENT });
 
       expect(rowNames()).toEqual([
         "Copilot",
@@ -375,14 +404,20 @@ describe("AgentRoster", () => {
         "Leo",
         "Nora",
         "Show 8 more teammates",
-        "New",
+        "New teammate",
       ]);
     });
 
     it(`moves the agents that do not fit a 340px sidebar into a +N More menu (${ISSUE})`, () => {
-      renderRoster({ agents: SIX, width: 300, newAgentButton: NEW_BUTTON });
+      renderRoster({ agents: SIX, width: 300, newAgent: NEW_AGENT });
 
-      expect(rowNames()).toEqual(["Copilot", "Coco", "Maya", "Show 4 more teammates", "New"]);
+      expect(rowNames()).toEqual([
+        "Copilot",
+        "Coco",
+        "Maya",
+        "Show 4 more teammates",
+        "New teammate",
+      ]);
     });
 
     it(`keeps the selected agent in the row when it would otherwise be in the menu (${ISSUE})`, () => {
@@ -401,9 +436,9 @@ describe("AgentRoster", () => {
     });
 
     it(`keeps Copilot, the selected agent, the More menu and the new-agent button in the row of a 300px sidebar (${ISSUE})`, () => {
-      renderRoster({ agents: TWELVE, selectedSlug: "gus", width: 260, newAgentButton: NEW_BUTTON });
+      renderRoster({ agents: TWELVE, selectedSlug: "gus", width: 260, newAgent: NEW_AGENT });
 
-      expect(rowNames()).toEqual(["Copilot", "Gus", "Show 11 more teammates", "New"]);
+      expect(rowNames()).toEqual(["Copilot", "Gus", "Show 11 more teammates", "New teammate"]);
     });
 
     it(`opens a menu to pin an agent or edit its profile when its face in the row is right-clicked, hiding the face's tooltip while it is open (${PIN_ISSUE})`, () => {
@@ -458,9 +493,9 @@ describe("AgentRoster", () => {
     });
 
     it(`puts pinned agents right after Copilot and a divider between them and the other agents (${PIN_ISSUE})`, () => {
-      renderRoster({ agents: [pinned(LEO, 1), pinned(COCO, 2), MAYA], newAgentButton: NEW_BUTTON });
+      renderRoster({ agents: [pinned(LEO, 1), pinned(COCO, 2), MAYA], newAgent: NEW_AGENT });
 
-      expect(rowLayout()).toEqual(["Copilot", "Leo", "Coco", "|", "Maya", "New"]);
+      expect(rowLayout()).toEqual(["Copilot", "Leo", "Coco", "|", "Maya", "New teammate"]);
     });
 
     it(`draws the divider right after Copilot, which always counts as pinned, while no agent is pinned (${PIN_ISSUE})`, () => {
@@ -482,6 +517,109 @@ describe("AgentRoster", () => {
       });
 
       expect(rowLayout()).toEqual(["Copilot", "Coco", "Maya", "Leo", "|", "Show 9 more teammates"]);
+    });
+
+    it(`shows only a "Talking to" dropdown in a short pane, with no large face and no row (${COMPACT_ISSUE})`, () => {
+      renderRoster({ selectedSlug: "maya", compact: true, newAgent: NEW_AGENT });
+
+      expect(screen.getByRole("button", { name: "Talking to Maya" })).not.toBeNull();
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open Maya's profile" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "New teammate" })).toBeNull();
+    });
+
+    it(`lists Copilot and every agent with its title in the short-pane dropdown, marks only the current one as current, and picks the chosen one (${COMPACT_ISSUE})`, () => {
+      const { onSelect } = renderRoster({ agents: SIX, compact: true });
+
+      openCompactPicker("Copilot");
+      const items = screen.getAllByRole("menuitem");
+      expect(items.map((item) => item.textContent)).toEqual([
+        "CopilotStarts fresh every chat.",
+        "CocoKeeps the whole vault in view",
+        "MayaProduct critic. Pushes back on plans",
+        "LeoKeeps the company books",
+        "NoraNora's job",
+        "KaiKai's job",
+        "AdaAda's job",
+      ]);
+      expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([
+        "true",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+      ]);
+      fireEvent.click(items[5]);
+
+      expect(onSelect).toHaveBeenCalledWith("kai");
+    });
+
+    it(`picks Copilot from the short-pane dropdown while an agent is picked (${COMPACT_ISSUE})`, () => {
+      const { onSelect } = renderRoster({ selectedSlug: "leo", compact: true });
+
+      openCompactPicker("Leo");
+      expect(screen.getByRole("menuitem", { name: /Leo/ }).getAttribute("aria-current")).toBe(
+        "true"
+      );
+      fireEvent.click(screen.getByRole("menuitem", { name: /Copilot/ }));
+
+      expect(onSelect).toHaveBeenCalledWith(null);
+    });
+
+    it(`opens a locked agent's profile from the short-pane dropdown instead of picking it (${COMPACT_ISSUE})`, () => {
+      const onOpenLocked = jest.fn();
+      const { onSelect } = renderRoster({
+        compact: true,
+        locked: {
+          onOpen: onOpenLocked,
+          note: "Your teammates need a valid Supporter license to chat.",
+        },
+      });
+
+      openCompactPicker("Copilot");
+      const maya = screen.getByRole("menuitem", { name: /Maya/ });
+      expect(within(maya).queryByLabelText("Locked")).not.toBeNull();
+      fireEvent.click(maya);
+
+      expect(onOpenLocked).toHaveBeenCalledWith("maya");
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it(`offers Copilot and New teammate in the short-pane dropdown while there are no agents yet, and New teammate runs its action (${COMPACT_ISSUE})`, () => {
+      const onNew = jest.fn();
+      renderRoster({ agents: [], compact: true, emptyHero: null, newAgent: { onClick: onNew } });
+
+      expect(screen.queryByRole("group")).toBeNull();
+      openCompactPicker("Copilot");
+      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+        "CopilotStarts fresh every chat.",
+        "New teammate",
+      ]);
+      fireEvent.click(screen.getByRole("menuitem", { name: "New teammate" }));
+
+      expect(onNew).toHaveBeenCalledTimes(1);
+    });
+
+    it(`marks pinned agents with a pin and a locked New teammate with a lock in the short-pane dropdown (${COMPACT_ISSUE})`, () => {
+      renderRoster({
+        agents: [pinned(LEO, 1), COCO],
+        compact: true,
+        newAgent: { onClick: jest.fn(), locked: true },
+      });
+
+      openCompactPicker("Copilot");
+
+      expect(
+        within(screen.getByRole("menuitem", { name: /Leo/ })).queryByLabelText("Pinned")
+      ).not.toBeNull();
+      expect(
+        within(screen.getByRole("menuitem", { name: /Coco/ })).queryByLabelText("Pinned")
+      ).toBeNull();
+      expect(
+        within(screen.getByRole("menuitem", { name: /New teammate/ })).queryByLabelText("Locked")
+      ).not.toBeNull();
     });
 
     it("selects an agent picked from the More menu, which lists each agent's name and title", () => {

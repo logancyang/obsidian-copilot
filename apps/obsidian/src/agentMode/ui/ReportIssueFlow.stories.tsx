@@ -132,7 +132,11 @@ export const UploadFailed: StoryObj<ReportIssueFlowProps> = {
     <AtStep
       steps={[PREPARE, UPLOAD]}
       props={{
-        upload: async () => ({ ok: false, error: "Upload failed (HTTP 502)." }),
+        upload: async () => ({
+          ok: false,
+          error:
+            "Your Copilot 4.0.20 is out of date. Update to 4.1.0, the latest version, then report again.",
+        }),
       }}
     />
   ),

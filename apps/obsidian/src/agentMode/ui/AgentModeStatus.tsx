@@ -1,11 +1,20 @@
 import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
-import { useBackendAuthState } from "@/agentMode/session/useBackendAuthState";
 import {
+  defineChatCardSlot,
+  NO_PLACED_CHAT_CARDS,
+  type ChatCardContext,
+} from "@/agentMode/ui/chatCards";
+import { SignInCard } from "@/agentMode/ui/SignInCard";
+import { useBackendAuthState } from "@/agentMode/session/useBackendAuthState";
+import { SIGN_IN_OFFER, type BackendDescriptor, type SignInOffer } from "@/agentMode/session/types";
+import {
+  findBackendDescriptor,
   useBackendInstallState,
   useManagedInstallActionState,
   useSessionBackendDescriptor,
 } from "@/agentMode/ui/useBackendDescriptor";
 import { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { TextButton } from "@/components/ui/button";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { Notice } from "obsidian";
@@ -102,6 +111,19 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
             ? handleUpgrade
             : () => descriptor.openInstallUI(plugin.app, plugin.manifest),
         }}
+        // An older second install can stay selected after the user updates, so the card keeps asking.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1075
+        note={
+          !upgrading && (
+            <>
+              Also check whether you have multiple versions installed and make sure you{" "}
+              <TextButton onClick={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}>
+                set up the correct path
+              </TextButton>
+              .
+            </>
+          )
+        }
       />
     );
   }
@@ -122,19 +144,11 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
 
   if (descriptor.auth && auth.status && !auth.status.signedIn) {
     return (
-      <AgentStatusCard
-        message={
-          auth.signingIn
-            ? `Signing in to ${descriptor.displayName}…`
-            : `${descriptor.displayName} not signed in`
-        }
-        action={
-          auth.signingIn
-            ? auth.url
-              ? { label: "Open sign-in page", href: auth.url }
-              : undefined
-            : { label: "Sign in", onClick: auth.signIn }
-        }
+      <SignInCard
+        agentName={descriptor.displayName}
+        signingIn={auth.signingIn}
+        signInUrl={auth.url}
+        onSignIn={auth.signIn}
       />
     );
   }
@@ -185,3 +199,49 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
     />
   );
 };
+
+interface FailedReplySignInCardProps {
+  descriptor: BackendDescriptor;
+  offer: SignInOffer;
+  chat: ChatCardContext["chat"];
+}
+
+const FailedReplySignInCard: React.FC<FailedReplySignInCardProps> = ({
+  descriptor,
+  offer,
+  chat,
+}) => {
+  const auth = useBackendAuthState(descriptor);
+  // Signing in replaces only an account login; offering it for a rejected API key would move the user onto a subscription they did not choose.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1029
+  if (!auth.status?.accountLogin) return null;
+  if (offer.signInStarted && !auth.signingIn && auth.status?.signedIn) return null;
+  return (
+    <div className="tw-mx-3 tw-my-2">
+      <SignInCard
+        agentName={descriptor.displayName}
+        signingIn={auth.signingIn}
+        signInUrl={auth.url}
+        onSignIn={() => {
+          auth.signIn();
+          chat.updateChatState(SIGN_IN_OFFER, (current) =>
+            current ? { ...current, signInStarted: true } : current
+          );
+        }}
+      />
+    </div>
+  );
+};
+
+export const signInCardSlot = defineChatCardSlot({
+  key: SIGN_IN_OFFER,
+  place: (offer) =>
+    offer
+      ? [{ id: "sign-in", afterUserMessageId: offer.afterUserMessageId }]
+      : NO_PLACED_CHAT_CARDS,
+  render: (offer, _cardId, { chat }) => {
+    const descriptor = offer && findBackendDescriptor(offer.backendId);
+    if (!offer || !descriptor?.auth) return null;
+    return <FailedReplySignInCard descriptor={descriptor} offer={offer} chat={chat} />;
+  },
+});

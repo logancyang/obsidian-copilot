@@ -8,7 +8,7 @@ Miyo is a local-first knowledge service built for more than one plugin. It can s
 
 Semantic search from Copilot V3 has moved to Miyo. Connect Miyo and turn on **Semantic search for agents** for a more powerful local-first path. Copilot no longer exposes controls for its old in-plugin index.
 
-When you upgrade, Copilot removes its retired index settings and recognized index files. It deletes only files that match Copilot's exact legacy index naming scheme. Other files in your vault and Obsidian configuration folder are left alone. If cleanup fails, Copilot names the folder so you can remove the old index files manually.
+When you update, Copilot removes its retired index settings and recognized index files. It deletes only files that match Copilot's exact legacy index naming scheme. Other files in your vault and Obsidian configuration folder are left alone. If cleanup fails, Copilot names the folder so you can remove the old index files manually.
 
 ## How Copilot Chat searches
 
@@ -20,7 +20,7 @@ Copilot Chat can combine three kinds of search:
 
 You can ask naturally, such as “Find everything I have written about memory consolidation,” or say “Use Miyo” when you want semantic search explicitly. Search results become context for the model you selected, so the model still receives the excerpts Copilot Chat uses in its answer.
 
-With **Semantic search for agents** on, agents search your notes with Miyo and file search for any question your notes might answer before turning to the web.
+With **Semantic search for agents** on, agents run a Miyo search only when you ask about your notes, or what you wrote, saved, decided, or planned, such as “What did I write about closures?” or “Find my notes on the trip.” Each Miyo search runs alongside file search for exact names and terms. Agents answer general, coding, and outside questions without a Miyo search, and work on a note you attached or named directly.
 
 Each Miyo search appears in the chat as a card with the query and, when available, how many notes it found, or why the search failed.
 
@@ -35,7 +35,7 @@ Open **Settings → Copilot → Miyo** and choose one connection:
 - **Local** discovers Miyo on this device. Download and open Miyo, select **Connect**, and register the current vault if prompted. On mobile this option is disabled, because Copilot cannot discover a Miyo server on a phone or tablet.
 - **Remote server** connects using a server address such as `http://miyo-home:8742`. Enter the same Tailscale URL on your computers and select **Connect**. You do not need Miyo installed on the computer running Copilot.
 
-Selecting a connection option or editing the address leaves the current connection running. Select **Connect** to apply the chosen connection. The saved remote address and feature preferences are retained. An incomplete address is not saved as an active endpoint. Existing remote configurations remain selected after an upgrade.
+Selecting a connection option or editing the address leaves the current connection running. Select **Connect** to apply the chosen connection. The saved remote address and feature preferences are retained. An incomplete address is not saved as an active endpoint. Existing remote configurations remain selected after an update.
 
 The badge beside the saved connection option shows **Connected**, **Checking…**, or **Offline**. It stays beside that option while you browse another. When the saved connection is selected, **Check connection** checks it again and **Disconnect** turns it off. Selecting another option or changing the remote address shows **Connect** instead.
 

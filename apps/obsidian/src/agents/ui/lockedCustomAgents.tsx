@@ -5,7 +5,7 @@ import {
 } from "@/agents/customAgentsGate";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { AGENTS_MENTION_CATEGORY } from "@/agents/ui/agentMentionOptions";
-import { NewAgentButton } from "@/agents/ui/AgentRoster";
+import type { NewAgentButtonProps } from "@/agents/ui/AgentRoster";
 import {
   CustomAgentsUpsellModal,
   type CustomAgentsUpsellMedium,
@@ -16,7 +16,7 @@ import type { CategoryOption } from "@/components/chat-components/hooks/useAtMen
 import { useApp } from "@/context";
 import { ensureEntitlement } from "@/plusUtils";
 import type { App } from "obsidian";
-import React, { useContext, useMemo } from "react";
+import { useContext, useMemo } from "react";
 
 let runningCheck: Promise<void> | null = null;
 
@@ -57,38 +57,24 @@ export function openLockedAgentProfile(app: App, openProfile: () => void): Promi
   return checkLicenseOnce(app, openProfile);
 }
 
-interface LockedNewAgentButtonProps {
-  emphasized: boolean;
-  onUnlocked: () => void;
-}
-
-function LockedNewAgentButton({
-  emphasized,
-  onUnlocked,
-}: LockedNewAgentButtonProps): React.ReactElement {
-  const app = useApp();
-  const agents = useCustomAgents(useContext(CustomAgentStoreContext));
-  return (
-    <NewAgentButton
-      emphasized={emphasized}
-      locked
-      onClick={() => void openLockedCustomAgents(app, "custom_agent_dialog", agents, onUnlocked)}
-    />
-  );
-}
-
 export interface NewAgentButtonOptions {
   emphasized: boolean;
   onCreate: () => void;
 }
 
-export function renderNewAgentButton(
+export function useNewAgentAction(
   gate: CustomAgentsGate,
   { emphasized, onCreate }: NewAgentButtonOptions
-): React.ReactElement | undefined {
-  if (gate === "full") return <NewAgentButton emphasized={emphasized} onClick={onCreate} />;
+): NewAgentButtonProps | undefined {
+  const app = useApp();
+  const agents = useCustomAgents(useContext(CustomAgentStoreContext));
+  if (gate === "full") return { emphasized, onClick: onCreate };
   if (gate === "locked") {
-    return <LockedNewAgentButton emphasized={emphasized} onUnlocked={onCreate} />;
+    return {
+      emphasized,
+      locked: true,
+      onClick: () => void openLockedCustomAgents(app, "custom_agent_dialog", agents, onCreate),
+    };
   }
   return undefined;
 }

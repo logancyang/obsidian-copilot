@@ -56,7 +56,7 @@ import { useRefreshEmptyLandingOnContextSourceChange } from "@/projects/hooks/us
 import { useAgentModelPicker } from "@/agentMode/ui/useAgentModelPicker";
 import { useAgentModePicker } from "@/agentMode/ui/useAgentModePicker";
 import { useSessionBackendDescriptor } from "@/agentMode/ui/useBackendDescriptor";
-import { pickRandomGreeting } from "@/agentMode/ui/landingGreetings";
+import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { backendRegistry, listBackendDescriptors } from "@/agentMode/backends/registry";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import {
@@ -93,7 +93,7 @@ import {
   unlockCustomAgents,
   useReadOnlyChatAgent,
 } from "@/agents/ui/LockedAgentNotices";
-import { openLockedAgentProfile, renderNewAgentButton } from "@/agents/ui/lockedCustomAgents";
+import { openLockedAgentProfile, useNewAgentAction } from "@/agents/ui/lockedCustomAgents";
 import { agentComposerHint, useAgentHomeSelection } from "@/agents/ui/useAgentHomeSelection";
 import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { useAgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
@@ -138,6 +138,9 @@ interface AgentHomeProps {
 }
 
 const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
+// A chat pane under this height, as in a sidebar split top and bottom, picks its teammate from one dropdown line.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1078
+const SHORT_PANE_PX = 600;
 
 const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   backend,
@@ -175,6 +178,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const replyRunning = draft.loading || isReplyRunning;
 
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const shortPane = useIsShorterThan(rootEl, SHORT_PANE_PX);
   const [transcriptEl, setTranscriptEl] = useState<HTMLDivElement | null>(null);
   const [openedTask, setOpenedTask] = useState<{ sessionId: string; toolCallId: string } | null>(
     null
@@ -495,7 +499,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         }),
     }).open();
   }, [app, customAgents, getAgentModelChoices, selectAgent, focusInput, insertTextWithPills]);
-  const newAgentButton = renderNewAgentButton(customAgentsGate, {
+  const newAgent = useNewAgentAction(customAgentsGate, {
     emphasized: agentHome.agents.length === 0,
     onCreate: openCreateAgentDialog,
   });
@@ -600,9 +604,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   });
   const projectPlacement = placementRef.current;
   const isProjectContextInline = projectPlacement?.standalone === true;
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- sessionId intentionally re-rolls the otherwise argument-free greeting factory
-  const greeting = useMemo(() => pickRandomGreeting(), [sessionId]);
 
   useEffect(() => {
     if (isLanding) void handleLoadChatHistory();
@@ -843,13 +844,14 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     ) : null;
 
   const showProjectHero = isProjectLanding && !isOrphanedProject;
-  const heroText = showProjectHero ? `Chat in ${projectName}` : greeting;
+  const heroText = `Chat in ${projectName}`;
   const hero = (
     <AgentRoster
       agents={agentHome.agents}
       selectedSlug={agentHome.selected?.slug ?? null}
       onSelect={(slug) => void agentHome.select(slug)}
-      newAgentButton={newAgentButton}
+      newAgent={newAgent}
+      compact={shortPane}
       onOpenProfile={profile.open}
       onTogglePin={(agent) => {
         if (customAgents) void toggleAgentPin(customAgents, agent);
@@ -865,16 +867,20 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
             }
           : undefined
       }
+      // Outside a project the home shows no greeting: it said nothing and cost a short pane its room.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1072
       emptyHero={
-        <div className="tw-flex tw-min-w-0 tw-items-center tw-justify-center tw-gap-3">
-          {!newAgentButton && <CopilotBrandIcon className="tw-size-6 tw-shrink-0 tw-text-normal" />}
-          <TruncatedText
-            className="tw-min-w-0 tw-text-3xl tw-font-[330] tw-text-normal"
-            tooltipContent={heroText}
-          >
-            {heroText}
-          </TruncatedText>
-        </div>
+        showProjectHero && (
+          <div className="tw-flex tw-min-w-0 tw-items-center tw-justify-center tw-gap-3">
+            {!newAgent && <CopilotBrandIcon className="tw-size-6 tw-shrink-0 tw-text-normal" />}
+            <TruncatedText
+              className="tw-min-w-0 tw-text-3xl tw-font-[330] tw-text-normal"
+              tooltipContent={heroText}
+            >
+              {heroText}
+            </TruncatedText>
+          </div>
+        )
       }
     />
   );
@@ -1041,6 +1047,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                 )}
                 {isLanding ? (
                   <AgentLandingStack
+                    compactHero={shortPane}
                     hero={hero}
                     composer={
                       <>

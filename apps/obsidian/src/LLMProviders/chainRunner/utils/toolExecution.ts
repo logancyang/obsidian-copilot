@@ -144,13 +144,6 @@ function getToolDisplayName(toolName: string): string {
     youtubeTranscription: "YouTube transcription",
     writeFile: "file editor",
     editFile: "file editor",
-    obsidianDailyNote: "daily note (CLI)",
-    obsidianRandomRead: "random note (CLI)",
-    obsidianProperties: "properties (CLI)",
-    obsidianTasks: "tasks (CLI)",
-    obsidianLinks: "links (CLI)",
-    obsidianTemplates: "templates (CLI)",
-    obsidianBases: "bases (CLI)",
   };
 
   return displayNameMap[toolName] || toolName;
@@ -169,13 +162,6 @@ function getToolEmoji(toolName: string): string {
     writeFile: "✏️",
     editFile: "🔄",
     readNote: "🔍",
-    obsidianDailyNote: "📅",
-    obsidianRandomRead: "🎲",
-    obsidianProperties: "🏷️",
-    obsidianTasks: "✅",
-    obsidianLinks: "🔗",
-    obsidianTemplates: "📄",
-    obsidianBases: "🗄️",
   };
 
   return emojiMap[toolName] || "🔧";

@@ -70,6 +70,23 @@ describe("AgentStatusCard", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
+    it("shows a caller-supplied note below the action", () => {
+      render(
+        <AgentStatusCard
+          tone="warning"
+          message="Claude update required"
+          action={{ label: "Update", onClick: jest.fn() }}
+          note="Check the install path."
+        />
+      );
+
+      const note = screen.getByText("Check the install path.");
+      expect(
+        screen.getByRole("button", { name: "Update" }).compareDocumentPosition(note) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
     it("keeps a busy action disabled", () => {
       render(
         <AgentStatusCard

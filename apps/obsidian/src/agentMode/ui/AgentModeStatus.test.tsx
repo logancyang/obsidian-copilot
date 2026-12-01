@@ -1,6 +1,12 @@
-import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
+import { AgentModeStatus, signInCardSlot } from "@/agentMode/ui/AgentModeStatus";
+import { fakeChat } from "@/agentMode/session/testing/fakeChat";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import type { BackendAuth, BackendDescriptor } from "@/agentMode/session/types";
+import {
+  SIGN_IN_OFFER,
+  type BackendAuth,
+  type BackendDescriptor,
+  type SignInOffer,
+} from "@/agentMode/session/types";
 import type { BackendAuthUiState } from "@/agentMode/session/useBackendAuthState";
 import type CopilotPlugin from "@/main";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -16,6 +22,7 @@ let authState: BackendAuthUiState;
 let managedInstallState: ReturnType<NonNullable<BackendDescriptor["managedInstall"]>["getState"]>;
 
 jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
+  findBackendDescriptor: (id: string) => (descriptor.id === id ? descriptor : undefined),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
   useSessionBackendDescriptor: () => descriptor,
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
@@ -167,6 +174,38 @@ describe("AgentModeStatus", () => {
       expect(run).toHaveBeenCalledTimes(2);
     });
 
+    it("adds a multiple-installs hint whose link opens the agent's configuration, and hides it while an update runs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1075", () => {
+      installState = {
+        kind: "incompatible",
+        source: "managed",
+        currentVersion: "2.1.205",
+        minVersion: "2.1.206",
+        message: "Claude Code 2.1.205 is not supported.",
+      };
+      descriptor = {
+        ...descriptor,
+        managedInstall: {
+          getState: jest.fn(() => managedInstallState),
+          subscribe: jest.fn(() => () => {}),
+          run: jest.fn(),
+        },
+      };
+      const plugin = { app: {}, manifest: { id: "copilot" } } as unknown as CopilotPlugin;
+
+      const { rerender } = render(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+
+      const hint = screen.getByText(/Also check whether you have multiple versions installed/);
+      expect(hint.textContent).toBe(
+        "Also check whether you have multiple versions installed and make sure you set up the correct path."
+      );
+      fireEvent.click(screen.getByRole("button", { name: "set up the correct path" }));
+      expect(descriptor.openInstallUI).toHaveBeenCalledWith(plugin.app, plugin.manifest);
+
+      managedInstallState = { kind: "running", label: "Downloading… 50%" };
+      rerender(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      expect(screen.queryByText(/multiple versions installed/)).toBeNull();
+    });
+
     it("keeps the full setup error and its Configure action under a state-based summary (https://github.com/Brevilabs/obsidian-copilot-private/issues/410)", () => {
       const message =
         "Could not read /opt/local/custom-agent-runtime/bin/claude. Check the configured path.";
@@ -262,6 +301,93 @@ describe("AgentModeStatus", () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(manager.applyHeldConfigChange).toHaveBeenCalledWith("claude");
       expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+    });
+  });
+
+  const ISSUE_1029 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1029";
+  const OFFER: SignInOffer = { backendId: "codex", afterUserMessageId: "u2", signInStarted: false };
+
+  describe("signInCardSlot", () => {
+    describe("place()", () => {
+      it("places the card after the message whose reply was refused, and nothing without an offer", () => {
+        expect(signInCardSlot.place(OFFER, [])).toEqual([
+          { id: "sign-in", afterUserMessageId: "u2" },
+        ]);
+        expect(signInCardSlot.place(null, [])).toEqual([]);
+      });
+    });
+
+    describe("render()", () => {
+      beforeEach(() => {
+        descriptor = {
+          id: "codex",
+          displayName: "Codex",
+          auth: {} as BackendAuth,
+        } as BackendDescriptor;
+        authState = {
+          status: { signedIn: true, accountLogin: true },
+          checking: false,
+          signingIn: false,
+          signingOut: false,
+          url: null,
+          signIn: jest.fn(),
+          cancelSignIn: jest.fn(),
+          signOut: jest.fn(),
+          failed: false,
+        };
+      });
+
+      function renderSlot(offer: SignInOffer = OFFER) {
+        const chat = fakeChat();
+        chat.updateChatState(SIGN_IN_OFFER, () => offer);
+        const view = render(
+          <>{signInCardSlot.render(offer, "sign-in", { plugin: {} as CopilotPlugin, chat })}</>
+        );
+        return { chat, view };
+      }
+
+      it(`${ISSUE_1029} offers Sign in when the account check accepted the login the agent rejected, and records that sign-in started`, () => {
+        const { chat } = renderSlot();
+
+        fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+        expect(authState.signIn).toHaveBeenCalledTimes(1);
+        expect(chat.readChatState(SIGN_IN_OFFER)?.signInStarted).toBe(true);
+      });
+
+      it(`${ISSUE_1029} hides once a sign-in started from the card completes`, () => {
+        const { view } = renderSlot({ ...OFFER, signInStarted: true });
+
+        expect(view.container.textContent).toBe("");
+      });
+
+      it("keeps the card while a sign-in started from it is still in progress", () => {
+        authState = { ...authState, signingIn: true };
+        renderSlot({ ...OFFER, signInStarted: true });
+
+        expect(screen.getByText("Signing in to Codex…")).toBeTruthy();
+      });
+
+      it(`${ISSUE_1029} shows nothing for a rejected API key, because signing in would replace it with a subscription the user did not choose`, () => {
+        authState = { ...authState, status: { signedIn: true, accountLogin: false } };
+        const { view } = renderSlot();
+
+        expect(view.container.textContent).toBe("");
+      });
+
+      it(`${ISSUE_1029} hides while the account check finds no login, because the chat's own sign-in card already offers it`, () => {
+        authState = { ...authState, status: { signedIn: false } };
+        const { view } = renderSlot();
+
+        expect(view.container.textContent).toBe("");
+      });
+
+      it("renders nothing for an agent Copilot has no sign-in for", () => {
+        descriptor = { ...descriptor, auth: undefined };
+        const { view } = renderSlot();
+
+        expect(view.container.textContent).toBe("");
+      });
     });
   });
 });
