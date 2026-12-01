@@ -3,6 +3,7 @@ import { logError } from "@/logger";
 import {
   backendsAtom,
   configuredModelsAtom,
+  copilotPlusLockedAtom,
   providersAtom,
   useModelManagement,
 } from "@/modelManagement";
@@ -32,9 +33,10 @@ export const ChatModelEnableList: React.FC = () => {
     [configuredModels, providers, enabledIds]
   );
 
+  const copilotLocked = useAtomValue(copilotPlusLockedAtom, { store: settingsStore });
   const groups = React.useMemo<ModelEnableGroup[]>(
-    () => buildModelEnableGroups(partition, false, query, false),
-    [partition, query]
+    () => buildModelEnableGroups(partition, false, query, false, undefined, copilotLocked),
+    [partition, query, copilotLocked]
   );
 
   const handleToggle = React.useCallback(

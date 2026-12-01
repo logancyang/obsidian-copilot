@@ -19,7 +19,7 @@ import {
 
 export type CopilotPlusModelsFetcher = () => Promise<BrevilabsModelsResponse | null>;
 
-// This predicate staying false on Reset Settings keeps the destructive `unregisterPlusProvider` cascade from firing:
+// This predicate staying false on Reset Settings keeps `revokePlusCredential` from clearing the preserved key:
 // https://github.com/logancyang/obsidian-copilot-preview/issues/259
 export function plusSyncNeeded(
   prev: Pick<CopilotSettings, "isPaidUser" | "plusLicenseKey">,
@@ -107,10 +107,10 @@ export async function syncCopilotPlusProvider(
 ): Promise<void> {
   try {
     if (!isPaidUser || !licenseKey) {
-      await api.setup.copilotPlus.unregisterPlusProvider();
+      await api.setup.copilotPlus.revokePlusCredential();
       // The locked "Copilot license required" rows render from the same cache,
       // so an install that never signs in has to read the (public) endpoint
-      // itself or it never learns the Plus models exist. Removal above is
+      // itself or it never learns the Plus models exist. Revocation above is
       // already done, so nothing here delays a sign-out, and the read abandons
       // itself the moment a sign-in makes the licensed sync the authority.
       // The cold-start retry carries over because it fires only on an empty

@@ -38,13 +38,14 @@ export function useChatModelPicker(params: {
   const { value, onChange, fallbackToFirst = true } = params;
   const entries = useAtomValue(chatBackendPickerAtom, { store: settingsStore });
   const settings = useSettingsValue();
+  const { isPaidUser, plusLicenseKey, copilotPlusCatalog } = settings;
 
   const lockedRows = React.useMemo(
     () =>
-      shouldPreviewCopilotModels(settings.providers)
-        ? lockedCopilotEntries(settings.copilotPlusCatalog)
+      shouldPreviewCopilotModels({ isPaidUser, plusLicenseKey })
+        ? lockedCopilotEntries(copilotPlusCatalog)
         : EMPTY_LOCKED_ROWS,
-    [settings.providers, settings.copilotPlusCatalog]
+    [isPaidUser, plusLicenseKey, copilotPlusCatalog]
   );
 
   const { models, byModelKey, idToModelKey } = React.useMemo(() => {

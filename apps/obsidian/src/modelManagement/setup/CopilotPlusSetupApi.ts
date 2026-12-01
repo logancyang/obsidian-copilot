@@ -79,10 +79,13 @@ export class CopilotPlusSetupApi {
     return { providerId, configuredModelIds };
   }
 
-  async unregisterPlusProvider(): Promise<void> {
+  // Signing out clears only this device's key: the provider and its models sync to every device,
+  // so deleting them reset everyone's model switches:
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/308
+  async revokePlusCredential(): Promise<void> {
     const existing = this.#findPlusProvider();
-    if (!existing) return;
-    await this.#coordinator.removeProvider(existing.providerId);
+    if (!existing || !(await this.#providers.getApiKey(existing.providerId))) return;
+    await this.#providers.setApiKey(existing.providerId, "");
   }
 
   #findPlusProvider(): Provider | undefined {

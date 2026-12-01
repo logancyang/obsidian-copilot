@@ -1,6 +1,7 @@
 import { logError } from "@/logger";
 import { getSettings, setSettings } from "@/settings/model";
 
+import { isLockedCopilotProvider } from "@/modelManagement/providers/copilotPlusAccess";
 import { providerNeedsSelfHostWarning } from "@/modelManagement/providers/selfHostPolicy";
 import type { BackendConfig, BackendType } from "@/modelManagement/types/persisted";
 import type { EnabledBackendEntry } from "@/modelManagement/types/runtime";
@@ -71,6 +72,9 @@ export class BackendConfigRegistry {
       const provider = configuredModel
         ? this.#providers.get(configuredModel.providerId)
         : undefined;
+      if (provider && isLockedCopilotProvider(provider, settings)) {
+        return { configuredModelId, state: "locked" };
+      }
       if (configuredModel && provider) {
         const needsSelfHostWarning =
           settings.enableSelfHostMode && providerNeedsSelfHostWarning(provider, settings);

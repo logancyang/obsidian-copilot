@@ -298,24 +298,51 @@ describe("CopilotPlusSetupApi", () => {
     });
   });
 
-  describe("unregisterPlusProvider()", () => {
-    it("removes the provider, its models, and their backend enrollment", async () => {
+  describe("revokePlusCredential()", () => {
+    it("clears this device's key but keeps the provider, its models, and their backend enrollment (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", async () => {
       const h = makeHarness();
       const reg = await register(h, [FLASH]);
       const flashId = reg.configuredModelIds[0];
 
-      await h.api.unregisterPlusProvider();
+      await h.api.revokePlusCredential();
 
-      expect(h.providers.list()).toHaveLength(0);
-      expect(h.models.list()).toHaveLength(0);
-      expect(h.enabledFor("chat")).not.toContain(flashId);
+      expect(await h.providers.getApiKey(reg.providerId)).toBeFalsy();
+      expect(h.providers.list()).toHaveLength(1);
+      expect(h.models.list().map((m) => m.configuredModelId)).toEqual([flashId]);
+      expect(h.enabledFor("chat")).toContain(flashId);
+      expect(h.enabledFor("opencode")).toContain(flashId);
+    });
+
+    it("signing back in keeps the same models and the user's switches (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", async () => {
+      const h = makeHarness();
+      const reg = await register(h, [FLASH]);
+      const flashId = reg.configuredModelIds[0];
+      await h.backends.disableModel("opencode", flashId);
+
+      await h.api.revokePlusCredential();
+      const again = await register(h, [FLASH]);
+
+      expect(again.configuredModelIds).toEqual([flashId]);
+      expect(h.enabledFor("chat")).toContain(flashId);
       expect(h.enabledFor("opencode")).not.toContain(flashId);
+      expect(await h.providers.getApiKey(reg.providerId)).toBe("lic-key");
+    });
+
+    it("announces no provider change on a device that never had the key, so agents do not restart", async () => {
+      const h = makeHarness();
+      await register(h, [FLASH], "");
+      const changed = jest.fn();
+      h.providers.subscribe(changed);
+
+      await h.api.revokePlusCredential();
+
+      expect(changed).not.toHaveBeenCalled();
     });
 
     it("does nothing when no Plus provider exists", async () => {
       const h = makeHarness();
       const before = h.providers.list();
-      await h.api.unregisterPlusProvider();
+      await h.api.revokePlusCredential();
       expect(h.providers.list()).toBe(before);
     });
   });

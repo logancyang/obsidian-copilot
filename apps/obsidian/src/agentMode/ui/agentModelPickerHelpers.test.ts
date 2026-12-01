@@ -164,6 +164,8 @@ const emptySettings = {
 
 const copilotPlusSettings = {
   ...emptySettings,
+  isPaidUser: true,
+  plusLicenseKey: "license",
   providers: { plus: { origin: { kind: "copilot-plus" } } },
 } as unknown as CopilotSettings;
 
@@ -297,7 +299,7 @@ describe("agentModelPickerHelpers", () => {
       expect(entries.some((entry) => entry._needsLicense)).toBe(false);
     });
 
-    it("previews nothing once the Copilot provider is registered, since the real models are there", () => {
+    it("previews nothing once this device is licensed, since the real models are there", () => {
       const entry = makeModelEntry("catalog-model");
       const descriptor = {
         ...makeDescriptor("opencode"),
@@ -314,6 +316,8 @@ describe("agentModelPickerHelpers", () => {
 
       const { entries } = buildPickerEntries(manager, [descriptor], {} as ModelActiveContext, {
         ...emptySettings,
+        isPaidUser: true,
+        plusLicenseKey: "license",
         providers: {
           "plus-1": {
             providerId: "plus-1",
@@ -326,6 +330,29 @@ describe("agentModelPickerHelpers", () => {
       });
 
       expect(entries.map((model) => model.name)).toEqual(["catalog-model"]);
+    });
+
+    it("still previews the upsell row on a device without a license that kept the synced Copilot models (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", () => {
+      const descriptor = {
+        ...makeDescriptor("opencode"),
+        routesCopilotModels: true,
+        getEnabledModelEntries: () => [],
+      } as unknown as BackendDescriptor;
+      const manager = {
+        getCachedModelCatalog: () => ({ availableModels: [] }),
+        getPreloadStatus: () => "ready",
+        getDefaultSelection: () => null,
+      } as unknown as AgentSessionManager;
+
+      const { entries } = buildPickerEntries(manager, [descriptor], {} as ModelActiveContext, {
+        ...copilotPlusSettings,
+        isPaidUser: false,
+        plusLicenseKey: "",
+      });
+
+      expect(entries.map((model) => [model.name, model._needsLicense])).toEqual([
+        ["copilot-plus-flash", true],
+      ]);
     });
 
     it("still shows a loading placeholder for a routing agent whose preload has not settled", () => {

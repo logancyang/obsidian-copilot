@@ -19,6 +19,7 @@ export {
   urlDestination,
 } from "./providers/providerDestination";
 export { providerNeedsSelfHostWarning } from "./providers/selfHostPolicy";
+export { isCopilotPlusLocked, isLockedCopilotProvider } from "./providers/copilotPlusAccess";
 export {
   providerNeedsResolvedApiKey,
   providerRequiresApiKey,
@@ -44,6 +45,7 @@ export {
   backendsAtom,
   configuredModelsAtom,
   copilotPlusCatalogAtom,
+  copilotPlusLockedAtom,
   providersAtom,
 } from "./state/atoms";
 

@@ -1,6 +1,6 @@
 import type { ModelSelectorEntry } from "@/components/ui/ModelSelector";
 import { ChatModelProviders } from "@/constants";
-import type { ModelInfo } from "@/modelManagement";
+import { isCopilotPlusLocked, type ModelInfo } from "@/modelManagement";
 import { DEFAULT_COPILOT_PLUS_CHAT_MODEL } from "@/plusUtils";
 import type { CopilotSettings } from "@/settings/model";
 
@@ -22,8 +22,10 @@ function previewedModel(catalog: CopilotSettings["copilotPlusCatalog"]): ModelIn
   return switchedOn.find((model) => model.id === defaultId) ?? switchedOn[0];
 }
 
-export function shouldPreviewCopilotModels(providers: CopilotSettings["providers"]): boolean {
-  return !Object.values(providers).some((provider) => provider.origin.kind === "copilot-plus");
+export function shouldPreviewCopilotModels(
+  settings: Pick<CopilotSettings, "isPaidUser" | "plusLicenseKey">
+): boolean {
+  return isCopilotPlusLocked(settings);
 }
 
 export function lockedCopilotEntries(

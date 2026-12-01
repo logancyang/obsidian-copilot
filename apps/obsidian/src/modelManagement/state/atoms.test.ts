@@ -1,7 +1,12 @@
 import { getSettings, resetSettings, setSettings, settingsStore } from "@/settings/model";
 import type { ConfiguredModel, Provider } from "@/modelManagement/types/persisted";
 
-import { chatBackendPickerAtom, byokProvidersAtom, visibleByokProvidersAtom } from "./atoms";
+import {
+  chatBackendPickerAtom,
+  byokProvidersAtom,
+  copilotPlusLockedAtom,
+  visibleByokProvidersAtom,
+} from "./atoms";
 
 function provider(id: string, origin: Provider["origin"], baseUrl?: string): Provider {
   return {
@@ -70,6 +75,20 @@ describe("atoms", () => {
       expect(warningById()["cloud-m"]).toBe(false);
     });
 
+    it("marks a Copilot model locked on a device without a license and ok once licensed (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", () => {
+      setSettings({
+        providers: { plus: provider("plus", { kind: "copilot-plus" }) },
+        configuredModels: [model("flash", "plus")],
+        backends: { chat: { enabledModels: ["flash"] } },
+        isPaidUser: false,
+        plusLicenseKey: "",
+      });
+      expect(settingsStore.get(chatBackendPickerAtom).map((e) => e.state)).toEqual(["locked"]);
+
+      setSettings({ isPaidUser: true, plusLicenseKey: "license" });
+      expect(settingsStore.get(chatBackendPickerAtom).map((e) => e.state)).toEqual(["ok"]);
+    });
+
     it("returns the same empty list on every read when no models are enabled", () => {
       setSettings({
         backends: { chat: { enabledModels: [] } },
@@ -118,6 +137,16 @@ describe("atoms", () => {
       const b = settingsStore.get(visibleByokProvidersAtom);
       expect(a).toHaveLength(0);
       expect(a).toBe(b);
+    });
+  });
+  describe("copilotPlusLockedAtom", () => {
+    it("is locked until this device has both a paid status and a license key", () => {
+      setSettings({ isPaidUser: false, plusLicenseKey: "" });
+      expect(settingsStore.get(copilotPlusLockedAtom)).toBe(true);
+      setSettings({ isPaidUser: true });
+      expect(settingsStore.get(copilotPlusLockedAtom)).toBe(true);
+      setSettings({ plusLicenseKey: "license" });
+      expect(settingsStore.get(copilotPlusLockedAtom)).toBe(false);
     });
   });
 });

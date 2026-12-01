@@ -9,11 +9,11 @@ import {
   backendsAtom,
   configuredModelsAtom,
   copilotPlusCatalogAtom,
+  copilotPlusLockedAtom,
   providersAtom,
   useModelManagement,
   type AgentType,
 } from "@/modelManagement";
-import { shouldPreviewCopilotModels } from "@/lib/lockedCopilotEntries";
 import { settingsStore } from "@/settings/model";
 import { useAtomValue } from "jotai";
 import React from "react";
@@ -61,7 +61,10 @@ export const ConfiguredModelEnableList: React.FC<ConfiguredModelEnableListProps>
     [configuredModels, providers, enabledIds, agentType, isOpencode]
   );
 
-  const copilotProviderMissing = shouldPreviewCopilotModels(providers);
+  const copilotProviderMissing = !Object.values(providers).some(
+    (provider) => provider.origin.kind === "copilot-plus"
+  );
+  const copilotLocked = useAtomValue(copilotPlusLockedAtom, { store: settingsStore });
   const copilotPlusCatalog = useAtomValue(copilotPlusCatalogAtom, { store: settingsStore });
 
   const groups = React.useMemo<ModelEnableGroup[]>(
@@ -71,9 +74,10 @@ export const ConfiguredModelEnableList: React.FC<ConfiguredModelEnableListProps>
         isOpencode,
         query,
         copilotProviderMissing,
-        copilotPlusCatalog
+        copilotPlusCatalog,
+        copilotLocked
       ),
-    [partition, isOpencode, query, copilotProviderMissing, copilotPlusCatalog]
+    [partition, isOpencode, query, copilotProviderMissing, copilotLocked, copilotPlusCatalog]
   );
 
   const handleToggle = React.useCallback(

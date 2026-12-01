@@ -535,6 +535,35 @@ describe("configuredModelGrouping", () => {
       expect(beforeRows).toHaveLength(0);
     });
 
+    it("keeps the kept Copilot rows switchable on a device without a license and says a license is required (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", () => {
+      const plusProvider: Provider = {
+        providerId: "plus-1",
+        providerType: "openai-compatible",
+        displayName: "Copilot",
+        origin: { kind: "copilot-plus" },
+        addedAt: 0,
+      };
+      const partition = {
+        byokPlusCandidates: [
+          {
+            configuredModel: model("m-plus", "plus-1", "copilot-plus-flash"),
+            provider: plusProvider,
+            enabled: false,
+          },
+        ],
+        agentOriginCandidates: [],
+      };
+
+      const [locked] = buildModelEnableGroups(partition, true, "", false, undefined, true);
+      const [licensed] = buildModelEnableGroups(partition, true, "", false, undefined, false);
+
+      expect(locked.destinationNote).toBe("Copilot license required");
+      expect(locked.rows.map((row) => [row.id, row.enabled, row.locked])).toEqual([
+        ["m-plus", false, undefined],
+      ]);
+      expect(licensed.destinationNote).toBeUndefined();
+    });
+
     it("adds no locked group for an agent that cannot route Copilot models", () => {
       const partition = {
         byokPlusCandidates: [],

@@ -25,7 +25,7 @@ export type EnabledBackendEntry =
     }
   | {
       configuredModelId: string;
-      state: "broken";
+      state: "broken" | "locked";
     };
 
 export interface ProviderDefinition {

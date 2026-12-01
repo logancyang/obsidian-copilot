@@ -405,8 +405,8 @@ export function resetSettings(): void {
     ...preservedTopLevelSecrets,
     // Reason: reset is not a sign-out event. Flipping `isPaidUser` to the
     // default `false` reads as sign-out to the settings subscriber, whose
-    // Plus reconcile tears down the preserved Plus provider, its models, and
-    // its keychain entry (`plusSyncNeeded` → `unregisterPlusProvider`). Keep
+    // Plus reconcile clears the preserved Plus provider's keychain entry
+    // (`plusSyncNeeded` → `revokePlusCredential`). Keep
     // the last server-confirmed paid state AND its original expiry bound until
     // the preserved license is revalidated — the expiry is tighten-only data
     // (`isEntitlementExpired`), so keeping it can only close the license UI

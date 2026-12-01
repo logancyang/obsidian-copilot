@@ -197,6 +197,27 @@ describe("BackendConfigRegistry", () => {
       expect(resolved[1].state).toBe("broken");
     });
 
+    it("marks Copilot models locked until this device is licensed, keeping the user's switches (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", async () => {
+      const providerId = await providers.add({
+        providerType: "openai-compatible",
+        displayName: "Copilot",
+        origin: { kind: "copilot-plus" },
+      });
+      const flashId = await models.add({
+        providerId,
+        info: { id: "copilot-plus-flash", displayName: "Flash" },
+      });
+      await registry.setEnabledModels(OPENCODE, [flashId]);
+      updateSetting("isPaidUser", false);
+      updateSetting("plusLicenseKey", "");
+
+      expect(registry.resolveEnabled(OPENCODE).map((e) => e.state)).toEqual(["locked"]);
+
+      updateSetting("isPaidUser", true);
+      updateSetting("plusLicenseKey", "license");
+      expect(registry.resolveEnabled(OPENCODE).map((e) => e.state)).toEqual(["ok"]);
+    });
+
     it("returns the same frozen empty list when no models are enabled", async () => {
       await registry.setEnabledModels(CHAT, []);
       updateSetting("enableSelfHostMode", true);

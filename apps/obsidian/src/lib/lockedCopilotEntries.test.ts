@@ -2,10 +2,6 @@ import { lockedCopilotEntries, shouldPreviewCopilotModels } from "./lockedCopilo
 
 import type { CopilotSettings } from "@/settings/model";
 
-function providerRows(providers: Record<string, unknown>): CopilotSettings["providers"] {
-  return providers as unknown as CopilotSettings["providers"];
-}
-
 const CATALOG: CopilotSettings["copilotPlusCatalog"] = {
   models: [
     { id: "copilot-plus-flash", displayName: "Copilot Plus Flash", description: "The default." },
@@ -22,23 +18,14 @@ const EMPTY_CATALOG: CopilotSettings["copilotPlusCatalog"] = {
 
 describe("lockedCopilotEntries", () => {
   describe("shouldPreviewCopilotModels()", () => {
-    it("previews when no Copilot provider is registered", () => {
-      expect(shouldPreviewCopilotModels(providerRows({}))).toBe(true);
-      expect(
-        shouldPreviewCopilotModels(
-          providerRows({ "byok-1": { providerId: "byok-1", origin: { kind: "byok" } } })
-        )
-      ).toBe(true);
+    it("previews on a device without a license, even when the synced Copilot models are kept (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", () => {
+      expect(shouldPreviewCopilotModels({ isPaidUser: false, plusLicenseKey: "" })).toBe(true);
+      expect(shouldPreviewCopilotModels({ isPaidUser: true, plusLicenseKey: "" })).toBe(true);
+      expect(shouldPreviewCopilotModels({ isPaidUser: false, plusLicenseKey: "key" })).toBe(true);
     });
 
-    it("stops previewing once the Copilot provider is registered, so locked copies never sit beside working models", () => {
-      expect(
-        shouldPreviewCopilotModels(
-          providerRows({
-            "plus-1": { providerId: "plus-1", origin: { kind: "copilot-plus" } },
-          })
-        )
-      ).toBe(false);
+    it("stops previewing once this device is licensed, so locked copies never sit beside working models", () => {
+      expect(shouldPreviewCopilotModels({ isPaidUser: true, plusLicenseKey: "key" })).toBe(false);
     });
   });
 

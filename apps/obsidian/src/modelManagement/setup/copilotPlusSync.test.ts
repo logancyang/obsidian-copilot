@@ -15,11 +15,11 @@ function makeApi() {
     providerId: "plus-1",
     configuredModelIds: [] as string[],
   }));
-  const unregisterPlusProvider = jest.fn(async () => {});
+  const revokePlusCredential = jest.fn(async () => {});
   const api = {
-    setup: { copilotPlus: { registerPlusProvider, unregisterPlusProvider } },
+    setup: { copilotPlus: { registerPlusProvider, revokePlusCredential } },
   } as unknown as ModelManagementApi;
-  return { api, registerPlusProvider, unregisterPlusProvider };
+  return { api, registerPlusProvider, revokePlusCredential };
 }
 
 function response(): BrevilabsModelsResponse {
@@ -104,12 +104,12 @@ describe("copilotPlusSync", () => {
 
   describe("syncCopilotPlusProvider()", () => {
     it("registers with the Keychain-hydrated token and the published lineup", async () => {
-      const { api, registerPlusProvider, unregisterPlusProvider } = makeApi();
+      const { api, registerPlusProvider, revokePlusCredential } = makeApi();
       signedIn("hydrated-token");
 
       await syncCopilotPlusProvider(api, true, "hydrated-token", async () => response());
 
-      expect(unregisterPlusProvider).not.toHaveBeenCalled();
+      expect(revokePlusCredential).not.toHaveBeenCalled();
       const input = registerPlusProvider.mock.calls[0][0];
       expect(input.apiKey).toBe("hydrated-token");
       expect(input.models?.map((m) => m.id)).toEqual(["copilot-plus-flash", "glm-5.2"]);
@@ -202,26 +202,26 @@ describe("copilotPlusSync", () => {
       { isPaidUser: false, licenseKey: "hydrated-token" },
       { isPaidUser: true, licenseKey: "" },
     ])(
-      "unregisters the provider and registers nothing when paid state or credential is missing",
+      "clears this device's Copilot key, keeping the synced provider and models, and registers nothing when paid state or credential is missing (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)",
       async ({ isPaidUser, licenseKey }) => {
-        const { api, registerPlusProvider, unregisterPlusProvider } = makeApi();
+        const { api, registerPlusProvider, revokePlusCredential } = makeApi();
 
         await syncCopilotPlusProvider(api, isPaidUser, licenseKey, async () => response());
 
         expect(registerPlusProvider).not.toHaveBeenCalled();
-        expect(unregisterPlusProvider).toHaveBeenCalledTimes(1);
+        expect(revokePlusCredential).toHaveBeenCalledTimes(1);
       }
     );
 
-    it("caches the lineup for an install that has never signed in, with removal already done before the read (https://github.com/Brevilabs/obsidian-copilot-private/issues/476)", async () => {
-      const { api, registerPlusProvider, unregisterPlusProvider } = makeApi();
+    it("caches the lineup for an install that has never signed in, with the key already cleared before the read (https://github.com/Brevilabs/obsidian-copilot-private/issues/476)", async () => {
+      const { api, registerPlusProvider, revokePlusCredential } = makeApi();
       const pending = deferredRead();
       const fetchModels = jest.fn(pending.read);
 
       const sync = syncCopilotPlusProvider(api, false, "", fetchModels);
       await flush();
 
-      expect(unregisterPlusProvider).toHaveBeenCalledTimes(1);
+      expect(revokePlusCredential).toHaveBeenCalledTimes(1);
       expect(fetchModels).toHaveBeenCalledTimes(1);
       expect(getSettings().copilotPlusCatalog.models).toEqual([]);
 
@@ -354,7 +354,7 @@ describe("copilotPlusSync", () => {
       }
     });
 
-    it("abandons a read still in flight when the user signs out, so removal never waits out the deadline (https://github.com/Brevilabs/obsidian-copilot-private/issues/319)", async () => {
+    it("abandons a read still in flight when the user signs out, so clearing the key never waits out the deadline (https://github.com/Brevilabs/obsidian-copilot-private/issues/319)", async () => {
       jest.useFakeTimers();
       try {
         const { api, registerPlusProvider } = makeApi();

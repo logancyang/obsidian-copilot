@@ -137,12 +137,15 @@ interface OriginGroup {
   kind: OriginKind;
 }
 
+const LICENSE_REQUIRED = "Copilot license required";
+
 export function buildModelEnableGroups(
   partition: CandidatePartition,
   isOpencode: boolean,
   query: string,
   copilotProviderMissing: boolean,
-  copilotPlusCatalog: PersistedCopilotPlusCatalog = EMPTY_PLUS_CATALOG
+  copilotPlusCatalog: PersistedCopilotPlusCatalog = EMPTY_PLUS_CATALOG,
+  copilotLocked = false
 ): ModelEnableGroup[] {
   const q = query.trim().toLowerCase();
   const out: OriginGroup[] = [];
@@ -167,7 +170,10 @@ export function buildModelEnableGroups(
   for (const [key, { provider, kind, rows }] of byProvider) {
     const label = provider.displayName;
     const destination = providerDestination(provider);
-    out.push({ group: { key: `byok:${key}`, label, destination, rows }, kind });
+    // Signed-out devices keep the Copilot rows and their switches, so the group says why they do not run:
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/308
+    const destinationNote = kind === "copilot-plus" && copilotLocked ? LICENSE_REQUIRED : undefined;
+    out.push({ group: { key: `byok:${key}`, label, destination, destinationNote, rows }, kind });
   }
 
   const bySubGroup = new Map<string, { label: string; rows: ModelEnableRow[] }>();
@@ -206,7 +212,7 @@ export function buildModelEnableGroups(
         group: {
           key: "locked:copilot-plus",
           label: "Copilot",
-          destinationNote: "Copilot license required",
+          destinationNote: LICENSE_REQUIRED,
           rows,
         },
         kind: "copilot-plus",

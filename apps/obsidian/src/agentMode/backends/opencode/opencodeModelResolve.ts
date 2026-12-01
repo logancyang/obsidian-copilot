@@ -3,6 +3,7 @@ import type { CopilotSettings } from "@/settings/model";
 import type { ConfiguredModel, Provider } from "@/modelManagement";
 import {
   capabilitiesFromConfiguredInfo,
+  isLockedCopilotProvider,
   providerNeedsSelfHostWarning,
   providerRequiresApiKey,
 } from "@/modelManagement";
@@ -88,7 +89,7 @@ export function opencodeEnabledModelEntries(
     const configuredModel = modelsById.get(configuredModelId);
     if (!configuredModel) continue;
     const provider = settings.providers[configuredModel.providerId];
-    if (!provider) continue;
+    if (!provider || isLockedCopilotProvider(provider, settings)) continue;
     const mapping = mapProviderToOpencodeId(provider);
     if (!mapping) continue;
     const baseModelId = opencodeWireBaseId(provider, configuredModel);
@@ -130,7 +131,8 @@ export function opencodeBlockedModels(
       (model) => model.configuredModelId === configuredModelId
     );
     const provider = configuredModel && settings.providers[configuredModel.providerId];
-    const mapping = provider && mapProviderToOpencodeId(provider);
+    if (!provider || isLockedCopilotProvider(provider, settings)) continue;
+    const mapping = mapProviderToOpencodeId(provider);
     if (!configuredModel || !mapping || mapping.native) continue;
     if (reportedProviderIds.has(mapping.id)) continue;
     baseModelIds.add(`${mapping.id}/${configuredModel.info.id}`);

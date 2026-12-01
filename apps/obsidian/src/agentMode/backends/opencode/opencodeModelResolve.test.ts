@@ -41,8 +41,12 @@ function makeSettings(args: {
   configuredModels?: ConfiguredModel[];
   providers?: Record<string, Provider>;
   enableSelfHostMode?: boolean;
+  licensed?: boolean;
 }): CopilotSettings {
+  const licensed = args.licensed ?? true;
   return {
+    isPaidUser: licensed,
+    plusLicenseKey: licensed ? "license" : "",
     backends:
       args.enabledModels === undefined ? {} : { opencode: { enabledModels: args.enabledModels } },
     configuredModels: args.configuredModels ?? [],
@@ -282,6 +286,24 @@ describe("opencodeModelResolve", () => {
       );
     });
 
+    it("leaves out Copilot models on a device without a license, so a kept row never runs (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", () => {
+      const settings = makeSettings({
+        enabledModels: ["cm1", "cm2"],
+        providers: {
+          p1: makeProvider("p1", { kind: "copilot-plus" }),
+          p2: makeProvider("p2", { kind: "byok", catalogProviderId: "anthropic" }),
+        },
+        configuredModels: [
+          makeModel("cm1", "p1", "copilot-plus-flash"),
+          makeModel("cm2", "p2", "claude-sonnet-4-6"),
+        ],
+        licensed: false,
+      });
+      expect(opencodeEnabledModelEntries(settings).map((e) => e.baseModelId)).toEqual([
+        "anthropic/claude-sonnet-4-6",
+      ]);
+    });
+
     it("skips models whose provider row is missing", () => {
       const settings = makeSettings({
         enabledModels: ["cm1"],
@@ -347,6 +369,17 @@ describe("opencodeModelResolve", () => {
         reason: "Blocked by your OpenCode settings",
         hint: expect.stringContaining("enabled_providers, disabled_providers, and policies"),
       });
+    });
+
+    it("does not blame OpenCode settings for a Copilot model a device without a license never sent (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", () => {
+      const locked = makeSettings({
+        enabledModels: ["m-plus"],
+        configuredModels: [makeModel("m-plus", "plus", "copilot-plus-flash")],
+        providers: { plus: makeProvider("plus", { kind: "copilot-plus" }) },
+        licensed: false,
+      });
+
+      expect(opencodeBlockedModels(locked, reported("opencode/grok-code"))).toBeNull();
     });
 
     it("leaves out a provider that has at least one reported model, even when some of its enabled models are missing", () => {

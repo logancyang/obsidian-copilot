@@ -230,7 +230,7 @@ export function buildPickerEntries(
     const backendModels = catalog?.availableModels ?? null;
     const hasNoCatalog = catalog === null;
     const preloadStatus = manager.getPreloadStatus(descriptor.id);
-    if (descriptor.routesCopilotModels && shouldPreviewCopilotModels(settings.providers)) {
+    if (descriptor.routesCopilotModels && shouldPreviewCopilotModels(settings)) {
       entries.push(
         ...lockedCopilotEntries(settings.copilotPlusCatalog, {
           group: descriptor.displayName,
