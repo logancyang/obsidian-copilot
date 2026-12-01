@@ -1,6 +1,7 @@
 import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
+import { TextButton } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@/lib/story";
-import type * as React from "react";
+import React from "react";
 
 type AgentStatusCardProps = React.ComponentProps<typeof AgentStatusCard>;
 
@@ -56,6 +57,21 @@ export const ManagedUpgradeRequired: StoryObj<AgentStatusCardProps> = {
     tone: "warning",
     message: "opencode v1.18.31 is not supported. Copilot requires opencode v2.0.3 or newer.",
     action: { label: "Update", onClick: () => undefined },
+  },
+};
+
+export const UpdateRequiredWithPathHint: StoryObj<AgentStatusCardProps> = {
+  args: {
+    summary: "Claude update required",
+    tone: "warning",
+    message: "Claude Code 2.1.205 is not supported. Copilot requires Claude Code 2.1.206 or newer.",
+    action: { label: "Configure Claude", onClick: () => undefined },
+    note: (
+      <>
+        Also check whether you have multiple versions installed and make sure you{" "}
+        <TextButton onClick={() => undefined}>set up the correct path</TextButton>.
+      </>
+    ),
   },
 };
 
