@@ -131,8 +131,7 @@ export function opencodeBlockedModels(
       (model) => model.configuredModelId === configuredModelId
     );
     const provider = configuredModel && settings.providers[configuredModel.providerId];
-    if (!provider || isLockedCopilotProvider(provider, settings)) continue;
-    const mapping = mapProviderToOpencodeId(provider);
+    const mapping = provider && mapProviderToOpencodeId(provider);
     if (!configuredModel || !mapping || mapping.native) continue;
     if (reportedProviderIds.has(mapping.id)) continue;
     baseModelIds.add(`${mapping.id}/${configuredModel.info.id}`);

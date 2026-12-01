@@ -371,17 +371,6 @@ describe("opencodeModelResolve", () => {
       });
     });
 
-    it("does not blame OpenCode settings for a Copilot model a device without a license never sent (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", () => {
-      const locked = makeSettings({
-        enabledModels: ["m-plus"],
-        configuredModels: [makeModel("m-plus", "plus", "copilot-plus-flash")],
-        providers: { plus: makeProvider("plus", { kind: "copilot-plus" }) },
-        licensed: false,
-      });
-
-      expect(opencodeBlockedModels(locked, reported("opencode/grok-code"))).toBeNull();
-    });
-
     it("leaves out a provider that has at least one reported model, even when some of its enabled models are missing", () => {
       const blocked = opencodeBlockedModels(
         settings,
