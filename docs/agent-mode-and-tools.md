@@ -78,7 +78,7 @@ For an existing or manually installed `@agentclientprotocol/codex-acp` adapter, 
 1. Open **Basic → Agents → Codex → Configure**.
 2. Choose **Download & install** under **Managed by Copilot**. Copilot shows elapsed time while connecting, downloaded bytes during transfer, then labels extraction, verification, and activation while it prepares Codex. It keeps your current installation until the replacement is ready. You do not need Node.js or npm.
 3. Click **Sign in**, finish authentication in your browser, and return to Obsidian. If the browser does not open, click **Open sign-in page**. You can cancel or retry sign-in. Existing credentials are reused when you use the same Codex profile.
-4. If you prefer your own adapter, use **My own installation** to Auto-detect it or enter its absolute path. You remain responsible for upgrades to that binary.
+4. If you prefer your own adapter, use **My own installation** to Auto-detect it or enter its absolute path. You remain responsible for updating it.
 5. Enable the models you want and choose a default.
 
 The **Authentication** section shows your signed-in ChatGPT email and plan when Codex provides them. Select **Sign out** beside the account to switch accounts. API-key authentication and accounts without an email show the signed-in badge without an email. An installed agent shows **Sign in required** until it is authenticated.
@@ -87,7 +87,7 @@ You can also choose **Sign in** on the chat's status card. For terminal login, r
 
 Switching to your own Codex binary removes unused managed downloads. Your custom binary and account credentials remain on your computer. Cancel is available during downloads; configuration changes finish before another action can start.
 
-If your adapter is below the supported minimum, select **Configure** in Settings to manage it. Copilot Chat also offers **Upgrade**, with shared progress and errors. Copilot uses the login stored by the bundled Codex CLI. Models added under **BYOK** do not join the Codex model list.
+If your adapter is below the supported minimum, select **Configure** in Settings to manage it. Copilot Chat also offers **Update**, with shared progress and errors. Copilot uses the login stored by the bundled Codex CLI. Models added under **BYOK** do not join the Codex model list.
 
 For Windows-specific installation help, see [Windows setup for Copilot Chat](agent-mode-windows-setup.md).
 
@@ -348,9 +348,9 @@ Without a Copilot Plus license key, the dialog opens on **OpenArtifacts access r
 
 If your Copilot license is not linked to an OpenArtifacts account, the first new page you publish, from the dialog or the agent, adds one line offering to link it, with a **Link account** link. Linking gets you an email when people you share with comment or ask for access. Copilot shows this once per vault, whichever way you publish, and records that in `.openartifacts/link-offer-shown`; delete that file to see the offer again.
 
-### Upgrading an agent
+### Updating an agent
 
-When an installed agent needs a supported version, select **Configure** in Basic → Agents. Copilot Chat offers **Upgrade** if Copilot can upgrade that installation. Both surfaces show the same progress and failures, including upgrades started in Configure. If an upgrade fails, retry in Configure or use **Retry** in Copilot Chat. A failed custom-path selection is reported in Configure and does not turn the upgrade action into a path-validation retry.
+When an installed agent needs a supported version, select **Configure** in Basic → Agents. Copilot Chat offers **Update** if Copilot can update that installation. Both surfaces show the same progress and failures, including updates started in Configure. If an update fails, retry in Configure or use **Retry** in Copilot Chat. A failed custom-path selection is reported in Configure and does not turn the update action into a path-validation retry.
 
 Image-only messages appear as "Image attachment" in the queue. Chats with only images use the same fallback title in tabs and Recent chats until a text or agent-generated title is available.
 
@@ -358,4 +358,4 @@ Image-only messages appear as "Image attachment" in the queue. Chats with only i
 
 When Copilot loads, managed Codex and OpenCode runtimes update to the version shipped with Copilot before that agent starts. Copilot Chat shows download progress, then opens a new chat when the agent is ready. Other agents remain usable during the download. A failed download leaves the previous supported runtime available and retries on a later load after 24 hours. Configure lets you retry immediately or select your own binary, which Copilot does not update automatically.
 
-Codex and OpenCode show **Update required** when the installed runtime is below the minimum supported by Copilot. An unsuccessful update keeps that installation unavailable until you upgrade it; only an older runtime that still meets the minimum remains usable. Configure lets you retry immediately. A new minimum requirement permits a fresh automatic update attempt even if a previous attempt was postponed. Custom binaries require a manual update.
+Codex and OpenCode show **Update required** when the installed runtime is below the minimum supported by Copilot. An unsuccessful update keeps that installation unavailable until you update it; only an older runtime that still meets the minimum remains usable. Configure lets you retry immediately. A new minimum requirement permits a fresh automatic update attempt even if a previous attempt was postponed. Custom binaries require a manual update.

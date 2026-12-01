@@ -702,7 +702,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           id: "copilot-license",
           title: "Copilot license",
           status: "action-required",
-          summary: "Copilot could not restore the previous paid status after the upgrade.",
+          summary: "Copilot could not restore the previous paid status after the update.",
           details: ["Re-enter the license key in Copilot Settings to restore paid features."],
         }
       : null;
@@ -719,7 +719,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           this.app,
           () => {},
           formatStartupMigrationSummary(items),
-          "Copilot upgrade summary",
+          "Copilot update summary",
           "Done",
           ""
         ).open();
