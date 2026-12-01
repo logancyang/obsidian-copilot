@@ -182,7 +182,7 @@ const meta = {
     hero: (
       <div className="tw-flex tw-items-center tw-justify-center tw-gap-3">
         <CopilotBrandIcon className="tw-size-6 tw-text-normal" />
-        <span className="tw-text-3xl tw-font-[330] tw-text-normal">Where should we start?</span>
+        <span className="tw-text-3xl tw-font-[330] tw-text-normal">Chat in Research</span>
       </div>
     ),
     composer: (
@@ -205,10 +205,12 @@ export const RelevantNotesPreview: StoryObj<AgentLandingStackProps> = {
 };
 
 export const GlobalLanding: StoryObj<AgentLandingStackProps> = {
+  args: { hero: null },
   render: (args) => <LandingCanvas args={args} project={false} />,
 };
 
 export const GlobalLandingRelevantNotesInSidePanel: StoryObj<AgentLandingStackProps> = {
+  args: { hero: null },
   render: (args) => <LandingCanvas args={args} project={false} relevantNotesInSidePanel />,
 };
 
@@ -278,11 +280,7 @@ function AgentHomeCanvas({
                 selectedSlug={selected?.slug ?? null}
                 onSelect={setSelectedSlug}
                 onTogglePin={() => {}}
-                emptyHero={
-                  <div className="tw-text-center tw-text-3xl tw-font-[330] tw-text-normal">
-                    What are you working on?
-                  </div>
-                }
+                emptyHero={null}
                 newAgentButton={
                   customAgentsAvailable && (
                     <NewAgentButton emphasized={agents.length === 0} onClick={() => {}} />

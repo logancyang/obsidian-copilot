@@ -106,15 +106,16 @@ export function AgentRoster({
     />
   );
 
-  // With no agents yet, the home keeps its greeting and offers "+" next to Copilot.
+  // With no agents yet, the home keeps its hero and offers "+" next to Copilot.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
   if (agents.length === 0) {
     return (
       <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center">
-        <div id={labelId} className="tw-min-w-0 tw-max-w-full">
-          {emptyHero}
-        </div>
+        <div className="tw-min-w-0 tw-max-w-full">{emptyHero}</div>
         {row}
+        <span id={labelId} hidden>
+          {ROSTER_QUESTION}
+        </span>
       </div>
     );
   }

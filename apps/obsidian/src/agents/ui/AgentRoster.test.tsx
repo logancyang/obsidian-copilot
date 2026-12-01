@@ -43,6 +43,7 @@ interface RenderOptions {
   onOpenProfile?: (slug: string) => void;
   locked?: LockedRoster;
   needsSetup?: ReadonlySet<string>;
+  emptyHero?: React.ReactNode;
 }
 
 function renderRoster({
@@ -53,6 +54,7 @@ function renderRoster({
   onOpenProfile,
   locked,
   needsSetup,
+  emptyHero = <h2>What are you working on?</h2>,
 }: RenderOptions = {}) {
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   const onSelect = jest.fn();
@@ -63,7 +65,7 @@ function renderRoster({
         agents={agents}
         selectedSlug={selectedSlug}
         onSelect={onSelect}
-        emptyHero={<h2>What are you working on?</h2>}
+        emptyHero={emptyHero}
         newAgentButton={newAgentButton}
         onOpenProfile={onOpenProfile}
         onTogglePin={onTogglePin}
@@ -282,17 +284,32 @@ describe("AgentRoster", () => {
       expect(screen.queryByText("Starts fresh every chat.")).toBeNull();
     });
 
-    it(`keeps the hero it is given above a row of Copilot and the new-agent button while there are no agents yet (${CREATE_ISSUE})`, () => {
+    it(`keeps the hero it is given above a row of Copilot and the new-agent button, named Who do you want to talk to?, while there are no agents yet (${CREATE_ISSUE})`, () => {
       renderRoster({ agents: [], newAgentButton: <button type="button">New</button> });
 
       expect(screen.getByRole("heading", { name: "What are you working on?" })).not.toBeNull();
       expect(
-        within(screen.getByRole("group", { name: "What are you working on?" }))
+        within(screen.getByRole("group", { name: "Who do you want to talk to?" }))
           .getAllByRole("button")
           .map((button) => button.textContent)
       ).toEqual(["Copilot", "New"]);
       expect(screen.getByRole("button", { name: "Copilot", pressed: true })).not.toBeNull();
       expect(screen.queryByText("Starts fresh every chat.")).toBeNull();
+    });
+
+    it("shows only the named row of Copilot and the new-agent button when the home gives no hero, so a short pane keeps its room for https://github.com/Brevilabs/obsidian-copilot-private/issues/1072", () => {
+      renderRoster({
+        agents: [],
+        emptyHero: null,
+        newAgentButton: <button type="button">New</button>,
+      });
+
+      expect(screen.queryByRole("heading")).toBeNull();
+      expect(
+        within(screen.getByRole("group", { name: "Who do you want to talk to?" }))
+          .getAllByRole("button")
+          .map((button) => button.textContent)
+      ).toEqual(["Copilot", "New"]);
     });
 
     it(`opens the selected agent's profile from its big face above the row, named Open <name>'s profile and placed before the row in the tab order (${ISSUE})`, () => {
