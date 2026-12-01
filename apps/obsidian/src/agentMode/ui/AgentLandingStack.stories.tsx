@@ -1,5 +1,5 @@
 import type { CustomAgent } from "@/agents/CustomAgentStore";
-import { AgentRoster, NewAgentButton } from "@/agents/ui/AgentRoster";
+import { AgentRoster } from "@/agents/ui/AgentRoster";
 import { FirstAgentBannerView } from "@/agents/ui/FirstAgentBanner";
 import { FIVE_AGENTS, RECENT_CHATS } from "@/agents/ui/testing/rosterFixtures";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
@@ -229,11 +229,13 @@ function AgentHomeCanvas({
   initialSlug,
   project = false,
   customAgentsAvailable = true,
+  compact = false,
 }: {
   agents: readonly CustomAgent[];
   initialSlug: string | null;
   project?: boolean;
   customAgentsAvailable?: boolean;
+  compact?: boolean;
 }) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState(initialSlug);
@@ -274,6 +276,7 @@ function AgentHomeCanvas({
         )}
         <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-px-2">
           <AgentLandingStack
+            compactHero={compact}
             hero={
               <AgentRoster
                 agents={agents}
@@ -281,10 +284,11 @@ function AgentHomeCanvas({
                 onSelect={setSelectedSlug}
                 onTogglePin={() => {}}
                 emptyHero={null}
-                newAgentButton={
-                  customAgentsAvailable && (
-                    <NewAgentButton emphasized={agents.length === 0} onClick={() => {}} />
-                  )
+                compact={compact}
+                newAgent={
+                  customAgentsAvailable
+                    ? { emphasized: agents.length === 0, onClick: () => {} }
+                    : undefined
                 }
               />
             }
@@ -330,6 +334,14 @@ export const AgentHomeAgentSelected: StoryObj<AgentLandingStackProps> = {
 
 export const AgentHomeCopilotSelected: StoryObj<AgentLandingStackProps> = {
   render: () => <AgentHomeCanvas agents={FIVE_AGENTS} initialSlug={null} />,
+};
+
+export const ShortPaneAgentHomeAgentSelected: StoryObj<AgentLandingStackProps> = {
+  render: () => <AgentHomeCanvas agents={FIVE_AGENTS} initialSlug="coco" compact />,
+};
+
+export const ShortPaneAgentHomeCopilotSelected: StoryObj<AgentLandingStackProps> = {
+  render: () => <AgentHomeCanvas agents={FIVE_AGENTS} initialSlug={null} compact />,
 };
 
 export const AgentHomeAgentWithoutChats: StoryObj<AgentLandingStackProps> = {

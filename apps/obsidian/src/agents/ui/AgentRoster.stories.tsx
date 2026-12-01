@@ -1,5 +1,5 @@
 import { LockedHomeNote } from "@/agents/ui/LockedAgentNotices";
-import { AgentRoster, NewAgentButton, type AgentRosterProps } from "@/agents/ui/AgentRoster";
+import { AgentRoster, type AgentRosterProps } from "@/agents/ui/AgentRoster";
 import {
   COCO,
   FIVE_AGENTS,
@@ -55,6 +55,46 @@ export const NoAgents: StoryObj<AgentRosterProps> = {
 
 export const ThreeAgentsCopilotSelected: StoryObj<AgentRosterProps> = { render };
 
+export const CompactCopilotSelected: StoryObj<AgentRosterProps> = {
+  render,
+  args: { compact: true, newAgent: { onClick: () => {} } },
+};
+
+export const CompactAgentPicked: StoryObj<AgentRosterProps> = {
+  render,
+  args: { compact: true, selectedSlug: "coco", newAgent: { onClick: () => {} } },
+};
+
+export const CompactOnlyCopilotAndNew: StoryObj<AgentRosterProps> = {
+  render,
+  args: { compact: true, agents: [], emptyHero: null, newAgent: { onClick: () => {} } },
+};
+
+function OpenCompactPicker(args: Partial<AgentRosterProps>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current
+      ?.querySelector<HTMLButtonElement>("button")
+      ?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+  }, []);
+  return <div ref={ref}>{render(args)}</div>;
+}
+
+export const CompactMenuOpenWithPinnedTeammates: StoryObj<AgentRosterProps> = {
+  render: (args) => <OpenCompactPicker {...args} />,
+  args: {
+    compact: true,
+    agents: [{ ...LEO, pinnedAt: 1 }, { ...MAYA, pinnedAt: 2 }, COCO],
+    selectedSlug: "maya",
+    newAgent: { onClick: () => {} },
+  },
+};
+
+export const CompactMenuOpenOnlyCopilotAndNew: StoryObj<AgentRosterProps> = {
+  render: (args) => <OpenCompactPicker {...args} />,
+  args: { compact: true, agents: [], emptyHero: null, newAgent: { onClick: () => {} } },
+};
+
 export const AgentPickedWithTitle: StoryObj<AgentRosterProps> = {
   render,
   args: { selectedSlug: "coco", onOpenProfile: () => {} },
@@ -89,7 +129,7 @@ export const SixAgentsFillTheRow: StoryObj<AgentRosterProps> = {
   args: {
     agents: TWELVE_AGENTS.slice(0, 6),
     selectedSlug: "kai",
-    newAgentButton: <NewAgentButton onClick={() => {}} />,
+    newAgent: { onClick: () => {} },
   },
 };
 
@@ -104,7 +144,7 @@ export const AgentFromMoreMenuSelectedBesideNewAgentButton: StoryObj<AgentRoster
     agents: TWELVE_AGENTS,
     selectedSlug: "gus",
     onOpenProfile: () => {},
-    newAgentButton: <NewAgentButton onClick={() => {}} />,
+    newAgent: { onClick: () => {} },
   },
 };
 
@@ -127,7 +167,7 @@ export const ChineseNames: StoryObj<AgentRosterProps> = {
     ],
     selectedSlug: "xiao-zhu-shou",
     onOpenProfile: () => {},
-    newAgentButton: <NewAgentButton onClick={() => {}} />,
+    newAgent: { onClick: () => {} },
   },
 };
 
@@ -137,7 +177,7 @@ export const ProfileFaceAndNewAgentSlots: StoryObj<AgentRosterProps> = {
     agents: FIVE_AGENTS,
     selectedSlug: "coco",
     onOpenProfile: () => {},
-    newAgentButton: <NewAgentButton onClick={() => {}} />,
+    newAgent: { onClick: () => {} },
   },
 };
 
@@ -146,7 +186,7 @@ export const NoAgentsWithNewAgentButton: StoryObj<AgentRosterProps> = {
   args: {
     agents: [],
     emptyHero: null,
-    newAgentButton: <NewAgentButton emphasized onClick={() => {}} />,
+    newAgent: { emphasized: true, onClick: () => {} },
   },
 };
 
@@ -155,7 +195,7 @@ export const NoAgentsWithLockedNewAgentButton: StoryObj<AgentRosterProps> = {
   args: {
     agents: [],
     emptyHero: null,
-    newAgentButton: <NewAgentButton emphasized locked onClick={() => {}} />,
+    newAgent: { emphasized: true, locked: true, onClick: () => {} },
   },
 };
 
@@ -168,7 +208,7 @@ export const LockedAgentsWithoutValidLicense: StoryObj<AgentRosterProps> = {
       onOpen: () => {},
       note: <LockedHomeNote onUnlock={() => {}} />,
     },
-    newAgentButton: <NewAgentButton locked onClick={() => {}} />,
+    newAgent: { locked: true, onClick: () => {} },
   },
 };
 
@@ -179,7 +219,7 @@ export const OneAgentNeedsSetupOnThisDevice: StoryObj<AgentRosterProps> = {
     selectedSlug: "coco",
     onOpenProfile: () => {},
     needsSetup: new Set([LEO.slug]),
-    newAgentButton: <NewAgentButton onClick={() => {}} />,
+    newAgent: { onClick: () => {} },
   },
 };
 
@@ -189,7 +229,7 @@ export const PinnedTeammatesBeforeDivider: StoryObj<AgentRosterProps> = {
     agents: [{ ...LEO, pinnedAt: 1 }, { ...MAYA, pinnedAt: 2 }, COCO],
     selectedSlug: "maya",
     onOpenProfile: () => {},
-    newAgentButton: <NewAgentButton onClick={() => {}} />,
+    newAgent: { onClick: () => {} },
   },
 };
 
