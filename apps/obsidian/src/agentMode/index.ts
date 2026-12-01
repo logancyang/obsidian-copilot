@@ -91,6 +91,7 @@ import {
 import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
 import { trackTabStripShown } from "@/agentMode/ui/trackTabStripShown";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
+import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
 import {
   createDefaultAskUserQuestionPrompter,
@@ -425,6 +426,7 @@ export function createAgentSessionManager(
     persistenceManager,
     sessionIndex,
     chatExtensions: [
+      SIGN_IN_OFFER_EXTENSION,
       FEEDBACK_OFFER_EXTENSION,
       AGENT_DRAFT_CARD_EXTENSION,
       ...(connectionManager

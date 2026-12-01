@@ -70,6 +70,7 @@ export interface ApprovedRuleStore {
 export interface BackendAuthStatus {
   signedIn: boolean;
   label?: string;
+  accountLogin?: boolean;
 }
 
 export interface BackendSignInHandlers {
