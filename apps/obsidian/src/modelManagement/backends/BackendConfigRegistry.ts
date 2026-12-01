@@ -142,7 +142,7 @@ export class BackendConfigRegistry {
     const provider = model ? this.#providers.get(model.providerId) : undefined;
     if (!model || provider?.origin.kind !== "copilot-plus") return;
     const wireId = model.info.id;
-    // A Copilot model is deleted on sign-out and re-added on sign-in, so the user's toggle has to outlive the row:
+    // A Copilot model the service stops listing is deleted and re-added when listed again, so the user's toggle has to outlive the row:
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
     setSettings((cur) => ({
       copilotPlusModelChoices: {

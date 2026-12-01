@@ -154,14 +154,14 @@ describe("CopilotPlusSetupApi", () => {
       expect(h.enabledFor("opencode")).toEqual([flashId]);
     });
 
-    it("keeps a model the user turned off disabled after a sign-out removes the provider and a sign-in re-adds it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)", async () => {
+    it("keeps a model the user turned off disabled after signing out and back in (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", async () => {
       const h = makeHarness();
       const first = await register(h, [FLASH, EXTRA]);
       const extraId = h.configuredModelId(first.providerId, EXTRA.id);
       await h.backends.setModelEnabled("chat", extraId, false);
       await h.backends.setModelEnabled("opencode", extraId, false);
 
-      await h.api.unregisterPlusProvider();
+      await h.api.revokePlusCredential();
       const second = await register(h, [FLASH, EXTRA]);
 
       const flashId = h.configuredModelId(second.providerId, FLASH.id);
@@ -187,7 +187,7 @@ describe("CopilotPlusSetupApi", () => {
       expect(h.enabledFor("opencode")).toEqual([flashId, extraId]);
     });
 
-    it("keeps an off-by-default model the user turned on enabled after it is re-added (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)", async () => {
+    it("keeps an off-by-default model the user turned on enabled after signing out and back in (https://github.com/Brevilabs/obsidian-copilot-private/issues/308)", async () => {
       const h = makeHarness();
       const input = {
         providerType: "openai-compatible" as const,
@@ -204,7 +204,7 @@ describe("CopilotPlusSetupApi", () => {
         true
       );
 
-      await h.api.unregisterPlusProvider();
+      await h.api.revokePlusCredential();
       const second = await h.api.registerPlusProvider(input);
 
       const flashId = h.configuredModelId(second.providerId, FLASH.id);

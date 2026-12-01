@@ -164,7 +164,7 @@ export interface CopilotSettings {
   // One value because the lineup and which of it a license switches on must not disagree:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/319
   copilotPlusCatalog: PersistedCopilotPlusCatalog;
-  // Keyed by wire id, not configuredModelId, because a sign-out deletes the rows and a sign-in re-adds them under new ids:
+  // Keyed by wire id, not configuredModelId, because a model the service drops and lists again comes back under a new id:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1053
   copilotPlusModelChoices: CopilotPlusModelChoices;
   connectors: ConnectorConnection[];
