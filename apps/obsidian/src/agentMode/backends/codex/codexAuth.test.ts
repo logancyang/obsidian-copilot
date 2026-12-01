@@ -72,7 +72,8 @@ const child = () =>
   });
 
 const ACCOUNT = { type: "chatgpt", email: "zero@example.com", planType: "pro" };
-const SIGNED_IN = { signedIn: true, label: "zero@example.com (pro)" };
+const SIGNED_IN_RESULT = { signedIn: true, label: "zero@example.com (pro)" };
+const SIGNED_IN = { ...SIGNED_IN_RESULT, accountLogin: true };
 const serve = (account: unknown = ACCOUNT) => {
   const proc = child();
   proc.stdin.on("data", (data) => {
@@ -193,10 +194,16 @@ describe("codexAuth", () => {
       [ACCOUNT, SIGNED_IN],
       [
         { type: "chatgpt", email: "zero@example.com", planType: null },
-        { signedIn: true, label: "zero@example.com" },
+        { signedIn: true, label: "zero@example.com", accountLogin: true },
       ],
-      [{ type: "chatgpt", email: null, planType: "pro" }, { signedIn: true }],
-      [{ type: "apiKey", apiKey: "fixture-secret" }, { signedIn: true }],
+      [
+        { type: "chatgpt", email: null, planType: "pro" },
+        { signedIn: true, accountLogin: true },
+      ],
+      [
+        { type: "apiKey", apiKey: "fixture-secret" },
+        { signedIn: true, accountLogin: false },
+      ],
       [null, { signedIn: false }],
     ])(
       `reads account identity without exposing credentials %j: ${ISSUE}`,
@@ -252,6 +259,13 @@ describe("codexAuth", () => {
         }
       }
     );
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1029 marks only a ChatGPT login as an account login, so a rejected API key is never offered Sign in", async () => {
+      mockSpawn.mockReturnValueOnce(serve(ACCOUNT));
+      await expect(codexAuth.getStatus(settings)).resolves.toMatchObject({ accountLogin: true });
+
+      mockSpawn.mockReturnValueOnce(serve({ type: "apiKey" }));
+      await expect(codexAuth.getStatus(settings)).resolves.toMatchObject({ accountLogin: false });
+    });
     it(`ignores notifications and diagnostics while assembling a split account response: ${ISSUE}`, async () => {
       const proc = child();
       mockSpawn.mockReturnValue(proc);
@@ -431,7 +445,7 @@ describe("codexAuth", () => {
       await pending;
     });
     it(`preserves authenticated status when logout does not remove the account: ${ISSUE}`, async () => {
-      await expect(codexAuth.signOut!(settings)).resolves.toEqual(SIGNED_IN);
+      await expect(codexAuth.signOut!(settings)).resolves.toEqual(SIGNED_IN_RESULT);
     });
     it(`does not claim environment credentials were removed by CLI logout: ${ISSUE}`, async () => {
       await expect(
@@ -504,7 +518,9 @@ describe("codexAuth", () => {
           });
           return proc;
         });
-        await expect(codexAuth.signIn(configured(config), { onUrl })).resolves.toEqual(SIGNED_IN);
+        await expect(codexAuth.signIn(configured(config), { onUrl })).resolves.toEqual(
+          SIGNED_IN_RESULT
+        );
         expect(onUrl).toHaveBeenCalledTimes(1);
         expect(onUrl).toHaveBeenCalledWith(
           "https://auth.openai.com/oauth/authorize?client_id=test"

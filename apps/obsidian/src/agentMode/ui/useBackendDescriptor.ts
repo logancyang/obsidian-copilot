@@ -10,6 +10,7 @@ import {
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type {
   BackendDescriptor,
+  BackendId,
   InstallState,
   ManagedInstallActionState,
 } from "@/agentMode/session/types";
@@ -30,6 +31,10 @@ function managedInstallActionStateSignature(state: ManagedInstallActionState): s
     case "error":
       return JSON.stringify([state.kind, state.message]);
   }
+}
+
+export function findBackendDescriptor(id: BackendId): BackendDescriptor | undefined {
+  return backendRegistry[id];
 }
 
 export function useSessionBackendDescriptor(

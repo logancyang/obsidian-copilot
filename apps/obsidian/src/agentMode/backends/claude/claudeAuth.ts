@@ -14,6 +14,7 @@ const STATUS_TIMEOUT_MS = 10_000;
 export interface ClaudeAuthStatus {
   loggedIn: boolean;
   label?: string;
+  accountLogin?: boolean;
 }
 
 interface ClaudeAuthStatusJson {
@@ -31,7 +32,11 @@ function parseVerifiedClaudeAuthStatus(stdout: string): ClaudeAuthStatus {
   if (typeof parsed?.loggedIn !== "boolean")
     throw new Error("Unable to verify Claude authentication status.");
   if (!parsed.loggedIn) return { loggedIn: false };
-  return { loggedIn: true, label: buildAccountLabel(parsed) };
+  return {
+    loggedIn: true,
+    label: buildAccountLabel(parsed),
+    accountLogin: parsed.authMethod === "claude.ai",
+  };
 }
 
 function buildAccountLabel(s: ClaudeAuthStatusJson): string | undefined {

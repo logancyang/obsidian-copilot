@@ -34,6 +34,7 @@ describe("claudeAuth", () => {
       expect(await statusFor(out)).toEqual({
         loggedIn: true,
         label: "zero@example.com (max)",
+        accountLogin: true,
       });
     });
 
@@ -46,7 +47,18 @@ describe("claudeAuth", () => {
       expect(await statusFor(out)).toEqual({
         loggedIn: true,
         label: "bedrock (aws)",
+        accountLogin: false,
       });
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1029 reports an API key login as not an account login, so Sign in is never offered for it", async () => {
+      const out = JSON.stringify({
+        loggedIn: true,
+        authMethod: "api_key",
+        apiProvider: "firstParty",
+      });
+
+      expect(await statusFor(out)).toMatchObject({ loggedIn: true, accountLogin: false });
     });
 
     it("reports signed out for loggedIn:false", async () => {
