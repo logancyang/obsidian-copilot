@@ -1,3 +1,5 @@
+import { TOOL_CARD_KINDS } from "@/agentMode/toolCardKindOrder";
+import { ToolCardKindsContext } from "@/agentMode/ui/toolCardKinds";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ReactModal } from "@/components/modals/ReactModal";
@@ -275,7 +277,11 @@ class StoryErrorBoundary extends React.Component<StoryErrorBoundaryProps, StoryE
 }
 
 function StoryContent({ story }: { story: StoryDefinition }): React.ReactElement {
-  return <>{story.render()}</>;
+  return (
+    <ToolCardKindsContext.Provider value={TOOL_CARD_KINDS}>
+      {story.render()}
+    </ToolCardKindsContext.Provider>
+  );
 }
 
 function renderStoryContent(story: StoryDefinition): React.ReactElement {

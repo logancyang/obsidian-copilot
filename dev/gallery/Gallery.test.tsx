@@ -1,4 +1,6 @@
 import * as agentHomeShelfStories from "@/agentMode/ui/AgentHomeShelf.stories";
+import { TOOL_CARD_KINDS } from "@/agentMode/toolCardKindOrder";
+import { ToolCardKindsContext } from "@/agentMode/ui/toolCardKinds";
 import * as galleryHostStories from "@/components/gallery-hosts.stories";
 import * as badgeStories from "@/components/ui/badge.stories";
 import * as buttonStories from "@/components/ui/button.stories";
@@ -598,6 +600,44 @@ describe("Gallery", () => {
 
       const modalContent = render(modal.renderContent());
       expect(modalContent.getByText("Hook-backed modal")).toBeTruthy();
+
+      modalContent.unmount();
+      gallery.unmount();
+    });
+
+    it("renders every host's story under the app's tool card kinds, so a trail story draws the cards the plugin draws (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", () => {
+      function KindsProbe(): React.ReactElement {
+        const kinds = React.useContext(ToolCardKindsContext);
+        return <span>{kinds === TOOL_CARD_KINDS ? "App card kinds" : "Other card kinds"}</span>;
+      }
+      const catalog = createGalleryCatalog(
+        [
+          {
+            componentId: null,
+            storyModule: { default: { title: "Agent Mode/Trail" }, Leaf: { render: KindsProbe } },
+          },
+          {
+            componentId: null,
+            storyModule: {
+              default: {
+                title: "Agent Mode/Trail Modal",
+                parameters: { gallery: { host: "modal" } },
+              },
+              Modal: { render: KindsProbe },
+            },
+          },
+        ],
+        0
+      );
+      const gallery = render(<GalleryHarness catalog={catalog} />);
+      expect(gallery.getByText("App card kinds")).toBeTruthy();
+
+      selectStoryInTree(gallery, "Agent Mode/Trail Modal/Modal");
+      const modal = getGalleryModalMock().open.mock.calls[0][0] as unknown as {
+        renderContent(): React.ReactElement;
+      };
+      const modalContent = render(modal.renderContent());
+      expect(modalContent.getByText("App card kinds")).toBeTruthy();
 
       modalContent.unmount();
       gallery.unmount();

@@ -386,6 +386,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
     let customAgents: CustomAgentStore | undefined;
     let hiddenAgentChats: HiddenAgentChats | undefined;
+    let toolCardKinds: typeof import("@/agentMode").TOOL_CARD_KINDS | undefined;
     if (agentMode) {
       const [
         {
@@ -401,10 +402,12 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
           MAX_PROVIDED_TOOL_NAME_LENGTH,
           setFrameSinkVaultBasePath,
           SkillManager,
+          TOOL_CARD_KINDS,
         },
         { wireAgentModelDiscovery },
       ] = agentMode;
       this.CopilotAgentView = CopilotAgentView;
+      toolCardKinds = TOOL_CARD_KINDS;
       this.SessionsSidebarView = SessionsSidebarView;
       this.PlanPreviewView = PlanPreviewView;
       this.TurnDiffView = TurnDiffView;
@@ -532,15 +535,17 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.CopilotAgentView &&
       this.SessionsSidebarView &&
       this.PlanPreviewView &&
-      this.TurnDiffView
+      this.TurnDiffView &&
+      toolCardKinds
     ) {
       const AgentView = this.CopilotAgentView;
+      const agentToolCardKinds = toolCardKinds;
       const SidebarView = this.SessionsSidebarView;
       const PreviewView = this.PlanPreviewView;
       const DiffView = this.TurnDiffView;
       this.startedViewCreators.set(
         CHAT_AGENT_VIEWTYPE,
-        (leaf) => new AgentView(leaf, this, customAgents, hiddenAgentChats)
+        (leaf) => new AgentView(leaf, this, customAgents, hiddenAgentChats, agentToolCardKinds)
       );
       this.startedViewCreators.set(
         SESSIONS_SIDEBAR_VIEWTYPE,

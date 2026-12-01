@@ -11,7 +11,11 @@ import { toolUseLabel } from "@/agentMode/session/copilotToolCalls";
 import { useAgentTasks } from "@/agentMode/ui/AgentTasksContext";
 import { permissionRequesterName } from "@/agentMode/ui/taskDisplay";
 import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
-import { MemorySaveLines, memorySaveTrail } from "@/agents/agentMode/memorySaveCards";
+import {
+  MemorySaveLines,
+  memorySaveTrail,
+  type MemorySaveTrailExtras,
+} from "@/agents/agentMode/memorySaveCards";
 import { AgentReplyMessage } from "@/agents/agentMode/ui/AgentReplyMessage";
 import { relayRuns } from "@/agents/agentMode/agentRelays";
 import type { AgentReply } from "@/agents/agentReply";
@@ -183,7 +187,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             agentCancelCause={message.agentCancelCause}
             errorText={message.isErrorMessage ? message.message : undefined}
             fileChanges={message.fileChanges}
-            memorySaves={memorySaves}
+            extras={{ memorySaves } satisfies MemorySaveTrailExtras}
             onContinue={onContinue}
             onOpenFileChange={openFileChange}
           />

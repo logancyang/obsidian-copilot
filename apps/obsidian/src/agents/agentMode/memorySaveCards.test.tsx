@@ -227,7 +227,7 @@ describe("memorySaveCards", () => {
     it(`claims only the calls a save was placed at, and draws that call's saves in its place (${ISSUE_988})`, () => {
       const { app } = fakeApp();
       const memorySaves = { saves: [SAVE], byCall: new Map([["saved", [SAVE]]]), unplaced: [] };
-      const ctx = { tasks: null, memorySaves };
+      const ctx = { tasks: null, extras: { memorySaves } };
 
       expect(memorySaveCardKind.place(saveCall("saved", RULE), ctx)).toEqual({ joinKey: null });
       expect(memorySaveCardKind.place(saveCall("refused", RULE), ctx)).toBeNull();

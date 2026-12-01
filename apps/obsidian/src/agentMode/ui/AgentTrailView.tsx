@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useContext, useMemo } from "react";
 import { agentResponseText, buildAgentTrail } from "@/agentMode/ui/agentTrail";
 import type {
   AgentCancelCause,
@@ -13,6 +13,7 @@ import {
   foldActivityGroups,
   type ActivityGroupNode,
   type GroupedTrailNode,
+  type ToolCardKind,
 } from "@/agentMode/ui/activityGroups";
 import { activityLiveStep, isReasoningActive } from "@/agentMode/ui/activityLiveStep";
 import { CompactionRow } from "@/agentMode/ui/CompactionRow";
@@ -26,8 +27,8 @@ import { miyoResultPaths } from "@/miyo/agentMode/miyoSearchRun";
 import { useThinkingClock } from "@/agentMode/ui/useThinkingClock";
 import { useTrailExpansion, type TrailExpansion } from "@/agentMode/ui/useTrailExpansion";
 import { AgentTurnDurationIndicator } from "@/agentMode/ui/AgentTurnDurationIndicator";
-import type { MemorySaveTrail } from "@/agents/agentMode/memorySaveCards";
 import { useAgentTasks, type AgentTasksContextValue } from "@/agentMode/ui/AgentTasksContext";
+import { ToolCardKindsContext } from "@/agentMode/ui/toolCardKinds";
 import { AssistantResponseFooter } from "@/components/ui/AssistantResponseFooter";
 import { getVaultBase } from "@/utils/vaultPath";
 import { App } from "obsidian";
@@ -45,7 +46,7 @@ interface AgentTrailProps {
   agentCancelCause?: AgentCancelCause;
   errorText?: string;
   fileChanges?: TurnFileChange[];
-  memorySaves?: MemorySaveTrail | null;
+  extras?: unknown;
   onOpenFileChange?: (change: TurnFileChange) => void;
   onContinue?: () => void;
 }
@@ -91,7 +92,7 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
   agentCancelCause,
   errorText,
   fileChanges,
-  memorySaves,
+  extras,
   onOpenFileChange = noopOpenFileChange,
   onContinue,
 }) => {
@@ -128,12 +129,7 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
 
   return (
     <div className="tw-group/response tw-flex tw-flex-col tw-gap-1">
-      <LinearTrail
-        parts={parts}
-        isStreaming={isStreaming}
-        app={app}
-        memorySaves={memorySaves ?? null}
-      />
+      <LinearTrail parts={parts} isStreaming={isStreaming} app={app} extras={extras} />
       {notice ? (
         <div className="tw-text-error">
           <AgentMarkdownText text={notice} app={app} />
@@ -157,17 +153,19 @@ interface TrailContext {
   summaryCtx: ToolSummaryContext;
   miyoPaths: readonly string[];
   tasks: AgentTasksContextValue | null;
-  memorySaves: MemorySaveTrail | null;
+  extras: unknown;
+  kinds: readonly ToolCardKind[];
 }
 
 const LinearTrail: React.FC<{
   parts: AgentMessagePart[];
   isStreaming: boolean;
   app: App;
-  memorySaves: MemorySaveTrail | null;
-}> = ({ parts, isStreaming, app, memorySaves }) => {
+  extras: unknown;
+}> = ({ parts, isStreaming, app, extras }) => {
   const expansion = useTrailExpansion();
   const tasks = useAgentTasks();
+  const kinds = useContext(ToolCardKindsContext);
   const summaryCtx = useMemo(() => ({ vaultBase: getVaultBase(app) }), [app]);
   const ctx: TrailContext = {
     app,
@@ -176,9 +174,10 @@ const LinearTrail: React.FC<{
     summaryCtx,
     miyoPaths: miyoResultPaths(parts),
     tasks,
-    memorySaves,
+    extras,
+    kinds,
   };
-  const nodes = foldActivityGroups(buildAgentTrail(parts), ctx);
+  const nodes = foldActivityGroups(buildAgentTrail(parts), ctx, kinds);
   return (
     <div className="tw-flex tw-flex-col tw-gap-1">
       {nodes.map((node, i) =>
@@ -214,7 +213,7 @@ function renderNode(
           {node.kind.render(node.members, {
             app: ctx.app,
             tasks: ctx.tasks,
-            memorySaves: ctx.memorySaves,
+            extras: ctx.extras,
             open: ctx.expansion.isOpen(expansionId),
             onToggle: () => ctx.expansion.toggle(expansionId),
             renderCall: (part) =>
@@ -236,7 +235,7 @@ function renderNode(
     case "subagent": {
       // A sub-agent's calls get the same tool cards as the top level, so a task it launches keeps its card.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/793
-      const children = foldActivityGroups(node.children, ctx);
+      const children = foldActivityGroups(node.children, ctx, ctx.kinds);
       const lastChild = children[children.length - 1];
       const childTrailId = `${trailId}/subagent:${node.parent.id}`;
       return (

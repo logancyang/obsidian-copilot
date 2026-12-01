@@ -117,8 +117,11 @@ Then in either case:
   parser/serializer, Skills settings tab (reads `backends/registry.ts`
   for the brand list)" → `skills/`
 - "A tool call that gets its own card in the agent trail" → a `ToolCardKind`
-  (`ui/activityGroups.ts`) in the tool's feature module, listed in
-  `ui/toolCardKinds.tsx`
+  (`ui/activityGroups.ts`) in the tool's feature module, listed in the app's
+  `toolCardKindOrder.ts`, which sets the order the trail tries them. The trail
+  reads the list from `ToolCardKindsContext` (`ui/toolCardKinds.tsx`), which
+  the chat view and the component gallery provide. A kind reads anything else
+  it needs about the turn from `ctx.extras`, typed by the kind
 - "A feature's state on a chat, or a card it shows after a turn" → a
   `ChatStateKey` and `ChatExtension` (`session/chatExtension.ts`) plus a
   `ChatCardSlot` (`ui/chatCards.tsx`) in the feature's module; list the

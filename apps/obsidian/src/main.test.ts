@@ -66,6 +66,7 @@ jest.mock("@/utils/chatDeepLink", () => ({
 const mockSkillManagerDispose = jest.fn();
 const mockSkillManagerHasInstance = jest.fn(() => true);
 const mockHiddenAgentChats = {};
+const mockToolCardKinds = [{ place: () => null, render: () => null }];
 jest.mock("@/agentMode", () => ({
   SkillManager: {
     hasInstance: () => mockSkillManagerHasInstance(),
@@ -85,6 +86,7 @@ jest.mock("@/agentMode", () => ({
   TurnDiffView: jest.fn(),
   startCustomAgentChat: jest.fn(),
   MAX_PROVIDED_TOOL_NAME_LENGTH: 41,
+  TOOL_CARD_KINDS: mockToolCardKinds,
 }));
 jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: jest.fn() }));
 jest.mock("@/connectors/connectionManager");
@@ -781,6 +783,21 @@ describe("main", () => {
         expect(agentViewArgs?.[2]).toBe(store);
         expect(agentViewArgs?.[3]).toBe(mockHiddenAgentChats);
         expect(jest.mocked(SessionsSidebarView).mock.lastCall?.[2]).toBe(store);
+      });
+
+      it("hands the Agent Chat view the app's tool card kinds, since chat code may not import the features that own them (https://github.com/Brevilabs/obsidian-copilot-private/issues/995)", async () => {
+        (isDesktopRuntime as jest.Mock).mockReturnValue(true);
+        (startActiveWebTabTracking as jest.Mock).mockReturnValue({
+          activeLeafRef: {},
+          layoutRef: {},
+        });
+        const { plugin, finishStartup, openRegisteredView } = createLoadingPlugin();
+
+        plugin.onload();
+        await finishStartup();
+        openRegisteredView(CHAT_AGENT_VIEWTYPE);
+
+        expect(jest.mocked(CopilotAgentView).mock.lastCall?.[4]).toBe(mockToolCardKinds);
       });
 
       it("starts no connection manager on mobile, where connector logins cannot run", async () => {

@@ -1,8 +1,10 @@
+import { TOOL_CARD_KINDS } from "@/agentMode/toolCardKindOrder";
 import {
   foldActivityGroups,
   summarizeActivity,
   type ActivityMember,
   type GroupedTrailNode,
+  type ToolCardContext,
   type ToolCardKind,
 } from "@/agentMode/ui/activityGroups";
 import { buildAgentTrail, type RenderNode, type ToolCallPart } from "@/agentMode/ui/agentTrail";
@@ -36,6 +38,13 @@ const REASONING_MEMBER: ActivityMember = {
   part: { kind: "thought", text: "…" },
 };
 
+function foldWithAppKinds(
+  nodes: RenderNode[],
+  ctx: ToolCardContext = { tasks: null }
+): GroupedTrailNode[] {
+  return foldActivityGroups(nodes, ctx, TOOL_CARD_KINDS);
+}
+
 function types(nodes: GroupedTrailNode[]): string[] {
   return nodes.map((n) => n.type);
 }
@@ -49,7 +58,7 @@ function groupAt(nodes: GroupedTrailNode[], index: number) {
 describe("activityGroups", () => {
   describe("foldActivityGroups()", () => {
     it("folds a run of different tool families into one group", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Bash" }),
         action("c", { vendorToolName: "Edit" }),
@@ -59,7 +68,7 @@ describe("activityGroups", () => {
     });
 
     it("keeps a Miyo search out of the group so its card stays visible (https://github.com/Brevilabs/obsidian-copilot-private/issues/718)", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Grep" }),
         { type: "action", part: miyoSearchCall() },
@@ -185,7 +194,7 @@ describe("activityGroups", () => {
       };
 
       it("folds a write-render-fix loop on one drawing into one card, grouping the other tools after it", () => {
-        const grouped = foldActivityGroups([
+        const grouped = foldWithAppKinds([
           action("grep", { vendorToolName: "Grep" }),
           draw("w1"),
           render("r1"),
@@ -207,7 +216,7 @@ describe("activityGroups", () => {
       });
 
       it("opens the card with a failed first attempt so its retry joins it", () => {
-        const grouped = foldActivityGroups([
+        const grouped = foldWithAppKinds([
           action("bash", { vendorToolName: "Bash" }),
           draw("w1", { status: "failed" }),
           draw("w2"),
@@ -218,13 +227,13 @@ describe("activityGroups", () => {
       });
 
       it("starts a new card after a message, so a later change never joins an earlier card", () => {
-        const grouped = foldActivityGroups([draw("w1"), prose("Sheet 1 is in."), draw("w2")]);
+        const grouped = foldWithAppKinds([draw("w1"), prose("Sheet 1 is in."), draw("w2")]);
 
         expect(types(grouped)).toEqual(["toolCard", "text", "toolCard"]);
       });
 
       it("gives each drawing its own card", () => {
-        const grouped = foldActivityGroups([
+        const grouped = foldWithAppKinds([
           draw("w1"),
           draw("w2", {}, "Boards/Other.excalidraw.md"),
           draw("w3"),
@@ -238,13 +247,13 @@ describe("activityGroups", () => {
           type: "action",
           part: excalidrawToolCall("excalidraw_write", { operations: [] }, { id }),
         });
-        const grouped = foldActivityGroups([unknown("w1"), unknown("w2")]);
+        const grouped = foldWithAppKinds([unknown("w1"), unknown("w2")]);
 
         expect(types(grouped)).toEqual(["toolCard", "toolCard"]);
       });
 
       it("opens a card for a render with no card to join, like any other Excalidraw call", () => {
-        const grouped = foldActivityGroups([
+        const grouped = foldWithAppKinds([
           action("read", { vendorToolName: "Read" }),
           render("r1"),
           prose("The board looks right."),
@@ -255,7 +264,7 @@ describe("activityGroups", () => {
     });
 
     it("keeps a call that launched a session task out of the group, such as a background command (https://github.com/Brevilabs/obsidian-copilot-private/issues/749)", () => {
-      const grouped = foldActivityGroups(
+      const grouped = foldWithAppKinds(
         [
           action("a", { vendorToolName: "Read" }),
           action("b", { vendorToolName: "Read" }),
@@ -278,7 +287,7 @@ describe("activityGroups", () => {
           startedAtMs: 0,
         },
       };
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Bash" }),
         compaction,
@@ -293,7 +302,7 @@ describe("activityGroups", () => {
     });
 
     it("folds reasoning together with the tool calls around it", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         reasoning(),
         action("a", { vendorToolName: "Bash" }),
         reasoning(),
@@ -309,17 +318,17 @@ describe("activityGroups", () => {
     });
 
     it("leaves a lone tool call as a plain action row rather than a one-member group", () => {
-      const grouped = foldActivityGroups([action("a", { vendorToolName: "Read" }), prose()]);
+      const grouped = foldWithAppKinds([action("a", { vendorToolName: "Read" }), prose()]);
       expect(types(grouped)).toEqual(["action", "text"]);
     });
 
     it("leaves a lone reasoning block as a plain reasoning row", () => {
-      const grouped = foldActivityGroups([prose(), reasoning(), prose()]);
+      const grouped = foldWithAppKinds([prose(), reasoning(), prose()]);
       expect(types(grouped)).toEqual(["text", "reasoning", "text"]);
     });
 
     it("keeps a submitted question answer visible beside agent tools (https://github.com/Brevilabs/obsidian-copilot-private/issues/551)", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("shell", { vendorToolName: "Bash" }),
         action("answer", { userResponse: "Answered: Checklist" }),
         action("read", { vendorToolName: "Read" }),
@@ -328,7 +337,7 @@ describe("activityGroups", () => {
     });
 
     it("splits a run in two when prose interrupts it", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Bash" }),
         prose(),
@@ -339,7 +348,7 @@ describe("activityGroups", () => {
     });
 
     it("keeps a sub-agent launch as its own row and breaks the run around it", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Bash" }),
         { type: "subagent", parent: tool("t", { vendorToolName: "Task" }), children: [] },
@@ -352,7 +361,7 @@ describe("activityGroups", () => {
     it.each(["AskUserQuestion", "ExitPlanMode", "EnterPlanMode"])(
       "keeps %s out of a group so the user can still act on it",
       (vendorToolName) => {
-        const grouped = foldActivityGroups([
+        const grouped = foldWithAppKinds([
           action("a", { vendorToolName: "Read" }),
           action("b", { vendorToolName: "Bash" }),
           action("q", { vendorToolName }),
@@ -364,7 +373,7 @@ describe("activityGroups", () => {
     );
 
     it("keeps a backend-neutral switch-mode tool out of a group", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { toolKind: "read" }),
         action("b", { toolKind: "execute" }),
         action("plan", { toolKind: "switch_mode" }),
@@ -375,7 +384,7 @@ describe("activityGroups", () => {
     });
 
     it("groups an MCP tool that shares a bare name with an interactive native tool", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("q", { vendorToolName: "ExitPlanMode", mcpServer: "srv" }),
       ]);
@@ -384,7 +393,7 @@ describe("activityGroups", () => {
     });
 
     it("breaks the run on a plan checklist", () => {
-      const grouped = foldActivityGroups([
+      const grouped = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Bash" }),
         { type: "plan", part: { kind: "plan", entries: [] } },
@@ -395,14 +404,14 @@ describe("activityGroups", () => {
     });
 
     it("numbers groups by position so an id survives members streaming in", () => {
-      const first = foldActivityGroups([
+      const first = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Bash" }),
         prose(),
         action("c", { vendorToolName: "Read" }),
         action("d", { vendorToolName: "Bash" }),
       ]);
-      const grown = foldActivityGroups([
+      const grown = foldWithAppKinds([
         action("a", { vendorToolName: "Read" }),
         action("b", { vendorToolName: "Bash" }),
         prose(),
@@ -417,8 +426,8 @@ describe("activityGroups", () => {
     });
 
     it("returns the same canonical empty trail on every empty call", () => {
-      expect(foldActivityGroups([])).toEqual([]);
-      expect(foldActivityGroups([])).toBe(foldActivityGroups([]));
+      expect(foldWithAppKinds([])).toEqual([]);
+      expect(foldWithAppKinds([])).toBe(foldWithAppKinds([]));
     });
 
     it("groups the interleaved tool-and-reasoning stream a real turn produces", () => {
@@ -432,7 +441,7 @@ describe("activityGroups", () => {
         { kind: "text", text: "Found it." },
         tool("e", { vendorToolName: "Edit" }),
       ];
-      const grouped = foldActivityGroups(buildAgentTrail(parts));
+      const grouped = foldWithAppKinds(buildAgentTrail(parts));
       expect(types(grouped)).toEqual(["activityGroup", "text", "action"]);
       expect(groupAt(grouped, 0).members).toHaveLength(6);
     });

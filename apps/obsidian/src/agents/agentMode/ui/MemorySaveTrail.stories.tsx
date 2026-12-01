@@ -1,6 +1,6 @@
 import type { AgentMessagePart } from "@/agentMode/session/types";
 import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
-import type { MemorySaveTrail } from "@/agents/agentMode/memorySaveCards";
+import type { MemorySaveTrail, MemorySaveTrailExtras } from "@/agents/agentMode/memorySaveCards";
 import type { MemorySave } from "@/agents/memorySaves";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/context";
@@ -93,7 +93,7 @@ const TrailWithSave: React.FC<{ parts: AgentMessagePart[]; memorySaves: MemorySa
         timestampMs={new Date(2026, 10, 16, 14, 9, 31).getTime()}
         app={app}
         turnStopReason="end_turn"
-        memorySaves={memorySaves}
+        extras={{ memorySaves } satisfies MemorySaveTrailExtras}
       />
     </TooltipProvider>
   );
