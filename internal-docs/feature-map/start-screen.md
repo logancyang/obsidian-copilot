@@ -60,7 +60,7 @@ The start screen of a new chat: the row of faces, the [chat input](chat-input.md
 ## Gotchas
 
 - The row of faces shows with every license, and with none. Without a Supporter license, `New` and every teammate in it are locked, and only Copilot can be picked.
-- In a short window, the space at the top of the start screen and the shelf both give way, the space faster, and the picked teammate's face gets smaller, so the picked teammate, the row and the chat input stay in view.
+- The picker, chat input and shelf sit centered as one block. As the pane gets shorter, the space above and below them goes first and only then the shelf, so the picker and chat input stay in view. In a short window the picked teammate's face also gets smaller.
 - A vault's teammate files stay as they are while its teammates show locked: nothing in the teammates folder changes unless a teammate is deleted from its locked profile.
 - The locked `New` shows nothing while Copilot is still verifying a stored license at startup, so a Supporter never sees the lock flash.
 - Choosing the locked `New` with no license key sends nothing to Brevilabs. With a key, it checks the license and shows the dialog when Brevilabs can't be reached.

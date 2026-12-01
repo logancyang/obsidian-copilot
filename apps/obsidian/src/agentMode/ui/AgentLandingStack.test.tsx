@@ -23,6 +23,7 @@ describe("AgentLandingStack", () => {
         "Hero",
         "Composer",
         "Shelf",
+        "",
       ]);
     });
 
@@ -39,6 +40,26 @@ describe("AgentLandingStack", () => {
       const heroRegion = screen.getByText("Hero").parentElement;
       expect(heroRegion?.classList.contains("tw-pb-2")).toBe(true);
       expect(heroRegion?.classList.contains("tw-pb-7")).toBe(false);
+    });
+
+    it("centers the picker, message box and shelf as one block, giving up the space around them before the shelf shrinks, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1078", () => {
+      const { container } = render(
+        <AgentLandingStack
+          hero={<div>Hero</div>}
+          composer={<div>Composer</div>}
+          shelf={<div>Shelf</div>}
+        />
+      );
+
+      const [above, heroRegion, composerRegion, shelfRegion, below] = Array.from(
+        container.children
+      );
+      expect(above.classList.contains("tw-flex-1")).toBe(true);
+      expect(below.classList.contains("tw-flex-1")).toBe(true);
+      expect(heroRegion.classList.contains("tw-shrink-0")).toBe(true);
+      expect(composerRegion.classList.contains("tw-shrink-0")).toBe(true);
+      expect(shelfRegion.classList.contains("tw-shrink-0")).toBe(false);
+      expect(shelfRegion.classList.contains("tw-min-h-0")).toBe(true);
     });
 
     it("centers the greeting and message box vertically when there is no shelf below them for https://github.com/Brevilabs/obsidian-copilot-private/issues/804", () => {
