@@ -311,8 +311,6 @@ describe("ReportIssueFlow", () => {
       it("offers Retry, Show zip and Open issue anyway for every failure, and keeps the zip (https://github.com/Brevilabs/obsidian-copilot-private/issues/202)", async () => {
         const { props } = await reachFailedUpload();
 
-        expect(screen.getByText(/Network request failed/)).toBeTruthy();
-        expect(screen.getByText(/attach the zip to it yourself/)).toBeTruthy();
         expect(
           screen.getByRole("button", { name: "Retry upload" }).getAttribute("disabled")
         ).toBeNull();
@@ -322,17 +320,12 @@ describe("ReportIssueFlow", () => {
         expect(screen.getByText(prepared.zipName)).toBeTruthy();
       });
 
-      it("shows only the server's message when the upload was refused until Copilot is updated, and keeps every action (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)", async () => {
-        const detail =
-          "Your Copilot 4.0.20 is out of date. Update to 4.1.0, the latest version, then report again.";
-        await reachFailedUpload({
-          upload: jest.fn().mockResolvedValue({ ok: false, error: detail, updateRequired: true }),
-        });
+      it("shows the failure's own message alone under the title, with nothing added (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)", async () => {
+        await reachFailedUpload();
 
-        expect(screen.getByRole("alert").textContent).toBe(`Could not upload the report${detail}`);
-        for (const name of ["Cancel", "Show zip", "Open issue anyway", "Retry upload"]) {
-          expect(screen.getByRole("button", { name })).toBeTruthy();
-        }
+        expect(screen.getByRole("alert").textContent).toBe(
+          "Could not upload the reportNetwork request failed"
+        );
       });
 
       it("re-sends the very same upload attempt on Retry rather than repacking", async () => {

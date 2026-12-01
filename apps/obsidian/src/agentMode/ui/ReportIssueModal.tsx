@@ -102,10 +102,8 @@ export async function uploadReport(
     return { ok: true, reportId, issueUrl: buildLinkedReportIssueUrl(report.issueDraft, reportId) };
   } catch (err) {
     logError("[ReportIssue] could not upload the report:", err);
-    if (err instanceof ReportUploadError) {
-      return { ok: false, error: err.message, updateRequired: err.updateRequired };
-    }
-    return { ok: false, error: "Something went wrong while uploading the report." };
+    const generic = "Something went wrong while uploading the report.";
+    return { ok: false, error: err instanceof ReportUploadError ? err.message : generic };
   }
 }
 
