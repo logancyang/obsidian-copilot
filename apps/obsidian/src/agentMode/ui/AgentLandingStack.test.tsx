@@ -27,7 +27,7 @@ describe("AgentLandingStack", () => {
       ]);
     });
 
-    it("keeps the full gap under the hero by default and a small one under the short-pane picker for https://github.com/Brevilabs/obsidian-copilot-private/issues/1078", () => {
+    it("keeps the full gap under the hero by default, and a small gap under the short-pane picker with room above it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1078", () => {
       const { rerender } = render(
         <AgentLandingStack hero={<div>Hero</div>} composer={<div>Composer</div>} />
       );
@@ -39,6 +39,7 @@ describe("AgentLandingStack", () => {
 
       const heroRegion = screen.getByText("Hero").parentElement;
       expect(heroRegion?.classList.contains("tw-pb-2")).toBe(true);
+      expect(heroRegion?.classList.contains("tw-pt-5")).toBe(true);
       expect(heroRegion?.classList.contains("tw-pb-7")).toBe(false);
     });
 
