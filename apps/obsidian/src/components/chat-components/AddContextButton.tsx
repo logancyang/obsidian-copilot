@@ -1,15 +1,16 @@
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AtMentionTypeahead } from "./AtMentionTypeahead";
+import type { AtMentionSelection } from "./hooks/useAtMentionCategories";
 
 interface AddContextButtonProps {
-  onSelect: (category: string, data: unknown) => void;
+  onSelect: (selection: AtMentionSelection) => void;
   showTools?: boolean;
-  currentActiveFile: TFile | null;
+  currentActiveFile: NoteRef | null;
   lexicalEditorRef?: React.RefObject<{ focus: () => void }>;
 }
 

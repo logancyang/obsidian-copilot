@@ -4,11 +4,13 @@ import { debounce } from "@/utils/debounce";
 import { settingsStore } from "@/settings/model";
 import { getTagsFromNote, isAllowedFileForNoteContext } from "@/utils";
 import { logInfo } from "@/logger";
+import { toNoteRef } from "@/components/chat-components/noteRef";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 
 const VAULT_DEBOUNCE_DELAY = 250;
 
-export const notesAtom = atom<TFile[]>([]);
-export const foldersAtom = atom<TFolder[]>([]);
+export const notesAtom = atom<NoteRef[]>([]);
+export const foldersAtom = atom<string[]>([]);
 export const tagsFrontmatterAtom = atom<string[]>([]);
 export const tagsAllAtom = atom<string[]>([]);
 
@@ -132,11 +134,12 @@ export class VaultDataManager {
     if (!this.app?.vault) return;
 
     const allFiles = this.app.vault.getFiles();
-    const newFiles = allFiles.filter(
-      (file): file is TFile => file instanceof TFile && isAllowedFileForNoteContext(file)
-    );
+    const newNotes = allFiles
+      .filter((file): file is TFile => file instanceof TFile && isAllowedFileForNoteContext(file))
+      .sort((a, b) => b.stat.ctime - a.stat.ctime)
+      .map(toNoteRef);
 
-    settingsStore.set(notesAtom, newFiles);
+    settingsStore.set(notesAtom, newNotes);
   };
 
   private refreshFolders = (): void => {
@@ -144,7 +147,8 @@ export class VaultDataManager {
 
     const newFolders = this.app.vault
       .getAllLoadedFiles()
-      .filter((file: TAbstractFile): file is TFolder => file instanceof TFolder);
+      .filter((file: TAbstractFile): file is TFolder => file instanceof TFolder)
+      .map((folder) => folder.path);
 
     settingsStore.set(foldersAtom, newFolders);
   };

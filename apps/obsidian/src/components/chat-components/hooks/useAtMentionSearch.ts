@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { TFolder, TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { FileText, Wrench, Folder, FileClock, Globe, CircleDashed } from "lucide-react";
 import fuzzysort from "fuzzysort";
@@ -19,7 +19,7 @@ export function useAtMentionSearch(
   selectedCategory: AtMentionCategory | undefined,
   showTools: boolean,
   availableCategoryOptions: CategoryOption[],
-  currentActiveFile: TFile | null = null
+  currentActiveFile: NoteRef | null = null
 ): (CategoryOption | AtMentionOption)[] {
   const allNotes = useAllNotes();
   const allFolders = useAllFolders();
@@ -65,15 +65,15 @@ export function useAtMentionSearch(
 
   const folderItems: AtMentionOption[] = useMemo(
     () =>
-      allFolders.map((folder: TFolder) => ({
-        key: `folder-${folder.path}`,
-        title: folder.name,
-        subtitle: folder.path,
+      allFolders.map((path) => ({
+        key: `folder-${path}`,
+        title: path.slice(path.lastIndexOf("/") + 1),
+        subtitle: path,
         category: "folders",
-        data: folder,
+        data: path,
         content: undefined,
         icon: React.createElement(Folder, { className: "tw-size-4" }),
-        searchKeyword: folder.path,
+        searchKeyword: path,
       })),
     [allFolders]
   );
@@ -152,7 +152,7 @@ export function useAtMentionSearch(
               key: `active-note-${currentActiveFile.path}`,
               title: "Active Note",
               subtitle: undefined,
-              category: "activeNote" as AtMentionCategory,
+              category: "activeNote" as const,
               data: currentActiveFile,
               content: undefined,
               icon: React.createElement(FileClock, { className: "tw-size-4" }),
@@ -167,7 +167,7 @@ export function useAtMentionSearch(
               key: "active-web-tab",
               title: "Active Web Tab",
               subtitle: undefined,
-              category: "activeWebTab" as AtMentionCategory,
+              category: "activeWebTab" as const,
               data: activeWebTab,
               content: undefined,
               icon: React.createElement(Globe, { className: "tw-size-4" }),

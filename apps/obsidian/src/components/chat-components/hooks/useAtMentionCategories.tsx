@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { TFile, TFolder } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { FileText, Wrench, Folder, Globe, Paperclip } from "lucide-react";
 import { TypeaheadOption } from "@/components/chat-components/TypeaheadMenuContent";
@@ -16,11 +16,14 @@ export type AtMentionCategory =
   | "files"
   | "agents";
 
-export interface AtMentionOption extends TypeaheadOption {
-  category: AtMentionCategory;
-  data: TFile | string | TFolder | WebTabContext;
-  isAction?: boolean;
-}
+export type AtMentionItem =
+  | { category: "notes" | "activeNote"; data: NoteRef }
+  | { category: "folders" | "tools" | "customAgent"; data: string }
+  | { category: "webTabs" | "activeWebTab"; data: WebTabContext };
+
+export type AtMentionSelection = AtMentionItem | { category: "files" };
+
+export type AtMentionOption = TypeaheadOption & AtMentionItem & { isAction?: boolean };
 
 export interface CategoryOption extends TypeaheadOption {
   category: AtMentionCategory;

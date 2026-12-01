@@ -1,12 +1,12 @@
 import React, { useMemo } from "react";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { FileText, FileClock } from "lucide-react";
 import fuzzysort from "fuzzysort";
 import { useAllNotes } from "./useAllNotes";
 import { TypeaheadOption } from "@/components/chat-components/TypeaheadMenuContent";
 
 export interface NoteSearchOption extends TypeaheadOption {
-  file: TFile;
+  file: NoteRef;
   category?: string;
 }
 
@@ -23,7 +23,7 @@ const DEFAULT_CONFIG: Required<NoteSearchConfig> = {
 export function useNoteSearch(
   query: string,
   config: NoteSearchConfig = {},
-  currentActiveFile: TFile | null = null
+  currentActiveFile: NoteRef | null = null
 ): NoteSearchOption[] {
   const allNotes = useAllNotes();
 

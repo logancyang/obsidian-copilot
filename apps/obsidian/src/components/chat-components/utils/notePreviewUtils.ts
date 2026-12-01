@@ -1,10 +1,20 @@
 import { TFile, App } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { logWarn } from "@/logger";
 
 const NOTE_PREVIEW_MAX_LENGTH = 500;
+const LOAD_FAILED = "Failed to load content";
 
-async function loadNoteContentForPreview(app: App, file: TFile): Promise<string> {
+export async function loadNotePreview(
+  app: App,
+  note: NoteRef,
+  maxLength = NOTE_PREVIEW_MAX_LENGTH
+): Promise<string> {
   try {
+    const file = app.vault.getAbstractFileByPath(note.path);
+    // A note can leave the vault between the search and its preview; its preview then fails as the read of a removed file does.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1008
+    if (!(file instanceof TFile)) return LOAD_FAILED;
     if (file.extension === "pdf" || file.extension === "canvas") {
       return "";
     }
@@ -14,14 +24,14 @@ async function loadNoteContentForPreview(app: App, file: TFile): Promise<string>
     const contentWithoutFrontmatter = content.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, "").trim();
 
     const truncatedContent =
-      contentWithoutFrontmatter.length > NOTE_PREVIEW_MAX_LENGTH
-        ? contentWithoutFrontmatter.slice(0, NOTE_PREVIEW_MAX_LENGTH) + "..."
+      contentWithoutFrontmatter.length > maxLength
+        ? contentWithoutFrontmatter.slice(0, maxLength) + "..."
         : contentWithoutFrontmatter;
 
     return truncatedContent;
   } catch (error) {
     logWarn("Failed to read note content:", error);
-    return "Failed to load content";
+    return LOAD_FAILED;
   }
 }
 
@@ -30,14 +40,14 @@ export class NotePreviewCache {
 
   constructor(private readonly app: App) {}
 
-  async getOrLoadContent(file: TFile): Promise<string> {
-    const cached = this.cache.get(file.path);
+  async getOrLoadContent(note: NoteRef): Promise<string> {
+    const cached = this.cache.get(note.path);
     if (cached !== undefined) {
       return cached;
     }
 
-    const content = await loadNoteContentForPreview(this.app, file);
-    this.cache.set(file.path, content);
+    const content = await loadNotePreview(this.app, note);
+    this.cache.set(note.path, content);
     return content;
   }
 }

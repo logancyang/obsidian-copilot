@@ -1,13 +1,13 @@
 import React, { createContext, useContext, useMemo } from "react";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 
 interface ActiveFileContextType {
-  currentActiveFile: TFile | null;
+  currentActiveFile: NoteRef | null;
 }
 
 const ActiveFileContext = createContext<ActiveFileContextType | undefined>(undefined);
 
-export function useActiveFile(): TFile | null {
+export function useActiveFile(): NoteRef | null {
   const context = useContext(ActiveFileContext);
   if (context === undefined) {
     return null;
@@ -16,7 +16,7 @@ export function useActiveFile(): TFile | null {
 }
 
 interface ActiveFileProviderProps {
-  currentActiveFile: TFile | null;
+  currentActiveFile: NoteRef | null;
   children: React.ReactNode;
 }
 

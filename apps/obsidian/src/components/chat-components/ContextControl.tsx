@@ -1,8 +1,9 @@
 import React from "react";
 
 import { SelectedTextContext, WebTabContext } from "@/types/message";
-import { TFile, TFolder } from "obsidian";
+import { TFile } from "obsidian";
 import { ChatContextMenu } from "./ChatContextMenu";
+import type { AtMentionSelection } from "./hooks/useAtMentionCategories";
 
 interface ChatControlsProps {
   contextNotes: TFile[];
@@ -16,7 +17,7 @@ interface ChatControlsProps {
   selectedTextContexts?: SelectedTextContext[];
   lexicalEditorRef?: React.RefObject<{ focus: () => void }>;
 
-  onAddToContext: (category: string, data: TFile | string | TFolder | WebTabContext | null) => void;
+  onAddToContext: (selection: AtMentionSelection) => void;
   onRemoveFromContext: (category: string, data: string) => void;
 
   hideAddContextButton?: boolean;
@@ -43,11 +44,8 @@ export const ContextControl: React.FC<ChatControlsProps> = ({
     onRemoveFromContext(category, data);
   };
 
-  const handleTypeaheadSelect = (
-    category: string,
-    data: TFile | string | TFolder | WebTabContext | null
-  ) => {
-    onAddToContext(category, data);
+  const handleTypeaheadSelect = (selection: AtMentionSelection) => {
+    onAddToContext(selection);
   };
 
   return (

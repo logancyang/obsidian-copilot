@@ -1,13 +1,14 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { TFile } from "obsidian";
+import type { NoteRef } from "@copilot/protocol/messageContext";
 import { useApp } from "@/context";
 import { TypeaheadMenuPortal } from "@/components/chat-components/TypeaheadMenuPortal";
 import { useTypeaheadPlugin } from "@/components/chat-components/hooks/useTypeaheadPlugin";
 import {
   $replaceTriggeredTextWithPill,
-  PillData,
+  type PillData,
 } from "@/components/chat-components/utils/lexicalTextUtils";
+import { loadNotePreview } from "@/components/chat-components/utils/notePreviewUtils";
 import {
   useAtMentionCategories,
   AtMentionCategory,
@@ -19,9 +20,27 @@ import { AGENTS_MENTION_CATEGORY, agentMentionOptions } from "@/agents/ui/agentM
 import { ChatAgentsContext, useMentionableAgents } from "@/agents/ui/chatAgents";
 import { useLockedAgentMention } from "@/agents/ui/lockedCustomAgents";
 
+function pillDataFor(option: AtMentionOption): PillData {
+  switch (option.category) {
+    case "activeNote":
+      return { type: "active-note" };
+    case "activeWebTab":
+      return { type: "activeWebTab" };
+    case "notes":
+      return { type: "notes", title: option.title, data: option.data };
+    case "customAgent":
+      return { type: "customAgent", title: option.title, data: option.data };
+    case "tools":
+    case "folders":
+      return { type: option.category, data: option.data };
+    case "webTabs":
+      return { type: "webTabs", data: option.data };
+  }
+}
+
 interface AtMentionCommandPluginProps {
   showTools?: boolean;
-  currentActiveFile?: TFile | null;
+  currentActiveFile?: NoteRef | null;
   isAgentMode?: boolean;
 }
 
@@ -53,30 +72,8 @@ export function AtMentionCommandPlugin({
   }, [allCategoryOptions, agentsCategory]);
 
   const loadNoteContentForPreview = useCallback(
-    async (file: TFile | null) => {
-      if (!file) {
-        setCurrentPreviewContent("");
-        return;
-      }
-      try {
-        if (file.extension === "pdf" || file.extension === "canvas") {
-          setCurrentPreviewContent("");
-          return;
-        }
-
-        const content = await app.vault.cachedRead(file);
-        const contentWithoutFrontmatter = content
-          .replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, "")
-          .trim();
-        const truncatedContent =
-          contentWithoutFrontmatter.length > 300
-            ? contentWithoutFrontmatter.slice(0, 300) + "..."
-            : contentWithoutFrontmatter;
-
-        setCurrentPreviewContent(truncatedContent);
-      } catch {
-        setCurrentPreviewContent("Failed to load content");
-      }
+    async (note: NoteRef | null) => {
+      setCurrentPreviewContent(note ? await loadNotePreview(app, note, 300) : "");
     },
     [app]
   );
@@ -140,7 +137,7 @@ export function AtMentionCommandPlugin({
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/962
       if (option.lockedNote && option.category === "customAgent" && isAtMentionOption(option)) {
         closeMenuRef.current();
-        openProfile?.(option.data as string);
+        openProfile?.(option.data);
         return;
       }
       if (extendedState.mode === "category" && isCategoryOption(option) && !currentQuery) {
@@ -153,19 +150,9 @@ export function AtMentionCommandPlugin({
       }
 
       if (isAtMentionOption(option)) {
-        if (option.category === "activeNote") {
+        if (!option.isAction) {
           editor.update(() => {
-            $replaceTriggeredTextWithPill("@", { type: "active-note" });
-          });
-        } else if (!option.isAction) {
-          const pillData: PillData = {
-            type: option.category as PillData["type"],
-            title: option.title,
-            data: option.data,
-          };
-
-          editor.update(() => {
-            $replaceTriggeredTextWithPill("@", pillData);
+            $replaceTriggeredTextWithPill("@", pillDataFor(option));
           });
         }
       }
@@ -202,13 +189,12 @@ export function AtMentionCommandPlugin({
   });
   closeMenuRef.current = closeMenu;
 
-  const selectedFile = useMemo<TFile | null>(() => {
+  const selectedFile = useMemo<NoteRef | null>(() => {
     const selectedOption = searchResults[state.selectedIndex];
     if (
       selectedOption &&
       isAtMentionOption(selectedOption) &&
-      selectedOption.category === "notes" &&
-      selectedOption.data instanceof TFile
+      selectedOption.category === "notes"
     ) {
       return selectedOption.data;
     }
@@ -224,8 +210,7 @@ export function AtMentionCommandPlugin({
       if (
         index === state.selectedIndex &&
         isAtMentionOption(option) &&
-        option.category === "notes" &&
-        option.data instanceof TFile
+        option.category === "notes"
       ) {
         return {
           ...option,

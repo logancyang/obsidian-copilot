@@ -1,6 +1,8 @@
 import { Notice, TFile, TFolder, type App } from "obsidian";
 import type { VaultSplit } from "@/utils/splitByVault";
-import { attachToChat, type AttachToChatOptions } from "./attachToChat";
+import { attachToChat, toVaultFiles, type AttachToChatOptions } from "./attachToChat";
+
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1008";
 
 function vaultFile(path: string): TFile {
   return new (TFile as unknown as new (path: string) => TFile)(path);
@@ -312,6 +314,48 @@ describe("attachToChat", () => {
         "Copied second.pdf into attachments/",
       ]);
       expect(targets.notes()).toEqual(["attachments/second.pdf"]);
+    });
+  });
+
+  describe("toVaultFiles()", () => {
+    function vaultOf(files: TFile[]): App {
+      const byPath = new Map(files.map((file) => [file.path, file]));
+      return {
+        vault: { getAbstractFileByPath: (path: string) => byPath.get(path) ?? null },
+      } as unknown as App;
+    }
+
+    it(`turns a plain note reference into the vault file at its path (${ISSUE})`, () => {
+      const plan = vaultFile("Projects/Plan.md");
+
+      const files = toVaultFiles(vaultOf([plan]), [{ path: "Projects/Plan.md", basename: "Plan" }]);
+
+      expect(files).toHaveLength(1);
+      expect(files[0]).toBe(plan);
+    });
+
+    it(`hands back a vault file it is given as that same file, even one the vault no longer holds (${ISSUE})`, () => {
+      const deleted = vaultFile("Projects/Deleted.md");
+
+      const files = toVaultFiles(vaultOf([]), [deleted]);
+
+      expect(files).toHaveLength(1);
+      expect(files[0]).toBe(deleted);
+    });
+
+    it(`drops a plain reference whose path holds no file, or holds a folder (${ISSUE})`, () => {
+      const app = {
+        vault: {
+          getAbstractFileByPath: (path: string) => (path === "Projects" ? vaultFolder(path) : null),
+        },
+      } as unknown as App;
+
+      const files = toVaultFiles(app, [
+        { path: "Gone.md", basename: "Gone" },
+        { path: "Projects", basename: "Projects" },
+      ]);
+
+      expect(files).toEqual([]);
     });
   });
 });

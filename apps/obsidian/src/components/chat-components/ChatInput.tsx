@@ -14,7 +14,7 @@ import { SelectedTextContext, WebTabContext } from "@/types/message";
 import { isAllowedFileForNoteContext } from "@/utils";
 import { getFileIdentityKey } from "@/utils/fileListUtils";
 import { CornerDownLeft, Square, X } from "lucide-react";
-import { App, TFile, TFolder } from "obsidian";
+import { App, TFile } from "obsidian";
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   $getRoot,
@@ -27,10 +27,10 @@ import { mentionsInText } from "./mentionsInText";
 import { formatNoteMention } from "./pills/NotePillNode";
 import { ContextControl } from "./ContextControl";
 import { AddContextButton } from "./AddContextButton";
-import { attachToChat, CONTEXT_FILE_ACCEPT } from "./attachToChat";
+import { attachToChat, CONTEXT_FILE_ACCEPT, toVaultFiles } from "./attachToChat";
 import { splitByVault } from "@/utils/splitByVault";
 import { openFilePicker } from "./openFilePicker";
-import { shouldShowAtMentionTools } from "./hooks/useAtMentionCategories";
+import { type AtMentionSelection, shouldShowAtMentionTools } from "./hooks/useAtMentionCategories";
 import { ModelEffortPicker } from "@/components/ui/ModelEffortPicker";
 import { ModePicker } from "@/components/ui/ModePicker";
 import { $removePillsByToolName, $createToolPillNode } from "./pills/ToolPillNode";
@@ -290,63 +290,57 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
     handleSendMessage({ contextNotes: notes, urls, contextFolders: folders, webTabs: allWebTabs });
   };
 
-  const handleAddToContext = (
-    category: string,
-    data: TFile | string | TFolder | WebTabContext | null
-  ) => {
-    switch (category) {
+  const handleAddToContext = (selection: AtMentionSelection) => {
+    switch (selection.category) {
       case "activeNote":
         setIncludeActiveNote(true);
         break;
-      case "notes":
-        if (data instanceof TFile) {
-          const activeNote = app.workspace.getActiveFile();
-          if (activeNote && data.path === activeNote.path) {
-            setIncludeActiveNote(true);
-            setContextNotes((prev) => prev.filter((n) => n.path !== data.path));
-          } else {
-            setContextNotes((prev) => {
-              const existingNote = prev.find((n) => n.path === data.path);
-              if (existingNote) {
-                return prev;
-              } else {
-                return [...prev, data];
-              }
-            });
-          }
+      case "notes": {
+        const [note] = toVaultFiles(app, [selection.data]);
+        // A note can leave the vault between the search and the pick, which leaves nothing to attach.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1008
+        if (!note) break;
+        const activeNote = app.workspace.getActiveFile();
+        if (activeNote && note.path === activeNote.path) {
+          setIncludeActiveNote(true);
+          setContextNotes((prev) => prev.filter((n) => n.path !== note.path));
+        } else {
+          setContextNotes((prev) => {
+            const existingNote = prev.find((n) => n.path === note.path);
+            if (existingNote) {
+              return prev;
+            } else {
+              return [...prev, note];
+            }
+          });
         }
         break;
+      }
       case "tools":
-        if (typeof data === "string" && lexicalEditorRef.current) {
+        if (lexicalEditorRef.current) {
           lexicalEditorRef.current.update(() => {
-            const selection = $getSelection();
-            if ($isRangeSelection(selection)) {
-              const toolPill = $createToolPillNode(data);
-              selection.insertNodes([toolPill]);
+            const editorSelection = $getSelection();
+            if ($isRangeSelection(editorSelection)) {
+              const toolPill = $createToolPillNode(selection.data);
+              editorSelection.insertNodes([toolPill]);
             }
           });
         }
         break;
-      case "folders":
-        if (data && typeof (data as { path?: unknown }).path === "string") {
-          const folderPath = (data as { path: string }).path;
-          setContextFolders((prev) => {
-            const exists = prev.find((f) => f === folderPath);
-            if (!exists) {
-              return [...prev, folderPath];
-            }
-            return prev;
-          });
-        }
+      case "folders": {
+        const folderPath = selection.data;
+        setContextFolders((prev) => {
+          const exists = prev.find((f) => f === folderPath);
+          if (!exists) {
+            return [...prev, folderPath];
+          }
+          return prev;
+        });
         break;
+      }
       case "webTabs":
-        if (
-          data &&
-          typeof data === "object" &&
-          "url" in data &&
-          typeof (data as { url: unknown }).url === "string"
-        ) {
-          const normalized = normalizeWebTabContext(data);
+        {
+          const normalized = normalizeWebTabContext(selection.data);
           if (!normalized) break;
 
           const activeUrl = normalizeUrlString(activeWebTab?.url);
