@@ -35,6 +35,7 @@ import {
   type RecentChatsView,
 } from "@/agentMode/ui/GlobalRecentChatsSection";
 import { resolveImageSrc } from "@/utils/vaultPath";
+import { openChangedNote } from "@/agentMode/ui/openChangedNote";
 import {
   useHomeShelfTab,
   HOME_SHELF_TAB_STORAGE_KEY,
@@ -359,6 +360,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const historyRevision = useHistoryRevision(manager);
   const handleMarkRead = useCallback((id: string) => manager.markRead(id), [manager]);
   const resolveReplyImageSrc = useCallback((image: string) => resolveImageSrc(app, image), [app]);
+  const openChangedFile = useCallback((path: string) => openChangedNote(app, path, false), [app]);
   const [savedRecentChatsView, setRecentChatsView] = useHomeShelfTab(
     app,
     RECENT_CHATS_VIEW_STORAGE_KEY
@@ -660,6 +662,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
             onViewChange={setRecentChatsView}
             onMarkRead={handleMarkRead}
             resolveImageSrc={resolveReplyImageSrc}
+            onOpenFile={openChangedFile}
             projectNamesById={projectNamesById}
             sortStrategy={settings.chatHistorySortStrategy}
           />
@@ -730,6 +733,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       setRecentChatsView,
       handleMarkRead,
       resolveReplyImageSrc,
+      openChangedFile,
       isRelevantNotesPaneOpen,
       plugin,
       settings.chatHistorySortStrategy,
@@ -774,6 +778,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
             onViewChange={setRecentChatsView}
             onMarkRead={handleMarkRead}
             resolveImageSrc={resolveReplyImageSrc}
+            onOpenFile={openChangedFile}
             sortStrategy={settings.chatHistorySortStrategy}
           />
         ),
@@ -804,6 +809,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       setRecentChatsView,
       handleMarkRead,
       resolveReplyImageSrc,
+      openChangedFile,
       settings.chatHistorySortStrategy,
     ]
   );

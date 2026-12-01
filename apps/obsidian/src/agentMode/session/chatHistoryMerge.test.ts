@@ -134,6 +134,19 @@ describe("chatHistoryMerge", () => {
       ]);
     });
 
+    it("lists the files each unread chat changed from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1064)", () => {
+      const changedFiles = [{ path: "Budget.md", status: "modified" as const }];
+      const merged = mergeChatHistoryItems(
+        [{ item: mdItem({ id: "saved.md" }), backendId: "opencode", sessionId: "s1" }],
+        [
+          nativeEntry({ sessionId: "s1", unread: true, changedFiles }),
+          nativeEntry({ sessionId: "s2", unread: true, changedFiles }),
+        ]
+      );
+
+      expect(merged.map((item) => item.changedFiles)).toEqual([changedFiles, changedFiles]);
+    });
+
     it("fills missing markdown project ownership from its native twin", () => {
       const [merged] = mergeChatHistoryItems(
         [{ item: mdItem(), backendId: "opencode", sessionId: "s1" }],

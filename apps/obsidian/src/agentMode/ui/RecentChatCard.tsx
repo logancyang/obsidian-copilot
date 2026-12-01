@@ -1,12 +1,13 @@
-import type { ChatReply } from "@/agentMode/session/types";
+import type { ChatChangedFile, ChatReply } from "@/agentMode/session/types";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
+import { FileChangeStatusBadge } from "@/agentMode/ui/FileChangeSummary";
 import { RowActionButton } from "@/agentMode/ui/RecentChatMenu";
 import { RecentChatProjectBadge } from "@/agentMode/ui/RecentChatTitle";
 import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { Archive, Check, CircleAlert, Hand } from "lucide-react";
+import { Archive, Check, CircleAlert, FileText, Hand } from "lucide-react";
 import React, { memo, useLayoutEffect, useRef } from "react";
 
 export type RecentChatCardVariant = "home" | "activity";
@@ -24,12 +25,14 @@ export interface RecentChatCardProps {
   active?: boolean;
   resolveImageSrc: (image: string) => string | undefined;
   onOpen: (id: string) => void;
+  onOpenFile: (path: string) => void;
   onMarkRead?: (id: string) => void;
   onArchive: (id: string) => void;
   onFocusLost?: () => void;
 }
 
 const SHOWN_IMAGES = 3;
+const SHOWN_FILES = 3;
 
 function siblingCard(
   card: Element,
@@ -113,6 +116,40 @@ function ReplyImages({ srcs }: { srcs: readonly string[] }): React.ReactElement 
   );
 }
 
+interface ChangedFilesProps {
+  files: readonly ChatChangedFile[];
+  onOpenFile: (path: string) => void;
+}
+
+function ChangedFiles({ files, onOpenFile }: ChangedFilesProps): React.ReactElement {
+  const more = files.length - SHOWN_FILES;
+  return (
+    <ul
+      aria-label="Files changed"
+      className="tw-m-0 tw-flex tw-min-w-0 tw-flex-1 tw-list-none tw-flex-col tw-gap-0.5 tw-p-0"
+    >
+      {files.slice(0, SHOWN_FILES).map((file) => (
+        <li key={file.path} className="tw-flex tw-min-w-0 tw-items-center tw-gap-1.5">
+          <button
+            type="button"
+            title={file.path}
+            onClick={() => onOpenFile(file.path)}
+            className={cn(
+              "clickable-icon tw-h-auto tw-min-w-0 tw-justify-start tw-gap-1.5 tw-rounded-sm tw-bg-transparent tw-p-0 tw-shadow-none",
+              "tw-text-ui-smaller tw-text-normal hover:tw-bg-transparent hover:tw-text-accent hover:tw-underline"
+            )}
+          >
+            <FileText aria-hidden="true" className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+            <span className="tw-truncate">{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
+          </button>
+          <FileChangeStatusBadge status={file.status} />
+        </li>
+      ))}
+      {more > 0 && <li className="tw-text-ui-smaller tw-text-muted">+{more} more</li>}
+    </ul>
+  );
+}
+
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   teammate,
@@ -121,6 +158,7 @@ export const RecentChatCard = memo(function RecentChatCard({
   active = false,
   resolveImageSrc,
   onOpen,
+  onOpenFile,
   onMarkRead,
   onArchive,
   onFocusLost,
@@ -250,6 +288,15 @@ export const RecentChatCard = memo(function RecentChatCard({
           <Archive className="tw-size-3.5" />
         </RowActionButton>
       </div>
+      {item.changedFiles && (
+        // A file opens from its own button, which cannot sit inside the chat's, so empty slots line the list up under the reply.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+        <div className="-tw-mt-1 tw-flex tw-gap-2.5 tw-px-2 tw-pb-2">
+          {variant === "activity" && <span className="-tw-mr-1 tw-w-1.5 tw-shrink-0" />}
+          <span className="tw-w-7 tw-shrink-0" />
+          <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />
+        </div>
+      )}
     </div>
   );
 });

@@ -257,6 +257,7 @@ function AgentHomeCanvas({
         onViewChange={() => {}}
         onMarkRead={noop}
         resolveImageSrc={(image) => image}
+        onOpenFile={() => {}}
         getChatBookmarkState={async () => "not-bookmarked"}
         onSetChatBookmarked={noop}
       />

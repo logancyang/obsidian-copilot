@@ -6,6 +6,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import type { ChatReply } from "@/agentMode/session/types";
 
 const MINUTE = 60_000;
+const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 
 function chat(overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -26,7 +27,12 @@ function reply(overrides: Partial<ChatReply>): ChatReply {
 }
 
 function renderCard(props: Partial<RecentChatCardProps> = {}) {
-  const handlers = { onOpen: jest.fn(), onMarkRead: jest.fn(), onArchive: jest.fn() };
+  const handlers = {
+    onOpen: jest.fn(),
+    onOpenFile: jest.fn(),
+    onMarkRead: jest.fn(),
+    onArchive: jest.fn(),
+  };
   const view = render(
     <RecentChatCard
       item={chat()}
@@ -71,6 +77,7 @@ describe("RecentChatCard", () => {
           item={chat()}
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
         />
       );
@@ -86,6 +93,7 @@ describe("RecentChatCard", () => {
           item={chat({ lastReplyAt: undefined, reply: undefined })}
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
         />
       );
@@ -110,6 +118,7 @@ describe("RecentChatCard", () => {
           item={chat({ reply: undefined })}
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
         />
       );
@@ -188,6 +197,56 @@ describe("RecentChatCard", () => {
       expect(screen.getByLabelText("1 more image").textContent).toBe("+1");
     });
 
+    it(`lists the files the chat changed since it was read by name, marking the ones it created as new (${ISSUE_1064})`, () => {
+      renderCard({
+        item: chat({
+          changedFiles: [
+            { path: "Launch/Plan.md", status: "created" },
+            { path: "Budget.md", status: "modified" },
+          ],
+        }),
+      });
+
+      const files = screen.getAllByRole("listitem").map((row) => row.textContent);
+      expect(files).toEqual(["Plan.mdnew", "Budget.md"]);
+      expect(screen.getByRole("button", { name: "Plan.md" }).getAttribute("title")).toBe(
+        "Launch/Plan.md"
+      );
+    });
+
+    it(`shows the first three changed files, then +N more counting the rest (${ISSUE_1064})`, () => {
+      const changedFiles = ["a.md", "b.md", "c.md", "d.md", "e.md"].map((path) => ({
+        path,
+        status: "modified" as const,
+      }));
+
+      renderCard({ item: chat({ changedFiles }) });
+
+      expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+        "a.md",
+        "b.md",
+        "c.md",
+        "+2 more",
+      ]);
+    });
+
+    it(`shows no file list when the chat changed no files (${ISSUE_1064})`, () => {
+      renderCard();
+
+      expect(screen.queryByRole("list")).toBeNull();
+    });
+
+    it(`opens a changed file on click without opening the chat (${ISSUE_1064})`, () => {
+      const { onOpen, onOpenFile } = renderCard({
+        item: chat({ changedFiles: [{ path: "Launch/Plan.md", status: "created" }] }),
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Plan.md" }));
+
+      expect(onOpenFile).toHaveBeenCalledWith("Launch/Plan.md");
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+
     it("opens the chat on click, and marks it read or archives it from the hover actions without opening it", () => {
       const { onOpen, onMarkRead, onArchive } = renderCard();
 
@@ -213,6 +272,7 @@ describe("RecentChatCard", () => {
           variant="activity"
           resolveImageSrc={(image) => `app://vault/${image}`}
           onOpen={onOpen}
+          onOpenFile={jest.fn()}
           onArchive={onArchive}
         />
       );
@@ -231,6 +291,7 @@ describe("RecentChatCard", () => {
               item={item}
               resolveImageSrc={() => undefined}
               onOpen={jest.fn()}
+              onOpenFile={jest.fn()}
               onMarkRead={jest.fn()}
               onArchive={jest.fn()}
             />
@@ -265,6 +326,7 @@ describe("RecentChatCard", () => {
           item={chat({ id: "b" })}
           resolveImageSrc={() => undefined}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
           onFocusLost={onFocusLost}
         />
