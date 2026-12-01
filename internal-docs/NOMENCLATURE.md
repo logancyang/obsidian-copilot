@@ -22,7 +22,7 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 | An agent's install                                          | installation                                             | binary                                |
 | The debug log                                               | Agent activity log                                       | frame log, Agent Mode activity log    |
 | Where failure details are                                   | the Copilot log                                          | console                               |
-| Bringing an agent up to date                                | Update                                                   | Upgrade                               |
+| Getting a newer version of an agent or of Copilot           | update                                                   | upgrade                               |
 | A failed reply                                              | `<agent>` ran into a problem                             | session error, backend error          |
 | An agent that quits                                         | `<agent>` stopped unexpectedly                           | backend exited                        |
 | Closing a chat's tab                                        | Close tab                                                | Close chat                            |
@@ -39,3 +39,4 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 - Labels use sentence case: `Add command`, not `Add Command`.
 - Say what happened in the user's terms. No internal class, API, or protocol names in messages.
 - A new user-visible concept gets a row here in the same change that names it.
+- "Upgrade" means moving to a paid plan, and nothing else. Users who read "upgrade" think Copilot is asking them to pay, so getting a newer version is always "update".

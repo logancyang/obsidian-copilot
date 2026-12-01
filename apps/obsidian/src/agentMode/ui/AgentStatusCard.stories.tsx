@@ -55,7 +55,7 @@ export const ManagedUpgradeRequired: StoryObj<AgentStatusCardProps> = {
     summary: "opencode update required",
     tone: "warning",
     message: "opencode v1.18.31 is not supported. Copilot requires opencode v2.0.3 or newer.",
-    action: { label: "Upgrade", onClick: () => undefined },
+    action: { label: "Update", onClick: () => undefined },
   },
 };
 
