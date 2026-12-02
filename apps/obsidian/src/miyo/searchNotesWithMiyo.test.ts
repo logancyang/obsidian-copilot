@@ -112,20 +112,30 @@ describe("searchNotesWithMiyo", () => {
       ]);
     });
 
-    it("skips notes no longer in the vault and Copilot's own folders (https://github.com/Brevilabs/obsidian-copilot-private/issues/936)", async () => {
+    it("skips notes no longer in the vault (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
       const kept = vaultFile("Kept.md");
-      const memory = vaultFile("copilot/memory/MEMORY.md");
+      mockSearch.mockResolvedValue({
+        results: [chunk("Vault/Deleted.md", 0.95), chunk("Vault/Kept.md", 0.5)],
+      });
+
+      await expect(searchNotesWithMiyo(vaultWith([kept]), "query", settings)).resolves.toEqual([
+        kept,
+      ]);
+    });
+
+    it("lists notes under the Copilot folder that Miyo returns, leaving the scope to Miyo's folder rules (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", async () => {
+      const contact = vaultFile("copilot/projects/Interviews/CRM/contact.md");
+      const chat = vaultFile("copilot/copilot-conversations/chat.md");
       mockSearch.mockResolvedValue({
         results: [
-          chunk("Vault/Deleted.md", 0.95),
-          chunk("Vault/copilot/memory/MEMORY.md", 0.9),
-          chunk("Vault/Kept.md", 0.5),
+          chunk("Vault/copilot/projects/Interviews/CRM/contact.md", 0.9),
+          chunk("Vault/copilot/copilot-conversations/chat.md", 0.5),
         ],
       });
 
       await expect(
-        searchNotesWithMiyo(vaultWith([kept, memory]), "query", settings)
-      ).resolves.toEqual([kept]);
+        searchNotesWithMiyo(vaultWith([contact, chat]), "query", settings)
+      ).resolves.toEqual([contact, chat]);
     });
 
     it("returns the shared empty list when nothing Miyo found can be opened", async () => {

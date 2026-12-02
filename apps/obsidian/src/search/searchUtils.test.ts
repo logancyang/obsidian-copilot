@@ -4,7 +4,6 @@ import * as utils from "@/utils";
 import { TFile } from "obsidian";
 import {
   categorizePatterns,
-  createCopilotPatternFilter,
   createPatternSettingsValue,
   getDecodedPatterns,
   getMatchingPatterns,
@@ -16,7 +15,6 @@ import {
   getCopilotOwnedFolders,
   getSystemExcludedFolders,
   isInternalExcludedPath,
-  isSystemExcludedPath,
   parsePropertyPattern,
   shouldIndexFile,
 } from "./searchUtils";
@@ -153,7 +151,6 @@ describe("searchUtils", () => {
         const file = createTestFile(`ai/agents/coco/${fileName}`);
 
         expect(shouldIndexFile(window.app, file, null, null)).toBe(false);
-        expect(createCopilotPatternFilter(window.app)(file.path)).toBe(false);
       }
     );
 
@@ -587,42 +584,6 @@ describe("searchUtils", () => {
     });
   });
 
-  describe("isSystemExcludedPath()", () => {
-    beforeEach(() => {
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "",
-        copilotFolder: "team-ai",
-        copilotRootHistory: ["copilot"],
-      });
-    });
-
-    it("excludes Copilot's own folders under the active and historical roots", () => {
-      expect(isSystemExcludedPath("team-ai/copilot-conversations/chat.md")).toBe(true);
-      expect(isSystemExcludedPath("team-ai/teammates/alfred/MEMORY.md")).toBe(true);
-      expect(isSystemExcludedPath("copilot/memory/Recent Conversations.md")).toBe(true);
-    });
-
-    it("keeps user notes inside a project searchable (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", () => {
-      expect(isSystemExcludedPath("team-ai/projects/Research/notes.md")).toBe(false);
-      expect(isSystemExcludedPath("team-ai/projects/Research/CRM/contact.md")).toBe(false);
-    });
-
-    it("excludes each project's config and instruction files (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", () => {
-      expect(isSystemExcludedPath("team-ai/projects/Research/project.md")).toBe(true);
-      expect(isSystemExcludedPath("team-ai/projects/Research/AGENTS.md")).toBe(true);
-      expect(isSystemExcludedPath("team-ai/projects/unsupported/old.md")).toBe(true);
-    });
-
-    it("excludes a projects folder left under a historical root", () => {
-      expect(isSystemExcludedPath("copilot/projects/Research/notes.md")).toBe(true);
-    });
-
-    it("keeps notes outside every Copilot root", () => {
-      expect(isSystemExcludedPath("notes/projects/Research/notes.md")).toBe(false);
-    });
-  });
-
   describe("getCopilotOwnedFolders()", () => {
     const settings = {
       copilotFolder: "team-ai",
@@ -690,143 +651,6 @@ describe("searchUtils", () => {
         copilotFolder: "team-ai",
       });
       expect(isInternalExcludedPath("team-ai/projects/my-project/notes.md")).toBe(false);
-    });
-  });
-
-  describe("createCopilotPatternFilter()", () => {
-    it("excludes the active and historical roots even with no user patterns", () => {
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "",
-        copilotFolder: "ai",
-        copilotRootHistory: ["copilot", "ai"],
-      });
-      const filter = createCopilotPatternFilter(window.app);
-      expect(filter("ai/memory/note.md")).toBe(false);
-      expect(filter("copilot/copilot-conversations/chat.md")).toBe(false);
-      expect(filter("notes/idea.md")).toBe(true);
-      expect(mockGetAbstractFileByPath).not.toHaveBeenCalledWith("ai/memory/note.md");
-    });
-
-    it("keeps user notes inside a project while excluding its config file (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", () => {
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-      mockGetAbstractFileByPath.mockReturnValue(null);
-      const filter = createCopilotPatternFilter(window.app);
-      expect(filter("copilot/projects/Research/notes.md")).toBe(true);
-      expect(filter("copilot/projects/Research/project.md")).toBe(false);
-    });
-
-    it("excludes root instruction files even with no user patterns configured", () => {
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-      const filter = createCopilotPatternFilter(window.app);
-      expect(filter("AGENTS.md")).toBe(false);
-      expect(filter("CLAUDE.md")).toBe(false);
-      expect(filter("copilot/projects/Research/AGENTS.md")).toBe(false);
-      expect(filter("notes/AGENTS review.md")).toBe(true);
-    });
-
-    it("does not over-match a sibling folder that merely shares the root's prefix", () => {
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-      const filter = createCopilotPatternFilter(window.app);
-      expect(filter("mycopilot/note.md")).toBe(true);
-    });
-
-    it("applies path-only QA rules when a current-vault path is unresolved (https://github.com/Brevilabs/obsidian-copilot-private/issues/284)", () => {
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "notes,[[Pinned]]",
-        qaExclusions: "private,*.tmp,[[Secret]]",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-      mockGetAbstractFileByPath.mockReturnValue(null);
-
-      const filter = createCopilotPatternFilter(window.app);
-
-      expect(filter("notes/idea.md")).toBe(true);
-      expect(filter("archive/Pinned.md")).toBe(true);
-      expect(filter("private/idea.md")).toBe(false);
-      expect(filter("notes/draft.tmp")).toBe(false);
-      expect(filter("notes/Secret.md")).toBe(false);
-      expect(filter("archive/other.md")).toBe(false);
-    });
-
-    it("fails closed when unresolved paths require metadata QA rules (https://github.com/Brevilabs/obsidian-copilot-private/issues/284)", () => {
-      mockGetAbstractFileByPath.mockReturnValue(null);
-
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "#published",
-        qaExclusions: "",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-      expect(createCopilotPatternFilter(window.app)("notes/unknown.md")).toBe(false);
-
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "[private:true]",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-      expect(createCopilotPatternFilter(window.app)("notes/unknown.md")).toBe(false);
-    });
-
-    it("excludes differently-cased instruction files where the filesystem is case-insensitive", () => {
-      (obsidian.Platform as { isMacOS: boolean }).isMacOS = true;
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-      const filter = createCopilotPatternFilter(window.app);
-      expect(filter("agents.md")).toBe(false);
-      expect(filter("Claude.md")).toBe(false);
-      expect(filter("Copilot/Projects/Research/agents.md")).toBe(false);
-    });
-
-    it("excludes a differently-cased root where the filesystem is case-insensitive", () => {
-      (obsidian.Platform as { isMacOS: boolean }).isMacOS = true;
-      (settingsModel.getSettings as jest.Mock).mockReturnValue({
-        qaInclusions: "",
-        qaExclusions: "",
-        copilotFolder: "copilot",
-        copilotRootHistory: ["copilot"],
-      });
-
-      expect(createCopilotPatternFilter(window.app)("Copilot/note.md")).toBe(false);
-    });
-
-    it("keeps a differently-cased folder where the filesystem is case-sensitive", () => {
-      const platform = obsidian.Platform as { isWin: boolean; isMacOS: boolean; isIosApp: boolean };
-      const restore = { ...platform };
-      Object.assign(platform, { isWin: false, isMacOS: false, isIosApp: false });
-      try {
-        (settingsModel.getSettings as jest.Mock).mockReturnValue({
-          qaInclusions: "",
-          qaExclusions: "",
-          copilotFolder: "copilot",
-          copilotRootHistory: ["copilot"],
-        });
-
-        expect(createCopilotPatternFilter(window.app)("Copilot/note.md")).toBe(true);
-      } finally {
-        Object.assign(platform, restore);
-      }
     });
   });
 

@@ -86,12 +86,7 @@ export function getSystemExcludedFolders(settings: CopilotSettings): string[] {
   return normalizeRootFolders([COPILOT_FOLDER_ROOT, settings.copilotFolder, ...history]);
 }
 
-// Users keep their own notes inside projects, so only each project's config and instruction files stay hidden there.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1090
 export function isSystemExcludedPath(filePath: string): boolean {
-  if (matchSystemRoots(filePath, [getEffectiveProjectsFolder()])) {
-    return isInternalExcludedPath(filePath);
-  }
   return matchSystemRoots(filePath, getSystemExcludedFolders(getSettings()));
 }
 
@@ -148,37 +143,6 @@ export function isFileIncluded(app: App, file: TFile, patterns: PatternCategory)
     !isSystemExcludedPath(file.path) &&
     matchFilePathWithPatterns(app, file, patterns)
   );
-}
-
-export function createCopilotPatternFilter(app: App): (path: string) => boolean {
-  const { inclusions, exclusions } = getMatchingPatterns();
-  return (path: string) => {
-    if (isSystemExcludedPath(path) || isInternalExcludedPath(path)) {
-      return false;
-    }
-    if (!inclusions && !exclusions) {
-      return true;
-    }
-    if (exclusions && matchPathOnlyPatterns(path, exclusions)) {
-      return false;
-    }
-    const file = app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) {
-      // Miyo can return a stale or remote path that the current vault cannot
-      // resolve. Folder, extension, and note-title rules still have enough path
-      // data to evaluate. Tags and properties do not, so fail closed instead of
-      // letting a possibly excluded current-vault result through.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/284
-      if (hasMetadataPatterns(exclusions)) {
-        return false;
-      }
-      if (!inclusions) {
-        return true;
-      }
-      return matchPathOnlyPatterns(path, inclusions);
-    }
-    return shouldIndexFile(app, file, inclusions, exclusions);
-  };
 }
 
 export function categorizePatterns(patterns: string[]) {
@@ -281,27 +245,6 @@ function matchFilePathWithFolders(filePath: string, folderPatterns: string[]): b
         normalizedFilePath[normalizedPattern.length] === "/")
     );
   });
-}
-
-function matchPathOnlyPatterns(filePath: string, patterns: PatternCategory): boolean {
-  const { extensionPatterns, folderPatterns, notePatterns } = patterns;
-  return (
-    matchFilePathWithExtensions(filePath, extensionPatterns ?? []) ||
-    matchFilePathWithFolders(filePath, folderPatterns ?? []) ||
-    matchFilePathWithNoteTitles(filePath, notePatterns ?? [])
-  );
-}
-
-function hasMetadataPatterns(patterns: PatternCategory | null): boolean {
-  return Boolean(patterns?.tagPatterns?.length || patterns?.propertyPatterns?.length);
-}
-
-function matchFilePathWithNoteTitles(filePath: string, noteTitles: string[]): boolean {
-  if (noteTitles.length === 0) return false;
-
-  const fileName = filePath.replace(/\\/g, "/").split("/").pop() ?? "";
-  const basename = fileName.replace(/\.[^./]+$/, "");
-  return noteTitles.some((title) => title.slice(2, -2) === basename);
 }
 
 function matchFilePathWithNotes(file: TFile, noteTitles: string[]): boolean {
