@@ -804,6 +804,42 @@ describe("AcpBackendProcess", () => {
           expect(planEvents(later)).toHaveLength(0);
         });
 
+        it("re-reads the caps when a turn fails with a usage cap (https://github.com/Brevilabs/obsidian-copilot-private/issues/1051)", async () => {
+          const capError =
+            "Internal error: Provider request failed with HTTP 429: " +
+            JSON.stringify({
+              detail: {
+                error: { type: "token_limit_error", cap_window: "5h", reset_at: 1795895999 },
+              },
+            });
+          const spent = {
+            windows: [{ id: "five_hour", label: "5h", percent: 104 }],
+            updatedAt: 2_000,
+          };
+          const readPlanUsage = jest
+            .fn()
+            .mockResolvedValueOnce(USAGE_READING)
+            .mockResolvedValue({ kind: "usage", planUsage: spent });
+          const backend = await makeBackend(readPlanUsage);
+          const handler = jest.fn();
+          backend.registerSessionHandler("s1", handler);
+          await settle();
+          handler.mockClear();
+          (
+            backend as unknown as { connection: { prompt: jest.Mock } }
+          ).connection.prompt.mockRejectedValueOnce(new Error(capError));
+
+          await backend.prompt({ sessionId: "s1", promptId: "p1", prompt: [] });
+          await settle();
+
+          expect(readPlanUsage).toHaveBeenCalledTimes(2);
+          expect(planEvents(handler)).toEqual([
+            expect.objectContaining({
+              update: { sessionUpdate: "plan_usage_update", planUsage: spent },
+            }),
+          ]);
+        });
+
         it("keeps the last good snapshot when a later read is unusable or throws", async () => {
           const readPlanUsage = jest
             .fn()
