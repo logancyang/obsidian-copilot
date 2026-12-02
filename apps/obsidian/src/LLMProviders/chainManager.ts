@@ -14,13 +14,11 @@ import { MissingModelKeyError } from "@/error";
 import { App } from "obsidian";
 import ChatModelManager from "./chatModelManager";
 import MemoryManager from "./memoryManager";
-import { UserMemoryManager } from "@/memory/UserMemoryManager";
 
 export default class ChainManager {
   public app: App;
   public chatModelManager: ChatModelManager;
   public memoryManager: MemoryManager;
-  public userMemoryManager: UserMemoryManager;
   private pendingModelError: Error | null = null;
   private readonly modelManagement: ModelManagementApi;
 
@@ -29,7 +27,6 @@ export default class ChainManager {
     this.modelManagement = modelManagement;
     this.memoryManager = MemoryManager.getInstance();
     this.chatModelManager = ChatModelManager.getInstance();
-    this.userMemoryManager = new UserMemoryManager(app);
 
     void this.initialize().catch((err) => logError("ChainManager initialize failed", err));
 

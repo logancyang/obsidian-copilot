@@ -4,7 +4,6 @@ import {
   deriveConversationsFolder,
   deriveCopilotFolder,
   deriveCustomPromptsFolder,
-  deriveMemoryFolder,
   deriveProjectsFolder,
   deriveSkillsFolder,
   deriveSystemPromptsFolder,
@@ -12,7 +11,6 @@ import {
   getEffectiveConversationsFolder,
   getEffectiveCopilotFolder,
   getEffectiveCustomPromptsFolder,
-  getEffectiveMemoryFolder,
   getEffectiveProjectsFolder,
   getEffectiveSkillsFolder,
   getEffectiveSystemPromptsFolder,
@@ -124,17 +122,6 @@ describe("copilotFolder", () => {
     });
   });
 
-  describe("deriveMemoryFolder()", () => {
-    it("derives the historical default memory path for the default root", () => {
-      expect(deriveMemoryFolder(settingsWithRoot("copilot"))).toBe("copilot/memory");
-      expect(deriveMemoryFolder(DEFAULT_SETTINGS)).toBe(DEFAULT_SETTINGS.memoryFolderName);
-    });
-
-    it("re-roots the memory folder under a custom root", () => {
-      expect(deriveMemoryFolder(settingsWithRoot("team/ai"))).toBe("team/ai/memory");
-    });
-  });
-
   describe("deriveProjectsFolder()", () => {
     it("derives the historical default projects path for the default root", () => {
       expect(deriveProjectsFolder(settingsWithRoot("copilot"))).toBe("copilot/projects");
@@ -173,7 +160,6 @@ describe("copilotFolder", () => {
     ],
     ["getEffectiveSystemPromptsFolder", getEffectiveSystemPromptsFolder, "team/ai/system-prompts"],
     ["getEffectiveSkillsFolder", getEffectiveSkillsFolder, "team/ai/skills"],
-    ["getEffectiveMemoryFolder", getEffectiveMemoryFolder, "team/ai/memory"],
     ["getEffectiveProjectsFolder", getEffectiveProjectsFolder, "team/ai/projects"],
   ])("%s()", (_name, getEffective, expected) => {
     it("derives the folder from the current global copilotFolder", () => {
@@ -191,7 +177,7 @@ describe("copilotFolder", () => {
 
     beforeEach(() => ensureFolderExists.mockClear());
 
-    it("creates all six derived sub-folders under the given root", async () => {
+    it("creates all five derived sub-folders under the given root", async () => {
       await ensureCopilotSubfolders(fakeVault, settingsWithRoot("team/ai"));
       const created = ensureFolderExists.mock.calls.map((call) => call[1]);
       expect(created).toEqual([
@@ -199,7 +185,6 @@ describe("copilotFolder", () => {
         "team/ai/copilot-custom-prompts",
         "team/ai/system-prompts",
         "team/ai/skills",
-        "team/ai/memory",
         "team/ai/projects",
       ]);
     });
@@ -211,7 +196,7 @@ describe("copilotFolder", () => {
       await expect(
         ensureCopilotSubfolders(fakeVault, settingsWithRoot("copilot"))
       ).resolves.toBeUndefined();
-      expect(ensureFolderExists).toHaveBeenCalledTimes(6);
+      expect(ensureFolderExists).toHaveBeenCalledTimes(5);
     });
   });
 });
