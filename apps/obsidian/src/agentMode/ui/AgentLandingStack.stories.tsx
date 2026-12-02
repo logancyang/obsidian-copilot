@@ -5,6 +5,7 @@ import { FIVE_AGENTS, RECENT_CHATS } from "@/agents/ui/testing/rosterFixtures";
 import { useAgentRecentChats } from "@/agents/ui/useAgentRecentChats";
 import { AgentHomeShelf, type AgentHomeShelfSection } from "@/agentMode/ui/AgentHomeShelf";
 import { AgentLandingStack } from "@/agentMode/ui/AgentLandingStack";
+import { AgentHomeHeading } from "@/agentMode/ui/AgentHomeHeading";
 import { GlobalRecentChatsSection } from "@/agentMode/ui/GlobalRecentChatsSection";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -283,7 +284,13 @@ function AgentHomeCanvas({
                 selectedSlug={selected?.slug ?? null}
                 onSelect={setSelectedSlug}
                 onTogglePin={() => {}}
-                emptyHero={null}
+                emptyHero={
+                  <AgentHomeHeading
+                    projectName={project ? "4.0.21 launch video" : null}
+                    shortPane={compact}
+                    showBrandIcon={!customAgentsAvailable}
+                  />
+                }
                 compact={compact}
                 newAgent={
                   customAgentsAvailable

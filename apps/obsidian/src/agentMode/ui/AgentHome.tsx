@@ -8,6 +8,7 @@ import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
 import { formatChatReportNote } from "@/agentMode/session/feedback/feedbackOffer";
 import AgentContextMeter from "@/agentMode/ui/AgentContextMeter";
 import { AgentLandingStack } from "@/agentMode/ui/AgentLandingStack";
+import { AgentHomeHeading } from "@/agentMode/ui/AgentHomeHeading";
 import { CreateProjectPanel } from "@/projects/ui/CreateProjectPanel";
 import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
 import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
@@ -23,7 +24,6 @@ import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
-import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import {
   nextProjectLandingPlacement,
   type ProjectLandingPlacement,
@@ -103,7 +103,6 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { type ProjectConfig } from "@/aiParams";
 import { createProjectAndEnter } from "@/projects/ui/AgentProjectCreateForm";
-import { TruncatedText } from "@/components/TruncatedText";
 import { AppContext } from "@/context";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { useChatFileDrop } from "@/hooks/useChatFileDrop";
@@ -844,7 +843,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     ) : null;
 
   const showProjectHero = isProjectLanding && !isOrphanedProject;
-  const heroText = `Chat in ${projectName}`;
   const hero = (
     <AgentRoster
       agents={agentHome.agents}
@@ -867,20 +865,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
             }
           : undefined
       }
-      // Outside a project the home shows no greeting: it said nothing and cost a short pane its room.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1072
       emptyHero={
-        showProjectHero && (
-          <div className="tw-flex tw-min-w-0 tw-items-center tw-justify-center tw-gap-3">
-            {!newAgent && <CopilotBrandIcon className="tw-size-6 tw-shrink-0 tw-text-normal" />}
-            <TruncatedText
-              className="tw-min-w-0 tw-text-3xl tw-font-[330] tw-text-normal"
-              tooltipContent={heroText}
-            >
-              {heroText}
-            </TruncatedText>
-          </div>
-        )
+        <AgentHomeHeading
+          projectName={showProjectHero ? projectName : null}
+          shortPane={shortPane}
+          showBrandIcon={!newAgent}
+        />
       }
     />
   );
