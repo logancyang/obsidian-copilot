@@ -1,4 +1,3 @@
-import { newestModelPerFamily } from "@/agentMode/backends/shared/newestModelPerFamily";
 import { resolveEffort } from "@/lib/model-effort";
 import type { ModelSelectionSession } from "@/agentMode/session/types";
 import { logWarn } from "@/logger";
@@ -31,7 +30,7 @@ import {
   buildBuiltinSkillEnv,
   sanitizeBuiltinSkillEnvOverrides,
 } from "@/agentMode/backends/shared/builtinSkillEnv";
-import { urlDestination } from "@/modelManagement";
+import { newestModelPerFamily, urlDestination } from "@/modelManagement";
 import type { Destination } from "@/types/destination";
 import type {
   ApprovedRule,

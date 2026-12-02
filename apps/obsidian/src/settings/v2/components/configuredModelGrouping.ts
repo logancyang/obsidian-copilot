@@ -5,6 +5,7 @@ import {
   COPILOT_PLUS_DESTINATION,
   providerDestination,
   capabilitiesFromConfiguredInfo,
+  compareModelNames,
   type ConfiguredModel,
   type PersistedCopilotPlusCatalog,
   type Provider,
@@ -182,6 +183,7 @@ export function buildModelEnableGroups(
     else bySubGroup.set(label, { label, rows: [row] });
   }
   for (const [label, { rows }] of bySubGroup) {
+    if (!isOpencode) rows.sort((a, b) => compareModelNames(a.label, b.label));
     // opencode's own providers have no Copilot settings row, so their group names the destination.
     // https://github.com/logancyang/obsidian-copilot/issues/2889
     const destination = isOpencode ? opencodeProviderDestination(label) : undefined;
