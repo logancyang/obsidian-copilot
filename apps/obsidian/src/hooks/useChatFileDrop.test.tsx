@@ -188,6 +188,27 @@ describe("useChatFileDrop", () => {
       );
     });
 
+    it("lets a dragged workspace tab pass through to Obsidian without the overlay or an attachment, so the tab can be moved — https://github.com/Brevilabs/obsidian-copilot-private/issues/1084", () => {
+      const setContextNotes = jest.fn();
+      const { getByTestId } = render(
+        <Harness app={makeApp().app} setContextNotes={setContextNotes} />
+      );
+      const overlay = getByTestId("overlay");
+      const tabDrag = { types: ["text/plain"] };
+      const obsidianDropListener = jest.fn();
+      window.addEventListener("drop", obsidianDropListener);
+
+      dispatchDrag("dragOver", overlay, tabDrag);
+      expect(overlay.textContent).toBe("idle");
+      dispatchDrag("drop", overlay, tabDrag);
+      window.removeEventListener("drop", obsidianDropListener);
+
+      expect(obsidianDropListener).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultPrevented: false })
+      );
+      expect(setContextNotes).not.toHaveBeenCalled();
+    });
+
     it("clears the overlay when a drop lands in an inner zone that stops bubbling", () => {
       const { getByTestId } = render(<Harness app={makeApp().app} />);
       const overlay = getByTestId("overlay");
