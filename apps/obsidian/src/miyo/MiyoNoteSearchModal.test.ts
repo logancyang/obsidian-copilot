@@ -18,14 +18,17 @@ function vaultFile(path: string): TFile {
 interface Deferred {
   promise: Promise<readonly TFile[]>;
   resolve: (files: readonly TFile[]) => void;
+  reject: (error: Error) => void;
 }
 
 function deferred(): Deferred {
   let resolve!: (files: readonly TFile[]) => void;
-  const promise = new Promise<readonly TFile[]>((done) => {
+  let reject!: (error: Error) => void;
+  const promise = new Promise<readonly TFile[]>((done, fail) => {
     resolve = done;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 function appWithLeaf() {
@@ -107,6 +110,36 @@ describe("MiyoNoteSearchModal", () => {
         const typed = modal.getSuggestions("stoic");
         const cleared = modal.getSuggestions("");
         first.resolve([vaultFile("Stale.md")]);
+
+        await expect(Promise.all([typed, cleared])).resolves.toEqual([[], []]);
+        expect(modal.emptyStateText).toBe(MIYO_NOTE_SEARCH_PROMPT);
+      });
+
+      it("searches the newest query instead of showing an older query's failure (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+        const first = deferred();
+        const note = vaultFile("Stoicism.md");
+        const search = jest.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce([note]);
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, search);
+
+        const typed = modal.getSuggestions("s");
+        const typedStoic = modal.getSuggestions("stoic");
+        first.reject(new Error("timed out"));
+
+        await expect(Promise.all([typed, typedStoic])).resolves.toEqual([[note], [note]]);
+        expect(search).toHaveBeenLastCalledWith("stoic");
+        expect(modal.emptyStateText).toBe(MIYO_NOTE_SEARCH_NO_MATCHES);
+      });
+
+      it("shows the prompt instead of an error when the box is cleared during a failing search (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+        const first = deferred();
+        const modal = new MiyoNoteSearchModal(
+          appWithLeaf().app,
+          jest.fn().mockReturnValue(first.promise)
+        );
+
+        const typed = modal.getSuggestions("stoic");
+        const cleared = modal.getSuggestions("");
+        first.reject(new Error("timed out"));
 
         await expect(Promise.all([typed, cleared])).resolves.toEqual([[], []]);
         expect(modal.emptyStateText).toBe(MIYO_NOTE_SEARCH_PROMPT);

@@ -1,12 +1,12 @@
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
 import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
+import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import { isSystemExcludedPath } from "@/search/searchUtils";
 import type { CopilotSettings } from "@/settings/model";
 import { withTimeout } from "@/utils";
 import { type App, TFile } from "obsidian";
 
-export const MIYO_NOTE_SEARCH_CHUNK_LIMIT = 100;
 export const MIYO_NOTE_SEARCH_TIMEOUT_MS = 8000;
 
 export const EMPTY_MIYO_NOTE_MATCHES: readonly TFile[] = Object.freeze([]);
@@ -22,7 +22,9 @@ export async function searchNotesWithMiyo(
   const response = await withTimeout(
     async () => {
       const baseUrl = await client.resolveBaseUrl(getMiyoCustomUrl(settings));
-      return client.search(baseUrl, getMiyoFolderName(app), query, MIYO_NOTE_SEARCH_CHUNK_LIMIT);
+      // Copilot's own folders are dropped after Miyo ranks, so a narrower window can hold nothing but them.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/284
+      return client.search(baseUrl, getMiyoFolderName(app), query, MIYO_SEARCH_CANDIDATE_LIMIT);
     },
     MIYO_NOTE_SEARCH_TIMEOUT_MS,
     "Miyo note search"

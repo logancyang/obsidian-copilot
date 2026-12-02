@@ -54,20 +54,23 @@ export class MiyoNoteSearchModal extends SuggestModal<TFile> {
       for (;;) {
         const query = this.wantedQuery;
         if (!query) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
-        const files = await this.searchNotes(query);
-        if (query !== this.wantedQuery) continue;
-        this.emptyStateText = MIYO_NOTE_SEARCH_NO_MATCHES;
-        return files as TFile[];
+        try {
+          const files = await this.searchNotes(query);
+          if (query !== this.wantedQuery) continue;
+          this.emptyStateText = MIYO_NOTE_SEARCH_NO_MATCHES;
+          return files as TFile[];
+        } catch (error) {
+          logError("Miyo note search failed", error);
+          if (query !== this.wantedQuery) continue;
+          // Only a vault-scoped 404 says Miyo lacks this vault; anything else is an unreachable or failing Miyo.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+          return this.showNothing(
+            error instanceof MiyoRequestError && error.status === 404
+              ? MIYO_NOTE_SEARCH_NOT_REGISTERED
+              : MIYO_NOTE_SEARCH_UNAVAILABLE
+          );
+        }
       }
-    } catch (error) {
-      logError("Miyo note search failed", error);
-      // Only a vault-scoped 404 says Miyo lacks this vault; anything else is an unreachable or failing Miyo.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-      return this.showNothing(
-        error instanceof MiyoRequestError && error.status === 404
-          ? MIYO_NOTE_SEARCH_NOT_REGISTERED
-          : MIYO_NOTE_SEARCH_UNAVAILABLE
-      );
     } finally {
       this.running = null;
     }

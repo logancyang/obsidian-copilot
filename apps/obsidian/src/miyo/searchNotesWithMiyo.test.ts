@@ -1,7 +1,7 @@
 import type { MiyoSearchResult } from "@/miyo/MiyoClient";
+import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import {
   EMPTY_MIYO_NOTE_MATCHES,
-  MIYO_NOTE_SEARCH_CHUNK_LIMIT,
   MIYO_NOTE_SEARCH_TIMEOUT_MS,
   searchNotesWithMiyo,
 } from "@/miyo/searchNotesWithMiyo";
@@ -79,8 +79,24 @@ describe("searchNotesWithMiyo", () => {
         "http://127.0.0.1:8742",
         "Vault",
         "how to stay calm",
-        MIYO_NOTE_SEARCH_CHUNK_LIMIT
+        MIYO_SEARCH_CANDIDATE_LIMIT
       );
+    });
+
+    it("asks Miyo for its full candidate pool so a note ranked below 100 chunks of Copilot's own folders is still found (https://github.com/Brevilabs/obsidian-copilot-private/issues/284)", async () => {
+      const note = vaultFile("Note.md");
+      const copilotChunks = Array.from({ length: 100 }, (_, i) =>
+        chunk(`Vault/copilot/chats/chat-${i}.md`, 0.99 - i / 1000)
+      );
+      mockSearch.mockImplementation(
+        (_baseUrl: string, _folder: string, _query: string, limit: number) => ({
+          results: [...copilotChunks, chunk("Vault/Note.md", 0.5)].slice(0, limit),
+        })
+      );
+
+      await expect(searchNotesWithMiyo(vaultWith([note]), "query", settings)).resolves.toEqual([
+        note,
+      ]);
     });
 
     it("lists a note once, at the rank of its best chunk, when Miyo returns several of its chunks (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
