@@ -4,6 +4,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { ChatQuoteAnchor, ChatSelectedTextContext } from "@/types/message";
+import { getScrollableParent } from "@/utils/dom/scrollableParent";
 import { MessageSquareText, TextQuote, Trash2 } from "lucide-react";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
@@ -97,7 +98,7 @@ type PopoverTarget = React.RefObject<{
 }>;
 
 function targetOf(box: Range | Element): PopoverTarget {
-  const contextElement = box instanceof Range ? box.startContainer.parentElement : box;
+  const contextElement = "startContainer" in box ? box.startContainer.parentElement : box;
   return {
     current: {
       getBoundingClientRect: () => box.getBoundingClientRect(),
@@ -291,9 +292,13 @@ export function ChatQuotePopover({
   useLayoutEffect(() => {
     if (scrolledFor.current === opened) return;
     scrolledFor.current = opened;
-    if (opened?.badge && isShown(openRange)) {
-      openRange.startContainer.parentElement?.scrollIntoView({ block: "center" });
-    }
+    if (!opened?.badge || !isShown(openRange)) return;
+    const textEl = openRange.startContainer.parentElement;
+    const scroller = textEl && getScrollableParent(textEl);
+    if (!scroller) return;
+    const passage = openRange.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    scroller.scrollTop += passage.top + passage.height / 2 - (view.top + view.height / 2);
   });
 
   const popoverContent = (target: PopoverTarget, onClose: () => void, body: React.ReactNode) => (

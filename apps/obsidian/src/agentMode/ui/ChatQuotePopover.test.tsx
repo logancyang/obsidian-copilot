@@ -36,7 +36,7 @@ function Transcript({ onQuotes }: { onQuotes: (quotes: ChatSelectedTextContext[]
   React.useEffect(() => onQuotes(quotes), [quotes, onQuotes]);
   return (
     <>
-      <div ref={setChat} data-testid="chat">
+      <div ref={setChat} data-testid="chat" style={{ overflowY: "auto" }}>
         <div data-message-id="m1">
           <p data-testid="first">
             {rewritten ? "Use SQLite for the index." : "Use Postgres for the index."}
@@ -108,14 +108,11 @@ function clickAt(chat: HTMLElement, clientX: number, clientY: number) {
 
 describe("ChatQuotePopover", () => {
   const { getBoundingClientRect, getClientRects } = Range.prototype;
-  const { scrollIntoView } = Element.prototype;
-  const scrolled = jest.fn();
   beforeAll(() => {
     Range.prototype.getBoundingClientRect = () => RECT as DOMRect;
     Range.prototype.getClientRects = function (this: Range) {
       return (this.collapsed ? [] : [RECT]) as unknown as DOMRectList;
     };
-    Element.prototype.scrollIntoView = scrolled;
     Object.defineProperty(window, "Highlight", { value: FakeHighlight, configurable: true });
     Object.defineProperty(window, "CSS", {
       value: { highlights: new Map<string, Highlight>() },
@@ -125,12 +122,10 @@ describe("ChatQuotePopover", () => {
   afterAll(() => {
     Range.prototype.getBoundingClientRect = getBoundingClientRect;
     Range.prototype.getClientRects = getClientRects;
-    Element.prototype.scrollIntoView = scrollIntoView;
   });
   afterEach(() => {
     document.getSelection()?.removeAllRanges();
     CSS.highlights.clear();
-    scrolled.mockClear();
   });
 
   describe("ChatQuoteCommentForm()", () => {
@@ -241,6 +236,22 @@ describe("ChatQuotePopover", () => {
       expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
       expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
       expect(highlighted("copilot-chat-quote")).toEqual(["Postgres"]);
+    });
+
+    it("opens the quote menu for a selection in a popout window, whose ranges are not this window's Range", () => {
+      const { chat } = renderTranscript();
+      const ownRange = window.Range;
+      window.Range = class PopoutRange {} as unknown as typeof Range;
+      try {
+        select(screen.getByTestId("first").firstChild!, 4, 12);
+        act(() => {
+          fireEvent.pointerUp(chat);
+        });
+      } finally {
+        window.Range = ownRange;
+      }
+
+      expect(screen.getByRole("button", { name: "Quote" })).toBeTruthy();
     });
 
     it("adds the selected text with the comment written for it", () => {
@@ -389,20 +400,22 @@ describe("ChatQuotePopover", () => {
       expect(highlighted("copilot-chat-quote-open")).toEqual([]);
     });
 
-    it("scrolls to the passage when its badge opens it", () => {
+    it("scrolls the transcript to center the passage itself, not its paragraph, when its badge opens it", () => {
       const { chat } = renderTranscript();
       quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+      chat.scrollTop = 300;
+      chat.getBoundingClientRect = () => ({ ...RECT, top: 100, height: 200 }) as DOMRect;
 
       fireEvent.click(screen.getByRole("button", { name: "Badge Postgres" }));
 
-      expect(scrolled).toHaveBeenCalledTimes(1);
-      expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId("first"));
+      expect(chat.scrollTop).toBe(300 + (RECT.top + RECT.height / 2) - (100 + 200 / 2));
       expect(screen.getByRole("textbox", { name: "Comment" })).toBeTruthy();
     });
 
     it("still opens a quote from its badge, without scrolling or highlighting, once the passage's text has changed, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", async () => {
       const { chat, quotes } = renderTranscript();
       quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+      chat.scrollTop = 300;
 
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Rewrite" }));
@@ -414,7 +427,7 @@ describe("ChatQuotePopover", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      expect(scrolled).not.toHaveBeenCalled();
+      expect(chat.scrollTop).toBe(300);
       expect(quotes()).toMatchObject([{ content: "Postgres", comment: "Still matters" }]);
     });
 
