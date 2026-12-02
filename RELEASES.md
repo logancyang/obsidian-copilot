@@ -2,6 +2,8 @@
 
 # v4.1.1 - Quote and comment on chat replies, pin teammates
 
+[![Demo video: Obsidian Copilot 4.1.1: Quote, Comment, Pin Teammates](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-demo-video-a2a111cc.png)](https://youtube.com/shorts/ttCeLlZ7NZk)
+
 When an agent sends you a long response, or when you want to provide feedback on a specific part of the agent response, you no longer have to copy-paste it manually in the new version. You can select the text you want and add a comment directly on it. Collect as many comments as you need and send them together. Each comment stays attached to its passage, so the agent knows which point you mean.
 
 Your favorite teammates can now stay up front: pin them to the start of the row. Claude chats can also work in your browser with Claude in Chrome, and Miyo stops searching your vault for questions that have nothing to do with your notes.
