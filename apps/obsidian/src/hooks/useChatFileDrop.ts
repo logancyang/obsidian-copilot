@@ -1,5 +1,6 @@
 import { attachToChat } from "@/components/chat-components/attachToChat";
-import { splitByVault } from "@/utils/splitByVault";
+import { INTERNAL_DRAG_TYPE } from "@/hooks/useNoteDrag";
+import { carriesAttachableItems, splitByVault } from "@/utils/splitByVault";
 import { App, TFile } from "obsidian";
 import { RefObject, useEffect, useState } from "react";
 
@@ -43,23 +44,10 @@ export function useChatFileDrop(props: UseChatFileDropProps): UseChatFileDropRet
         setIsDragActive(false);
         return;
       }
+      if (!e.dataTransfer || !carriesAttachableItems(app, e.dataTransfer)) return;
       e.preventDefault();
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = "copy";
-
-        if (e.dataTransfer.types.includes("copilot/internal-drag")) {
-          return;
-        }
-
-        const hasStringItems = Array.from(e.dataTransfer.items).some(
-          (item) => item.kind === "string"
-        );
-        const hasFileItems = Array.from(e.dataTransfer.items).some((item) => item.kind === "file");
-
-        if (hasStringItems || hasFileItems) {
-          setIsDragActive(true);
-        }
-      }
+      e.dataTransfer.dropEffect = "copy";
+      if (!e.dataTransfer.types.includes(INTERNAL_DRAG_TYPE)) setIsDragActive(true);
     };
 
     const handleDragLeave = (e: DragEvent) => {
@@ -73,9 +61,11 @@ export function useChatFileDrop(props: UseChatFileDropProps): UseChatFileDropRet
     };
 
     const handleDrop = (e: DragEvent) => {
-      if (!e.dataTransfer) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest("[data-copilot-drop-zone]")) return;
+      // A dragged tab carries no file and Obsidian moves it from its own window drop listener, so only drags with
+      // files or folders are taken. https://github.com/Brevilabs/obsidian-copilot-private/issues/1084
+      if (!e.dataTransfer || !carriesAttachableItems(app, e.dataTransfer)) return;
       e.preventDefault();
       e.stopPropagation();
       setIsDragActive(false);
