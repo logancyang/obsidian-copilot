@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 709,
+    "imports": 708,
     "clientAccess": 151
   },
   "imports": {
@@ -206,7 +206,6 @@
     ],
     "apps/obsidian/src/agentMode/ui/AgentHome.tsx": [
       "@/agentMode/backends/registry",
-      "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
       "@/agentMode/navigator/openSessionsSidebar",
       "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/AgentSessionManager",
