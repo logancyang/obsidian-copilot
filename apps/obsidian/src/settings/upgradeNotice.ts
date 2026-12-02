@@ -1,7 +1,6 @@
 import {
   deriveConversationsFolder,
   deriveCustomPromptsFolder,
-  deriveMemoryFolder,
   deriveSkillsFolder,
   deriveSystemPromptsFolder,
 } from "@/settings/copilotFolder";
@@ -19,7 +18,6 @@ type UpgradeNoticeSettings = Pick<
   | "defaultSaveFolder"
   | "customPromptsFolder"
   | "userSystemPromptsFolder"
-  | "memoryFolderName"
   | "agentMode"
 >;
 
@@ -51,11 +49,6 @@ const SUBFOLDER_SPECS: readonly SubFolderSpec[] = [
     label: "Agent skills",
     legacyValue: (s) => s.agentMode.skills.folder,
     derive: deriveSkillsFolder,
-  },
-  {
-    label: "Memory",
-    legacyValue: (s) => s.memoryFolderName,
-    derive: deriveMemoryFolder,
   },
 ];
 

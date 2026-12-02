@@ -119,10 +119,6 @@ export interface CopilotSettings {
   autonomousAgentEnabledToolIds: string[];
   reasoningEffort: "minimal" | "low" | "medium" | "high";
   verbosity: "low" | "medium" | "high";
-  memoryFolderName: string;
-  enableRecentConversations: boolean;
-  maxRecentConversations: number;
-  enableSavedMemory: boolean;
   quickCommandModelKey: string | undefined;
   quickCommandIncludeNoteContext: boolean;
   autoAcceptEdits: boolean;
@@ -494,6 +490,12 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
   // would only cut off answers the model was willing to finish.
   // https://github.com/logancyang/obsidian-copilot-preview/issues/312
   delete sanitizedSettingsRecord.maxTokens;
+  // Teammate memory replaced the pre-V4 memory files, so their settings no longer control anything.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1092
+  delete sanitizedSettingsRecord.memoryFolderName;
+  delete sanitizedSettingsRecord.enableRecentConversations;
+  delete sanitizedSettingsRecord.maxRecentConversations;
+  delete sanitizedSettingsRecord.enableSavedMemory;
 
   if (
     legacyEnableSelfHostedSearch !== undefined &&
@@ -596,28 +598,6 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
   };
   sanitizedSettings.autonomousAgentEnabledToolIds =
     sanitizedSettings.autonomousAgentEnabledToolIds.map((id) => toolIdRenames[id] ?? id);
-
-  if (
-    !sanitizedSettings.memoryFolderName ||
-    typeof sanitizedSettings.memoryFolderName !== "string"
-  ) {
-    sanitizedSettings.memoryFolderName = DEFAULT_SETTINGS.memoryFolderName;
-  }
-
-  if (typeof sanitizedSettings.enableRecentConversations !== "boolean") {
-    sanitizedSettings.enableRecentConversations = DEFAULT_SETTINGS.enableRecentConversations;
-  }
-
-  if (typeof sanitizedSettings.enableSavedMemory !== "boolean") {
-    sanitizedSettings.enableSavedMemory = DEFAULT_SETTINGS.enableSavedMemory;
-  }
-
-  const maxRecentConversations = Number(settingsToSanitize.maxRecentConversations);
-  if (isNaN(maxRecentConversations) || maxRecentConversations < 10 || maxRecentConversations > 50) {
-    sanitizedSettings.maxRecentConversations = DEFAULT_SETTINGS.maxRecentConversations;
-  } else {
-    sanitizedSettings.maxRecentConversations = maxRecentConversations;
-  }
 
   if (typeof sanitizedSettings.autosaveChat !== "boolean") {
     sanitizedSettings.autosaveChat = DEFAULT_SETTINGS.autosaveChat;

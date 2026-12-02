@@ -74,7 +74,6 @@ import {
   readStoredSettings,
   resetPersistenceState,
 } from "@/services/settingsPersistence";
-import { UserMemoryManager } from "@/memory/UserMemoryManager";
 import { watchMiyoFolderName } from "@/miyo/miyoUtils";
 import { clearRecordedPromptPayload } from "@/LLMProviders/chainRunner/utils/promptPayloadRecorder";
 import {
@@ -197,7 +196,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   modelManagement!: ModelManagementApi;
   selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
   private ribbonIconEl?: HTMLElement;
-  userMemoryManager: UserMemoryManager;
   quickAskController: QuickAskController;
   chatSelectionHighlightController: ChatSelectionHighlightController;
   private lastActiveChatViewType: typeof CHAT_VIEWTYPE | typeof CHAT_AGENT_VIEWTYPE = CHAT_VIEWTYPE;
@@ -498,8 +496,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.app
     );
     this.chatUIState = new ChatManagerChatUIState(chatManager);
-
-    this.userMemoryManager = new UserMemoryManager(this.app);
 
     this.quickAskController = new QuickAskController(this);
     this.registerEditorExtension(this.quickAskController.createExtension());
@@ -1426,16 +1422,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   async handleNewChat() {
     clearRecordedPromptPayload();
     await logFileManager.clear();
-
-    if (getSettings().enableRecentConversations) {
-      try {
-        const chainManager = this.chainOwner.getCurrentChainManager();
-        const chatModel = chainManager.chatModelManager.getChatModel();
-        this.userMemoryManager.addRecentConversation(this.chatUIState.getMessages(), chatModel);
-      } catch (error) {
-        logInfo("Failed to analyze chat messages for memory:", error);
-      }
-    }
 
     await this.autosaveCurrentChat();
 
