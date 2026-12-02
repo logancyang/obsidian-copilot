@@ -1,5 +1,5 @@
 import { FileSystemAdapter, TFile, TFolder, type App } from "obsidian";
-import { splitByVault } from "@/utils/splitByVault";
+import { carriesAttachableItems, splitByVault } from "@/utils/splitByVault";
 import { __resetVaultBaseCache } from "@/utils/vaultPath";
 
 const mockOsPaths = new Map<File, string>();
@@ -146,6 +146,34 @@ describe("splitByVault", () => {
         splitByVault(makeApp({ draggable: { type: "link", linktext: "x" } }), { files: [] })
       ).toEqual({ vaultItems: [], outsideFiles: [], outsideFolderNames: [] });
       expect(splitByVault({ vault: makeApp().vault } as App, { files: [] }).vaultItems).toEqual([]);
+    });
+  });
+
+  describe("carriesAttachableItems()", () => {
+    it("accepts a drag of files from the computer and a drag of notes or folders from Obsidian", () => {
+      expect(carriesAttachableItems(makeApp(), { types: ["Files"] })).toBe(true);
+      expect(
+        carriesAttachableItems(makeApp({ draggable: { type: "file", file: makeFile("a.md") } }), {
+          types: ["text/plain"],
+        })
+      ).toBe(true);
+      expect(
+        carriesAttachableItems(
+          makeApp({ draggable: { type: "folder", file: makeFolder("docs") } }),
+          {
+            types: ["text/plain"],
+          }
+        )
+      ).toBe(true);
+    });
+
+    it("rejects a dragged workspace tab, which carries only empty text, so Obsidian can move it — https://github.com/Brevilabs/obsidian-copilot-private/issues/1084", () => {
+      expect(carriesAttachableItems(makeApp(), { types: ["text/plain"] })).toBe(false);
+      expect(
+        carriesAttachableItems(makeApp({ draggable: { type: "link", linktext: "x" } }), {
+          types: ["text/plain"],
+        })
+      ).toBe(false);
     });
   });
 });

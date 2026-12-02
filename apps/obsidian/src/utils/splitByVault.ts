@@ -28,6 +28,10 @@ function getDraggedVaultItems(app: App): TAbstractFile[] {
   return items.filter(isVaultItem);
 }
 
+export function carriesAttachableItems(app: App, drag: { types: ReadonlyArray<string> }): boolean {
+  return drag.types.includes("Files") || getDraggedVaultItems(app).length > 0;
+}
+
 function getOsPath(file: File): string | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- Electron is absent on mobile, where dropped and picked files have no OS path
