@@ -3,7 +3,7 @@ import { registerCommands } from "@/commands";
 import { COMMAND_ICONS, COMMAND_IDS, COMMAND_NAMES } from "@/constants";
 import type CopilotPlugin from "@/main";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
-import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
+import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 import { getSettings } from "@/settings/model";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { waitFor } from "@testing-library/react";
@@ -30,8 +30,8 @@ jest.mock("@/miyo/miyoIndex", () => ({
     await mockRequestMiyoIndexRefresh(app);
   },
 }));
-jest.mock("@/miyo/MiyoNoteSearchModal", () => ({
-  MiyoNoteSearchModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
+jest.mock("@/miyo/openMiyoNoteSearch", () => ({
+  openMiyoNoteSearch: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("@/miyo/MiyoClient", () => {
   class MockMiyoRequestError extends Error {
@@ -286,7 +286,7 @@ describe("commands", () => {
       }
     );
 
-    it("opens the Miyo note search dialog while Miyo is connected", () => {
+    it("registers Search notes with Miyo and opens note search for this app", () => {
       jest.mocked(getSettings).mockReturnValue({
         enableMiyo: true,
         miyoServerUrl: "http://miyo.local",
@@ -302,31 +302,7 @@ describe("commands", () => {
       command?.callback?.();
 
       expect(command).toMatchObject({ name: "Search notes with Miyo", icon: "search" });
-      expect(MiyoNoteSearchModal).toHaveBeenCalledWith(plugin.app);
-      const modal = jest.mocked(MiyoNoteSearchModal).mock.results[0].value as { open: jest.Mock };
-      expect(modal.open).toHaveBeenCalled();
-    });
-
-    it("tells the user to connect Miyo instead of opening an empty search dialog after Miyo is disconnected (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
-      jest.mocked(getSettings).mockReturnValue({
-        enableMiyo: true,
-        miyoServerUrl: "http://miyo.local",
-      } as ReturnType<typeof getSettings>);
-      const commands: Command[] = [];
-      const plugin = {
-        addCommand: jest.fn((command: Command) => commands.push(command)),
-        app: { workspace: { getActiveFile: jest.fn(() => null) } },
-      } as unknown as CopilotPlugin;
-
-      registerCommands(plugin, jest.fn());
-      jest.mocked(getSettings).mockReturnValue({
-        enableMiyo: false,
-        miyoServerUrl: "http://miyo.local",
-      } as ReturnType<typeof getSettings>);
-      commands.find(({ id }) => id === COMMAND_IDS.SEARCH_NOTES_WITH_MIYO)?.callback?.();
-
-      expect(Notice).toHaveBeenCalledWith("Connect Miyo in Copilot settings to search notes.");
-      expect(MiyoNoteSearchModal).not.toHaveBeenCalled();
+      expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app);
     });
   });
 });

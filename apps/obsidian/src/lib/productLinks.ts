@@ -13,6 +13,7 @@ export type ProductUtmMedium =
   | "usage_footer"
   | "pairing"
   | "miyo_settings"
+  | "miyo_note_search_dialog"
   | "connection"
   | "relevant_notes"
   | "expired_modal"

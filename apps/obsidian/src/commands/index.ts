@@ -24,8 +24,7 @@ import type CopilotPlugin from "@/main";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { requestMiyoIndexRefresh } from "@/miyo/miyoIndex";
 import { getMiyoCustomUrl } from "@/miyo/miyoUtils";
-import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
-import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
+import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 import { getAllQAMarkdownContent } from "@/search/searchUtils";
 import { getSettings } from "@/settings/model";
 import { WebSelectedTextContext } from "@/types/message";
@@ -238,15 +237,7 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
       }
     });
 
-    addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () => {
-      // Miyo can be disconnected after load, or unreachable on mobile without a remote URL; an empty dialog would look like a search with no matches.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-      if (!shouldUseMiyo(getSettings())) {
-        new Notice("Connect Miyo in Copilot settings to search notes.");
-        return;
-      }
-      new MiyoNoteSearchModal(plugin.app).open();
-    });
+    addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () => openMiyoNoteSearch(plugin.app));
   }
 
   addCommand(plugin, COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION, async () => {
