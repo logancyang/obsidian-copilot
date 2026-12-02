@@ -4,7 +4,7 @@ import type { PresetFacesState } from "@/agents/ui/usePresetFaces";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ImageIcon } from "lucide-react";
-import { Notice } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import React, { useRef } from "react";
 
 export interface PickedFace {
@@ -47,6 +47,7 @@ export function AgentFacePicker({
   selectedPresetId,
   onPick,
 }: AgentFacePickerProps): React.ReactElement {
+  const shell = useUiShell();
   const fileInput = useRef<HTMLInputElement>(null);
   // The face being worn shows as chosen rather than taken, also when another agent wears it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
@@ -62,7 +63,7 @@ export function AgentFacePicker({
     // A file that is not a readable image, such as a renamed document, keeps the current face instead of a broken one.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
     if (!(await decodes(file))) {
-      new Notice("Couldn't read that image. Choose a PNG, JPEG or WebP file.");
+      shell.notify("Couldn't read that image. Choose a PNG, JPEG or WebP file.");
       return;
     }
     onPick({ image: { kind: "upload", image: file }, src: await readAsDataUrl(file) });

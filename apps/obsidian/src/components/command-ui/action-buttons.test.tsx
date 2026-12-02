@@ -1,3 +1,5 @@
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { ActionButtons } from "./action-buttons";
@@ -24,6 +26,26 @@ describe("action-buttons", () => {
     it("hides Run again when there is no prompt to rerun", () => {
       render(<ActionButtons state="result" />);
       expect(screen.queryByText("Run again")).toBeNull();
+    });
+    it("names the Command key in the Insert and Replace shortcuts on a Mac", () => {
+      render(
+        <UiShellContext.Provider value={createFakeUiShell({ isMacOS: true })}>
+          <ActionButtons state="result" />
+        </UiShellContext.Provider>
+      );
+      expect(screen.getByTitle("Insert below selection (⌘+Shift+Enter)")).not.toBeNull();
+      expect(screen.getByTitle("Replace selection (⌘+Enter)")).not.toBeNull();
+      expect(screen.queryByText("Ctrl")).toBeNull();
+    });
+    it("names the Ctrl key in the Insert and Replace shortcuts on Windows and Linux", () => {
+      render(
+        <UiShellContext.Provider value={createFakeUiShell({ isMacOS: false })}>
+          <ActionButtons state="result" />
+        </UiShellContext.Provider>
+      );
+      expect(screen.getByTitle("Insert below selection (Ctrl+Shift+Enter)")).not.toBeNull();
+      expect(screen.getByTitle("Replace selection (Ctrl+Enter)")).not.toBeNull();
+      expect(screen.getAllByText("Ctrl")).toHaveLength(2);
     });
   });
 });

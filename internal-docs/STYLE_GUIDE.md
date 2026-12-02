@@ -34,6 +34,25 @@ box of its own in the plugin: it runs in Obsidian on desktop and phones,
 stays outside the session protocol, and only the app imports it, so it can be
 deleted as one box.
 
+The **shell interface** is `UiShell` (`packages/core/src/uiShell.ts`), read
+with `useUiShell()` from `@copilot/core/uiShellContext`. Through it, UI code
+in any box asks the app it runs in for what that app or device owns: the
+platform facts (`platform.isMobile`, `platform.isMacOS`) and `notify()` for a
+notice. The plugin's `onload()` (and the component gallery's) installs the
+Obsidian shell (`apps/obsidian/src/services/obsidianUiShell.ts`) with
+`setPluginRootShell()`, and every root made by `createPluginRoot` provides it.
+A member belongs on the shell only when a client caller needs it now and it
+is plain data or a call with plain arguments; add it in the change that
+converts its first caller. The shell never exposes the plugin, the `App`,
+the settings object, a vault or a service. Host-owned settings (models,
+agents, API keys) and chat state reach the client through the session
+protocol; a device preference such as the license arrives on the shell as a
+plain value. Host code never takes the shell: it takes what it reads as
+explicit parameters. A plain function that needs the shell takes it as a
+parameter from its React caller. Tests provide `createFakeUiShell()` from
+`@copilot/core/testing/fakeUiShell`; with no provider, UI reads desktop facts
+and `notify()` throws.
+
 A feature is two modules with the same name: its client half (screens,
 hooks, and the types and protocol messages both halves share) and its host
 half (stores, tools, prompt sections), which may import its own client half

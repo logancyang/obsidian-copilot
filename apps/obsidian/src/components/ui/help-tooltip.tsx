@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { HelpCircle } from "lucide-react";
 import React, { useState } from "react";
-import { Platform } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 
 interface TooltipProps {
   content: React.ReactNode;
@@ -21,7 +21,7 @@ export const HelpTooltip: React.FC<TooltipProps> = ({
   contentClassName,
   buttonClassName,
 }) => {
-  const isMobile = Platform.isMobile;
+  const isMobile = useUiShell().platform.isMobile;
   const [showTooltip, setShowTooltip] = useState(false);
   const isClickingRef = React.useRef(false);
 

@@ -4,7 +4,7 @@ import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import { logError } from "@/logger";
 import { err2String } from "@/errorFormat";
 import { getSettings, setSettings, useSettingsValue } from "@/settings/model";
-import { Notice } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface AgentHomeChat {
@@ -42,6 +42,7 @@ export function useAgentHomeSelection(
   switchAgent: (agent: CustomAgent | null) => Promise<void>,
   needsSetup: Pick<ReadonlySet<string>, "has">
 ): AgentHomeSelection {
+  const shell = useUiShell();
   const gate = useCustomAgentsGate();
   const agents = useCustomAgents(store);
   const lastAgent = useSettingsValue().agentMode.lastTeammate ?? null;
@@ -63,7 +64,7 @@ export function useAgentHomeSelection(
         return switchAgent(agent)
           .catch((error: unknown) => {
             logError("[CustomAgents] switching the new chat's agent failed", error);
-            new Notice(
+            shell.notify(
               `Couldn't start a chat with ${agent?.name ?? "Copilot"}. ${err2String(error)}`
             );
             // A picked agent whose chat cannot start here, as on a Codex or OpenCode that refuses custom agents, leaves the new chat on Copilot.
@@ -76,7 +77,7 @@ export function useAgentHomeSelection(
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
       return switchTo(store?.getAgents().find((candidate) => candidate.slug === slug) ?? null);
     },
-    [store, chatInputId, switchAgent]
+    [store, chatInputId, switchAgent, shell]
   );
 
   // A new Copilot chat opens on the agent of the last chat started; until the store lists that agent, it stays on Copilot.

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Send } from "lucide-react";
-import { Platform } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import { DraggableModal } from "./draggable-modal";
 import { CommandLabel } from "./command-label";
 import { ContentArea, type ContentState } from "./content-area";
@@ -72,6 +72,7 @@ export function MenuCommandModal({
   onIncludeNoteContextChange,
   renderMarkdown,
 }: MenuCommandModalProps) {
+  const { platform } = useUiShell();
   const actionState =
     contentState.type === "loading"
       ? "loading"
@@ -92,7 +93,7 @@ export function MenuCommandModal({
     if (actionState !== "result") return;
     if (e.nativeEvent.isComposing) return;
 
-    const modKey = Platform.isMacOS ? e.metaKey : e.ctrlKey;
+    const modKey = platform.isMacOS ? e.metaKey : e.ctrlKey;
     if (e.key !== "Enter" || !modKey) return;
 
     e.preventDefault();

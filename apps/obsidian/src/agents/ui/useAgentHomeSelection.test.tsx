@@ -8,8 +8,10 @@ import {
 } from "@/agents/ui/useAgentHomeSelection";
 import { logError } from "@/logger";
 import { getSettings, resetSettings, setSettings } from "@/settings/model";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { act, renderHook } from "@testing-library/react";
-import { Notice } from "obsidian";
+import React from "react";
 
 jest.mock("@/entitlement");
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
@@ -47,12 +49,18 @@ function renderSelection(
   switchAgent: (agent: CustomAgent | null) => Promise<void> = jest.fn(() => new Promise(() => {})),
   needsSetup: ReadonlySet<string> = ALL_RUN_HERE
 ) {
+  const shell = createFakeUiShell();
   const hook = renderHook(
     (props: { current: AgentHomeChat; needsSetup?: ReadonlySet<string> }) =>
       useAgentHomeSelection(store, props.current, switchAgent, props.needsSetup ?? needsSetup),
-    { initialProps: { current: chat } }
+    {
+      initialProps: { current: chat },
+      wrapper: ({ children }) => (
+        <UiShellContext.Provider value={shell}>{children}</UiShellContext.Provider>
+      ),
+    }
   );
-  return { ...hook, switchAgent };
+  return { ...hook, switchAgent, notices: shell.notices };
 }
 
 function rememberLastAgent(slug: string | undefined) {
@@ -271,7 +279,11 @@ describe("useAgentHomeSelection", () => {
         fellBack();
         return Promise.resolve();
       });
-      const { rerender } = renderSelection(store, { ...NEW_CHAT, agentSlug: "coco" }, switchAgent);
+      const { rerender, notices } = renderSelection(
+        store,
+        { ...NEW_CHAT, agentSlug: "coco" },
+        switchAgent
+      );
 
       const changed = { ...COCO, model: { baseModelId: "opencode/beam-free", effort: null } };
       publish([changed, MAYA]);
@@ -280,9 +292,9 @@ describe("useAgentHomeSelection", () => {
       publish([{ ...changed, name: "Cocoa" }, MAYA]);
 
       expect(switchAgent.mock.calls).toEqual([[changed], [null]]);
-      expect(Notice).toHaveBeenCalledWith(
-        "Couldn't start a chat with Coco. OpenCode isn't set up."
-      );
+      expect(notices).toEqual([
+        { message: "Couldn't start a chat with Coco. OpenCode isn't set up." },
+      ]);
     });
 
     it(`leaves a new chat as it is when only its agent's face changes, so a model picked for that chat stays (${PROFILE_ISSUE})`, () => {
@@ -343,16 +355,19 @@ describe("useAgentHomeSelection", () => {
           ? Promise.reject(new Error("Codex needs an update to run Copilot Teammates."))
           : Promise.resolve()
       );
-      const { result } = renderSelection(store, NEW_CHAT, switchAgent);
+      const { result, notices } = renderSelection(store, NEW_CHAT, switchAgent);
 
       await act(() => result.current.select("coco"));
 
       expect(switchAgent.mock.calls).toEqual([[COCO], [null]]);
       expect(result.current.selected).toBeNull();
       expect(logError).toHaveBeenCalled();
-      expect(Notice).toHaveBeenCalledWith(
-        "Couldn't start a chat with Coco. Codex needs an update to run Copilot Teammates."
-      );
+      expect(notices).toEqual([
+        {
+          message:
+            "Couldn't start a chat with Coco. Codex needs an update to run Copilot Teammates.",
+        },
+      ]);
     });
 
     it(`keeps a later pick when an earlier pick's chat fails to start (${ISSUE})`, async () => {
@@ -381,14 +396,18 @@ describe("useAgentHomeSelection", () => {
     it("says why when a chat cannot start on Copilot either, without trying again", async () => {
       const { store } = fakeAgentStore([COCO]);
       const failing = jest.fn(() => Promise.reject(new Error("Codex isn't set up.")));
-      const { result } = renderSelection(store, { ...NEW_CHAT, agentSlug: "coco" }, failing);
+      const { result, notices } = renderSelection(
+        store,
+        { ...NEW_CHAT, agentSlug: "coco" },
+        failing
+      );
 
       await act(() => result.current.select(null));
 
       expect(failing).toHaveBeenCalledTimes(1);
-      expect(Notice).toHaveBeenCalledWith(
-        "Couldn't start a chat with Copilot. Codex isn't set up."
-      );
+      expect(notices).toEqual([
+        { message: "Couldn't start a chat with Copilot. Codex isn't set up." },
+      ]);
       expect(result.current.selected).toBe(COCO);
     });
 

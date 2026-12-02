@@ -423,8 +423,8 @@ export default [
             {
               regex:
                 "^@/(?!(?:(?:.*/)?ui/|components/modals/ReactModal$|" +
-                "components/gallery-hosts\\.fixtures$|context$|lib/[^/]+$|" +
-                "utils/react/mountPluginViewRoot$)).*",
+                "components/gallery-hosts\\.fixtures$|context$|lib/[^/]+$|services/obsidianUiShell$|" +
+                "utils/react/(?:mountPluginViewRoot|createPluginRoot)$)).*",
               allowTypeImports: true,
               message:
                 "The gallery may only import production values from UI primitives, " +

@@ -1,7 +1,7 @@
 import { useChainType } from "@/aiParams";
 import { useSettingsValue } from "@/settings/model";
 import { isPlusChain } from "@/utils";
-import { Notice } from "obsidian";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ChatInput, { type ChatInputHandle, type ChatInputProps } from "./ChatInput";
 import { ChatToolControls } from "./ChatToolControls";
@@ -13,6 +13,7 @@ type ChatModeInputProps = Omit<
 
 const ChatModeInput: React.FC<ChatModeInputProps> = (props) => {
   const { handleSendMessage, inputMessage } = props;
+  const shell = useUiShell();
   const [currentChain] = useChainType();
   const settings = useSettingsValue();
   const isCopilotPlus = isPlusChain(currentChain);
@@ -57,9 +58,9 @@ const ChatModeInput: React.FC<ChatModeInputProps> = (props) => {
   const handleTagSelected = useCallback(() => {
     if (isCopilotPlus && !autonomousAgentToggle && !vaultToggle) {
       setVaultToggle(true);
-      new Notice("Vault search enabled for tag query");
+      shell.notify("Vault search enabled for tag query");
     }
-  }, [isCopilotPlus, autonomousAgentToggle, vaultToggle]);
+  }, [isCopilotPlus, autonomousAgentToggle, vaultToggle, shell]);
 
   const wrappedHandleSendMessage: ChatInputProps["handleSendMessage"] = useCallback(
     (metadata: Parameters<ChatInputProps["handleSendMessage"]>[0]) => {

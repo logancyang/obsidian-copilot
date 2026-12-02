@@ -3,24 +3,28 @@ import {
   type AssistantResponseFooterProps,
 } from "@/components/ui/AssistantResponseFooter";
 import { formatMessageClock, formatMessageDateTime } from "@/lib/messageTime";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { render, screen } from "@testing-library/react";
-import { Platform } from "obsidian";
 import React from "react";
 
 const SENT_AT = new Date(2026, 7, 7, 20, 31, 10).getTime();
 const SENT_CLOCK = formatMessageClock(SENT_AT);
 
-const renderFooter = (props: Partial<AssistantResponseFooterProps> = {}) =>
-  render(<AssistantResponseFooter actions={<span>Actions</span>} {...props} />);
+const renderFooter = (
+  props: Partial<AssistantResponseFooterProps> = {},
+  shell = createFakeUiShell({ isMobile: false })
+) =>
+  render(
+    <UiShellContext.Provider value={shell}>
+      <AssistantResponseFooter actions={<span>Actions</span>} {...props} />
+    </UiShellContext.Provider>
+  );
 
 const footerOf = (container: HTMLElement) => container.firstElementChild as HTMLElement;
 
 describe("AssistantResponseFooter", () => {
   describe("AssistantResponseFooter()", () => {
-    afterEach(() => {
-      Platform.isMobile = false;
-    });
-
     it("prefers leading metadata over the time and keeps actions at the trailing edge", () => {
       const { container } = renderFooter({
         leading: <span>Worked for 24s</span>,
@@ -70,8 +74,10 @@ describe("AssistantResponseFooter", () => {
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 shows the row and its time at full strength on a phone, which has no pointer to hover with", () => {
-      Platform.isMobile = true;
-      const { container } = renderFooter({ timestampMs: SENT_AT });
+      const { container } = renderFooter(
+        { timestampMs: SENT_AT },
+        createFakeUiShell({ isMobile: true })
+      );
 
       expect(footerOf(container).className).not.toContain("tw-opacity-50");
       expect(screen.getByText(SENT_CLOCK).className).not.toContain("tw-opacity-0");

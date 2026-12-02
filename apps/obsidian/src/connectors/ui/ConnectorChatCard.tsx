@@ -16,11 +16,11 @@ import { useConnectorsSnapshot } from "@/connectors/ui/useConnectorsSnapshot";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/context";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useUiShell } from "@copilot/core/uiShellContext";
 import { cn } from "@/lib/utils";
 import { navigateToPlusPage } from "@/plusUtils";
 import { err2String } from "@/utils";
 import { Check, Copy, Loader2 } from "lucide-react";
-import { Notice } from "obsidian";
 import React from "react";
 
 export interface ConnectorChatCardProps {
@@ -35,6 +35,7 @@ export function ConnectorChatCard({
   onDismiss,
 }: ConnectorChatCardProps): React.ReactElement | null {
   const app = useApp();
+  const shell = useUiShell();
   const snapshot = useConnectorsSnapshot(manager);
   const enabled = useIsConnectorsEnabled();
   if (!snapshot) return null;
@@ -49,7 +50,7 @@ export function ConnectorChatCard({
       snapshot={snapshot}
       locked={enabled === false}
       onLogIn={(connectionId) => {
-        logIn(connectionId).catch((error) => new Notice(err2String(error)));
+        logIn(connectionId).catch((error) => shell.notify(err2String(error)));
       }}
       onDismiss={onDismiss}
       onSeePlans={() => navigateToPlusPage("connectors_chat")}

@@ -1,7 +1,8 @@
 import { AgentFacePicker, readAsDataUrl } from "@/agents/ui/AgentFacePicker";
 import type { PresetFacesState } from "@/agents/ui/usePresetFaces";
+import { createFakeUiShell } from "@copilot/core/testing/fakeUiShell";
+import { UiShellContext } from "@copilot/core/uiShellContext";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Notice } from "obsidian";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/939";
@@ -30,7 +31,6 @@ function decodeImages(decodes: boolean) {
 describe("AgentFacePicker", () => {
   beforeEach(() => {
     decodeImages(true);
-    jest.mocked(Notice).mockClear();
   });
 
   describe("AgentFacePicker()", () => {
@@ -132,16 +132,21 @@ describe("AgentFacePicker", () => {
     it(`keeps the current face and says why when the chosen file is not a readable image (${ISSUE})`, async () => {
       decodeImages(false);
       const onPick = jest.fn();
-      render(<AgentFacePicker presets={{ status: "loading" }} onPick={onPick} />);
+      const shell = createFakeUiShell();
+      render(
+        <UiShellContext.Provider value={shell}>
+          <AgentFacePicker presets={{ status: "loading" }} onPick={onPick} />
+        </UiShellContext.Provider>
+      );
 
       fireEvent.change(screen.getByLabelText("Upload image"), {
         target: { files: [new File(["%PDF-1.7"], "notes.png", { type: "image/png" })] },
       });
 
       await waitFor(() =>
-        expect(Notice).toHaveBeenCalledWith(
-          "Couldn't read that image. Choose a PNG, JPEG or WebP file."
-        )
+        expect(shell.notices).toEqual([
+          { message: "Couldn't read that image. Choose a PNG, JPEG or WebP file." },
+        ])
       );
       expect(onPick).not.toHaveBeenCalled();
     });
