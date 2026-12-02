@@ -4,7 +4,6 @@ import {
   CodexBackend,
 } from "@/agentMode/backends/codex/CodexBackend";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
-import { COPILOT_CHAT_PROMPT } from "@/agentMode/session/copilotChatPrompt";
 import { promptHintsFor, type HostedTool } from "@/agentMode/session/copilotMcpServer";
 import {
   createAnswerAgentTool,
@@ -43,11 +42,11 @@ const COCO = { name: "Coco", title: "Houseplant carer" };
 const MAYA = { name: "Maya", title: "Product critic" };
 const ISSUE_986 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/986";
 const ISSUE_987 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/987";
+const ISSUE_1089 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1089";
 const OWN_CHAT = { chatsFolder: "/vault/copilot/copilot-conversations" };
 
 const DEFINITION = "An AI teammate is an AI assistant the user made in Copilot, not a person.";
 const IDENTITY = `In this chat you are Coco (Houseplant carer), an AI teammate. ${DEFINITION}`;
-const COPILOT_IDENTITY = "You are Obsidian Copilot.";
 const NOT_YOURS_TO_SAVE = "A rule the user gives another AI teammate is not yours to save.";
 const ASK_AGENTS =
   "When the user's message @-mentions one of the user's AI teammates by name or clearly points to one, ask that AI teammate with the ask_teammate tool from obsidian-copilot; never otherwise.";
@@ -129,7 +128,7 @@ function chatPrompt(
   ];
   const { shared, extend } = CODING_AGENTS[backendId];
   const added = extend?.({ agentPrompt, mcpServers }) ?? null;
-  return [shared(), agentPrompt ?? COPILOT_CHAT_PROMPT, added].filter(Boolean).join("\n\n");
+  return [shared(), agentPrompt, added].filter(Boolean).join("\n\n");
 }
 
 function escapeRegExp(text: string): string {
@@ -544,7 +543,7 @@ describe("agentSessionPrompt", () => {
         summary: row.lines.length > 0 ? row.lines.join(", ") : "no Teammates line",
       }))
     )(
-      `on $backendId, gives $label chat with $otherCount other agents one identity, the agent's if it runs one and Obsidian Copilot's otherwise, and each of these Teammates lines exactly once, in this order, and no other, naming only the tools it is offered: $summary (${ISSUE_986}, ${ISSUE_987})`,
+      `on $backendId, gives $label chat with $otherCount other agents the agent's identity only if it runs one, never Obsidian Copilot's, and each of these Teammates lines exactly once, in this order, and no other, naming only the tools it is offered: $summary (${ISSUE_986}, ${ISSUE_987}, ${ISSUE_1089})`,
       async ({ backendId, chat, others, lines }) => {
         if (chat !== "copilot") seedAgent(vault, "coco", COCO, "You handle houseplant care only.");
         for (const name of others) {
@@ -566,8 +565,7 @@ describe("agentSessionPrompt", () => {
 
         expect(loaded === null).toBe(chat === "copilot" || chat === "unlicensed");
         expect(loaded?.prompt.startsWith(IDENTITY) ?? true).toBe(true);
-        expect(prompt.match(/\byou are\b/gi)).toEqual([loaded ? "you are" : "You are"]);
-        expect(countOf(prompt, COPILOT_IDENTITY)).toBe(loaded ? 0 : 1);
+        expect(prompt.match(/\byou are\b/gi)).toEqual(loaded ? ["you are"] : null);
         for (const [sentence, text] of Object.entries(TEAMMATES_SENTENCES)) {
           expect([sentence, countOf(prompt, text)]).toEqual([
             sentence,
