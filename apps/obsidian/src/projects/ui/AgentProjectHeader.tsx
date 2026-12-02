@@ -13,7 +13,6 @@ interface AgentProjectHeaderProps {
   onRevealFolder?: () => void;
   menu?: React.ReactNode;
   isProjectHome?: boolean;
-  navigatorOpen?: boolean;
   orphaned?: boolean;
   className?: string;
 }
@@ -27,32 +26,56 @@ export const AgentProjectHeader = memo(
     onRevealFolder,
     menu,
     isProjectHome = false,
-    navigatorOpen = false,
     orphaned = false,
     className,
   }: AgentProjectHeaderProps): React.ReactElement => (
     <div className={cn("tw-flex tw-w-full tw-items-center tw-gap-1 tw-px-2 tw-py-1.5", className)}>
-      {/* The Navigator already leads out of a project; with the chat tabs showing, only this button does.
-          https://github.com/Brevilabs/obsidian-copilot-private/issues/916 */}
-      {(orphaned || !navigatorOpen) && (
-        <Button
-          variant="ghost2"
-          size="sm"
-          onClick={onExit}
-          aria-label="Leave project"
-          title="Leave project"
-          className="tw-flex tw-shrink-0 tw-items-center tw-px-1.5 tw-text-muted hover:tw-text-normal"
-        >
-          <ChevronLeft className="tw-size-4" />
-        </Button>
-      )}
       {orphaned ? (
-        <span className="tw-min-w-0 tw-flex-1 tw-text-ui-small tw-text-muted">
-          This project no longer exists
-        </span>
+        <>
+          <Button
+            variant="ghost2"
+            size="sm"
+            onClick={onExit}
+            aria-label="Leave project"
+            title="Leave project"
+            className="tw-flex tw-shrink-0 tw-items-center tw-px-1.5 tw-text-muted hover:tw-text-normal"
+          >
+            <ChevronLeft className="tw-size-4" />
+          </Button>
+          <span className="tw-min-w-0 tw-flex-1 tw-text-ui-small tw-text-muted">
+            This project no longer exists
+          </span>
+        </>
       ) : (
         <>
-          {navigatorOpen ? (
+          {/* The way out of a project stays in the chat pane, since people forget the Navigator is open in the other
+              sidebar. https://github.com/Brevilabs/obsidian-copilot-private/issues/1087 */}
+          <Button
+            variant="ghost2"
+            size="sm"
+            onClick={onExit}
+            className="tw-flex tw-shrink-0 tw-items-center tw-gap-0.5 tw-pl-1 tw-pr-2 tw-text-ui-small tw-text-muted hover:tw-text-normal"
+          >
+            <ChevronLeft className="tw-size-4" />
+            Home
+          </Button>
+          <span aria-hidden="true" className="tw-shrink-0 tw-text-ui-small tw-text-faint">
+            /
+          </span>
+          {isProjectHome ? (
+            <span
+              aria-current="page"
+              className="tw-flex tw-min-w-0 tw-items-center tw-gap-1.5 tw-px-1.5"
+            >
+              <ProjectFolderIcon />
+              <TruncatedText
+                className="tw-min-w-0 tw-text-ui-small tw-font-semibold tw-text-normal"
+                tooltipContent={projectName}
+              >
+                {projectName}
+              </TruncatedText>
+            </span>
+          ) : (
             <Button
               variant="ghost2"
               size="sm"
@@ -68,16 +91,6 @@ export const AgentProjectHeader = memo(
                 {projectName}
               </TruncatedText>
             </Button>
-          ) : (
-            <>
-              <ProjectFolderIcon />
-              <TruncatedText
-                className="tw-min-w-0 tw-text-ui-small tw-font-medium tw-text-normal"
-                tooltipContent={projectName}
-              >
-                {projectName}
-              </TruncatedText>
-            </>
           )}
           <div className="tw-flex-1" />
 

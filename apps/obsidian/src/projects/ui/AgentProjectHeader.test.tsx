@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AgentProjectHeader } from "@/projects/ui/AgentProjectHeader";
 
@@ -23,12 +23,15 @@ function renderHeader(props: Partial<React.ComponentProps<typeof AgentProjectHea
         onRevealFolder={onRevealFolder}
         menu={menu}
         isProjectHome={props.isProjectHome}
-        navigatorOpen={props.navigatorOpen}
         orphaned={props.orphaned}
       />
     </TooltipProvider>
   );
   return { onOpenHome, onExit, onOpenSettings, onRevealFolder };
+}
+
+function accessibleName(button: HTMLElement): string | null {
+  return button.getAttribute("aria-label") ?? button.textContent;
 }
 
 describe("AgentProjectHeader", () => {
@@ -38,30 +41,20 @@ describe("AgentProjectHeader", () => {
       expect(screen.getByText("My Research")).toBeTruthy();
     });
 
-    it("leaves the project from the Back button while the chat tabs show, since nothing else there leads to the Agent Chat home — https://github.com/Brevilabs/obsidian-copilot-private/issues/916", () => {
-      const { onExit, onOpenHome } = renderHeader({ projectName: "My Research" });
+    it("leaves the project from Home in a project chat and on the project home, so the way out stays in the chat pane — https://github.com/Brevilabs/obsidian-copilot-private/issues/1087", () => {
+      const chat = renderHeader({ projectName: "My Research" });
+      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      expect(chat.onExit).toHaveBeenCalledTimes(1);
+      expect(chat.onOpenHome).not.toHaveBeenCalled();
+      cleanup();
 
-      fireEvent.click(screen.getByRole("button", { name: "Leave project" }));
-
-      expect(onExit).toHaveBeenCalledTimes(1);
-      expect(onOpenHome).not.toHaveBeenCalled();
+      const home = renderHeader({ projectName: "My Research", isProjectHome: true });
+      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      expect(home.onExit).toHaveBeenCalledTimes(1);
     });
 
-    it("shows the project name as plain text that cannot be clicked while the chat tabs show — https://github.com/Brevilabs/obsidian-copilot-private/issues/916", () => {
+    it("goes to the project home when the project name is clicked in a project chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/1087", () => {
       const { onOpenHome, onExit } = renderHeader({ projectName: "My Research" });
-
-      fireEvent.click(screen.getByText("My Research"));
-
-      expect(screen.queryByRole("button", { name: "Go to My Research home" })).toBeNull();
-      expect(onOpenHome).not.toHaveBeenCalled();
-      expect(onExit).not.toHaveBeenCalled();
-    });
-
-    it("goes to the project home when the project name is clicked while the Navigator is open — https://github.com/Brevilabs/obsidian-copilot-private/issues/916", () => {
-      const { onOpenHome, onExit } = renderHeader({
-        projectName: "My Research",
-        navigatorOpen: true,
-      });
 
       fireEvent.click(screen.getByRole("button", { name: "Go to My Research home" }));
 
@@ -69,10 +62,14 @@ describe("AgentProjectHeader", () => {
       expect(onExit).not.toHaveBeenCalled();
     });
 
-    it("has no Back button while the Navigator is open, because the Navigator leads out of the project — https://github.com/Brevilabs/obsidian-copilot-private/issues/916", () => {
-      renderHeader({ navigatorOpen: true });
+    it("shows the project name as the current page, not a button, on the project home — https://github.com/Brevilabs/obsidian-copilot-private/issues/1087", () => {
+      const { onOpenHome } = renderHeader({ projectName: "My Research", isProjectHome: true });
 
-      expect(screen.queryByRole("button", { name: "Leave project" })).toBeNull();
+      fireEvent.click(screen.getByText("My Research"));
+
+      expect(screen.queryByRole("button", { name: "Go to My Research home" })).toBeNull();
+      expect(screen.getByText("My Research").closest("[aria-current='page']")).toBeTruthy();
+      expect(onOpenHome).not.toHaveBeenCalled();
     });
 
     it("opens project settings from the settings button for https://github.com/Brevilabs/obsidian-copilot-private/issues/840", () => {
@@ -96,18 +93,19 @@ describe("AgentProjectHeader", () => {
     it("shows settings and reveal but not the given menu on the project home, for https://github.com/Brevilabs/obsidian-copilot-private/issues/840", () => {
       renderHeader({ isProjectHome: true });
 
-      expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Leave project", "Project settings", "Reveal project folder in vault"]);
+      expect(screen.getAllByRole("button").map(accessibleName)).toEqual([
+        "Home",
+        "Project settings",
+        "Reveal project folder in vault",
+      ]);
     });
 
     it("shows the given menu after settings and reveal in a project chat, for https://github.com/Brevilabs/obsidian-copilot-private/issues/840", () => {
       renderHeader({ isProjectHome: false });
 
-      expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual([
-        "Leave project",
+      expect(screen.getAllByRole("button").map(accessibleName)).toEqual([
+        "Home",
+        "Go to Demo home",
         "Project settings",
         "Reveal project folder in vault",
         "Project options",
@@ -119,21 +117,16 @@ describe("AgentProjectHeader", () => {
       expect(screen.getByLabelText("Project options")).toBeTruthy();
     });
 
-    it.each([
-      ["the chat tabs show", false],
-      ["the Navigator is open", true],
-    ])(
-      "offers only Leave project when the project is orphaned and %s",
-      (_layout, navigatorOpen) => {
-        const { onExit } = renderHeader({ projectName: "Gone", orphaned: true, navigatorOpen });
-        expect(screen.queryByText("Gone")).toBeNull();
-        expect(screen.queryByLabelText("Project options")).toBeNull();
-        expect(screen.queryByRole("button", { name: "Project settings" })).toBeNull();
-        expect(screen.queryByRole("button", { name: "Reveal project folder in vault" })).toBeNull();
-        expect(screen.getByText("This project no longer exists")).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", { name: "Leave project" }));
-        expect(onExit).toHaveBeenCalledTimes(1);
-      }
-    );
+    it("offers only Leave project when the project is orphaned", () => {
+      const { onExit } = renderHeader({ projectName: "Gone", orphaned: true });
+      expect(screen.queryByText("Gone")).toBeNull();
+      expect(screen.queryByLabelText("Project options")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Home" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Project settings" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Reveal project folder in vault" })).toBeNull();
+      expect(screen.getByText("This project no longer exists")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Leave project" }));
+      expect(onExit).toHaveBeenCalledTimes(1);
+    });
   });
 });

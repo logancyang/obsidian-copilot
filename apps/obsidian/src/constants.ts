@@ -355,6 +355,7 @@ export const COMMAND_IDS = {
   // Keeps the legacy refresh id so hotkey bindings survive the upgrade.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/282
   REFRESH_MIYO_INDEX: "index-vault-to-copilot-index",
+  SEARCH_NOTES_WITH_MIYO: "search-notes-with-miyo",
   LOAD_COPILOT_CHAT_CONVERSATION: "load-copilot-chat-conversation",
   NEW_CHAT: "new-chat",
   NEW_AGENT_CHAT: "new-agent-chat",
@@ -384,6 +385,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   [COMMAND_IDS.COUNT_WORD_AND_TOKENS_SELECTION]: "Count words and tokens in selection",
   [COMMAND_IDS.DEBUG_WORD_COMPLETION]: "Word completion: Debug",
   [COMMAND_IDS.REFRESH_MIYO_INDEX]: "Refresh Miyo index",
+  [COMMAND_IDS.SEARCH_NOTES_WITH_MIYO]: "Search notes with Miyo",
   [COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION]: "Load Copilot Quick Chat history",
   [COMMAND_IDS.NEW_CHAT]: "New Copilot Quick Chat",
   [COMMAND_IDS.NEW_AGENT_CHAT]: "New Copilot Chat",
@@ -425,6 +427,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, string>> = {
   [COMMAND_IDS.ADD_CUSTOM_COMMAND]: "plus-circle",
   [COMMAND_IDS.APPLY_CUSTOM_COMMAND]: "play-circle",
   [COMMAND_IDS.REFRESH_MIYO_INDEX]: "refresh-cw",
+  [COMMAND_IDS.SEARCH_NOTES_WITH_MIYO]: "search",
   [COMMAND_IDS.CLEAR_COPILOT_CACHE]: "eraser",
   [COMMAND_IDS.COUNT_TOTAL_VAULT_TOKENS]: "calculator",
   [COMMAND_IDS.COUNT_WORD_AND_TOKENS_SELECTION]: "hash",

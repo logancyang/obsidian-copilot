@@ -43,7 +43,6 @@ import { useRelevantNotesPaneOpen } from "@/agentMode/ui/useRelevantNotesPaneOpe
 import { useAgentChatRuntimeState } from "@/agentMode/ui/hooks/useAgentChatRuntimeState";
 import { useManagerSetSnapshot } from "@/agentMode/ui/hooks/useManagerSetSnapshot";
 import { openSessionsSidebar } from "@/agentMode/navigator/openSessionsSidebar";
-import { useSessionsSidebarOpen } from "@/agentMode/navigator/hooks/useSessionsSidebarOpen";
 import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
@@ -357,11 +356,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     openSessionsSidebar(plugin).catch((e) => logError("[AgentMode] open sidebar failed", e));
   }, [plugin]);
 
-  const navigatorOpen = useSessionsSidebarOpen(app);
-
-  const handleExitProject = useCallback(() => {
-    manager.exitProject().catch((e) => {
-      logError("[AgentMode] exit project failed", e);
+  // Home promises the start screen, so it never brings back a chat left open outside the project.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1087
+  const handleGoHome = useCallback(() => {
+    manager.openGlobalLanding().catch((e) => {
+      logError("[AgentMode] go home failed", e);
       new Notice("Failed to leave project. Please try again.");
     });
   }, [manager]);
@@ -936,12 +935,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
           <AgentProjectHeader
             projectName={headerName}
             onOpenHome={handleOpenProjectHome}
-            onExit={handleExitProject}
+            onExit={handleGoHome}
             orphaned={headerOrphaned}
             onOpenSettings={headerProjectActions?.edit}
             onRevealFolder={headerProjectActions?.reveal}
             isProjectHome={isProjectLanding}
-            navigatorOpen={navigatorOpen}
             menu={
               activeProject ? (
                 <ProjectInfoPopover

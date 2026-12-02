@@ -3,6 +3,7 @@ import { registerCommands } from "@/commands";
 import { COMMAND_ICONS, COMMAND_IDS, COMMAND_NAMES } from "@/constants";
 import type CopilotPlugin from "@/main";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
+import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 import { getSettings } from "@/settings/model";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { waitFor } from "@testing-library/react";
@@ -28,6 +29,9 @@ jest.mock("@/miyo/miyoIndex", () => ({
   requestMiyoIndexRefresh: async (app: unknown): Promise<void> => {
     await mockRequestMiyoIndexRefresh(app);
   },
+}));
+jest.mock("@/miyo/openMiyoNoteSearch", () => ({
+  openMiyoNoteSearch: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("@/miyo/MiyoClient", () => {
   class MockMiyoRequestError extends Error {
@@ -281,5 +285,24 @@ describe("commands", () => {
         await waitFor(() => expect(Notice).toHaveBeenCalledWith(expectedNotice));
       }
     );
+
+    it("registers Search notes with Miyo and opens note search for this app", () => {
+      jest.mocked(getSettings).mockReturnValue({
+        enableMiyo: true,
+        miyoServerUrl: "http://miyo.local",
+      } as ReturnType<typeof getSettings>);
+      const commands: Command[] = [];
+      const plugin = {
+        addCommand: jest.fn((command: Command) => commands.push(command)),
+        app: { workspace: { getActiveFile: jest.fn(() => null) } },
+      } as unknown as CopilotPlugin;
+
+      registerCommands(plugin, jest.fn());
+      const command = commands.find(({ id }) => id === COMMAND_IDS.SEARCH_NOTES_WITH_MIYO);
+      command?.callback?.();
+
+      expect(command).toMatchObject({ name: "Search notes with Miyo", icon: "search" });
+      expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app);
+    });
   });
 });
