@@ -287,7 +287,6 @@ export function ChatQuotePopover({
   }, [scopeEl, quotes, onOpenedChange]);
 
   const openRange = scopeEl && openQuote ? quoteRange(scopeEl, openQuote.anchor) : null;
-  const openShown = isShown(openRange);
   const scrolledFor = useRef<OpenedChatQuote | null>(null);
   useLayoutEffect(() => {
     if (scrolledFor.current === opened) return;
@@ -316,7 +315,9 @@ export function ChatQuotePopover({
   );
 
   if (openQuote) {
-    const target = openShown ? targetOf(openRange) : opened?.badge && targetOf(opened.badge);
+    const target = isShown(openRange)
+      ? targetOf(openRange)
+      : opened?.badge && targetOf(opened.badge);
     if (!target) return null;
     const close = () => onOpenedChange(null);
     return popoverContent(
