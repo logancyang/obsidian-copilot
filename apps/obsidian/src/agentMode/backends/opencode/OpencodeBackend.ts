@@ -20,7 +20,6 @@ import type {
 } from "@/agentMode/session/types";
 import { composeDenyList, getManagedSkills, SkillManager } from "@/agentMode/skills";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
-import { COPILOT_CHAT_PROMPT } from "@/agentMode/session/copilotChatPrompt";
 import { pythonUtf8Env } from "@/agentMode/backends/shared/pythonUtf8Env";
 import {
   buildBuiltinSkillEnv,
@@ -470,14 +469,7 @@ export async function buildOpencodeConfig(
 
   const readOnlyCopilotTools = copilotMcpServer?.readOnlyToolNames ?? [];
   const skillManagerReady = SkillManager.hasInstance();
-  // A Copilot chat runs on these entries, so they carry its part the way an agent's entry carries the agent's.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/986
-  const system = [
-    buildAgentSystemPrompt(OpencodeBackendDescriptor.id, deps.app),
-    COPILOT_CHAT_PROMPT,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const system = buildAgentSystemPrompt(OpencodeBackendDescriptor.id, deps.app);
 
   if (!skillManagerReady) {
     logInfo(
