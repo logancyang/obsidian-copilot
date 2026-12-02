@@ -791,6 +791,23 @@ describe("descriptor", () => {
     });
   });
 
+  describe("ClaudeBackendDescriptor.initialEnabledModels()", () => {
+    it("turns on the default and the newest model of each Claude model line", () => {
+      const models = [
+        { baseModelId: "default", name: "Default (recommended)" },
+        { baseModelId: "opus", name: "Opus 5.5" },
+        { baseModelId: "claude-opus-5", name: "Opus 5" },
+        { baseModelId: "haiku", name: "Haiku 5.5" },
+        { baseModelId: "claude-haiku-4-5-20251001", name: "Haiku 4.5" },
+      ];
+      expect(ClaudeBackendDescriptor.initialEnabledModels(models)).toEqual([
+        "default",
+        "opus",
+        "haiku",
+      ]);
+    });
+  });
+
   describe("ClaudeBackendDescriptor.getModeMapping()", () => {
     afterEach(() => {
       resetSettings();
