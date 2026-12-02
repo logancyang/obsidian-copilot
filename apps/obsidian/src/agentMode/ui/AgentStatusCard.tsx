@@ -31,6 +31,7 @@ interface AgentStatusCardProps {
   progress?: { percent?: number };
   action?: AgentStatusAction;
   layout?: "stack" | "row";
+  note?: React.ReactNode;
 }
 
 export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
@@ -40,6 +41,7 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
   progress,
   action,
   layout = "stack",
+  note,
 }) => (
   <Card
     className={cn(
@@ -116,5 +118,8 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
           {action.label}
         </Button>
       ))}
+    {note && (
+      <p className="tw-m-0 tw-w-full tw-select-text tw-text-ui-smaller tw-text-muted">{note}</p>
+    )}
   </Card>
 );

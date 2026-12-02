@@ -36,6 +36,8 @@ export interface BackendConfig {
   enabledModels: string[];
 }
 
+export type CopilotPlusModelChoices = Partial<Record<BackendType, Record<string, boolean>>>;
+
 export interface PersistedCopilotPlusCatalog {
   models: ModelInfo[];
   defaultEnabledIds: string[];

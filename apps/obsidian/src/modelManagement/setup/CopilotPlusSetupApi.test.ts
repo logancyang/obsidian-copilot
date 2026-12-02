@@ -154,6 +154,65 @@ describe("CopilotPlusSetupApi", () => {
       expect(h.enabledFor("opencode")).toEqual([flashId]);
     });
 
+    it("keeps a model the user turned off disabled after a sign-out removes the provider and a sign-in re-adds it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)", async () => {
+      const h = makeHarness();
+      const first = await register(h, [FLASH, EXTRA]);
+      const extraId = h.configuredModelId(first.providerId, EXTRA.id);
+      await h.backends.setModelEnabled("chat", extraId, false);
+      await h.backends.setModelEnabled("opencode", extraId, false);
+
+      await h.api.unregisterPlusProvider();
+      const second = await register(h, [FLASH, EXTRA]);
+
+      const flashId = h.configuredModelId(second.providerId, FLASH.id);
+      expect(h.enabledFor("chat")).toEqual([flashId]);
+      expect(h.enabledFor("opencode")).toEqual([flashId]);
+    });
+
+    it("keeps a model the user turned off disabled when the service drops it from the lineup and lists it again (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)", async () => {
+      const h = makeHarness();
+      const first = await register(h, [FLASH, EXTRA]);
+      await h.backends.setModelEnabled(
+        "chat",
+        h.configuredModelId(first.providerId, EXTRA.id),
+        false
+      );
+
+      await register(h, [FLASH]);
+      await register(h, [FLASH, EXTRA]);
+
+      const flashId = h.configuredModelId(first.providerId, FLASH.id);
+      const extraId = h.configuredModelId(first.providerId, EXTRA.id);
+      expect(h.enabledFor("chat")).toEqual([flashId]);
+      expect(h.enabledFor("opencode")).toEqual([flashId, extraId]);
+    });
+
+    it("keeps an off-by-default model the user turned on enabled after it is re-added (https://github.com/Brevilabs/obsidian-copilot-private/issues/1053)", async () => {
+      const h = makeHarness();
+      const input = {
+        providerType: "openai-compatible" as const,
+        displayName: "Copilot Plus",
+        baseUrl: "https://models.brevilabs.com/v1",
+        apiKey: "lic-key",
+        models: [FLASH, EXTRA],
+        autoEnrollModelIds: [FLASH.id],
+      };
+      const first = await h.api.registerPlusProvider(input);
+      await h.backends.setModelEnabled(
+        "chat",
+        h.configuredModelId(first.providerId, EXTRA.id),
+        true
+      );
+
+      await h.api.unregisterPlusProvider();
+      const second = await h.api.registerPlusProvider(input);
+
+      const flashId = h.configuredModelId(second.providerId, FLASH.id);
+      const extraId = h.configuredModelId(second.providerId, EXTRA.id);
+      expect(h.enabledFor("chat")).toEqual([flashId, extraId]);
+      expect(h.enabledFor("opencode")).toEqual([flashId]);
+    });
+
     it("updates the existing provider in place and rotates its key when registered again", async () => {
       const h = makeHarness();
       const first = await register(h, [FLASH]);

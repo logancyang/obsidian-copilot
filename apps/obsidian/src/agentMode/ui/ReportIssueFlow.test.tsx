@@ -311,8 +311,6 @@ describe("ReportIssueFlow", () => {
       it("offers Retry, Show zip and Open issue anyway for every failure, and keeps the zip (https://github.com/Brevilabs/obsidian-copilot-private/issues/202)", async () => {
         const { props } = await reachFailedUpload();
 
-        expect(screen.getByText(/Network request failed/)).toBeTruthy();
-        expect(screen.getByText(/attach the zip to it yourself/)).toBeTruthy();
         expect(
           screen.getByRole("button", { name: "Retry upload" }).getAttribute("disabled")
         ).toBeNull();
@@ -320,6 +318,14 @@ describe("ReportIssueFlow", () => {
         expect(screen.getByRole("button", { name: "Open issue anyway" })).toBeTruthy();
         expect(props.onUploaded).not.toHaveBeenCalled();
         expect(screen.getByText(prepared.zipName)).toBeTruthy();
+      });
+
+      it("shows the failure's own message alone under the title, with nothing added (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)", async () => {
+        await reachFailedUpload();
+
+        expect(screen.getByRole("alert").textContent).toBe(
+          "Could not upload the reportNetwork request failed"
+        );
       });
 
       it("re-sends the very same upload attempt on Retry rather than repacking", async () => {

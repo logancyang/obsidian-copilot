@@ -174,6 +174,38 @@ describe("AgentModeStatus", () => {
       expect(run).toHaveBeenCalledTimes(2);
     });
 
+    it("adds a multiple-installs hint whose link opens the agent's configuration, and hides it while an update runs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1075", () => {
+      installState = {
+        kind: "incompatible",
+        source: "managed",
+        currentVersion: "2.1.205",
+        minVersion: "2.1.206",
+        message: "Claude Code 2.1.205 is not supported.",
+      };
+      descriptor = {
+        ...descriptor,
+        managedInstall: {
+          getState: jest.fn(() => managedInstallState),
+          subscribe: jest.fn(() => () => {}),
+          run: jest.fn(),
+        },
+      };
+      const plugin = { app: {}, manifest: { id: "copilot" } } as unknown as CopilotPlugin;
+
+      const { rerender } = render(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+
+      const hint = screen.getByText(/Also check whether you have multiple versions installed/);
+      expect(hint.textContent).toBe(
+        "Also check whether you have multiple versions installed and make sure you set up the correct path."
+      );
+      fireEvent.click(screen.getByRole("button", { name: "set up the correct path" }));
+      expect(descriptor.openInstallUI).toHaveBeenCalledWith(plugin.app, plugin.manifest);
+
+      managedInstallState = { kind: "running", label: "Downloading… 50%" };
+      rerender(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
+      expect(screen.queryByText(/multiple versions installed/)).toBeNull();
+    });
+
     it("keeps the full setup error and its Configure action under a state-based summary (https://github.com/Brevilabs/obsidian-copilot-private/issues/410)", () => {
       const message =
         "Could not read /opt/local/custom-agent-runtime/bin/claude. Check the configured path.";

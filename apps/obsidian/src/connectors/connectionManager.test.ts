@@ -330,14 +330,14 @@ describe("connectionManager", () => {
 
     describe("accessToken()", () => {
       it("returns the token and keeps the connection connected", async () => {
-        const fake = setUp({ connections: [{ id: "c1", serviceId: "notion" }] });
-        fake.logins.add("c1");
+        const fake = setUp();
+        const id = await connectNotion(fake);
 
-        await expect(fake.manager.accessToken("c1")).resolves.toEqual({
+        await expect(fake.manager.accessToken(id)).resolves.toEqual({
           status: "connected",
-          accessToken: "token-c1",
+          accessToken: `token-${id}`,
         });
-        expect(statusOf(fake.manager, "c1")).toBe("connected");
+        expect(statusOf(fake.manager, id)).toBe("connected");
       });
 
       it("passes forceRefresh through, as after the service answered 401", async () => {
@@ -373,20 +373,23 @@ describe("connectionManager", () => {
         expect(fake.manager.getSnapshot().needsAttention).toBe(false);
       });
 
-      it("moves a couldn't-reach connection back to connected when the next try gets a token", async () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1030 keeps a couldn't-reach connection as couldn't reach when the next try gets a token, since only a tool listing shows the service answers", async () => {
         const fake = setUp({ connections: [{ id: "c1", serviceId: "notion" }] });
         fake.logins.add("c1");
         fake.nextAccess.set("c1", { status: "unreachable" });
         await fake.manager.accessToken("c1");
+        const listener = jest.fn();
+        fake.manager.subscribe(listener);
 
         fake.nextAccess.delete("c1");
         await fake.manager.accessToken("c1");
 
-        expect(statusOf(fake.manager, "c1")).toBe("connected");
+        expect(statusOf(fake.manager, "c1")).toBe("unreachable");
+        expect(listener).not.toHaveBeenCalled();
       });
     });
 
-    describe("reportFailure()", () => {
+    describe("reportStatus()", () => {
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/857 moves a connected service to couldn't reach or needs login when a tool call fails, and tells subscribers", async () => {
         const fake = setUp({ connections: [{ id: "c1", serviceId: "notion" }] });
         fake.logins.add("c1");
@@ -394,13 +397,26 @@ describe("connectionManager", () => {
         const listener = jest.fn();
         fake.manager.subscribe(listener);
 
-        fake.manager.reportFailure("c1", "unreachable");
+        fake.manager.reportStatus("c1", "unreachable");
         expect(statusOf(fake.manager, "c1")).toBe("unreachable");
-        fake.manager.reportFailure("c1", "needs-login");
+        fake.manager.reportStatus("c1", "needs-login");
 
         expect(statusOf(fake.manager, "c1")).toBe("needs-login");
         expect(fake.manager.getSnapshot().needsAttention).toBe(true);
         expect(listener).toHaveBeenCalledTimes(2);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1030 moves a couldn't-reach service back to connected once its tools list, and tells subscribers", async () => {
+        const fake = setUp({ connections: [{ id: "c1", serviceId: "notion" }] });
+        fake.logins.add("c1");
+        fake.manager.reportStatus("c1", "unreachable");
+        const listener = jest.fn();
+        fake.manager.subscribe(listener);
+
+        fake.manager.reportStatus("c1", "connected");
+
+        expect(statusOf(fake.manager, "c1")).toBe("connected");
+        expect(listener).toHaveBeenCalledTimes(1);
       });
 
       it("leaves the snapshot alone when the connection already has that status", async () => {
@@ -408,7 +424,7 @@ describe("connectionManager", () => {
         await fake.manager.accessToken("c1");
         const before = fake.manager.getSnapshot();
 
-        fake.manager.reportFailure("c1", "needs-login");
+        fake.manager.reportStatus("c1", "needs-login");
 
         expect(fake.manager.getSnapshot()).toBe(before);
       });

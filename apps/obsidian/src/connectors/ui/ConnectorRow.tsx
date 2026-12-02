@@ -4,7 +4,7 @@ import { loginRejectedIssueUrl } from "@/connectors/connectorLinks";
 import { loginFailureMessage } from "@/connectors/oauth/connectorAuth";
 import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
 import { Badge } from "@/components/ui/badge";
-import { Button, type ButtonProps } from "@/components/ui/button";
+import { Button, TextButton, type ButtonProps } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -124,20 +124,6 @@ export function ConnectedStatus({
         </TextButton>
       )}
     </StatusLine>
-  );
-}
-
-export function TextButton({ className, ...props }: ButtonProps): React.ReactElement {
-  return (
-    <Button
-      variant="link"
-      size="fit"
-      className={cn(
-        "clickable-icon tw-h-auto tw-border-none tw-bg-transparent tw-p-0 tw-text-ui-smaller tw-shadow-none hover:tw-bg-transparent",
-        className
-      )}
-      {...props}
-    />
   );
 }
 

@@ -43,7 +43,7 @@ Copilot connects to Codex through the `codex-acp` adapter, which includes a comp
 2. Click **Sign in**, complete authentication in your browser, and return to Obsidian. If the browser does not open, click **Open sign-in page**. You can cancel or retry sign-in.
 3. To use your own adapter instead, choose **My own installation**, then use **Auto-detect** or enter its path. Copilot never updates a custom binary.
 
-If your adapter is below the supported minimum, open **Configure** in Settings to manage the installation. Copilot Chat also offers **Upgrade**, with shared progress and errors. You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
+If your adapter is below the supported minimum, open **Configure** in Settings to manage the installation. Copilot Chat also offers **Update**, with shared progress and errors. You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
 
 For manual installations, Copilot requires a supported `@agentclientprotocol/codex-acp` adapter and checks compatibility in **Configure**. See [Codex installation details](agent-mode-and-tools.md#codex). Codex uses the login stored by the bundled Codex CLI; there is no Codex key to paste into Copilot.
 

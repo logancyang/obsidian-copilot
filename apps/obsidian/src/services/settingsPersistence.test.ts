@@ -121,6 +121,81 @@ describe("settingsPersistence", () => {
     });
   });
 
+  describe("readStoredSettings()", () => {
+    const PATH = "config/plugins/copilot/data.json";
+    const NOW = new Date("2026-12-01T23:33:10.123Z");
+    const BACKUP_PATH =
+      "config/plugins/copilot/data-unreadable-backup-2026-12-01T23-33-10-123Z.json";
+
+    function makeFile(reads: unknown[], fileExists: boolean) {
+      const read = jest.fn();
+      for (const value of reads) read.mockResolvedValueOnce(value);
+      return {
+        path: PATH,
+        read,
+        exists: jest.fn().mockResolvedValue(fileExists),
+        copy: jest.fn().mockResolvedValue(undefined),
+      };
+    }
+
+    async function noticeMessages(): Promise<string[]> {
+      const { Notice } = await import("obsidian");
+      return (Notice as unknown as jest.Mock).mock.instances.map(
+        (notice: { message: string }) => notice.message
+      );
+    }
+
+    it("returns the stored settings when the settings file reads", async () => {
+      const { module } = await loadModule();
+      const file = makeFile([{ copilotFolder: "07 Copilot" }], true);
+
+      await expect(module.readStoredSettings(file, NOW)).resolves.toEqual({
+        copilotFolder: "07 Copilot",
+      });
+      expect(file.copy).not.toHaveBeenCalled();
+    });
+
+    it("returns nothing for a fresh install with no settings file, without a notice", async () => {
+      const { module } = await loadModule();
+      const file = makeFile([null], false);
+
+      await expect(module.readStoredSettings(file, NOW)).resolves.toBeNull();
+      expect(file.copy).not.toHaveBeenCalled();
+      expect(await noticeMessages()).toEqual([]);
+    });
+
+    it("returns the second read when an existing settings file fails to read once (https://github.com/Brevilabs/obsidian-copilot-private/issues/1082)", async () => {
+      const { module } = await loadModule();
+      const file = makeFile([undefined, { copilotFolder: "07 Copilot" }], true);
+
+      await expect(module.readStoredSettings(file, NOW)).resolves.toEqual({
+        copilotFolder: "07 Copilot",
+      });
+      expect(file.copy).not.toHaveBeenCalled();
+      expect(await noticeMessages()).toEqual([]);
+    });
+
+    it("copies a still-unreadable settings file aside, names the copy in a notice, then starts fresh (https://github.com/Brevilabs/obsidian-copilot-private/issues/1082)", async () => {
+      const { module } = await loadModule();
+      const file = makeFile([undefined, undefined], true);
+
+      await expect(module.readStoredSettings(file, NOW)).resolves.toBeNull();
+      expect(file.copy).toHaveBeenCalledWith(PATH, BACKUP_PATH);
+      expect(await noticeMessages()).toEqual([
+        `Copilot couldn't read its settings file, so it started with new settings. Your old settings file is saved at ${BACKUP_PATH}.`,
+      ]);
+    });
+
+    it("fails without starting fresh when the unreadable settings file cannot be copied (https://github.com/Brevilabs/obsidian-copilot-private/issues/1082)", async () => {
+      const { module } = await loadModule();
+      const file = makeFile([undefined, undefined], true);
+      file.copy.mockRejectedValue(new Error("EACCES"));
+
+      await expect(module.readStoredSettings(file, NOW)).rejects.toThrow("EACCES");
+      expect(await noticeMessages()).toEqual([]);
+    });
+  });
+
   describe("loadSettingsWithKeychain()", () => {
     it("discards disk credentials and exposes only Keychain-hydrated values", async () => {
       const { module, keychain } = await loadModule();

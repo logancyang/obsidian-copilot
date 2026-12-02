@@ -1,6 +1,7 @@
 import { CONNECTOR_CATALOG, type ConnectorCatalogEntry } from "@/connectors/catalog";
 import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
-import { NO_OBSIDIAN_TOOLTIP, TextButton } from "@/connectors/ui/ConnectorRow";
+import { TextButton } from "@/components/ui/button";
+import { NO_OBSIDIAN_TOOLTIP } from "@/connectors/ui/ConnectorRow";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ExternalLink, Lock } from "lucide-react";

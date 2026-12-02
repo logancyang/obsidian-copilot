@@ -4,8 +4,7 @@ import { logError } from "@/logger";
 import type { BackendConfig, ConfiguredModel, Provider } from "@/modelManagement";
 import React from "react";
 
-const enableModel = jest.fn().mockResolvedValue(undefined);
-const disableModel = jest.fn().mockResolvedValue(undefined);
+const setModelEnabled = jest.fn().mockResolvedValue(undefined);
 let models: ConfiguredModel[];
 let providers: Record<string, Provider>;
 let backends: Record<string, BackendConfig>;
@@ -23,7 +22,7 @@ jest.mock("@/modelManagement", () => ({
   COPILOT_PLUS_DESTINATION: { kind: "lock", label: "Brevilabs servers (US)" },
   providerDestination: () => ({ kind: "cloud", label: "Provider" }),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the public hook
-  useModelManagement: () => ({ backendConfigRegistry: { enableModel, disableModel } }),
+  useModelManagement: () => ({ backendConfigRegistry: { setModelEnabled } }),
 }));
 jest.mock("jotai", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the public hook
@@ -77,8 +76,8 @@ describe("ChatModelEnableList", () => {
       expect(screen.queryByText("Agent model")).toBeNull();
       fireEvent.click(screen.getAllByRole("switch")[0]);
       fireEvent.click(screen.getAllByRole("switch")[1]);
-      expect(disableModel).toHaveBeenCalledWith("chat", "a");
-      expect(enableModel).toHaveBeenCalledWith("chat", "b");
+      expect(setModelEnabled).toHaveBeenCalledWith("chat", "a", false);
+      expect(setModelEnabled).toHaveBeenCalledWith("chat", "b", true);
     });
     it("narrows the list to models matching the search text (https://github.com/Brevilabs/obsidian-copilot-private/issues/373)", () => {
       render(<ChatModelEnableList />);
@@ -96,7 +95,7 @@ describe("ChatModelEnableList", () => {
     });
     it("reports failed model changes without an unhandled rejection", async () => {
       const error = new Error("save failed");
-      disableModel.mockRejectedValueOnce(error);
+      setModelEnabled.mockRejectedValueOnce(error);
       render(<ChatModelEnableList />);
       fireEvent.click(screen.getAllByRole("switch")[0]);
       await waitFor(() =>

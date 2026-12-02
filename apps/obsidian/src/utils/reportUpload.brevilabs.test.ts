@@ -155,19 +155,30 @@ describe("reportUpload.brevilabs", () => {
       }
     );
 
-    it.each([400, 429, 500, 302])(
-      "reports HTTP %i as one upload failure naming the status, whatever its class (https://github.com/Brevilabs/obsidian-copilot-private/issues/202)",
+    it.each([400, 426, 429, 500, 302])(
+      "reports HTTP %i without a usable server reason as one plain sentence with no status code, whatever its class (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)",
       async (status) => {
-        const err = await rejection(makeUploader(respondWith(status, "nope"))(ATTEMPT));
-        expect(err.message).toBe(`Upload failed (HTTP ${status})`);
+        for (const body of ["nope", { detail: " \n " }]) {
+          const err = await rejection(makeUploader(respondWith(status, body))(ATTEMPT));
+          expect(err.message).toBe("The report server did not accept the report.");
+        }
       }
     );
 
-    it("appends the server's own reason on a 413, so the user learns the size limit (https://github.com/Brevilabs/obsidian-copilot-private/issues/202)", async () => {
-      const body = { detail: "Report ZIP exceeds 25 MiB" };
-      const err = await rejection(makeUploader(respondWith(413, body))(ATTEMPT));
-      expect(err.message).toBe("Upload failed (HTTP 413): Report ZIP exceeds 25 MiB");
-    });
+    it.each([
+      [413, "Report ZIP exceeds 25 MiB"],
+      [
+        426,
+        "Your Copilot 4.0.20 is out of date. Update to 4.1.0, the latest version, then report again.",
+      ],
+      [500, "Report storage is unavailable"],
+    ])(
+      "reports HTTP %i as the server's own reason alone, so the user reads what the server says to do (https://github.com/Brevilabs/obsidian-copilot-private/issues/1025)",
+      async (status, detail) => {
+        const err = await rejection(makeUploader(respondWith(status, { detail }))(ATTEMPT));
+        expect(err.message).toBe(detail);
+      }
+    );
 
     it.each([
       [
@@ -184,7 +195,7 @@ describe("reportUpload.brevilabs", () => {
       "%s, so a proxy's body cannot flood the failure callout (https://github.com/Brevilabs/obsidian-copilot-private/issues/202)",
       async (_shape, detail, reason) => {
         const err = await rejection(makeUploader(respondWith(413, { detail }))(ATTEMPT));
-        expect(err.message).toBe(`Upload failed (HTTP 413): ${reason}`);
+        expect(err.message).toBe(reason);
       }
     );
 

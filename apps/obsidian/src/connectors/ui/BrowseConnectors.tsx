@@ -13,10 +13,9 @@ import {
   FailedLoginStatus,
   LoginButton,
   StatusLine,
-  TextButton,
   WaitingConnectorRow,
 } from "@/connectors/ui/ConnectorRow";
-import { Button } from "@/components/ui/button";
+import { Button, TextButton } from "@/components/ui/button";
 import { ObsidianNativeSelect, type SelectOption } from "@/components/ui/obsidian-native-select";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { SettingsSubPageLayout } from "@/settings/v2/components/ui/SettingsSubPageLayout";

@@ -117,12 +117,16 @@ export class ConnectionManager {
     options?: { forceRefresh?: boolean }
   ): Promise<AccessTokenResult> {
     const result = await this.deps.auth.accessToken(connectionId, options);
-    this.setStatus(connectionId, result.status);
+    // A valid login says nothing about whether the service answers, so only a tool listing marks it connected; a login check that did restarted the agent on every new chat while the service was down.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1030
+    if (result.status !== "connected") this.reportStatus(connectionId, result.status);
     return result;
   }
 
-  reportFailure(connectionId: string, status: Exclude<ConnectionStatus, "connected">): void {
-    this.setStatus(connectionId, status);
+  reportStatus(connectionId: string, status: ConnectionStatus): void {
+    if (this.statuses.get(connectionId) === status) return;
+    this.statuses.set(connectionId, status);
+    this.publish();
   }
 
   dismissFailedLogin(): void {
@@ -180,12 +184,6 @@ export class ConnectionManager {
       this.publish();
       return outcome;
     });
-  }
-
-  private setStatus(connectionId: string, status: ConnectionStatus): void {
-    if (this.statuses.get(connectionId) === status) return;
-    this.statuses.set(connectionId, status);
-    this.publish();
   }
 
   private publish(): void {

@@ -26,16 +26,33 @@ import { editorInfoField, type App, type MarkdownFileInfo, type Plugin } from "o
 const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/597";
 const ISSUE_794 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/794";
 const ISSUE_1017 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1017";
+const ISSUE_1080 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1080";
 
 const research = { path: "Research.md", basename: "Research" };
 
 function mainWindowWorkspace(popoutDocs: Document[] = []) {
   return {
     on: jest.fn(),
+    onLayoutReady: (callback: () => void) => callback(),
     rootSplit: { doc: document },
     iterateAllLeaves: (visit: (leaf: unknown) => void) =>
       [document, ...popoutDocs].forEach((doc) => visit({ getContainer: () => ({ doc }) })),
   };
+}
+
+function workspaceBeforeLayout(popoutDocs: Document[]) {
+  const loaded = mainWindowWorkspace(popoutDocs);
+  const pending: Array<() => void> = [];
+  const workspace = {
+    ...loaded,
+    onLayoutReady: (callback: () => void) => pending.push(callback),
+    rootSplit: null as typeof loaded.rootSplit | null,
+  };
+  const loadLayout = () => {
+    workspace.rootSplit = loaded.rootSplit;
+    pending.forEach((callback) => callback());
+  };
+  return { app: { workspace } as unknown as App, loadLayout };
 }
 
 function readingNote(text: string, popoutDocs: Document[] = []) {
@@ -285,6 +302,29 @@ describe("selectionWatcher", () => {
       } finally {
         window.activeDocument = focusedAtLoad;
       }
+      document.dispatchEvent(new Event("pointerup"));
+      jest.advanceTimersByTime(500);
+      expect(getSelectedTextContexts()).toEqual([
+        expect.objectContaining({ content: "box1 rectangle" }),
+      ]);
+
+      source = drawingSource("box2 ellipse");
+      popout.dispatchEvent(new Event("pointerup"));
+      jest.advanceTimersByTime(500);
+      expect(getSelectedTextContexts()).toEqual([
+        expect.objectContaining({ content: "box2 ellipse" }),
+      ]);
+      unload();
+    });
+
+    it(`starts before the workspace layout exists and reads clicks in the main window and restored popouts once it loads (${ISSUE_1080})`, () => {
+      const popout = document.implementation.createHTMLDocument("Popout");
+      const { app, loadLayout } = workspaceBeforeLayout([popout]);
+      const { plugin, unload } = fakePlugin(app);
+      let source = drawingSource("box1 rectangle");
+
+      watchSelections(plugin, [() => source]);
+      loadLayout();
       document.dispatchEvent(new Event("pointerup"));
       jest.advanceTimersByTime(500);
       expect(getSelectedTextContexts()).toEqual([

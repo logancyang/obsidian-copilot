@@ -27,7 +27,7 @@ A project groups chats with its own instructions and context. The chat shows the
 
 ## Driving it
 
-- Create: in `Projects`, choose `New project`, type a name, and choose `Create`. The chat enters the new project: the header shows its name and the greeting reads `Chat in <project>`.
+- Create: in `Projects`, choose `New project`, type a name, and choose `Create`. The chat enters the new project: the header shows its name and the start screen reads `Chat in <project>`.
 - List: type part of a project name into `Search projects...`. Only matching projects remain.
 - Enter: choose a project in `Projects`. The header shows its name, and the home opens on `Files`. Choose `Recent chats` to see only that project's chats; enter another project and its home opens on `Recent chats` too.
 - Teammate in a project: with a Supporter license, enter a project. The row of faces shows the teammates, with the teammate of the last chat started selected. Send a message: the chat that opens is that teammate's, and it is listed in the project's `Recent chats` with the teammate's face.

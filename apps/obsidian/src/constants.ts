@@ -565,6 +565,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
   configuredModels: [],
   backends: {},
   copilotPlusCatalog: { models: [], defaultEnabledIds: [] },
+  copilotPlusModelChoices: {},
   connectors: [],
   customConnectors: [],
 };
