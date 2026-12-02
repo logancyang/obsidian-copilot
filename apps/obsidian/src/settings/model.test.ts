@@ -580,6 +580,23 @@ describe("model", () => {
       expect(sanitized.contextTurns).toBe(4);
     });
 
+    it("drops the retired memory settings so saved settings stop carrying them (https://github.com/Brevilabs/obsidian-copilot-private/issues/1092)", () => {
+      const withRetiredMemory = {
+        ...DEFAULT_SETTINGS,
+        memoryFolderName: "copilot/memory",
+        enableRecentConversations: true,
+        maxRecentConversations: 30,
+        enableSavedMemory: true,
+      } as unknown as CopilotSettings;
+
+      const sanitized = sanitizeSettings(withRetiredMemory) as unknown as Record<string, unknown>;
+
+      expect(sanitized).not.toHaveProperty("memoryFolderName");
+      expect(sanitized).not.toHaveProperty("enableRecentConversations");
+      expect(sanitized).not.toHaveProperty("maxRecentConversations");
+      expect(sanitized).not.toHaveProperty("enableSavedMemory");
+    });
+
     it("keeps a Claude auto permission mode the SDK understands", () => {
       const sanitized = sanitizeClaudeSlice("acceptEdits");
 

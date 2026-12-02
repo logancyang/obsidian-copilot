@@ -1,8 +1,6 @@
-import { getSettings } from "@/settings/model";
 import { App } from "obsidian";
 import { createEditFileTool, createWriteFileTool } from "./ComposerTools";
 import { createGetFileTreeTool } from "./FileTreeTools";
-import { createUpdateMemoryTool } from "./memoryTools";
 import { createReadNoteTool } from "./NoteTools";
 import { createLocalSearchTool, webSearchTool } from "./SearchTools";
 import { createGetTagListTool } from "./TagTools";
@@ -279,52 +277,19 @@ Examples:
   });
 }
 
-function registerMemoryTool(app: App): void {
-  const registry = ToolRegistry.getInstance();
-
-  registry.register({
-    tool: createUpdateMemoryTool(app),
-    metadata: {
-      id: "updateMemory",
-      displayName: "Update Memory",
-      description:
-        "Save information to user memory when the user explicitly asks to remember something or update the memory",
-      category: "memory",
-      copilotCommands: ["@memory"],
-      isAlwaysEnabled: true,
-      customPromptInstructions: `For updateMemory:
-- Use this tool to update the memory when the user explicitly asks to update the memory
-- DO NOT use for general information - only for personal facts, preferences, or specific things the user wants stored
-
-Example: statement: "I'm studying Japanese and I'm preparing for JLPT N3"`,
-    },
-  });
-}
-
 export function initializeBuiltinTools(app?: App): void {
   const registry = ToolRegistry.getInstance();
-  const settings = getSettings();
 
   const hasFileTree = registry.getToolMetadata("getFileTree") !== undefined;
   const shouldHaveFileTree = app !== undefined;
-  const hasUpdateMemoryTool = registry.getToolMetadata("updateMemory") !== undefined;
-  const shouldHaveMemoryTool = settings.enableSavedMemory;
 
-  if (
-    registry.getAllTools().length === 0 ||
-    hasFileTree !== shouldHaveFileTree ||
-    hasUpdateMemoryTool !== shouldHaveMemoryTool
-  ) {
+  if (registry.getAllTools().length === 0 || hasFileTree !== shouldHaveFileTree) {
     registry.clear();
 
     if (app) {
       registry.registerAll(getBuiltinTools(app));
       registerFileTreeTool(app);
       registerTagListTool(app);
-
-      if (settings.enableSavedMemory) {
-        registerMemoryTool(app);
-      }
     }
   }
 }

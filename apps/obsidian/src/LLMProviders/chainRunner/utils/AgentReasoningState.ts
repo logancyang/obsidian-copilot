@@ -136,8 +136,6 @@ export function summarizeToolResult(
       return "Converted timestamp";
     case "convertTimeBetweenTimezones":
       return "Converted timezone";
-    case "updateMemory":
-      return "Updated memory";
     case "writeFile":
     case "editFile": {
       const filePath = args?.path as string | undefined;
@@ -216,8 +214,6 @@ export function summarizeToolCall(toolName: string, args?: Record<string, unknow
       return "Converting timestamp";
     case "convertTimeBetweenTimezones":
       return "Converting timezone";
-    case "updateMemory":
-      return "Saving to memory";
     case "writeFile": {
       const filePath = args?.path as string | undefined;
       if (filePath) {
