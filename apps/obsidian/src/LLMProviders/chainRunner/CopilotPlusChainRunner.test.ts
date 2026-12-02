@@ -10,7 +10,6 @@ jest.mock("@/tools/SearchTools", () => ({
   webSearchTool: {},
 }));
 jest.mock("@/tools/ComposerTools", () => ({ createWriteFileTool: jest.fn() }));
-jest.mock("@/tools/memoryTools", () => ({ createUpdateMemoryTool: jest.fn() }));
 jest.mock("@/tools/toolManager", () => ({ ToolManager: { callTool: jest.fn() } }));
 jest.mock("@/settings/model", () => ({
   getSettings: jest.fn(() => ({ debug: false })),

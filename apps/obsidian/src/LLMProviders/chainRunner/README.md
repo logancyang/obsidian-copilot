@@ -35,7 +35,7 @@ chainRunner/
 - Model outputs tool calls via native `tool_calls` property on AIMessage
 - Executes tools synchronously before sending to LLM for final response
 - Enhances user message with tool outputs as context
-- Supports `@` commands for explicit tool invocation (`@vault`, `@websearch`, `@memory`)
+- Supports `@` commands for explicit tool invocation (`@vault`, `@websearch`)
 
 **Flow:**
 
@@ -249,7 +249,7 @@ interface ToolMetadata {
   id: string;
   displayName: string;
   description: string;
-  category: "search" | "time" | "file" | "media" | "mcp" | "memory" | "custom";
+  category: "search" | "time" | "file" | "media" | "mcp" | "custom";
   isAlwaysEnabled?: boolean;
   timeoutMs?: number;
   isBackground?: boolean;
