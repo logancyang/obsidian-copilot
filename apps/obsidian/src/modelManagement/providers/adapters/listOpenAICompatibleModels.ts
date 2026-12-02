@@ -28,7 +28,7 @@ export async function listOpenAICompatibleModels(
   if (opts.openAIOrgId) headers["OpenAI-Organization"] = opts.openAIOrgId;
 
   const result = await attempt(base, headers, opts.timeoutMs);
-  if (result.ok) return withOllamaContextWindows(base, result, opts.timeoutMs);
+  if (result.ok) return withOllamaContextWindows(base, result, headers, opts.timeoutMs);
 
   const looksLikeMissingV1 = result.status === 404 && !/\/v1(\/|$)/.test(base);
   const message = looksLikeMissingV1
@@ -46,15 +46,16 @@ const OLLAMA_NUM_CTX_LINE = /^num_ctx\s+(\d+)\s*$/m;
 async function withOllamaContextWindows(
   base: string,
   listed: ListedModels,
+  headers: Record<string, string>,
   timeoutMs?: number
 ): Promise<ListedModels> {
   const missing = listed.modelIds.filter((id) => listed.contextWindows?.[id] === undefined);
   const root = base.replace(/\/v1$/, "");
   if (missing.length === 0 || root === base) return listed;
-  if (!(await isOllamaServer(root, timeoutMs))) return listed;
+  if (!(await isOllamaServer(root, headers, timeoutMs))) return listed;
 
   const found = await Promise.all(
-    missing.map(async (id) => [id, await ollamaNumCtx(root, id, timeoutMs)] as const)
+    missing.map(async (id) => [id, await ollamaNumCtx(root, id, headers, timeoutMs)] as const)
   );
   const contextWindows: Record<string, number> = { ...listed.contextWindows };
   for (const [id, context] of found) {
@@ -63,11 +64,17 @@ async function withOllamaContextWindows(
   return Object.keys(contextWindows).length > 0 ? { ...listed, contextWindows } : listed;
 }
 
-async function isOllamaServer(root: string, timeoutMs?: number): Promise<boolean> {
+// The probes reuse the /v1/models auth headers so Ollama behind an authenticating proxy is still detected.
+// https://github.com/logancyang/obsidian-copilot/issues/4710
+async function isOllamaServer(
+  root: string,
+  headers: Record<string, string>,
+  timeoutMs?: number
+): Promise<boolean> {
   try {
     const response = await fetchWithListModelsTimeout(
       `${root}/api/version`,
-      { method: "GET" },
+      { method: "GET", headers },
       timeoutMs
     );
     if (response.status !== 200) return false;
@@ -83,6 +90,7 @@ async function isOllamaServer(root: string, timeoutMs?: number): Promise<boolean
 async function ollamaNumCtx(
   root: string,
   model: string,
+  headers: Record<string, string>,
   timeoutMs?: number
 ): Promise<number | undefined> {
   try {
@@ -90,7 +98,7 @@ async function ollamaNumCtx(
       `${root}/api/show`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ model }),
       },
       timeoutMs
