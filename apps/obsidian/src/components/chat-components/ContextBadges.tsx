@@ -248,10 +248,15 @@ export function QuotedPassage({ text, className }: { text: string; className?: s
   );
 }
 
+export const OpenChatQuoteContext = React.createContext<
+  ((id: string, badge: HTMLElement) => void) | null
+>(null);
+
 function ChatQuoteBadge({
   quote,
   onRemove,
 }: BaseContextBadgeProps & { quote: ChatSelectedTextContext }) {
+  const openQuote = React.useContext(OpenChatQuoteContext);
   const Icon = quote.comment ? MessageSquareText : TextQuote;
   const tooltipContent = (
     <div className="tw-max-h-60 tw-overflow-y-auto tw-text-left">
@@ -263,6 +268,8 @@ function ChatQuoteBadge({
     <ContextBadgeWrapper
       icon={<Icon aria-hidden="true" className="tw-size-3" />}
       onRemove={onRemove}
+      isClickable={openQuote !== null}
+      onClick={openQuote ? (event) => openQuote(quote.id, event.currentTarget) : undefined}
     >
       <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
         {(quote.comment ?? quote.content).replace(/\s+/g, " ").trim()}

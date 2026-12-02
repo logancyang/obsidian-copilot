@@ -1,7 +1,6 @@
 import { useChatRelevantNotesContext } from "@/agentMode/ui/hooks/useChatRelevantNotesContext";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
-import { ChatQuotePopover, type ChatQuote } from "@/agentMode/ui/ChatQuotePopover";
-import { v4 as uuidv4 } from "uuid";
+import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
 import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
@@ -23,6 +22,7 @@ import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
 import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
+import { OpenChatQuoteContext } from "@/components/chat-components/ContextBadges";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
 import {
   nextProjectLandingPlacement,
@@ -419,10 +419,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   useChatRelevantNotesContext(app, rootEl, chatInputId, draft, messages, activeProject);
 
   const { setContextFolders, setQuotes } = draft;
-  const addQuote = useCallback(
-    (quote: ChatQuote) =>
-      setQuotes((previous) => [...previous, { id: uuidv4(), sourceType: "chat", ...quote }]),
-    [setQuotes]
+  const [openedQuote, setOpenedQuote] = useState<OpenedChatQuote | null>(null);
+  const openQuoteFromBadge = useCallback(
+    (id: string, badge: HTMLElement) => setOpenedQuote({ id, badge }),
+    []
   );
   const addContextFolders = useCallback(
     (folderPaths: string[]) =>
@@ -787,28 +787,30 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   const composerNode = (
     <ChatAgentsContext.Provider value={chatAgents}>
-      <AgentChatInput
-        backend={backend}
-        chatInputId={chatInputId}
-        draft={draft}
-        app={app}
-        updateUserMessageHistory={updateUserMessageHistory}
-        // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-        isStarting={isStarting || agentHome.switching}
-        isLoading={isLoading}
-        isReplyRunning={replyRunning}
-        queuedPrompts={queuedPrompts}
-        acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
-        hasPendingPlanPermission={hasPendingPlanPermission}
-        modelPickerOverride={modelPickerOverride ?? undefined}
-        modePickerOverride={modePickerOverride ?? undefined}
-        onCycleMode={handleCycleMode}
-        disabled={isOrphanedProject}
-        projectFolderPath={projectFolderPath}
-        hasChatMovedFrom={hasChatMovedFrom}
-        placeholder={agentComposerHint(agentHome.selected)}
-      />
+      <OpenChatQuoteContext.Provider value={openQuoteFromBadge}>
+        <AgentChatInput
+          backend={backend}
+          chatInputId={chatInputId}
+          draft={draft}
+          app={app}
+          updateUserMessageHistory={updateUserMessageHistory}
+          // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+          isStarting={isStarting || agentHome.switching}
+          isLoading={isLoading}
+          isReplyRunning={replyRunning}
+          queuedPrompts={queuedPrompts}
+          acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
+          hasPendingPlanPermission={hasPendingPlanPermission}
+          modelPickerOverride={modelPickerOverride ?? undefined}
+          modePickerOverride={modePickerOverride ?? undefined}
+          onCycleMode={handleCycleMode}
+          disabled={isOrphanedProject}
+          projectFolderPath={projectFolderPath}
+          hasChatMovedFrom={hasChatMovedFrom}
+          placeholder={agentComposerHint(agentHome.selected)}
+        />
+      </OpenChatQuoteContext.Provider>
     </ChatAgentsContext.Provider>
   );
 
@@ -1114,7 +1116,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                       <ChatQuotePopover
                         scopeEl={transcriptEl}
                         container={rootEl}
-                        onAdd={addQuote}
+                        quotes={draft.quotes}
+                        setQuotes={setQuotes}
+                        opened={openedQuote}
+                        onOpenedChange={setOpenedQuote}
                       />
                       <ChatAgentsContext.Provider value={chatAgents}>
                         <ChatRunsContext.Provider value={hasRun}>

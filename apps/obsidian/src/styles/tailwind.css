@@ -1070,3 +1070,13 @@ If your plugin does not need CSS, delete this file.
 .copilot-fade-mask-bottom {
   background: linear-gradient(to top, var(--background-primary), transparent);
 }
+
+/* Quoted chat passages are CSS Custom Highlight ranges, which only ::highlight() can style.
+   https://github.com/Brevilabs/obsidian-copilot-private/issues/1091 */
+::highlight(copilot-chat-quote) {
+  background-color: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+}
+
+::highlight(copilot-chat-quote-open) {
+  background-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+}
