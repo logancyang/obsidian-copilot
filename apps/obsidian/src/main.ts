@@ -71,6 +71,7 @@ import {
   persistSettings,
   loadSettingsWithKeychain,
   flushPersistence,
+  readStoredSettings,
   resetPersistenceState,
 } from "@/services/settingsPersistence";
 import { UserMemoryManager } from "@/memory/UserMemoryManager";
@@ -131,6 +132,7 @@ import {
   FileSystemAdapter,
   MarkdownView,
   Menu,
+  normalizePath,
   Notice,
   Plugin,
   TFile,
@@ -1140,7 +1142,16 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   }
 
   async loadSettings() {
-    const rawData = (await this.loadData()) as unknown;
+    const adapter = this.app.vault.adapter;
+    const rawData = await readStoredSettings(
+      {
+        path: normalizePath(`${this.manifest.dir ?? ""}/data.json`),
+        read: () => this.loadData() as Promise<unknown>,
+        exists: (path) => adapter.exists(path),
+        copy: (from, to) => adapter.copy(from, to),
+      },
+      new Date()
+    );
     this.loadedCopilotFolder = (rawData as { copilotFolder?: unknown } | null)?.copilotFolder;
     // The keychain bootstrap may persist a sparse snapshot of the raw on-disk
     // data (vaultId backfill) before settings are hydrated. That snapshot is
