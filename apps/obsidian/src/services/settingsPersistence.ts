@@ -42,6 +42,31 @@ function buildDiskSettings(
   return stripped;
 }
 
+export interface StoredSettingsFile {
+  path: string;
+  read: () => Promise<unknown>;
+  exists: (path: string) => Promise<boolean>;
+  copy: (from: string, to: string) => Promise<void>;
+}
+
+export async function readStoredSettings(file: StoredSettingsFile, now: Date): Promise<unknown> {
+  const data = await file.read();
+  if (data != null || !(await file.exists(file.path))) return data;
+  // Obsidian returns nothing for a settings file it cannot parse, and starting fresh saves defaults
+  // over it, so a copy is kept where the user can recover their settings.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1082
+  const retried = await file.read();
+  if (retried != null) return retried;
+  const stamp = now.toISOString().replace(/[:.]/g, "-");
+  const backupPath = file.path.replace(/data\.json$/, `data-unreadable-backup-${stamp}.json`);
+  await file.copy(file.path, backupPath);
+  new Notice(
+    `Copilot couldn't read its settings file, so it started with new settings. Your old settings file is saved at ${backupPath}.`,
+    0
+  );
+  return null;
+}
+
 export function resetPersistenceState(): void {
   writeQueue = Promise.resolve();
   lastPersistedSettings = undefined;
