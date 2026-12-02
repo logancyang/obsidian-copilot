@@ -927,7 +927,7 @@ describe("ClaudeSdkBackendProcess", () => {
           type: "preset",
           preset: "claude_code",
           excludeDynamicSections: true,
-          append: "You are Obsidian Copilot.",
+          append: undefined,
         });
       });
 
@@ -1097,11 +1097,11 @@ describe("ClaudeSdkBackendProcess", () => {
           type: "preset",
           preset: "claude_code",
           excludeDynamicSections: true,
-          append: "DO THIS THING WITH SKILLS\n\nYou are Obsidian Copilot.",
+          append: "DO THIS THING WITH SKILLS",
         });
       });
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/986 tells a Copilot chat it is Obsidian Copilot after the shared prompt", async () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1089 gives a Copilot chat only the shared prompt, never telling it it is Obsidian Copilot", async () => {
         queryMock.mockImplementation(answering([resultMessage()]));
         const proc = makeProc({ getSystemPromptAppend: () => "SHARED PROMPT" });
 
@@ -1117,7 +1117,7 @@ describe("ClaudeSdkBackendProcess", () => {
               (call as { options: { systemPrompt: { append?: string } } }).options.systemPrompt
                 .append
           )
-        ).toEqual(["SHARED PROMPT\n\nYou are Obsidian Copilot."]);
+        ).toEqual(["SHARED PROMPT"]);
       });
 
       it("appends a custom agent's part after the shared prompt for a chat started as that agent, and no Copilot part", async () => {
@@ -1169,7 +1169,7 @@ describe("ClaudeSdkBackendProcess", () => {
           type: "preset",
           preset: "claude_code",
           excludeDynamicSections: true,
-          append: "FIRST DIRECTIVE\n\nYou are Obsidian Copilot.",
+          append: "FIRST DIRECTIVE",
         });
       });
 

@@ -56,7 +56,6 @@ import type {
 } from "@/agentMode/session/types";
 import { isCompactCommand } from "@/commands/compactCommand";
 import { ENABLED_MODEL_WAIT_MS } from "@/agentMode/session/enabledModelSelection";
-import { COPILOT_CHAT_PROMPT } from "@/agentMode/session/copilotChatPrompt";
 import { wrapStreamsForDebug } from "./debugTap";
 import { formToQuestionPrompt } from "./elicitation";
 import { deliverSessionUpdatesInWireOrder } from "./sessionUpdateWireOrder";
@@ -693,8 +692,10 @@ export class AcpBackendProcess implements BackendProcess {
 
   // The agent's part rides on every session/new, load and resume, so it outlasts compaction after a resume; a backend that cannot take it would run the chat as Copilot under the agent's name.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/937
-  // A chat without an agent has Copilot's part instead, and the backend may add to each chat's part from the tool servers the chat is given; a chat without an agent whose adapter is too old to take a part goes without.
+  // The backend may add to each chat's part from the tool servers the chat is given; a chat without an agent whose adapter is too old to take a part goes without.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/986
+  // A chat without an agent gets no part of its own, because telling the model it is Obsidian Copilot made it open replies by announcing so.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1089
   private systemPromptField(
     agent: SessionAgent | undefined,
     servers: ReadonlyArray<AgentMcpServer> | undefined
@@ -705,11 +706,12 @@ export class AcpBackendProcess implements BackendProcess {
       agentPrompt,
       mcpServers: this.hasCapability("mcp/http") ? (servers ?? []) : [],
     });
-    const text = [agentPrompt ?? COPILOT_CHAT_PROMPT, added].filter(Boolean).join("\n\n");
+    const text = [agentPrompt, added].filter(Boolean).join("\n\n");
     if (!this.hasCapability("systemPrompt")) {
       if (!agent) return {};
       throw new Error(`${this.descriptor.displayName} needs an update to run Copilot Teammates.`);
     }
+    if (!text) return {};
     return { systemPrompt: { mode: "append", content: [{ type: "text", text }] } };
   }
 
