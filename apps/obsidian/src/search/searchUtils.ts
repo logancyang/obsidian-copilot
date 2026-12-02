@@ -3,11 +3,11 @@ import { AGENTS_FILE_NAME, CLAUDE_FILE_NAME } from "@/instructions/agentsFile";
 import { PROJECT_CONFIG_FILE_NAME } from "@/projects/constants";
 import { logWarn } from "@/logger";
 import { getSettings, normalizeRootFolders, type CopilotSettings } from "@/settings/model";
-import { getEffectiveProjectsFolder } from "@/settings/copilotFolder";
+import { deriveProjectsFolder, getEffectiveProjectsFolder } from "@/settings/copilotFolder";
 import { logFileManager } from "@/logFileManager";
 import { getPropertyValuesFromNote, getTagsFromNote, noteHasProperty, stripHash } from "@/utils";
 import { hasCaseInsensitiveFilesystem } from "@/utils/vaultAdapterUtils";
-import { App, getAllTags, TFile } from "obsidian";
+import { App, getAllTags, TFile, TFolder } from "obsidian";
 
 export interface PatternCategory {
   tagPatterns?: string[];
@@ -86,8 +86,28 @@ export function getSystemExcludedFolders(settings: CopilotSettings): string[] {
   return normalizeRootFolders([COPILOT_FOLDER_ROOT, settings.copilotFolder, ...history]);
 }
 
+// Users keep their own notes inside projects, so only each project's config and instruction files stay hidden there.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1090
 export function isSystemExcludedPath(filePath: string): boolean {
+  if (matchSystemRoots(filePath, [getEffectiveProjectsFolder()])) {
+    return isInternalExcludedPath(filePath);
+  }
   return matchSystemRoots(filePath, getSystemExcludedFolders(getSettings()));
+}
+
+// Miyo's exclude rules cannot carve the projects folder back out of an excluded root, so a root is excluded by its other subfolders.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1090
+export function getCopilotOwnedFolders(app: App, settings: CopilotSettings): string[] {
+  const projectsFolder = deriveProjectsFolder(settings);
+  return getSystemExcludedFolders(settings).flatMap((root) => {
+    const folder = app.vault.getAbstractFileByPath(root);
+    if (!(folder instanceof TFolder)) return [root];
+    return folder.children
+      .filter(
+        (child) => child instanceof TFolder && !matchSystemRoots(child.path, [projectsFolder])
+      )
+      .map((child) => child.path);
+  });
 }
 
 export function matchSystemRoots(filePath: string, systemRoots: string[]): boolean {
@@ -131,13 +151,9 @@ export function isFileIncluded(app: App, file: TFile, patterns: PatternCategory)
 }
 
 export function createCopilotPatternFilter(app: App): (path: string) => boolean {
-  const systemExcludedFolders = getSystemExcludedFolders(getSettings());
   const { inclusions, exclusions } = getMatchingPatterns();
   return (path: string) => {
-    if (matchSystemRoots(path, systemExcludedFolders)) {
-      return false;
-    }
-    if (isInternalExcludedPath(path)) {
+    if (isSystemExcludedPath(path) || isInternalExcludedPath(path)) {
       return false;
     }
     if (!inclusions && !exclusions) {

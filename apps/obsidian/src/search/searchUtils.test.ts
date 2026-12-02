@@ -13,8 +13,10 @@ import {
   getNotesWithTag,
   getPropertyLabel,
   getPropertyPattern,
+  getCopilotOwnedFolders,
   getSystemExcludedFolders,
   isInternalExcludedPath,
+  isSystemExcludedPath,
   parsePropertyPattern,
   shouldIndexFile,
 } from "./searchUtils";
@@ -25,6 +27,10 @@ jest.mock("obsidian", () => ({
   Platform: { isWin: false, isMacOS: true, isIosApp: false },
   TFile: class TFile {
     path: string;
+  },
+  TFolder: class TFolder {
+    path: string;
+    children: unknown[] = [];
   },
   Modal: class Modal {
     app: unknown;
@@ -581,6 +587,81 @@ describe("searchUtils", () => {
     });
   });
 
+  describe("isSystemExcludedPath()", () => {
+    beforeEach(() => {
+      (settingsModel.getSettings as jest.Mock).mockReturnValue({
+        qaInclusions: "",
+        qaExclusions: "",
+        copilotFolder: "team-ai",
+        copilotRootHistory: ["copilot"],
+      });
+    });
+
+    it("excludes Copilot's own folders under the active and historical roots", () => {
+      expect(isSystemExcludedPath("team-ai/copilot-conversations/chat.md")).toBe(true);
+      expect(isSystemExcludedPath("team-ai/teammates/alfred/MEMORY.md")).toBe(true);
+      expect(isSystemExcludedPath("copilot/memory/Recent Conversations.md")).toBe(true);
+    });
+
+    it("keeps user notes inside a project searchable (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", () => {
+      expect(isSystemExcludedPath("team-ai/projects/Research/notes.md")).toBe(false);
+      expect(isSystemExcludedPath("team-ai/projects/Research/CRM/contact.md")).toBe(false);
+    });
+
+    it("excludes each project's config and instruction files (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", () => {
+      expect(isSystemExcludedPath("team-ai/projects/Research/project.md")).toBe(true);
+      expect(isSystemExcludedPath("team-ai/projects/Research/AGENTS.md")).toBe(true);
+      expect(isSystemExcludedPath("team-ai/projects/unsupported/old.md")).toBe(true);
+    });
+
+    it("excludes a projects folder left under a historical root", () => {
+      expect(isSystemExcludedPath("copilot/projects/Research/notes.md")).toBe(true);
+    });
+
+    it("keeps notes outside every Copilot root", () => {
+      expect(isSystemExcludedPath("notes/projects/Research/notes.md")).toBe(false);
+    });
+  });
+
+  describe("getCopilotOwnedFolders()", () => {
+    const settings = {
+      copilotFolder: "team-ai",
+      copilotRootHistory: ["copilot"],
+    } as unknown as Parameters<typeof getCopilotOwnedFolders>[1];
+
+    function folder(path: string, children: unknown[] = []) {
+      const created = new obsidian.TFolder();
+      Object.assign(created, { path, children });
+      return created;
+    }
+
+    it("lists every subfolder of an existing root except the projects folder (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", () => {
+      const log = createTestFile("team-ai/copilot-log.md");
+      mockGetAbstractFileByPath.mockImplementation((path: string) =>
+        path === "team-ai"
+          ? folder("team-ai", [
+              folder("team-ai/copilot-conversations"),
+              folder("team-ai/projects"),
+              folder("team-ai/teammates"),
+              log,
+            ])
+          : null
+      );
+
+      expect(getCopilotOwnedFolders(window.app, settings)).toEqual([
+        "copilot",
+        "team-ai/copilot-conversations",
+        "team-ai/teammates",
+      ]);
+    });
+
+    it("lists a root that is not in the vault as a whole", () => {
+      mockGetAbstractFileByPath.mockReturnValue(null);
+
+      expect(getCopilotOwnedFolders(window.app, settings)).toEqual(["copilot", "team-ai"]);
+    });
+  });
+
   describe("isInternalExcludedPath()", () => {
     it("excludes project-config files under the projects folder derived from the default root", () => {
       (settingsModel.getSettings as jest.Mock).mockReturnValue({
@@ -625,6 +706,19 @@ describe("searchUtils", () => {
       expect(filter("copilot/copilot-conversations/chat.md")).toBe(false);
       expect(filter("notes/idea.md")).toBe(true);
       expect(mockGetAbstractFileByPath).not.toHaveBeenCalledWith("ai/memory/note.md");
+    });
+
+    it("keeps user notes inside a project while excluding its config file (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", () => {
+      (settingsModel.getSettings as jest.Mock).mockReturnValue({
+        qaInclusions: "",
+        qaExclusions: "",
+        copilotFolder: "copilot",
+        copilotRootHistory: ["copilot"],
+      });
+      mockGetAbstractFileByPath.mockReturnValue(null);
+      const filter = createCopilotPatternFilter(window.app);
+      expect(filter("copilot/projects/Research/notes.md")).toBe(true);
+      expect(filter("copilot/projects/Research/project.md")).toBe(false);
     });
 
     it("excludes root instruction files even with no user patterns configured", () => {
