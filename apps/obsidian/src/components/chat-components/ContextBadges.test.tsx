@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import {
   ContextNoteBadge,
   ContextSelectedTextBadge,
-  OpenChatQuoteContext,
 } from "@/components/chat-components/ContextBadges";
 import type { SelectedTextContext } from "@/types/message";
 import { TFile } from "obsidian";
@@ -157,28 +156,27 @@ describe("ContextBadges", () => {
       expect(onRemove).toHaveBeenCalledTimes(1);
     });
 
-    it("opens a chat quote with its badge when clicked in a composer that can edit quotes, and only removes it from the X, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
-      const openQuote = jest.fn();
+    it("reports a click on a chat quote badge with the badge element, and only removes it from the X, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const onClick = jest.fn();
       const onRemove = jest.fn();
       render(
-        <OpenChatQuoteContext.Provider value={openQuote}>
-          <ContextSelectedTextBadge
-            selectedText={{ id: "q", sourceType: "chat", content: "Ship on Friday" }}
-            onRemove={onRemove}
-          />
-        </OpenChatQuoteContext.Provider>
+        <ContextSelectedTextBadge
+          selectedText={{ id: "q", sourceType: "chat", content: "Ship on Friday" }}
+          onRemove={onRemove}
+          onClick={onClick}
+        />
       );
       const badge = screen.getByTestId("label").parentElement!;
 
       fireEvent.click(screen.getByTestId("label"));
-      expect(openQuote).toHaveBeenCalledWith("q", badge);
+      expect(onClick).toHaveBeenCalledWith(badge);
       fireEvent.click(badge.querySelector(".context-badge-close")!);
 
       expect(onRemove).toHaveBeenCalledTimes(1);
-      expect(openQuote).toHaveBeenCalledTimes(1);
+      expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it("leaves a chat quote badge unclickable outside a composer that can edit quotes, as on a sent message", () => {
+    it("leaves a chat quote badge unclickable without a click handler, as on a sent message", () => {
       render(
         <ContextSelectedTextBadge
           selectedText={{ id: "q", sourceType: "chat", content: "Ship on Friday" }}

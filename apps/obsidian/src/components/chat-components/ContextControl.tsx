@@ -14,6 +14,7 @@ interface ChatControlsProps {
   contextFolders: string[];
   contextWebTabs: WebTabContext[];
   selectedTextContexts?: SelectedTextContext[];
+  onSelectedTextClick?: (id: string, badge: HTMLElement) => void;
   lexicalEditorRef?: React.RefObject<{ focus: () => void }>;
 
   onAddToContext: (category: string, data: TFile | string | TFolder | WebTabContext | null) => void;
@@ -33,6 +34,7 @@ export const ContextControl: React.FC<ChatControlsProps> = ({
   contextFolders,
   contextWebTabs,
   selectedTextContexts,
+  onSelectedTextClick,
   lexicalEditorRef,
   onAddToContext,
   onRemoveFromContext,
@@ -62,6 +64,7 @@ export const ContextControl: React.FC<ChatControlsProps> = ({
       contextFolders={contextFolders}
       contextWebTabs={contextWebTabs}
       selectedTextContexts={selectedTextContexts}
+      onSelectedTextClick={onSelectedTextClick}
       onTypeaheadSelect={handleTypeaheadSelect}
       lexicalEditorRef={lexicalEditorRef}
       hideAddContextButton={hideAddContextButton}

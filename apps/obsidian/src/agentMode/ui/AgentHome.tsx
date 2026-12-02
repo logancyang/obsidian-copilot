@@ -22,7 +22,6 @@ import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
 import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
-import { OpenChatQuoteContext } from "@/components/chat-components/ContextBadges";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
 import {
   nextProjectLandingPlacement,
@@ -787,30 +786,29 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   const composerNode = (
     <ChatAgentsContext.Provider value={chatAgents}>
-      <OpenChatQuoteContext.Provider value={openQuoteFromBadge}>
-        <AgentChatInput
-          backend={backend}
-          chatInputId={chatInputId}
-          draft={draft}
-          app={app}
-          updateUserMessageHistory={updateUserMessageHistory}
-          // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-          isStarting={isStarting || agentHome.switching}
-          isLoading={isLoading}
-          isReplyRunning={replyRunning}
-          queuedPrompts={queuedPrompts}
-          acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
-          hasPendingPlanPermission={hasPendingPlanPermission}
-          modelPickerOverride={modelPickerOverride ?? undefined}
-          modePickerOverride={modePickerOverride ?? undefined}
-          onCycleMode={handleCycleMode}
-          disabled={isOrphanedProject}
-          projectFolderPath={projectFolderPath}
-          hasChatMovedFrom={hasChatMovedFrom}
-          placeholder={agentComposerHint(agentHome.selected)}
-        />
-      </OpenChatQuoteContext.Provider>
+      <AgentChatInput
+        backend={backend}
+        chatInputId={chatInputId}
+        draft={draft}
+        app={app}
+        updateUserMessageHistory={updateUserMessageHistory}
+        // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+        isStarting={isStarting || agentHome.switching}
+        isLoading={isLoading}
+        isReplyRunning={replyRunning}
+        queuedPrompts={queuedPrompts}
+        acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
+        hasPendingPlanPermission={hasPendingPlanPermission}
+        modelPickerOverride={modelPickerOverride ?? undefined}
+        modePickerOverride={modePickerOverride ?? undefined}
+        onCycleMode={handleCycleMode}
+        disabled={isOrphanedProject}
+        projectFolderPath={projectFolderPath}
+        hasChatMovedFrom={hasChatMovedFrom}
+        placeholder={agentComposerHint(agentHome.selected)}
+        onSelectedTextClick={openQuoteFromBadge}
+      />
     </ChatAgentsContext.Provider>
   );
 

@@ -98,6 +98,7 @@ export interface ChatInputProps {
   };
   selectedTextContexts?: SelectedTextContext[];
   onRemoveSelectedText?: (id: string) => void;
+  onSelectedTextClick?: (id: string, badge: HTMLElement) => void;
 
   toolControls?: React.ReactNode;
 
@@ -168,6 +169,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
     modePickerOverride,
     selectedTextContexts,
     onRemoveSelectedText,
+    onSelectedTextClick,
     toolControls,
     onToolPillsChange,
     onTagSelected,
@@ -531,6 +533,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
               contextFolders={contextFolders}
               contextWebTabs={contextWebTabs}
               selectedTextContexts={selectedTextContexts}
+              onSelectedTextClick={onSelectedTextClick}
               onAddToContext={handleAddToContext}
               onRemoveFromContext={handleRemoveFromContext}
               hideAddContextButton={isAgentMode}

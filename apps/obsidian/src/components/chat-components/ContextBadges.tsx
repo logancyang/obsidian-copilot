@@ -48,8 +48,9 @@ interface ContextFolderBadgeProps extends BaseContextBadgeProps {
   folder: string;
 }
 
-interface ContextSelectedTextBadgeProps extends BaseContextBadgeProps {
+interface ContextSelectedTextBadgeProps extends Omit<BaseContextBadgeProps, "onClick"> {
   selectedText: SelectedTextContext;
+  onClick?: (badge: HTMLElement) => void;
 }
 
 interface ContextActiveNoteBadgeProps extends BaseContextBadgeProps {
@@ -248,15 +249,11 @@ export function QuotedPassage({ text, className }: { text: string; className?: s
   );
 }
 
-export const OpenChatQuoteContext = React.createContext<
-  ((id: string, badge: HTMLElement) => void) | null
->(null);
-
 function ChatQuoteBadge({
   quote,
   onRemove,
-}: BaseContextBadgeProps & { quote: ChatSelectedTextContext }) {
-  const openQuote = React.useContext(OpenChatQuoteContext);
+  onClick,
+}: Omit<ContextSelectedTextBadgeProps, "selectedText"> & { quote: ChatSelectedTextContext }) {
   const Icon = quote.comment ? MessageSquareText : TextQuote;
   const tooltipContent = (
     <div className="tw-max-h-60 tw-overflow-y-auto tw-text-left">
@@ -268,8 +265,8 @@ function ChatQuoteBadge({
     <ContextBadgeWrapper
       icon={<Icon aria-hidden="true" className="tw-size-3" />}
       onRemove={onRemove}
-      isClickable={openQuote !== null}
-      onClick={openQuote ? (event) => openQuote(quote.id, event.currentTarget) : undefined}
+      isClickable={onClick !== undefined}
+      onClick={onClick && ((event) => onClick(event.currentTarget))}
     >
       <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
         {(quote.comment ?? quote.content).replace(/\s+/g, " ").trim()}
@@ -281,9 +278,10 @@ function ChatQuoteBadge({
 export function ContextSelectedTextBadge({
   selectedText,
   onRemove,
+  onClick,
 }: ContextSelectedTextBadgeProps) {
   if (isChatSelectedTextContext(selectedText)) {
-    return <ChatQuoteBadge quote={selectedText} onRemove={onRemove} />;
+    return <ChatQuoteBadge quote={selectedText} onRemove={onRemove} onClick={onClick} />;
   }
   // Excerpts need their own identity when shown beside the full source note.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/465

@@ -131,6 +131,23 @@ describe("ChatContextMenu", () => {
       expect(screen.getByText("Me at the zoo")).toBeTruthy();
       expect(screen.getByText("really really long trunks")).toBeTruthy();
     });
+    it("reports which chat quote badge was clicked, with its element, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const onSelectedTextClick = jest.fn();
+      render(
+        <ChatContextMenu
+          {...baseProps}
+          selectedTextContexts={[{ id: "quote", sourceType: "chat", content: "Use Postgres" }]}
+          onSelectedTextClick={onSelectedTextClick}
+          isAgentMode
+          hideAddContextButton
+        />
+      );
+      const badge = screen.getByText("Use Postgres").closest<HTMLElement>(".tw-group\\/badge")!;
+
+      fireEvent.click(screen.getByText("Use Postgres"));
+
+      expect(onSelectedTextClick).toHaveBeenCalledWith("quote", badge);
+    });
     it.each(["Note.md", "Other note.md"])(
       "keeps the active note beside a selection from %s - https://github.com/Brevilabs/obsidian-copilot-private/issues/465",
       (notePath) => {
