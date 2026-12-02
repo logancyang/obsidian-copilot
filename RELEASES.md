@@ -1,23 +1,69 @@
 # Release Notes
 
+# v4.1.1 - Quote and comment on chat replies, pin teammates
+
+[![Demo video: Obsidian Copilot 4.1.1: Quote, Comment, Pin Teammates](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-demo-video-a2a111cc.png)](https://youtube.com/shorts/ttCeLlZ7NZk)
+
+When an agent sends you a long response, or when you want to provide feedback on a specific part of the agent response, you no longer have to copy-paste it manually in the new version. You can select the text you want and add a comment directly on it. Collect as many comments as you need and send them together. Each comment stays attached to its passage, so the agent knows which point you mean.
+
+Your favorite teammates can now stay up front: pin them to the start of the row. Claude chats can also work in your browser with Claude in Chrome, and Miyo stops searching your vault for questions that have nothing to do with your notes.
+
+## ✨ Enhancements
+
+- Reply to exactly the part you mean. Select text in a chat reply and choose **Quote** or **Comment**, and send several at once without typing anything else. A message made only of attached notes or folders sends too. ([#4696](https://github.com/logancyang/obsidian-copilot/pull/4696), [#4695](https://github.com/logancyang/obsidian-copilot/pull/4695), @zeroliu)
+  ![A Copilot Chat with Claude's three-point Lisbon weekend plan, the third point selected with a Quote and Comment popover above it, and a comment badge reading "Go to Sintra instead?" in the empty message box](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-quote-comment-c0d75f5e.png)
+- Keep the teammates you talk to most up front. **Pin** a teammate from its profile, or right-click its face on the start screen, and it stays right after Copilot in the row and the `@` menu. ([#4683](https://github.com/logancyang/obsidian-copilot/pull/4683), @zeroliu)
+  ![The Copilot start screen with Nora and Leo pinned right after Copilot, a thin divider, then June, Kai and Maya, and a menu with Pin and Edit profile open under Maya's face](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-pin-teammates-b2258a9e.png)
+- Claude chats can open pages and work in Chrome. Turn on **Claude in Chrome** in Copilot settings → Claude, with the Claude in Chrome extension connected to Claude Code. ([#4691](https://github.com/logancyang/obsidian-copilot/pull/4691), @zeroliu)
+  ![Copilot's Claude settings with Claude in Chrome switched on, described as "Let Claude use your Chrome browser. Requires the Claude in Chrome extension." with a link to the extension, between Show extended thinking and Auto memory](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-claude-in-chrome-02678c5f.png)
+- Copilot Chat fits in half a sidebar. In a short pane the teammate row folds into one line you can open to switch teammates, so the message box and your recent chats stay in view. ([#4777](https://github.com/logancyang/obsidian-copilot/pull/4777), [#4772](https://github.com/logancyang/obsidian-copilot/pull/4772), @zeroliu)
+- If your Claude or ChatGPT login expires mid-chat, sign in again right from the failed reply. ([#4686](https://github.com/logancyang/obsidian-copilot/pull/4686), @zeroliu)
+- Miyo search stays out of the way when you aren't asking about your notes. ([#4680](https://github.com/logancyang/obsidian-copilot/pull/4680), @zeroliu)
+- Ask an agent to rename a column in a base and the header changes. ([#4678](https://github.com/logancyang/obsidian-copilot/pull/4678), @zeroliu)
+- When an agent cites your notes, it links the section it means, so the link opens the note at that heading. ([#4784](https://github.com/logancyang/obsidian-copilot/pull/4784), @zeroliu)
+- Still told to update an agent after you updated it? The card now reminds you to check for a second, older install and takes you to the path setting. ([#4774](https://github.com/logancyang/obsidian-copilot/pull/4774), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- If Copilot can't read its settings file when it starts, it no longer replaces your settings with defaults. It tries again, and if the file stays unreadable, it keeps a backup copy and tells you where. ([#4788](https://github.com/logancyang/obsidian-copilot/pull/4788), @zeroliu)
+- OpenCode chats keep Copilot's tools, such as Miyo search, connectors and teammates, after you leave them idle for an hour. ([#4690](https://github.com/logancyang/obsidian-copilot/pull/4690), @zeroliu)
+- Dragging a tab over the Copilot chat moves or splits it again, instead of showing the file drop area. ([#4786](https://github.com/logancyang/obsidian-copilot/pull/4786), @zeroliu)
+- Opening a synced vault on a device without your license key, such as a phone, no longer signs out your other devices. ([#4775](https://github.com/logancyang/obsidian-copilot/pull/4775), @zeroliu)
+- Copilot models you turn off stay off after updates, restarts and syncs. ([#4744](https://github.com/logancyang/obsidian-copilot/pull/4744), @zeroliu)
+- Connectors such as ClickUp and Canva work behind antivirus software or a company proxy, and a connector that can't be reached no longer leaves OpenCode chats stuck loading. ([#4745](https://github.com/logancyang/obsidian-copilot/pull/4745), [#4685](https://github.com/logancyang/obsidian-copilot/pull/4685), @zeroliu)
+- Agents can finish slow Obsidian searches on large vaults, and no longer take a cut-off result for the full answer. ([#4682](https://github.com/logancyang/obsidian-copilot/pull/4682), @zeroliu)
+- Clicking a shape in an Excalidraw drawing adds it to the chat again after you update Copilot from Settings in its own window. ([#4607](https://github.com/logancyang/obsidian-copilot/pull/4607), @zeroliu)
+- The **Report this to the Copilot team?** card no longer asks you to report failures of commands the agent ran on its own. ([#4687](https://github.com/logancyang/obsidian-copilot/pull/4687), @zeroliu)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
 # v4.1.0 - Copilot Teammates
 
 [![Demo video: Copilot Teammates: The First AI Team Built Into Obsidian](https://images.brevilabs.com/newsletters/copilot-plugin/copilot-teammates/teammates-video-play-7008237f.webp)](https://www.youtube.com/watch?v=Ri4YB0qR-Go)
 
-Have you ever brainstormed with an AI and found yourselves going in circles? Sometimes what you need is a second opinion from someone who thinks differently.
+Personal assistant products like Claude Duets, Grok Bot, and OpenAI's Dots each ask you to move in, use their model, and build your instructions and memory inside their closed ecosystem. When you want to try the next one, you start over.
 
-Or maybe you keep personal and business notes in the same vault, and you want one AI for your family's schedule and another for your clients, each with its own memory.
+Those instructions, memories, and context take months to build. They're your core digital asset, and they should live in files you own, not locked inside a vendor's app.
 
-That's why we built Copilot Teammates. Each teammate has its own instructions and memory, and you can bring one into any conversation for a fresh pair of eyes. It's out today for Supporters, and for Black Friday, Supporter is 20% off before the price goes back up on December 6.
+That's why we built **Copilot Teammates**. Manage your own AI team locally, with every teammate's instructions and long-term memory stored as plain files in your vault. Swap models or agents anytime, and share the same team with any app that reads your files.
+
+Models and apps come and go. Your team stays yours.
+
+Copilot Teammates is out today for Supporters. For Black Friday, [Supporter and the first year of annual Plus are 20% off](https://www.obsidiancopilot.com/en/pricing) through December 6. [Learn more in the docs](https://docs.obsidiancopilot.com/copilot-teammates/).
 
 ## 🤝 Copilot Teammates
 
 ![Four tiles from Copilot Chat. Create a teammate: Coco's New teammate draft card for Maya, a writing editor. It remembers what you teach it: Maya's chat, where a Maya remembered card saves that the meal-planning app is for busy parents. Chat with any teammate: the row of teammate faces from Copilot to Socrates. Get a second opinion: in Maya's chat, the user tells @Socrates they keep going in circles on a newsletter, and Socrates sends back three questions about what readers would care about](https://images.brevilabs.com/newsletters/copilot-releases/4.1.0/teammates-bento-f8c0cf1b.png)
 
-- **Create one from the chat.** Describe the teammate you need, and Copilot creates it for you.
-- **Stop repeating yourself.** A teammate remembers what you teach it. Its instructions and memory are notes in your vault, so they stay yours.
-- **Get a second opinion.** Bring in a teammate who thinks differently, right in the chat you're in.
-- **Keep personal and business apart.** Point each teammate at the notes it needs, so family plans never mix with client work.
+- **Own your team as vault files.** Every teammate's instructions and long-term memory are Markdown files in your vault, portable across models, agents, and apps.
+- **Give each teammate a real role.** Set up teammates for distinct parts of your life, like finance, family, or learning, each with its own instructions, memory, and scope.
+- **Pull teammates in with `@`.** Planning a summer trip with your family teammate? `@` your finance teammate to check your cashflow before you book, or bring in another teammate for a second opinion.
+- **Create and teach from chat.** Describe the teammate you need and Copilot drafts it for you. As you work together, it remembers what you teach it so you stop repeating yourself.
 
 ## ✨ Enhancements
 
