@@ -20,11 +20,14 @@ Your favorite teammates can now stay up front: pin them to the start of the row.
 - If your Claude or ChatGPT login expires mid-chat, sign in again right from the failed reply. ([#4686](https://github.com/logancyang/obsidian-copilot/pull/4686), @zeroliu)
 - Miyo search stays out of the way when you aren't asking about your notes. ([#4680](https://github.com/logancyang/obsidian-copilot/pull/4680), @zeroliu)
 - Ask an agent to rename a column in a base and the header changes. ([#4678](https://github.com/logancyang/obsidian-copilot/pull/4678), @zeroliu)
+- When an agent cites your notes, it links the section it means, so the link opens the note at that heading. ([#4784](https://github.com/logancyang/obsidian-copilot/pull/4784), @zeroliu)
 - Still told to update an agent after you updated it? The card now reminds you to check for a second, older install and takes you to the path setting. ([#4774](https://github.com/logancyang/obsidian-copilot/pull/4774), @zeroliu)
 
 ## 🛠️ Bug Fixes
 
+- If Copilot can't read its settings file when it starts, it no longer replaces your settings with defaults. It tries again, and if the file stays unreadable, it keeps a backup copy and tells you where. ([#4788](https://github.com/logancyang/obsidian-copilot/pull/4788), @zeroliu)
 - OpenCode chats keep Copilot's tools, such as Miyo search, connectors and teammates, after you leave them idle for an hour. ([#4690](https://github.com/logancyang/obsidian-copilot/pull/4690), @zeroliu)
+- Dragging a tab over the Copilot chat moves or splits it again, instead of showing the file drop area. ([#4786](https://github.com/logancyang/obsidian-copilot/pull/4786), @zeroliu)
 - Opening a synced vault on a device without your license key, such as a phone, no longer signs out your other devices. ([#4775](https://github.com/logancyang/obsidian-copilot/pull/4775), @zeroliu)
 - Copilot models you turn off stay off after updates, restarts and syncs. ([#4744](https://github.com/logancyang/obsidian-copilot/pull/4744), @zeroliu)
 - Connectors such as ClickUp and Canva work behind antivirus software or a company proxy, and a connector that can't be reached no longer leaves OpenCode chats stuck loading. ([#4745](https://github.com/logancyang/obsidian-copilot/pull/4745), [#4685](https://github.com/logancyang/obsidian-copilot/pull/4685), @zeroliu)
