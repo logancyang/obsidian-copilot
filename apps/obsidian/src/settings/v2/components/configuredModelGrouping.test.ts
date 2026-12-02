@@ -406,7 +406,7 @@ describe("configuredModelGrouping", () => {
       expect(routerGroup?.rows.map((r) => r.id)).toEqual(["m-oc2"]);
     });
 
-    it("claude: orders the agent's models by model line, newest first", () => {
+    it("claude: orders the agent's models by model line, newest first, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1083", () => {
       const claudeAgent = agentProvider("claude-agent", "claude", "Claude");
       const candidate = (id: string, displayName: string): Candidate => ({
         configuredModel: { ...model(id, "claude-agent", id), info: { id, displayName } },
@@ -427,7 +427,7 @@ describe("configuredModelGrouping", () => {
       expect(groups[0].rows.map((r) => r.label)).toEqual(["Opus 5.5", "Opus 4.8", "Sonnet 5.5"]);
     });
 
-    it("opencode: keeps the agent's models in the order they were added", () => {
+    it("opencode: keeps the agent's models in the order they were added, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1083", () => {
       const partition = {
         byokPlusCandidates: [],
         agentOriginCandidates: [
