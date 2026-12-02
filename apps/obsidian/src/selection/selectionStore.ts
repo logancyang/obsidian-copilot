@@ -1,4 +1,4 @@
-import { settingsStore } from "@/settings/model";
+import { getSettings, settingsStore } from "@/settings/model";
 import type { SelectedTextContext } from "@/types/message";
 import { atom, useAtomValue } from "jotai";
 
@@ -22,6 +22,9 @@ const contextsAtom = atom((get) => {
 // attached badge; once the badge is sent or removed, the next report of the same selection attaches it again.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/842
 export function reportSelection(report: SelectionReport): void {
+  // With auto-attach off, only selections the user adds on purpose attach, and deselecting text keeps them.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1088
+  if (!getSettings().autoAttachSelections) return;
   const attached = settingsStore.get(attachedAtom);
   if (!report.context) {
     // Nothing selected in another note or page says nothing about the attached selection.

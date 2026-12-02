@@ -7,11 +7,13 @@ import {
   subscribeSelection,
   useSelectedTextContexts,
 } from "@/selection/selectionStore";
+import { updateSetting } from "@/settings/model";
 import type { NoteSelectedTextContext, WebSelectedTextContext } from "@/types/message";
 import { act, renderHook } from "@testing-library/react";
 
 const ISSUE_797 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/797";
 const ISSUE_842 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/842";
+const ISSUE_1088 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1088";
 
 let nextId = 0;
 const noteExcerpt = (notePath: string, content: string): NoteSelectedTextContext => ({
@@ -38,7 +40,10 @@ const select = (context: NoteSelectedTextContext | WebSelectedTextContext, key: 
   });
 
 describe("selectionStore", () => {
-  beforeEach(() => clearSelection());
+  beforeEach(() => {
+    clearSelection();
+    updateSetting("autoAttachSelections", true);
+  });
 
   describe("reportSelection()", () => {
     it("attaches a reported selection and replaces it with the next one from any source", () => {
@@ -91,6 +96,16 @@ describe("selectionStore", () => {
 
       expect(getSelectedTextContexts()).toEqual([again]);
     });
+    it(`neither attaches a new selection nor clears the attached one while auto-attach selections is off (${ISSUE_1088})`, () => {
+      const excerpt = noteExcerpt("Research.md", "Excerpt");
+      attachSelection({ location: "Research.md", key: "off:command", context: excerpt });
+      updateSetting("autoAttachSelections", false);
+
+      select(noteExcerpt("Research.md", "Other"), "off:select");
+      reportSelection({ location: "Research.md", context: null });
+
+      expect(getSelectedTextContexts()).toEqual([excerpt]);
+    });
   });
 
   describe("attachSelection()", () => {
@@ -102,6 +117,15 @@ describe("selectionStore", () => {
 
       reportSelection({ location: "Research.md", context: null });
       expect(getSelectedTextContexts()).toEqual([]);
+    });
+
+    it(`attaches a command's selection while auto-attach selections is off (${ISSUE_1088})`, () => {
+      updateSetting("autoAttachSelections", false);
+      const excerpt = noteExcerpt("Research.md", "Excerpt");
+
+      attachSelection({ location: "Research.md", key: "off:attach", context: excerpt });
+
+      expect(getSelectedTextContexts()).toEqual([excerpt]);
     });
   });
 

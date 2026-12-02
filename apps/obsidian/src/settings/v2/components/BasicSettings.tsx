@@ -245,6 +245,14 @@ export const BasicSettings: React.FC = () => {
         />
 
         <SettingItem
+          type="switch"
+          title="Auto-attach selections"
+          description="Attach what you select in a note, PDF, drawing, diff, or web page to the chat. With this off, add note and web selections with the Add selection commands."
+          checked={settings.autoAttachSelections}
+          onCheckedChange={(checked) => updateSetting("autoAttachSelections", checked)}
+        />
+
+        <SettingItem
           type="custom"
           title="Copilot folder location"
           description="Where Copilot keeps chats, commands, memory, and more. Its other folders live inside this one."

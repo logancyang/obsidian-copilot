@@ -135,6 +135,15 @@ describe("BasicSettings", () => {
       expect(settingsStore.get(settingsAtom).autoAttachActiveNote).toBe(false);
     });
 
+    it("turns off selection auto-attach from its switch (https://github.com/Brevilabs/obsidian-copilot-private/issues/1088)", () => {
+      render(<BasicSettings />);
+
+      const row = screen.getByText("Auto-attach selections").parentElement!.parentElement!;
+      fireEvent.click(within(row).getByRole("switch"));
+
+      expect(settingsStore.get(settingsAtom).autoAttachSelections).toBe(false);
+    });
+
     it("binds the Copilot folder input to the persisted root", () => {
       render(<BasicSettings />);
       expect(screen.getByLabelText<HTMLInputElement>("Copilot folder").value).toBe("copilot");

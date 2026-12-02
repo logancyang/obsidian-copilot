@@ -70,6 +70,7 @@ export interface CopilotSettings {
   defaultConversationTag: string;
   autosaveChat: boolean;
   autoAttachActiveNote: boolean;
+  autoAttachSelections: boolean;
   customPromptsFolder: string;
   chatNoteContextPath: string;
   chatNoteContextTags: string[];
@@ -626,6 +627,11 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
   // Settings saved before this switch existed must keep auto-attaching the active note. https://github.com/logancyang/obsidian-copilot/issues/3663
   if (typeof sanitizedSettings.autoAttachActiveNote !== "boolean") {
     sanitizedSettings.autoAttachActiveNote = DEFAULT_SETTINGS.autoAttachActiveNote;
+  }
+
+  // Settings saved before this switch existed must keep auto-attaching selections. https://github.com/Brevilabs/obsidian-copilot-private/issues/1088
+  if (typeof sanitizedSettings.autoAttachSelections !== "boolean") {
+    sanitizedSettings.autoAttachSelections = DEFAULT_SETTINGS.autoAttachSelections;
   }
 
   const autoCompactThreshold = Number(settingsToSanitize.autoCompactThreshold);

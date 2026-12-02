@@ -567,6 +567,21 @@ describe("model", () => {
       expect(sanitized.autoAttachActiveNote).toBe(false);
     });
 
+    it("auto-attaches selections for settings written before the field existed (https://github.com/Brevilabs/obsidian-copilot-private/issues/1088)", () => {
+      const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
+      delete withoutField.autoAttachSelections;
+
+      const sanitized = sanitizeSettings(withoutField as unknown as CopilotSettings);
+
+      expect(sanitized.autoAttachSelections).toBe(true);
+    });
+
+    it("preserves a persisted choice to stop auto-attaching selections (https://github.com/Brevilabs/obsidian-copilot-private/issues/1088)", () => {
+      const sanitized = sanitizeSettings({ ...DEFAULT_SETTINGS, autoAttachSelections: false });
+
+      expect(sanitized.autoAttachSelections).toBe(false);
+    });
+
     it("drops a persisted global output cap so it cannot truncate answers again (https://github.com/logancyang/obsidian-copilot-preview/issues/312)", () => {
       const withRetiredCap = {
         ...DEFAULT_SETTINGS,
