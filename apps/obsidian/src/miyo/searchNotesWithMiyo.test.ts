@@ -33,13 +33,14 @@ function chunk(path: string, score: number): MiyoSearchResult {
   return { id: `${path}#${score}`, path, score };
 }
 
-function vaultWith(files: TFile[]): App {
+function vaultWith(files: TFile[], userIgnoreFilters: string[] = []): App {
   const byPath = new Map(files.map((file) => [file.path, file]));
   return {
     vault: {
       getName: () => "Vault",
       getAbstractFileByPath: (path: string) => byPath.get(path) ?? null,
       getFiles: jest.fn(() => files),
+      getConfig: (key: string) => (key === "userIgnoreFilters" ? userIgnoreFilters : undefined),
     },
   } as unknown as App;
 }
@@ -145,6 +146,16 @@ describe("searchNotesWithMiyo", () => {
       mockSearch.mockResolvedValue({ results: [] });
 
       const search = createNoteSearch(vaultWith([crm, savedChat]));
+
+      await expect(search("kowalcyk")).resolves.toEqual([crm]);
+    });
+
+    it("leaves out file-name matches in Obsidian's excluded files, which Copilot keeps out of Miyo too (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const privateNote = vaultFile("private/Kowalczyk salary.md");
+      mockSearch.mockResolvedValue({ results: [] });
+
+      const search = createNoteSearch(vaultWith([crm, privateNote], ["private/"]));
 
       await expect(search("kowalcyk")).resolves.toEqual([crm]);
     });
