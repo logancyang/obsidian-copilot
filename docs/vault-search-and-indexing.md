@@ -80,7 +80,7 @@ The scope is a retrieval preference, not a security boundary. Keep Miyo's regist
 
 ### Search notes with Miyo
 
-Run **Search notes with Miyo** from the command palette and type what the note is about. Miyo finds notes in this vault by meaning, not only by their names, and lists them most relevant first. Press **Enter** to open a note, or **Cmd/Ctrl+Enter** to open it in a new tab. The command appears while Miyo is connected.
+Run **Search notes with Miyo** from the command palette and type what the note is about. Miyo finds notes in this vault by meaning, not only by their names, and lists them most relevant first. Notes whose file names contain a word you typed also appear, even when you misspell it by a letter or two. Press **Enter** to open a note, or **Cmd/Ctrl+Enter** to open it in a new tab. The command appears while Miyo is connected.
 
 Search notes with Miyo is a preview for Supporters. Without Supporter access, the command opens a dialog with **Already a Supporter? Enter your license key** and **See plans**.
 
