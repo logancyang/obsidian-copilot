@@ -25,7 +25,7 @@ import {
 
 interface BaseContextBadgeProps {
   onRemove?: () => void;
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLElement>) => void;
 }
 
 interface ContextNoteBadgeProps extends BaseContextBadgeProps {
@@ -251,6 +251,7 @@ export function QuotedPassage({ text, className }: { text: string; className?: s
 function ChatQuoteBadge({
   quote,
   onRemove,
+  onClick,
 }: BaseContextBadgeProps & { quote: ChatSelectedTextContext }) {
   const Icon = quote.comment ? MessageSquareText : TextQuote;
   const tooltipContent = (
@@ -263,6 +264,8 @@ function ChatQuoteBadge({
     <ContextBadgeWrapper
       icon={<Icon aria-hidden="true" className="tw-size-3" />}
       onRemove={onRemove}
+      isClickable={!!onClick}
+      onClick={onClick}
     >
       <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
         {(quote.comment ?? quote.content).replace(/\s+/g, " ").trim()}
@@ -274,9 +277,10 @@ function ChatQuoteBadge({
 export function ContextSelectedTextBadge({
   selectedText,
   onRemove,
+  onClick,
 }: ContextSelectedTextBadgeProps) {
   if (isChatSelectedTextContext(selectedText)) {
-    return <ChatQuoteBadge quote={selectedText} onRemove={onRemove} />;
+    return <ChatQuoteBadge quote={selectedText} onRemove={onRemove} onClick={onClick} />;
   }
   // Excerpts need their own identity when shown beside the full source note.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/465

@@ -1,7 +1,6 @@
 import { useChatRelevantNotesContext } from "@/agentMode/ui/hooks/useChatRelevantNotesContext";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
-import { ChatQuotePopover, type ChatQuote } from "@/agentMode/ui/ChatQuotePopover";
-import { v4 as uuidv4 } from "uuid";
+import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
 import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
@@ -419,10 +418,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   useChatRelevantNotesContext(app, rootEl, chatInputId, draft, messages, activeProject);
 
   const { setContextFolders, setQuotes } = draft;
-  const addQuote = useCallback(
-    (quote: ChatQuote) =>
-      setQuotes((previous) => [...previous, { id: uuidv4(), sourceType: "chat", ...quote }]),
-    [setQuotes]
+  const [openedQuote, setOpenedQuote] = useState<OpenedChatQuote | null>(null);
+  const openQuoteFromBadge = useCallback(
+    (id: string, badge: HTMLElement) => setOpenedQuote({ id, badge }),
+    []
   );
   const addContextFolders = useCallback(
     (folderPaths: string[]) =>
@@ -808,6 +807,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         projectFolderPath={projectFolderPath}
         hasChatMovedFrom={hasChatMovedFrom}
         placeholder={agentComposerHint(agentHome.selected)}
+        onSelectedTextClick={openQuoteFromBadge}
       />
     </ChatAgentsContext.Provider>
   );
@@ -1114,7 +1114,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                       <ChatQuotePopover
                         scopeEl={transcriptEl}
                         container={rootEl}
-                        onAdd={addQuote}
+                        quotes={draft.quotes}
+                        setQuotes={setQuotes}
+                        opened={openedQuote}
+                        onOpenedChange={setOpenedQuote}
                       />
                       <ChatAgentsContext.Provider value={chatAgents}>
                         <ChatRunsContext.Provider value={hasRun}>

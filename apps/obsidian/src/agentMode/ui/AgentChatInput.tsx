@@ -58,6 +58,7 @@ interface AgentChatInputProps {
   projectFolderPath?: string;
   hasChatMovedFrom: (backend: AgentChatBackend) => boolean;
   placeholder?: string;
+  onSelectedTextClick?: (id: string, badge: HTMLElement) => void;
 }
 
 const dedupeBy = <T,>(items: Iterable<T>, key: (item: T) => string): T[] => {
@@ -170,6 +171,7 @@ export const AgentChatInput = memo(function AgentChatInput({
   projectFolderPath,
   hasChatMovedFrom,
   placeholder = "Ask anything • @ to add context • / for commands",
+  onSelectedTextClick,
 }: AgentChatInputProps) {
   const eventTarget = useContext(EventTargetContext);
   const mentionableAgents = useMentionableAgents();
@@ -561,6 +563,7 @@ export const AgentChatInput = memo(function AgentChatInput({
           modePickerOverride={modePickerOverride ?? undefined}
           selectedTextContexts={attachedSelections}
           onRemoveSelectedText={removeSelection}
+          onSelectedTextClick={onSelectedTextClick}
           projectFolderPath={projectFolderPath}
         />
       </div>
