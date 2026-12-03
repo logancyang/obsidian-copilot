@@ -22,7 +22,7 @@ The start screen of a new chat: the row of faces, the [chat input](chat-input.md
 - home-archived: `View archived` under Recent chats lists archived chats and projects, each with `Unarchive`.
 - home-relevant-notes: the `Relevant Notes` tab shows [Relevant Notes](relevant-notes.md); it is hidden while the Relevant Notes pane is open.
 - home-projects: the `Projects` tab lists [projects](projects.md) with `New project` and `Search projects...`.
-- home-project-start: inside a [project](projects.md), the shelf opens on `Files`, with `Recent chats` for that project. Files appears alone when the project has no chats or the [Copilot Navigator](copilot-navigator.md) is open.
+- home-project-start: inside a [project](projects.md), the shelf opens on `Files`, with `Recent chats` for that project.
 - home-needs-setup-agent: a teammate whose model can't run on this device, because its agent isn't set up here or its model is no longer among that agent's enabled models here, shows greyed with the same small lock, named "<name> · Needs setup" to a screen reader, in the row and in `+N More`. Choosing it opens its [profile](teammate-profile.md), which says why and what to fix; it never starts a chat, and a new chat never opens on it, even when it was the last chat's teammate. A new chat already on it goes back to Copilot. It shows ready again, without a reload, as soon as its model changes or its agent is set up. Without a Supporter license, the license lock shows instead.
 - home-release-update: when a newer Copilot is out, a `Copilot <version> is ready` card offers `See what’s new` for the release notes, and `Dismiss release update`.
 
@@ -54,7 +54,7 @@ The start screen of a new chat: the row of faces, the [chat input](chat-input.md
 - Archived: choose `View archived`. A list of archived chats and projects opens; `Unarchive` on a project returns it to `Projects` and raises the count.
 - Relevant Notes: with a note open beside Copilot Chat, choose `Relevant Notes`. `Relevant to` names the note and related notes are listed.
 - Projects: choose `Projects`. `New project`, `Search projects...`, and the projects show; the count on the tab matches the list.
-- Project start: enter a project that has chats. `Chat in <project>` shows above the row, and the shelf has `Files` selected and `Recent chats` for the project. Enter a project with no chats, or open the Navigator: Files shows alone without a tab bar.
+- Project start: enter a project that has chats. `Chat in <project>` shows above the row, and the shelf has `Files` selected and `Recent chats` for the project. Enter a project with no chats: the shelf still offers `Files` and `Recent chats`, and `Recent chats` reads `No chats in this project yet`.
 - Release update: on a build older than the latest release, open a new chat. The `Copilot <version> is ready` card shows at the bottom; `See what’s new` opens the release notes, and `Dismiss release update` hides the card for that version.
 
 ## Gotchas

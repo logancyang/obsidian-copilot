@@ -16,7 +16,6 @@ const EMPTY_CHAT_HISTORY_ITEMS = Object.freeze([]) as unknown as ChatHistoryItem
 export interface AgentHistoryControls {
   chatHistoryItems: ChatHistoryItem[];
   archivedChatItems: ChatHistoryItem[];
-  chatHistorySettled: boolean;
   loadChatHistory: () => Promise<void>;
   loadChat: (id: string) => Promise<void>;
   updateChatTitle: (id: string, newTitle: string) => Promise<void>;
@@ -80,8 +79,6 @@ export function useAgentHistoryControls(
     () => keepOrEmpty(scopedChatHistoryItems.filter((item) => item.archivedAt !== undefined)),
     [scopedChatHistoryItems]
   );
-  const [settledScope, setSettledScope] = useState<ProjectScopeId | null>(null);
-  const chatHistorySettled = settledScope === effectiveScope;
 
   const isMountedRef = useRef(false);
   useEffect(() => {
@@ -128,9 +125,6 @@ export function useAgentHistoryControls(
         setChatHistoryItems(items);
       }
     });
-    if (isCurrent()) {
-      setSettledScope(requestScope);
-    }
   }, [manager, runWithNotice, scope]);
 
   // A chat note renamed or deleted outside Copilot would leave a row pointing at a path that no longer exists.
@@ -412,7 +406,6 @@ export function useAgentHistoryControls(
   return {
     chatHistoryItems: visibleChatHistoryItems,
     archivedChatItems,
-    chatHistorySettled,
     loadChatHistory,
     loadChat,
     updateChatTitle,

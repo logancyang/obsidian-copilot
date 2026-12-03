@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 708,
+    "imports": 707,
     "clientAccess": 151
   },
   "imports": {
@@ -237,7 +237,6 @@
       "@/projects/ProjectFileManager",
       "@/projects/hooks/useRefreshEmptyLandingOnContextSourceChange",
       "@/projects/projectContextSignature",
-      "@/projects/projectLandingPlacement",
       "@/projects/projectPaths",
       "@/projects/state",
       "@/projects/ui/AgentProjectCreateForm",

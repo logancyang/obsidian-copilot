@@ -23,10 +23,6 @@ import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
-import {
-  nextProjectLandingPlacement,
-  type ProjectLandingPlacement,
-} from "@/projects/projectLandingPlacement";
 import { AgentHomeShelf, type AgentHomeShelfSection } from "@/agentMode/ui/AgentHomeShelf";
 import { ArchivedChatsModal, createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { GlobalRecentChatsSection } from "@/agentMode/ui/GlobalRecentChatsSection";
@@ -296,7 +292,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const {
     chatHistoryItems,
     archivedChatItems,
-    chatHistorySettled,
     loadChatHistory: handleLoadChatHistory,
     loadChat: handleLoadChat,
     updateChatTitle: handleUpdateChatTitle,
@@ -592,16 +587,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     refresh: refreshContextForEmptyLanding,
   });
 
-  const landingVisitKey = isProjectLanding ? `${activeProjectId}\0${sessionId}` : null;
-  const placementRef = useRef<ProjectLandingPlacement | null>(null);
-  placementRef.current = nextProjectLandingPlacement(placementRef.current, landingVisitKey, {
-    settled: chatHistorySettled,
-    chatCount: chatHistoryItems.length,
-    archivedChatCount: archivedChatItems.length,
-  });
-  const projectPlacement = placementRef.current;
-  const isProjectContextInline = projectPlacement?.standalone === true;
-
   useEffect(() => {
     if (isLanding) void handleLoadChatHistory();
   }, [isLanding, handleLoadChatHistory, archivedProjectKey]);
@@ -767,15 +752,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       settings.chatHistorySortStrategy,
     ]
   );
-
-  const projectShelfSections = useMemo(
-    () =>
-      isProjectContextInline
-        ? projectLandingSections.filter((section) => section.id === "project-files")
-        : projectLandingSections,
-    [isProjectContextInline, projectLandingSections]
-  );
-  const showProjectShelf = isProjectContextInline ? !isOrphanedProject : projectPlacement !== null;
 
   const hasChatMovedFrom = useCallback(
     (from: AgentChatBackend) =>
@@ -1062,14 +1038,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                     }
                     shelf={
                       isProjectLanding ? (
-                        showProjectShelf ? (
-                          <AgentHomeShelf
-                            key={activeProjectId}
-                            sections={projectShelfSections}
-                            activeSectionId={projectShelfTab}
-                            onSectionSelect={setProjectShelfTab}
-                          />
-                        ) : null
+                        <AgentHomeShelf
+                          key={activeProjectId}
+                          sections={projectLandingSections}
+                          activeSectionId={projectShelfTab}
+                          onSectionSelect={setProjectShelfTab}
+                        />
                       ) : (
                         <AgentHomeShelf
                           sections={landingSections}

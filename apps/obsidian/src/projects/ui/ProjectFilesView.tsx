@@ -382,7 +382,7 @@ export function ProjectFilesSection({
       <div className="tw-flex tw-min-w-0 tw-items-baseline tw-gap-2 tw-px-1.5 tw-pb-1 tw-pt-1.5">
         <span
           id={headingId}
-          className="tw-shrink-0 tw-text-ui-smaller tw-font-semibold tw-text-faint"
+          className="tw-shrink-0 tw-text-ui-small tw-font-semibold tw-text-normal"
         >
           {title}
         </span>
