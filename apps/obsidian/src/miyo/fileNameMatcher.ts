@@ -1,6 +1,5 @@
 export interface FileNameMatch {
   readonly path: string;
-  readonly score: number;
   readonly matchesEveryWord: boolean;
 }
 
@@ -16,7 +15,9 @@ interface IndexedWord {
 
 export const EMPTY_FILE_NAME_MATCHES: readonly FileNameMatch[] = Object.freeze([]);
 
-const WORD_SEPARATOR = /[^\p{L}\p{N}]+/u;
+// Vowel signs and accents are marks, not letters; splitting on them breaks a Hindi word into consonants that match unrelated names.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+const WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u;
 const RECIPROCAL_RANK_OFFSET = 60;
 
 function wordsOf(text: string): Set<string> {
@@ -108,12 +109,11 @@ export class FileNameIndex {
     }
     if (scores.size === 0) return EMPTY_FILE_NAME_MATCHES;
     return [...scores]
-      .map(([file, score]) => ({
+      .sort(([, a], [, b]) => b - a)
+      .map(([file]) => ({
         path: this.paths[file],
-        score,
         matchesEveryWord: matchedWordCounts.get(file) === queryWords.size,
-      }))
-      .sort((a, b) => b.score - a.score);
+      }));
   }
 }
 

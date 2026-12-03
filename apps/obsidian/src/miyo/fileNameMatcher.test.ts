@@ -15,14 +15,10 @@ function matchedPaths(paths: string[], query: string): string[] {
 describe("fileNameMatcher", () => {
   describe("FileNameIndex", () => {
     describe("match()", () => {
-      it("lists files whose name contains a query word, with a positive score", () => {
-        const matches = new FileNameIndex([
-          "People/Kowalczyk CRM.md",
-          "Meetings/Weekly sync.md",
-        ]).match("kowalczyk");
-
-        expect(matches.map((match) => match.path)).toEqual(["People/Kowalczyk CRM.md"]);
-        expect(matches[0].score).toBeGreaterThan(0);
+      it("lists files whose name contains a query word", () => {
+        expect(
+          matchedPaths(["People/Kowalczyk CRM.md", "Meetings/Weekly sync.md"], "kowalczyk")
+        ).toEqual(["People/Kowalczyk CRM.md"]);
       });
 
       it("matches a name typed with one letter missing, wrong, or extra (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
@@ -110,6 +106,12 @@ describe("fileNameMatcher", () => {
         expect(matchedPaths(["Q3-planning_KOWALCZYK.md"], "Kowalczyk, planning!")).toEqual([
           "Q3-planning_KOWALCZYK.md",
         ]);
+      });
+
+      it("keeps vowel signs inside a word, so a Hindi word matches only names containing it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+        const paths = ["हिन्दी कविता.md", "नदी किनारे.md", "दिल्ली यात्रा.md"];
+
+        expect(matchedPaths(paths, "हिन्दी")).toEqual(["हिन्दी कविता.md"]);
       });
 
       it("returns the shared empty list when no file name matches", () => {
