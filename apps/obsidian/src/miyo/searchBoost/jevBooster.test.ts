@@ -3,6 +3,7 @@ import { logInfo } from "@/logger";
 import { AI_BOOST_TIMEOUT_MS, JevBooster } from "@/miyo/searchBoost/jevBooster";
 import type { JevNoulAnswer, JevSearchQuestion } from "@/miyo/searchBoost/jevQuestions";
 import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
+import { setSettings } from "@/settings/model";
 import { readdirSync, readFileSync } from "fs";
 import { type App, TFile } from "obsidian";
 import path from "path";
@@ -151,6 +152,27 @@ describe("jevBooster", () => {
         await expect(Promise.all([older, newest])).resolves.toEqual([rows, rows]);
         expect(broca).toHaveBeenCalledTimes(2);
         expect(broca.mock.calls[1][0]).toMatchObject({ query: "kowalczyk" });
+      });
+
+      it("logs the query's length, pool sizes, and probabilities, but the query text only while debug is on, because the log goes into diagnostic reports (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const broca = jest.fn().mockResolvedValue({ c0: { noul: 0.4 }, c3: { noul: 0.92 } });
+
+        setSettings({ debug: false });
+        await boosterWith(broca).rerank("kowalczyk salary", rows);
+        const quiet: unknown = (logInfo as jest.Mock).mock.calls.at(-1)?.[1];
+        setSettings({ debug: true });
+        await boosterWith(broca).rerank("kowalczyk salary", rows);
+        const debug: unknown = (logInfo as jest.Mock).mock.calls.at(-1)?.[1];
+        setSettings({ debug: false });
+
+        expect(quiet).toMatchObject({
+          queryLength: 16,
+          poolSize: 4,
+          poolSizeBySource: { miyo: 2, fileName: 1, created: 1, modified: 1 },
+          probabilities: [0.92, 0.4],
+        });
+        expect(JSON.stringify(quiet)).not.toContain("kowalczyk");
+        expect(debug).toMatchObject({ query: "kowalczyk salary" });
       });
 
       it.each([

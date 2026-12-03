@@ -8,6 +8,7 @@ import {
   parseJevProbabilities,
 } from "@/miyo/searchBoost/jevQuestions";
 import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
+import { getSettings } from "@/settings/model";
 import { getTagsFromNote, withTimeout } from "@/utils";
 import type { App, TFile } from "obsidian";
 
@@ -82,7 +83,9 @@ export class JevBooster {
         ])
       );
       logInfo("[Copilot search] AI boost", {
-        query,
+        // The log goes into diagnostic reports, so the search text is kept out unless debug is on.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+        ...(getSettings().debug ? { query } : {}),
         queryLength: query.length,
         poolSize: pool.length,
         poolSizeBySource: Object.fromEntries(
@@ -91,9 +94,7 @@ export class JevBooster {
             pool.filter(({ sources }) => sources.includes(source)).length,
           ])
         ),
-        probabilities: Object.fromEntries(
-          judged.map(({ file, probability }) => [file.path, probability])
-        ),
+        probabilities: judged.map(({ probability }) => probability),
         latencyMs: Date.now() - startedAt,
       });
       return [
