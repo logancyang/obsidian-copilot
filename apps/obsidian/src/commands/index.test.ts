@@ -286,7 +286,7 @@ describe("commands", () => {
       }
     );
 
-    it("registers Search notes with Miyo and opens note search for this app", () => {
+    it("registers Open Copilot search under the original command id so existing hotkeys still open note search for this app", () => {
       jest.mocked(getSettings).mockReturnValue({
         enableMiyo: true,
         miyoServerUrl: "http://miyo.local",
@@ -301,7 +301,11 @@ describe("commands", () => {
       const command = commands.find(({ id }) => id === COMMAND_IDS.SEARCH_NOTES_WITH_MIYO);
       command?.callback?.();
 
-      expect(command).toMatchObject({ name: "Search notes with Miyo", icon: "search" });
+      expect(command).toMatchObject({
+        id: "search-notes-with-miyo",
+        name: "Open Copilot search",
+        icon: "search",
+      });
       expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app);
     });
   });
