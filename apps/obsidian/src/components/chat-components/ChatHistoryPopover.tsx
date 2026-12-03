@@ -16,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { ChatIconWithAttention } from "@/components/chat-components/ChatIconWithAttention";
+import type { ChatReply } from "@/agentMode/session/types";
 import { logError } from "@/logger";
 import { useSettingsValue } from "@/settings/model";
 import { sortByStrategy } from "@/utils/recentUsageManager";
@@ -36,6 +37,9 @@ export interface ChatHistoryItem {
   needsAttention?: boolean;
   pinnedAt?: number;
   archivedAt?: number;
+  unread?: true;
+  lastReplyAt?: number;
+  reply?: ChatReply;
 }
 
 type ChatHistoryIconResolver = (
@@ -392,12 +396,15 @@ function ChatHistoryItem({
   getDeleteSummary,
 }: ChatHistoryItemProps) {
   const RowIcon = getIcon?.(chat) ?? MessageCircle;
+  // After a restart a chat's unread state lives only in the saved chat index, so the row dots it like Home does.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+  const needsAttention = chat.needsAttention || chat.unread === true;
   if (isEditing) {
     return (
       <div className="tw-flex tw-items-center tw-gap-2 tw-rounded-md tw-p-2">
         <ChatIconWithAttention
           icon={RowIcon}
-          needsAttention={chat.needsAttention}
+          needsAttention={needsAttention}
           iconClassName="tw-size-3 tw-text-muted"
         />
         <Input
@@ -448,7 +455,7 @@ function ChatHistoryItem({
       >
         <ChatIconWithAttention
           icon={RowIcon}
-          needsAttention={chat.needsAttention}
+          needsAttention={needsAttention}
           isSessionLive={isSessionOpen}
           iconClassName="tw-size-3 tw-text-muted"
         />

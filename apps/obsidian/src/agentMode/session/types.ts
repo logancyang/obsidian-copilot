@@ -611,4 +611,12 @@ export interface TurnFileChange {
   deletions: number;
 }
 
+export type ChatReplyKind = "reply" | "waiting" | "was_waiting" | "failed";
+
+export interface ChatReply {
+  kind: ChatReplyKind;
+  text: string;
+  images: readonly string[];
+}
+
 export type NewAgentChatMessage = Omit<AgentChatMessage, "id"> & { id?: string };
