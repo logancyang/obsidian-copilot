@@ -38,6 +38,9 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   private shown: ShownResults | null = null;
   private boostTimer: number | undefined;
   private listVersion = 0;
+  // SuggestModal has no public way to read or replace its rows or keep a highlight, so AI boost uses its result list directly.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+  private readonly resultList = (this as unknown as { chooser: ResultList }).chooser;
 
   constructor(
     app: App,
@@ -177,12 +180,6 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     // A boost waiting for the call in flight would still send its query after a newer query or a closed dialog.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.booster.cancel();
-  }
-
-  private get resultList(): ResultList {
-    // SuggestModal has no public way to read or replace its rows or keep a highlight, so AI boost uses its result list directly.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    return (this as unknown as { chooser: ResultList }).chooser;
   }
 
   private showRows(rows: readonly NoteMatch[]): void {

@@ -122,9 +122,7 @@ export class JevBooster {
       const listed = new Map(rows.map((row) => [row.file, row]));
       return [
         ...judged.map(({ file, probability }) => ({
-          file,
-          miyoScore: listed.get(file)?.miyoScore ?? null,
-          snippet: listed.get(file)?.snippet ?? null,
+          ...(listed.get(file) ?? { file, miyoScore: null, snippet: null }),
           aiProbability: probability,
         })),
         ...rows.filter(({ file }) => !this.judgments.has(file)),
