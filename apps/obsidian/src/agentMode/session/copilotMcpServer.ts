@@ -128,9 +128,8 @@ export interface ToolListing {
 
 export interface ToolProvider {
   refresh(): Promise<void>;
-  tools(listedBy?: ToolListing): readonly McpToolDefinition[];
+  tools(): readonly McpToolDefinition[];
   call(name: string, args: unknown): Promise<ProvidedToolResult> | null;
-  forget(sessionKey: string): void;
   dispose(): Promise<void>;
 }
 
@@ -172,6 +171,7 @@ export interface CopilotMcpServer {
   ): Promise<AgentMcpServer>;
   disconnect(sessionKey: string): void;
   notifyToolsChanged(): void;
+  whenToolsLoaded(): Promise<void>;
   dispose(): void;
 }
 
@@ -205,6 +205,7 @@ export function createCopilotMcpServer(
     });
   let server: LoopbackServer | null = null;
   let disposed = false;
+  let toolsLoaded: Promise<void> = Promise.resolve();
   const refreshProvidedTools = async (): Promise<void> =>
     toolProvider
       ?.refresh()
@@ -236,9 +237,10 @@ export function createCopilotMcpServer(
           toolProvider
         )
       );
-      // Agents read the tool list once per session, so each new session first brings connected services up to date.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
-      const [origin] = await Promise.all([server.origin, refreshProvidedTools()]);
+      // A slow service would hold every new chat at its start, so services load in the background and agents list again when told.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+      toolsLoaded = refreshProvidedTools();
+      const origin = await server.origin;
       const url = `${origin}${MCP_PATH}`;
       const crypto = requireNodeModule<typeof import("node:crypto")>("crypto");
       // A shared key keeps one token, so connecting it again leaves the connections already using it valid.
@@ -251,7 +253,11 @@ export function createCopilotMcpServer(
         name: COPILOT_MCP_SERVER_NAME,
         url,
         headers: Object.freeze({ Authorization: `Bearer ${token}` }),
-        readOnlyToolNames: listReadOnlyToolNames(),
+        // Connector tools that finish loading after the chat starts are read-only too when the agent reads this.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+        get readOnlyToolNames() {
+          return listReadOnlyToolNames();
+        },
         promptHints: promptHintsFor(hostedTools, isToolOn, listing),
       });
     },
@@ -261,10 +267,12 @@ export function createCopilotMcpServer(
       tokensBySession.delete(sessionKey);
       handlersByToken.delete(token);
       endStreams(token);
-      toolProvider?.forget(sessionKey);
     },
     notifyToolsChanged(): void {
       streams.forEach((_owner, stream) => stream.write(TOOLS_CHANGED_EVENT));
+    },
+    whenToolsLoaded(): Promise<void> {
+      return toolsLoaded;
     },
     dispose(): void {
       disposed = true;
@@ -340,6 +348,12 @@ async function handleHttpRequest(
     response.writeHead(202).end();
     return;
   }
+  // Codex's MCP client opens the stream that carries tools/list_changed only for a server that names a session.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+  if (message.method === "initialize") {
+    const crypto = requireNodeModule<typeof import("node:crypto")>("crypto");
+    response.setHeader("Mcp-Session-Id", crypto.randomUUID());
+  }
   writeJson(response, 200, {
     jsonrpc: "2.0",
     id: message.id,
@@ -377,7 +391,7 @@ async function reply(
             ...hostedTools.flatMap(
               (tool) => offeredDefinition(tool, isToolOn, handlers.listing) ?? []
             ),
-            ...providedTools(hostedTools, toolProvider, handlers.listing),
+            ...providedTools(hostedTools, toolProvider),
           ],
         },
       };
@@ -394,10 +408,9 @@ async function reply(
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/862
 function providedTools(
   hostedTools: readonly HostedTool[],
-  toolProvider: ToolProvider | undefined,
-  listing?: ToolListing
+  toolProvider: ToolProvider | undefined
 ): readonly McpToolDefinition[] {
-  return (toolProvider?.tools(listing) ?? []).filter(
+  return (toolProvider?.tools() ?? []).filter(
     ({ name }) => !hostedTools.some(({ definition }) => definition.name === name)
   );
 }

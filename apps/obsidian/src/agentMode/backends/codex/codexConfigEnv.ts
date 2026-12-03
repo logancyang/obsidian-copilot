@@ -50,6 +50,9 @@ export function mergeCodexConfigEnv(
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/551
     features: {
       default_mode_request_user_input: true,
+      // Connector tools that load after a chat starts reach Codex only when it acts on tools/list_changed.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+      mcp_tool_list_changed: true,
       ...(userConfig.features as Record<string, unknown> | undefined),
     },
     ...managed,

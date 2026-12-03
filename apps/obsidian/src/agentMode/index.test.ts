@@ -731,27 +731,39 @@ describe("agentMode", () => {
       );
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/857 offers a reload to each agent the connector change affects, so its open chats can pick up the new tools", () => {
-      const toolSetListeners: Array<(affectsBackend: (backendId: string) => boolean) => void> = [];
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 has open chats list Copilot's tools again when connector tools change, without restarting any agent, and stops when the plugin unloads", () => {
+      const notifyToolsChanged = jest.fn();
+      const { createCopilotMcpServer: create } = jest.requireActual<
+        typeof import("./session/copilotMcpServer")
+      >("./session/copilotMcpServer");
+      jest
+        .mocked(createCopilotMcpServer)
+        .mockImplementationOnce((...args) => ({ ...create(...args), notifyToolsChanged }));
+      const toolSetListeners: Array<() => void> = [];
+      const unsubscribe = jest.fn();
       createAgentSessionManager(
         {} as App,
         {
           ...plugin,
           connectorTools: {
-            subscribeToToolSetChange: (listener: (typeof toolSetListeners)[number]) => {
+            subscribeToToolSetChange: (listener: () => void) => {
               toolSetListeners.push(listener);
-              return () => {};
+              return unsubscribe;
             },
           },
         } as unknown as CopilotPlugin,
         customAgents
       );
 
-      toolSetListeners.forEach((listener) => listener((backendId) => backendId === "opencode"));
+      toolSetListeners.forEach((listener) => listener());
+      jest.mocked(plugin.register).mock.calls.forEach(([cleanup]) => cleanup());
 
-      expect(mockManager.noteSpawnConfigChanged.mock.calls).toEqual([
-        ["opencode", "connectors changed"],
-      ]);
+      expect(notifyToolsChanged).toHaveBeenCalledTimes(1);
+      expect(mockManager.noteSpawnConfigChanged).not.toHaveBeenCalledWith(
+        expect.anything(),
+        "connectors changed"
+      );
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/860 offers agents suggest_connector on a device with connectors, and reports connected services in a chat's card outcomes", () => {

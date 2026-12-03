@@ -37,4 +37,4 @@ Servers the user adds from a pasted config, listed on the [Connectors tab](conne
 - `Turn off on this device` affects only this device. `Remove` removes the connector from every device.
 - A login stays in this device's keychain, so each device with the same vault logs in on its own. `Remove` signs Copilot out of the service. A login works only for the URL it was made for, so changing the URL on any device asks for a new login.
 - A custom connector that couldn't start, lacks a key, had its key rejected, or needs a login raises the [Connectors tab](connectors-tab.md) warning and the chat's [connectors banner](status-and-error-cards.md). `Couldn't reach` does not.
-- Open chats get a custom connector that was added, edited, turned off, or removed only after `Reload` on their `<agent> settings changed` [card](status-and-error-cards.md).
+- Open chats get a custom connector that was added, edited, turned off, or removed from their next message on, without Reload.

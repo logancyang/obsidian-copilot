@@ -96,7 +96,7 @@ export interface ConnectorToolsDeps {
   subscribeToEnabledChange: (listener: () => void) => () => void;
   maxToolNameLength: number;
   fetch?: FetchLike;
-  custom?: Pick<CustomConnectors, "subscribe" | "getSnapshot" | "refresh" | "listed" | "call">;
+  custom?: Pick<CustomConnectors, "subscribe" | "refresh" | "listed" | "call">;
 }
 
 export class NeedsLoginError extends Error {}
@@ -116,7 +116,6 @@ export class ConnectorTools {
   private readonly services: ReadonlyMap<string, ConnectorCatalogEntry>;
   private readonly loaded = new Map<string, LoadedService>();
   private readonly loading = new Map<string, Promise<void>>();
-  private readonly listings = new Map<string, { backendId: string; ids: ReadonlySet<string> }>();
   private readonly listeners = new Set<() => void>();
   private toolsByConnection: ReadonlyMap<string, readonly ServiceToolInfo[]> = new Map();
 
@@ -156,29 +155,17 @@ export class ConnectorTools {
     await this.load(connection);
   }
 
-  tools(listedBy?: { sessionKey: string; backendId: string }): readonly ConnectorToolDefinition[] {
+  tools(): readonly ConnectorToolDefinition[] {
     const listed = this.deps.isEnabled()
       ? [
           ...this.deps.manager
             .getSnapshot()
             .connections.filter(({ status }) => status === "connected")
-            .flatMap(({ id }) => {
-              const loaded = this.loaded.get(id);
-              return loaded ? [{ id, definitions: loaded.definitions }] : [];
-            }),
-          ...(this.deps.custom?.listed() ?? []),
+            .flatMap(({ id }) => this.loaded.get(id)?.definitions ?? []),
+          ...(this.deps.custom?.listed() ?? []).flatMap(({ definitions }) => definitions),
         ]
       : [];
-    if (listedBy) {
-      const ids = new Set(listed.map(({ id }) => id));
-      this.listings.set(listedBy.sessionKey, { backendId: listedBy.backendId, ids });
-    }
-    const definitions = listed.flatMap(({ definitions }) => definitions);
-    return definitions.length > 0 ? definitions : EMPTY_TOOLS;
-  }
-
-  forget(sessionKey: string): void {
-    this.listings.delete(sessionKey);
+    return listed.length > 0 ? listed : EMPTY_TOOLS;
   }
 
   async dispose(): Promise<void> {
@@ -197,28 +184,29 @@ export class ConnectorTools {
     return this.deps.custom?.call(name, args) ?? null;
   }
 
-  subscribeToToolSetChange(
-    listener: (affectsBackend: (backendId: string) => boolean) => void
-  ): () => void {
-    let last = this.toolSet();
+  // Chats start before connector tools finish loading and agents list tools again when told the list changed, so every change to the offered names is announced.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+  subscribeToToolSetChange(listener: () => void): () => void {
+    let last = this.toolNamesKey();
     const onChange = (): void => {
-      const next = this.toolSet();
-      const gained = [...next.connected].filter((id) => !last.connected.has(id));
-      const idsChanged = next.connectionIds !== last.connectionIds;
+      // A service connected while chats are open lists its tools for them instead of waiting for the next chat to start.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+      void this.loadConnected();
+      const next = this.toolNamesKey();
+      if (next === last) return;
       last = next;
-      if (idsChanged) return listener(() => true);
-      // A chat that started while a service needed a login never listed its tools, so that service logging in again needs a Reload where some chat didn't list it.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/857
-      const lacking = new Set(
-        [...this.listings.values()]
-          .filter(({ ids }) => gained.some((id) => !ids.has(id)))
-          .map(({ backendId }) => backendId)
-      );
-      if (lacking.size > 0) listener((backendId) => lacking.has(backendId));
+      listener();
+    };
+    const onEnabledChange = (): void => {
+      // Saved custom connectors start only while connector access is on, so turning it on starts them for the chats already open.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+      if (this.deps.isEnabled()) void this.deps.custom?.refresh();
+      onChange();
     };
     const unsubscribers = [
+      this.subscribe(onChange),
       this.deps.manager.subscribe(onChange),
-      this.deps.subscribeToEnabledChange(onChange),
+      this.deps.subscribeToEnabledChange(onEnabledChange),
       ...(this.deps.custom ? [this.deps.custom.subscribe(onChange)] : []),
     ];
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
@@ -238,27 +226,10 @@ export class ConnectorTools {
     this.listeners.forEach((listener) => listener());
   }
 
-  private toolSet(): { connectionIds: string; connected: ReadonlySet<string> } {
-    const enabled = this.deps.isEnabled();
-    const connections = enabled ? this.deps.manager.getSnapshot().connections : [];
-    const custom = (enabled && this.deps.custom?.getSnapshot().connectors) || [];
-    // A custom connector's tools come and go with its config, its keys on this device and its turned-off switch, all of which open chats only pick up through Reload.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/862
-    const runnable = custom.filter(
-      ({ status }) => status.kind !== "off" && status.kind !== "needs-key"
-    );
-    return {
-      connectionIds: [
-        ...connections.map(({ id }) => id),
-        ...runnable.map(({ config }) => JSON.stringify(config)),
-      ].join("\n"),
-      connected: new Set([
-        ...connections.filter(({ status }) => status === "connected").map(({ id }) => id),
-        ...custom
-          .filter(({ status }) => status.kind === "connected")
-          .map(({ config }) => config.id),
-      ]),
-    };
+  private toolNamesKey(): string {
+    return this.tools()
+      .map(({ name }) => name)
+      .join("\n");
   }
 
   // Settings lists a service again when its row turns connected, which a Try again in flight already does.

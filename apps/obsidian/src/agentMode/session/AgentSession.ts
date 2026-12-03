@@ -218,6 +218,7 @@ export interface AgentSessionStartOptions extends ProjectContextUpdatesHooks {
   agentSlug?: string;
   agent?: SessionAgent | null;
   observeSessionEvent?: (event: SessionEvent) => void;
+  whenToolsLoaded?: () => Promise<void>;
 }
 
 export interface AgentSessionStateOptions extends ProjectContextUpdatesHooks {
@@ -237,6 +238,7 @@ export interface AgentSessionStateOptions extends ProjectContextUpdatesHooks {
   agentSlug?: string;
   agent?: SessionAgent | null;
   observeSessionEvent?: (event: SessionEvent) => void;
+  whenToolsLoaded?: () => Promise<void>;
 }
 
 export class AgentSession implements ChatStateHost, ChatView {
@@ -258,6 +260,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private readonly getDescriptor: (() => BackendDescriptor | undefined) | null;
   private readonly getDisplayName: ((backendId: BackendId) => string) | null;
   private readonly getApp: (() => App) | null;
+  private readonly whenToolsLoaded: (() => Promise<void>) | null;
   private readonly getProjectContextUpdatesFn: (() => ProjectContextUpdates | null) | null;
   private readonly markProjectContextUpdatesDeliveredFn: ((epoch: number) => void) | null;
   private cachedStatus: AgentSessionStatus = "starting";
@@ -334,6 +337,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     this.getDescriptor = opts.getDescriptor ?? null;
     this.getDisplayName = opts.getDisplayName ?? null;
     this.getApp = opts.getApp ?? null;
+    this.whenToolsLoaded = opts.whenToolsLoaded ?? null;
     this.getProjectContextUpdatesFn = opts.getProjectContextUpdates ?? null;
     this.markProjectContextUpdatesDeliveredFn = opts.markProjectContextUpdatesDelivered ?? null;
     this.chatExtensions = opts.chatExtensions ?? EMPTY_CHAT_EXTENSIONS;
@@ -919,6 +923,16 @@ export class AgentSession implements ChatStateHost, ChatView {
 
       const hasWebTabs = (context?.webTabs?.length ?? 0) > 0;
       const webTabBlock = hasWebTabs ? await serializeWebTabContext(context) : "";
+      // A chat starts while connector tools may still be loading, so its first message waits for them to reach the agent, unless the user stops it first.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+      if (!this.firstPromptSent && this.whenToolsLoaded && !signal.aborted) {
+        await Promise.race([
+          this.whenToolsLoaded(),
+          new Promise<void>((resolve) =>
+            signal.addEventListener("abort", () => resolve(), { once: true })
+          ),
+        ]);
+      }
       // Stop already closed this prompt's reply, so nothing after it may run or open another. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
       if (signal.aborted || this.disposed) return { stopReason: "cancelled" };
       if (this.isOnModelNotEnabled()) {

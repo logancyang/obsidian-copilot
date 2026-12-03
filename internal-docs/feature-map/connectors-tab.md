@@ -39,4 +39,4 @@ The Connectors tab in Copilot settings: the services the user connected, each wi
 - Keychain entries use the connector name, with a numeric suffix for additional connections.
 - The list of connected services follows a synced vault, but each device logs in on its own: on another device a synced service reads `Needs login` until it is reconnected there.
 - A service that could not be reached keeps `Couldn't reach` until `Try again` or the next chat checks it, even while the tab stays open.
-- A chat that is already open gets a newly connected or disconnected service only after `Reload` on its `<agent> settings changed` [card](status-and-error-cards.md).
+- A chat that is already open gets a newly connected or disconnected service from its next message on, without Reload. A new chat opens before connected services finish loading; its first message waits for them.
