@@ -552,21 +552,6 @@ describe("model", () => {
       expect(sanitized.relevantNotesLiveUpdate).toBe(false);
     });
 
-    it("turns Copilot search's AI boost on for settings written before the field existed (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
-      const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
-      delete withoutField.copilotSearchAiBoost;
-
-      const sanitized = sanitizeSettings(withoutField as unknown as CopilotSettings);
-
-      expect(sanitized.copilotSearchAiBoost).toBe(true);
-    });
-
-    it("preserves a persisted choice to switch Copilot search's AI boost off (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
-      const sanitized = sanitizeSettings({ ...DEFAULT_SETTINGS, copilotSearchAiBoost: false });
-
-      expect(sanitized.copilotSearchAiBoost).toBe(false);
-    });
-
     it("auto-attaches the active note for settings written before the field existed (https://github.com/logancyang/obsidian-copilot/issues/3663)", () => {
       const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
       delete withoutField.autoAttachActiveNote;

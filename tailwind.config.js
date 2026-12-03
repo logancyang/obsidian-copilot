@@ -125,7 +125,6 @@ module.exports = {
       border: "var(--background-modifier-border)",
       "border-hover": "var(--background-modifier-border-hover)",
       "border-focus": "var(--background-modifier-border-focus)",
-      secondary: "var(--background-secondary)",
       "interactive-accent": "var(--interactive-accent)",
       error: "var(--text-error)",
     },

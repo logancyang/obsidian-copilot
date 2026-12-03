@@ -513,7 +513,6 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
   miyoSearchMaxResults: 20,
   miyoSearchMaxVariants: 2,
   relevantNotesLiveUpdate: true,
-  copilotSearchAiBoost: true,
   miyoServerUrl: "",
   selfHostSearchProvider: "firecrawl",
   firecrawlApiKey: "",
