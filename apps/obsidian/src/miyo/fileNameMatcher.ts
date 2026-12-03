@@ -107,8 +107,13 @@ export class FileNameIndex {
         matchedWordCounts.set(file, (matchedWordCounts.get(file) ?? 0) + 1);
       }
     }
-    if (scores.size === 0) return EMPTY_FILE_NAME_MATCHES;
-    return [...scores]
+    const matches = [...scores].filter(
+      // A question's common words ("notes", "in", "I") each match many names, and those files would fill the rows beside Miyo's best results.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+      ([file]) => (matchedWordCounts.get(file) ?? 0) * 2 >= queryWords.size
+    );
+    if (matches.length === 0) return EMPTY_FILE_NAME_MATCHES;
+    return matches
       .sort(([, a], [, b]) => b - a)
       .map(([file]) => ({
         path: this.paths[file],

@@ -6,6 +6,7 @@ declare module "obsidian" {
     getBacklinksForFile(file: TFile): {
       data: Map<string, unknown>;
     } | null;
+    isUserIgnored(path: string): boolean;
   }
 
   interface Editor {
@@ -35,6 +36,11 @@ declare module "obsidian" {
 
     loadLocalStorage(key: string): unknown;
     saveLocalStorage(key: string, data: unknown): void;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- merging into SuggestModal<T> must repeat its type parameter
+  interface SuggestModal<T> {
+    selectActiveSuggestion(evt: MouseEvent | KeyboardEvent): void;
   }
 
   interface FrontMatterInfo {

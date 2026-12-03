@@ -110,6 +110,19 @@ describe("MiyoNoteSearchModal", () => {
   afterEach(() => jest.useRealTimers());
 
   describe("MiyoNoteSearchModal", () => {
+    describe("constructor()", () => {
+      it("chooses the highlighted note on Cmd or Ctrl+Enter, so it opens in a new tab", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
+        const modEnter = jest
+          .mocked(modal.scope.register)
+          .mock.calls.find(([modifiers, key]) => key === "Enter" && modifiers?.includes("Mod"));
+        const evt = new KeyboardEvent("keydown", { key: "Enter", metaKey: true });
+
+        expect(modEnter?.[2](evt, { modifiers: "Meta", key: "Enter", vkey: "Enter" })).toBe(false);
+        expect(modal.selectActiveSuggestion).toHaveBeenCalledWith(evt);
+      });
+    });
+
     describe("onOpen()", () => {
       it("puts an AI boost toggle beside the search box, on by default, with a tooltip saying what it does (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());

@@ -143,6 +143,8 @@ module.exports = {
           this.selectedItem = index;
         },
       };
+      this.scope = { register: jest.fn() };
+      this.selectActiveSuggestion = jest.fn();
       this.open = jest.fn();
       this.close = jest.fn();
       this.setPlaceholder = jest.fn();

@@ -48,6 +48,10 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     super(app);
     this.setPlaceholder("Search notes by meaning...");
     this.emptyStateText = MIYO_NOTE_SEARCH_PROMPT;
+    this.scope.register(["Mod"], "Enter", (evt) => {
+      this.selectActiveSuggestion(evt);
+      return false;
+    });
   }
 
   onOpen(): void {

@@ -39,14 +39,16 @@ function filesOf(matches: readonly NoteMatch[]): TFile[] {
   return matches.map(({ file }) => file);
 }
 
-function vaultWith(files: TFile[], userIgnoreFilters: string[] = []): App {
+function vaultWith(files: TFile[], userIgnoredPaths: string[] = []): App {
   const byPath = new Map(files.map((file) => [file.path, file]));
   return {
     vault: {
       getName: () => "Vault",
       getAbstractFileByPath: (path: string) => byPath.get(path) ?? null,
       getFiles: jest.fn(() => files),
-      getConfig: (key: string) => (key === "userIgnoreFilters" ? userIgnoreFilters : undefined),
+    },
+    metadataCache: {
+      isUserIgnored: (path: string) => userIgnoredPaths.includes(path),
     },
   } as unknown as App;
 }
@@ -69,7 +71,7 @@ describe("searchNotesWithMiyo", () => {
   describe("createNoteSearch()", () => {
     it("lists a file whose name nearly matches the query even when Miyo does not return it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
       const transcript = vaultFile("Interviews/Transcript 2026-11-30.md");
-      const crm = vaultFile("CRM/Kowalczyk.md");
+      const crm = vaultFile("CRM/Kowalczyk CRM.md");
       mockSearch.mockResolvedValue({
         results: [chunk("Vault/Interviews/Transcript 2026-11-30.md", 0.9)],
       });
@@ -173,15 +175,34 @@ describe("searchNotesWithMiyo", () => {
       ]);
     });
 
-    it("leaves out file-name matches in Obsidian's excluded files, which Copilot keeps out of Miyo too (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+    it("leaves Copilot's own log file out of both file-name matches and Miyo's results, though Miyo indexes it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
       const crm = vaultFile("CRM/Kowalczyk.md");
-      const privateNote = vaultFile("private/Kowalczyk salary.md");
-      mockSearch.mockResolvedValue({ results: [] });
+      const log = vaultFile("copilot/copilot-log.md");
+      mockSearch.mockResolvedValue({
+        results: [chunk("Vault/copilot/copilot-log.md", 0.9), chunk("Vault/CRM/Kowalczyk.md", 0.5)],
+      });
 
-      const search = createNoteSearch(vaultWith([crm, privateNote], ["private/"]));
+      const search = createNoteSearch(vaultWith([crm, log]));
+
+      await expect(search("copilot log")).resolves.toEqual([
+        { file: crm, miyoScore: 0.5, snippet: null },
+      ]);
+    });
+
+    it("leaves files hidden by Obsidian's Excluded files, regex entries included, out of both file-name matches and Miyo's results (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const diary = vaultFile("Journal/Kowalczyk secret diary.md");
+      mockSearch.mockResolvedValue({
+        results: [
+          chunk("Vault/Journal/Kowalczyk secret diary.md", 0.9),
+          chunk("Vault/CRM/Kowalczyk.md", 0.5),
+        ],
+      });
+
+      const search = createNoteSearch(vaultWith([crm, diary], [diary.path]));
 
       await expect(search("kowalcyk")).resolves.toEqual([
-        { file: crm, miyoScore: null, snippet: null },
+        { file: crm, miyoScore: 0.5, snippet: null },
       ]);
     });
 
@@ -233,13 +254,11 @@ describe("searchNotesWithMiyo", () => {
       expect(indexSearchableFiles(vaultWith([crm, savedChat])).files).toEqual([crm]);
     });
 
-    it("lists no file in a folder Obsidian's Excluded files setting hides, so AI boost never sends its name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+    it("lists no file Obsidian's Excluded files setting hides, so AI boost never sends its name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
       const crm = vaultFile("CRM/Kowalczyk.md");
       const archived = vaultFile("Archive/Kowalczyk 2019.md");
-      const app = vaultWith([crm, archived]);
-      Object.assign(app.vault, { getConfig: () => ["Archive/"] });
 
-      const files = indexSearchableFiles(app);
+      const files = indexSearchableFiles(vaultWith([crm, archived], [archived.path]));
 
       expect(files.files).toEqual([crm]);
       expect(files.matchFileNames("kowalczyk").map(({ item }) => item)).toEqual([crm]);
