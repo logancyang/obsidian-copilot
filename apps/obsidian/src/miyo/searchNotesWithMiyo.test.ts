@@ -139,6 +139,16 @@ describe("searchNotesWithMiyo", () => {
       await expect(search("kowalczyk")).rejects.toThrow("Miyo base URL not available");
     });
 
+    it("leaves out file-name matches in Copilot's own folders, which Miyo does not index either (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const savedChat = vaultFile("copilot/copilot-conversations/Kowalczyk follow-up.md");
+      mockSearch.mockResolvedValue({ results: [] });
+
+      const search = createNoteSearch(vaultWith([crm, savedChat]));
+
+      await expect(search("kowalcyk")).resolves.toEqual([crm]);
+    });
+
     it("reads the vault's file list once per dialog instead of on every keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
       mockSearch.mockResolvedValue({ results: [] });
       const app = vaultWith([vaultFile("CRM/Kowalczyk.md")]);

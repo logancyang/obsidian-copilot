@@ -3,6 +3,7 @@ import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
 import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
+import { getCopilotOwnedFolders, matchSystemRoots } from "@/search/searchUtils";
 import { type CopilotSettings, getSettings } from "@/settings/model";
 import { withTimeout } from "@/utils";
 import { type App, TFile } from "obsidian";
@@ -51,7 +52,10 @@ export function createNoteSearch(app: App): (query: string) => Promise<readonly 
   // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
   // The index is built once per dialog so typing stays responsive in a 10,000-file vault.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-  const files = app.vault.getFiles();
+  // Miyo is registered without Copilot's own folders, such as saved chats, so their names would bring them back into the list.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+  const copilotFolders = getCopilotOwnedFolders(app, getSettings());
+  const files = app.vault.getFiles().filter((file) => !matchSystemRoots(file.path, copilotFolders));
   const filesByPath = new Map(files.map((file) => [file.path, file]));
   const fileNames = new FileNameIndex(files.map((file) => file.path));
   return async (query) => {
