@@ -2,7 +2,6 @@ import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
 import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
-import { isSystemExcludedPath } from "@/search/searchUtils";
 import type { CopilotSettings } from "@/settings/model";
 import { withTimeout } from "@/utils";
 import { type App, TFile } from "obsidian";
@@ -39,9 +38,9 @@ export async function searchNotesWithMiyo(
     if (seen.has(path)) continue;
     seen.add(path);
     const file = app.vault.getAbstractFileByPath(path);
-    // A note deleted or moved since Miyo indexed it cannot be opened, and Copilot's own folders hold agent instructions and memory, not the user's notes.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/936
-    if (!(file instanceof TFile) || isSystemExcludedPath(path)) continue;
+    // A note deleted or moved since Miyo indexed it cannot be opened.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+    if (!(file instanceof TFile)) continue;
     files.push(file);
   }
   return files.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : files;

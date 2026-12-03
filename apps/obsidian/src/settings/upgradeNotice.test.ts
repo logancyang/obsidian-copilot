@@ -8,7 +8,6 @@ function buildSettings(
     customPromptsFolder: string;
     userSystemPromptsFolder: string;
     skillsFolder: string;
-    memoryFolderName: string;
   }> = {}
 ): CopilotSettings {
   const {
@@ -17,14 +16,12 @@ function buildSettings(
     customPromptsFolder = "copilot/copilot-custom-prompts",
     userSystemPromptsFolder = "copilot/system-prompts",
     skillsFolder = "copilot/skills",
-    memoryFolderName = "copilot/memory",
   } = overrides;
   return {
     copilotFolder,
     defaultSaveFolder,
     customPromptsFolder,
     userSystemPromptsFolder,
-    memoryFolderName,
     agentMode: { skills: { folder: skillsFolder } },
   } as unknown as CopilotSettings;
 }
@@ -84,16 +81,6 @@ describe("upgradeNotice", () => {
           newPath: "team/ai/system-prompts",
         },
         { label: "Agent skills", oldPath: "copilot/skills", newPath: "team/ai/skills" },
-        { label: "Memory", oldPath: "copilot/memory", newPath: "team/ai/memory" },
-      ]);
-    });
-
-    it("surfaces a customized memory folder, since the new manager reads the derived path", () => {
-      const entries = buildUpgradeRelocationEntries(
-        buildSettings({ memoryFolderName: "my-memory" })
-      );
-      expect(entries).toEqual([
-        { label: "Memory", oldPath: "my-memory", newPath: "copilot/memory" },
       ]);
     });
 
@@ -105,7 +92,6 @@ describe("upgradeNotice", () => {
           customPromptsFolder: "team/ai/copilot-custom-prompts",
           userSystemPromptsFolder: "team/ai/system-prompts",
           skillsFolder: "team/ai/skills",
-          memoryFolderName: "team/ai/memory",
         })
       );
       expect(entries).toEqual([]);

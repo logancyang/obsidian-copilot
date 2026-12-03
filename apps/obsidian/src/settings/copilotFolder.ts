@@ -47,10 +47,6 @@ export function deriveSkillsFolder(settings: FolderSettings): string {
   return deriveSubfolder(settings, COPILOT_SUBFOLDER.skills);
 }
 
-export function deriveMemoryFolder(settings: FolderSettings): string {
-  return deriveSubfolder(settings, COPILOT_SUBFOLDER.memory);
-}
-
 export function deriveProjectsFolder(settings: FolderSettings): string {
   return deriveSubfolder(settings, COPILOT_SUBFOLDER.projects);
 }
@@ -75,10 +71,6 @@ export function getEffectiveSkillsFolder(): string {
   return deriveSkillsFolder(getSettings());
 }
 
-export function getEffectiveMemoryFolder(): string {
-  return deriveMemoryFolder(getSettings());
-}
-
 export function getEffectiveProjectsFolder(): string {
   return deriveProjectsFolder(getSettings());
 }
@@ -92,7 +84,6 @@ export async function ensureCopilotSubfolders(
     deriveCustomPromptsFolder,
     deriveSystemPromptsFolder,
     deriveSkillsFolder,
-    deriveMemoryFolder,
     deriveProjectsFolder,
   ];
   for (const derive of derivers) {

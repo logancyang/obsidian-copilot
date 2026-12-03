@@ -1016,10 +1016,10 @@ describe("OpencodeBackend", () => {
       expect(unconnected.mcp).toBeUndefined();
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/986 gives both agents a Copilot chat runs on the shared product prompt byte for byte, then tells it it is Obsidian Copilot", async () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1089 gives both agents a Copilot chat runs exactly the shared product prompt, never telling it it is Obsidian Copilot", async () => {
       const cfg = await buildOpencodeConfig(getSettings(), NO_MODELS_DEPS);
 
-      const copilotChat = `${buildAgentSystemPrompt("opencode", APP)}\n\nYou are Obsidian Copilot.`;
+      const copilotChat = buildAgentSystemPrompt("opencode", APP);
       expect(cfg.agents["copilot-build"].system).toBe(copilotChat);
       expect(cfg.agents.build.system).toBe(copilotChat);
     });

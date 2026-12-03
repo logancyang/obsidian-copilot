@@ -1,8 +1,5 @@
 import ChainManager from "@/LLMProviders/chainManager";
-import {
-  getEffectiveUserPrompt,
-  getSystemPromptWithMemory,
-} from "@/system-prompts/systemPromptBuilder";
+import { getEffectiveUserPrompt, getSystemPrompt } from "@/system-prompts/systemPromptBuilder";
 import { ToolMetadata, ToolRegistry } from "@/tools/ToolRegistry";
 import { ChatMessage } from "@/types/message";
 import { messageRequiresTools, ModelAdapter } from "./modelAdapter";
@@ -57,10 +54,7 @@ export async function generatePromptDebugReportForAgent(
 }
 
 export async function resolveBasePrompt(chainManager: ChainManager): Promise<string> {
-  return getSystemPromptWithMemory(
-    chainManager.userMemoryManager,
-    await getEffectiveUserPrompt(chainManager.app)
-  );
+  return getSystemPrompt(await getEffectiveUserPrompt(chainManager.app));
 }
 
 interface AgentPromptDebugOptions {
