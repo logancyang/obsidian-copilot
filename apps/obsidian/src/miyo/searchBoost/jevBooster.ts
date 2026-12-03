@@ -13,6 +13,7 @@ import { getTagsFromNote, withTimeout } from "@/utils";
 import type { App, TFile } from "obsidian";
 
 export const AI_BOOST_TIMEOUT_MS = 2500;
+export const RECENT_FILE_MIN_PROBABILITY = 0.5;
 
 export interface JevClient {
   broca<TState, TQuestion, TAnswer>(
@@ -82,6 +83,13 @@ export class JevBooster {
       const judged = pool
         .filter(({ file }) => probabilities.has(file))
         .map((candidate) => ({ ...candidate, probability: probabilities.get(candidate.file) ?? 0 }))
+        // Jev rates unrelated recent files up to about 45%, above weaker real matches, so a file the search did not find needs a likely match to be lifted.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+        .filter(
+          ({ sources, probability }) =>
+            probability >= RECENT_FILE_MIN_PROBABILITY ||
+            sources.some((source) => source === "miyo" || source === "fileName")
+        )
         .sort((a, b) => b.probability - a.probability);
       this.judgments = new Map(
         judged.map(({ file, sources, miyoRank }, index) => [
@@ -111,7 +119,7 @@ export class JevBooster {
           snippet,
           aiProbability: probability,
         })),
-        ...rows.filter(({ file }) => !probabilities.has(file)),
+        ...rows.filter(({ file }) => !this.judgments.has(file)),
       ];
     } catch (error) {
       logInfo("[Copilot search] AI boost failed; the list stays in Miyo's order", error);

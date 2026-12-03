@@ -1,6 +1,10 @@
 import { BrevilabsApiError } from "@/LLMProviders/brevilabsClient";
 import { logInfo } from "@/logger";
-import { AI_BOOST_TIMEOUT_MS, JevBooster } from "@/miyo/searchBoost/jevBooster";
+import {
+  AI_BOOST_TIMEOUT_MS,
+  JevBooster,
+  RECENT_FILE_MIN_PROBABILITY,
+} from "@/miyo/searchBoost/jevBooster";
 import type { JevNoulAnswer, JevSearchQuestion } from "@/miyo/searchBoost/jevQuestions";
 import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
 import { setSettings } from "@/settings/model";
@@ -102,6 +106,42 @@ describe("jevBooster", () => {
           { ...rows[1], aiProbability: 0.6 },
           { ...rows[0], aiProbability: 0.1 },
           rows[2],
+        ]);
+      });
+
+      it(`lifts a file only the newest-files pool brought in when Jev rates it at least ${RECENT_FILE_MIN_PROBABILITY * 100}%, and otherwise leaves it where the search listed it, or out (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
+        const photo = vaultFile("media/Lisbon photo.png", NOW.getTime() - 1000);
+        const daily = vaultFile("Daily/2026-12-01.md", NOW.getTime() - 2000);
+        const listedDaily: NoteMatch = { file: daily, miyoScore: null, snippet: null };
+        const booster = new JevBooster(
+          app,
+          { ...searchable, files: [crm, meeting, contract, photo, daily] },
+          {
+            broca: jest.fn().mockResolvedValue({
+              c0: { noul: 0.2 },
+              c1: { noul: 0.4 },
+              c2: { noul: 0.3 },
+              c3: { noul: RECENT_FILE_MIN_PROBABILITY },
+              c4: { noul: 0.45 },
+              c5: { noul: 0.45 },
+            }),
+          },
+          () => NOW
+        );
+
+        const reranked = await booster.rerank("the pdf i added today", [...rows, listedDaily]);
+
+        expect(reranked).toEqual([
+          {
+            file: contract,
+            miyoScore: null,
+            snippet: null,
+            aiProbability: RECENT_FILE_MIN_PROBABILITY,
+          },
+          { ...rows[1], aiProbability: 0.4 },
+          { ...rows[2], aiProbability: 0.3 },
+          { ...rows[0], aiProbability: 0.2 },
+          listedDaily,
         ]);
       });
 
