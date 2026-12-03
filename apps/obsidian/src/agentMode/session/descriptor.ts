@@ -175,6 +175,8 @@ export interface BackendDescriptor {
 
   readonly wire: ModelWireCodec;
 
+  initialEnabledModels(models: ReadonlyArray<Pick<ModelEntry, "baseModelId" | "name">>): string[];
+
   normalizeModelName?(name: string): string;
 
   presentPermissionOption?(option: PermissionOption, metadata: unknown): PermissionOption;

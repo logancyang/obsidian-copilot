@@ -16,8 +16,6 @@ const PROVIDER_TYPE_BY_AGENT: Record<AgentType, ProviderType> = {
   opencode: "openai-compatible",
 };
 
-const OPENCODE_DEFAULT_ENABLED_COUNT = 3;
-
 export function wireAgentModelDiscovery(
   plugin: CopilotPlugin,
   manager: AgentSessionManager
@@ -108,10 +106,12 @@ async function enrollBackend(
     return;
   }
 
-  const autoEnrollModelIds =
-    descriptor.id === "opencode"
-      ? wireModelIds.slice(0, OPENCODE_DEFAULT_ENABLED_COUNT)
-      : undefined;
+  const autoEnrollModelIds = descriptor.initialEnabledModels(
+    wireModelIds.map((baseModelId) => ({
+      baseModelId,
+      name: fallbackDisplayNames[baseModelId] ?? "",
+    }))
+  );
 
   const result = await api.setup.agent.registerAgentProvider({
     agentType,
@@ -127,7 +127,7 @@ async function enrollBackend(
   logInfo(
     `[AgentMode] model discovery: first enrollment for ${agentType} — ` +
       `${result.configuredModelIds.length} model(s) configured, ` +
-      `${autoEnrollModelIds?.length ?? result.configuredModelIds.length} enabled`
+      `${autoEnrollModelIds.length} enabled`
   );
 }
 
