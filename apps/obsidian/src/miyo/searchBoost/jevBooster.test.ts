@@ -18,10 +18,13 @@ type Answers = Record<string, JevNoulAnswer>;
 
 const NOW = new Date(2026, 11, 2, 14, 32);
 
+const vaultFiles = new Map<string, TFile>();
+
 function vaultFile(filePath: string, ctime = 0): TFile {
   const TFileConstructor = TFile as unknown as new (path: string) => TFile;
   const file = new TFileConstructor(filePath);
   file.stat = { ctime, mtime: ctime, size: 100 };
+  vaultFiles.set(filePath, file);
   return file;
 }
 
@@ -36,7 +39,7 @@ const rows: NoteMatch[] = [
 ];
 
 const app = {
-  vault: { getName: () => "Work" },
+  vault: { getName: () => "Work", getAbstractFileByPath: (path: string) => vaultFiles.get(path) },
   metadataCache: {
     getFileCache: (file: TFile) => (file === crm ? { frontmatter: { tags: ["crm"] } } : null),
   },
@@ -167,6 +170,29 @@ describe("jevBooster", () => {
           "Vendor agreement.pdf",
         ]);
         expect(questions.c0.instructions.file.tags).toEqual(["crm"]);
+      });
+
+      it("neither asks Jev about nor lists a newest file deleted since the dialog opened, because choosing it would open nothing (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const deletedPhoto = vaultFile("media/Lisbon photo.png", NOW.getTime());
+        const broca = jest.fn().mockResolvedValue({ c0: { noul: 0.4 }, c3: { noul: 0.9 } });
+        const booster = new JevBooster(
+          app,
+          { ...searchable, files: [crm, meeting, contract, deletedPhoto] },
+          { broca },
+          () => NOW
+        );
+        vaultFiles.delete(deletedPhoto.path);
+
+        const reranked = await booster.rerank("lisbon photo", rows);
+
+        const questions = broca.mock.calls[0][1] as Record<string, JevSearchQuestion>;
+        expect(Object.values(questions).map(({ instructions }) => instructions.file.name)).toEqual([
+          "Kowalczyk CRM.md",
+          "Meeting with Kowalczyk.md",
+          "Kowalczyk org chart.canvas",
+          "Vendor agreement.pdf",
+        ]);
+        expect(reranked?.map(({ file }) => file)).toEqual([contract, crm, meeting, nameOnly]);
       });
 
       it("sends Jev nothing about a note Miyo returned from a folder Copilot search leaves out, and keeps it below the judged rows (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {

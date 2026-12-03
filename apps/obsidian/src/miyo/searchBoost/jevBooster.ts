@@ -53,13 +53,18 @@ export class JevBooster {
     if (request !== this.newestRequest) return null;
     let settled: Promise<void> | null = null;
     try {
+      // The file list is taken when the dialog opens, and a file deleted since then would open nothing.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+      const files = this.searchable.files.filter(
+        (file) => this.app.vault.getAbstractFileByPath(file.path) === file
+      );
       // Miyo keeps the folder rules it was registered with, so it can return files Copilot search now leaves out; those are shown but never sent.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-      const searchable = new Set(this.searchable.files);
+      const searchable = new Set(files);
       const pool = buildBoostPool(
         rows.filter(({ file }) => searchable.has(file)),
         this.searchable.matchFileNames(query).map(({ item }) => item),
-        this.searchable.files
+        files
       );
       const { state, questions } = buildJevRequest(
         query,
