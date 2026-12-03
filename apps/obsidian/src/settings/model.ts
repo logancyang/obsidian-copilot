@@ -556,6 +556,7 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
     sanitizedSettings.relevantNotesLiveUpdate = DEFAULT_SETTINGS.relevantNotesLiveUpdate;
   }
 
+  // Settings saved before this switch existed get AI boost on, the dialog's designed default. https://github.com/Brevilabs/obsidian-copilot-private/issues/516
   if (typeof sanitizedSettings.copilotSearchAiBoost !== "boolean") {
     sanitizedSettings.copilotSearchAiBoost = DEFAULT_SETTINGS.copilotSearchAiBoost;
   }
