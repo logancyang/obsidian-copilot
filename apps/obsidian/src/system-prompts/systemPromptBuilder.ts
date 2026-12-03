@@ -1,8 +1,6 @@
-import { UserMemoryManager } from "@/memory/UserMemoryManager";
 import { App } from "obsidian";
 import { readAgentsFile } from "@/instructions/agentsFile";
 import { DEFAULT_SYSTEM_PROMPT } from "@/constants";
-import { logInfo } from "@/logger";
 import {
   getDisableBuiltinSystemPrompt,
   getCachedSystemPrompts,
@@ -33,23 +31,4 @@ ${userPrompt}
 </user_custom_instructions>`;
   }
   return basePrompt;
-}
-
-export async function getSystemPromptWithMemory(
-  userMemoryManager: UserMemoryManager | undefined,
-  userPrompt: string
-): Promise<string> {
-  const systemPrompt = getSystemPrompt(userPrompt);
-
-  if (!userMemoryManager) {
-    logInfo("No UserMemoryManager provided to getSystemPromptWithMemory");
-    return systemPrompt;
-  }
-  const memoryPrompt = await userMemoryManager.getUserMemoryPrompt();
-
-  if (!memoryPrompt) {
-    return systemPrompt;
-  }
-
-  return `${memoryPrompt}\n${systemPrompt}`;
 }

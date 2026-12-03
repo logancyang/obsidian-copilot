@@ -166,7 +166,7 @@ describe("MiyoSemanticRetriever", () => {
         ]);
       });
 
-      it("drops chunks from notes that match the Copilot exclusion rules", async () => {
+      it("returns chunks from every note Miyo returns, leaving the scope to Miyo's folder rules (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", async () => {
         mockSettings({ qaExclusions: "private" });
 
         const TFileConstructor = TFile as unknown as new (filePath: string) => TFile;
@@ -198,11 +198,13 @@ describe("MiyoSemanticRetriever", () => {
         const retriever = new MiyoSemanticRetriever(app, { maxK: 10, salientTerms: [] });
         const documents = await retriever.getRelevantDocuments("query");
 
-        expect(documents).toHaveLength(1);
-        expect(documents[0].metadata.path).toBe("notes/keep.md");
+        expect(documents.map((doc) => doc.metadata.path as string)).toEqual([
+          "notes/keep.md",
+          "private/secret.md",
+        ]);
       });
 
-      it("keeps search-all chunks from another folder that shares a Copilot system root's name", async () => {
+      it("marks search-all chunks from another folder as outside the vault even when that folder shares the Copilot folder's name", async () => {
         mockSettings({ miyoSearchAll: true, copilotFolder: "copilot" });
         mockSearch.mockResolvedValue({
           results: [
@@ -227,30 +229,15 @@ describe("MiyoSemanticRetriever", () => {
         const documents = await retriever.getRelevantDocuments("query");
 
         expect(mockSearch).toHaveBeenCalledWith("http://miyo.local", undefined, "query", 1000, {});
-        expect(documents).toHaveLength(1);
-        expect(documents[0].metadata.path).toBe("copilot/notes/foo.md");
-        expect(documents[0].metadata.fromCurrentVault).toBe(false);
-      });
-
-      it("drops unprefixed chunks under a Copilot system root on a folder-scoped query", async () => {
-        mockSettings({ copilotFolder: "copilot" });
-
-        mockSearch.mockResolvedValue({
-          results: [
-            {
-              id: "unprefixed",
-              score: 0.9,
-              path: "copilot/old-chat.md",
-              chunk_index: 0,
-              chunk_text: "unprefixed former-root content",
-            },
-          ],
-        });
-
-        const retriever = createRetriever();
-        const documents = await retriever.getRelevantDocuments("query");
-
-        expect(documents).toHaveLength(0);
+        expect(
+          documents.map(({ metadata }) => ({
+            path: metadata.path as string,
+            fromCurrentVault: metadata.fromCurrentVault as boolean,
+          }))
+        ).toEqual([
+          { path: "copilot/old-chat.md", fromCurrentVault: true },
+          { path: "copilot/notes/foo.md", fromCurrentVault: false },
+        ]);
       });
 
       it("rejects with an unavailable message instead of returning an empty result when the Miyo request fails (https://github.com/Brevilabs/obsidian-copilot-private/issues/356)", async () => {
@@ -298,7 +285,7 @@ describe("MiyoSemanticRetriever", () => {
         expect(mockSearch).toHaveBeenCalledWith("http://miyo.local", undefined, "query", 1000, {});
       });
 
-      it("marks extra-folder results as outside the vault, keeps Miyo's note or chat source, and applies Copilot exclusions only to vault results — https://github.com/logancyang/obsidian-copilot/issues/3508", async () => {
+      it("marks extra-folder results as outside the vault, and keeps Miyo's note or chat source — https://github.com/logancyang/obsidian-copilot/issues/3508", async () => {
         mockSettings({ qaExclusions: "Archive", miyoExtraSearchFolders: ["Archive", "ChatGPT"] });
         mockSearch.mockResolvedValue({
           results: [
@@ -346,6 +333,7 @@ describe("MiyoSemanticRetriever", () => {
             miyoSource: metadata.miyoSource as string,
           }))
         ).toEqual([
+          { path: "Archive/old.md", fromCurrentVault: true, miyoSource: "documents" },
           { path: "notes/keep.md", fromCurrentVault: true, miyoSource: "documents" },
           { path: "Archive/plan.md", fromCurrentVault: false, miyoSource: "documents" },
           { path: "ChatGPT/2026-01-02 trip.md", fromCurrentVault: false, miyoSource: "chats" },
@@ -401,7 +389,7 @@ describe("MiyoSemanticRetriever", () => {
           [new MiyoRequestError(404, "Folder not registered: Research")],
         ],
       ])(
-        "keeps unprefixed results inside the vault and applies Copilot exclusions to them when %s — https://github.com/logancyang/obsidian-copilot/issues/3508",
+        "keeps unprefixed results inside the vault when %s — https://github.com/logancyang/obsidian-copilot/issues/3508",
         async (_scenario, failures: MiyoRequestError[]) => {
           mockSettings({ qaExclusions: "private", miyoExtraSearchFolders: ["Research"] });
           failures.forEach((failure) => mockSearch.mockRejectedValueOnce(failure));
@@ -419,7 +407,10 @@ describe("MiyoSemanticRetriever", () => {
               path: metadata.path as string,
               fromCurrentVault: metadata.fromCurrentVault as boolean,
             }))
-          ).toEqual([{ path: "notes/keep.md", fromCurrentVault: true }]);
+          ).toEqual([
+            { path: "private/secret.md", fromCurrentVault: true },
+            { path: "notes/keep.md", fromCurrentVault: true },
+          ]);
         }
       );
 

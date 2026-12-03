@@ -158,7 +158,7 @@ describe("opencodeCopilotPlugin", () => {
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/665 removes the temp-folder line and the worktree hint while leaving every other system part as it was", async () => {
-      const copilotPrompt = { type: "text", text: "You are Obsidian Copilot.\n" };
+      const copilotPrompt = { type: "text", text: "You work inside Obsidian Copilot.\n" };
       const identity = { type: "text", text: "# Your Model\n- Name: Flash" };
       const event = {
         system: [
@@ -211,7 +211,7 @@ describe("opencodeCopilotPlugin", () => {
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/741 appends the 200-line write cap to each request only for Copilot Plus models, leaving the rest of the system prompt as it was", async () => {
       const { providerHooks } = await setUpPlugin(plugin);
-      const copilotPrompt = { type: "text", text: "You are Obsidian Copilot.\n" };
+      const copilotPrompt = { type: "text", text: "You work inside Obsidian Copilot.\n" };
       const event = { system: [copilotPrompt], messages: [] };
 
       expect(providerHooks.map(({ name, providerID }) => ({ name, providerID }))).toEqual([

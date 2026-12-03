@@ -42,7 +42,6 @@ import { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover
 import { useActiveWebTabState } from "@/components/chat-components/hooks/useActiveWebTabState";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import type { ChatSelectionHighlightController } from "@/editor/chatSelectionHighlightController";
-import type { UserMemoryManager } from "@/memory/UserMemoryManager";
 
 export interface QuickChatServices {
   readonly app: App;
@@ -50,7 +49,6 @@ export interface QuickChatServices {
     ChatSelectionHighlightController,
     "persistFromPointerDown"
   >;
-  readonly userMemoryManager: Pick<UserMemoryManager, "addRecentConversation">;
   getChatHistoryItems(): Promise<ChatHistoryItem[]>;
   updateChatTitle(fileId: string, newTitle: string): Promise<void>;
   deleteChatHistory(fileId: string): Promise<void>;
@@ -527,15 +525,6 @@ const ChatInternal: React.FC<ChatProps & { chatInput: ReturnType<typeof useChatI
     await logFileManager.clear();
     handleStopGenerating(ABORT_REASON.NEW_CHAT);
 
-    if (settings.enableRecentConversations) {
-      try {
-        const chatModel = chainManager.chatModelManager.getChatModel();
-        services.userMemoryManager.addRecentConversation(chatUIState.getMessages(), chatModel);
-      } catch (error) {
-        logInfo("Failed to analyze chat messages for memory:", error);
-      }
-    }
-
     if (settings.autosaveChat) {
       await handleSaveAsNote();
     }
@@ -551,14 +540,11 @@ const ChatInternal: React.FC<ChatProps & { chatInput: ReturnType<typeof useChatI
     setIncludeActiveWebTab(true);
   }, [
     handleStopGenerating,
-    chainManager.chatModelManager,
     chatUIState,
     settings.autosaveChat,
     settings.autoAttachActiveNote,
-    settings.enableRecentConversations,
     handleSaveAsNote,
     safeSet,
-    services,
   ]);
 
   const handleLoadChatHistory = useCallback(async () => {

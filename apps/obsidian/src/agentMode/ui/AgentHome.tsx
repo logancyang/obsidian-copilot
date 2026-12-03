@@ -1,7 +1,6 @@
 import { useChatRelevantNotesContext } from "@/agentMode/ui/hooks/useChatRelevantNotesContext";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
-import { ChatQuotePopover, type ChatQuote } from "@/agentMode/ui/ChatQuotePopover";
-import { v4 as uuidv4 } from "uuid";
+import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
 import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
@@ -24,10 +23,6 @@ import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
-import {
-  nextProjectLandingPlacement,
-  type ProjectLandingPlacement,
-} from "@/projects/projectLandingPlacement";
 import { AgentHomeShelf, type AgentHomeShelfSection } from "@/agentMode/ui/AgentHomeShelf";
 import { ArchivedChatsModal, createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { GlobalRecentChatsSection } from "@/agentMode/ui/GlobalRecentChatsSection";
@@ -297,7 +292,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const {
     chatHistoryItems,
     archivedChatItems,
-    chatHistorySettled,
     loadChatHistory: handleLoadChatHistory,
     loadChat: handleLoadChat,
     updateChatTitle: handleUpdateChatTitle,
@@ -419,10 +413,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   useChatRelevantNotesContext(app, rootEl, chatInputId, draft, messages, activeProject);
 
   const { setContextFolders, setQuotes } = draft;
-  const addQuote = useCallback(
-    (quote: ChatQuote) =>
-      setQuotes((previous) => [...previous, { id: uuidv4(), sourceType: "chat", ...quote }]),
-    [setQuotes]
+  const [openedQuote, setOpenedQuote] = useState<OpenedChatQuote | null>(null);
+  const openQuoteFromBadge = useCallback(
+    (id: string, badge: HTMLElement) => setOpenedQuote({ id, badge }),
+    []
   );
   const addContextFolders = useCallback(
     (folderPaths: string[]) =>
@@ -593,16 +587,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     refresh: refreshContextForEmptyLanding,
   });
 
-  const landingVisitKey = isProjectLanding ? `${activeProjectId}\0${sessionId}` : null;
-  const placementRef = useRef<ProjectLandingPlacement | null>(null);
-  placementRef.current = nextProjectLandingPlacement(placementRef.current, landingVisitKey, {
-    settled: chatHistorySettled,
-    chatCount: chatHistoryItems.length,
-    archivedChatCount: archivedChatItems.length,
-  });
-  const projectPlacement = placementRef.current;
-  const isProjectContextInline = projectPlacement?.standalone === true;
-
   useEffect(() => {
     if (isLanding) void handleLoadChatHistory();
   }, [isLanding, handleLoadChatHistory, archivedProjectKey]);
@@ -769,15 +753,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     ]
   );
 
-  const projectShelfSections = useMemo(
-    () =>
-      isProjectContextInline
-        ? projectLandingSections.filter((section) => section.id === "project-files")
-        : projectLandingSections,
-    [isProjectContextInline, projectLandingSections]
-  );
-  const showProjectShelf = isProjectContextInline ? !isOrphanedProject : projectPlacement !== null;
-
   const hasChatMovedFrom = useCallback(
     (from: AgentChatBackend) =>
       manager.getActiveSession()?.chatInputId === chatInputId &&
@@ -808,6 +783,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         projectFolderPath={projectFolderPath}
         hasChatMovedFrom={hasChatMovedFrom}
         placeholder={agentComposerHint(agentHome.selected)}
+        onSelectedTextClick={openQuoteFromBadge}
       />
     </ChatAgentsContext.Provider>
   );
@@ -1062,14 +1038,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                     }
                     shelf={
                       isProjectLanding ? (
-                        showProjectShelf ? (
-                          <AgentHomeShelf
-                            key={activeProjectId}
-                            sections={projectShelfSections}
-                            activeSectionId={projectShelfTab}
-                            onSectionSelect={setProjectShelfTab}
-                          />
-                        ) : null
+                        <AgentHomeShelf
+                          key={activeProjectId}
+                          sections={projectLandingSections}
+                          activeSectionId={projectShelfTab}
+                          onSectionSelect={setProjectShelfTab}
+                        />
                       ) : (
                         <AgentHomeShelf
                           sections={landingSections}
@@ -1114,7 +1088,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                       <ChatQuotePopover
                         scopeEl={transcriptEl}
                         container={rootEl}
-                        onAdd={addQuote}
+                        quotes={draft.quotes}
+                        setQuotes={setQuotes}
+                        opened={openedQuote}
+                        onOpenedChange={setOpenedQuote}
                       />
                       <ChatAgentsContext.Provider value={chatAgents}>
                         <ChatRunsContext.Provider value={hasRun}>

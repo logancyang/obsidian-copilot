@@ -1489,6 +1489,42 @@ describe("AgentSession", () => {
     });
 
     describe("sendPrompt()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 holds the chat's first message until connector tools still loading reach the agent, and sends later messages at once", async () => {
+        const mock = makeMockBackend();
+        let finishLoading = (): void => {};
+        const whenToolsLoaded = jest.fn(
+          () => new Promise<void>((resolve) => (finishLoading = resolve))
+        );
+        const session = makeSession(mock, { whenToolsLoaded });
+
+        const first = session.sendPrompt("find my Linear issues").turn;
+        await waitFor(() => expect(whenToolsLoaded).toHaveBeenCalledTimes(1));
+        expect(mock.prompt).not.toHaveBeenCalled();
+        finishLoading();
+        await first;
+        await session.sendPrompt("and the next one?").turn;
+
+        expect(whenToolsLoaded).toHaveBeenCalledTimes(1);
+        expect(mock.prompt.mock.calls.map(([input]) => promptText(input as PromptInput))).toEqual([
+          "find my Linear issues",
+          "and the next one?",
+        ]);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 ends the first message as cancelled at Stop, without waiting for connector tools still loading, and sends nothing", async () => {
+        const mock = makeMockBackend();
+        const whenToolsLoaded = jest.fn(() => new Promise<void>(() => {}));
+        const session = makeSession(mock, { whenToolsLoaded });
+
+        const first = session.sendPrompt("find my Linear issues").turn;
+        await waitFor(() => expect(whenToolsLoaded).toHaveBeenCalledTimes(1));
+        await session.cancel();
+
+        await expect(first).resolves.toBe("cancelled");
+        expect(session.getStatus()).toBe("idle");
+        expect(mock.prompt).not.toHaveBeenCalled();
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/860 adds each chat extension's note in front of the next message, once", async () => {
         const mock = makeMockBackend();
         const session = makeSession(mock, { chatExtensions: [NEWS_EXTENSION] });

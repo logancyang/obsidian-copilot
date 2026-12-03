@@ -112,9 +112,11 @@ jest.mock("@/miyo/settings/MiyoConnectModal", () => ({
   },
 }));
 let mockIgnoreFilters: string[] = [];
+let mockVaultFolders: Record<string, unknown> = {};
 const mockAppInstance = {
   vault: {
     getConfig: (key: string) => (key === "userIgnoreFilters" ? mockIgnoreFilters : undefined),
+    getAbstractFileByPath: (path: string) => mockVaultFolders[path] ?? null,
   },
 };
 let mockLifecycleActive = true;
@@ -139,6 +141,14 @@ jest.mock("obsidian", () => ({
     }
   },
   Platform: { isMobile: false },
+  normalizePath: (path: string) => path.replace(/\/+/g, "/").replace(/^\/|\/$/g, ""),
+  TFile: class {},
+  TFolder: class {
+    constructor(
+      public path: string,
+      public children: unknown[] = []
+    ) {}
+  },
 }));
 
 import { MiyoSettings } from "./MiyoSettings";
@@ -169,6 +179,7 @@ describe("MiyoSettings", () => {
   });
   beforeEach(() => {
     jest.clearAllMocks();
+    mockVaultFolders = {};
     currentSettings = { ...DEFAULT_SETTINGS, enableMiyoSearchSkill: false };
     updateSetting.mockImplementation((key, value) => {
       currentSettings = { ...currentSettings, [key as string]: value };
@@ -680,6 +691,36 @@ describe("MiyoSettings", () => {
         {
           path: "/vault",
           exclude_folders: ["copilot", "team-ai"],
+          allow_remote_read: true,
+        },
+      ]);
+    });
+
+    it("registers the vault with Copilot's subfolders but not its projects folder (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", async () => {
+      mockRegistration = "unregistered";
+      mockIgnoreFilters = [];
+      const { TFolder } = jest.requireMock<{
+        TFolder: new (path: string, children?: unknown[]) => unknown;
+      }>("obsidian");
+      mockVaultFolders = {
+        copilot: new TFolder("copilot", [
+          new TFolder("copilot/copilot-conversations"),
+          new TFolder("copilot/projects"),
+          new TFolder("copilot/skills"),
+        ]),
+      };
+      render(<MiyoSettings />);
+
+      fireEvent.click(await screen.findByText("Connect"));
+      await waitFor(() => expect(lastModalOptions?.onAddVault).toBeDefined());
+      await act(async () => {
+        await lastModalOptions?.onAddVault?.();
+      });
+
+      expect(addFolderBodies).toEqual([
+        {
+          path: "/vault",
+          exclude_folders: ["copilot/copilot-conversations", "copilot/skills"],
           allow_remote_read: true,
         },
       ]);

@@ -77,20 +77,15 @@ describe("promptDebugService", () => {
   });
 
   describe("resolveBasePrompt()", () => {
-    it("resolves vault instructions with the provided user memory (https://github.com/logancyang/obsidian-copilot/issues/3210)", async () => {
-      const memoryPrompt = "<memory>data</memory>";
+    it("resolves the system prompt from the vault instructions (https://github.com/logancyang/obsidian-copilot/issues/3210)", async () => {
       const file = mockTFile({ path: "AGENTS.md", basename: "AGENTS" });
       const chainManager = {
         app: {
           vault: { getAbstractFileByPath: () => file, read: async () => "Cite vault notes." },
         },
-        userMemoryManager: {
-          getUserMemoryPrompt: jest.fn().mockResolvedValue(memoryPrompt),
-        },
       } as unknown as ChainManager;
 
       const prompt = await resolveBasePrompt(chainManager);
-      expect(prompt).toContain(memoryPrompt);
       expect(prompt).toContain("Cite vault notes.");
     });
   });

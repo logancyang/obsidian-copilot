@@ -1,6 +1,22 @@
-import { ChatQuoteMenu, ChatQuotePopover } from "@/agentMode/ui/ChatQuotePopover";
+import {
+  ChatQuoteCommentForm,
+  ChatQuoteAddButton,
+  ChatQuotePopover,
+  type OpenedChatQuote,
+} from "@/agentMode/ui/ChatQuotePopover";
+import type { ChatSelectedTextContext } from "@/types/message";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
+
+const RECT = { x: 10, y: 10, top: 10, left: 10, right: 90, bottom: 26, width: 80, height: 16 };
+
+class FakeHighlight extends Set<Range> {
+  priority = 0;
+}
+
+function highlighted(name: string): string[] {
+  return Array.from(CSS.highlights.get(name) ?? [], (range) => (range as Range).toString());
+}
 
 function select(node: Node, start = 0, end = node.textContent?.length ?? 0): void {
   const range = document.createRange();
@@ -11,123 +27,265 @@ function select(node: Node, start = 0, end = node.textContent?.length ?? 0): voi
   selection.addRange(range);
 }
 
-function Transcript({ onAdd }: { onAdd: jest.Mock }) {
+function Transcript({ onQuotes }: { onQuotes: (quotes: ChatSelectedTextContext[]) => void }) {
   const [chat, setChat] = React.useState<HTMLDivElement | null>(null);
+  const [quotes, setQuotes] = React.useState<ChatSelectedTextContext[]>([]);
+  const [opened, setOpened] = React.useState<OpenedChatQuote | null>(null);
+  const [rewritten, setRewritten] = React.useState(false);
+  const [sent, setSent] = React.useState<ChatSelectedTextContext[] | null>(null);
+  React.useEffect(() => onQuotes(quotes), [quotes, onQuotes]);
   return (
     <>
-      <div ref={setChat} data-testid="chat">
-        <p>Use Postgres for the index.</p>
+      <div ref={setChat} data-testid="chat" style={{ overflowY: "auto" }}>
+        <div data-message-id="m1">
+          <p data-testid="first">
+            {rewritten ? "Use SQLite for the index." : "Use Postgres for the index."}
+          </p>
+        </div>
+        <div data-message-id="m2">
+          <p data-testid="second">Then add a cache.</p>
+        </div>
         <div contentEditable suppressContentEditableWarning data-testid="composer">
           <p>My unsent draft.</p>
         </div>
       </div>
       <p data-testid="outside">A note in the editor.</p>
-      <ChatQuotePopover scopeEl={chat} onAdd={onAdd} />
+      {quotes.map((quote) => (
+        <button
+          type="button"
+          key={quote.id}
+          onClick={(event) => setOpened({ id: quote.id, badge: event.currentTarget })}
+        >
+          {`Badge ${quote.content}`}
+        </button>
+      ))}
+      <button type="button" onClick={() => setRewritten(true)}>
+        Rewrite
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setSent(quotes);
+          setQuotes([]);
+        }}
+      >
+        Queue
+      </button>
+      <button type="button" onClick={() => sent && setQuotes(sent)}>
+        Pull back
+      </button>
+      <ChatQuotePopover
+        scopeEl={chat}
+        quotes={quotes}
+        setQuotes={setQuotes}
+        opened={opened}
+        onOpenedChange={setOpened}
+      />
     </>
   );
 }
 
 function renderTranscript() {
-  const onAdd = jest.fn();
-  render(<Transcript onAdd={onAdd} />);
-  return { chat: screen.getByTestId("chat"), onAdd };
+  const onQuotes = jest.fn();
+  render(<Transcript onQuotes={onQuotes} />);
+  const quotes = (): ChatSelectedTextContext[] => onQuotes.mock.lastCall[0];
+  return { chat: screen.getByTestId("chat"), quotes };
+}
+
+function quotePassage(chat: HTMLElement, node: Node, start?: number, end?: number) {
+  select(node, start, end);
+  act(() => {
+    fireEvent.pointerUp(chat);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), {
+    key: "Escape",
+    cancelable: true,
+  });
+}
+
+function clickAt(chat: HTMLElement, clientX: number, clientY: number) {
+  act(() => {
+    chat.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX, clientY }));
+  });
 }
 
 describe("ChatQuotePopover", () => {
-  const { getBoundingClientRect } = Range.prototype;
+  const { getBoundingClientRect, getClientRects } = Range.prototype;
   beforeAll(() => {
-    Range.prototype.getBoundingClientRect = () =>
-      ({
-        x: 10,
-        y: 10,
-        top: 10,
-        left: 10,
-        right: 90,
-        bottom: 26,
-        width: 80,
-        height: 16,
-      }) as DOMRect;
+    Range.prototype.getBoundingClientRect = () => RECT as DOMRect;
+    Range.prototype.getClientRects = function (this: Range) {
+      return (this.collapsed ? [] : [RECT]) as unknown as DOMRectList;
+    };
+    Object.defineProperty(window, "Highlight", { value: FakeHighlight, configurable: true });
+    Object.defineProperty(window, "CSS", {
+      value: { highlights: new Map<string, Highlight>() },
+      configurable: true,
+    });
   });
   afterAll(() => {
     Range.prototype.getBoundingClientRect = getBoundingClientRect;
+    Range.prototype.getClientRects = getClientRects;
   });
-  afterEach(() => document.getSelection()?.removeAllRanges());
+  afterEach(() => {
+    document.getSelection()?.removeAllRanges();
+    CSS.highlights.clear();
+  });
 
-  describe("ChatQuoteMenu()", () => {
-    it("adds the passage without a comment when Quote is chosen", () => {
-      const onAdd = jest.fn();
-      render(<ChatQuoteMenu passage="Use Postgres" onAdd={onAdd} />);
+  describe("ChatQuoteCommentForm()", () => {
+    it("opens an existing comment filled in and saves the edited, trimmed text", () => {
+      const onSubmit = jest.fn();
+      render(
+        <ChatQuoteCommentForm
+          passage="Use Postgres"
+          initialComment="Why?"
+          onSubmit={onSubmit}
+          onDelete={jest.fn()}
+        />
+      );
+      const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });
+      expect(box.value).toBe("Why?");
 
-      fireEvent.click(screen.getByRole("button", { name: "Quote" }));
-
-      expect(onAdd).toHaveBeenCalledWith();
-    });
-
-    it("turns into a comment box under the passage when Comment is chosen and adds the trimmed comment on Enter", () => {
-      const onAdd = jest.fn();
-      render(<ChatQuoteMenu passage="Use Postgres" onAdd={onAdd} />);
-
-      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-      expect(screen.getByText("Use Postgres")).toBeTruthy();
-      const box = screen.getByRole("textbox", { name: "Comment" });
       fireEvent.change(box, { target: { value: "  Why not SQLite?  " } });
-      fireEvent.keyDown(box, { key: "Enter" });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      expect(onAdd).toHaveBeenCalledWith("Why not SQLite?");
+      expect(onSubmit).toHaveBeenCalledWith("Why not SQLite?");
     });
 
-    it("keeps a comment open while it is empty, on Shift+Enter, and on Enter during IME composition for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", () => {
-      const onAdd = jest.fn();
-      render(<ChatQuoteMenu passage="Use Postgres" onAdd={onAdd} startCommenting />);
+    it("saves an emptied comment as no comment, which leaves a plain quote, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const onSubmit = jest.fn();
+      render(
+        <ChatQuoteCommentForm
+          passage="Use Postgres"
+          initialComment="Why?"
+          onSubmit={onSubmit}
+          onDelete={jest.fn()}
+        />
+      );
+
+      fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
+        target: { value: "   " },
+      });
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), { key: "Enter" });
+
+      expect(onSubmit).toHaveBeenCalledWith(undefined);
+    });
+
+    it("keeps the comment open on Shift+Enter and on Enter during IME composition for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", () => {
+      const onSubmit = jest.fn();
+      render(
+        <ChatQuoteCommentForm passage="Use Postgres" onSubmit={onSubmit} onDelete={jest.fn()} />
+      );
       const box = screen.getByRole("textbox", { name: "Comment" });
 
-      fireEvent.keyDown(box, { key: "Enter" });
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add" }).disabled).toBe(true);
       fireEvent.change(box, { target: { value: "first line" } });
       fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
       fireEvent.keyDown(box, { key: "Enter", isComposing: true });
 
-      expect(onAdd).not.toHaveBeenCalled();
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add" }).disabled).toBe(false);
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("deletes the quote from its Delete button", () => {
+      const onDelete = jest.fn();
+      render(
+        <ChatQuoteCommentForm passage="Use Postgres" onSubmit={jest.fn()} onDelete={onDelete} />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+      expect(onDelete).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("ChatQuoteAddButton()", () => {
+    it("adds the selected passage when Add to chat is chosen", () => {
+      const onAdd = jest.fn();
+      render(<ChatQuoteAddButton onAdd={onAdd} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
+
+      expect(onAdd).toHaveBeenCalledTimes(1);
     });
   });
 
   describe("ChatQuotePopover()", () => {
-    it("offers Quote and Comment for text selected in the chat, then adds that text and clears the selection", () => {
-      const { chat, onAdd } = renderTranscript();
-      select(chat.querySelector("p")!.firstChild!, 4, 12);
+    it("adds the passage selected in a message with where it sits, clears the selection, and highlights it", () => {
+      const { chat, quotes } = renderTranscript();
 
-      act(() => {
-        fireEvent.pointerUp(chat);
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Quote" }));
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
 
-      expect(onAdd).toHaveBeenCalledWith({ content: "Postgres" });
+      expect(quotes()).toEqual([
+        {
+          id: expect.any(String),
+          sourceType: "chat",
+          content: "Postgres",
+          anchor: { messageId: "m1", start: 4, end: 12, text: "Postgres" },
+        },
+      ]);
       expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
-      expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
+      expect(highlighted("copilot-chat-quote")).toEqual(["Postgres"]);
     });
 
-    it("adds the selected text with the comment written for it", () => {
-      const { chat, onAdd } = renderTranscript();
-      select(chat.querySelector("p")!.firstChild!);
+    it("offers Add to chat for a selection in a popout window, whose ranges are not this window's Range", () => {
+      const { chat } = renderTranscript();
+      const ownRange = window.Range;
+      window.Range = class PopoutRange {} as unknown as typeof Range;
+      try {
+        select(screen.getByTestId("first").firstChild!, 4, 12);
+        act(() => {
+          fireEvent.pointerUp(chat);
+        });
+      } finally {
+        window.Range = ownRange;
+      }
+
+      expect(screen.getByRole("button", { name: "Add to chat" })).toBeTruthy();
+    });
+
+    it("quotes the passage on Add to chat and keeps it highlighted while its optional comment is written", () => {
+      const { chat, quotes } = renderTranscript();
+      select(screen.getByTestId("first").firstChild!, 4, 12);
 
       act(() => {
         fireEvent.pointerUp(chat);
       });
-      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-      const box = screen.getByRole("textbox", { name: "Comment" });
-      fireEvent.change(box, { target: { value: "Why not SQLite?" } });
-      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
 
-      expect(onAdd).toHaveBeenCalledWith({
-        content: "Use Postgres for the index.",
-        comment: "Why not SQLite?",
+      expect(quotes()).toMatchObject([{ content: "Postgres" }]);
+      expect(quotes()[0].comment).toBeUndefined();
+      expect(highlighted("copilot-chat-quote-open")).toEqual(["Postgres"]);
+      fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
+        target: { value: "Why not SQLite?" },
       });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(quotes()).toMatchObject([{ content: "Postgres", comment: "Why not SQLite?" }]);
+      expect(highlighted("copilot-chat-quote")).toEqual(["Postgres"]);
+      expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+    });
+
+    it("keeps the quote, without a comment, when the comment box opened by Add to chat is closed", () => {
+      const { chat, quotes } = renderTranscript();
+      select(screen.getByTestId("first").firstChild!, 4, 12);
+      act(() => {
+        fireEvent.pointerUp(chat);
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
+
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), {
+        key: "Escape",
+        cancelable: true,
+      });
+
+      expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+      expect(quotes()).toEqual([expect.objectContaining({ content: "Postgres" })]);
+      expect(quotes()[0].comment).toBeUndefined();
     });
 
     it("follows a selection made or resized with Shift+Arrow and keeps it once the comment box takes focus for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", () => {
-      const { chat, onAdd } = renderTranscript();
-      const text = chat.querySelector("p")!.firstChild!;
+      const { quotes } = renderTranscript();
+      const text = screen.getByTestId("first").firstChild!;
       select(text, 4, 12);
       act(() => {
         fireEvent.keyUp(document, { key: "ArrowRight", shiftKey: true });
@@ -137,14 +295,14 @@ describe("ChatQuotePopover", () => {
         fireEvent.keyUp(document, { key: "Shift" });
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
       const box = screen.getByRole("textbox", { name: "Comment" });
       document.getSelection()?.removeAllRanges();
       fireEvent.keyUp(box, { key: "Shift" });
       fireEvent.change(box, { target: { value: "Why not SQLite?" } });
-      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      expect(onAdd).toHaveBeenCalledWith({ content: "Postgres for", comment: "Why not SQLite?" });
+      expect(quotes()).toMatchObject([{ content: "Postgres for", comment: "Why not SQLite?" }]);
     });
 
     it("offers nothing for a selection in the composer, which is the user's unsent draft, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", () => {
@@ -155,7 +313,21 @@ describe("ChatQuotePopover", () => {
         fireEvent.pointerUp(chat);
       });
 
-      expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
+    });
+
+    it("offers nothing for a selection that crosses from one message into the next, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const { chat } = renderTranscript();
+      const range = document.createRange();
+      range.setStart(screen.getByTestId("first").firstChild!, 4);
+      range.setEnd(screen.getByTestId("second").firstChild!, 4);
+      document.getSelection()!.addRange(range);
+
+      act(() => {
+        fireEvent.pointerUp(chat);
+      });
+
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
     });
 
     it.each([
@@ -166,14 +338,120 @@ describe("ChatQuotePopover", () => {
       const node =
         target === "outside"
           ? screen.getByTestId("outside").firstChild!
-          : chat.appendChild(document.createTextNode("   "));
+          : screen.getByTestId("second").appendChild(document.createTextNode("   "));
       select(node);
 
       act(() => {
         fireEvent.pointerUp(chat);
       });
 
-      expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
+    });
+
+    it("opens a quote clicked in the chat with a darker highlight, and saving a comment turns it into a comment, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const { chat, quotes } = renderTranscript();
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+
+      clickAt(chat, 50, 20);
+      expect(highlighted("copilot-chat-quote-open")).toEqual(["Postgres"]);
+      expect(highlighted("copilot-chat-quote")).toEqual([]);
+      const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });
+      expect(box.value).toBe("");
+      fireEvent.change(box, { target: { value: "Why not SQLite?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(quotes()).toMatchObject([{ content: "Postgres", comment: "Why not SQLite?" }]);
+      expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+      expect(highlighted("copilot-chat-quote")).toEqual(["Postgres"]);
+    });
+
+    it("opens nothing for a click away from every highlight", () => {
+      const { chat } = renderTranscript();
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+
+      clickAt(chat, 200, 200);
+
+      expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+    });
+
+    it("opens the newest quote where highlights overlap, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const { chat } = renderTranscript();
+      const text = screen.getByTestId("first").firstChild!;
+      quotePassage(chat, text, 4, 12);
+      quotePassage(chat, text, 0, 12);
+
+      clickAt(chat, 50, 20);
+
+      expect(screen.getByText("Use Postgres", { selector: "div" })).toBeTruthy();
+      expect(highlighted("copilot-chat-quote-open")).toEqual(["Use Postgres"]);
+    });
+
+    it("discards an edit closed with Escape and marks that Escape handled, so Obsidian does not switch tabs on it", () => {
+      const { chat, quotes } = renderTranscript();
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+      clickAt(chat, 50, 20);
+
+      const box = screen.getByRole("textbox", { name: "Comment" });
+      fireEvent.change(box, { target: { value: "Never mind" } });
+      const escapeReachedObsidian = fireEvent.keyDown(box, { key: "Escape" });
+
+      expect(escapeReachedObsidian).toBe(false);
+      expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+      expect(quotes()[0].comment).toBeUndefined();
+    });
+
+    it("deletes an open quote and its highlight", () => {
+      const { chat, quotes } = renderTranscript();
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+      clickAt(chat, 50, 20);
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+      expect(quotes()).toEqual([]);
+      expect(highlighted("copilot-chat-quote")).toEqual([]);
+      expect(highlighted("copilot-chat-quote-open")).toEqual([]);
+    });
+
+    it("scrolls the transcript to center the passage itself, not its paragraph, when its badge opens it", () => {
+      const { chat } = renderTranscript();
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+      chat.scrollTop = 300;
+      chat.getBoundingClientRect = () => ({ ...RECT, top: 100, height: 200 }) as DOMRect;
+
+      fireEvent.click(screen.getByRole("button", { name: "Badge Postgres" }));
+
+      expect(chat.scrollTop).toBe(300 + (RECT.top + RECT.height / 2) - (100 + 200 / 2));
+      expect(screen.getByRole("textbox", { name: "Comment" })).toBeTruthy();
+    });
+
+    it("still opens a quote from its badge, without scrolling or highlighting, once the passage's text has changed, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", async () => {
+      const { chat, quotes } = renderTranscript();
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+      chat.scrollTop = 300;
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Rewrite" }));
+      });
+      expect(highlighted("copilot-chat-quote")).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Badge Postgres" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
+        target: { value: "Still matters" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(chat.scrollTop).toBe(300);
+      expect(quotes()).toMatchObject([{ content: "Postgres", comment: "Still matters" }]);
+    });
+
+    it("drops highlights when the quotes leave the composer and draws them again when they come back", () => {
+      const { chat } = renderTranscript();
+      quotePassage(chat, screen.getByTestId("first").firstChild!, 4, 12);
+
+      fireEvent.click(screen.getByRole("button", { name: "Queue" }));
+      expect(highlighted("copilot-chat-quote")).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Pull back" }));
+
+      expect(highlighted("copilot-chat-quote")).toEqual(["Postgres"]);
     });
   });
 });

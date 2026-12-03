@@ -1,9 +1,5 @@
 import { getSettings } from "@/settings/model";
-import {
-  getEffectiveUserPrompt,
-  getSystemPrompt,
-  getSystemPromptWithMemory,
-} from "@/system-prompts/systemPromptBuilder";
+import { getEffectiveUserPrompt, getSystemPrompt } from "@/system-prompts/systemPromptBuilder";
 import { ChainType } from "@/chainType";
 import { getChainType } from "@/aiParams";
 import { logError, logInfo, logWarn } from "@/logger";
@@ -71,102 +67,59 @@ export class ChatManager {
   }
 
   private injectProcessedUserCustomPromptIntoSystemPrompt(params: {
-    systemPromptWithoutMemory: string;
+    systemPrompt: string;
     userCustomPrompt: string;
     processedUserCustomPrompt: string;
   }): string {
-    const { systemPromptWithoutMemory, userCustomPrompt, processedUserCustomPrompt } = params;
+    const { systemPrompt, userCustomPrompt, processedUserCustomPrompt } = params;
 
     const userInstructionsBlockRegex =
       /<user_custom_instructions>\n[\s\S]*?\n<\/user_custom_instructions>/;
 
-    if (userInstructionsBlockRegex.test(systemPromptWithoutMemory)) {
-      return systemPromptWithoutMemory.replace(
+    if (userInstructionsBlockRegex.test(systemPrompt)) {
+      return systemPrompt.replace(
         userInstructionsBlockRegex,
         () =>
           `<user_custom_instructions>\n${processedUserCustomPrompt}\n</user_custom_instructions>`
       );
     }
 
-    if (systemPromptWithoutMemory === userCustomPrompt) {
+    if (systemPrompt === userCustomPrompt) {
       return processedUserCustomPrompt;
     }
 
     logInfo(
       "[ChatManager] Could not locate <user_custom_instructions> block for injection; returning original system prompt."
     );
-    return systemPromptWithoutMemory;
-  }
-
-  private replaceSystemPromptWithoutMemoryInBasePrompt(params: {
-    basePromptWithMemory: string;
-    systemPromptWithoutMemory: string;
-    processedSystemPromptWithoutMemory: string;
-  }): string {
-    const { basePromptWithMemory, systemPromptWithoutMemory, processedSystemPromptWithoutMemory } =
-      params;
-
-    if (!basePromptWithMemory.endsWith(systemPromptWithoutMemory)) {
-      logInfo(
-        "[ChatManager] basePromptWithMemory does not end with systemPromptWithoutMemory; returning original base prompt."
-      );
-      return basePromptWithMemory;
-    }
-
-    const prefix = basePromptWithMemory.slice(
-      0,
-      basePromptWithMemory.length - systemPromptWithoutMemory.length
-    );
-    return `${prefix}${processedSystemPromptWithoutMemory}`;
+    return systemPrompt;
   }
 
   private async getSystemPromptForMessage(
     vault: Vault,
     activeNote: TFile | null
   ): Promise<ProcessedPromptResult> {
-    // Keep one instruction snapshot across memory composition and template expansion.
+    // Keep one instruction snapshot across prompt composition and template expansion.
     // https://github.com/logancyang/obsidian-copilot/issues/3210
     const userCustomPrompt = await getEffectiveUserPrompt(this.app);
-    const allIncludedFiles: TFile[] = [];
-
-    const basePromptWithMemory = await getSystemPromptWithMemory(
-      this.chainManager.userMemoryManager,
-      userCustomPrompt
-    );
-    const systemPromptWithoutMemory = getSystemPrompt(userCustomPrompt);
-
-    let processedBasePromptWithMemory = basePromptWithMemory;
-
-    if (userCustomPrompt) {
-      const userPromptResult = await this.processSystemPromptTemplates(
-        userCustomPrompt,
-        vault,
-        activeNote
-      );
-
-      const processedSystemPromptWithoutMemory =
-        this.injectProcessedUserCustomPromptIntoSystemPrompt({
-          systemPromptWithoutMemory,
-          userCustomPrompt,
-          processedUserCustomPrompt: userPromptResult.processedPrompt,
-        });
-
-      const nextProcessedBasePromptWithMemory = this.replaceSystemPromptWithoutMemoryInBasePrompt({
-        basePromptWithMemory,
-        systemPromptWithoutMemory,
-        processedSystemPromptWithoutMemory,
-      });
-
-      if (nextProcessedBasePromptWithMemory !== basePromptWithMemory) {
-        allIncludedFiles.push(...userPromptResult.includedFiles);
-      }
-
-      processedBasePromptWithMemory = nextProcessedBasePromptWithMemory;
+    const systemPrompt = getSystemPrompt(userCustomPrompt);
+    if (!userCustomPrompt) {
+      return { processedPrompt: systemPrompt, includedFiles: [] };
     }
 
+    const userPromptResult = await this.processSystemPromptTemplates(
+      userCustomPrompt,
+      vault,
+      activeNote
+    );
+    const processedPrompt = this.injectProcessedUserCustomPromptIntoSystemPrompt({
+      systemPrompt,
+      userCustomPrompt,
+      processedUserCustomPrompt: userPromptResult.processedPrompt,
+    });
+
     return {
-      processedPrompt: processedBasePromptWithMemory,
-      includedFiles: allIncludedFiles,
+      processedPrompt,
+      includedFiles: processedPrompt === systemPrompt ? [] : userPromptResult.includedFiles,
     };
   }
 

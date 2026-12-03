@@ -31,6 +31,7 @@ interface ChatContextMenuProps {
   contextFolders: string[];
   contextWebTabs: WebTabContext[];
   selectedTextContexts?: SelectedTextContext[];
+  onSelectedTextClick?: (id: string, badge: HTMLElement) => void;
   onRemoveContext: (category: string, data: string) => void;
   onTypeaheadSelect: (
     category: string,
@@ -51,6 +52,7 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
   contextFolders,
   contextWebTabs,
   selectedTextContexts = EMPTY_SELECTED_TEXT_CONTEXTS,
+  onSelectedTextClick,
   onRemoveContext,
   onTypeaheadSelect,
   lexicalEditorRef,
@@ -182,6 +184,10 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
             key={selectedText.id}
             selectedText={selectedText}
             onRemove={() => onRemoveContext("selectedText", selectedText.id)}
+            onClick={
+              onSelectedTextClick &&
+              ((event) => onSelectedTextClick(selectedText.id, event.currentTarget))
+            }
           />
         ))}
       </div>

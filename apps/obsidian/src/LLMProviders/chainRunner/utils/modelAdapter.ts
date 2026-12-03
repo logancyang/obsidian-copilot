@@ -110,8 +110,8 @@ class BaseModelAdapter implements ModelAdapter {
     const sections: PromptSection[] = [
       {
         id: "base-system-prompt",
-        label: "System prompt with memory",
-        source: "src/system-prompts/systemPromptBuilder.ts#getSystemPromptWithMemory",
+        label: "System prompt",
+        source: "src/system-prompts/systemPromptBuilder.ts#getSystemPrompt",
         content: normalizedBasePrompt,
       },
       {

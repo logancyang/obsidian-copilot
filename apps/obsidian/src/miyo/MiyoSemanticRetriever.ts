@@ -19,7 +19,6 @@ import {
   MIYO_SEARCH_CANDIDATE_LIMIT,
   searchWithoutMissingFolders,
 } from "@/miyo/searchWithoutMissingFolders";
-import { createCopilotPatternFilter } from "@/search/searchUtils";
 import { getSettings } from "@/settings/model";
 
 const DEFAULT_FINAL_K = 20;
@@ -58,43 +57,13 @@ export class MiyoSemanticRetriever extends BaseRetriever {
     _config?: BaseCallbackConfig
   ): Promise<Document[]> {
     const searchChunks = await this.searchMiyo(query);
-    const dedupedChunks = this.deduplicateResults(searchChunks);
-    const allowedChunks = this.filterByCopilotPatterns(dedupedChunks);
-    const limitedChunks = allowedChunks.slice(0, this.finalK);
+    const limitedChunks = this.deduplicateResults(searchChunks).slice(0, this.finalK);
 
     if (getSettings().debug) {
       this.logDebugInfo(query, searchChunks, limitedChunks);
     }
 
     return limitedChunks;
-  }
-
-  private filterByCopilotPatterns(chunks: Document[]): Document[] {
-    const isAllowed = createCopilotPatternFilter(this.app);
-    const allowed: Document[] = [];
-    const excludedPaths: string[] = [];
-    for (const chunk of chunks) {
-      const path = chunk.metadata.path as string;
-      if (chunk.metadata.fromCurrentVault === false) {
-        allowed.push(chunk);
-        continue;
-      }
-      if (isAllowed(path)) {
-        allowed.push(chunk);
-      } else {
-        excludedPaths.push(path);
-      }
-    }
-
-    if (getSettings().debug) {
-      const uniqueExcluded = Array.from(new Set(excludedPaths));
-      logInfo(
-        `MiyoSemanticRetriever: inclusion/exclusion rules kept ${allowed.length}/${chunks.length} chunks` +
-          (uniqueExcluded.length > 0 ? `; excluded ${uniqueExcluded.join(", ")}` : "")
-      );
-    }
-
-    return allowed;
   }
 
   private async searchMiyo(query: string): Promise<Document[]> {
@@ -191,7 +160,7 @@ export class MiyoSemanticRetriever extends BaseRetriever {
     const relativePath = getVaultRelativeMiyoPath(this.app, result.path);
     // A vault-only answer, from an older Miyo or once every ticked folder is skipped, can
     // return vault paths without the vault prefix. Only paths under a searched extra folder
-    // leave the vault, so exclusion rules still cover the rest.
+    // leave the vault.
     // https://github.com/logancyang/obsidian-copilot/issues/3508
     const fromCurrentVault =
       isCurrentVaultMiyoPath(this.app, result.path) ||

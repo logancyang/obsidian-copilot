@@ -324,7 +324,6 @@ describe("main", () => {
         settingsStore.set(settingsAtom, {
           ...DEFAULT_SETTINGS,
           autosaveChat: true,
-          enableRecentConversations: false,
         });
       });
 

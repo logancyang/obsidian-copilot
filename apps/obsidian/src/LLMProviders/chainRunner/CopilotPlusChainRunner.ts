@@ -16,17 +16,13 @@ import {
 import { logInfo, logWarn } from "@/logger";
 import { checkIsPaidUser } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
-import {
-  getEffectiveUserPrompt,
-  getSystemPromptWithMemory,
-} from "@/system-prompts/systemPromptBuilder";
+import { getEffectiveUserPrompt, getSystemPrompt } from "@/system-prompts/systemPromptBuilder";
 import { createWriteFileTool } from "@/tools/ComposerTools";
 import { ToolManager } from "@/tools/toolManager";
 import { ToolResultFormatter } from "@/tools/ToolResultFormatter";
 import { ToolRegistry } from "@/tools/ToolRegistry";
 import { initializeBuiltinTools } from "@/tools/builtinTools";
 import { createLocalSearchTool, webSearchTool } from "@/tools/SearchTools";
-import { createUpdateMemoryTool } from "@/tools/memoryTools";
 import { err2String, extractChatHistory } from "@/utils";
 import { ChatMessage, ResponseMetadata } from "@/types/message";
 import { getApiErrorMessage, withSuppressedTokenWarnings } from "@/utils";
@@ -254,18 +250,6 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
           args: {
             query: cleanQuery,
             chatHistory,
-          },
-        });
-      }
-    }
-
-    if (message.includes("@memory")) {
-      const hasUpdateMemory = toolCalls.some((tc) => tc.tool.name === "updateMemory");
-      if (!hasUpdateMemory) {
-        toolCalls.push({
-          tool: createUpdateMemoryTool(this.chainManager.app),
-          args: {
-            statement: cleanQuery,
           },
         });
       }
@@ -1081,10 +1065,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
   }
 
   protected async getSystemPrompt(): Promise<string> {
-    return getSystemPromptWithMemory(
-      this.chainManager.userMemoryManager,
-      await getEffectiveUserPrompt(this.chainManager.app)
-    );
+    return getSystemPrompt(await getEffectiveUserPrompt(this.chainManager.app));
   }
 
   private formatAllToolOutputs(toolOutputs: { tool: string; output: unknown }[]): string {

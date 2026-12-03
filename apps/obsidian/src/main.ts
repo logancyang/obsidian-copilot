@@ -15,6 +15,7 @@ import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import ChainOwner from "@/LLMProviders/chainOwner";
 import { clearSelection, reportSelection, subscribeSelection } from "@/selection/selectionStore";
 import { watchSelections } from "@/selection/selectionWatcher";
+import { activeCanvasSelection } from "@/selection/canvasSelection";
 import { activeDrawingSelection } from "@/excalidraw/excalidrawApi";
 import { activePdfSelection } from "@/pdf/pdfSelection";
 import { registerCommands } from "@/commands";
@@ -74,7 +75,6 @@ import {
   readStoredSettings,
   resetPersistenceState,
 } from "@/services/settingsPersistence";
-import { UserMemoryManager } from "@/memory/UserMemoryManager";
 import { watchMiyoFolderName } from "@/miyo/miyoUtils";
 import { clearRecordedPromptPayload } from "@/LLMProviders/chainRunner/utils/promptPayloadRecorder";
 import {
@@ -197,7 +197,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   modelManagement!: ModelManagementApi;
   selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
   private ribbonIconEl?: HTMLElement;
-  userMemoryManager: UserMemoryManager;
   quickAskController: QuickAskController;
   chatSelectionHighlightController: ChatSelectionHighlightController;
   private lastActiveChatViewType: typeof CHAT_VIEWTYPE | typeof CHAT_AGENT_VIEWTYPE = CHAT_VIEWTYPE;
@@ -498,8 +497,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.app
     );
     this.chatUIState = new ChatManagerChatUIState(chatManager);
-
-    this.userMemoryManager = new UserMemoryManager(this.app);
 
     this.quickAskController = new QuickAskController(this);
     this.registerEditorExtension(this.quickAskController.createExtension());
@@ -919,6 +916,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     watchSelections(this, [
       activeDrawingSelection,
       activePdfSelection,
+      activeCanvasSelection,
       ...(this.TurnDiffView ? [this.TurnDiffView.activeSelection] : []),
     ]);
   }
@@ -1426,16 +1424,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   async handleNewChat() {
     clearRecordedPromptPayload();
     await logFileManager.clear();
-
-    if (getSettings().enableRecentConversations) {
-      try {
-        const chainManager = this.chainOwner.getCurrentChainManager();
-        const chatModel = chainManager.chatModelManager.getChatModel();
-        this.userMemoryManager.addRecentConversation(this.chatUIState.getMessages(), chatModel);
-      } catch (error) {
-        logInfo("Failed to analyze chat messages for memory:", error);
-      }
-    }
 
     await this.autosaveCurrentChat();
 

@@ -65,7 +65,6 @@ const instructionsBlock = (body: string) =>
 type MockChainManager = {
   memoryManager: { clearChatMemory: jest.Mock; saveContext: jest.Mock };
   runChain: jest.Mock;
-  userMemoryManager?: { getUserMemoryPrompt: () => Promise<string> };
 };
 
 describe("ChatManager", () => {
@@ -399,26 +398,19 @@ describe("ChatManager", () => {
         expect(readInstructions).toHaveBeenCalledTimes(2);
       });
 
-      it(`uses one instruction snapshot through memory loading and template expansion (${ISSUE_3210})`, async () => {
+      it(`uses one instruction snapshot through template expansion (${ISSUE_3210})`, async () => {
         instructions = "Use {activeNote}.";
         const includedFile = mockTFile({ path: "Plan.md", basename: "Plan" });
-        mockProcessPrompt.mockResolvedValueOnce({
-          processedPrompt: "Use the launch plan.",
-          includedFiles: [includedFile],
+        mockProcessPrompt.mockImplementationOnce(async () => {
+          instructions = "Changed during template expansion.";
+          return { processedPrompt: "Use the launch plan.", includedFiles: [includedFile] };
         });
-        mockChainManager.userMemoryManager = {
-          getUserMemoryPrompt: async () => {
-            instructions = "Changed during memory loading.";
-            return "<memory>Timezone</memory>";
-          },
-        };
 
         await chatManager.sendMessage("Hello", emptyContext(), ChainType.LLM_CHAIN);
 
         const call = mockContextManager.processMessageContext.mock.calls[0];
-        expect(call[8]).toContain("<memory>Timezone</memory>");
         expect(call[8]).toContain("Use the launch plan.");
-        expect(call[8]).not.toContain("Changed during memory loading.");
+        expect(call[8]).not.toContain("Changed during template expansion.");
         expect(call[9]).toEqual([includedFile]);
         expect(readInstructions).toHaveBeenCalledTimes(1);
       });
@@ -493,9 +485,7 @@ describe("ChatManager", () => {
         expect(systemPromptSent()).toBe(`${DEFAULT_SYSTEM_PROMPT}\n${instructionsBlock(expanded)}`);
       });
 
-      it("keeps the memory prefix and sends only the instructions through template expansion", async () => {
-        const memory = "<user_memory>Some {curly} braces in memory</user_memory>";
-        mockChainManager.userMemoryManager = { getUserMemoryPrompt: async () => memory };
+      it("sends only the instructions through template expansion", async () => {
         instructions = "Use {activeNote}";
         mockProcessPrompt.mockResolvedValue({
           processedPrompt: "Processed user content",
@@ -507,7 +497,7 @@ describe("ChatManager", () => {
         expect(mockProcessPrompt).toHaveBeenCalledTimes(1);
         expect(mockProcessPrompt.mock.calls[0][1]).toBe("Use {activeNote}");
         expect(systemPromptSent()).toBe(
-          `${memory}\n${DEFAULT_SYSTEM_PROMPT}\n${instructionsBlock("Processed user content")}`
+          `${DEFAULT_SYSTEM_PROMPT}\n${instructionsBlock("Processed user content")}`
         );
       });
 
@@ -540,21 +530,7 @@ describe("ChatManager", () => {
         expect(systemPromptSent()).toBe("PROCESSED_CONTENT_ONLY");
       });
 
-      it("keeps the memory prefix when the built-in prompt is disabled", async () => {
-        systemPromptState.setDisableBuiltinSystemPrompt(true);
-        const memory = "<user_memory>Memory content</user_memory>";
-        mockChainManager.userMemoryManager = { getUserMemoryPrompt: async () => memory };
-        instructions = "Custom {activeNote}";
-        mockProcessPrompt.mockResolvedValue({ processedPrompt: "PROCESSED", includedFiles: [] });
-
-        await chatManager.sendMessage("Hello", emptyContext(), ChainType.LLM_CHAIN);
-
-        expect(systemPromptSent()).toBe(`${memory}\nPROCESSED`);
-      });
-
-      it("sends the original prompt and drops included files when the prompt without memory is not a suffix of the memory prompt", async () => {
-        const memory = "<user_memory>Memory content</user_memory>";
-        mockChainManager.userMemoryManager = { getUserMemoryPrompt: async () => memory };
+      it("sends the composed prompt and drops included files when it has no instructions block to expand into", async () => {
         instructions = "Use {activeNote}";
         jest.spyOn(systemPromptBuilder, "getSystemPrompt").mockReturnValue("DIFFERENT");
         mockProcessPrompt.mockResolvedValue({
@@ -564,9 +540,7 @@ describe("ChatManager", () => {
 
         await chatManager.sendMessage("Hello", emptyContext(), ChainType.LLM_CHAIN);
 
-        expect(systemPromptSent()).toBe(
-          `${memory}\n${DEFAULT_SYSTEM_PROMPT}\n${instructionsBlock("Use {activeNote}")}`
-        );
+        expect(systemPromptSent()).toBe("DIFFERENT");
         expect(mockContextManager.processMessageContext.mock.calls[0][9]).toEqual([]);
       });
     });

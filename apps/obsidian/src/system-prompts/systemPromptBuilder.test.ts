@@ -1,11 +1,6 @@
 import { App, TFile } from "obsidian";
 import { DEFAULT_SYSTEM_PROMPT } from "@/constants";
-import { UserMemoryManager } from "@/memory/UserMemoryManager";
-import {
-  getEffectiveUserPrompt,
-  getSystemPrompt,
-  getSystemPromptWithMemory,
-} from "@/system-prompts/systemPromptBuilder";
+import { getEffectiveUserPrompt, getSystemPrompt } from "@/system-prompts/systemPromptBuilder";
 import {
   resetSessionSystemPromptSettings,
   setSelectedPromptTitle,
@@ -93,22 +88,6 @@ describe("systemPromptBuilder", () => {
       setDisableBuiltinSystemPrompt(true);
       expect(getSystemPrompt("Use a table.")).toBe("Use a table.");
       expect(getSystemPrompt("")).toBe("");
-    });
-  });
-  describe("getSystemPromptWithMemory()", () => {
-    it("prepends available memory to the resolved system prompt", async () => {
-      const manager = {
-        getUserMemoryPrompt: async () => "Remember my timezone.",
-      } as UserMemoryManager;
-      expect(await getSystemPromptWithMemory(manager, "Use a table.")).toBe(
-        `Remember my timezone.\n${getSystemPrompt("Use a table.")}`
-      );
-    });
-    it("keeps the composed prompt when memory is unavailable or empty", async () => {
-      const manager = { getUserMemoryPrompt: async () => "" } as UserMemoryManager;
-      const expected = getSystemPrompt("Use a table.");
-      expect(await getSystemPromptWithMemory(undefined, "Use a table.")).toBe(expected);
-      expect(await getSystemPromptWithMemory(manager, "Use a table.")).toBe(expected);
     });
   });
 });
