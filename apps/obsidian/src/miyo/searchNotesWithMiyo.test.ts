@@ -65,7 +65,7 @@ describe("searchNotesWithMiyo", () => {
   describe("createNoteSearch()", () => {
     it("lists a file whose name nearly matches the query even when Miyo does not return it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
       const transcript = vaultFile("Interviews/Transcript 2026-11-30.md");
-      const crm = vaultFile("CRM/Kowalczyk.md");
+      const crm = vaultFile("CRM/Kowalczyk CRM.md");
       mockSearch.mockResolvedValue({
         results: [chunk("Vault/Interviews/Transcript 2026-11-30.md", 0.9)],
       });
