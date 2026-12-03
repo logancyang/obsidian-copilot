@@ -16,6 +16,8 @@ Copilot opens the new Project immediately. Creation asks only for a name. Use **
 
 Each Project has a folder under `<Copilot folder>/projects/`. The default root is `copilot/projects/`. Its `project.md` file stores Project details and the context list. Its `AGENTS.md` file contains the instructions you own and edit.
 
+With [Miyo](vault-search-and-indexing.md), notes you keep in a Project's folder are searchable like the rest of your vault. When Copilot registers your vault with Miyo, it excludes the Copilot folder's other subfolders and leaves `projects/` indexed. Miyo keeps the folder rules a vault was registered with, so if they exclude the whole Copilot folder, exclude its subfolders other than `projects/` instead in the Miyo app.
+
 ## Add Project instructions
 
 In a Project chat, open the Project info menu beside the name and select **AGENTS.md** under **Project folder**. You can also select **Project settings** beside the name, or **Edit project** from the Projects list, and edit **Project instructions**. Each opens the same Project file.

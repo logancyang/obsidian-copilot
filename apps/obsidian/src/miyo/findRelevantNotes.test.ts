@@ -187,14 +187,18 @@ describe("findRelevantNotes", () => {
       expect(result.status).toBe("matches");
     });
 
-    it("drops a custom agent's files under the current Copilot folder even when Miyo indexed that folder (https://github.com/Brevilabs/obsidian-copilot-private/issues/936)", async () => {
+    it("shows notes under the Copilot folder that Miyo returns, leaving the scope to Miyo's folder rules (https://github.com/Brevilabs/obsidian-copilot-private/issues/1090)", async () => {
       mockedGetSettings.mockReturnValue({
         enableMiyo: true,
         miyoServerUrl: "",
         debug: false,
         copilotFolder: "ai",
       } as CopilotSettings);
-      const files = ["ai/agents/coco/instructions.md", "ai/agents/coco/MEMORY.md", "alpha.md"];
+      const files = [
+        "ai/projects/Interviews/CRM/contact.md",
+        "ai/teammates/coco/MEMORY.md",
+        "alpha.md",
+      ];
       const filesByPath = new Map(
         ["source.md", ...files].map((path) => [path, createMarkdownFile(path)])
       );
@@ -207,7 +211,7 @@ describe("findRelevantNotes", () => {
 
       const result = await findRelevantNotes({ app: window.app, filePath: "source.md" });
 
-      expect(result.notes.map((entry) => entry.note.path)).toEqual(["alpha.md"]);
+      expect(result.notes.map((entry) => entry.note.path)).toEqual(files);
     });
 
     it("trusts Miyo to apply the requested result limit instead of capping or sorting again (https://github.com/Brevilabs/obsidian-copilot-private/issues/280)", async () => {

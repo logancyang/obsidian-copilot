@@ -3,11 +3,11 @@ import { AGENTS_FILE_NAME, CLAUDE_FILE_NAME } from "@/instructions/agentsFile";
 import { PROJECT_CONFIG_FILE_NAME } from "@/projects/constants";
 import { logWarn } from "@/logger";
 import { getSettings, normalizeRootFolders, type CopilotSettings } from "@/settings/model";
-import { getEffectiveProjectsFolder } from "@/settings/copilotFolder";
+import { deriveProjectsFolder, getEffectiveProjectsFolder } from "@/settings/copilotFolder";
 import { logFileManager } from "@/logFileManager";
 import { getPropertyValuesFromNote, getTagsFromNote, noteHasProperty, stripHash } from "@/utils";
 import { hasCaseInsensitiveFilesystem } from "@/utils/vaultAdapterUtils";
-import { App, getAllTags, TFile } from "obsidian";
+import { App, getAllTags, TFile, TFolder } from "obsidian";
 
 export interface PatternCategory {
   tagPatterns?: string[];
@@ -90,6 +90,21 @@ export function isSystemExcludedPath(filePath: string): boolean {
   return matchSystemRoots(filePath, getSystemExcludedFolders(getSettings()));
 }
 
+// Miyo's exclude rules cannot carve the projects folder back out of an excluded root, so a root is excluded by its other subfolders.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1090
+export function getCopilotOwnedFolders(app: App, settings: CopilotSettings): string[] {
+  const projectsFolder = deriveProjectsFolder(settings);
+  return getSystemExcludedFolders(settings).flatMap((root) => {
+    const folder = app.vault.getAbstractFileByPath(root);
+    if (!(folder instanceof TFolder)) return [root];
+    return folder.children
+      .filter(
+        (child) => child instanceof TFolder && !matchSystemRoots(child.path, [projectsFolder])
+      )
+      .map((child) => child.path);
+  });
+}
+
 export function matchSystemRoots(filePath: string, systemRoots: string[]): boolean {
   if (!hasCaseInsensitiveFilesystem()) {
     return matchFilePathWithFolders(filePath, systemRoots);
@@ -128,41 +143,6 @@ export function isFileIncluded(app: App, file: TFile, patterns: PatternCategory)
     !isSystemExcludedPath(file.path) &&
     matchFilePathWithPatterns(app, file, patterns)
   );
-}
-
-export function createCopilotPatternFilter(app: App): (path: string) => boolean {
-  const systemExcludedFolders = getSystemExcludedFolders(getSettings());
-  const { inclusions, exclusions } = getMatchingPatterns();
-  return (path: string) => {
-    if (matchSystemRoots(path, systemExcludedFolders)) {
-      return false;
-    }
-    if (isInternalExcludedPath(path)) {
-      return false;
-    }
-    if (!inclusions && !exclusions) {
-      return true;
-    }
-    if (exclusions && matchPathOnlyPatterns(path, exclusions)) {
-      return false;
-    }
-    const file = app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) {
-      // Miyo can return a stale or remote path that the current vault cannot
-      // resolve. Folder, extension, and note-title rules still have enough path
-      // data to evaluate. Tags and properties do not, so fail closed instead of
-      // letting a possibly excluded current-vault result through.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/284
-      if (hasMetadataPatterns(exclusions)) {
-        return false;
-      }
-      if (!inclusions) {
-        return true;
-      }
-      return matchPathOnlyPatterns(path, inclusions);
-    }
-    return shouldIndexFile(app, file, inclusions, exclusions);
-  };
 }
 
 export function categorizePatterns(patterns: string[]) {
@@ -265,27 +245,6 @@ function matchFilePathWithFolders(filePath: string, folderPatterns: string[]): b
         normalizedFilePath[normalizedPattern.length] === "/")
     );
   });
-}
-
-function matchPathOnlyPatterns(filePath: string, patterns: PatternCategory): boolean {
-  const { extensionPatterns, folderPatterns, notePatterns } = patterns;
-  return (
-    matchFilePathWithExtensions(filePath, extensionPatterns ?? []) ||
-    matchFilePathWithFolders(filePath, folderPatterns ?? []) ||
-    matchFilePathWithNoteTitles(filePath, notePatterns ?? [])
-  );
-}
-
-function hasMetadataPatterns(patterns: PatternCategory | null): boolean {
-  return Boolean(patterns?.tagPatterns?.length || patterns?.propertyPatterns?.length);
-}
-
-function matchFilePathWithNoteTitles(filePath: string, noteTitles: string[]): boolean {
-  if (noteTitles.length === 0) return false;
-
-  const fileName = filePath.replace(/\\/g, "/").split("/").pop() ?? "";
-  const basename = fileName.replace(/\.[^./]+$/, "");
-  return noteTitles.some((title) => title.slice(2, -2) === basename);
 }
 
 function matchFilePathWithNotes(file: TFile, noteTitles: string[]): boolean {
