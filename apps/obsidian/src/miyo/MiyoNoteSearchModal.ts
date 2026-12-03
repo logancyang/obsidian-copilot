@@ -73,6 +73,9 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
 
   onClose(): void {
     super.onClose();
+    // A search still running when the dialog closes would otherwise land as the wanted query and start AI boost.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    this.wantedQuery = "";
     this.cancelBoost();
   }
 

@@ -478,6 +478,20 @@ describe("MiyoNoteSearchModal", () => {
 
         expect(resultListOf(modal).values).toEqual(miyo);
       });
+
+      it("asks AI boost nothing for a search that lands after the dialog closed (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const search = deferred();
+        const booster = idleBooster();
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, () => search.promise, booster);
+        const pending = modal.getSuggestions("notes");
+
+        modal.onClose();
+        search.resolve([match("A.md")]);
+        await pending;
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+
+        expect(booster.rerank).not.toHaveBeenCalled();
+      });
     });
 
     describe("renderSuggestion()", () => {
