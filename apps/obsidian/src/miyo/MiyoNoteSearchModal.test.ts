@@ -59,6 +59,19 @@ function appWithLeaf() {
 
 describe("MiyoNoteSearchModal", () => {
   describe("MiyoNoteSearchModal", () => {
+    describe("constructor()", () => {
+      it("chooses the highlighted note on Cmd or Ctrl+Enter, so it opens in a new tab", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
+        const modEnter = jest
+          .mocked(modal.scope.register)
+          .mock.calls.find(([modifiers, key]) => key === "Enter" && modifiers?.includes("Mod"));
+        const evt = new KeyboardEvent("keydown", { key: "Enter", metaKey: true });
+
+        expect(modEnter?.[2](evt, { modifiers: "Meta", key: "Enter", vkey: "Enter" })).toBe(false);
+        expect(modal.selectActiveSuggestion).toHaveBeenCalledWith(evt);
+      });
+    });
+
     describe("getSuggestions()", () => {
       it("returns Miyo's notes for the typed query", async () => {
         const note = match("Reading/Stoicism.md");

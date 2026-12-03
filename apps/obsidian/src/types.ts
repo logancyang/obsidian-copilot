@@ -37,6 +37,11 @@ declare module "obsidian" {
     saveLocalStorage(key: string, data: unknown): void;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- merging into SuggestModal<T> must repeat its type parameter
+  interface SuggestModal<T> {
+    selectActiveSuggestion(evt: MouseEvent | KeyboardEvent): void;
+  }
+
   interface FrontMatterInfo {
     exists: boolean;
     frontmatter: string;
