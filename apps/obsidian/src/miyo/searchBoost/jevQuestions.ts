@@ -1,4 +1,6 @@
 import type { BoostCandidate } from "@/miyo/searchBoost/boostPool";
+import { formatBytes } from "@/utils/formatBytes";
+import { DateTime } from "luxon";
 import type { TFile } from "obsidian";
 
 export interface JevSearchState {
@@ -30,36 +32,10 @@ export interface JevNoulAnswer {
   noul?: number;
 }
 
-const DAY_MS = 86_400_000;
-
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function calendarDate(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function relativeDay(timestamp: number, now: Date): string {
-  const date = new Date(timestamp);
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const difference = Math.round((day - today) / DAY_MS);
-  if (difference === 0) return "today";
-  if (difference === -1) return "yesterday";
-  if (difference === 1) return "tomorrow";
-  return difference < 0 ? `${-difference} days ago` : `in ${difference} days`;
-}
-
-function localDate(timestamp: number, now: Date): string {
-  const date = new Date(timestamp);
-  return `${calendarDate(date)} ${pad(date.getHours())}:${pad(date.getMinutes())} (${relativeDay(timestamp, now)})`;
-}
-
-function fileSize(bytes: number): string {
-  if (bytes < 1000) return `${bytes} B`;
-  if (bytes < 1_000_000) return `${(bytes / 1000).toFixed(1)} KB`;
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+function localDate(timestamp: number, now: DateTime): string {
+  const date = DateTime.fromMillis(timestamp);
+  const relative = date.toRelativeCalendar({ base: now, unit: "days", locale: "en-US" });
+  return `${date.toFormat("yyyy-MM-dd HH:mm")} (${relative})`;
 }
 
 export function buildJevRequest(
@@ -69,10 +45,10 @@ export function buildJevRequest(
   now: Date,
   tagsOf: (file: TFile) => string[]
 ): { state: JevSearchState; questions: Record<string, JevSearchQuestion> } {
-  const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
+  const localNow = DateTime.fromJSDate(now).setLocale("en-US");
   const state = {
     query,
-    now: `${calendarDate(now)} ${weekday} ${pad(now.getHours())}:${pad(now.getMinutes())}, local time`,
+    now: `${localNow.toFormat("yyyy-MM-dd cccc HH:mm")}, local time`,
     vault,
   };
   const questions: Record<string, JevSearchQuestion> = {};
@@ -85,9 +61,9 @@ export function buildJevRequest(
           name: file.name,
           folder: file.path.slice(0, Math.max(0, file.path.lastIndexOf("/"))),
           type: file.extension.toLowerCase(),
-          created: localDate(file.stat.ctime, now),
-          modified: localDate(file.stat.mtime, now),
-          size: fileSize(file.stat.size),
+          created: localDate(file.stat.ctime, localNow),
+          modified: localDate(file.stat.mtime, localNow),
+          size: formatBytes(file.stat.size),
           tags: tagsOf(file),
           search_score: miyoScore === null ? null : Math.round(miyoScore * 10_000) / 10_000,
           search_rank: miyoRank,

@@ -99,27 +99,11 @@ describe("jevQuestions", () => {
         type: "pdf",
         created: "2026-12-02 09:05 (today)",
         modified: "2026-12-02 09:05 (today)",
-        size: "2.1 MB",
+        size: "2.0 MB",
         tags: [],
         search_score: null,
         search_rank: null,
       });
-    });
-
-    it("writes sizes in bytes, kilobytes, or megabytes", () => {
-      const sizes = [999, 12_345, 3_000_000].map((size) => {
-        const file = vaultFile("Note.md", NOW, NOW, size);
-        const { questions } = buildJevRequest(
-          "note",
-          "Work",
-          [{ ...recentOnly, file }],
-          NOW,
-          tagsOf
-        );
-        return questions.c0.instructions.file.size;
-      });
-
-      expect(sizes).toEqual(["999 B", "12.3 KB", "3.0 MB"]);
     });
   });
 
