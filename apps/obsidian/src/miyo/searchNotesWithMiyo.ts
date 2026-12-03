@@ -9,13 +9,19 @@ import { type App, TFile } from "obsidian";
 
 export const MIYO_NOTE_SEARCH_TIMEOUT_MS = 8000;
 
-export const EMPTY_MIYO_NOTE_MATCHES: readonly TFile[] = Object.freeze([]);
+export interface NoteMatch {
+  readonly file: TFile;
+  readonly miyoScore: number | null;
+  readonly snippet: string | null;
+}
+
+export const EMPTY_MIYO_NOTE_MATCHES: readonly NoteMatch[] = Object.freeze([]);
 
 export async function searchNotesWithMiyo(
   app: App,
   query: string,
   settings: CopilotSettings
-): Promise<readonly TFile[]> {
+): Promise<readonly NoteMatch[]> {
   const client = new MiyoClient({ plusLicenseKey: settings.plusLicenseKey });
   // Obsidian's requestUrl can stay pending after a connection is accepted, which would leave the dialog waiting forever.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/280
@@ -31,7 +37,7 @@ export async function searchNotesWithMiyo(
   );
 
   const seen = new Set<string>();
-  const files: TFile[] = [];
+  const matches: NoteMatch[] = [];
   for (const result of response.results) {
     const path = getVaultRelativeMiyoPath(app, result.path);
     // Miyo ranks chunks, so a note is listed once, at the rank of its best chunk.
@@ -42,12 +48,12 @@ export async function searchNotesWithMiyo(
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     if (!(file instanceof TFile)) continue;
-    files.push(file);
+    matches.push({ file, miyoScore: result.score, snippet: result.snippet ?? null });
   }
-  return files.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : files;
+  return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
 }
 
-export function createNoteSearch(app: App): (query: string) => Promise<readonly TFile[]> {
+export function createNoteSearch(app: App): (query: string) => Promise<readonly NoteMatch[]> {
   // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
   // The index is built once per dialog so typing stays responsive in a 10,000-file vault.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
@@ -55,12 +61,19 @@ export function createNoteSearch(app: App): (query: string) => Promise<readonly 
   const filesByPath = new Map(files.map((file) => [file.path, file]));
   const fileNames = new FileNameIndex(files.map((file) => file.path));
   return async (query) => {
-    const miyoFiles = await searchNotesWithMiyo(app, query, getSettings());
+    const miyoMatches = await searchNotesWithMiyo(app, query, getSettings());
+    const miyoMatchByFile = new Map(miyoMatches.map((match) => [match.file, match]));
     const nameMatches = fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
       const item = filesByPath.get(path);
       return item ? [{ item, matchesEveryWord }] : [];
     });
-    const fused = fuseWithFileNameMatches(miyoFiles, nameMatches);
-    return fused.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : fused;
+    const fused = fuseWithFileNameMatches(
+      miyoMatches.map((match) => match.file),
+      nameMatches
+    );
+    if (fused.length === 0) return EMPTY_MIYO_NOTE_MATCHES;
+    return fused.map(
+      (file) => miyoMatchByFile.get(file) ?? { file, miyoScore: null, snippet: null }
+    );
   };
 }

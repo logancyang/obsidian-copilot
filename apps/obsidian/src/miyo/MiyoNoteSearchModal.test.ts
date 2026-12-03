@@ -6,25 +6,42 @@ import {
   MIYO_NOTE_SEARCH_UNAVAILABLE,
   MiyoNoteSearchModal,
 } from "@/miyo/MiyoNoteSearchModal";
+import type { NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { type App, TFile } from "obsidian";
 
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 
+const DECEMBER_2_2026 = new Date(2026, 11, 2, 12).getTime();
+
 function vaultFile(path: string): TFile {
   const TFileConstructor = TFile as unknown as new (path: string) => TFile;
-  return new TFileConstructor(path);
+  const file = new TFileConstructor(path);
+  file.stat = { ctime: DECEMBER_2_2026, mtime: DECEMBER_2_2026, size: 1 };
+  return file;
+}
+
+function match(path: string, miyoScore: number | null = 0.5, snippet: string | null = null) {
+  return { file: vaultFile(path), miyoScore, snippet };
+}
+
+function renderedTexts(modal: MiyoNoteSearchModal, row: NoteMatch): string[] {
+  const el = document.createElement("div");
+  modal.renderSuggestion(row, el);
+  return [...el.querySelectorAll("*")]
+    .filter((node) => node.childElementCount === 0)
+    .map((node) => node.textContent ?? "");
 }
 
 interface Deferred {
-  promise: Promise<readonly TFile[]>;
-  resolve: (files: readonly TFile[]) => void;
+  promise: Promise<readonly NoteMatch[]>;
+  resolve: (matches: readonly NoteMatch[]) => void;
   reject: (error: Error) => void;
 }
 
 function deferred(): Deferred {
-  let resolve!: (files: readonly TFile[]) => void;
+  let resolve!: (matches: readonly NoteMatch[]) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<readonly TFile[]>((done, fail) => {
+  const promise = new Promise<readonly NoteMatch[]>((done, fail) => {
     resolve = done;
     reject = fail;
   });
@@ -41,7 +58,7 @@ describe("MiyoNoteSearchModal", () => {
   describe("MiyoNoteSearchModal", () => {
     describe("getSuggestions()", () => {
       it("returns Miyo's notes for the typed query", async () => {
-        const note = vaultFile("Reading/Stoicism.md");
+        const note = match("Reading/Stoicism.md");
         const search = jest.fn().mockResolvedValue([note]);
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, search);
 
@@ -80,14 +97,14 @@ describe("MiyoNoteSearchModal", () => {
             return latest.promise;
           });
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, search);
-        const newest = vaultFile("Stoicism.md");
+        const newest = match("Stoicism.md");
 
         const typedS = modal.getSuggestions("s");
         const typedSto = modal.getSuggestions("st");
         const typedStoic = modal.getSuggestions("stoic");
         expect(search).toHaveBeenCalledTimes(1);
 
-        first.resolve([vaultFile("Stale.md")]);
+        first.resolve([match("Stale.md")]);
         await newestSearched;
         expect(search).toHaveBeenLastCalledWith("stoic");
         latest.resolve([newest]);
@@ -109,7 +126,7 @@ describe("MiyoNoteSearchModal", () => {
 
         const typed = modal.getSuggestions("stoic");
         const cleared = modal.getSuggestions("");
-        first.resolve([vaultFile("Stale.md")]);
+        first.resolve([match("Stale.md")]);
 
         await expect(Promise.all([typed, cleared])).resolves.toEqual([[], []]);
         expect(modal.emptyStateText).toBe(MIYO_NOTE_SEARCH_PROMPT);
@@ -117,7 +134,7 @@ describe("MiyoNoteSearchModal", () => {
 
       it("searches the newest query instead of showing an older query's failure (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
         const first = deferred();
-        const note = vaultFile("Stoicism.md");
+        const note = match("Stoicism.md");
         const search = jest.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce([note]);
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, search);
 
@@ -162,7 +179,7 @@ describe("MiyoNoteSearchModal", () => {
       );
 
       it("searches again after a failed search", async () => {
-        const note = vaultFile("Note.md");
+        const note = match("Note.md");
         const search = jest
           .fn()
           .mockRejectedValueOnce(new Error("connection refused"))
@@ -176,21 +193,51 @@ describe("MiyoNoteSearchModal", () => {
     });
 
     describe("renderSuggestion()", () => {
-      it("shows the note's name with its vault path beneath", () => {
+      it("shows the note's name, folder, Miyo snippet, type, modified date, and Miyo score to two decimals", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
-        const el = document.createElement("div");
 
-        modal.renderSuggestion(vaultFile("Reading/Stoicism.md"), el);
+        expect(
+          renderedTexts(
+            modal,
+            match("Reading/Philosophy/Stoicism.pdf", 0.5345, "…the obstacle is the way")
+          )
+        ).toEqual([
+          "Stoicism",
+          "Reading/Philosophy",
+          "…the obstacle is the way",
+          "PDF",
+          "Dec 2, 2026",
+          "0.53",
+        ]);
+      });
 
-        expect(el.querySelector(".suggestion-title")?.textContent).toBe("Stoicism");
-        expect(el.querySelector(".suggestion-note")?.textContent).toBe("Reading/Stoicism.md");
+      it("shows no snippet or score for a note matched only by its file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
+
+        expect(renderedTexts(modal, match("CRM/Kowalczyk CRM.md", null, null))).toEqual([
+          "Kowalczyk CRM",
+          "CRM",
+          "MD",
+          "Dec 2, 2026",
+        ]);
+      });
+
+      it("shows no folder line for a note at the vault root", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
+
+        expect(renderedTexts(modal, match("Inbox.md", 0.25, null))).toEqual([
+          "Inbox",
+          "MD",
+          "Dec 2, 2026",
+          "0.25",
+        ]);
       });
     });
 
     describe("onChooseSuggestion()", () => {
       it("opens the chosen note in the current tab", () => {
         const { app, getLeaf, openFile } = appWithLeaf();
-        const note = vaultFile("Note.md");
+        const note = match("Note.md");
 
         new MiyoNoteSearchModal(app, jest.fn()).onChooseSuggestion(
           note,
@@ -198,14 +245,14 @@ describe("MiyoNoteSearchModal", () => {
         );
 
         expect(getLeaf).toHaveBeenCalledWith(false);
-        expect(openFile).toHaveBeenCalledWith(note);
+        expect(openFile).toHaveBeenCalledWith(note.file);
       });
 
       it("opens the chosen note in a new tab on Cmd or Ctrl", () => {
         const { app, getLeaf } = appWithLeaf();
 
         new MiyoNoteSearchModal(app, jest.fn()).onChooseSuggestion(
-          vaultFile("Note.md"),
+          match("Note.md"),
           new KeyboardEvent("keydown", { key: "Enter", metaKey: true })
         );
 

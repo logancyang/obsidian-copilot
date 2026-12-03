@@ -4,6 +4,7 @@ import {
   createNoteSearch,
   EMPTY_MIYO_NOTE_MATCHES,
   MIYO_NOTE_SEARCH_TIMEOUT_MS,
+  type NoteMatch,
   searchNotesWithMiyo,
 } from "@/miyo/searchNotesWithMiyo";
 import { getSettings, type CopilotSettings } from "@/settings/model";
@@ -29,8 +30,12 @@ function vaultFile(path: string): TFile {
   return new TFileConstructor(path);
 }
 
-function chunk(path: string, score: number): MiyoSearchResult {
-  return { id: `${path}#${score}`, path, score };
+function chunk(path: string, score: number, snippet?: string): MiyoSearchResult {
+  return { id: `${path}#${score}`, path, score, snippet };
+}
+
+function filesOf(matches: readonly NoteMatch[]): TFile[] {
+  return matches.map(({ file }) => file);
 }
 
 function vaultWith(files: TFile[]): App {
@@ -69,7 +74,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([transcript, crm]));
 
-      await expect(search("kowalcyk crm interview")).resolves.toEqual([transcript, crm]);
+      expect(filesOf(await search("kowalcyk crm interview"))).toEqual([transcript, crm]);
     });
 
     it("puts a note matched by file name and also found by Miyo above Miyo's top note (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -84,7 +89,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([transcript, crm]));
 
-      await expect(search("kowalcyk")).resolves.toEqual([crm, transcript]);
+      expect(filesOf(await search("kowalcyk"))).toEqual([crm, transcript]);
     });
 
     it("keeps Miyo's first note first for a question whose common words match other notes' names (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -103,9 +108,24 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([marcus, calm, meditate, readingList]));
 
-      const files = await search("how to stay calm, from my reading notes");
+      const matches = await search("how to stay calm, from my reading notes");
 
-      expect(files[0]).toBe(marcus);
+      expect(matches[0].file).toBe(marcus);
+    });
+
+    it("keeps Miyo's score and snippet on notes Miyo found and leaves both empty on notes matched only by file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+      const transcript = vaultFile("Interviews/Transcript.md");
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      mockSearch.mockResolvedValue({
+        results: [chunk("Vault/Interviews/Transcript.md", 0.9, "…met Kowalczyk about the CRM")],
+      });
+
+      const search = createNoteSearch(vaultWith([transcript, crm]));
+
+      await expect(search("kowalcyk interview")).resolves.toEqual([
+        { file: transcript, miyoScore: 0.9, snippet: "…met Kowalczyk about the CRM" },
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
     });
 
     it("returns Miyo's notes in Miyo's order when no file name matches", async () => {
@@ -120,7 +140,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([stoicism, journal]));
 
-      await expect(search("how to stay calm")).resolves.toEqual([journal, stoicism]);
+      expect(filesOf(await search("how to stay calm"))).toEqual([journal, stoicism]);
     });
 
     it("returns the shared empty list when neither Miyo nor any file name matches", async () => {
@@ -162,13 +182,13 @@ describe("searchNotesWithMiyo", () => {
         ],
       });
 
-      const files = await searchNotesWithMiyo(
+      const matches = await searchNotesWithMiyo(
         vaultWith([journal, stoicism]),
         "how to stay calm",
         settings
       );
 
-      expect(files).toEqual([stoicism, journal]);
+      expect(filesOf(matches)).toEqual([stoicism, journal]);
       expect(mockSearch).toHaveBeenCalledWith(
         "http://127.0.0.1:8742",
         "Vault",
@@ -188,21 +208,34 @@ describe("searchNotesWithMiyo", () => {
         })
       );
 
-      await expect(searchNotesWithMiyo(vaultWith([note]), "query", settings)).resolves.toEqual([
+      expect(filesOf(await searchNotesWithMiyo(vaultWith([note]), "query", settings))).toEqual([
         note,
       ]);
     });
 
-    it("lists a note once, at the rank of its best chunk, when Miyo returns several of its chunks (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+    it("lists a note once, at the rank and with the score and snippet of its best chunk, when Miyo returns several of its chunks (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
       const a = vaultFile("A.md");
       const b = vaultFile("B.md");
       mockSearch.mockResolvedValue({
-        results: [chunk("Vault/A.md", 0.9), chunk("Vault/B.md", 0.8), chunk("Vault/A.md", 0.7)],
+        results: [
+          chunk("Vault/A.md", 0.9, "best part of A"),
+          chunk("Vault/B.md", 0.8, "best part of B"),
+          chunk("Vault/A.md", 0.7, "weaker part of A"),
+        ],
       });
 
       await expect(searchNotesWithMiyo(vaultWith([a, b]), "query", settings)).resolves.toEqual([
-        a,
-        b,
+        { file: a, miyoScore: 0.9, snippet: "best part of A" },
+        { file: b, miyoScore: 0.8, snippet: "best part of B" },
+      ]);
+    });
+
+    it("leaves the snippet empty when Miyo returns a chunk without one", async () => {
+      const note = vaultFile("Note.md");
+      mockSearch.mockResolvedValue({ results: [chunk("Vault/Note.md", 0.5)] });
+
+      await expect(searchNotesWithMiyo(vaultWith([note]), "query", settings)).resolves.toEqual([
+        { file: note, miyoScore: 0.5, snippet: null },
       ]);
     });
 
@@ -212,7 +245,7 @@ describe("searchNotesWithMiyo", () => {
         results: [chunk("Vault/Deleted.md", 0.95), chunk("Vault/Kept.md", 0.5)],
       });
 
-      await expect(searchNotesWithMiyo(vaultWith([kept]), "query", settings)).resolves.toEqual([
+      expect(filesOf(await searchNotesWithMiyo(vaultWith([kept]), "query", settings))).toEqual([
         kept,
       ]);
     });
@@ -227,9 +260,9 @@ describe("searchNotesWithMiyo", () => {
         ],
       });
 
-      await expect(
-        searchNotesWithMiyo(vaultWith([contact, chat]), "query", settings)
-      ).resolves.toEqual([contact, chat]);
+      expect(
+        filesOf(await searchNotesWithMiyo(vaultWith([contact, chat]), "query", settings))
+      ).toEqual([contact, chat]);
     });
 
     it("returns the shared empty list when nothing Miyo found can be opened", async () => {

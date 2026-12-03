@@ -1,7 +1,11 @@
 import { logError } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
-import { createNoteSearch, EMPTY_MIYO_NOTE_MATCHES } from "@/miyo/searchNotesWithMiyo";
-import { type App, Keymap, SuggestModal, type TFile } from "obsidian";
+import {
+  createNoteSearch,
+  EMPTY_MIYO_NOTE_MATCHES,
+  type NoteMatch,
+} from "@/miyo/searchNotesWithMiyo";
+import { type App, Keymap, SuggestModal } from "obsidian";
 
 export const MIYO_NOTE_SEARCH_PROMPT = "Type what the note is about.";
 export const MIYO_NOTE_SEARCH_NO_MATCHES = "No matching notes.";
@@ -9,11 +13,11 @@ export const MIYO_NOTE_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
 export const MIYO_NOTE_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
 
-type SearchNotes = (query: string) => Promise<readonly TFile[]>;
+type SearchNotes = (query: string) => Promise<readonly NoteMatch[]>;
 
-export class MiyoNoteSearchModal extends SuggestModal<TFile> {
+export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   private wantedQuery = "";
-  private running: Promise<TFile[]> | null = null;
+  private running: Promise<NoteMatch[]> | null = null;
 
   constructor(
     app: App,
@@ -24,7 +28,7 @@ export class MiyoNoteSearchModal extends SuggestModal<TFile> {
     this.emptyStateText = MIYO_NOTE_SEARCH_PROMPT;
   }
 
-  getSuggestions(query: string): TFile[] | Promise<TFile[]> {
+  getSuggestions(query: string): NoteMatch[] | Promise<NoteMatch[]> {
     this.wantedQuery = query.trim();
     // Obsidian renders whichever search settles last, so one search runs at a time and every caller gets the newest query's results.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
@@ -34,29 +38,50 @@ export class MiyoNoteSearchModal extends SuggestModal<TFile> {
     return this.running;
   }
 
-  renderSuggestion(file: TFile, el: HTMLElement): void {
+  renderSuggestion({ file, miyoScore, snippet }: NoteMatch, el: HTMLElement): void {
+    el.addClass("mod-complex");
     const content = el.createDiv({ cls: "suggestion-content" });
     content.createDiv({ cls: "suggestion-title", text: file.basename });
-    content.createDiv({ cls: "suggestion-note", text: file.path });
+    const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));
+    if (folder) content.createDiv({ cls: "suggestion-note", text: folder });
+    // Notes found only by their file name have no Miyo snippet or score to show.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+    if (snippet) content.createDiv({ cls: "suggestion-note tw-truncate", text: snippet });
+    const details = el.createDiv({ cls: "suggestion-aux tw-text-xs tw-text-muted" });
+    details.createSpan({
+      cls: "tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-secondary-alt tw-px-1",
+      text: file.extension.toUpperCase(),
+    });
+    details.createSpan({
+      cls: "tw-ml-1.5",
+      text: new Date(file.stat.mtime).toLocaleDateString(undefined, { dateStyle: "medium" }),
+    });
+    if (miyoScore !== null) {
+      details.createSpan({
+        cls: "tw-ml-1.5 tw-text-faint",
+        text: miyoScore.toFixed(2),
+        attr: { "aria-label": "Miyo score" },
+      });
+    }
   }
 
-  onChooseSuggestion(file: TFile, evt: MouseEvent | KeyboardEvent): void {
+  onChooseSuggestion({ file }: NoteMatch, evt: MouseEvent | KeyboardEvent): void {
     this.app.workspace
       .getLeaf(Keymap.isModEvent(evt))
       .openFile(file)
       .catch((error) => logError(`Could not open ${file.path}`, error));
   }
 
-  private async searchNewestQuery(): Promise<TFile[]> {
+  private async searchNewestQuery(): Promise<NoteMatch[]> {
     try {
       for (;;) {
         const query = this.wantedQuery;
         if (!query) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
         try {
-          const files = await this.searchNotes(query);
+          const matches = await this.searchNotes(query);
           if (query !== this.wantedQuery) continue;
           this.emptyStateText = MIYO_NOTE_SEARCH_NO_MATCHES;
-          return files as TFile[];
+          return matches as NoteMatch[];
         } catch (error) {
           logError("Miyo note search failed", error);
           if (query !== this.wantedQuery) continue;
@@ -74,8 +99,8 @@ export class MiyoNoteSearchModal extends SuggestModal<TFile> {
     }
   }
 
-  private showNothing(message: string): TFile[] {
+  private showNothing(message: string): NoteMatch[] {
     this.emptyStateText = message;
-    return EMPTY_MIYO_NOTE_MATCHES as TFile[];
+    return EMPTY_MIYO_NOTE_MATCHES as NoteMatch[];
   }
 }
