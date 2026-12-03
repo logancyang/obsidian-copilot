@@ -124,12 +124,33 @@ module.exports = {
   SuggestModal: class SuggestModal {
     constructor(app) {
       this.app = app;
+      this.limit = 100;
+      const doc = window.document;
+      this.modalEl = doc.createElement("div");
+      const inputContainer = this.modalEl.appendChild(doc.createElement("div"));
+      inputContainer.className = "prompt-input-container";
+      this.inputEl = inputContainer.appendChild(doc.createElement("input"));
+      // Stands in for Obsidian's undocumented result list, which AI boost re-sorts in place.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+      this.chooser = {
+        values: null,
+        selectedItem: 0,
+        setSuggestions(values) {
+          this.values = values;
+          this.selectedItem = 0;
+        },
+        setSelectedItem(index) {
+          this.selectedItem = index;
+        },
+      };
       this.scope = { register: jest.fn() };
       this.selectActiveSuggestion = jest.fn();
       this.open = jest.fn();
       this.close = jest.fn();
       this.setPlaceholder = jest.fn();
     }
+    onOpen() {}
+    onClose() {}
   },
   getAllTags: (cache) => {
     const raw = cache?.frontmatter?.tags ?? cache?.frontmatter?.tag;

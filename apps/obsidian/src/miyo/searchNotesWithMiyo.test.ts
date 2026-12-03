@@ -3,6 +3,7 @@ import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders"
 import {
   createNoteSearch,
   EMPTY_MIYO_NOTE_MATCHES,
+  indexSearchableFiles,
   MIYO_NOTE_SEARCH_TIMEOUT_MS,
   type NoteMatch,
   searchNotesWithMiyo,
@@ -230,6 +231,47 @@ describe("searchNotesWithMiyo", () => {
       await search("kowalczyk");
 
       expect(app.vault.getFiles).toHaveBeenCalledTimes(1);
+    });
+
+    it("matches file names in the index it is given, so the dialog and AI boost share one index (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      mockSearch.mockResolvedValue({ results: [] });
+      const app = vaultWith([crm]);
+      const files = indexSearchableFiles(app);
+
+      const search = createNoteSearch(app, files);
+
+      expect(filesOf(await search("kowalcyk"))).toEqual([crm]);
+      expect(app.vault.getFiles).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("indexSearchableFiles()", () => {
+    it("lists the vault's files except those in Copilot's own folders (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const savedChat = vaultFile("copilot/copilot-conversations/Kowalczyk follow-up.md");
+
+      expect(indexSearchableFiles(vaultWith([crm, savedChat])).files).toEqual([crm]);
+    });
+
+    it("lists no file Obsidian's Excluded files setting hides, so AI boost never sends its name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const archived = vaultFile("Archive/Kowalczyk 2019.md");
+
+      const files = indexSearchableFiles(vaultWith([crm, archived], [archived.path]));
+
+      expect(files.files).toEqual([crm]);
+      expect(files.matchFileNames("kowalczyk").map(({ item }) => item)).toEqual([crm]);
+    });
+
+    it("matches file names despite a typo and returns the vault's files, best match first", () => {
+      const crm = vaultFile("CRM/Kowalczyk CRM.md");
+      const meeting = vaultFile("Meetings/Meeting with Kowalczyk.md");
+      const recipe = vaultFile("Recipes/Banana bread.md");
+
+      const files = indexSearchableFiles(vaultWith([meeting, recipe, crm]));
+
+      expect(files.matchFileNames("kowalcyk crm").map(({ item }) => item)).toEqual([crm, meeting]);
     });
   });
 
