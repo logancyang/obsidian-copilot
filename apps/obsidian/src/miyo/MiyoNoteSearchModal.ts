@@ -75,6 +75,11 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   }
 
   getSuggestions(query: string): NoteMatch[] | Promise<NoteMatch[]> {
+    // A space typed before the next word leaves the search unchanged, so the list keeps its AI boost order.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    if (this.shown && this.shown.query === query.trim()) {
+      return this.resultList.values ?? (this.shown.rows as NoteMatch[]);
+    }
     this.cancelBoost();
     this.shown = null;
     this.wantedQuery = query.trim();
@@ -183,10 +188,14 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     window.clearTimeout(this.boostTimer);
   }
 
-  private showRows(rows: readonly NoteMatch[]): void {
-    // SuggestModal has no public way to replace its rows or keep a highlight, so AI boost uses its result list directly.
+  private get resultList(): ResultList {
+    // SuggestModal has no public way to read or replace its rows or keep a highlight, so AI boost uses its result list directly.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    const list = (this as unknown as { chooser: ResultList }).chooser;
+    return (this as unknown as { chooser: ResultList }).chooser;
+  }
+
+  private showRows(rows: readonly NoteMatch[]): void {
+    const list = this.resultList;
     // A row the user moved to stays highlighted; the default first-row highlight follows AI boost's best match so Enter opens it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     const highlighted = list.selectedItem > 0 ? list.values?.[list.selectedItem]?.file : undefined;

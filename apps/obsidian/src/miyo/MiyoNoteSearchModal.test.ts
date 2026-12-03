@@ -391,6 +391,24 @@ describe("MiyoNoteSearchModal", () => {
         expect(resultListOf(modal).values).toEqual(newer);
       });
 
+      it("keeps the AI boost ranking and asks nothing again when only a space was added to the query (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const miyo = [match("Freight renewal.md"), match("Meeting notes.md")];
+        const boosted = [{ ...miyo[1], aiProbability: 0.92 }, miyo[0]];
+        const booster = boosterAnswering(Promise.resolve(boosted));
+        const search = jest.fn().mockResolvedValue(miyo);
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, search, booster);
+        await showResults(modal, "meeting");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+        await booster.rerank.mock.results[0].value;
+
+        await showResults(modal, "meeting ");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+
+        expect(resultListOf(modal).values).toEqual(boosted);
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
+      });
+
       it("schedules no AI boost for a query shorter than 3 characters", async () => {
         const booster = idleBooster();
         const modal = new MiyoNoteSearchModal(
