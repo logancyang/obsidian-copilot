@@ -1,3 +1,4 @@
+import { logFileManager } from "@/logFileManager";
 import { FileNameIndex, fuseWithFileNameMatches } from "@/miyo/fileNameMatcher";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
@@ -15,6 +16,12 @@ import { type App, TFile } from "obsidian";
 export const MIYO_NOTE_SEARCH_TIMEOUT_MS = 8000;
 
 export const EMPTY_MIYO_NOTE_MATCHES: readonly TFile[] = Object.freeze([]);
+
+// Miyo's folder rules miss files at the top of the Copilot folder, so Miyo indexes Copilot's log and would list it.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+function isHiddenFromSearch(path: string): boolean {
+  return path === logFileManager.getLogPath();
+}
 
 export async function searchNotesWithMiyo(
   app: App,
@@ -46,7 +53,7 @@ export async function searchNotesWithMiyo(
     const file = app.vault.getAbstractFileByPath(path);
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    if (!(file instanceof TFile)) continue;
+    if (!(file instanceof TFile) || isHiddenFromSearch(path)) continue;
     files.push(file);
   }
   return files.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : files;
@@ -64,7 +71,9 @@ export function createNoteSearch(app: App): (query: string) => Promise<readonly 
   ];
   const files = app.vault
     .getFiles()
-    .filter((file) => !matchSystemRoots(file.path, excludedFolders));
+    .filter(
+      (file) => !matchSystemRoots(file.path, excludedFolders) && !isHiddenFromSearch(file.path)
+    );
   const fileNames = new FileNameIndex(files.map((file) => file.path));
   return async (query) => {
     const miyoFiles = await searchNotesWithMiyo(app, query, getSettings());

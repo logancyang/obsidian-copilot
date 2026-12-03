@@ -150,6 +150,18 @@ describe("searchNotesWithMiyo", () => {
       await expect(search("kowalcyk")).resolves.toEqual([crm]);
     });
 
+    it("leaves Copilot's own log file out of both file-name matches and Miyo's results, though Miyo indexes it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const log = vaultFile("copilot/copilot-log.md");
+      mockSearch.mockResolvedValue({
+        results: [chunk("Vault/copilot/copilot-log.md", 0.9), chunk("Vault/CRM/Kowalczyk.md", 0.5)],
+      });
+
+      const search = createNoteSearch(vaultWith([crm, log]));
+
+      await expect(search("copilot log")).resolves.toEqual([crm]);
+    });
+
     it("leaves out file-name matches in Obsidian's excluded files, which Copilot keeps out of Miyo too (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
       const crm = vaultFile("CRM/Kowalczyk.md");
       const privateNote = vaultFile("private/Kowalczyk salary.md");
