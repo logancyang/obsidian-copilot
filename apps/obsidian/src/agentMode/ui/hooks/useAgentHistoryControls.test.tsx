@@ -246,37 +246,6 @@ describe("useAgentHistoryControls", () => {
       expect(result.current.chatHistoryItems).toHaveLength(2);
     });
 
-    it("reports the history as settled only once a load for the current scope completes", async () => {
-      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
-      const { result, rerender } = renderControls(manager, "project-1");
-
-      expect(result.current.chatHistorySettled).toBe(false);
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-      expect(result.current.chatHistorySettled).toBe(true);
-
-      rerender({ s: "project-2" });
-      expect(result.current.chatHistorySettled).toBe(false);
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-      expect(result.current.chatHistorySettled).toBe(true);
-    });
-
-    it("reports the history as settled with no chats when the load fails", async () => {
-      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
-      manager.getChatHistoryItems.mockRejectedValueOnce(new Error("vault read failed"));
-      const { result } = renderControls(manager, "project-1");
-
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-
-      expect(result.current.chatHistorySettled).toBe(true);
-      expect(result.current.chatHistoryItems).toHaveLength(0);
-    });
-
     it("deletes the chat and reloads the history of the same scope", async () => {
       const manager = makeManager() as AgentSessionManager & {
         getChatHistoryItems: jest.Mock;

@@ -6,7 +6,6 @@ import {
   type CopilotMcpServer,
   type HostedTool,
   type McpToolDefinition,
-  type ToolListing,
   type ToolProvider,
 } from "./copilotMcpServer";
 import type { AgentMcpServer } from "@/agentMode/session/types";
@@ -19,6 +18,7 @@ jest.mock("@/logger", () => ({ logError: jest.fn(), logWarn: jest.fn() }));
 interface HttpResult {
   status: number;
   body: unknown;
+  sessionId?: string;
 }
 
 function post(
@@ -40,7 +40,11 @@ function post(
         response.setEncoding("utf8");
         response.on("data", (chunk: string) => (text += chunk));
         response.on("end", () =>
-          resolve({ status: response.statusCode ?? 0, body: text ? JSON.parse(text) : null })
+          resolve({
+            status: response.statusCode ?? 0,
+            body: text ? JSON.parse(text) : null,
+            sessionId: response.headers["mcp-session-id"] as string | undefined,
+          })
         );
       }
     );
@@ -114,6 +118,7 @@ function lookupTool(call: HostedTool["call"] = jest.fn()): HostedTool {
 }
 
 const CONNECTORS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/857";
+const LIST_CHANGED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1094";
 const NOTION_SEARCH = Object.freeze({
   name: "notion_search",
   inputSchema: { type: "object" },
@@ -131,8 +136,7 @@ function connectorProvider(overrides: Partial<ToolProvider> = {}) {
     refresh: jest.fn(async () => {
       listed = [NOTION_SEARCH, NOTION_CREATE];
     }),
-    tools: jest.fn((_listedBy?: ToolListing) => listed),
-    forget: jest.fn(),
+    tools: jest.fn(() => listed),
     dispose: jest.fn(async () => {}),
     call: jest.fn(
       (name: string): ReturnType<ToolProvider["call"]> =>
@@ -246,21 +250,48 @@ describe("copilotMcpServer", () => {
       });
     });
 
-    it(`${CONNECTORS_ISSUE} tells the connected services which session and backend listed their tools, and forgets the session on disconnect, so a service logging in again reloads only chats that lack it`, async () => {
+    it(`${LIST_CHANGED_ISSUE} hands a session its server while the connected services are still loading, then lists their tools and names the read-only ones once they load`, async () => {
       server.dispose();
-      const provider = connectorProvider();
+      let finishLoading = (): void => {};
+      let listed: readonly McpToolDefinition[] = [];
+      const provider = connectorProvider({
+        refresh: jest.fn(
+          () =>
+            new Promise<void>((resolve) => {
+              finishLoading = () => {
+                listed = [NOTION_SEARCH, NOTION_CREATE];
+                resolve();
+              };
+            })
+        ),
+        tools: jest.fn(() => listed),
+      });
       server = createCopilotMcpServer(() => true, [], provider);
 
-      const channel = await server.connect("session-a", "codex", NO_CHAT);
-      await post(channel, rpc(2, "tools/list"));
-      server.disconnect("session-a");
+      const channel = await server.connect("session-a", "claude", NO_CHAT);
+      const before = await post(channel, rpc(2, "tools/list"));
+      finishLoading();
+      await server.whenToolsLoaded();
+      const after = await post(channel, rpc(3, "tools/list"));
 
-      expect(provider.tools).toHaveBeenLastCalledWith({
-        sessionKey: "session-a",
-        backendId: "codex",
-        shared: false,
+      expect(before.body).toMatchObject({ result: { tools: [SEND_FEEDBACK_TOOL] } });
+      expect(after.body).toMatchObject({
+        result: { tools: [SEND_FEEDBACK_TOOL, NOTION_SEARCH, NOTION_CREATE] },
       });
-      expect(provider.forget).toHaveBeenCalledWith("session-a");
+      expect(channel.readOnlyToolNames).toEqual(["send_feedback", "notion_search"]);
+    });
+
+    it(`${LIST_CHANGED_ISSUE} names a session only in its initialize reply, a different one each time, so Codex opens the stream that tells it the tools changed`, async () => {
+      const channel = await server.connect("session-a", "codex", NO_CHAT);
+
+      const first = await post(channel, rpc(1, "initialize", { protocolVersion: "2025-06-18" }));
+      const second = await post(channel, rpc(2, "initialize", { protocolVersion: "2025-06-18" }));
+      const listing = await post(channel, rpc(3, "tools/list"));
+
+      expect(first.sessionId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(second.sessionId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(second.sessionId).not.toBe(first.sessionId);
+      expect(listing.sessionId).toBeUndefined();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/944 lists a tool that answers each listing as it describes itself to that session, and leaves it out where it answers none", async () => {
@@ -386,6 +417,7 @@ describe("copilotMcpServer", () => {
 
       expect(result).toEqual({
         status: 200,
+        sessionId: expect.any(String),
         body: {
           jsonrpc: "2.0",
           id: 1,

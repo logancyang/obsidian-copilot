@@ -15,6 +15,7 @@ import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import ChainOwner from "@/LLMProviders/chainOwner";
 import { clearSelection, reportSelection, subscribeSelection } from "@/selection/selectionStore";
 import { watchSelections } from "@/selection/selectionWatcher";
+import { activeCanvasSelection } from "@/selection/canvasSelection";
 import { activeDrawingSelection } from "@/excalidraw/excalidrawApi";
 import { activePdfSelection } from "@/pdf/pdfSelection";
 import { registerCommands } from "@/commands";
@@ -915,6 +916,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     watchSelections(this, [
       activeDrawingSelection,
       activePdfSelection,
+      activeCanvasSelection,
       ...(this.TurnDiffView ? [this.TurnDiffView.activeSelection] : []),
     ]);
   }

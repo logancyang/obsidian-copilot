@@ -19,7 +19,7 @@ Cards the agent shows below its reply when the request needs a service that is n
 
 ## Driving it
 
-- Connect: with Todoist not connected, ask "list my Todoist tasks". The reply ends with `Connect Todoist`. Choose `Connect`, log in in the browser, and return: the card reads "Todoist connected. Every agent can use it now." Choose `Reload` on the `<agent> settings changed` [card](status-and-error-cards.md) and send the request again; the agent lists the tasks.
+- Connect: with Todoist not connected, ask "list my Todoist tasks". The reply ends with `Connect Todoist`. Choose `Connect`, log in in the browser, and return: the card reads "Todoist connected. Every agent can use it now." Send the request again in the same chat; the agent lists the tasks.
 - Not now: on a `Connect <service>` card, choose `Not now`. The card goes away and nothing connects.
 - Waiting: choose `Connect`, then `Cancel` before logging in. The card returns to `Connect <service>`.
 - Login failed: choose `Connect`, then deny access on the service's page. The card reads "Login was cancelled on <service>'s page." with `Try again`.
@@ -30,5 +30,5 @@ Cards the agent shows below its reply when the request needs a service that is n
 ## Gotchas
 
 - The agent decides when to show a card. Nothing connects until the user chooses `Connect` or `Reconnect`.
-- An open chat can use a service connected from its card only after `Reload` on its `<agent> settings changed` card.
+- An open chat can use a service connected from its card from its next message on; no Reload is needed.
 - A login started from a card blocks every other `Connect` and `Reconnect`, in other chats and in the [Connectors tab](connectors-tab.md), until it finishes or is cancelled.
