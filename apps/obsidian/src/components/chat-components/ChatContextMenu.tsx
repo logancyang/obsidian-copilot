@@ -185,7 +185,8 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
             selectedText={selectedText}
             onRemove={() => onRemoveContext("selectedText", selectedText.id)}
             onClick={
-              onSelectedTextClick && ((badge) => onSelectedTextClick(selectedText.id, badge))
+              onSelectedTextClick &&
+              ((event) => onSelectedTextClick(selectedText.id, event.currentTarget))
             }
           />
         ))}

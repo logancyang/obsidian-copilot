@@ -156,8 +156,8 @@ describe("ContextBadges", () => {
       expect(onRemove).toHaveBeenCalledTimes(1);
     });
 
-    it("reports a click on a chat quote badge with the badge element, and only removes it from the X, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
-      const onClick = jest.fn();
+    it("reports a click on a chat quote badge, and only removes it from the X, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const onClick = jest.fn((event: React.MouseEvent<HTMLElement>) => event.currentTarget);
       const onRemove = jest.fn();
       render(
         <ContextSelectedTextBadge
@@ -169,7 +169,7 @@ describe("ContextBadges", () => {
       const badge = screen.getByTestId("label").parentElement!;
 
       fireEvent.click(screen.getByTestId("label"));
-      expect(onClick).toHaveBeenCalledWith(badge);
+      expect(onClick.mock.results[0].value).toBe(badge);
       fireEvent.click(badge.querySelector(".context-badge-close")!);
 
       expect(onRemove).toHaveBeenCalledTimes(1);

@@ -25,7 +25,7 @@ import {
 
 interface BaseContextBadgeProps {
   onRemove?: () => void;
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLElement>) => void;
 }
 
 interface ContextNoteBadgeProps extends BaseContextBadgeProps {
@@ -48,9 +48,8 @@ interface ContextFolderBadgeProps extends BaseContextBadgeProps {
   folder: string;
 }
 
-interface ContextSelectedTextBadgeProps extends Omit<BaseContextBadgeProps, "onClick"> {
+interface ContextSelectedTextBadgeProps extends BaseContextBadgeProps {
   selectedText: SelectedTextContext;
-  onClick?: (badge: HTMLElement) => void;
 }
 
 interface ContextActiveNoteBadgeProps extends BaseContextBadgeProps {
@@ -253,7 +252,7 @@ function ChatQuoteBadge({
   quote,
   onRemove,
   onClick,
-}: Omit<ContextSelectedTextBadgeProps, "selectedText"> & { quote: ChatSelectedTextContext }) {
+}: BaseContextBadgeProps & { quote: ChatSelectedTextContext }) {
   const Icon = quote.comment ? MessageSquareText : TextQuote;
   const tooltipContent = (
     <div className="tw-max-h-60 tw-overflow-y-auto tw-text-left">
@@ -265,8 +264,8 @@ function ChatQuoteBadge({
     <ContextBadgeWrapper
       icon={<Icon aria-hidden="true" className="tw-size-3" />}
       onRemove={onRemove}
-      isClickable={onClick !== undefined}
-      onClick={onClick && ((event) => onClick(event.currentTarget))}
+      isClickable={!!onClick}
+      onClick={onClick}
     >
       <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
         {(quote.comment ?? quote.content).replace(/\s+/g, " ").trim()}
