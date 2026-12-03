@@ -1,6 +1,5 @@
 export interface FileNameMatch {
   readonly path: string;
-  readonly score: number;
   readonly matchesEveryWord: boolean;
 }
 
@@ -110,12 +109,11 @@ export class FileNameIndex {
     }
     if (scores.size === 0) return EMPTY_FILE_NAME_MATCHES;
     return [...scores]
-      .map(([file, score]) => ({
+      .sort(([, a], [, b]) => b - a)
+      .map(([file]) => ({
         path: this.paths[file],
-        score,
         matchesEveryWord: matchedWordCounts.get(file) === queryWords.size,
-      }))
-      .sort((a, b) => b.score - a.score);
+      }));
   }
 }
 

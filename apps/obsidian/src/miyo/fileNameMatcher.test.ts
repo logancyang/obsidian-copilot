@@ -15,14 +15,10 @@ function matchedPaths(paths: string[], query: string): string[] {
 describe("fileNameMatcher", () => {
   describe("FileNameIndex", () => {
     describe("match()", () => {
-      it("lists files whose name contains a query word, with a positive score", () => {
-        const matches = new FileNameIndex([
-          "People/Kowalczyk CRM.md",
-          "Meetings/Weekly sync.md",
-        ]).match("kowalczyk");
-
-        expect(matches.map((match) => match.path)).toEqual(["People/Kowalczyk CRM.md"]);
-        expect(matches[0].score).toBeGreaterThan(0);
+      it("lists files whose name contains a query word", () => {
+        expect(
+          matchedPaths(["People/Kowalczyk CRM.md", "Meetings/Weekly sync.md"], "kowalczyk")
+        ).toEqual(["People/Kowalczyk CRM.md"]);
       });
 
       it("matches a name typed with one letter missing, wrong, or extra (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
