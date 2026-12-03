@@ -1,3 +1,4 @@
+import { logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import {
   AI_BOOST_SETTLE_MS,
@@ -102,6 +103,7 @@ function appWithLeaf() {
 
 describe("MiyoNoteSearchModal", () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     jest.useFakeTimers();
     setSettings({ copilotSearchAiBoost: true });
   });
@@ -389,6 +391,23 @@ describe("MiyoNoteSearchModal", () => {
         await stale.promise;
 
         expect(resultListOf(modal).values).toEqual(newer);
+      });
+
+      it("logs Miyo's result count and latency once the typing settles, not for every keystroke, so the log keeps room for other diagnostics (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const modal = new MiyoNoteSearchModal(
+          appWithLeaf().app,
+          jest.fn().mockResolvedValue([match("Meeting notes.md")]),
+          idleBooster()
+        );
+
+        for (const query of ["mee", "meet", "meeting"]) await showResults(modal, query);
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+
+        const miyoLogs = (logInfo as jest.Mock).mock.calls.filter(
+          ([message]) => message === "[Copilot search] Miyo"
+        );
+        expect(miyoLogs).toHaveLength(1);
+        expect(miyoLogs[0][1]).toMatchObject({ queryLength: 7, results: 1 });
       });
 
       it("keeps the AI boost ranking and asks nothing again when only a space was added to the query (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {

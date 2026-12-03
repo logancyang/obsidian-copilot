@@ -29,6 +29,7 @@ interface ResultList {
 interface ShownResults {
   readonly query: string;
   readonly rows: readonly NoteMatch[];
+  readonly miyoLatencyMs: number;
 }
 
 export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
@@ -142,14 +143,9 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
         try {
           const startedAt = Date.now();
           const matches = await this.searchNotes(query);
-          logInfo("[Copilot search] Miyo", {
-            queryLength: query.length,
-            results: matches.length,
-            latencyMs: Date.now() - startedAt,
-          });
           if (query !== this.wantedQuery) continue;
           this.emptyStateText = MIYO_NOTE_SEARCH_NO_MATCHES;
-          this.shown = { query, rows: matches };
+          this.shown = { query, rows: matches, miyoLatencyMs: Date.now() - startedAt };
           this.scheduleBoost();
           return matches as NoteMatch[];
         } catch (error) {
@@ -175,6 +171,13 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     if (shown.query.length < AI_BOOST_MIN_QUERY_LENGTH) return;
     const version = this.listVersion;
     this.boostTimer = window.setTimeout(() => {
+      // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+      logInfo("[Copilot search] Miyo", {
+        queryLength: shown.query.length,
+        results: shown.rows.length,
+        latencyMs: shown.miyoLatencyMs,
+      });
       void this.booster.rerank(shown.query, shown.rows).then((boosted) => {
         // A newer query, AI boost switched off, or a closed dialog makes the ranking stale; a failed ranking leaves the list as it was.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
