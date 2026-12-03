@@ -7,7 +7,7 @@ import { getSettings } from "@/settings/model";
 import { type App, Notice } from "obsidian";
 import { createElement, type ReactElement } from "react";
 
-export const MIYO_NOTE_SEARCH_UPSELL_TITLE = "Search notes with Miyo is a preview for Supporters";
+export const MIYO_NOTE_SEARCH_UPSELL_TITLE = "Copilot search is a preview for Supporters";
 
 const MIYO_NOTE_SEARCH_POINTS = [
   "Type an idea, a question, or a half-remembered phrase",

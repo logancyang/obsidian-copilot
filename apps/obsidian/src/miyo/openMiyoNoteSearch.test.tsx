@@ -75,14 +75,14 @@ describe("openMiyoNoteSearch", () => {
 
   describe("MiyoNoteSearchUpsellModal", () => {
     describe("renderContent()", () => {
-      it("pitches note search under the Supporter preview title with plan and license key actions", () => {
+      it("pitches Copilot search under the Supporter preview title with plan and license key actions", () => {
         const modal = new MiyoNoteSearchUpsellModal(app);
 
         render(
           <AppContext.Provider value={app}>{modal["renderContent"](jest.fn())}</AppContext.Provider>
         );
 
-        expect(modal).toMatchObject({ title: MIYO_NOTE_SEARCH_UPSELL_TITLE });
+        expect(modal).toMatchObject({ title: "Copilot search is a preview for Supporters" });
         expect(screen.getByText(/Find a note by what it is about/)).toBeTruthy();
         expect(screen.getByRole("button", { name: /See plans/ })).toBeTruthy();
         expect(

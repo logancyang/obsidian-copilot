@@ -384,7 +384,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   [COMMAND_IDS.COUNT_WORD_AND_TOKENS_SELECTION]: "Count words and tokens in selection",
   [COMMAND_IDS.DEBUG_WORD_COMPLETION]: "Word completion: Debug",
   [COMMAND_IDS.REFRESH_MIYO_INDEX]: "Refresh Miyo index",
-  [COMMAND_IDS.SEARCH_NOTES_WITH_MIYO]: "Search notes with Miyo",
+  [COMMAND_IDS.SEARCH_NOTES_WITH_MIYO]: "Open Copilot search",
   [COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION]: "Load Copilot Quick Chat history",
   [COMMAND_IDS.NEW_CHAT]: "New Copilot Quick Chat",
   [COMMAND_IDS.NEW_AGENT_CHAT]: "New Copilot Chat",
