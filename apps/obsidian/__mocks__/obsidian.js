@@ -124,6 +124,8 @@ module.exports = {
   SuggestModal: class SuggestModal {
     constructor(app) {
       this.app = app;
+      this.scope = { register: jest.fn() };
+      this.selectActiveSuggestion = jest.fn();
       this.open = jest.fn();
       this.close = jest.fn();
       this.setPlaceholder = jest.fn();
