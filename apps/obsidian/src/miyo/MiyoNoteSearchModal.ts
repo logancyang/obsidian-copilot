@@ -50,8 +50,10 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
 
   onOpen(): void {
     super.onOpen();
+    // The toggle sits in the search box's row, so it carries the box's divider and leaves room for Obsidian's clear button.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     const boostEl = createDiv({
-      cls: "tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-text-xs tw-text-muted",
+      cls: "tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-border-0 tw-border-b tw-border-solid tw-border-secondary tw-pr-12 tw-text-xs tw-text-muted",
       text: "AI boost",
     });
     this.inputEl.insertAdjacentElement("afterend", boostEl);

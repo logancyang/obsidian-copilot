@@ -84,7 +84,7 @@ describe("jevQuestions", () => {
       });
     });
 
-    it("sends no Miyo score, rank, or snippet for a candidate Miyo did not find, and no file content for any candidate", () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/516 sends no Miyo score, rank, or snippet for a candidate Miyo did not find, and no file content for any candidate", () => {
       const { questions } = buildJevRequest(
         "the pdf i added today",
         "Work",
