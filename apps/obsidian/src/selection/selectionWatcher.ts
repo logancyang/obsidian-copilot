@@ -84,6 +84,13 @@ export function watchSelections(
   };
   plugin.register(() => window.clearTimeout(timer));
 
+  const readInputSources = () => {
+    for (const source of inputSources) {
+      const read = source(plugin.app);
+      if (read) schedule(read);
+    }
+  };
+
   plugin.registerEditorExtension(
     EditorView.updateListener.of((update) => {
       if (!update.selectionSet || !update.view.hasFocus) return;
@@ -91,16 +98,12 @@ export function watchSelections(
       // The originating editor identifies its note even in a popout, where
       // the active leaf may differ. https://github.com/Brevilabs/obsidian-copilot-private/issues/597
       const info = update.state.field(editorInfoField, false);
-      if (info) schedule(() => editorSelectionReport(info));
+      if (info?.file) schedule(() => editorSelectionReport(info));
+      // A Canvas card's editor has no note of its own and runs in an iframe the click and key listeners never hear,
+      // so its selection is read through the input sources. https://github.com/Brevilabs/obsidian-copilot-private/issues/1086
+      else readInputSources();
     })
   );
-
-  const readInputSources = () => {
-    for (const source of inputSources) {
-      const read = source(plugin.app);
-      if (read) schedule(read);
-    }
-  };
   const watchDocument = (doc: Document) => {
     plugin.registerDomEvent(doc, "selectionchange", () => {
       const report = readingSelectionReport(plugin.app, doc);

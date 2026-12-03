@@ -27,6 +27,7 @@ const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const ISSUE_794 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/794";
 const ISSUE_1017 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1017";
 const ISSUE_1080 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1080";
+const ISSUE_1086 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1086";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -285,6 +286,46 @@ describe("selectionWatcher", () => {
       jest.advanceTimersByTime(500);
       expect(getSelectedTextContexts()).toEqual([]);
       expect(source).toHaveBeenCalledWith(app);
+      unload();
+    });
+
+    it(`reads the input sources when an editor with no note of its own, such as a Canvas card's, changes its selection (${ISSUE_1086})`, () => {
+      const { plugin, extension, unload } = fakePlugin({
+        workspace: mainWindowWorkspace(),
+      } as unknown as App);
+      const board = { path: "Boards/Plan.canvas", basename: "Plan" };
+      const source = jest.fn(
+        () => (): SelectionReport => ({
+          location: board.path,
+          key: `canvas:${board.path}:First`,
+          context: {
+            id: "card",
+            content: "First",
+            sourceType: "note",
+            noteTitle: board.basename,
+            notePath: board.path,
+            startLine: 0,
+            endLine: 0,
+          },
+        })
+      );
+      watchSelections(plugin, [source]);
+      const cardEditor = new EditorView({
+        doc: "First idea",
+        parent: document.body,
+        extensions: [
+          extension(),
+          (editorInfoField as unknown as StateField<unknown>).init(() => ({ file: null })),
+        ],
+      });
+
+      cardEditor.focus();
+      cardEditor.dispatch({ selection: { anchor: 0, head: 5 } });
+      jest.advanceTimersByTime(500);
+      expect(getSelectedTextContexts()).toEqual([
+        expect.objectContaining({ content: "First", notePath: board.path }),
+      ]);
+      cardEditor.destroy();
       unload();
     });
 
