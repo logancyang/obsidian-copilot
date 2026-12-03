@@ -155,7 +155,7 @@ describe("jevBooster", () => {
             firstStarted.resolve();
             return first.promise;
           })
-          .mockResolvedValueOnce({});
+          .mockResolvedValueOnce({ c0: { noul: 0.5 } });
         const booster = boosterWith(broca);
 
         const older = booster.rerank("kow", rows);
@@ -163,10 +163,11 @@ describe("jevBooster", () => {
         const newest = booster.rerank("kowalczyk", rows);
         await firstStarted.promise;
         expect(broca).toHaveBeenCalledTimes(1);
-        first.resolve({});
+        first.resolve({ c0: { noul: 0.5 } });
 
         await expect(superseded).resolves.toBeNull();
-        await expect(Promise.all([older, newest])).resolves.toEqual([rows, rows]);
+        await expect(older).resolves.not.toBeNull();
+        await expect(newest).resolves.not.toBeNull();
         expect(broca).toHaveBeenCalledTimes(2);
         expect(broca.mock.calls[1][0]).toMatchObject({ query: "kowalczyk" });
       });
@@ -196,10 +197,15 @@ describe("jevBooster", () => {
         ["HTTP 429", new BrevilabsApiError("Too many requests", 429)],
         ["HTTP 502", new BrevilabsApiError("Bad gateway", 502)],
         ["a network failure", new Error("offline")],
+        ["an answer with no usable probability", { c0: { noul: "high" }, c1: {} }],
       ])(
         "gives no ranking after %s, so the list stays as it was (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)",
-        async (_, error) => {
-          const booster = boosterWith(jest.fn().mockRejectedValue(error));
+        async (_, failure) => {
+          const booster = boosterWith(
+            failure instanceof Error
+              ? jest.fn().mockRejectedValue(failure)
+              : jest.fn().mockResolvedValue(failure)
+          );
 
           await expect(booster.rerank("kowalczyk", rows)).resolves.toBeNull();
         }
@@ -213,14 +219,14 @@ describe("jevBooster", () => {
           const broca = jest
             .fn()
             .mockReturnValueOnce(new Promise<Answers>(() => undefined))
-            .mockResolvedValueOnce({});
+            .mockResolvedValueOnce({ c0: { noul: 0.5 } });
           const booster = boosterWith(broca);
 
           const hung = booster.rerank("kowalczyk", rows);
           await jest.advanceTimersByTimeAsync(AI_BOOST_TIMEOUT_MS);
 
           await expect(hung).resolves.toBeNull();
-          await expect(booster.rerank("kowalczyk crm", rows)).resolves.toEqual(rows);
+          await expect(booster.rerank("kowalczyk crm", rows)).resolves.not.toBeNull();
           expect(broca).toHaveBeenCalledTimes(2);
         });
       });

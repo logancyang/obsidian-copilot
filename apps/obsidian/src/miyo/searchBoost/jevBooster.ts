@@ -75,6 +75,10 @@ export class JevBooster {
       settled = answers.then(ignore, ignore);
       this.inFlight = settled;
       const probabilities = parseJevProbabilities(pool, await answers);
+      // Redrawing an unchanged list would still reset its scroll, so an answer with nothing usable counts as a failure.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+      if (probabilities.size === 0)
+        throw new Error("AI boost answered without a usable probability");
       const judged = pool
         .filter(({ file }) => probabilities.has(file))
         .map((candidate) => ({ ...candidate, probability: probabilities.get(candidate.file) ?? 0 }))
