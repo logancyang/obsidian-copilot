@@ -39,7 +39,7 @@ const app = {
 } as unknown as App;
 
 const searchable: SearchableFiles = {
-  files: [contract],
+  files: [crm, meeting, contract],
   matchFileNames: () => [{ item: nameOnly, matchesEveryWord: true }],
 };
 
@@ -129,6 +129,23 @@ describe("jevBooster", () => {
         expect(questions.c0.instructions.file.tags).toEqual(["crm"]);
       });
 
+      it("sends Jev nothing about a note Miyo returned from a folder Copilot search leaves out, and keeps it below the judged rows (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const savedChat = vaultFile("copilot/copilot-conversations/Salary chat.md");
+        const broca = jest.fn().mockResolvedValue({ c0: { noul: 0.7 } });
+        const withSavedChat = [{ file: savedChat, miyoScore: 0.95, snippet: "salary" }, ...rows];
+
+        const reranked = await boosterWith(broca).rerank("kowalczyk salary", withSavedChat);
+
+        const questions = broca.mock.calls[0][1] as Record<string, JevSearchQuestion>;
+        expect(Object.values(questions).map(({ instructions }) => instructions.file.name)).toEqual([
+          "Kowalczyk CRM.md",
+          "Meeting with Kowalczyk.md",
+          "Kowalczyk org chart.canvas",
+          "Vendor agreement.pdf",
+        ]);
+        expect(reranked?.map(({ file }) => file)).toEqual([crm, savedChat, meeting, nameOnly]);
+      });
+
       it("keeps one Jev call in flight and starts only the newest of the queries that waited for it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const first = deferred<Answers>();
         const firstStarted = deferred<void>();
@@ -168,7 +185,7 @@ describe("jevBooster", () => {
         expect(quiet).toMatchObject({
           queryLength: 16,
           poolSize: 4,
-          poolSizeBySource: { miyo: 2, fileName: 1, created: 1, modified: 1 },
+          poolSizeBySource: { miyo: 2, fileName: 1, created: 3, modified: 3 },
           probabilities: [0.92, 0.4],
         });
         expect(JSON.stringify(quiet)).not.toContain("kowalczyk");
@@ -219,7 +236,7 @@ describe("jevBooster", () => {
         booster.logOpened(crm);
 
         expect(logInfo).toHaveBeenLastCalledWith("[Copilot search] Opened a result", {
-          sources: ["miyo"],
+          sources: ["miyo", "created", "modified"],
           miyoRank: 1,
           jevRank: 2,
         });

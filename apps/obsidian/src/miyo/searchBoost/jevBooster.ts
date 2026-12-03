@@ -52,8 +52,11 @@ export class JevBooster {
     if (request !== this.newestRequest) return null;
     let settled: Promise<void> | null = null;
     try {
+      // Miyo keeps the folder rules it was registered with, so it can return files Copilot search now leaves out; those are shown but never sent.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+      const searchable = new Set(this.searchable.files);
       const pool = buildBoostPool(
-        rows,
+        rows.filter(({ file }) => searchable.has(file)),
         this.searchable.matchFileNames(query).map(({ item }) => item),
         this.searchable.files
       );
