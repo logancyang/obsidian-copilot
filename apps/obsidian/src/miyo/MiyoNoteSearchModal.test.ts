@@ -214,6 +214,17 @@ describe("MiyoNoteSearchModal", () => {
         ]);
       });
 
+      it("labels the score with its name and value for its tooltip and screen readers", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
+        const el = document.createElement("div");
+
+        modal.renderSuggestion(match("Stoicism.md", 0.5345), el);
+
+        expect(el.querySelector("[aria-label]")?.getAttribute("aria-label")).toBe(
+          "Miyo score 0.53"
+        );
+      });
+
       it("shows no snippet or score for a note matched only by its file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
 

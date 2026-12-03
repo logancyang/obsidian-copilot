@@ -57,10 +57,11 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
       text: new Date(file.stat.mtime).toLocaleDateString(undefined, { dateStyle: "medium" }),
     });
     if (miyoScore !== null) {
+      const score = miyoScore.toFixed(2);
       details.createSpan({
-        cls: "tw-ml-1.5 tw-text-faint",
-        text: miyoScore.toFixed(2),
-        attr: { "aria-label": "Miyo score" },
+        cls: "tw-ml-1.5",
+        text: score,
+        attr: { "aria-label": `Miyo score ${score}` },
       });
     }
   }
