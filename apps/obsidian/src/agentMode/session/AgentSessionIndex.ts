@@ -226,14 +226,31 @@ export class AgentSessionIndex {
     return existing;
   }
 
-  async markAllRead(projectId?: string): Promise<void> {
+  async markAllRead(
+    projectId?: string,
+    keepUnread: (entry: AgentSessionIndexEntry) => boolean = () => false
+  ): Promise<void> {
     await this.ensureLoaded();
     for (const [key, existing] of this.entries) {
-      if (!existing.unread) continue;
+      if (!existing.unread || keepUnread(existing)) continue;
       if (projectId !== undefined && existing.projectId !== projectId) continue;
       this.entries.set(key, { ...existing, unread: undefined });
     }
     this.scheduleSave();
+  }
+
+  async endWait(backendId: BackendId, sessionId: string): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (existing?.reply?.kind !== "waiting") return false;
+    this.entries.set(key, {
+      ...existing,
+      unread: undefined,
+      reply: { ...existing.reply, kind: "was_waiting" },
+    });
+    this.scheduleSave();
+    return true;
   }
 
   async setTitle(backendId: BackendId, sessionId: string, title: string): Promise<void> {

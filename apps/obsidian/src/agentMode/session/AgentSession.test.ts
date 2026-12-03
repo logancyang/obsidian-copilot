@@ -309,6 +309,7 @@ const ISSUE_747 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const ISSUE_749 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/749";
 const ISSUE_757 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/757";
 const ISSUE_943 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/943";
+const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 
 function recordPrompts(mock: MockBackend): PromptInput[] {
   const sent: PromptInput[] = [];
@@ -6039,6 +6040,60 @@ describe("AgentSession", () => {
         await turn;
 
         expect(statusChanges).toEqual(["running", "awaiting_permission", "running", "idle"]);
+      });
+
+      it.each([
+        [
+          "allows the request",
+          (s: AgentSession) => s.resolveToolPermission("tc-write", "allow_once"),
+        ],
+        [
+          "denies the request",
+          (s: AgentSession) => s.resolveToolPermission("tc-write", "reject_once"),
+        ],
+        ["stops the turn", (s: AgentSession) => void s.cancel()],
+      ])(
+        `goes from awaiting permission back to running when the user %s, so the chat stops waiting on the user (${ISSUE_1063})`,
+        async (_label, respond) => {
+          const mock = makeMockBackend();
+          const finishPrompt = holdPrompt(mock);
+          const session = makeSession(mock, { backendId: "claude" });
+          const statusChanges: string[] = [];
+          subscribeTo(session, { onStatusChanged: (status) => statusChanges.push(status) });
+          const { turn } = session.sendPrompt("edit a file");
+          const decision = session.handleToolPermission(writePermissionRequest());
+
+          respond(session);
+          await decision;
+
+          expect(statusChanges).toEqual(["running", "awaiting_permission", "running"]);
+          finishPrompt();
+          await turn;
+        }
+      );
+
+      it(`stays awaiting permission until the user answers the last of two pending requests (${ISSUE_1063})`, async () => {
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock, { backendId: "claude" });
+        const statusChanges: string[] = [];
+        subscribeTo(session, { onStatusChanged: (status) => statusChanges.push(status) });
+        const { turn } = session.sendPrompt("edit two files");
+        const first = session.handleToolPermission(writePermissionRequest());
+        const second = session.handleToolPermission({
+          ...writePermissionRequest(),
+          toolCall: { ...writePermissionRequest().toolCall, toolCallId: "tc-second" },
+        });
+
+        session.resolveToolPermission("tc-write", "allow_once");
+        await first;
+        expect(statusChanges).toEqual(["running", "awaiting_permission"]);
+
+        session.resolveToolPermission("tc-second", "allow_once");
+        await second;
+        expect(statusChanges).toEqual(["running", "awaiting_permission", "running"]);
+        finishPrompt();
+        await turn;
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/805 fires onPromptSent once for a message sent and once for a message queued while the agent works", () => {
