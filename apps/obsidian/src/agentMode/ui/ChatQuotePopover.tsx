@@ -2,7 +2,6 @@ import { QuotedPassage } from "@/components/chat-components/ContextBadges";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import type { ChatQuoteAnchor, ChatSelectedTextContext } from "@/types/message";
 import { getScrollableParent } from "@/utils/dom/scrollableParent";
 import { MessageSquareText, TextQuote, Trash2 } from "lucide-react";
@@ -15,7 +14,7 @@ interface ChatQuoteCommentFormProps {
   passage: string;
   initialComment?: string;
   onSubmit: (comment?: string) => void;
-  onDelete?: () => void;
+  onDelete: () => void;
 }
 
 export function ChatQuoteCommentForm({
@@ -25,11 +24,7 @@ export function ChatQuoteCommentForm({
   onDelete,
 }: ChatQuoteCommentFormProps) {
   const [comment, setComment] = useState(initialComment);
-  const editing = onDelete !== undefined;
-  const canSubmit = editing || comment.trim() !== "";
-  const submit = () => {
-    if (canSubmit) onSubmit(comment.trim() || undefined);
-  };
+  const submit = () => onSubmit(comment.trim() || undefined);
   return (
     <div className="tw-flex tw-w-72 tw-flex-col tw-gap-2 tw-p-1">
       <QuotedPassage text={passage} className="tw-line-clamp-3 tw-text-xs" />
@@ -46,17 +41,13 @@ export function ChatQuoteCommentForm({
           submit();
         }}
       />
-      <div
-        className={cn("tw-flex tw-items-center", editing ? "tw-justify-between" : "tw-justify-end")}
-      >
-        {editing ? (
-          <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={onDelete}>
-            <Trash2 className="tw-size-4" />
-            Delete
-          </Button>
-        ) : null}
-        <Button size="sm" disabled={!canSubmit} onClick={submit}>
-          {editing ? "Save" : "Add"}
+      <div className="tw-flex tw-items-center tw-justify-between">
+        <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={onDelete}>
+          <Trash2 className="tw-size-4" />
+          Delete
+        </Button>
+        <Button size="sm" onClick={submit}>
+          Save
         </Button>
       </div>
     </div>
@@ -64,27 +55,18 @@ export function ChatQuoteCommentForm({
 }
 
 interface ChatQuoteMenuProps {
-  passage: string;
-  onAdd: (comment?: string) => void;
-  startCommenting?: boolean;
+  onQuote: () => void;
+  onComment: () => void;
 }
 
-export function ChatQuoteMenu({ passage, onAdd, startCommenting = false }: ChatQuoteMenuProps) {
-  const [commenting, setCommenting] = useState(startCommenting);
-
-  if (commenting) return <ChatQuoteCommentForm passage={passage} onSubmit={onAdd} />;
+export function ChatQuoteMenu({ onQuote, onComment }: ChatQuoteMenuProps) {
   return (
     <div className="tw-flex tw-gap-0.5">
-      <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={() => onAdd()}>
+      <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={onQuote}>
         <TextQuote className="tw-size-4" />
         Quote
       </Button>
-      <Button
-        variant="ghost2"
-        size="sm"
-        className={ACTION_CLASS}
-        onClick={() => setCommenting(true)}
-      >
+      <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={onComment}>
         <MessageSquareText className="tw-size-4" />
         Comment
       </Button>
@@ -347,21 +329,21 @@ export function ChatQuotePopover({
   }
 
   if (!passage) return null;
-  const add = (comment?: string) => {
+  const add = (): string => {
     const quote: ChatSelectedTextContext = {
       id: uuidv4(),
       sourceType: "chat",
       content: passage.text,
       anchor: passage.anchor,
-      ...(comment ? { comment } : {}),
     };
     setQuotes((previous) => [...previous, quote]);
     scopeEl?.ownerDocument.getSelection()?.removeAllRanges();
     setPassage(null);
+    return quote.id;
   };
   return popoverContent(
     passage.target,
     () => setPassage(null),
-    <ChatQuoteMenu passage={passage.text} onAdd={add} />
+    <ChatQuoteMenu onQuote={add} onComment={() => onOpenedChange({ id: add() })} />
   );
 }

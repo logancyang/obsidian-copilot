@@ -167,6 +167,20 @@ describe("ChatQuotePopover", () => {
       expect(onSubmit).toHaveBeenCalledWith(undefined);
     });
 
+    it("keeps the comment open on Shift+Enter and on Enter during IME composition for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", () => {
+      const onSubmit = jest.fn();
+      render(
+        <ChatQuoteCommentForm passage="Use Postgres" onSubmit={onSubmit} onDelete={jest.fn()} />
+      );
+      const box = screen.getByRole("textbox", { name: "Comment" });
+
+      fireEvent.change(box, { target: { value: "first line" } });
+      fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+      fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
     it("deletes the quote from its Delete button", () => {
       const onDelete = jest.fn();
       render(
@@ -180,42 +194,16 @@ describe("ChatQuotePopover", () => {
   });
 
   describe("ChatQuoteMenu()", () => {
-    it("adds the passage without a comment when Quote is chosen", () => {
-      const onAdd = jest.fn();
-      render(<ChatQuoteMenu passage="Use Postgres" onAdd={onAdd} />);
+    it("offers Quote and Comment for a selected passage", () => {
+      const onQuote = jest.fn();
+      const onComment = jest.fn();
+      render(<ChatQuoteMenu onQuote={onQuote} onComment={onComment} />);
 
       fireEvent.click(screen.getByRole("button", { name: "Quote" }));
-
-      expect(onAdd).toHaveBeenCalledWith();
-    });
-
-    it("turns into a comment box under the passage when Comment is chosen and adds the trimmed comment on Enter", () => {
-      const onAdd = jest.fn();
-      render(<ChatQuoteMenu passage="Use Postgres" onAdd={onAdd} />);
-
       fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-      expect(screen.getByText("Use Postgres")).toBeTruthy();
-      const box = screen.getByRole("textbox", { name: "Comment" });
-      fireEvent.change(box, { target: { value: "  Why not SQLite?  " } });
-      fireEvent.keyDown(box, { key: "Enter" });
 
-      expect(onAdd).toHaveBeenCalledWith("Why not SQLite?");
-      expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
-    });
-
-    it("keeps a comment open while it is empty, on Shift+Enter, and on Enter during IME composition for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", () => {
-      const onAdd = jest.fn();
-      render(<ChatQuoteMenu passage="Use Postgres" onAdd={onAdd} startCommenting />);
-      const box = screen.getByRole("textbox", { name: "Comment" });
-
-      fireEvent.keyDown(box, { key: "Enter" });
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add" }).disabled).toBe(true);
-      fireEvent.change(box, { target: { value: "first line" } });
-      fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
-      fireEvent.keyDown(box, { key: "Enter", isComposing: true });
-
-      expect(onAdd).not.toHaveBeenCalled();
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add" }).disabled).toBe(false);
+      expect(onQuote).toHaveBeenCalledTimes(1);
+      expect(onComment).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -254,21 +242,44 @@ describe("ChatQuotePopover", () => {
       expect(screen.getByRole("button", { name: "Quote" })).toBeTruthy();
     });
 
-    it("adds the selected text with the comment written for it", () => {
+    it("quotes the passage as soon as Comment is chosen and keeps it highlighted while the comment is written", () => {
       const { chat, quotes } = renderTranscript();
-      select(screen.getByTestId("first").firstChild!);
+      select(screen.getByTestId("first").firstChild!, 4, 12);
 
       act(() => {
         fireEvent.pointerUp(chat);
       });
       fireEvent.click(screen.getByRole("button", { name: "Comment" }));
-      const box = screen.getByRole("textbox", { name: "Comment" });
-      fireEvent.change(box, { target: { value: "Why not SQLite?" } });
-      fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
-      expect(quotes()).toMatchObject([
-        { content: "Use Postgres for the index.", comment: "Why not SQLite?" },
-      ]);
+      expect(quotes()).toMatchObject([{ content: "Postgres" }]);
+      expect(quotes()[0].comment).toBeUndefined();
+      expect(highlighted("copilot-chat-quote-open")).toEqual(["Postgres"]);
+      fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
+        target: { value: "Why not SQLite?" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(quotes()).toMatchObject([{ content: "Postgres", comment: "Why not SQLite?" }]);
+      expect(highlighted("copilot-chat-quote")).toEqual(["Postgres"]);
+      expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+    });
+
+    it("keeps the quote, without a comment, when the comment box opened from Comment is closed", () => {
+      const { chat, quotes } = renderTranscript();
+      select(screen.getByTestId("first").firstChild!, 4, 12);
+      act(() => {
+        fireEvent.pointerUp(chat);
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), {
+        key: "Escape",
+        cancelable: true,
+      });
+
+      expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
+      expect(quotes()).toEqual([expect.objectContaining({ content: "Postgres" })]);
+      expect(quotes()[0].comment).toBeUndefined();
     });
 
     it("follows a selection made or resized with Shift+Arrow and keeps it once the comment box takes focus for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", () => {
@@ -288,7 +299,7 @@ describe("ChatQuotePopover", () => {
       document.getSelection()?.removeAllRanges();
       fireEvent.keyUp(box, { key: "Shift" });
       fireEvent.change(box, { target: { value: "Why not SQLite?" } });
-      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
       expect(quotes()).toMatchObject([{ content: "Postgres for", comment: "Why not SQLite?" }]);
     });
