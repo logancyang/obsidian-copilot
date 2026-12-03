@@ -166,7 +166,9 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([crm, savedChat]));
 
-      await expect(search("kowalcyk")).resolves.toEqual([crm]);
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
     });
 
     it("reads the vault's file list once per dialog instead of on every keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {

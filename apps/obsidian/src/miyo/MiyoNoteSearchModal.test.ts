@@ -12,6 +12,9 @@ import { type App, TFile } from "obsidian";
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 
 const DECEMBER_2_2026 = new Date(2026, 11, 2, 12).getTime();
+const DECEMBER_2_2026_IN_SYSTEM_LOCALE = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+}).format(DECEMBER_2_2026);
 
 function vaultFile(path: string): TFile {
   const TFileConstructor = TFile as unknown as new (path: string) => TFile;
@@ -206,7 +209,7 @@ describe("MiyoNoteSearchModal", () => {
           "Reading/Philosophy",
           "…the obstacle is the way",
           "PDF",
-          "Dec 2, 2026",
+          DECEMBER_2_2026_IN_SYSTEM_LOCALE,
           "0.53",
         ]);
       });
@@ -218,7 +221,7 @@ describe("MiyoNoteSearchModal", () => {
           "Kowalczyk CRM",
           "CRM",
           "MD",
-          "Dec 2, 2026",
+          DECEMBER_2_2026_IN_SYSTEM_LOCALE,
         ]);
       });
 
@@ -228,7 +231,7 @@ describe("MiyoNoteSearchModal", () => {
         expect(renderedTexts(modal, match("Inbox.md", 0.25, null))).toEqual([
           "Inbox",
           "MD",
-          "Dec 2, 2026",
+          DECEMBER_2_2026_IN_SYSTEM_LOCALE,
           "0.25",
         ]);
       });
