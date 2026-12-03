@@ -27,9 +27,17 @@ export interface WebSelectedTextContext extends BaseSelectedTextContext {
   faviconUrl?: string;
 }
 
+export interface ChatQuoteAnchor {
+  messageId: string;
+  start: number;
+  end: number;
+  text: string;
+}
+
 export interface ChatSelectedTextContext extends BaseSelectedTextContext {
   sourceType: "chat";
   comment?: string;
+  anchor?: ChatQuoteAnchor;
 }
 
 export type SelectedTextContext =

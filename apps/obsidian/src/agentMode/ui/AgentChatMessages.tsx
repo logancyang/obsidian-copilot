@@ -155,6 +155,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
     // A user message's floating bar reaches past its row, which paint containment would cut off.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/971
     <div
+      data-message-id={message.id}
       className={cn(
         "tw-w-full",
         isAssistant && "[contain-intrinsic-size:auto_500px] [content-visibility:auto]"

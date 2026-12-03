@@ -155,5 +155,37 @@ describe("ContextBadges", () => {
       fireEvent.keyDown(screen.getByTestId("label").parentElement!, { key: "Enter" });
       expect(onRemove).toHaveBeenCalledTimes(1);
     });
+
+    it("reports a click on a chat quote badge, and only removes it from the X, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
+      const onClick = jest.fn((event: React.MouseEvent<HTMLElement>) => event.currentTarget);
+      const onRemove = jest.fn();
+      render(
+        <ContextSelectedTextBadge
+          selectedText={{ id: "q", sourceType: "chat", content: "Ship on Friday" }}
+          onRemove={onRemove}
+          onClick={onClick}
+        />
+      );
+      const badge = screen.getByTestId("label").parentElement!;
+
+      fireEvent.click(screen.getByTestId("label"));
+      expect(onClick.mock.results[0].value).toBe(badge);
+      fireEvent.click(badge.querySelector(".context-badge-close")!);
+
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves a chat quote badge unclickable without a click handler, as on a sent message", () => {
+      render(
+        <ContextSelectedTextBadge
+          selectedText={{ id: "q", sourceType: "chat", content: "Ship on Friday" }}
+        />
+      );
+
+      expect(screen.getByTestId("label").parentElement!.className).not.toContain(
+        "tw-cursor-pointer"
+      );
+    });
   });
 });

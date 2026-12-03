@@ -51,6 +51,8 @@ For text selected in the Web Viewer, run **Add web selection to chat context**. 
 
 Selected text in notes is automatically added to chat context as you select it in Reading or Edit view, and stays attached when you move to chat. Reading view selections show the note path without line numbers. On desktop, this also works with Web Viewer selections. Text selected in a PDF or in an agent turn's diff tab, and shapes selected in an Excalidraw drawing, are attached the same way. Review or remove the selection badge before sending.
 
+To point at part of a reply, select text in one message and choose **Add to chat**. Type a comment on it if you want one, or click away to keep the plain quote. The passage stays highlighted until you send. Select the highlight or its badge to edit the comment, or choose **Delete** to remove it.
+
 ## Reuse context with Projects
 
 For material that should be prepared for more than one chat, create a [Project](projects.md). Drag notes and folders onto the Project's **Files** tab to link them, or select **Link context** beside **Linked** to link files, folders, tags, properties, or a web or YouTube link. Dropping on the message box attaches the item to that message only.
