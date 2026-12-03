@@ -186,6 +186,17 @@ const restrictedBrowserStorage = {
     "Use Obsidian's vault-scoped storage through app.loadLocalStorage() / app.saveLocalStorage() instead of raw browser storage.",
 };
 
+// Obsidian shows any hovered element's closest aria-label as a tooltip: https://github.com/Brevilabs/obsidian-copilot-private/issues/216
+const restrictedTextFieldTooltips = {
+  selector:
+    "JSXOpeningElement[name.name=/^(input|textarea|Input|Textarea|ContentEditable)$/]" +
+    ":not(:has(JSXAttribute[name.name='type'][value.value=/^(checkbox|radio|file|range|color|hidden|submit|reset|button|image)$/]))" +
+    " > JSXAttribute[name.name=/^(aria-label|title)$/]",
+  message:
+    "Text fields never carry aria-label or title: Obsidian shows aria-label as a hover tooltip and the browser shows title. " +
+    "Name the field with a visible <label htmlFor>, the `label` prop of <Input> / <Textarea>, or aria-labelledby pointing at a hidden element.",
+};
+
 const restrictedConsoleCalls = [
   {
     selector: "CallExpression[callee.object.name='console'][callee.property.name='log']",
@@ -339,6 +350,7 @@ export default [
         ...restrictedSourceImports,
         restrictedZodSourceImport,
         restrictedBrowserStorage,
+        restrictedTextFieldTooltips,
         ...restrictedConsoleCalls,
       ],
     },

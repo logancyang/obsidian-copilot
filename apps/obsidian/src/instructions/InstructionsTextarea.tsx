@@ -19,7 +19,7 @@ export const InstructionsTextarea: React.FC<InstructionsTextareaProps> = ({
     <Textarea
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      aria-label={label}
+      label={label}
       placeholder="e.g. Put new notes you create in Inbox/ and link them to a related note."
       className={cn("tw-min-h-32 tw-w-full", className)}
     />

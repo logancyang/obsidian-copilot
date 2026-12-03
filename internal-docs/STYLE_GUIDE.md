@@ -89,6 +89,24 @@ in `apps/obsidian/src/agentMode/AGENTS.md` updated to match.
   to force a render. Snapshots must remain referentially stable while their
   semantic value is unchanged; continue to use `useState` for component-owned
   UI state.
+- Never put `aria-label` or `title` on a text field (`<input>`, `<textarea>`,
+  `<Input>`, `<Textarea>`, a Lexical `ContentEditable`). Obsidian shows the
+  `aria-label` of whatever element sits under the pointer, or of its closest
+  ancestor that has one, as a hover tooltip, and the browser does the same with
+  `title`, so the field shows its own name every time the pointer rests on it
+  ([#216](https://github.com/Brevilabs/obsidian-copilot-private/issues/216)).
+  Give the field its accessible name another way:
+  - a visible `<label htmlFor>` when the design already shows a label;
+  - the `label` prop of `<Input>` / `<Textarea>`, which names the field
+    through a hidden element and `aria-labelledby`;
+  - for any other field, `aria-labelledby` pointing at a `tw-sr-only` element,
+    as the chat composer does in `LexicalEditor.tsx`.
+
+  The same applies to a container around a text field: an `aria-label` on
+  the wrapper shows as a tooltip over the field too. `npm run lint` rejects
+  `aria-label` and `title` on text fields (`restrictedTextFieldTooltips` in
+  `eslint.config.mjs`). Tests check the name with
+  `getByRole("textbox", { name })`, not the `aria-label` attribute.
 
 ## Comments
 

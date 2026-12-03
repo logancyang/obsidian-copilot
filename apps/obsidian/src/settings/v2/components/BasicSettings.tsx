@@ -262,7 +262,7 @@ export const BasicSettings: React.FC = () => {
               }}
               placeholder="copilot"
               className="tw-w-full sm:tw-w-[160px]"
-              aria-label="Copilot folder"
+              label="Copilot folder"
             />
             <Button
               variant="secondary"

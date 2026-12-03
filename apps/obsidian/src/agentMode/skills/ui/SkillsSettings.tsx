@@ -337,7 +337,7 @@ export const SkillsSettings: React.FC = () => {
               onChange={(e) => setSearchValue(e.target.value)}
               placeholder="Search skills…"
               className="!tw-w-full !tw-pl-8 sm:!tw-w-64"
-              aria-label="Search skills"
+              label="Search skills"
             />
           </div>
           <span className="tw-text-xs tw-text-muted">{userSkills.length} loaded</span>
