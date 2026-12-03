@@ -1,7 +1,8 @@
 import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
-import { type App, Keymap, SuggestModal, type TFile } from "obsidian";
+import { getSettings, updateSetting } from "@/settings/model";
+import { type App, Keymap, SuggestModal, type TFile, ToggleComponent } from "obsidian";
 
 export const MIYO_NOTE_SEARCH_PROMPT = "Type what the note is about.";
 export const MIYO_NOTE_SEARCH_NO_MATCHES = "No matching notes.";
@@ -54,6 +55,28 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
       this.selectActiveSuggestion(evt);
       return false;
     });
+  }
+
+  onOpen(): void {
+    super.onOpen();
+    // The toggle sits in the search box's row, so it carries the box's divider and leaves room for Obsidian's clear button.
+    // It overlaps the end padding the box keeps for that button, so a narrow window still shows most of the query.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    const boostEl = createDiv({
+      cls: "-tw-ml-9 tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-border-0 tw-border-b tw-border-solid tw-border-secondary tw-pr-12 tw-text-xs tw-text-muted",
+      text: "AI boost",
+    });
+    this.inputEl.insertAdjacentElement("afterend", boostEl);
+    new ToggleComponent(boostEl)
+      .setValue(getSettings().copilotSearchAiBoost)
+      .setTooltip("Re-ranks results with AI")
+      .onChange((on) => {
+        updateSetting("copilotSearchAiBoost", on);
+        this.cancelBoost();
+        if (on) this.scheduleBoost();
+        else if (this.shown) this.showRows(this.shown.rows);
+        this.inputEl.focus();
+      });
   }
 
   onClose(): void {
@@ -156,7 +179,8 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
 
   private scheduleBoost(): void {
     const shown = this.shown;
-    if (!shown || shown.query.length < AI_BOOST_MIN_QUERY_LENGTH) return;
+    if (!shown || !getSettings().copilotSearchAiBoost) return;
+    if (shown.query.length < AI_BOOST_MIN_QUERY_LENGTH) return;
     const version = this.listVersion;
     this.boostTimer = window.setTimeout(() => {
       // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
@@ -167,7 +191,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
         latencyMs: shown.miyoLatencyMs,
       });
       void this.booster.rerank(shown.query, shown.rows).then((boosted) => {
-        // A newer query or a closed dialog makes the ranking stale; a failed ranking leaves the list as it was.
+        // A newer query, AI boost switched off, or a closed dialog makes the ranking stale; a failed ranking leaves the list as it was.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
         if (boosted && version === this.listVersion) this.showRows(boosted);
       });
@@ -177,7 +201,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   private cancelBoost(): void {
     this.listVersion++;
     window.clearTimeout(this.boostTimer);
-    // A boost waiting for the call in flight would still send its query after a newer query or a closed dialog.
+    // A boost waiting for the call in flight would still send its query after a newer query, AI boost switched off, or a closed dialog.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.booster.cancel();
   }
