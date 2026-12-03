@@ -179,7 +179,9 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([crm, privateNote], ["private/"]));
 
-      await expect(search("kowalcyk")).resolves.toEqual([crm]);
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
     });
 
     it("leaves out a file-name match deleted after the dialog opened (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -193,7 +195,9 @@ describe("searchNotesWithMiyo", () => {
         .spyOn(app.vault, "getAbstractFileByPath")
         .mockImplementation((path) => (path === deleted.path ? null : crm));
 
-      await expect(search("kowalcyk")).resolves.toEqual([crm]);
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
     });
 
     it("reads the vault's file list once per dialog instead of on every keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
