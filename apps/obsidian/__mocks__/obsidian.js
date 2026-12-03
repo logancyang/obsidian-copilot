@@ -152,6 +152,33 @@ module.exports = {
     onOpen() {}
     onClose() {}
   },
+  ToggleComponent: class ToggleComponent {
+    constructor(containerEl) {
+      this.toggleEl = containerEl.appendChild(window.document.createElement("div"));
+      this.toggleEl.className = "checkbox-container";
+      this.value = false;
+      this.changeCallback = null;
+      this.toggleEl.addEventListener("click", () => this.setValue(!this.value));
+    }
+    setValue(on) {
+      const changed = this.value !== on;
+      this.value = on;
+      this.toggleEl.classList.toggle("is-enabled", on);
+      if (changed && this.changeCallback) this.changeCallback(on);
+      return this;
+    }
+    getValue() {
+      return this.value;
+    }
+    setTooltip(tooltip) {
+      this.toggleEl.setAttribute("aria-label", tooltip);
+      return this;
+    }
+    onChange(callback) {
+      this.changeCallback = callback;
+      return this;
+    }
+  },
   getAllTags: (cache) => {
     const raw = cache?.frontmatter?.tags ?? cache?.frontmatter?.tag;
     const frontmatterTags = Array.isArray(raw)

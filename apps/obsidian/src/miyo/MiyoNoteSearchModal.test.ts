@@ -10,6 +10,7 @@ import {
   type NoteBooster,
 } from "@/miyo/MiyoNoteSearchModal";
 import type { NoteMatch } from "@/miyo/searchNotesWithMiyo";
+import { getSettings, setSettings } from "@/settings/model";
 import { type App, TFile } from "obsidian";
 
 jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn() }));
@@ -88,6 +89,12 @@ function deferredRanking() {
   return { promise, resolve };
 }
 
+function toggleOf(modal: MiyoNoteSearchModal): HTMLElement {
+  const toggle = modal.inputEl.parentElement?.querySelector<HTMLElement>(".checkbox-container");
+  if (!toggle) throw new Error("No AI boost toggle");
+  return toggle;
+}
+
 function appWithLeaf() {
   const openFile = jest.fn().mockResolvedValue(undefined);
   const getLeaf = jest.fn(() => ({ openFile }));
@@ -98,6 +105,7 @@ describe("MiyoNoteSearchModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
+    setSettings({ copilotSearchAiBoost: true });
   });
   afterEach(() => jest.useRealTimers());
 
@@ -112,6 +120,59 @@ describe("MiyoNoteSearchModal", () => {
 
         expect(modEnter?.[2](evt, { modifiers: "Meta", key: "Enter", vkey: "Enter" })).toBe(false);
         expect(modal.selectActiveSuggestion).toHaveBeenCalledWith(evt);
+      });
+    });
+
+    describe("onOpen()", () => {
+      it("puts an AI boost toggle beside the search box, on by default, with a tooltip saying what it does (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
+
+        modal.onOpen();
+
+        expect(modal.inputEl.nextElementSibling?.textContent).toBe("AI boost");
+        expect(toggleOf(modal).classList.contains("is-enabled")).toBe(true);
+        expect(toggleOf(modal).getAttribute("aria-label")).toBe("Re-ranks results with AI");
+      });
+
+      it("remembers AI boost switched off the next time the dialog opens (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const first = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
+        first.onOpen();
+
+        toggleOf(first).click();
+        const reopened = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
+        reopened.onOpen();
+
+        expect(getSettings().copilotSearchAiBoost).toBe(false);
+        expect(toggleOf(reopened).classList.contains("is-enabled")).toBe(false);
+      });
+
+      it("restores Miyo's order without asking Jev again when AI boost is switched off (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const miyo = [match("Freight renewal.md"), match("media/Vendor agreement.pdf", null)];
+        const booster = boosterAnswering(Promise.resolve([...miyo].reverse()));
+        const modal = new MiyoNoteSearchModal(
+          appWithLeaf().app,
+          jest.fn().mockResolvedValue(miyo),
+          booster
+        );
+        modal.onOpen();
+        await showResults(modal, "vendor pdf");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+        await booster.rerank.mock.results[0].value;
+
+        toggleOf(modal).click();
+
+        expect(resultListOf(modal).values).toEqual(miyo);
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(0);
+      });
+      it("cancels AI boost requests still waiting to be sent when AI boost is switched off, so nothing more goes to Brevilabs (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const booster = idleBooster();
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), booster);
+        modal.onOpen();
+
+        toggleOf(modal).click();
+
+        expect(booster.cancel).toHaveBeenCalled();
       });
     });
 
@@ -398,6 +459,22 @@ describe("MiyoNoteSearchModal", () => {
         );
 
         await showResults(modal, "ab");
+
+        expect(jest.getTimerCount()).toBe(0);
+        expect(booster.rerank).not.toHaveBeenCalled();
+      });
+
+      it("schedules no timer and asks Jev nothing while AI boost is off (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        setSettings({ copilotSearchAiBoost: false });
+        const booster = idleBooster();
+        const modal = new MiyoNoteSearchModal(
+          appWithLeaf().app,
+          jest.fn().mockResolvedValue([match("Meeting notes.md")]),
+          booster
+        );
+
+        await showResults(modal, "meeting notes");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
         expect(jest.getTimerCount()).toBe(0);
         expect(booster.rerank).not.toHaveBeenCalled();
