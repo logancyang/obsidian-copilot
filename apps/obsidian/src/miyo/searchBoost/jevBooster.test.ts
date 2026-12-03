@@ -1,5 +1,6 @@
 import { BrevilabsApiError } from "@/LLMProviders/brevilabsClient";
 import { logInfo } from "@/logger";
+import { BOOST_MIYO_COUNT } from "@/miyo/searchBoost/boostPool";
 import {
   AI_BOOST_TIMEOUT_MS,
   JevBooster,
@@ -170,6 +171,33 @@ describe("jevBooster", () => {
           "Vendor agreement.pdf",
         ]);
         expect(questions.c0.instructions.file.tags).toEqual(["crm"]);
+      });
+
+      it("shows the Miyo snippet and score of a listed note that entered the pool from the newest files, while Jev still gets no snippet for it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const topMiyoRows: NoteMatch[] = Array.from({ length: BOOST_MIYO_COUNT }, (_, index) => ({
+          file: vaultFile(`Notes/Note ${index}.md`),
+          miyoScore: 0.9,
+          snippet: "A closer match",
+        }));
+        const daily = vaultFile("Daily/2026-12-01.md", NOW.getTime());
+        const listedDaily: NoteMatch = { file: daily, miyoScore: 0.01, snippet: "Lisbon trip" };
+        const broca = jest.fn().mockResolvedValue({ c21: { noul: 0.8 } });
+        const booster = new JevBooster(
+          app,
+          { ...searchable, files: [...topMiyoRows.map(({ file }) => file), daily] },
+          { broca },
+          () => NOW
+        );
+
+        const reranked = await booster.rerank("lisbon", [...topMiyoRows, listedDaily]);
+
+        const questions = broca.mock.calls[0][1] as Record<string, JevSearchQuestion>;
+        expect(questions.c21.instructions.file).toMatchObject({
+          name: "2026-12-01.md",
+          search_score: null,
+        });
+        expect(questions.c21.instructions.file).not.toHaveProperty("snippet");
+        expect(reranked?.[0]).toEqual({ ...listedDaily, aiProbability: 0.8 });
       });
 
       it("neither asks Jev about nor lists a newest file deleted since the dialog opened, because choosing it would open nothing (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {

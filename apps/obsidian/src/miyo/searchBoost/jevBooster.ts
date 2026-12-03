@@ -117,11 +117,14 @@ export class JevBooster {
         probabilities: judged.map(({ probability }) => probability),
         latencyMs: Date.now() - startedAt,
       });
+      // The pool keeps Miyo's snippet and score only for Miyo's top matches, but a lifted row shows what the list showed.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+      const listed = new Map(rows.map((row) => [row.file, row]));
       return [
-        ...judged.map(({ file, miyoScore, snippet, probability }) => ({
+        ...judged.map(({ file, probability }) => ({
           file,
-          miyoScore,
-          snippet,
+          miyoScore: listed.get(file)?.miyoScore ?? null,
+          snippet: listed.get(file)?.snippet ?? null,
           aiProbability: probability,
         })),
         ...rows.filter(({ file }) => !this.judgments.has(file)),
