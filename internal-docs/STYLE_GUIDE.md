@@ -89,6 +89,7 @@ in `apps/obsidian/src/agentMode/AGENTS.md` updated to match.
   to force a render. Snapshots must remain referentially stable while their
   semantic value is unchanged; continue to use `useState` for component-owned
   UI state.
+- Name text fields with the `label` prop of `<Input>` / `<Textarea>` or `aria-labelledby`, never `aria-label` or `title`, which Obsidian and the browser show as a hover tooltip.
 
 ## Comments
 
