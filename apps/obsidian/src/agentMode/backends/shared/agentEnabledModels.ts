@@ -1,5 +1,9 @@
 import type { CopilotSettings } from "@/settings/model";
-import { type ConfiguredModel, capabilitiesFromConfiguredInfo } from "@/modelManagement";
+import {
+  type ConfiguredModel,
+  capabilitiesFromConfiguredInfo,
+  compareModelNames,
+} from "@/modelManagement";
 import type { EnabledModelEntry } from "@/agentMode/session/types";
 
 const EMPTY_ENABLED_ENTRIES: readonly EnabledModelEntry[] = Object.freeze([]);
@@ -32,5 +36,7 @@ export function agentOriginEnabledModelEntries(
     });
   }
 
-  return entries.length === 0 ? EMPTY_ENABLED_ENTRIES : entries;
+  return entries.length === 0
+    ? EMPTY_ENABLED_ENTRIES
+    : entries.sort((a, b) => compareModelNames(a.name, b.name));
 }

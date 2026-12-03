@@ -1,4 +1,4 @@
-import { newestModelPerFamily } from "./newestModelPerFamily";
+import { compareModelNames, newestModelPerFamily } from "./modelFamily";
 
 function models(names: string[]): Array<{ baseModelId: string; name: string }> {
   return names.map((name) => ({ baseModelId: `id:${name}`, name }));
@@ -8,7 +8,7 @@ function ids(names: string[]): string[] {
   return names.map((name) => `id:${name}`);
 }
 
-describe("newestModelPerFamily", () => {
+describe("modelFamily", () => {
   describe("newestModelPerFamily()", () => {
     it("keeps the highest version of each family of Codex models and drops the older ones", () => {
       const reported = models([
@@ -82,6 +82,56 @@ describe("newestModelPerFamily", () => {
 
     it("returns nothing for an empty model list", () => {
       expect(newestModelPerFamily([])).toEqual([]);
+    });
+  });
+
+  describe("compareModelNames()", () => {
+    it("groups Claude models by model line, newest first, with the unversioned default in alphabetical place", () => {
+      const names = [
+        "Opus 4.6",
+        "Haiku 4.5",
+        "Fable 5.2",
+        "Opus 5.5",
+        "Default (recommended)",
+        "Fable 5",
+      ];
+
+      expect([...names].sort(compareModelNames)).toEqual([
+        "Default (recommended)",
+        "Fable 5.2",
+        "Fable 5",
+        "Haiku 4.5",
+        "Opus 5.5",
+        "Opus 4.6",
+      ]);
+    });
+
+    it("groups Codex models by tier even though the version comes before the tier name", () => {
+      const names = [
+        "GPT-5.6-Sol",
+        "GPT-6-Astra",
+        "GPT-6.1 Terra",
+        "GPT-6.2-Sol",
+        "GPT-6.2-Astra",
+        "GPT-5.6-Terra",
+      ];
+
+      expect([...names].sort(compareModelNames)).toEqual([
+        "GPT-6.2-Astra",
+        "GPT-6-Astra",
+        "GPT-6.2-Sol",
+        "GPT-5.6-Sol",
+        "GPT-6.1 Terra",
+        "GPT-5.6-Terra",
+      ]);
+    });
+
+    it("orders versions numerically so 5.10 comes before 5.9", () => {
+      expect(["Opus 5.9", "Opus 5.10"].sort(compareModelNames)).toEqual(["Opus 5.10", "Opus 5.9"]);
+    });
+
+    it("treats names that differ only in case or separators as equal", () => {
+      expect(compareModelNames("GPT-6 Sol", "gpt_6-sol")).toBe(0);
     });
   });
 });

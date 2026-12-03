@@ -1,4 +1,3 @@
-import { newestModelPerFamily } from "@/agentMode/backends/shared/newestModelPerFamily";
 import { prefetchConfigEfforts } from "@/agentMode/backends/shared/prefetchConfigEfforts";
 import { Notice } from "obsidian";
 import { resolveEffort } from "@/lib/model-effort";
@@ -38,7 +37,7 @@ import { CODEX_BINARY_NAME } from "./cliSetup";
 import { buildCodexModeMapping, buildCodexModeState } from "./codexModeMapping";
 import { isSupportedCodexAcpPath, inspectCodexAcpPackage, CODEX_MIN_VERSION } from "./codexVersion";
 import { classifyBinaryInstall } from "@/agentMode/backends/shared/binaryCompatibility";
-import { urlDestination } from "@/modelManagement";
+import { newestModelPerFamily, urlDestination } from "@/modelManagement";
 import type { Destination } from "@/types/destination";
 
 const codexBinaryManager = new CodexBinaryManager();

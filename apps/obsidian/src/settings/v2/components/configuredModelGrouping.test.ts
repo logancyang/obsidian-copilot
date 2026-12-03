@@ -406,6 +406,49 @@ describe("configuredModelGrouping", () => {
       expect(routerGroup?.rows.map((r) => r.id)).toEqual(["m-oc2"]);
     });
 
+    it("claude: orders the agent's models by model line, newest first, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1083", () => {
+      const claudeAgent = agentProvider("claude-agent", "claude", "Claude");
+      const candidate = (id: string, displayName: string): Candidate => ({
+        configuredModel: { ...model(id, "claude-agent", id), info: { id, displayName } },
+        provider: claudeAgent,
+        enabled: false,
+      });
+      const partition = {
+        byokPlusCandidates: [],
+        agentOriginCandidates: [
+          candidate("claude-opus-4-8", "Opus 4.8"),
+          candidate("sonnet", "Sonnet 5.5"),
+          candidate("opus", "Opus 5.5"),
+        ],
+      };
+
+      const groups = buildModelEnableGroups(partition, false, "", false);
+
+      expect(groups[0].rows.map((r) => r.label)).toEqual(["Opus 5.5", "Opus 4.8", "Sonnet 5.5"]);
+    });
+
+    it("opencode: keeps the agent's models in the order they were added, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1083", () => {
+      const partition = {
+        byokPlusCandidates: [],
+        agentOriginCandidates: [
+          {
+            configuredModel: model("m2", "oc-agent", "opencode/zeta-2"),
+            provider: ocAgent,
+            enabled: false,
+          },
+          {
+            configuredModel: model("m1", "oc-agent", "opencode/alpha-1"),
+            provider: ocAgent,
+            enabled: false,
+          },
+        ],
+      };
+
+      const groups = buildModelEnableGroups(partition, true, "", false);
+
+      expect(groups[0].rows.map((r) => r.id)).toEqual(["m2", "m1"]);
+    });
+
     it("names each provider group's destination for https://github.com/logancyang/obsidian-copilot/issues/2889", () => {
       const partition = {
         byokPlusCandidates: [
