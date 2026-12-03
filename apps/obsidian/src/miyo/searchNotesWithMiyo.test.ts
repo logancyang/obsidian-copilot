@@ -39,13 +39,14 @@ function filesOf(matches: readonly NoteMatch[]): TFile[] {
   return matches.map(({ file }) => file);
 }
 
-function vaultWith(files: TFile[]): App {
+function vaultWith(files: TFile[], userIgnoreFilters: string[] = []): App {
   const byPath = new Map(files.map((file) => [file.path, file]));
   return {
     vault: {
       getName: () => "Vault",
       getAbstractFileByPath: (path: string) => byPath.get(path) ?? null,
       getFiles: jest.fn(() => files),
+      getConfig: (key: string) => (key === "userIgnoreFilters" ? userIgnoreFilters : undefined),
     },
   } as unknown as App;
 }
@@ -166,6 +167,34 @@ describe("searchNotesWithMiyo", () => {
       mockSearch.mockResolvedValue({ results: [] });
 
       const search = createNoteSearch(vaultWith([crm, savedChat]));
+
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
+    });
+
+    it("leaves out file-name matches in Obsidian's excluded files, which Copilot keeps out of Miyo too (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const privateNote = vaultFile("private/Kowalczyk salary.md");
+      mockSearch.mockResolvedValue({ results: [] });
+
+      const search = createNoteSearch(vaultWith([crm, privateNote], ["private/"]));
+
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
+    });
+
+    it("leaves out a file-name match deleted after the dialog opened (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const deleted = vaultFile("Meeting with Kowalczyk.md");
+      mockSearch.mockResolvedValue({ results: [] });
+      const app = vaultWith([crm, deleted]);
+
+      const search = createNoteSearch(app);
+      jest
+        .spyOn(app.vault, "getAbstractFileByPath")
+        .mockImplementation((path) => (path === deleted.path ? null : crm));
 
       await expect(search("kowalcyk")).resolves.toEqual([
         { file: crm, miyoScore: null, snippet: null },
