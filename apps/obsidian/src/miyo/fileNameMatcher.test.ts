@@ -81,9 +81,17 @@ describe("fileNameMatcher", () => {
       it("ranks a file matching more of the query's words above one matching fewer", () => {
         const paths = ["Meeting with Kowalczyk.md", "Kowalczyk CRM.md"];
 
-        expect(matchedPaths(paths, "kowalcyk crm interview")).toEqual([
+        expect(matchedPaths(paths, "kowalcyk crm")).toEqual([
           "Kowalczyk CRM.md",
           "Meeting with Kowalczyk.md",
+        ]);
+      });
+
+      it("leaves out files whose name matches fewer than half the query's words, so a question's common words list no unrelated names (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+        const paths = ["Book notes - Working in Public.md", "Dim sum in Sheung Wan.md"];
+
+        expect(matchedPaths(paths, "which notes mention dim sum in sheung wan")).toEqual([
+          "Dim sum in Sheung Wan.md",
         ]);
       });
 

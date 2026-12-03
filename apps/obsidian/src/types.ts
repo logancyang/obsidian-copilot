@@ -6,6 +6,7 @@ declare module "obsidian" {
     getBacklinksForFile(file: TFile): {
       data: Map<string, unknown>;
     } | null;
+    isUserIgnored(path: string): boolean;
   }
 
   interface Editor {
