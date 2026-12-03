@@ -923,9 +923,16 @@ export class AgentSession implements ChatStateHost, ChatView {
 
       const hasWebTabs = (context?.webTabs?.length ?? 0) > 0;
       const webTabBlock = hasWebTabs ? await serializeWebTabContext(context) : "";
-      // A chat starts while connector tools may still be loading, so its first message waits for them to reach the agent.
+      // A chat starts while connector tools may still be loading, so its first message waits for them to reach the agent, unless the user stops it first.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
-      if (!this.firstPromptSent && this.whenToolsLoaded) await this.whenToolsLoaded();
+      if (!this.firstPromptSent && this.whenToolsLoaded && !signal.aborted) {
+        await Promise.race([
+          this.whenToolsLoaded(),
+          new Promise<void>((resolve) =>
+            signal.addEventListener("abort", () => resolve(), { once: true })
+          ),
+        ]);
+      }
       // Stop already closed this prompt's reply, so nothing after it may run or open another. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
       if (signal.aborted || this.disposed) return { stopReason: "cancelled" };
       if (this.isOnModelNotEnabled()) {

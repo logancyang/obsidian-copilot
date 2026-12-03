@@ -928,6 +928,22 @@ describe("connectorTools", () => {
         expect(listener).toHaveBeenCalledTimes(2);
       });
 
+      it(`starts saved custom connectors when connector access turns on and tells the listener once their tools are listed (${LIST_CHANGED_ISSUE})`, async () => {
+        const fake = setUp({ enabled: false });
+        fake.addCustom(ECHO_JSON);
+        const toolNames = () => fake.tools.tools().map(({ name }) => name);
+        const echoListed = new Promise<void>((resolve) =>
+          fake.tools.subscribeToToolSetChange(() => {
+            if (toolNames().includes("echo_echo")) resolve();
+          })
+        );
+
+        fake.setEnabled(true);
+        await echoListed;
+
+        expect(fake.custom.getSnapshot().connectors[0].status.kind).toBe("connected");
+      });
+
       it(`tells the listener when the connectors entitlement turning off takes listed tools away (${LIST_CHANGED_ISSUE})`, async () => {
         const fake = setUp();
         await fake.tools.refresh();

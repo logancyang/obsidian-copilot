@@ -197,10 +197,16 @@ export class ConnectorTools {
       last = next;
       listener();
     };
+    const onEnabledChange = (): void => {
+      // Saved custom connectors start only while connector access is on, so turning it on starts them for the chats already open.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1094
+      if (this.deps.isEnabled()) void this.deps.custom?.refresh();
+      onChange();
+    };
     const unsubscribers = [
       this.subscribe(onChange),
       this.deps.manager.subscribe(onChange),
-      this.deps.subscribeToEnabledChange(onChange),
+      this.deps.subscribeToEnabledChange(onEnabledChange),
       ...(this.deps.custom ? [this.deps.custom.subscribe(onChange)] : []),
     ];
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());

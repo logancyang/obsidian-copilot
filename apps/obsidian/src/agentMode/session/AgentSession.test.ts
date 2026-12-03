@@ -1511,20 +1511,17 @@ describe("AgentSession", () => {
         ]);
       });
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 sends nothing when the user stops the first message while connector tools are still loading", async () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 ends the first message as cancelled at Stop, without waiting for connector tools still loading, and sends nothing", async () => {
         const mock = makeMockBackend();
-        let finishLoading = (): void => {};
-        const whenToolsLoaded = jest.fn(
-          () => new Promise<void>((resolve) => (finishLoading = resolve))
-        );
+        const whenToolsLoaded = jest.fn(() => new Promise<void>(() => {}));
         const session = makeSession(mock, { whenToolsLoaded });
 
         const first = session.sendPrompt("find my Linear issues").turn;
         await waitFor(() => expect(whenToolsLoaded).toHaveBeenCalledTimes(1));
         await session.cancel();
-        finishLoading();
 
         await expect(first).resolves.toBe("cancelled");
+        expect(session.getStatus()).toBe("idle");
         expect(mock.prompt).not.toHaveBeenCalled();
       });
 
