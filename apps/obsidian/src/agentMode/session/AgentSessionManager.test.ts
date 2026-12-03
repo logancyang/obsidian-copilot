@@ -521,11 +521,13 @@ const FEEDBACK_CHANNEL = Object.freeze({
 
 function buildCopilotMcpServer({
   connect = jest.fn(async () => FEEDBACK_CHANNEL),
-}: { connect?: jest.Mock } = {}) {
+  whenToolsLoaded = jest.fn(async () => {}),
+}: { connect?: jest.Mock; whenToolsLoaded?: jest.Mock } = {}) {
   return {
     connect,
     disconnect: jest.fn(),
     notifyToolsChanged: jest.fn(),
+    whenToolsLoaded,
     dispose: jest.fn(),
   };
 }
@@ -1210,6 +1212,27 @@ describe("AgentSessionManager", () => {
         );
         const findChat = copilotMcpServer.connect.mock.calls[0][2] as FindCallingChat;
         expect(findChat(null)).toBe(session);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 gives a new chat the Copilot MCP server's wait for connector tools still loading", async () => {
+        let finishLoading = (): void => {};
+        const whenToolsLoaded = jest.fn(
+          () => new Promise<void>((resolve) => (finishLoading = resolve))
+        );
+        const mgr = buildManager({
+          copilotMcpServer: buildCopilotMcpServer({ whenToolsLoaded }),
+        });
+
+        await mgr.createSession();
+        const { whenToolsLoaded: chatWait } = sessionCreateSpy.mock.calls.at(-1)![0];
+        let loaded = false;
+        const waiting = chatWait!().then(() => (loaded = true));
+        expect(loaded).toBe(false);
+        finishLoading();
+        await waiting;
+
+        expect(whenToolsLoaded).toHaveBeenCalledTimes(1);
+        expect(loaded).toBe(true);
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/987 names the agent an agent's own chat runs as when it attaches the Copilot MCP server", async () => {

@@ -7,7 +7,7 @@ describe("codexConfigEnv", () => {
         model_context_window: 1_000_000,
         model_auto_compact_token_limit: 500_000,
         suppress_unstable_features_warning: true,
-        features: { default_mode_request_user_input: true },
+        features: { default_mode_request_user_input: true, mcp_tool_list_changed: true },
         developer_instructions: "Use the vault.",
         approval_policy: "on-request",
         approvals_reviewer: "user",
@@ -31,7 +31,7 @@ describe("codexConfigEnv", () => {
         model_context_window: 400_000,
         model_auto_compact_token_limit: 300_000,
         suppress_unstable_features_warning: true,
-        features: { default_mode_request_user_input: true },
+        features: { default_mode_request_user_input: true, mcp_tool_list_changed: true },
         developer_instructions: "Use the vault.",
         approval_policy: "on-request",
         approvals_reviewer: "user",
@@ -45,6 +45,7 @@ describe("codexConfigEnv", () => {
       expect(JSON.parse(mergeCodexConfigEnv(existing, "Use the vault.")).features).toEqual({
         unified_exec: true,
         default_mode_request_user_input: true,
+        mcp_tool_list_changed: true,
       });
     });
 
@@ -53,7 +54,22 @@ describe("codexConfigEnv", () => {
 
       expect(JSON.parse(mergeCodexConfigEnv(existing, "Use the vault.")).features).toEqual({
         default_mode_request_user_input: false,
+        mcp_tool_list_changed: true,
       });
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 has Codex list Copilot's tools again when told they changed, unless CODEX_CONFIG turns that off", () => {
+      expect(
+        JSON.parse(mergeCodexConfigEnv(undefined, "Use the vault.")).features.mcp_tool_list_changed
+      ).toBe(true);
+      expect(
+        JSON.parse(
+          mergeCodexConfigEnv(
+            JSON.stringify({ features: { mcp_tool_list_changed: false } }),
+            "Use the vault."
+          )
+        ).features.mcp_tool_list_changed
+      ).toBe(false);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/956 keeps Codex's warning about the question feature out of a reopened chat's reply unless CODEX_CONFIG asks for it", () => {

@@ -26,6 +26,7 @@ const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/857"
 const CUSTOM_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/862";
 const TOOLS_PAGE_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/878";
 const LISTING_LOOP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1030";
+const LIST_CHANGED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1094";
 const ECHO_JSON = JSON.stringify({ name: "Echo", command: "echo", env: { FAKE_KEY: "k" } });
 
 const NOTION: ConnectorCatalogEntry = {
@@ -582,24 +583,6 @@ describe("connectorTools", () => {
       });
     });
 
-    describe("forget()", () => {
-      it(`stops counting a closed chat's tool list, so a service logging in again leaves the chats that listed it quiet (${ISSUE})`, async () => {
-        const fake = setUp();
-        const listener = jest.fn();
-        fake.tools.subscribeToToolSetChange(listener);
-        await fake.tools.refresh();
-        fake.tools.tools({ sessionKey: "chat-a", backendId: "claude" });
-        fake.logins.set("c-notion", { status: "needs-login" });
-        await fake.tools.refresh();
-        fake.tools.tools({ sessionKey: "chat-b", backendId: "claude" });
-
-        fake.tools.forget("chat-b");
-        await fake.manager.reconnect("c-notion");
-
-        expect(listener).not.toHaveBeenCalled();
-      });
-    });
-
     describe("dispose()", () => {
       it("closes every connected service's connections as it is called and stops offering their tools", async () => {
         const fake = setUp({
@@ -860,149 +843,101 @@ describe("connectorTools", () => {
     });
 
     describe("subscribeToToolSetChange()", () => {
-      it("tells the listener when a service is connected or disconnected, for every backend, until it unsubscribes", async () => {
+      it(`tells the listener when a connected service's tools are first listed or disconnected, until it unsubscribes (${LIST_CHANGED_ISSUE})`, async () => {
         const fake = setUp();
         const listener = jest.fn();
         const unsubscribe = fake.tools.subscribeToToolSetChange(listener);
 
-        await fake.manager.connect("atlassian");
+        await fake.tools.refresh();
         expect(listener).toHaveBeenCalledTimes(1);
-        expect(listener.mock.calls[0][0]("claude")).toBe(true);
         await fake.manager.disconnect("c-notion");
         expect(listener).toHaveBeenCalledTimes(2);
         unsubscribe();
-        await fake.manager.disconnect(fake.manager.getSnapshot().connections[0].id);
+        await fake.manager.connect("atlassian");
+        await fake.tools.refresh();
 
         expect(listener).toHaveBeenCalledTimes(2);
       });
 
-      it("stays quiet when a listed service's login expires and comes back, since the chats that listed it keep its tools", async () => {
+      it(`lists the tools of a service that logs in while chats are open and tells the listener once they load (${LIST_CHANGED_ISSUE})`, async () => {
         const fake = setUp();
+        fake.logins.set("c-notion", { status: "needs-login" });
+        await fake.tools.refresh();
+        const listener = jest.fn();
+        const toolsChanged = new Promise<void>((resolve) => listener.mockImplementation(resolve));
+        fake.tools.subscribeToToolSetChange(listener);
+        fake.notion.validTokens.add("c-notion-token");
+
+        await fake.manager.reconnect("c-notion");
+        await toolsChanged;
+
+        expect(fake.tools.tools().map(({ name }) => name)).toEqual([
+          "notion_search_notes",
+          "notion_create_note",
+        ]);
+        expect(listener).toHaveBeenCalledTimes(1);
+      });
+
+      it(`stays quiet when a refresh lists the same tools again (${LIST_CHANGED_ISSUE})`, async () => {
+        const fake = setUp();
+        await fake.tools.refresh();
         const listener = jest.fn();
         fake.tools.subscribeToToolSetChange(listener);
+
         await fake.tools.refresh();
-        fake.tools.tools({ sessionKey: "chat-a", backendId: "claude" });
 
-        fake.manager.reportStatus("c-notion", "needs-login");
-        await fake.manager.reconnect("c-notion");
-
-        expect(fake.statusOf("c-notion")).toBe("connected");
         expect(listener).not.toHaveBeenCalled();
       });
 
-      it(`tells the listener about the backend of a chat that started while a service needed a login, once that service logs in again (${ISSUE})`, async () => {
-        const fake = setUp();
-        const listener = jest.fn();
-        fake.tools.subscribeToToolSetChange(listener);
-        fake.logins.set("c-notion", { status: "needs-login" });
-        await fake.tools.refresh();
-        fake.tools.tools({ sessionKey: "chat-b", backendId: "codex" });
-        expect(listener).not.toHaveBeenCalled();
-
-        await fake.manager.reconnect("c-notion");
-
-        expect(fake.statusOf("c-notion")).toBe("connected");
-        expect(listener).toHaveBeenCalledTimes(1);
-        expect(listener.mock.calls[0][0]("codex")).toBe(true);
-        expect(listener.mock.calls[0][0]("claude")).toBe(false);
-      });
-
-      it(`tells the listener when a service logs in again that an earlier chat listed but a chat started while it needed a login did not (${ISSUE})`, async () => {
-        const fake = setUp();
-        const listener = jest.fn();
-        fake.tools.subscribeToToolSetChange(listener);
-        await fake.tools.refresh();
-        fake.tools.tools({ sessionKey: "chat-a", backendId: "claude" });
-        fake.logins.set("c-notion", { status: "needs-login" });
-        await fake.tools.refresh();
-        expect(fake.tools.tools({ sessionKey: "chat-b", backendId: "claude" })).toEqual([]);
-
-        await fake.manager.reconnect("c-notion");
-
-        expect(listener).toHaveBeenCalledTimes(1);
-        expect(listener.mock.calls[0][0]("claude")).toBe(true);
-      });
-
-      it(`stays quiet while a connected service that can't be reached fails its tool listing in every new chat, so the agent isn't restarted in a loop (${LISTING_LOOP_ISSUE})`, async () => {
+      it(`stays quiet while a connected service that can't be reached fails its tool listing in every new chat (${LISTING_LOOP_ISSUE})`, async () => {
         const fake = setUp();
         fake.notion.unreachable = true;
         const listener = jest.fn();
         fake.tools.subscribeToToolSetChange(listener);
 
-        for (const sessionKey of ["chat-a", "chat-b", "chat-c"]) {
-          await fake.tools.refresh();
-          fake.tools.tools({ sessionKey, backendId: "opencode" });
-        }
+        for (let chat = 0; chat < 3; chat++) await fake.tools.refresh();
 
         expect(fake.statusOf("c-notion")).toBe("unreachable");
         expect(listener).not.toHaveBeenCalled();
       });
 
-      it(`tells only the backend of a chat that started while a service couldn't be reached, once a later chat lists that service's tools (${LISTING_LOOP_ISSUE})`, async () => {
+      it(`tells the listener once a service that couldn't be reached lists its tools (${LIST_CHANGED_ISSUE})`, async () => {
         const fake = setUp();
         fake.notion.unreachable = true;
+        await fake.tools.refresh();
         const listener = jest.fn();
         fake.tools.subscribeToToolSetChange(listener);
-        await fake.tools.refresh();
-        fake.tools.tools({ sessionKey: "chat-a", backendId: "opencode" });
         fake.notion.unreachable = false;
 
         await fake.tools.refresh();
 
         expect(fake.statusOf("c-notion")).toBe("connected");
         expect(listener).toHaveBeenCalledTimes(1);
-        expect(listener.mock.calls[0][0]("opencode")).toBe(true);
-        expect(listener.mock.calls[0][0]("claude")).toBe(false);
       });
 
-      it(`tells every backend when a custom connector is added, edited, turned off or removed: ${CUSTOM_ISSUE}`, async () => {
+      it(`tells the listener when a custom connector's tools appear and when turning it off removes them (${CUSTOM_ISSUE})`, async () => {
         const fake = setUp();
         const listener = jest.fn();
         fake.tools.subscribeToToolSetChange(listener);
 
         fake.addCustom(ECHO_JSON);
         await fake.custom.refresh();
-        fake.custom.edit("echo", JSON.stringify({ name: "Echo", command: "echo2" }));
-        await fake.custom.refresh();
-        fake.custom.setTurnedOff("echo", true);
-        fake.custom.remove("echo");
-
-        expect(listener).toHaveBeenCalledTimes(3);
-        expect(listener.mock.calls.every(([affects]) => affects("opencode"))).toBe(true);
-      });
-
-      it(`tells only the backend of a chat that listed no tools of a custom connector that couldn't start, once it starts in a later chat: ${CUSTOM_ISSUE}`, async () => {
-        const fake = setUp();
-        fake.addCustom(JSON.stringify({ name: "Echo", command: "echo" }));
-        await fake.tools.refresh();
-        expect(fake.custom.getSnapshot().connectors[0].status.kind).toBe("couldnt-start");
-        fake.tools.tools({ sessionKey: "chat-a", backendId: "codex" });
-        const listener = jest.fn();
-        fake.tools.subscribeToToolSetChange(listener);
-        process.env.FAKE_KEY = "from-shell";
-
-        try {
-          await fake.tools.refresh();
-        } finally {
-          delete process.env.FAKE_KEY;
-        }
-
-        expect(fake.custom.getSnapshot().connectors[0].status.kind).toBe("connected");
         expect(listener).toHaveBeenCalledTimes(1);
-        expect(listener.mock.calls[0][0]("codex")).toBe(true);
-        expect(listener.mock.calls[0][0]("claude")).toBe(false);
-      });
-
-      it("tells the listener when the connectors entitlement turns on or off", () => {
-        const fake = setUp({ enabled: false });
-        const listener = jest.fn();
-        fake.tools.subscribeToToolSetChange(listener);
-
-        fake.setEnabled(true);
-        fake.setEnabled(true);
-        fake.setEnabled(false);
+        fake.custom.setTurnedOff("echo", true);
 
         expect(listener).toHaveBeenCalledTimes(2);
+      });
+
+      it(`tells the listener when the connectors entitlement turning off takes listed tools away (${LIST_CHANGED_ISSUE})`, async () => {
+        const fake = setUp();
+        await fake.tools.refresh();
+        const listener = jest.fn();
+        fake.tools.subscribeToToolSetChange(listener);
+
+        fake.setEnabled(false);
+        fake.setEnabled(false);
+
+        expect(listener).toHaveBeenCalledTimes(1);
       });
     });
   });

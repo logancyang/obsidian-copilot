@@ -193,6 +193,8 @@ export class AgentSessionManager {
   private scopeSeq = 0;
   private readonly lastActiveByScope = new Map<ProjectScopeId, string>();
   private readonly detachedFromTabIds = new Set<string>();
+  private readonly whenToolsLoaded = (): Promise<void> =>
+    this.opts.copilotMcpServer?.whenToolsLoaded() ?? Promise.resolve();
   private historyRevision = 0;
   // Loads run one at a time; a request made while one runs shares the single load queued behind it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/808
@@ -830,6 +832,7 @@ export class AgentSessionManager {
       getApp: () => this.app,
       chatExtensions: this.opts.chatExtensions,
       mcpServers,
+      whenToolsLoaded: this.whenToolsLoaded,
       agentSlug,
       agent,
       ...(projectId !== GLOBAL_SCOPE
@@ -939,6 +942,7 @@ export class AgentSessionManager {
       agentSlug: agent.slug,
       agent,
       observeSessionEvent,
+      whenToolsLoaded: this.whenToolsLoaded,
     };
     // Asking the same agent again, as after a restart, carries on its earlier conversation while its agent still keeps it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/945
@@ -2385,6 +2389,7 @@ export class AgentSessionManager {
       chatExtensions: this.opts.chatExtensions,
       agentSlug,
       agent,
+      whenToolsLoaded: this.whenToolsLoaded,
       ...(projectId !== GLOBAL_SCOPE
         ? {
             getProjectContextUpdates: () => this.getProjectContextUpdates(internalId, projectId),
