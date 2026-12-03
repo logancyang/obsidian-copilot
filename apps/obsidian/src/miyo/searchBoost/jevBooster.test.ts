@@ -326,6 +326,23 @@ describe("jevBooster", () => {
       });
     });
 
+    describe("cancel()", () => {
+      it("sends nothing for a query still waiting for the call in flight once it is cancelled (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const first = deferred<Answers>();
+        const broca = jest.fn().mockReturnValueOnce(first.promise);
+        const booster = boosterWith(broca);
+        const running = booster.rerank("kow", rows);
+        const waiting = booster.rerank("kowalczyk", rows);
+
+        booster.cancel();
+        first.resolve({ c0: { noul: 0.5 } });
+
+        await expect(waiting).resolves.toBeNull();
+        await running;
+        expect(broca).toHaveBeenCalledTimes(1);
+      });
+    });
+
     describe("logOpened()", () => {
       it("logs the opened file's pool sources, Miyo rank, and Jev rank", async () => {
         const booster = boosterWith(

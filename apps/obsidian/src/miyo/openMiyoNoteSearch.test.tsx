@@ -33,7 +33,7 @@ jest.mock("@/miyo/searchNotesWithMiyo", () => ({
   createNoteSearch: jest.fn(() => mockNoteSearch),
 }));
 
-const mockBooster = { rerank: jest.fn(), logOpened: jest.fn() };
+const mockBooster = { rerank: jest.fn(), cancel: jest.fn(), logOpened: jest.fn() };
 jest.mock("@/miyo/searchBoost/jevBooster", () => ({
   JevBooster: jest.fn(() => mockBooster),
 }));

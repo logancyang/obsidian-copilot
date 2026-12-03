@@ -16,6 +16,7 @@ type SearchNotes = (query: string) => Promise<readonly NoteMatch[]>;
 
 export interface NoteBooster {
   rerank(query: string, rows: readonly NoteMatch[]): Promise<readonly NoteMatch[] | null>;
+  cancel(): void;
   logOpened(file: TFile): void;
 }
 
@@ -193,6 +194,9 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   private cancelBoost(): void {
     this.listVersion++;
     window.clearTimeout(this.boostTimer);
+    // A boost waiting for the call in flight would still send its query after a newer query, AI boost switched off, or a closed dialog.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    this.booster.cancel();
   }
 
   private get resultList(): ResultList {

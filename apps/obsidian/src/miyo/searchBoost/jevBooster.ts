@@ -137,6 +137,10 @@ export class JevBooster {
     }
   }
 
+  cancel(): void {
+    this.newestRequest++;
+  }
+
   logOpened(file: TFile): void {
     logInfo("[Copilot search] Opened a result", this.judgments.get(file) ?? "outside AI boost");
   }

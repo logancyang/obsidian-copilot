@@ -56,7 +56,7 @@ function deferred(): Deferred {
 }
 
 function idleBooster(): NoteBooster {
-  return { rerank: jest.fn().mockResolvedValue(null), logOpened: jest.fn() };
+  return { rerank: jest.fn().mockResolvedValue(null), cancel: jest.fn(), logOpened: jest.fn() };
 }
 
 interface ResultList {
@@ -78,7 +78,7 @@ async function showResults(modal: MiyoNoteSearchModal, query: string): Promise<N
 function boosterAnswering(...rankings: Array<Promise<readonly NoteMatch[] | null>>) {
   const rerank = jest.fn();
   rankings.forEach((ranking) => rerank.mockReturnValueOnce(ranking));
-  return { rerank, logOpened: jest.fn() };
+  return { rerank, cancel: jest.fn(), logOpened: jest.fn() };
 }
 
 function deferredRanking() {
@@ -151,6 +151,15 @@ describe("MiyoNoteSearchModal", () => {
         expect(resultListOf(modal).values).toEqual(miyo);
         expect(booster.rerank).toHaveBeenCalledTimes(1);
         expect(jest.getTimerCount()).toBe(0);
+      });
+      it("cancels AI boost requests still waiting to be sent when AI boost is switched off, so nothing more goes to Brevilabs (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const booster = idleBooster();
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), booster);
+        modal.onOpen();
+
+        toggleOf(modal).click();
+
+        expect(booster.cancel).toHaveBeenCalled();
       });
     });
 
