@@ -112,6 +112,12 @@ describe("fileNameMatcher", () => {
         ]);
       });
 
+      it("keeps vowel signs inside a word, so a Hindi word matches only names containing it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+        const paths = ["हिन्दी कविता.md", "नदी किनारे.md", "दिल्ली यात्रा.md"];
+
+        expect(matchedPaths(paths, "हिन्दी")).toEqual(["हिन्दी कविता.md"]);
+      });
+
       it("returns the shared empty list when no file name matches", () => {
         expect(new FileNameIndex(["Weekly sync.md"]).match("kowalczyk")).toBe(
           EMPTY_FILE_NAME_MATCHES

@@ -16,7 +16,9 @@ interface IndexedWord {
 
 export const EMPTY_FILE_NAME_MATCHES: readonly FileNameMatch[] = Object.freeze([]);
 
-const WORD_SEPARATOR = /[^\p{L}\p{N}]+/u;
+// Vowel signs and accents are marks, not letters; splitting on them breaks a Hindi word into consonants that match unrelated names.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+const WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u;
 const RECIPROCAL_RANK_OFFSET = 60;
 
 function wordsOf(text: string): Set<string> {
