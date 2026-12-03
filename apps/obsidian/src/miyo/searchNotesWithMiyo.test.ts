@@ -160,6 +160,20 @@ describe("searchNotesWithMiyo", () => {
       await expect(search("kowalcyk")).resolves.toEqual([crm]);
     });
 
+    it("leaves out a file-name match deleted after the dialog opened (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const deleted = vaultFile("Meeting with Kowalczyk.md");
+      mockSearch.mockResolvedValue({ results: [] });
+      const app = vaultWith([crm, deleted]);
+
+      const search = createNoteSearch(app);
+      jest
+        .spyOn(app.vault, "getAbstractFileByPath")
+        .mockImplementation((path) => (path === deleted.path ? null : crm));
+
+      await expect(search("kowalcyk")).resolves.toEqual([crm]);
+    });
+
     it("reads the vault's file list once per dialog instead of on every keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
       mockSearch.mockResolvedValue({ results: [] });
       const app = vaultWith([vaultFile("CRM/Kowalczyk.md")]);

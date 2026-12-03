@@ -65,13 +65,14 @@ export function createNoteSearch(app: App): (query: string) => Promise<readonly 
   const files = app.vault
     .getFiles()
     .filter((file) => !matchSystemRoots(file.path, excludedFolders));
-  const filesByPath = new Map(files.map((file) => [file.path, file]));
   const fileNames = new FileNameIndex(files.map((file) => file.path));
   return async (query) => {
     const miyoFiles = await searchNotesWithMiyo(app, query, getSettings());
     const nameMatches = fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
-      const item = filesByPath.get(path);
-      return item ? [{ item, matchesEveryWord }] : [];
+      // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+      const item = app.vault.getAbstractFileByPath(path);
+      return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
     });
     const fused = fuseWithFileNameMatches(miyoFiles, nameMatches);
     return fused.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : fused;
