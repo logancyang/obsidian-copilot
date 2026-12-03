@@ -1,14 +1,23 @@
+import { logFileManager } from "@/logFileManager";
+import { FileNameIndex, fuseWithFileNameMatches } from "@/miyo/fileNameMatcher";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
 import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
-import type { CopilotSettings } from "@/settings/model";
+import { getCopilotOwnedFolders, matchSystemRoots } from "@/search/searchUtils";
+import { type CopilotSettings, getSettings } from "@/settings/model";
 import { withTimeout } from "@/utils";
 import { type App, TFile } from "obsidian";
 
 export const MIYO_NOTE_SEARCH_TIMEOUT_MS = 8000;
 
 export const EMPTY_MIYO_NOTE_MATCHES: readonly TFile[] = Object.freeze([]);
+
+// Miyo's folder rules miss files at the top of the Copilot folder and regex entries in Obsidian's Excluded files, so Miyo indexes those files and would list them.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+function isHiddenFromSearch(app: App, path: string): boolean {
+  return path === logFileManager.getLogPath() || app.metadataCache.isUserIgnored(path);
+}
 
 export async function searchNotesWithMiyo(
   app: App,
@@ -40,8 +49,34 @@ export async function searchNotesWithMiyo(
     const file = app.vault.getAbstractFileByPath(path);
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    if (!(file instanceof TFile)) continue;
+    if (!(file instanceof TFile) || isHiddenFromSearch(app, path)) continue;
     files.push(file);
   }
   return files.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : files;
+}
+
+export function createNoteSearch(app: App): (query: string) => Promise<readonly TFile[]> {
+  // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
+  // The index is built once per dialog so typing stays responsive in a 10,000-file vault.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+  // Miyo is registered without Copilot's own folders, so their names would bring them back into the list.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+  const copilotFolders = getCopilotOwnedFolders(app, getSettings());
+  const files = app.vault
+    .getFiles()
+    .filter(
+      (file) => !matchSystemRoots(file.path, copilotFolders) && !isHiddenFromSearch(app, file.path)
+    );
+  const fileNames = new FileNameIndex(files.map((file) => file.path));
+  return async (query) => {
+    const miyoFiles = await searchNotesWithMiyo(app, query, getSettings());
+    const nameMatches = fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
+      // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+      const item = app.vault.getAbstractFileByPath(path);
+      return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
+    });
+    const fused = fuseWithFileNameMatches(miyoFiles, nameMatches);
+    return fused.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : fused;
+  };
 }
