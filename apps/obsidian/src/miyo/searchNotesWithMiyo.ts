@@ -1,9 +1,17 @@
-import { FileNameIndex, fuseWithFileNameMatches } from "@/miyo/fileNameMatcher";
+import {
+  FileNameIndex,
+  fuseWithFileNameMatches,
+  type RankedFileNameMatch,
+} from "@/miyo/fileNameMatcher";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
 import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
-import { getCopilotOwnedFolders, matchSystemRoots } from "@/search/searchUtils";
+import {
+  extractAppIgnoreSettings,
+  getCopilotOwnedFolders,
+  matchSystemRoots,
+} from "@/search/searchUtils";
 import { type CopilotSettings, getSettings } from "@/settings/model";
 import { withTimeout } from "@/utils";
 import { type App, TFile } from "obsidian";
@@ -14,6 +22,12 @@ export interface NoteMatch {
   readonly file: TFile;
   readonly miyoScore: number | null;
   readonly snippet: string | null;
+  readonly aiProbability?: number;
+}
+
+export interface SearchableFiles {
+  readonly files: readonly TFile[];
+  matchFileNames(query: string): RankedFileNameMatch<TFile>[];
 }
 
 export const EMPTY_MIYO_NOTE_MATCHES: readonly NoteMatch[] = Object.freeze([]);
@@ -54,26 +68,42 @@ export async function searchNotesWithMiyo(
   return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
 }
 
-export function createNoteSearch(app: App): (query: string) => Promise<readonly NoteMatch[]> {
+export function indexSearchableFiles(app: App): SearchableFiles {
+  // Miyo is registered without Copilot's own folders and Obsidian's excluded files, so their names would bring them back into the list.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+  const excludedFolders = [
+    ...getCopilotOwnedFolders(app, getSettings()),
+    ...extractAppIgnoreSettings(app),
+  ];
+  const files = app.vault
+    .getFiles()
+    .filter((file) => !matchSystemRoots(file.path, excludedFolders));
+  const fileNames = new FileNameIndex(files.map((file) => file.path));
+  return {
+    files,
+    matchFileNames: (query) =>
+      fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
+        // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+        const item = app.vault.getAbstractFileByPath(path);
+        return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
+      }),
+  };
+}
+
+export function createNoteSearch(
+  app: App,
   // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
   // The index is built once per dialog so typing stays responsive in a 10,000-file vault.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-  // Miyo is registered without Copilot's own folders, such as saved chats, so their names would bring them back into the list.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-  const copilotFolders = getCopilotOwnedFolders(app, getSettings());
-  const files = app.vault.getFiles().filter((file) => !matchSystemRoots(file.path, copilotFolders));
-  const filesByPath = new Map(files.map((file) => [file.path, file]));
-  const fileNames = new FileNameIndex(files.map((file) => file.path));
+  files: SearchableFiles = indexSearchableFiles(app)
+): (query: string) => Promise<readonly NoteMatch[]> {
   return async (query) => {
     const miyoMatches = await searchNotesWithMiyo(app, query, getSettings());
     const miyoMatchByFile = new Map(miyoMatches.map((match) => [match.file, match]));
-    const nameMatches = fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
-      const item = filesByPath.get(path);
-      return item ? [{ item, matchesEveryWord }] : [];
-    });
     const fused = fuseWithFileNameMatches(
       miyoMatches.map((match) => match.file),
-      nameMatches
+      files.matchFileNames(query)
     );
     if (fused.length === 0) return EMPTY_MIYO_NOTE_MATCHES;
     return fused.map(

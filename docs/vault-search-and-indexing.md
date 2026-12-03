@@ -82,6 +82,8 @@ The scope is a retrieval preference, not a security boundary. Keep Miyo's regist
 
 Run **Open Copilot search** from the command palette and type what the note is about. Copilot search uses Miyo to find notes in this vault by meaning, not only by their names, and lists them most relevant first. Notes whose file names contain a word you typed also appear, even when you misspell it by a letter or two. Each result shows the note's name, folder, file type, and last modified date. Notes Miyo found also show a line from the note and Miyo's relevance score. Press **Enter** to open a note, or **Cmd/Ctrl+Enter** to open it in a new tab. The command appears while Miyo is connected.
 
+**AI boost** is on by default. About half a second after you stop typing, AI re-ranks the results using each file's name, type, dates, tags, and Miyo's snippet, so a search like "the PDF I added today" puts that file first. Re-ranked results show a match percentage in place of Miyo's score. A note you moved to stays highlighted. If AI boost is slow or unavailable, the results stay in Miyo's order. Turn it off with the **AI boost** toggle beside the search box; Copilot remembers your choice. [Service data routes](copilot-plus-and-self-host.md#understand-service-data-routes) lists what it sends.
+
 Copilot search is a preview for Supporters. Without Supporter access, the command opens a dialog with **Already a Supporter? Enter your license key** and **See plans**.
 
 ### Relevant Notes

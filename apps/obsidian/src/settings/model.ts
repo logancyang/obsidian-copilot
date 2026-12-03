@@ -104,6 +104,7 @@ export interface CopilotSettings {
   miyoSearchMaxResults: number;
   miyoSearchMaxVariants: number;
   relevantNotesLiveUpdate: boolean;
+  copilotSearchAiBoost: boolean;
   miyoServerUrl: string;
   miyoConnectionMode?: "local" | "remote";
   selfHostSearchProvider: SelfHostSearchProvider;
@@ -553,6 +554,10 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
 
   if (typeof sanitizedSettings.relevantNotesLiveUpdate !== "boolean") {
     sanitizedSettings.relevantNotesLiveUpdate = DEFAULT_SETTINGS.relevantNotesLiveUpdate;
+  }
+
+  if (typeof sanitizedSettings.copilotSearchAiBoost !== "boolean") {
+    sanitizedSettings.copilotSearchAiBoost = DEFAULT_SETTINGS.copilotSearchAiBoost;
   }
 
   if (typeof sanitizedSettings.miyoServerUrl !== "string") {

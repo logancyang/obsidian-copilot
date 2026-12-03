@@ -1,34 +1,80 @@
-import { logError } from "@/logger";
+import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
-import {
-  createNoteSearch,
-  EMPTY_MIYO_NOTE_MATCHES,
-  type NoteMatch,
-} from "@/miyo/searchNotesWithMiyo";
-import { type App, Keymap, SuggestModal } from "obsidian";
+import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
+import { getSettings, updateSetting } from "@/settings/model";
+import { type App, Keymap, SuggestModal, type TFile, ToggleComponent } from "obsidian";
 
 export const MIYO_NOTE_SEARCH_PROMPT = "Type what the note is about.";
 export const MIYO_NOTE_SEARCH_NO_MATCHES = "No matching notes.";
 export const MIYO_NOTE_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
 export const MIYO_NOTE_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
+export const AI_BOOST_SETTLE_MS = 400;
+const AI_BOOST_MIN_QUERY_LENGTH = 3;
 
 type SearchNotes = (query: string) => Promise<readonly NoteMatch[]>;
+
+export interface NoteBooster {
+  rerank(query: string, rows: readonly NoteMatch[]): Promise<readonly NoteMatch[] | null>;
+  logOpened(file: TFile): void;
+}
+
+interface ResultList {
+  values: NoteMatch[] | null;
+  selectedItem: number;
+  setSuggestions(values: NoteMatch[]): void;
+  setSelectedItem(index: number, evt: Event | null): void;
+}
+
+interface ShownResults {
+  readonly query: string;
+  readonly rows: readonly NoteMatch[];
+}
 
 export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   private wantedQuery = "";
   private running: Promise<NoteMatch[]> | null = null;
+  private shown: ShownResults | null = null;
+  private boostTimer: number | undefined;
+  private listVersion = 0;
 
   constructor(
     app: App,
-    private readonly searchNotes: SearchNotes = createNoteSearch(app)
+    private readonly searchNotes: SearchNotes,
+    private readonly booster: NoteBooster
   ) {
     super(app);
     this.setPlaceholder("Search notes by meaning...");
     this.emptyStateText = MIYO_NOTE_SEARCH_PROMPT;
   }
 
+  onOpen(): void {
+    super.onOpen();
+    const boostEl = createDiv({
+      cls: "tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-text-xs tw-text-muted",
+      text: "AI boost",
+    });
+    this.inputEl.insertAdjacentElement("afterend", boostEl);
+    new ToggleComponent(boostEl)
+      .setValue(getSettings().copilotSearchAiBoost)
+      .setTooltip("Re-ranks results with AI")
+      .onChange((on) => {
+        updateSetting("copilotSearchAiBoost", on);
+        this.cancelBoost();
+        if (on) this.scheduleBoost();
+        else if (this.shown) this.showRows(this.shown.rows);
+        this.inputEl.focus();
+      });
+  }
+
+  onClose(): void {
+    super.onClose();
+    this.cancelBoost();
+  }
+
   getSuggestions(query: string): NoteMatch[] | Promise<NoteMatch[]> {
+    this.cancelBoost();
+    this.shown = null;
     this.wantedQuery = query.trim();
     // Obsidian renders whichever search settles last, so one search runs at a time and every caller gets the newest query's results.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
@@ -38,7 +84,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     return this.running;
   }
 
-  renderSuggestion({ file, miyoScore, snippet }: NoteMatch, el: HTMLElement): void {
+  renderSuggestion({ file, miyoScore, snippet, aiProbability }: NoteMatch, el: HTMLElement): void {
     el.addClass("mod-complex");
     const content = el.createDiv({ cls: "suggestion-content" });
     content.createDiv({ cls: "suggestion-title", text: file.basename });
@@ -56,7 +102,14 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
       cls: "tw-ml-1.5",
       text: new Date(file.stat.mtime).toLocaleDateString(undefined, { dateStyle: "medium" }),
     });
-    if (miyoScore !== null) {
+    if (aiProbability !== undefined) {
+      const percent = `${Math.round(aiProbability * 100)}%`;
+      details.createSpan({
+        cls: "tw-ml-1.5",
+        text: percent,
+        attr: { "aria-label": `AI boost ${percent}` },
+      });
+    } else if (miyoScore !== null) {
       const score = miyoScore.toFixed(2);
       details.createSpan({
         cls: "tw-ml-1.5",
@@ -67,6 +120,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   }
 
   onChooseSuggestion({ file }: NoteMatch, evt: MouseEvent | KeyboardEvent): void {
+    this.booster.logOpened(file);
     this.app.workspace
       .getLeaf(Keymap.isModEvent(evt))
       .openFile(file)
@@ -79,9 +133,17 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
         const query = this.wantedQuery;
         if (!query) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
         try {
+          const startedAt = Date.now();
           const matches = await this.searchNotes(query);
+          logInfo("[Copilot search] Miyo", {
+            queryLength: query.length,
+            results: matches.length,
+            latencyMs: Date.now() - startedAt,
+          });
           if (query !== this.wantedQuery) continue;
           this.emptyStateText = MIYO_NOTE_SEARCH_NO_MATCHES;
+          this.shown = { query, rows: matches };
+          this.scheduleBoost();
           return matches as NoteMatch[];
         } catch (error) {
           logError("Miyo note search failed", error);
@@ -98,6 +160,38 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     } finally {
       this.running = null;
     }
+  }
+
+  private scheduleBoost(): void {
+    const shown = this.shown;
+    if (!shown || !getSettings().copilotSearchAiBoost) return;
+    if (shown.query.length < AI_BOOST_MIN_QUERY_LENGTH) return;
+    const version = this.listVersion;
+    this.boostTimer = window.setTimeout(() => {
+      void this.booster.rerank(shown.query, shown.rows).then((boosted) => {
+        // A newer query, AI boost switched off, or a closed dialog makes the ranking stale; a failed ranking leaves the list as it was.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+        if (boosted && version === this.listVersion) this.showRows(boosted);
+      });
+    }, AI_BOOST_SETTLE_MS);
+  }
+
+  private cancelBoost(): void {
+    this.listVersion++;
+    window.clearTimeout(this.boostTimer);
+  }
+
+  private showRows(rows: readonly NoteMatch[]): void {
+    // SuggestModal has no public way to replace its rows or keep a highlight, so AI boost uses its result list directly.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    const list = (this as unknown as { chooser: ResultList }).chooser;
+    // A row the user moved to stays highlighted; the default first-row highlight follows AI boost's best match so Enter opens it.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    const highlighted = list.selectedItem > 0 ? list.values?.[list.selectedItem]?.file : undefined;
+    const shown = rows.slice(0, this.limit);
+    list.setSuggestions(shown);
+    const index = shown.findIndex(({ file }) => file === highlighted);
+    if (index > 0) list.setSelectedItem(index, null);
   }
 
   private showNothing(message: string): NoteMatch[] {
