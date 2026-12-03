@@ -4,7 +4,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea";
 import type { ChatQuoteAnchor, ChatSelectedTextContext } from "@/types/message";
 import { getScrollableParent } from "@/utils/dom/scrollableParent";
-import { MessageSquareText, TextQuote, Trash2 } from "lucide-react";
+import { TextQuote, Trash2 } from "lucide-react";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 
@@ -54,23 +54,12 @@ export function ChatQuoteCommentForm({
   );
 }
 
-interface ChatQuoteMenuProps {
-  onQuote: () => void;
-  onComment: () => void;
-}
-
-export function ChatQuoteMenu({ onQuote, onComment }: ChatQuoteMenuProps) {
+export function ChatQuoteAddButton({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="tw-flex tw-gap-0.5">
-      <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={onQuote}>
-        <TextQuote className="tw-size-4" />
-        Quote
-      </Button>
-      <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={onComment}>
-        <MessageSquareText className="tw-size-4" />
-        Comment
-      </Button>
-    </div>
+    <Button variant="ghost2" size="sm" className={ACTION_CLASS} onClick={onAdd}>
+      <TextQuote className="tw-size-4" />
+      Add to chat
+    </Button>
   );
 }
 
@@ -329,7 +318,7 @@ export function ChatQuotePopover({
   }
 
   if (!passage) return null;
-  const add = (): string => {
+  const add = () => {
     const quote: ChatSelectedTextContext = {
       id: uuidv4(),
       sourceType: "chat",
@@ -339,11 +328,7 @@ export function ChatQuotePopover({
     setQuotes((previous) => [...previous, quote]);
     scopeEl?.ownerDocument.getSelection()?.removeAllRanges();
     setPassage(null);
-    return quote.id;
+    onOpenedChange({ id: quote.id });
   };
-  return popoverContent(
-    passage.target,
-    () => setPassage(null),
-    <ChatQuoteMenu onQuote={add} onComment={() => onOpenedChange({ id: add() })} />
-  );
+  return popoverContent(passage.target, () => setPassage(null), <ChatQuoteAddButton onAdd={add} />);
 }

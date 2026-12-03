@@ -1,6 +1,6 @@
 import {
   ChatQuoteCommentForm,
-  ChatQuoteMenu,
+  ChatQuoteAddButton,
   ChatQuotePopover,
   type OpenedChatQuote,
 } from "@/agentMode/ui/ChatQuotePopover";
@@ -97,7 +97,11 @@ function quotePassage(chat: HTMLElement, node: Node, start?: number, end?: numbe
   act(() => {
     fireEvent.pointerUp(chat);
   });
-  fireEvent.click(screen.getByRole("button", { name: "Quote" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), {
+    key: "Escape",
+    cancelable: true,
+  });
 }
 
 function clickAt(chat: HTMLElement, clientX: number, clientY: number) {
@@ -193,17 +197,14 @@ describe("ChatQuotePopover", () => {
     });
   });
 
-  describe("ChatQuoteMenu()", () => {
-    it("offers Quote and Comment for a selected passage", () => {
-      const onQuote = jest.fn();
-      const onComment = jest.fn();
-      render(<ChatQuoteMenu onQuote={onQuote} onComment={onComment} />);
+  describe("ChatQuoteAddButton()", () => {
+    it("adds the selected passage when Add to chat is chosen", () => {
+      const onAdd = jest.fn();
+      render(<ChatQuoteAddButton onAdd={onAdd} />);
 
-      fireEvent.click(screen.getByRole("button", { name: "Quote" }));
-      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
 
-      expect(onQuote).toHaveBeenCalledTimes(1);
-      expect(onComment).toHaveBeenCalledTimes(1);
+      expect(onAdd).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -222,11 +223,11 @@ describe("ChatQuotePopover", () => {
         },
       ]);
       expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
-      expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
       expect(highlighted("copilot-chat-quote")).toEqual(["Postgres"]);
     });
 
-    it("opens the quote menu for a selection in a popout window, whose ranges are not this window's Range", () => {
+    it("offers Add to chat for a selection in a popout window, whose ranges are not this window's Range", () => {
       const { chat } = renderTranscript();
       const ownRange = window.Range;
       window.Range = class PopoutRange {} as unknown as typeof Range;
@@ -239,17 +240,17 @@ describe("ChatQuotePopover", () => {
         window.Range = ownRange;
       }
 
-      expect(screen.getByRole("button", { name: "Quote" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Add to chat" })).toBeTruthy();
     });
 
-    it("quotes the passage as soon as Comment is chosen and keeps it highlighted while the comment is written", () => {
+    it("quotes the passage on Add to chat and keeps it highlighted while its optional comment is written", () => {
       const { chat, quotes } = renderTranscript();
       select(screen.getByTestId("first").firstChild!, 4, 12);
 
       act(() => {
         fireEvent.pointerUp(chat);
       });
-      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
 
       expect(quotes()).toMatchObject([{ content: "Postgres" }]);
       expect(quotes()[0].comment).toBeUndefined();
@@ -264,13 +265,13 @@ describe("ChatQuotePopover", () => {
       expect(screen.queryByRole("textbox", { name: "Comment" })).toBeNull();
     });
 
-    it("keeps the quote, without a comment, when the comment box opened from Comment is closed", () => {
+    it("keeps the quote, without a comment, when the comment box opened by Add to chat is closed", () => {
       const { chat, quotes } = renderTranscript();
       select(screen.getByTestId("first").firstChild!, 4, 12);
       act(() => {
         fireEvent.pointerUp(chat);
       });
-      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
 
       fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), {
         key: "Escape",
@@ -294,7 +295,7 @@ describe("ChatQuotePopover", () => {
         fireEvent.keyUp(document, { key: "Shift" });
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
       const box = screen.getByRole("textbox", { name: "Comment" });
       document.getSelection()?.removeAllRanges();
       fireEvent.keyUp(box, { key: "Shift" });
@@ -312,7 +313,7 @@ describe("ChatQuotePopover", () => {
         fireEvent.pointerUp(chat);
       });
 
-      expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
     });
 
     it("offers nothing for a selection that crosses from one message into the next, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
@@ -326,7 +327,7 @@ describe("ChatQuotePopover", () => {
         fireEvent.pointerUp(chat);
       });
 
-      expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
     });
 
     it.each([
@@ -344,7 +345,7 @@ describe("ChatQuotePopover", () => {
         fireEvent.pointerUp(chat);
       });
 
-      expect(screen.queryByRole("button", { name: "Quote" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
     });
 
     it("opens a quote clicked in the chat with a darker highlight, and saving a comment turns it into a comment, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {

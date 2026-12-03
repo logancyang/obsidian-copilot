@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import React from "react";
 import {
   ChatQuoteCommentForm,
-  ChatQuoteMenu,
+  ChatQuoteAddButton,
   ChatQuotePopover,
   type OpenedChatQuote,
 } from "@/agentMode/ui/ChatQuotePopover";
@@ -123,7 +123,7 @@ export default meta;
 export const Actions: StoryObj<Props> = {
   render: () => (
     <OverPassage>
-      <ChatQuoteMenu onQuote={() => {}} onComment={() => {}} />
+      <ChatQuoteAddButton onAdd={() => {}} />
     </OverPassage>
   ),
 };
