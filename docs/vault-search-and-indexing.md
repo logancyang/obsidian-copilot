@@ -78,11 +78,11 @@ In chat sources, a result from another folder shows that folder's name, and a re
 
 The scope is a retrieval preference, not a security boundary. Keep Miyo's registered folders intentional, especially when you use an unrestricted scope or connect to a shared remote server.
 
-### Search notes with Miyo
+### Copilot search
 
-Run **Search notes with Miyo** from the command palette and type what the note is about. Miyo finds notes in this vault by meaning, not only by their names, and lists them most relevant first. Press **Enter** to open a note, or **Cmd/Ctrl+Enter** to open it in a new tab. The command appears while Miyo is connected.
+Run **Open Copilot search** from the command palette and type what the note is about. Copilot search uses Miyo to find notes in this vault by meaning, not only by their names, and lists them most relevant first. Press **Enter** to open a note, or **Cmd/Ctrl+Enter** to open it in a new tab. The command appears while Miyo is connected.
 
-Search notes with Miyo is a preview for Supporters. Without Supporter access, the command opens a dialog with **Already a Supporter? Enter your license key** and **See plans**.
+Copilot search is a preview for Supporters. Without Supporter access, the command opens a dialog with **Already a Supporter? Enter your license key** and **See plans**.
 
 ### Relevant Notes
 
