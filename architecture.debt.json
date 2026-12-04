@@ -935,7 +935,6 @@
     ],
     "apps/obsidian/src/lib/model-display-utils.ts": ["@/aiParams"],
     "apps/obsidian/src/lib/model-key.ts": ["@/aiParams"],
-    "apps/obsidian/src/logger.ts": ["@/logFileManager", "@/settings/model"],
     "apps/obsidian/src/miyo/agentMode/miyoCardKind.tsx": ["@/miyo/agentMode/miyoSearchRun"],
     "apps/obsidian/src/miyo/agentMode/miyoSearchRun.ts": [
       "@/agentMode/ui/agentTrail",

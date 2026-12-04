@@ -54,6 +54,8 @@ import { ChatManager } from "@/core/ChatManager";
 import { MessageRepository } from "@/core/MessageRepository";
 import { logError, logFatalError, logInfo, logWarn } from "@/logger";
 import { logFileManager } from "@/logFileManager";
+import { pluginLogSink } from "@/logSink";
+import { setLogSink } from "@copilot/core/logger";
 import {
   createModelManagement,
   plusSyncNeeded,
@@ -233,6 +235,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   // startup work runs in the background and registers what needs loaded settings only after its
   // last await. https://github.com/logancyang/obsidian-copilot/issues/3518
   onload(): void {
+    setLogSink(pluginLogSink);
     this.brevilabsClient = BrevilabsClient.getInstance();
     this.brevilabsClient.setPluginVersion(this.manifest.version);
     installRendererEventsShim();

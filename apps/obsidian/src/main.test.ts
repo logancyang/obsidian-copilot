@@ -127,6 +127,8 @@ import { logError, logFatalError, logInfo, logWarn } from "@/logger";
 import { migrateCommands } from "@/commands/migrator";
 import { migrateSystemPromptsFromSettings } from "@/system-prompts/migration";
 import { logFileManager } from "@/logFileManager";
+import { pluginLogSink } from "@/logSink";
+import { logInfo as coreLogInfo, setLogSink } from "@copilot/core/logger";
 import { flushPersistence, resetPersistenceState } from "@/services/settingsPersistence";
 import { migrateOpenArtifactsFolder } from "@/openArtifacts/openArtifactsLedger";
 import { startActiveWebTabTracking } from "@/services/webViewerService/webViewerServiceSingleton";
@@ -624,6 +626,24 @@ describe("main", () => {
           }
         }
       );
+
+      it("routes logged entries to the plugin log sink before settings load", async () => {
+        setLogSink(null);
+        const write = jest.spyOn(pluginLogSink, "write").mockImplementation(() => undefined);
+        const settings = deferred();
+        const { plugin, finishStartup } = createLoadingPlugin(() => settings.promise);
+
+        try {
+          plugin.onload();
+          coreLogInfo("startup probe");
+
+          expect(write).toHaveBeenCalledWith("info", ["startup probe"]);
+        } finally {
+          write.mockRestore();
+          settings.resolve();
+          await finishStartup();
+        }
+      });
 
       it("returns before settings load so Obsidian can open the vault without waiting for Copilot https://github.com/logancyang/obsidian-copilot/issues/3518", () => {
         const settings = deferred();
