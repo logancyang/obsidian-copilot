@@ -1,6 +1,7 @@
 import { ReactModal } from "@/components/modals/ReactModal";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { cn } from "@/lib/utils";
+import { HOSTED_PROVIDER_DEFINITIONS } from "@/modelManagement/catalog/builtinDefinitions";
 import type { CatalogProvider, ProviderType } from "@/modelManagement/types/catalog";
 import type { ProviderDefinition } from "@/modelManagement/types/runtime";
 import { Plus } from "lucide-react";
@@ -54,17 +55,24 @@ export const AddProviderContent: React.FC<AddProviderContentProps> = ({
 }) => {
   const [query, setQuery] = useState("");
 
+  const byId = useMemo(() => {
+    const providers = new Map(HOSTED_PROVIDER_DEFINITIONS.map((p) => [p.id, p]));
+    for (const provider of catalogProviders) {
+      providers.set(provider.id, catalogToDefinition(provider));
+    }
+    return providers;
+  }, [catalogProviders]);
+
   const { recommended, local, more } = useMemo(() => {
-    const byId = new Map(catalogProviders.map((p) => [p.id, p]));
     const recommended = RECOMMENDED_IDS.map((id) => byId.get(id)).filter(
-      (p): p is CatalogProvider => p !== undefined && matchesQuery(p, query)
+      (p): p is ProviderDefinition => p !== undefined && matchesQuery(p, query)
     );
     const local = localTemplates.filter((t) => matchesQuery(t, query));
-    const more = catalogProviders
+    const more = Array.from(byId.values())
       .filter((p) => !RECOMMENDED_IDS.includes(p.id) && matchesQuery(p, query))
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
     return { recommended, local, more };
-  }, [catalogProviders, localTemplates, query]);
+  }, [byId, localTemplates, query]);
 
   const noMatches = recommended.length === 0 && local.length === 0 && more.length === 0;
 
@@ -86,7 +94,7 @@ export const AddProviderContent: React.FC<AddProviderContentProps> = ({
                   key={p.id}
                   provider={p}
                   description={RECOMMENDED_DESCRIPTIONS[p.id]}
-                  onClick={() => onPick(catalogToDefinition(p))}
+                  onClick={() => onPick(p)}
                 />
               ))}
             </div>
@@ -113,11 +121,7 @@ export const AddProviderContent: React.FC<AddProviderContentProps> = ({
             </div>
             <div className="tw-flex tw-flex-col tw-gap-0.5">
               {more.map((p) => (
-                <ProviderRow
-                  key={p.id}
-                  provider={p}
-                  onClick={() => onPick(catalogToDefinition(p))}
-                />
+                <ProviderRow key={p.id} provider={p} onClick={() => onPick(p)} />
               ))}
             </div>
           </section>
@@ -200,7 +204,7 @@ const TemplateRow: React.FC<TemplateRowProps> = ({ template, onClick }) => {
 };
 
 interface ProviderRowProps {
-  provider: CatalogProvider;
+  provider: ProviderDefinition;
   onClick: () => void;
   description?: string;
 }

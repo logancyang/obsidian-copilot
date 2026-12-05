@@ -1,5 +1,16 @@
 import type { ProviderDefinition } from "@/modelManagement/types/runtime";
 
+export const HOSTED_PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
+  {
+    id: "morse",
+    displayName: "Morse",
+    providerType: "openai-compatible",
+    defaultBaseUrl: "https://inference.trymorse.ai/v1",
+    requiresApiKey: true,
+    modelInputHint: "e.g. z-ai/glm-5.3-flash-uncensored",
+  },
+];
+
 export const LOCAL_PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
   {
     id: "ollama",

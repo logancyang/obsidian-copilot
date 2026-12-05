@@ -167,7 +167,7 @@ Bring Your Own Key connects Copilot directly to a model provider, compatible gat
 ### Add a provider
 
 1. Select **Add a provider**.
-2. Search or choose from **Recommended** providers, **Self-host** templates for Ollama and LM Studio, the dynamic **More providers** catalog, or **Add a custom provider**.
+2. Search or choose from **Recommended** providers, **Self-host** templates for Ollama and LM Studio, **More providers**, or **Add a custom provider**. **More providers** includes the downloaded catalog and a built-in Morse preset. To use Morse, enter your Morse API key and select or enter a model such as `z-ai/glm-5.3-flash-uncensored`.
 3. Complete the configuration and select at least one model.
 4. Select **Save**. New chat models are enabled for Quick Chat and OpenCode automatically; curate each list later under **Basic → Agents**.
 

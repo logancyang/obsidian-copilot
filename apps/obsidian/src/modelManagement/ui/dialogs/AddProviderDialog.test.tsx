@@ -106,6 +106,30 @@ describe("AddProviderDialog", () => {
       expect(onPick.mock.calls[0][0].modelInputHint).toMatch(/claude/i);
     });
 
+    it("offers Morse under More providers even without a downloaded catalog", () => {
+      const { onPick } = renderDialog({ catalogProviders: [] });
+      fireEvent.change(screen.getByPlaceholderText("Search providers…"), {
+        target: { value: "morse" },
+      });
+      const row = screen.getByRole("button", { name: "Add Morse provider" });
+      expect(screen.getByTestId("add-provider-more").contains(row)).toBe(true);
+      fireEvent.click(row);
+      expect(onPick).toHaveBeenCalledWith({
+        id: "morse",
+        displayName: "Morse",
+        providerType: "openai-compatible",
+        defaultBaseUrl: "https://inference.trymorse.ai/v1",
+        requiresApiKey: true,
+        modelInputHint: "e.g. z-ai/glm-5.3-flash-uncensored",
+      });
+    });
+
+    it("picks the downloaded definition once the catalog includes a hosted preset", () => {
+      const { onPick } = renderDialog({ catalogProviders: [makeCatalog("morse", "Morse")] });
+      fireEvent.click(screen.getByRole("button", { name: "Add Morse provider" }));
+      expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ catalogProviderId: "morse" }));
+    });
+
     it("lists local runners in their own group on the first screen", () => {
       renderDialog();
       expect(screen.getByTestId("add-provider-local")).toBeTruthy();
