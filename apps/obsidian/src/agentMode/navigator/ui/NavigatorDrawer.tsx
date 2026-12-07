@@ -9,33 +9,23 @@ import {
 } from "@/agentMode/navigator/ui/SessionsSidebar";
 import { Button } from "@/components/ui/button";
 import { PanelRightClose } from "lucide-react";
-import React, { useCallback, useEffect, useRef } from "react";
-
-const NAVIGATOR_FILLS_PANE_BELOW_PX = 480;
+import React, { useEffect, useRef } from "react";
 
 export interface NavigatorDrawerFrameProps {
   onClose: () => void;
-  children: (closeIfFillingPane: () => void) => React.ReactNode;
+  children: React.ReactNode;
 }
 
 export function NavigatorDrawerFrame({
   onClose,
   children,
 }: NavigatorDrawerFrameProps): React.ReactElement {
-  const frameRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => panelRef.current?.focus(), []);
 
-  // A Navigator that fills the pane hides the chat a pick opens, so the pick also closes it.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
-  const closeIfFillingPane = useCallback(() => {
-    if ((frameRef.current?.clientWidth ?? 0) < NAVIGATOR_FILLS_PANE_BELOW_PX) onClose();
-  }, [onClose]);
-
   return (
     <div
-      ref={frameRef}
       className="tw-absolute tw-inset-0 tw-z-cover tw-overflow-hidden tw-@container/navigator"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -55,7 +45,7 @@ export function NavigatorDrawerFrame({
         tabIndex={-1}
         className="tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 tw-animate-in tw-slide-in-from-right-full @[480px]/navigator:tw-w-80 @[480px]/navigator:tw-border-y-0 @[480px]/navigator:tw-border-l @[480px]/navigator:tw-border-r-0 @[480px]/navigator:tw-border-solid @[480px]/navigator:tw-border-border @[480px]/navigator:tw-shadow-xl"
       >
-        {children(closeIfFillingPane)}
+        {children}
       </div>
     </div>
   );
@@ -90,7 +80,7 @@ export function NavigatorUpsellPanel({ onClose }: NavigatorUpsellPanelProps): Re
   );
 }
 
-export interface NavigatorDrawerProps extends Omit<SessionsSidebarProps, "onPicked"> {
+export interface NavigatorDrawerProps extends SessionsSidebarProps {
   open: boolean;
 }
 
@@ -112,13 +102,11 @@ export function NavigatorDrawer({
 
   return (
     <NavigatorDrawerFrame onClose={onClose}>
-      {(closeIfFillingPane) =>
-        enabled === false ? (
-          <NavigatorUpsellPanel onClose={onClose} />
-        ) : (
-          <SessionsSidebar {...sidebarProps} onClose={onClose} onPicked={closeIfFillingPane} />
-        )
-      }
+      {enabled === false ? (
+        <NavigatorUpsellPanel onClose={onClose} />
+      ) : (
+        <SessionsSidebar {...sidebarProps} onClose={onClose} />
+      )}
     </NavigatorDrawerFrame>
   );
 }

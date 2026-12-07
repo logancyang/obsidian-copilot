@@ -26,7 +26,6 @@ export interface SessionsSidebarProps {
   plugin: CopilotPlugin;
   customAgents: CustomAgentStore | undefined;
   onClose: () => void;
-  onPicked: () => void;
 }
 
 export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
@@ -34,7 +33,6 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   plugin,
   customAgents,
   onClose,
-  onPicked,
 }) => {
   const {
     chatHistoryItems,
@@ -118,7 +116,7 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
 
   const handleOpenProject = useCallback(
     async (projectId: string) => {
-      onPicked();
+      onClose();
       try {
         await manager.openProjectLanding(projectId);
         await plugin.activateAgentView();
@@ -127,16 +125,16 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
         new Notice("Failed to open project. Please try again.");
       }
     },
-    [manager, plugin, onPicked]
+    [manager, plugin, onClose]
   );
 
   const handleCreateProject = useCallback(
     async (name: string) => {
       await createProjectAndEnter(app, manager, name);
-      onPicked();
+      onClose();
       await plugin.activateAgentView();
     },
-    [app, manager, plugin, onPicked]
+    [app, manager, plugin, onClose]
   );
 
   const handleCloseSession = useCallback(
@@ -197,10 +195,10 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
 
   const handleOpenChat = useCallback(
     async (id: string) => {
-      onPicked();
+      onClose();
       await loadChat(id);
     },
-    [loadChat, onPicked]
+    [loadChat, onClose]
   );
 
   const handleProjectDeleted = useCallback(

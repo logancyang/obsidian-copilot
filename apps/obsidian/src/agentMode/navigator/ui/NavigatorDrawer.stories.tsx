@@ -37,36 +37,34 @@ function DrawerInPane({ upsell = false }: DrawerInPaneProps): React.ReactElement
           before their first chat.
         </div>
         <NavigatorDrawerFrame onClose={noop}>
-          {() =>
-            upsell ? (
-              <NavigatorUpsellPanel onClose={noop} />
-            ) : (
-              <SessionsSidebarPanel
-                items={items}
-                projects={[sidebarProject("garden", "Garden plans")]}
-                expandedProjectIds={new Set(["garden"])}
-                projectOrder={none}
-                activeProjectId=""
-                activeChatIds={new Set(["chats/recent-1.md"])}
-                runningChatIds={new Set(["chats/recent-1.md"])}
-                waitingChatIds={none}
-                attentionChatIds={none}
-                openChatIds={new Set(["chats/recent-1.md"])}
-                collapsedGroups={none}
-                onToggleGroup={noop}
-                actions={inertChatActions({ onCloseSession: async () => {} })}
-                onNewChat={noop}
-                onOpenChat={noop}
-                onToggleProject={noop}
-                onReorderProjects={noop}
-                onOpenProject={noop}
-                onCreateProject={async () => {}}
-                onProjectDeleted={noop}
-                onViewArchived={noop}
-                onClose={noop}
-              />
-            )
-          }
+          {upsell ? (
+            <NavigatorUpsellPanel onClose={noop} />
+          ) : (
+            <SessionsSidebarPanel
+              items={items}
+              projects={[sidebarProject("garden", "Garden plans")]}
+              expandedProjectIds={new Set(["garden"])}
+              projectOrder={none}
+              activeProjectId=""
+              activeChatIds={new Set(["chats/recent-1.md"])}
+              runningChatIds={new Set(["chats/recent-1.md"])}
+              waitingChatIds={none}
+              attentionChatIds={none}
+              openChatIds={new Set(["chats/recent-1.md"])}
+              collapsedGroups={none}
+              onToggleGroup={noop}
+              actions={inertChatActions({ onCloseSession: async () => {} })}
+              onNewChat={noop}
+              onOpenChat={noop}
+              onToggleProject={noop}
+              onReorderProjects={noop}
+              onOpenProject={noop}
+              onCreateProject={async () => {}}
+              onProjectDeleted={noop}
+              onViewArchived={noop}
+              onClose={noop}
+            />
+          )}
         </NavigatorDrawerFrame>
       </div>
     </div>

@@ -25,29 +25,19 @@ jest.mock("@/agentMode/navigator/navigatorEntitlement", () => ({
 jest.mock("@/agentMode/navigator/ui/SessionsSidebar", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
-    SessionsSidebar: ({ onPicked, onClose }: SessionsSidebarProps) =>
-      React.createElement(
-        "div",
-        null,
-        React.createElement("button", { type: "button", onClick: onPicked }, "Pick a chat"),
-        React.createElement("button", { type: "button", onClick: onClose }, "Close from list")
-      ),
+    SessionsSidebar: ({ onClose }: SessionsSidebarProps) =>
+      React.createElement("button", { type: "button", onClick: onClose }, "Close from list"),
   };
 });
 
 const app = new App();
 const plugin = { app } as unknown as CopilotPlugin;
 
-function renderFrame(paneWidth = 600) {
-  jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(paneWidth);
+function renderFrame() {
   const onClose = jest.fn();
   const view = render(
     <NavigatorDrawerFrame onClose={onClose}>
-      {(closeIfFillingPane) => (
-        <button type="button" onClick={closeIfFillingPane}>
-          Pick a chat
-        </button>
-      )}
+      <p>Chats</p>
     </NavigatorDrawerFrame>
   );
   return { ...view, onClose };
@@ -70,8 +60,6 @@ function renderDrawer({ open = true } = {}) {
 }
 
 describe("NavigatorDrawer", () => {
-  afterEach(() => jest.restoreAllMocks());
-
   describe("NavigatorDrawerFrame()", () => {
     it("takes the focus when it opens, so Esc and the keyboard reach it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
       renderFrame();
@@ -105,20 +93,6 @@ describe("NavigatorDrawer", () => {
 
       expect(onClose).toHaveBeenCalledTimes(1);
     });
-
-    it.each([
-      [479, "closes", 1],
-      [480, "stays open", 0],
-    ])(
-      "in a %ipx pane, %s after a chat is picked, since only a Navigator filling the pane hides the chat, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103",
-      (paneWidth, _outcome, closes) => {
-        const { onClose } = renderFrame(paneWidth);
-
-        fireEvent.click(screen.getByRole("button", { name: "Pick a chat" }));
-
-        expect(onClose).toHaveBeenCalledTimes(closes);
-      }
-    );
   });
 
   describe("NavigatorUpsellPanel()", () => {
@@ -154,7 +128,7 @@ describe("NavigatorDrawer", () => {
       renderDrawer();
 
       expect(screen.getByRole("region", { name: "Copilot Navigator" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Pick a chat" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Close from list" })).toBeTruthy();
       expect(ensureNavigatorEntitlement).toHaveBeenCalledWith(app);
     });
 
@@ -173,21 +147,21 @@ describe("NavigatorDrawer", () => {
       expect(
         screen.getByRole("heading", { name: "Copilot Navigator is a preview for Supporters" })
       ).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Pick a chat" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Close from list" })).toBeNull();
 
       await act(() => applyLicenseWithNavigator());
 
-      expect(screen.getByRole("button", { name: "Pick a chat" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Close from list" })).toBeTruthy();
     });
 
     it("keeps the chats through startup verification instead of flashing the upsell, and shows the upsell once verification finds no access, for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
       await setNavigatorAccess("unverified");
       renderDrawer();
-      expect(screen.getByRole("button", { name: "Pick a chat" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Close from list" })).toBeTruthy();
 
       await act(() => verifyStoredToken(false));
 
-      expect(screen.queryByRole("button", { name: "Pick a chat" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Close from list" })).toBeNull();
       expect(
         screen.getByRole("heading", { name: "Copilot Navigator is a preview for Supporters" })
       ).toBeTruthy();

@@ -151,7 +151,6 @@ function renderSidebar(
       return null;
     }),
     onClose: jest.fn(),
-    onPicked: jest.fn(),
   };
   render(
     <AppContext.Provider value={plugin.app as unknown as App}>
@@ -160,7 +159,6 @@ function renderSidebar(
         plugin={plugin as unknown as CopilotPlugin}
         customAgents={customAgents}
         onClose={plugin.onClose}
-        onPicked={plugin.onPicked}
       />
     </AppContext.Provider>
   );
@@ -294,7 +292,7 @@ describe("SessionsSidebar", () => {
       await waitFor(() => expect(rowTitles()).toEqual(["Live chat"]));
     });
 
-    it("opens the clicked chat through the plugin, which also reveals the Agent view for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
+    it("opens the clicked chat through the plugin, which also reveals the Agent view, and closes the Navigator so the chat shows, for https://github.com/Brevilabs/obsidian-copilot-private/issues/801 and https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const manager = new FakeManager();
       manager.items = [chat("chats/a.md", "Alpha", 1_000)];
       const plugin = renderSidebar(manager);
@@ -302,7 +300,7 @@ describe("SessionsSidebar", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Alpha" }));
 
       await waitFor(() => expect(plugin.loadChatById).toHaveBeenCalledWith("chats/a.md"));
-      expect(plugin.onPicked).toHaveBeenCalledTimes(1);
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
     });
 
     it("tells the user when the chat cannot be opened for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
@@ -720,7 +718,7 @@ describe("SessionsSidebar", () => {
       expect(plugin.activateAgentView).not.toHaveBeenCalled();
     });
 
-    it("opens the project landing from the folder's plus without expanding the folder for https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
+    it("opens the project landing from the folder's plus without expanding the folder, and closes the Navigator so the landing shows, for https://github.com/Brevilabs/obsidian-copilot-private/issues/803 and https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       projectsState.updateCachedProjectRecords([projectRecord("garden", "Garden plans")]);
       const manager = new FakeManager();
       manager.items = [chat("b.md", "Seedling notes", 2_000, { projectId: "garden" })];
@@ -729,7 +727,7 @@ describe("SessionsSidebar", () => {
       fireEvent.click(await screen.findByRole("button", { name: "New chat in Garden plans" }));
 
       await waitFor(() => expect(manager.events).toEqual(["landing:garden", "view"]));
-      expect(plugin.onPicked).toHaveBeenCalledTimes(1);
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("button", { name: "Seedling notes" })).toBeNull();
     });
 
