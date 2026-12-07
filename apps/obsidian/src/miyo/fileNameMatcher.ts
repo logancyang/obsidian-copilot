@@ -1,3 +1,5 @@
+import MiniSearch from "minisearch";
+
 export interface FileNameMatch {
   readonly path: string;
   readonly matchesEveryWord: boolean;
@@ -8,11 +10,6 @@ export interface RankedFileNameMatch<T> {
   readonly matchesEveryWord: boolean;
 }
 
-interface IndexedWord {
-  readonly word: string;
-  readonly files: readonly number[];
-}
-
 export const EMPTY_FILE_NAME_MATCHES: readonly FileNameMatch[] = Object.freeze([]);
 
 // Vowel signs and accents are marks, not letters; splitting on them breaks a Hindi word into consonants that match unrelated names.
@@ -20,8 +17,8 @@ export const EMPTY_FILE_NAME_MATCHES: readonly FileNameMatch[] = Object.freeze([
 const WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u;
 const RECIPROCAL_RANK_OFFSET = 60;
 
-function wordsOf(text: string): Set<string> {
-  return new Set(text.toLowerCase().split(WORD_SEPARATOR).filter(Boolean));
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().split(WORD_SEPARATOR).filter(Boolean);
 }
 
 function fileNameOf(path: string): string {
@@ -37,88 +34,47 @@ function allowedMistakes(word: string): number {
   return word.length >= 8 ? 2 : 1;
 }
 
-function mistakesBetween(a: string, b: string, limit: number): number {
-  if (Math.abs(a.length - b.length) > limit) return limit + 1;
-  let beforePrevious: number[] = [];
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    let rowBest = i;
-    for (let j = 1; j <= b.length; j++) {
-      let mistakes = Math.min(
-        previous[j] + 1,
-        current[j - 1] + 1,
-        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
-      );
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        mistakes = Math.min(mistakes, beforePrevious[j - 2] + 1);
-      }
-      current.push(mistakes);
-      rowBest = Math.min(rowBest, mistakes);
-    }
-    if (rowBest > limit) return limit + 1;
-    beforePrevious = previous;
-    previous = current;
-  }
-  return previous[b.length];
+function adjacentSwaps(word: string): string[] {
+  return Array.from(
+    { length: word.length - 1 },
+    (_, i) => word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2)
+  );
 }
 
 export class FileNameIndex {
-  private readonly wordsByLength = new Map<number, IndexedWord[]>();
+  private readonly index = new MiniSearch({ fields: ["name"], tokenize: wordsOf });
 
   constructor(private readonly paths: readonly string[]) {
-    const filesByWord = new Map<string, number[]>();
-    paths.forEach((path, file) => {
-      for (const word of wordsOf(fileNameOf(path))) {
-        const files = filesByWord.get(word) ?? [];
-        files.push(file);
-        filesByWord.set(word, files);
-      }
-    });
-    for (const [word, files] of filesByWord) {
-      const sameLength = this.wordsByLength.get(word.length) ?? [];
-      sameLength.push({ word, files });
-      this.wordsByLength.set(word.length, sameLength);
-    }
+    this.index.addAll(paths.map((path, id) => ({ id, name: fileNameOf(path) })));
   }
 
   match(query: string): readonly FileNameMatch[] {
-    const queryWords = wordsOf(query);
-    const scores = new Map<number, number>();
-    const matchedWordCounts = new Map<number, number>();
-    for (const queryWord of queryWords) {
-      const limit = allowedMistakes(queryWord);
-      const bestByFile = new Map<number, number>();
-      for (let length = queryWord.length - limit; length <= queryWord.length + limit; length++) {
-        for (const { word, files } of this.wordsByLength.get(length) ?? []) {
-          const mistakes = mistakesBetween(queryWord, word, limit);
-          if (mistakes > limit) continue;
-          // A word in few file names identifies the note; one in many, like "interview", barely narrows it.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-          const rarity = Math.log(1 + this.paths.length / files.length);
-          const weight = (rarity * (queryWord.length - mistakes)) / queryWord.length;
-          for (const file of files) {
-            bestByFile.set(file, Math.max(bestByFile.get(file) ?? 0, weight));
-          }
-        }
-      }
-      for (const [file, weight] of bestByFile) {
-        scores.set(file, (scores.get(file) ?? 0) + weight);
-        matchedWordCounts.set(file, (matchedWordCounts.get(file) ?? 0) + 1);
-      }
-    }
-    const matches = [...scores].filter(
-      // A question's common words ("notes", "in", "I") each match many names, and those files would fill the rows beside Miyo's best results.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-      ([file]) => (matchedWordCounts.get(file) ?? 0) * 2 >= queryWords.size
+    const queryWords = [...new Set(wordsOf(query))];
+    if (queryWords.length === 0) return EMPTY_FILE_NAME_MATCHES;
+    // MiniSearch counts swapped neighbouring letters as two mistakes, so "meetign" would miss "Meeting" without its swaps searched as words.
+    // Swapping a doubled letter gives back a typed word, which would then count that word's matches twice.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+    const swaps = new Map(
+      queryWords
+        .filter((word) => allowedMistakes(word) === 1)
+        .flatMap((word) => adjacentSwaps(word).map((swap): [string, string] => [swap, word]))
     );
-    if (matches.length === 0) return EMPTY_FILE_NAME_MATCHES;
-    return matches
-      .sort(([, a], [, b]) => b - a)
-      .map(([file]) => ({
-        path: this.paths[file],
-        matchesEveryWord: matchedWordCounts.get(file) === queryWords.size,
-      }));
+    queryWords.forEach((word) => swaps.delete(word));
+    const matches = this.index
+      .search({
+        combineWith: "OR",
+        queries: [{ queries: queryWords, fuzzy: allowedMistakes }, { queries: [...swaps.keys()] }],
+      })
+      .flatMap(({ id, queryTerms }) => {
+        const matchedWords = new Set(queryTerms.map((term) => swaps.get(term) ?? term)).size;
+        // A question's common words ("notes", "in", "I") each match many names, and those files would fill the rows beside Miyo's best results.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+        if (matchedWords * 2 < queryWords.length) return [];
+        return [
+          { path: this.paths[id as number], matchesEveryWord: matchedWords === queryWords.length },
+        ];
+      });
+    return matches.length === 0 ? EMPTY_FILE_NAME_MATCHES : matches;
   }
 }
 

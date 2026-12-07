@@ -56,7 +56,7 @@ describe("fileNameMatcher", () => {
         expect(matchedPaths(paths, "crm")).toEqual(["Kowalczyk CRM.md"]);
       });
 
-      it("ranks a file matching a rare word above files matching only a common one (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+      it("ranks a file matching a rare word above files matching only a common one, also when the common word has a doubled letter (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
         const paths = [
           "Interview with Alice.md",
           "Interview with Bob.md",
@@ -65,6 +65,13 @@ describe("fileNameMatcher", () => {
         ];
 
         expect(matchedPaths(paths, "kowalcyk interview")[0]).toBe("Meeting with Kowalczyk.md");
+        const meetings = [
+          "Weekly meeting.md",
+          "Meeting prep.md",
+          "Smith call.md",
+          "Budget plan.md",
+        ];
+        expect(matchedPaths(meetings, "meeting smith")[0]).toBe("Smith call.md");
       });
 
       it("marks which matches contain every word of the query", () => {
