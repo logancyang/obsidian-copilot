@@ -54,17 +54,32 @@ describe("fileNameMatcher", () => {
         const paths = ["Kowalczyk CRM.md", "CRT monitor.md", "Car insurance.md"];
 
         expect(matchedPaths(paths, "crm")).toEqual(["Kowalczyk CRM.md"]);
+        expect(matchedPaths(paths, "rcm")).toEqual([]);
       });
 
-      it("ranks a file matching a rare word above files matching only a common one (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+      it("ranks a file matching a rare word, even misspelled, above files matching only a common one, also when the common word has a doubled letter (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
         const paths = [
           "Interview with Alice.md",
           "Interview with Bob.md",
-          "Interview with Carol.md",
           "Meeting with Kowalczyk.md",
+          "Budget plan.md",
+          "Travel log.md",
+          "Reading list.md",
+          "Weekly sync.md",
+          "Project roadmap.md",
         ];
 
         expect(matchedPaths(paths, "kowalcyk interview")[0]).toBe("Meeting with Kowalczyk.md");
+        const meetings = [
+          "Weekly meeting.md",
+          "Meeting prep.md",
+          "Meeting notes.md",
+          "Smith call.md",
+          "Smith review.md",
+          "Budget plan.md",
+          "Travel log.md",
+        ];
+        expect(matchedPaths(meetings, "meeting smith")[0]).toBe("Smith call.md");
       });
 
       it("marks which matches contain every word of the query", () => {
@@ -95,11 +110,23 @@ describe("fileNameMatcher", () => {
         ]);
       });
 
-      it("ranks an exact spelling above a near one", () => {
+      it("ranks an exact spelling above a near one, also when the near one has two neighbouring letters swapped (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
         expect(matchedPaths(["Data model.md", "Date ideas.md"], "date")).toEqual([
           "Date ideas.md",
           "Data model.md",
         ]);
+        expect(matchedPaths(["Dairy.md", "Diary 2026-12-07.md"], "diary")).toEqual([
+          "Diary 2026-12-07.md",
+          "Dairy.md",
+        ]);
+        const notes = Array.from({ length: 25 }, (_, i) => `Note ${i}.md`);
+        const diaries = ["Diary 1.md", "Diary 2.md", "Diary 3.md"];
+        expect(
+          matchedPaths(["Dairy farm.md", "Dairy prices.md", ...diaries, ...notes], "diary").slice(
+            0,
+            3
+          )
+        ).toEqual(diaries);
       });
 
       it("matches only the file's own name, ignoring its folders and extension", () => {
