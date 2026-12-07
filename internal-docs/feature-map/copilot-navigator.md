@@ -4,8 +4,8 @@ A panel listing chats and projects that slides in over Copilot Chat, below the [
 
 ## Sub-features
 
-- nav-toggle: `Copilot Navigator` in the chat header opens and closes it. `Close Copilot Navigator` in its header, a click on the dimmed chat, and Esc also close it.
-- nav-width: at most 320 px wide beside the dimmed chat; in a pane narrower than 480 px it fills the pane.
+- nav-toggle: `Copilot Navigator` in the chat header opens and closes it. `Close Copilot Navigator` in its header, a click on the chat beside it, and Esc also close it.
+- nav-width: at most 448 px wide, with a shadow along its left edge over the chat; in a pane narrower than 672 px it fills the pane.
 - nav-search: `Search chats` filters the list.
 - nav-sections: chats grouped under Pinned, Projects, and Recents.
 - nav-open-chat: click a chat to switch to its tab, or open it in a new one, entering its project when it has one. The Navigator closes.
@@ -25,10 +25,10 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 
 ## Driving it
 
-- Open: in a 600 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the dimmed chat, the button shows pressed, and the tabs stay.
-- Close: press Esc, click the dimmed chat, or choose `Close Copilot Navigator`. Each closes it.
+- Open: in an 800 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the chat, the button shows pressed, and the tabs stay.
+- Close: press Esc, click the chat beside it, or choose `Close Copilot Navigator`. Each closes it.
 - Pick: open chat A, then pick chat B in the Navigator. The Navigator closes, B opens in a new tab, and A's tab stays, still showing `Running`.
-- Narrow pane: narrow the pane below 480 px and open the Navigator. It fills the pane.
+- Narrow pane: narrow the pane below 672 px and open the Navigator. It fills the pane.
 - New chat in a project: enter a project and choose `New chat` in the Navigator. A new tab opens in the project and the chat lists under that project.
 - Shut down: on a running chat, choose `Shut down` from its row menu. Its tab closes.
 - Search: type part of a chat title into `Search chats`. Only matching chats remain.

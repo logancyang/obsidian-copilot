@@ -72,12 +72,22 @@ function deferEntitlementCheck(): (allowed: boolean) => Promise<void> {
 
 describe("NavigatorDrawer", () => {
   describe("NavigatorDrawerFrame()", () => {
-    it("takes the focus when it opens, so Esc and the keyboard reach it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+    it("takes the focus when it opens, so Esc and the keyboard reach it, without scrolling, which would make the slide-in jump, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      const focus = jest.spyOn(HTMLElement.prototype, "focus");
+
       renderFrame();
 
-      expect(document.activeElement).toBe(
-        screen.getByRole("region", { name: "Copilot Navigator" })
-      );
+      const panel = screen.getByRole("region", { name: "Copilot Navigator" });
+      expect(document.activeElement).toBe(panel);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      focus.mockRestore();
+    });
+
+    it("names the panel for screen readers without an aria-label, which Obsidian would show as a tooltip over the whole panel, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      renderFrame();
+
+      const panel = screen.getByRole("region", { name: "Copilot Navigator" });
+      expect(panel.hasAttribute("aria-label") || panel.hasAttribute("title")).toBe(false);
     });
 
     it("closes on Esc, but not on an Esc a menu inside it already handled, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
@@ -97,7 +107,7 @@ describe("NavigatorDrawer", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it("closes from a click on the dimmed chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+    it("closes from a click on the chat beside it for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
       const { container, onClose } = renderFrame();
 
       fireEvent.click(container.querySelector('[aria-hidden="true"]')!);

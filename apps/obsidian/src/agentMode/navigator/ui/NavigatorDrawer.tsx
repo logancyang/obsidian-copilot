@@ -7,7 +7,7 @@ import {
   SessionsSidebar,
   type SessionsSidebarProps,
 } from "@/agentMode/navigator/ui/SessionsSidebar";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef } from "react";
 
 export interface NavigatorDrawerFrameProps {
   onClose: () => void;
@@ -19,8 +19,11 @@ export function NavigatorDrawerFrame({
   children,
 }: NavigatorDrawerFrameProps): React.ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
 
-  useEffect(() => panelRef.current?.focus(), []);
+  // Focusing the panel while it still sits off-screen would scroll it into view and make the slide-in jump.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+  useEffect(() => panelRef.current?.focus({ preventScroll: true }), []);
 
   return (
     <div
@@ -31,18 +34,17 @@ export function NavigatorDrawerFrame({
         onClose();
       }}
     >
-      <div
-        aria-hidden="true"
-        className="tw-absolute tw-inset-0 tw-hidden tw-bg-overlay tw-opacity-40 tw-duration-200 tw-animate-in tw-fade-in @[480px]/navigator:tw-block"
-        onClick={onClose}
-      />
+      <div aria-hidden="true" className="tw-absolute tw-inset-0" onClick={onClose} />
       <div
         ref={panelRef}
         role="region"
-        aria-label="Copilot Navigator"
+        aria-labelledby={titleId}
         tabIndex={-1}
-        className="tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 tw-animate-in tw-slide-in-from-right-full @[480px]/navigator:tw-w-80 @[480px]/navigator:tw-border-y-0 @[480px]/navigator:tw-border-l @[480px]/navigator:tw-border-r-0 @[480px]/navigator:tw-border-solid @[480px]/navigator:tw-border-border @[480px]/navigator:tw-shadow-xl"
+        className="tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 tw-ease-out tw-animate-in tw-slide-in-from-right-full @[672px]/navigator:tw-w-[448px] @[672px]/navigator:tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)]"
       >
+        <span id={titleId} className="tw-sr-only">
+          Copilot Navigator
+        </span>
         {children}
       </div>
     </div>
