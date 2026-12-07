@@ -15,7 +15,7 @@ A panel listing chats and projects that slides in over Copilot Chat, below the [
 - nav-new-project: `New project` creates a project and opens it.
 - nav-reorder: drag pinned chats and projects to reorder them.
 - nav-archived: `Sidebar options` → View archived lists archived chats and projects to open or unarchive.
-- nav-upgrade: without a Supporter license, the panel shows `Copilot Navigator is a preview for Supporters` with `See plans` and `Already a Supporter? Enter your license key`. Entering a license with Navigator access swaps in the chats.
+- nav-upgrade: without a Supporter license, opening it shows the `Copilot Navigator is a preview for Supporters` dialog instead, with `See plans` and `Already a Supporter? Enter your license key`. Entering a license with Navigator access from there opens the Navigator.
 
 Each chat in the list is a [chat row](chat-rows.md). A chat with a teammate starts with the teammate's face in place of its agent's icon, under Pinned, Projects, and Recents alike.
 
@@ -36,7 +36,7 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 - Project name: open a chat outside every project. Each project name is dimmed; open a chat in one project and its name brightens.
 - Teammate faces: open the Navigator with chats from teammates and from Copilot. Teammates' chats show their face, Copilot chats their agent's icon; the running spinner and the unread bell stay at the right end.
 - Archived: choose `Sidebar options` → View archived. Archived chats are listed; Unarchive returns one to Recents.
-- Upgrade: without a Supporter license, open the Navigator. The panel shows `Copilot Navigator is a preview for Supporters`.
+- Upgrade: without a Supporter license, open the Navigator. The `Copilot Navigator is a preview for Supporters` dialog opens and no panel slides in.
 
 ## Gotchas
 

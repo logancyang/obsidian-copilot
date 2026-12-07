@@ -1,7 +1,4 @@
-import {
-  NavigatorDrawerFrame,
-  NavigatorUpsellPanel,
-} from "@/agentMode/navigator/ui/NavigatorDrawer";
+import { NavigatorDrawerFrame } from "@/agentMode/navigator/ui/NavigatorDrawer";
 import { SessionsSidebarPanel } from "@/agentMode/navigator/ui/SessionsSidebarPanel";
 import {
   inertChatActions,
@@ -11,10 +8,6 @@ import {
 import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
-
-interface DrawerInPaneProps {
-  upsell?: boolean;
-}
 
 const none: ReadonlySet<string> = new Set();
 const noop = (): void => {};
@@ -26,7 +19,7 @@ const items = [
   sidebarChat("chats/recent-2.md", "Draft the release announcement", 120),
 ];
 
-function DrawerInPane({ upsell = false }: DrawerInPaneProps): React.ReactElement {
+function DrawerInPane(): React.ReactElement {
   return (
     <div className="tw-flex tw-h-[560px] tw-w-full tw-flex-col">
       <AgentChatHeader onOpenSettings={noop} navigatorOpen onToggleNavigator={noop} />
@@ -37,34 +30,30 @@ function DrawerInPane({ upsell = false }: DrawerInPaneProps): React.ReactElement
           before their first chat.
         </div>
         <NavigatorDrawerFrame onClose={noop}>
-          {upsell ? (
-            <NavigatorUpsellPanel onClose={noop} />
-          ) : (
-            <SessionsSidebarPanel
-              items={items}
-              projects={[sidebarProject("garden", "Garden plans")]}
-              expandedProjectIds={new Set(["garden"])}
-              projectOrder={none}
-              activeProjectId=""
-              activeChatIds={new Set(["chats/recent-1.md"])}
-              runningChatIds={new Set(["chats/recent-1.md"])}
-              waitingChatIds={none}
-              attentionChatIds={none}
-              openChatIds={new Set(["chats/recent-1.md"])}
-              collapsedGroups={none}
-              onToggleGroup={noop}
-              actions={inertChatActions({ onCloseSession: async () => {} })}
-              onNewChat={noop}
-              onOpenChat={noop}
-              onToggleProject={noop}
-              onReorderProjects={noop}
-              onOpenProject={noop}
-              onCreateProject={async () => {}}
-              onProjectDeleted={noop}
-              onViewArchived={noop}
-              onClose={noop}
-            />
-          )}
+          <SessionsSidebarPanel
+            items={items}
+            projects={[sidebarProject("garden", "Garden plans")]}
+            expandedProjectIds={new Set(["garden"])}
+            projectOrder={none}
+            activeProjectId=""
+            activeChatIds={new Set(["chats/recent-1.md"])}
+            runningChatIds={new Set(["chats/recent-1.md"])}
+            waitingChatIds={none}
+            attentionChatIds={none}
+            openChatIds={new Set(["chats/recent-1.md"])}
+            collapsedGroups={none}
+            onToggleGroup={noop}
+            actions={inertChatActions({ onCloseSession: async () => {} })}
+            onNewChat={noop}
+            onOpenChat={noop}
+            onToggleProject={noop}
+            onReorderProjects={noop}
+            onOpenProject={noop}
+            onCreateProject={async () => {}}
+            onProjectDeleted={noop}
+            onViewArchived={noop}
+            onClose={noop}
+          />
         </NavigatorDrawerFrame>
       </div>
     </div>
@@ -75,11 +64,7 @@ const meta = {
   title: "Agent Mode/Navigator Drawer",
   component: DrawerInPane,
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
-} satisfies Meta<DrawerInPaneProps>;
+} satisfies Meta<Record<string, never>>;
 export default meta;
 
-export const BesideTheChat: StoryObj<DrawerInPaneProps> = {};
-
-export const SupporterUpsell: StoryObj<DrawerInPaneProps> = {
-  args: { upsell: true },
-};
+export const BesideTheChat: StoryObj<Record<string, never>> = {};

@@ -1,7 +1,7 @@
 {
   "counts": {
-    "imports": 696,
-    "clientAccess": 148
+    "imports": 697,
+    "clientAccess": 149
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -34,6 +34,7 @@
       "@/agentMode/navigator/navigatorEntitlement"
     ],
     "apps/obsidian/src/agentMode/navigator/ui/NavigatorUpsell.tsx": [
+      "@/components/modals/ReactModal",
       "@/components/modals/SupporterPreviewUpsell"
     ],
     "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebar.tsx": [
@@ -1083,6 +1084,7 @@
   },
   "clientAccess": [
     "apps/obsidian/src/__tests__/mockObsidian.ts",
+    "apps/obsidian/src/agentMode/navigator/ui/NavigatorUpsell.tsx",
     "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebar.tsx",
     "apps/obsidian/src/agentMode/skills/ui/DeleteConfirmDialog.tsx",
     "apps/obsidian/src/agentMode/skills/ui/MigrateSkillConfirmModal.ts",

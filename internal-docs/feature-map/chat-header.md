@@ -19,7 +19,7 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 
 - Brand: open Copilot Chat. The top row shows the logo and `Copilot`, with two buttons at the right.
 - Settings: choose `Copilot settings`. Obsidian's settings open on Copilot's Basic tab.
-- Navigator: choose `Copilot Navigator`. The Navigator slides in below the header and the button shows pressed; choose it again and the Navigator closes. Without a Supporter license, the Navigator shows `Copilot Navigator is a preview for Supporters` instead of chats.
+- Navigator: choose `Copilot Navigator`. The Navigator slides in below the header and the button shows pressed; choose it again and the Navigator closes. Without a Supporter license, the button opens the `Copilot Navigator is a preview for Supporters` dialog instead.
 - Navigator dot: start a chat in a project, then leave it for the start screen outside the project and let it finish. `Copilot Navigator` shows a green dot; open that chat and the dot clears.
 - Breadcrumb: enter a project. The row reads `Copilot` / the project's name. Choose `Copilot`: the start screen outside the project returns.
 - Narrow: inside a project, narrow the pane below 320 px. Only the logo stays before the project's name; leave the project and `Copilot` shows again.

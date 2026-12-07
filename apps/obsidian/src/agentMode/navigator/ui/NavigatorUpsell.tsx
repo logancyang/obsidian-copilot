@@ -1,4 +1,6 @@
+import { ReactModal } from "@/components/modals/ReactModal";
 import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpsell";
+import type { App } from "obsidian";
 import * as React from "react";
 
 export const NAVIGATOR_HIGHLIGHT_URL =
@@ -36,4 +38,14 @@ export function NavigatorUpsellContent({
       onClose={onClose}
     />
   );
+}
+
+export class NavigatorUpsellModal extends ReactModal {
+  constructor(app: App) {
+    super(app, "Copilot Navigator is a preview for Supporters");
+  }
+
+  protected renderContent(close: () => void): React.ReactElement {
+    return <NavigatorUpsellContent onClose={close} />;
+  }
 }

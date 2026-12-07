@@ -1156,6 +1156,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         </AgentProfileCover>
         <NavigatorDrawer
           open={navigator.open}
+          onOpen={navigator.show}
           onClose={navigator.close}
           manager={manager}
           plugin={plugin}

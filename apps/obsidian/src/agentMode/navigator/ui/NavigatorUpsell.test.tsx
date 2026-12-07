@@ -1,10 +1,12 @@
 import {
   NAVIGATOR_HIGHLIGHT_URL,
   NavigatorUpsellContent,
+  NavigatorUpsellModal,
 } from "@/agentMode/navigator/ui/NavigatorUpsell";
+import { ReactModal } from "@/components/modals/ReactModal";
 import { AppContext } from "@/context";
 import { openCopilotSettings } from "@/settings/openSettings";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
 
@@ -80,6 +82,52 @@ describe("NavigatorUpsell", () => {
       expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "basic");
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("NavigatorUpsellModal", () => {
+    afterEach(() => document.body.replaceChildren());
+
+    async function openModal(): Promise<NavigatorUpsellModal> {
+      const modal = new NavigatorUpsellModal(new App());
+      modal.contentEl.empty = () => modal.contentEl.replaceChildren();
+      document.body.appendChild(modal.containerEl);
+      await act(async () => ReactModal.prototype.onOpen.call(modal));
+      return modal;
+    }
+
+    describe("constructor()", () => {
+      it("titles the dialog as a preview for Supporters for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", () => {
+        const modal = new NavigatorUpsellModal(new App());
+
+        expect(modal.titleEl.textContent).toBe("Copilot Navigator is a preview for Supporters");
+      });
+    });
+
+    describe("onOpen()", () => {
+      it("closes the dialog after sending the user to the pricing page for https://github.com/Brevilabs/obsidian-copilot-private/issues/813", async () => {
+        const modal = await openModal();
+
+        fireEvent.click(within(modal.contentEl).getByRole("button", { name: /See plans/ }));
+
+        expect(openedUtmMedium(open)).toBe("navigator_dialog");
+        expect(modal.close).toHaveBeenCalledTimes(1);
+        await act(async () => ReactModal.prototype.onClose.call(modal));
+      });
+
+      it("closes the dialog after opening Copilot settings for the license key for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
+        const modal = await openModal();
+
+        fireEvent.click(
+          within(modal.contentEl).getByRole("button", {
+            name: "Already a Supporter? Enter your license key",
+          })
+        );
+
+        expect(openCopilotSettings).toHaveBeenCalledWith(modal.app, window, "basic");
+        expect(modal.close).toHaveBeenCalledTimes(1);
+        await act(async () => ReactModal.prototype.onClose.call(modal));
+      });
     });
   });
 });

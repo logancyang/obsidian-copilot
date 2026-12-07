@@ -12,7 +12,7 @@ function renderDrawerState(bus = new ChatViewEventTarget()) {
 
 describe("useNavigatorDrawer", () => {
   describe("useNavigatorDrawer()", () => {
-    it("starts closed, opens and closes from toggle, and closes from close", () => {
+    it("starts closed, opens and closes from toggle, opens from show, and closes from close", () => {
       const { result } = renderDrawerState();
       expect(result.current.open).toBe(false);
 
@@ -21,7 +21,9 @@ describe("useNavigatorDrawer", () => {
       act(() => result.current.toggle());
       expect(result.current.open).toBe(false);
 
-      act(() => result.current.toggle());
+      act(() => result.current.show());
+      act(() => result.current.show());
+      expect(result.current.open).toBe(true);
       act(() => result.current.close());
       expect(result.current.open).toBe(false);
     });

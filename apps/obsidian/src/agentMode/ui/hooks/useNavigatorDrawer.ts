@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useState } from "react";
 
 export interface NavigatorDrawerState {
   open: boolean;
+  show: () => void;
   toggle: () => void;
   close: () => void;
 }
@@ -23,7 +24,8 @@ export function useNavigatorDrawer(): NavigatorDrawerState {
     return () => eventTarget?.removeEventListener(EVENT_NAMES.OPEN_NAVIGATOR, handleOpen);
   }, [eventTarget]);
 
+  const show = useCallback(() => setOpen(true), []);
   const toggle = useCallback(() => setOpen((current) => !current), []);
   const close = useCallback(() => setOpen(false), []);
-  return { open, toggle, close };
+  return { open, show, toggle, close };
 }

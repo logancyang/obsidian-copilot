@@ -1,9 +1,5 @@
 import { ensureNavigatorEntitlement } from "@/agentMode/navigator/navigatorEntitlement";
-import {
-  NavigatorDrawer,
-  NavigatorDrawerFrame,
-  NavigatorUpsellPanel,
-} from "@/agentMode/navigator/ui/NavigatorDrawer";
+import { NavigatorDrawer, NavigatorDrawerFrame } from "@/agentMode/navigator/ui/NavigatorDrawer";
 import type { SessionsSidebarProps } from "@/agentMode/navigator/ui/SessionsSidebar";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import {
@@ -21,6 +17,10 @@ jest.mock("@/entitlement");
 jest.mock("@/agentMode/navigator/navigatorEntitlement", () => ({
   ...jest.requireActual("@/agentMode/navigator/navigatorEntitlement"),
   ensureNavigatorEntitlement: jest.fn(async () => true),
+}));
+const mockOpenUpsell = jest.fn();
+jest.mock("@/agentMode/navigator/ui/NavigatorUpsell", () => ({
+  NavigatorUpsellModal: jest.fn(() => ({ open: mockOpenUpsell })),
 }));
 jest.mock("@/agentMode/navigator/ui/SessionsSidebar", () => {
   const React = jest.requireActual<typeof import("react")>("react");
@@ -44,11 +44,13 @@ function renderFrame() {
 }
 
 function renderDrawer({ open = true } = {}) {
+  const onOpen = jest.fn();
   const onClose = jest.fn();
-  const view = render(
+  const drawer = (isOpen: boolean) => (
     <AppContext.Provider value={app}>
       <NavigatorDrawer
-        open={open}
+        open={isOpen}
+        onOpen={onOpen}
         onClose={onClose}
         manager={{} as AgentSessionManager}
         plugin={plugin}
@@ -56,7 +58,16 @@ function renderDrawer({ open = true } = {}) {
       />
     </AppContext.Provider>
   );
-  return { ...view, onClose };
+  const view = render(drawer(open));
+  return { ...view, onOpen, onClose, setOpen: (isOpen: boolean) => view.rerender(drawer(isOpen)) };
+}
+
+function deferEntitlementCheck(): (allowed: boolean) => Promise<void> {
+  let settle: (allowed: boolean) => void = () => {};
+  jest
+    .mocked(ensureNavigatorEntitlement)
+    .mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)));
+  return (allowed) => act(async () => settle(allowed));
 }
 
 describe("NavigatorDrawer", () => {
@@ -95,27 +106,10 @@ describe("NavigatorDrawer", () => {
     });
   });
 
-  describe("NavigatorUpsellPanel()", () => {
-    it("says the Navigator is a preview for Supporters above the upsell, and closes from its close button, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
-      const onClose = jest.fn();
-      render(
-        <AppContext.Provider value={app}>
-          <NavigatorUpsellPanel onClose={onClose} />
-        </AppContext.Provider>
-      );
-
-      expect(
-        screen.getByRole("heading", { name: "Copilot Navigator is a preview for Supporters" })
-      ).toBeTruthy();
-      expect(screen.getByRole("button", { name: /See plans/ })).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Close Copilot Navigator" }));
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe("NavigatorDrawer()", () => {
     beforeEach(async () => {
       jest.mocked(ensureNavigatorEntitlement).mockClear();
+      mockOpenUpsell.mockClear();
       await setNavigatorAccess("supporter");
     });
 
@@ -140,31 +134,46 @@ describe("NavigatorDrawer", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it("shows the Supporter upsell instead of the chats without Navigator access, and swaps in the chats once a license with access is applied, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+    it("opens the Supporter dialog in place of the Navigator without access, then opens the Navigator once a license with access is applied, for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
       await setNavigatorAccess("free");
-      renderDrawer();
+      const settle = deferEntitlementCheck();
+      const { onOpen, onClose } = renderDrawer();
+      expect(screen.queryByRole("region", { name: "Copilot Navigator" })).toBeNull();
 
-      expect(
-        screen.getByRole("heading", { name: "Copilot Navigator is a preview for Supporters" })
-      ).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Close from list" })).toBeNull();
+      await settle(false);
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(mockOpenUpsell).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
 
       await act(() => applyLicenseWithNavigator());
 
-      expect(screen.getByRole("button", { name: "Close from list" })).toBeTruthy();
+      expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
-    it("keeps the chats through startup verification instead of flashing the upsell, and shows the upsell once verification finds no access, for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
+    it("keeps the chats through startup verification instead of flashing the dialog, and closes into the dialog once verification finds no access, for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
       await setNavigatorAccess("unverified");
-      renderDrawer();
+      const settle = deferEntitlementCheck();
+      const { onClose } = renderDrawer();
       expect(screen.getByRole("button", { name: "Close from list" })).toBeTruthy();
 
       await act(() => verifyStoredToken(false));
+      await settle(false);
 
       expect(screen.queryByRole("button", { name: "Close from list" })).toBeNull();
-      expect(
-        screen.getByRole("heading", { name: "Copilot Navigator is a preview for Supporters" })
-      ).toBeTruthy();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(mockOpenUpsell).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens no dialog when the Navigator is closed before its license check finishes, for https://github.com/Brevilabs/obsidian-copilot-private/issues/834", async () => {
+      await setNavigatorAccess("free");
+      const settle = deferEntitlementCheck();
+      const { setOpen } = renderDrawer();
+
+      setOpen(false);
+      await settle(false);
+
+      expect(mockOpenUpsell).not.toHaveBeenCalled();
     });
   });
 });

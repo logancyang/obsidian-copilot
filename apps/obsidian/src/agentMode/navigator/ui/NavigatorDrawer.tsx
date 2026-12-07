@@ -2,13 +2,11 @@ import {
   ensureNavigatorEntitlement,
   useIsNavigatorEnabled,
 } from "@/agentMode/navigator/navigatorEntitlement";
-import { NavigatorUpsellContent } from "@/agentMode/navigator/ui/NavigatorUpsell";
+import { NavigatorUpsellModal } from "@/agentMode/navigator/ui/NavigatorUpsell";
 import {
   SessionsSidebar,
   type SessionsSidebarProps,
 } from "@/agentMode/navigator/ui/SessionsSidebar";
-import { Button } from "@/components/ui/button";
-import { PanelRightClose } from "lucide-react";
 import React, { useEffect, useRef } from "react";
 
 export interface NavigatorDrawerFrameProps {
@@ -51,62 +49,50 @@ export function NavigatorDrawerFrame({
   );
 }
 
-export interface NavigatorUpsellPanelProps {
-  onClose: () => void;
-}
-
-export function NavigatorUpsellPanel({ onClose }: NavigatorUpsellPanelProps): React.ReactElement {
-  return (
-    <div className="tw-flex tw-min-h-0 tw-flex-col tw-gap-2 tw-overflow-y-auto tw-p-2">
-      <div className="tw-flex tw-items-center tw-gap-1">
-        <h2 className="tw-m-0 tw-flex-1 tw-pl-2 tw-text-ui-medium tw-font-semibold">
-          Copilot Navigator is a preview for Supporters
-        </h2>
-        <Button
-          variant="ghost2"
-          size="icon"
-          aria-label="Close Copilot Navigator"
-          title="Close Copilot Navigator"
-          className="tw-size-8 tw-shrink-0"
-          onClick={onClose}
-        >
-          <PanelRightClose className="tw-size-4" />
-        </Button>
-      </div>
-      <div className="tw-px-2">
-        <NavigatorUpsellContent onClose={onClose} />
-      </div>
-    </div>
-  );
-}
-
 export interface NavigatorDrawerProps extends SessionsSidebarProps {
   open: boolean;
+  onOpen: () => void;
 }
 
 export function NavigatorDrawer({
   open,
+  onOpen,
   onClose,
   ...sidebarProps
 }: NavigatorDrawerProps): React.ReactElement | null {
   const enabled = useIsNavigatorEnabled();
   const { app } = sidebarProps.plugin;
+  const awaitingUnlock = useRef(false);
 
-  // Every open checks the license, so usage is counted and a fresh grant swaps the upsell for the chats.
+  // Every open checks the license, so usage is counted; without access the Supporter dialog opens instead of the Navigator.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/834
   useEffect(() => {
-    if (open) void ensureNavigatorEntitlement(app);
-  }, [open, app]);
+    if (!open) return;
+    let current = true;
+    void ensureNavigatorEntitlement(app).then((allowed) => {
+      if (!current || allowed) return;
+      onClose();
+      new NavigatorUpsellModal(app).open();
+      awaitingUnlock.current = true;
+    });
+    return () => {
+      current = false;
+    };
+  }, [open, app, onClose]);
 
-  if (!open) return null;
+  // A Supporter who unlocks preview from the dialog lands in the Navigator without finding its button again.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/819
+  useEffect(() => {
+    if (!awaitingUnlock.current || enabled !== true) return;
+    awaitingUnlock.current = false;
+    onOpen();
+  }, [enabled, onOpen]);
+
+  if (!open || enabled === false) return null;
 
   return (
     <NavigatorDrawerFrame onClose={onClose}>
-      {enabled === false ? (
-        <NavigatorUpsellPanel onClose={onClose} />
-      ) : (
-        <SessionsSidebar {...sidebarProps} onClose={onClose} />
-      )}
+      <SessionsSidebar {...sidebarProps} onClose={onClose} />
     </NavigatorDrawerFrame>
   );
 }
