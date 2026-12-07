@@ -1,4 +1,4 @@
-import { buildChatFileChanges } from "@/agentMode/session/turnFileChanges";
+import { buildChatFileChanges, countChatFileChanges } from "@/agentMode/session/turnFileChanges";
 import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types";
 import { FileChangeCounts } from "@/agentMode/ui/FileChangeSummary";
 import {
@@ -12,7 +12,7 @@ import { logError } from "@/logger";
 import { openFileInTab, type OpenPane } from "@/utils/openVaultPath";
 import { App, TFile } from "obsidian";
 import { ProjectMenu } from "@/projects/ui/ProjectMenu";
-import React, { memo, useMemo, useState } from "react";
+import React, { memo, useMemo, useRef, useState } from "react";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
   created: "new",
@@ -113,8 +113,10 @@ export const ProjectInfoPopover = memo(
     container,
   }: ProjectInfoPopoverProps) => {
     const [open, setOpen] = useState(false);
+    const optionsButtonRef = useRef<HTMLButtonElement>(null);
+    const interactedOutsideRef = useRef(false);
     const changedFileCount = useMemo(
-      () => (showInfo ? buildChatFileChanges(messages).length : 0),
+      () => (showInfo ? countChatFileChanges(messages) : 0),
       [showInfo, messages]
     );
     return (
@@ -126,6 +128,7 @@ export const ProjectInfoPopover = memo(
             onRevealFolder={onRevealFolder}
             changedFileCount={changedFileCount}
             onOpenInfo={showInfo ? () => setOpen(true) : undefined}
+            triggerRef={optionsButtonRef}
           />
         </PopoverAnchor>
         <PopoverContent
@@ -136,6 +139,16 @@ export const ProjectInfoPopover = memo(
           collisionPadding={8}
           className="tw-max-h-[var(--radix-popover-content-available-height)] tw-w-80 tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-p-0"
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={() => {
+            interactedOutsideRef.current = true;
+          }}
+          onCloseAutoFocus={(event) => {
+            // An anchored popover has no Radix trigger to refocus, so closing it would drop keyboard focus to the page.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+            event.preventDefault();
+            if (!interactedOutsideRef.current) optionsButtonRef.current?.focus();
+            interactedOutsideRef.current = false;
+          }}
         >
           <ProjectInfoContent
             app={app}

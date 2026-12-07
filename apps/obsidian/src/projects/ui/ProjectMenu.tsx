@@ -15,6 +15,7 @@ interface ProjectMenuProps {
   onRevealFolder?: () => void;
   changedFileCount: number;
   onOpenInfo?: () => void;
+  triggerRef?: React.Ref<HTMLButtonElement>;
 }
 
 export function ProjectMenu({
@@ -23,12 +24,14 @@ export function ProjectMenu({
   onRevealFolder,
   changedFileCount,
   onOpenInfo,
+  triggerRef,
 }: ProjectMenuProps): React.ReactElement {
   const infoRequestedRef = useRef(false);
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={triggerRef}
           variant="ghost2"
           size="icon"
           aria-label={`${projectName} options`}

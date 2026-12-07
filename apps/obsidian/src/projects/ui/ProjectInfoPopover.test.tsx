@@ -5,7 +5,7 @@ import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyf
 import type { ProjectConfig } from "@/aiParams";
 import { AppContext } from "@/context";
 import { updateCachedProjectRecords } from "@/projects/state";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, EventRef, TAbstractFile, TFile, TFolder } from "obsidian";
 import React from "react";
 
@@ -264,6 +264,41 @@ describe("ProjectInfoPopover", () => {
         expect.objectContaining({ path: `${PROJECT_FOLDER}/brief.md` })
       );
       expect(screen.queryByRole("region", { name: "Changed in this chat" })).toBeNull();
+    });
+
+    it("returns keyboard focus to the project's options button when Escape closes Project info — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      await renderPopover(app, [turn("reply")]);
+
+      fireEvent.keyDown(screen.getByRole("dialog", { name: "Project info for Q4 Launch" }), {
+        key: "Escape",
+      });
+
+      expect(screen.queryByRole("region", { name: "Changed in this chat" })).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole("button", { name: "Q4 Launch options" })
+        )
+      );
+    });
+
+    it("leaves focus where the user clicked when a click outside closes Project info — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      jest.useFakeTimers();
+      try {
+        const { app } = makeApp([projectFolderFixture()]);
+        const view = await renderPopover(app, [turn("reply")]);
+        const outside = document.createElement("input");
+        view.container.appendChild(outside);
+
+        fireEvent.pointerDown(outside);
+        outside.focus();
+        act(() => jest.runAllTimers());
+
+        expect(screen.queryByRole("region", { name: "Changed in this chat" })).toBeNull();
+        expect(document.activeElement).toBe(outside);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("shows the new folder path and its files when the project folder is renamed while the popover is open", async () => {
