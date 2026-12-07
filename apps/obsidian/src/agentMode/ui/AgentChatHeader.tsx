@@ -37,7 +37,7 @@ export function AgentChatHeader({
           size="sm"
           aria-label="Copilot home"
           onClick={onLeaveBreadcrumb}
-          className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-px-1.5"
+          className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-px-1.5 tw-text-normal"
         >
           <CopilotBrandIcon className="tw-size-4" />
           {brandName}
