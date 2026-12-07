@@ -21,41 +21,41 @@ const items = [
 
 function DrawerInPane(): React.ReactElement {
   return (
-    <div className="tw-flex tw-h-[560px] tw-w-full tw-flex-col">
+    <div className="tw-relative tw-flex tw-h-[560px] tw-w-full tw-flex-col">
       <AgentChatHeader onOpenSettings={noop} navigatorOpen onToggleNavigator={noop} />
-      <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-2 tw-p-3">
+      <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-2 tw-p-3">
         <div className="tw-text-ui-small tw-text-muted">Summarize the Q3 interview notes</div>
         <div className="tw-text-sm">
           The interviews agree on one thing: onboarding takes too long. Three of five people gave up
           before their first chat.
         </div>
-        <NavigatorDrawerFrame onClose={noop}>
-          <SessionsSidebarPanel
-            items={items}
-            projects={[sidebarProject("garden", "Garden plans")]}
-            expandedProjectIds={new Set(["garden"])}
-            projectOrder={none}
-            activeProjectId=""
-            activeChatIds={new Set(["chats/recent-1.md"])}
-            runningChatIds={new Set(["chats/recent-1.md"])}
-            waitingChatIds={none}
-            attentionChatIds={none}
-            openChatIds={new Set(["chats/recent-1.md"])}
-            collapsedGroups={none}
-            onToggleGroup={noop}
-            actions={inertChatActions({ onCloseSession: async () => {} })}
-            onNewChat={noop}
-            onOpenChat={noop}
-            onToggleProject={noop}
-            onReorderProjects={noop}
-            onOpenProject={noop}
-            onCreateProject={async () => {}}
-            onProjectDeleted={noop}
-            onViewArchived={noop}
-            onClose={noop}
-          />
-        </NavigatorDrawerFrame>
       </div>
+      <NavigatorDrawerFrame onClose={noop}>
+        <SessionsSidebarPanel
+          items={items}
+          projects={[sidebarProject("garden", "Garden plans")]}
+          expandedProjectIds={new Set(["garden"])}
+          projectOrder={none}
+          activeProjectId=""
+          activeChatIds={new Set(["chats/recent-1.md"])}
+          runningChatIds={new Set(["chats/recent-1.md"])}
+          waitingChatIds={none}
+          attentionChatIds={none}
+          openChatIds={new Set(["chats/recent-1.md"])}
+          collapsedGroups={none}
+          onToggleGroup={noop}
+          actions={inertChatActions({ onCloseSession: async () => {} })}
+          onNewChat={noop}
+          onOpenChat={noop}
+          onToggleProject={noop}
+          onReorderProjects={noop}
+          onOpenProject={noop}
+          onCreateProject={async () => {}}
+          onProjectDeleted={noop}
+          onViewArchived={noop}
+          onClose={noop}
+        />
+      </NavigatorDrawerFrame>
     </div>
   );
 }

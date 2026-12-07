@@ -1,10 +1,10 @@
 # Copilot Navigator
 
-A panel listing chats and projects that slides in over Copilot Chat, below the [chat header](chat-header.md). It is a preview for Supporters. The [chat tabs](chat-tabs.md) stay while it is open, so a chat picked from it opens in a tab like one picked from Recent chats.
+A panel listing chats and projects that slides in over the full height of Copilot Chat, [chat header](chat-header.md) included. It is a preview for Supporters. The [chat tabs](chat-tabs.md) stay while it is open, so a chat picked from it opens in a tab like one picked from Recent chats.
 
 ## Sub-features
 
-- nav-toggle: `Copilot Navigator` in the chat header opens and closes it. `Close Copilot Navigator` in its header, a click on the chat beside it, and Esc also close it.
+- nav-toggle: `Copilot Navigator` in the chat header opens it. `Close Copilot Navigator` in its header, a click on the chat beside it, and Esc also close it.
 - nav-width: at most 448 px wide, with a shadow along its left edge over the chat; in a pane narrower than 672 px it fills the pane.
 - nav-search: `Search chats` filters the list.
 - nav-sections: chats grouped under Pinned, Projects, and Recents.
@@ -25,7 +25,7 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 
 ## Driving it
 
-- Open: in an 800 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the chat, the button shows pressed, and the tabs stay.
+- Open: in an 800 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the whole chat, header included, and the tabs stay beside it.
 - Close: press Esc, click the chat beside it, or choose `Close Copilot Navigator`. Each closes it.
 - Pick: open chat A, then pick chat B in the Navigator. The Navigator closes, B opens in a new tab, and A's tab stays, still showing `Running`.
 - Narrow pane: narrow the pane below 672 px and open the Navigator. It fills the pane.

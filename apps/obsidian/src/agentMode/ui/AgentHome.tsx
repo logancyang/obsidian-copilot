@@ -876,7 +876,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   };
 
   return (
-    <div ref={setRootEl} className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
+    <div
+      ref={setRootEl}
+      className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+    >
       <AgentChatHeader
         breadcrumb={
           isProjectScope ? (
@@ -1154,15 +1157,15 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
             </div>
           </div>
         </AgentProfileCover>
-        <NavigatorDrawer
-          open={navigator.open}
-          onOpen={navigator.show}
-          onClose={navigator.close}
-          manager={manager}
-          plugin={plugin}
-          customAgents={customAgents}
-        />
       </div>
+      <NavigatorDrawer
+        open={navigator.open}
+        onOpen={navigator.show}
+        onClose={navigator.close}
+        manager={manager}
+        plugin={plugin}
+        customAgents={customAgents}
+      />
     </div>
   );
 };
