@@ -16,7 +16,6 @@ export const EMPTY_FILE_NAME_MATCHES: readonly FileNameMatch[] = Object.freeze([
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
 const WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u;
 const RECIPROCAL_RANK_OFFSET = 60;
-const MINISEARCH_FUZZY_WEIGHT = 0.45;
 
 function wordsOf(text: string): string[] {
   return text.toLowerCase().split(WORD_SEPARATOR).filter(Boolean);
@@ -43,7 +42,14 @@ function adjacentSwaps(word: string): string[] {
 }
 
 export class FileNameIndex {
-  private readonly index = new MiniSearch({ fields: ["name"], tokenize: wordsOf });
+  private readonly index = new MiniSearch({
+    fields: ["name"],
+    tokenize: wordsOf,
+    // MiniSearch's default fuzzy weight puts a misspelled rare name ("Pavlva") below every file named with a common word ("notes"),
+    // and its length normalization puts a short near spelling above a longer name with the exact word.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+    searchOptions: { weights: { fuzzy: 1, prefix: 0 }, bm25: { k: 1.2, b: 0, d: 0.5 } },
+  });
 
   constructor(private readonly paths: readonly string[]) {
     this.index.addAll(paths.map((path, id) => ({ id, name: fileNameOf(path) })));
@@ -54,7 +60,7 @@ export class FileNameIndex {
     if (queryWords.length === 0) return EMPTY_FILE_NAME_MATCHES;
     // MiniSearch counts swapped neighbouring letters as two mistakes, so "meetign" would miss "Meeting" without its swaps searched as words.
     // Swapping a doubled letter gives back a typed word, which would then count that word's matches twice.
-    // Swaps get MiniSearch's fuzzy weight, or "Dairy" would rank level with "Diary" for a correctly typed "diary".
+    // A swap is weighted like MiniSearch's other one-mistake matches, or "Dairy" would rank level with "Diary" for a correctly typed "diary".
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
     const swaps = new Map(
       queryWords
@@ -67,7 +73,7 @@ export class FileNameIndex {
         combineWith: "OR",
         queries: [
           { queries: queryWords, fuzzy: allowedMistakes },
-          { queries: [...swaps.keys()], boostTerm: () => MINISEARCH_FUZZY_WEIGHT },
+          { queries: [...swaps.keys()], boostTerm: (term) => term.length / (term.length + 1) },
         ],
       })
       .flatMap(({ id, queryTerms }) => {

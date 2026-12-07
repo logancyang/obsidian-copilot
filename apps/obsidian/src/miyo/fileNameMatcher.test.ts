@@ -57,12 +57,16 @@ describe("fileNameMatcher", () => {
         expect(matchedPaths(paths, "rcm")).toEqual([]);
       });
 
-      it("ranks a file matching a rare word above files matching only a common one, also when the common word has a doubled letter (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+      it("ranks a file matching a rare word, even misspelled, above files matching only a common one, also when the common word has a doubled letter (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
         const paths = [
           "Interview with Alice.md",
           "Interview with Bob.md",
-          "Interview with Carol.md",
           "Meeting with Kowalczyk.md",
+          "Budget plan.md",
+          "Travel log.md",
+          "Reading list.md",
+          "Weekly sync.md",
+          "Project roadmap.md",
         ];
 
         expect(matchedPaths(paths, "kowalcyk interview")[0]).toBe("Meeting with Kowalczyk.md");
@@ -115,6 +119,14 @@ describe("fileNameMatcher", () => {
           "Diary 2026-12-07.md",
           "Dairy.md",
         ]);
+        const notes = Array.from({ length: 25 }, (_, i) => `Note ${i}.md`);
+        const diaries = ["Diary 1.md", "Diary 2.md", "Diary 3.md"];
+        expect(
+          matchedPaths(["Dairy farm.md", "Dairy prices.md", ...diaries, ...notes], "diary").slice(
+            0,
+            3
+          )
+        ).toEqual(diaries);
       });
 
       it("matches only the file's own name, ignoring its folders and extension", () => {
