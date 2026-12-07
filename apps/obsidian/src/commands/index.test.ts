@@ -1,4 +1,3 @@
-import { openSessionsSidebar } from "@/agentMode";
 import { registerCommands } from "@/commands";
 import { COMMAND_ICONS, COMMAND_IDS, COMMAND_NAMES } from "@/constants";
 import type CopilotPlugin from "@/main";
@@ -11,7 +10,6 @@ import { Notice, TFile, type Command } from "obsidian";
 
 const mockRequestMiyoIndexRefresh = jest.fn();
 
-jest.mock("@/agentMode", () => ({ openSessionsSidebar: jest.fn() }));
 jest.mock("@/commands/CustomCommandChatModal", () => ({
   CustomCommandChatModal: jest.fn(),
 }));
@@ -77,11 +75,12 @@ describe("commands", () => {
       expect(command?.name).not.toBe(COMMAND_NAMES[COMMAND_IDS.NEW_AGENT_CHAT]);
     });
 
-    it("registers a command that opens the sessions sidebar on desktop only for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
+    it("registers a command that opens the Copilot Navigator in Copilot Chat on desktop only for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const register = (): { commands: Command[]; plugin: CopilotPlugin } => {
         const commands: Command[] = [];
         const plugin = {
           addCommand: jest.fn((command: Command) => commands.push(command)),
+          openCopilotNavigator: jest.fn(async () => undefined),
           app: { workspace: { getActiveFile: jest.fn(() => null) } },
         } as unknown as CopilotPlugin;
         registerCommands(plugin, jest.fn());
@@ -101,10 +100,10 @@ describe("commands", () => {
         icon: COMMAND_ICONS[COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR],
       });
       await command?.callback?.();
-      expect(openSessionsSidebar).toHaveBeenCalledWith(plugin);
+      expect(plugin.openCopilotNavigator).toHaveBeenCalledTimes(1);
     });
 
-    it("lists the Navigator command for every user so one without preview access reaches the upsell dialog for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", () => {
+    it("lists the Navigator command for every user so one without preview access reaches its upsell for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", () => {
       jest.mocked(isDesktopRuntime).mockReturnValue(true);
       const commands: Command[] = [];
       const plugin = {

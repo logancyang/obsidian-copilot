@@ -17,7 +17,7 @@ The tabs across the top of the chat, one per open chat. A tab stays open, and it
 
 ## How to get to it
 
-Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top, under the [chat header](chat-header.md). They are hidden while the [Copilot Navigator](copilot-navigator.md) is open.
+Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top, under the [chat header](chat-header.md), and stay while the [Copilot Navigator](copilot-navigator.md) is open.
 
 ## Driving it
 
@@ -38,6 +38,6 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 
 - `New chat` in the [chat controls](chat-controls.md) replaces the current tab's chat instead of adding a tab. The replaced chat follows the tab-close rule.
 - A past chat reopened from history counts as untouched until the user sends a message.
-- Opening the [Copilot Navigator](copilot-navigator.md), or closing Copilot Chat, stops the agent of every untouched chat in a background tab, so those tabs are gone when the tabs show again.
+- Closing Copilot Chat stops the agent of every untouched chat in a background tab, so those tabs are gone when Copilot Chat opens again.
 - A tab shows its teammate's face with every license, and with none; when the teammate's folder is deleted, the tab shows its agent's icon.
 - Every running agent costs memory, a few hundred MB each for Claude. Tabs do not come back after Obsidian restarts.

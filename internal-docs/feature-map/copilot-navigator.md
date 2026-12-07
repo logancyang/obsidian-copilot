@@ -1,40 +1,44 @@
 # Copilot Navigator
 
-A sidebar listing chats and projects, available only as a preview for Supporters. While it is open there are no chat tabs to hold chats, so leaving a chat stops its agent unless the user worked in it, whichever control the user leaves it with.
+A panel listing chats and projects that slides in over Copilot Chat, below the [chat header](chat-header.md). It is a preview for Supporters. The [chat tabs](chat-tabs.md) stay while it is open, so a chat picked from it opens in a tab like one picked from Recent chats.
 
 ## Sub-features
 
-- nav-toggle: open and close the Navigator. Opening it hides the [chat tabs](chat-tabs.md) and stops the agent of every chat left in a background tab untouched; closing it brings the tabs back, one per chat whose agent is running.
+- nav-toggle: `Copilot Navigator` in the chat header opens and closes it. `Close Copilot Navigator` in its header, a click on the dimmed chat, and Esc also close it.
+- nav-width: at most 320 px wide beside the dimmed chat; in a pane narrower than 480 px it fills the pane.
 - nav-search: `Search chats` filters the list.
 - nav-sections: chats grouped under Pinned, Projects, and Recents.
-- nav-open-chat: click a chat to show it in Copilot Chat. The chat left behind stops its agent unless the user sent a message or left unsent text in it.
-- nav-new-chat: `New chat` at the top starts a chat outside any project, under the same rule.
-- nav-project-folders: a project row opens its home; its `Show/Hide chats in <project>` chevron expands or collapses its chats without navigating. `New chat in <project>` starts a chat there, under the same rule. A project name is dimmed unless the current chat is in it or a chat folded inside it needs the user.
-- nav-new-project: `New project` creates a project and opens it, under the same rule.
+- nav-open-chat: click a chat to switch to its tab, or open it in a new one, entering its project when it has one. In a pane narrower than 480 px the Navigator also closes.
+- nav-new-chat: `New chat` starts a chat where the user is: inside a project it adds a project chat, as **+** in the tabs does. The Navigator closes.
+- nav-shut-down: `Shut down` on a running chat stops its agent and closes its tab.
+- nav-project-folders: a project row opens its home; its `Show/Hide chats in <project>` chevron expands or collapses its chats without navigating. `New chat in <project>` opens that project's home. A project name is dimmed unless the current chat is in it or a chat folded inside it needs the user.
+- nav-new-project: `New project` creates a project and opens it.
 - nav-reorder: drag pinned chats and projects to reorder them.
-- nav-archived: `Sidebar options` → View archived lists archived chats and projects to open or unarchive, under the same rule.
-- nav-upgrade: without a Supporter license, opening it shows `Copilot Navigator is a preview for Supporters` instead.
+- nav-archived: `Sidebar options` → View archived lists archived chats and projects to open or unarchive.
+- nav-upgrade: without a Supporter license, the panel shows `Copilot Navigator is a preview for Supporters` with `See plans` and `Already a Supporter? Enter your license key`. Entering a license with Navigator access swaps in the chats.
 
 Each chat in the list is a [chat row](chat-rows.md). A chat with a teammate starts with the teammate's face in place of its agent's icon, under Pinned, Projects, and Recents alike.
 
 ## How to get to it
 
-Run the `Open Copilot Navigator` command, or choose `Copilot Navigator` at the right of the [chat header](chat-header.md). Supporter preview only: it needs a Supporter license.
+Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or run the `Open Copilot Navigator` command, which opens Copilot Chat with the Navigator open. Supporter preview only: it needs a Supporter license.
 
 ## Driving it
 
-- Open: with one chat in a background tab, untouched, run `Open Copilot Navigator`. The sidebar shows Pinned and Recents, the chat tabs hide, and the background chat no longer shows `Running`. The shown chat still does.
-- Browse: open chat A without sending anything, then chat B. A no longer shows `Running`.
-- Worked-in: open A, send a message, wait for the reply, then open B. A still shows `Running`.
-- Chat controls: open A without sending anything, then choose `New chat` in the [chat controls](chat-controls.md). A no longer shows `Running`.
+- Open: in a 600 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the dimmed chat, the button shows pressed, and the tabs stay.
+- Close: press Esc, click the dimmed chat, or choose `Close Copilot Navigator`. Each closes it.
+- Pick: open chat A, then pick chat B in the Navigator. B opens in a new tab and A's tab stays, still showing `Running`. The Navigator stays open.
+- Narrow pane: narrow the pane below 480 px and open the Navigator. It fills the pane; pick a chat and it closes on that chat.
+- New chat in a project: enter a project and choose `New chat` in the Navigator. A new tab opens in the project and the chat lists under that project.
+- Shut down: on a running chat, choose `Shut down` from its row menu. Its tab closes.
 - Search: type part of a chat title into `Search chats`. Only matching chats remain.
 - Folder: click a project row or press Enter on it. Its home opens. Choose the row's `Show/Hide chats in <project>` chevron, or focus it and press Enter or Space: the chats expand or collapse and the shown chat does not change.
-- New chat in a project: hover a folder and choose `New chat in <project>`. Copilot Chat shows a new chat inside that project.
 - Project name: open a chat outside every project. Each project name is dimmed; open a chat in one project and its name brightens.
 - Teammate faces: open the Navigator with chats from teammates and from Copilot. Teammates' chats show their face, Copilot chats their agent's icon; the running spinner and the unread bell stay at the right end.
 - Archived: choose `Sidebar options` → View archived. Archived chats are listed; Unarchive returns one to Recents.
-- Close: choose `Copilot Navigator` in the chat header again. The Navigator closes and the chat tabs return, one per chat still showing `Running`.
+- Upgrade: without a Supporter license, open the Navigator. The panel shows `Copilot Navigator is a preview for Supporters`.
 
 ## Gotchas
 
-- The rule covers every way of leaving a chat, not only the Navigator's own rows. `New chat` and `Chat history` in the [chat controls](chat-controls.md) stop an untouched chat the same way.
+- A chat opened from the Navigator follows the [chat tabs](chat-tabs.md) rule: its agent keeps running until its tab is closed.
+- A Navigator tab left in Obsidian's sidebar from an earlier layout closes when Copilot starts.

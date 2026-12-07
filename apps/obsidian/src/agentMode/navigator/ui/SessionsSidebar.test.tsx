@@ -56,8 +56,10 @@ class FakeManager {
   active = NONE;
   readonly listeners = new Set<() => void>();
   readonly events: string[] = [];
-  openGlobalLanding = jest.fn(async () => {
-    this.events.push("landing");
+  starting = false;
+  getIsStarting = () => this.starting;
+  createSession = jest.fn(async () => {
+    this.events.push("new chat");
   });
   openProjectLanding = jest.fn(async (projectId: string) => {
     this.events.push(`landing:${projectId}`);
@@ -148,6 +150,8 @@ function renderSidebar(
       manager.events.push("view");
       return null;
     }),
+    onClose: jest.fn(),
+    onPicked: jest.fn(),
   };
   render(
     <AppContext.Provider value={plugin.app as unknown as App}>
@@ -155,6 +159,8 @@ function renderSidebar(
         manager={manager as unknown as AgentSessionManager}
         plugin={plugin as unknown as CopilotPlugin}
         customAgents={customAgents}
+        onClose={plugin.onClose}
+        onPicked={plugin.onPicked}
       />
     </AppContext.Provider>
   );
@@ -169,7 +175,7 @@ function rowTitles(): string[] {
     )
     .filter(
       (button) =>
-        !/^(New chat|New project|Search chats|Sidebar options|More actions|Show more|Pin chat|Unpin chat|Archive chat)/.test(
+        !/^(New chat|New project|Search chats|Sidebar options|Close Copilot Navigator|More actions|Show more|Pin chat|Unpin chat|Archive chat)/.test(
           button.getAttribute("aria-label") ?? button.textContent ?? ""
         )
     )
@@ -296,6 +302,7 @@ describe("SessionsSidebar", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Alpha" }));
 
       await waitFor(() => expect(plugin.loadChatById).toHaveBeenCalledWith("chats/a.md"));
+      expect(plugin.onPicked).toHaveBeenCalledTimes(1);
     });
 
     it("tells the user when the chat cannot be opened for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
@@ -375,23 +382,34 @@ describe("SessionsSidebar", () => {
       );
     });
 
-    it("reveals the Agent view once the new global chat is open, so its composer takes the focus for https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
+    it("starts New chat where the user is, as the tab strip's + does, closes the Navigator and reveals the Agent view so its composer takes the focus for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const manager = new FakeManager();
       manager.items = [chat("a.md", "Alpha", 1_000)];
-      renderSidebar(manager);
+      const plugin = renderSidebar(manager);
       await screen.findByRole("button", { name: "Alpha" });
 
       fireEvent.click(screen.getByRole("button", { name: "New chat" }));
 
-      await waitFor(() => expect(manager.openGlobalLanding).toHaveBeenCalledTimes(1));
-      expect(manager.events).toEqual(["landing", "view"]);
+      await waitFor(() => expect(manager.events).toEqual(["new chat", "view"]));
+      expect(manager.createSession).toHaveBeenCalledWith();
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores New chat while another chat is still starting, as the tab strip's + does, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      const manager = new FakeManager();
+      manager.starting = true;
+      renderSidebar(manager);
+
+      fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
+
+      expect(manager.createSession).not.toHaveBeenCalled();
     });
 
     it("reports a failed new chat without throwing for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
       const manager = new FakeManager();
       manager.items = [chat("a.md", "Alpha", 1_000)];
       const failure = new Error("spawn failed");
-      manager.openGlobalLanding.mockRejectedValueOnce(failure);
+      manager.createSession.mockRejectedValueOnce(failure);
       renderSidebar(manager);
       await screen.findByRole("button", { name: "Alpha" });
 
@@ -706,11 +724,12 @@ describe("SessionsSidebar", () => {
       projectsState.updateCachedProjectRecords([projectRecord("garden", "Garden plans")]);
       const manager = new FakeManager();
       manager.items = [chat("b.md", "Seedling notes", 2_000, { projectId: "garden" })];
-      renderSidebar(manager);
+      const plugin = renderSidebar(manager);
 
       fireEvent.click(await screen.findByRole("button", { name: "New chat in Garden plans" }));
 
       await waitFor(() => expect(manager.events).toEqual(["landing:garden", "view"]));
+      expect(plugin.onPicked).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("button", { name: "Seedling notes" })).toBeNull();
     });
 

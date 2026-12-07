@@ -3,7 +3,6 @@ import type { App, EventRef } from "obsidian";
 export interface FakeWorkspaceApp {
   app: App;
   setLeaves: (leavesByViewType: Record<string, number>) => void;
-  layoutListenerCount: () => number;
 }
 
 export function makeFakeWorkspaceApp(): FakeWorkspaceApp {
@@ -25,12 +24,10 @@ export function makeFakeWorkspaceApp(): FakeWorkspaceApp {
       offref: (ref: EventRef) => {
         listenersByRef.delete(ref);
       },
-      detachLeavesOfType: (viewType: string) => setLeaves({ ...leavesByViewType, [viewType]: 0 }),
     },
   } as unknown as App;
   return {
     app,
     setLeaves,
-    layoutListenerCount: () => listenersByRef.size,
   };
 }

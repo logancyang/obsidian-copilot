@@ -1,12 +1,4 @@
-import { ReactModal } from "@/components/modals/ReactModal";
-import {
-  EnterLicenseKeyButton,
-  SupporterPreviewUpsell,
-} from "@/components/modals/SupporterPreviewUpsell";
-import { Button } from "@/components/ui/button";
-import { navigateToPlusPage } from "@/plusUtils";
-import { ExternalLink } from "lucide-react";
-import type { App } from "obsidian";
+import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpsell";
 import * as React from "react";
 
 export const NAVIGATOR_HIGHLIGHT_URL =
@@ -43,42 +35,5 @@ export function NavigatorUpsellContent({
       medium="navigator_dialog"
       onClose={onClose}
     />
-  );
-}
-
-export class NavigatorUpsellModal extends ReactModal {
-  constructor(app: App) {
-    super(app, "Copilot Navigator is a preview for Supporters");
-  }
-
-  protected renderContent(close: () => void): React.ReactElement {
-    return <NavigatorUpsellContent onClose={close} />;
-  }
-}
-
-export interface NavigatorBlockedNoticeProps {
-  onClose: () => void;
-}
-
-export function NavigatorBlockedNotice({
-  onClose,
-}: NavigatorBlockedNoticeProps): React.ReactElement {
-  return (
-    <div className="tw-flex tw-h-full tw-flex-col tw-items-center tw-justify-center tw-gap-3 tw-p-4 tw-text-center">
-      <p className="tw-m-0 tw-font-semibold">Your preview access ended</p>
-      <p className="tw-m-0 tw-text-sm tw-text-muted">
-        Copilot Navigator is a preview for Supporters. Your chats are still under Recent chats in
-        Copilot Chat.
-      </p>
-      <div className="tw-flex tw-flex-wrap tw-justify-center tw-gap-2">
-        <Button onClick={() => navigateToPlusPage("navigator_blocked_view")}>
-          See plans <ExternalLink className="tw-size-4" />
-        </Button>
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      <EnterLicenseKeyButton />
-    </div>
   );
 }

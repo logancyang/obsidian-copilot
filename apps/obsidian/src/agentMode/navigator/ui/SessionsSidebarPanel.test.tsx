@@ -58,6 +58,7 @@ function baseProps(
     onOpenProject: jest.fn(),
     onCreateProject: jest.fn().mockResolvedValue(undefined),
     onProjectDeleted: jest.fn(),
+    onClose: jest.fn(),
     onViewArchived: jest.fn(),
     ...overrides,
   };
@@ -700,22 +701,24 @@ describe("SessionsSidebarPanel", () => {
     });
 
     describe("header", () => {
-      it("names the sidebar Copilot with the brand icon, then New chat, search and options on the same row for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
-        const { container } = render(
-          <AppContext.Provider value={new App()}>
-            <SessionsSidebarPanel {...baseProps()} />
-          </AppContext.Provider>
-        );
+      it("leads with New chat, then search, options and Close Copilot Navigator on one row, with no Copilot title since the chat header above already names Copilot, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+        renderPanel();
 
-        const heading = screen.getByRole("heading", { name: "Copilot" });
-        expect(heading.querySelector("svg")).not.toBeNull();
-        const headerRow = heading.parentElement!;
+        const headerRow = screen.getByRole("button", { name: "New chat" }).parentElement!;
         expect(
           within(headerRow)
             .getAllByRole("button")
             .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-        ).toEqual(["New chat", "Search chats", "Sidebar options"]);
-        container.remove();
+        ).toEqual(["New chat", "Search chats", "Sidebar options", "Close Copilot Navigator"]);
+        expect(screen.queryByRole("heading", { name: "Copilot" })).toBeNull();
+      });
+
+      it("asks to close the Navigator from its close button for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+        const { onClose } = renderPanel();
+
+        fireEvent.click(screen.getByRole("button", { name: "Close Copilot Navigator" }));
+
+        expect(onClose).toHaveBeenCalledTimes(1);
       });
 
       it("shows New chat as a primary button named by its own label, with no hover tooltip, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
