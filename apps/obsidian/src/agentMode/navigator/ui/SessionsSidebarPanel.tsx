@@ -392,6 +392,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
   return (
     <div className="tw-flex tw-size-full tw-min-h-0 tw-flex-col tw-gap-2 tw-p-2">
       <div className="tw-flex tw-items-center tw-gap-1 tw-@container/sidebar-header">
+        <span className="tw-flex-1" />
         {/* New chat keeps its label only while the header has room for it beside the other actions, and drops to its icon
             otherwise; the label stays as its screen-reader name, since an aria-label would show as a tooltip.
             Obsidian's grey focus shadow beats the Button ring and barely shows beside the accent fill, so focus adds an outline.
@@ -407,7 +408,6 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
           <SquarePen className="tw-size-4" />
           <span className="tw-sr-only @[220px]/sidebar-header:tw-not-sr-only">New chat</span>
         </Button>
-        <span className="tw-flex-1" />
         <Button
           variant="ghost2"
           size="icon"

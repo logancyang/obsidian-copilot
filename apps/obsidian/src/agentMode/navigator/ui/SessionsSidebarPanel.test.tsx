@@ -701,10 +701,13 @@ describe("SessionsSidebarPanel", () => {
     });
 
     describe("header", () => {
-      it("leads with New chat, then search, options and Close Copilot Navigator on one row, with no Copilot title since the chat header above already names Copilot, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      it("right-aligns New chat, then search, options and Close Copilot Navigator on one row, with no Copilot title, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
         renderPanel();
 
         const headerRow = screen.getByRole("button", { name: "New chat" }).parentElement!;
+        const spacer = headerRow.firstElementChild!;
+        expect(spacer.textContent).toBe("");
+        expect(spacer.classList.contains("tw-flex-1")).toBe(true);
         expect(
           within(headerRow)
             .getAllByRole("button")
