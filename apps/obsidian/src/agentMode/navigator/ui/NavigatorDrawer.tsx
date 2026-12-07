@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { PanelRightClose } from "lucide-react";
 import React, { useCallback, useEffect, useRef } from "react";
 
-export const NAVIGATOR_FILLS_PANE_BELOW_PX = 480;
+const NAVIGATOR_FILLS_PANE_BELOW_PX = 480;
 
 export interface NavigatorDrawerFrameProps {
   onClose: () => void;
