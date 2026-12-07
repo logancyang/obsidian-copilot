@@ -54,6 +54,7 @@ describe("fileNameMatcher", () => {
         const paths = ["Kowalczyk CRM.md", "CRT monitor.md", "Car insurance.md"];
 
         expect(matchedPaths(paths, "crm")).toEqual(["Kowalczyk CRM.md"]);
+        expect(matchedPaths(paths, "rcm")).toEqual([]);
       });
 
       it("ranks a file matching a rare word above files matching only a common one, also when the common word has a doubled letter (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
