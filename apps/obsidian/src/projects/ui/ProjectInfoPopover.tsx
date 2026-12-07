@@ -7,12 +7,11 @@ import {
   ProjectFilesView,
 } from "@/projects/ui/ProjectFilesView";
 import { ProjectConfig } from "@/aiParams";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { logError } from "@/logger";
 import { openFileInTab, type OpenPane } from "@/utils/openVaultPath";
-import { List } from "lucide-react";
 import { App, TFile } from "obsidian";
+import { ProjectMenu } from "@/projects/ui/ProjectMenu";
 import React, { memo, useMemo, useState } from "react";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
@@ -93,31 +92,45 @@ function ProjectInfoContent({
   );
 }
 
-interface ProjectInfoPopoverProps {
+export interface ProjectInfoPopoverProps {
   app: App;
   project: ProjectConfig;
   messages: readonly AgentChatMessage[];
+  showInfo: boolean;
+  onOpenSettings?: () => void;
+  onRevealFolder?: () => void;
   container?: HTMLElement | null;
 }
 
 export const ProjectInfoPopover = memo(
-  ({ app, project, messages, container }: ProjectInfoPopoverProps) => {
+  ({
+    app,
+    project,
+    messages,
+    showInfo,
+    onOpenSettings,
+    onRevealFolder,
+    container,
+  }: ProjectInfoPopoverProps) => {
     const [open, setOpen] = useState(false);
-
+    const changedFileCount = useMemo(
+      () => (showInfo ? buildChatFileChanges(messages).length : 0),
+      [showInfo, messages]
+    );
     return (
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost2"
-            size="icon"
-            aria-label={`Project info for ${project.name}`}
-            className="tw-size-7 tw-text-muted hover:tw-text-normal"
-          >
-            <List className="tw-size-4" />
-          </Button>
-        </PopoverTrigger>
+        <PopoverAnchor className="tw-flex tw-items-center">
+          <ProjectMenu
+            projectName={project.name}
+            onOpenSettings={onOpenSettings}
+            onRevealFolder={onRevealFolder}
+            changedFileCount={changedFileCount}
+            onOpenInfo={showInfo ? () => setOpen(true) : undefined}
+          />
+        </PopoverAnchor>
         <PopoverContent
-          align="end"
+          align="start"
+          aria-label={`Project info for ${project.name}`}
           container={container}
           collisionBoundary={container}
           collisionPadding={8}

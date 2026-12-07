@@ -1,6 +1,6 @@
 # Projects
 
-A project groups chats with its own instructions and context. The chat shows the project's header while the user is inside it.
+A project groups chats with its own instructions and context. The [chat header](chat-header.md) shows the project while the user is inside it.
 
 ## Sub-features
 
@@ -9,10 +9,10 @@ A project groups chats with its own instructions and context. The chat shows the
 - project-row-actions: a project row offers `Reveal in vault`, `Edit project`, `Archive`, and `Delete`. Archiving moves the project under `View archived`; deleting asks first and keeps the notes in the vault.
 - project-enter: inside a project, the start screen reads `Chat in <project>` and opens on the tab last chosen in any project, `Files` at first; `Recent chats` lists only its chats. It has its own [chat tabs](chat-tabs.md).
 - project-agent-row: with a Supporter license, the project home shows the same row of faces as the [start screen](start-screen.md), with `New` for the [New teammate dialog](new-teammate-dialog.md), instead of `Chat in <project>`; the teammate selected there or on the start screen carries over, `Recent chats` narrows to the selected teammate's chats in the project, and the first message starts that teammate's chat in the project.
-- project-header: the header reads `Home` / the project name, then `Project settings` and `Reveal project folder in vault`. Inside a chat it also shows `Project info for <project>`. It is the same with the [chat tabs](chat-tabs.md) showing or the [Copilot Navigator](copilot-navigator.md) open.
-- project-header-home: `Home`, with a Back arrow, leaves the project and shows the [start screen](start-screen.md), never a chat left open outside the project.
+- project-header: the [chat header](chat-header.md) reads `Copilot` / the project name, then `<project> options`, a menu with `Project settings` and `Reveal in vault`. Inside a chat the menu starts with `Project info`, with how many files the chat changed. It is the same with the [chat tabs](chat-tabs.md) showing or the [Copilot Navigator](copilot-navigator.md) open.
+- project-header-home: `Copilot` leaves the project and shows the [start screen](start-screen.md), never a chat left open outside the project.
 - project-header-name: in a project chat, choosing the project name opens the project home. On the project home the name is plain text.
-- project-info: inside a project chat, `Project info for <project>` shows `Changed in this chat`, followed by `Project folder` and `Linked` to browse. It has no `Link context` and takes no drops.
+- project-info: inside a project chat, `Project info` in the project's menu shows `Changed in this chat`, followed by `Project folder` and `Linked` to browse. It has no `Link context` and takes no drops.
 - project-edit: `Edit project` opens `Project name`, `Description`, and `Project instructions`, with `Cancel` and `Save`. The agent reads the description at the start of each new chat in the project.
 - project-files: the project info lists files created, edited, or deleted in the chat, with `new`, `edited`, or `deleted` and lines added and removed.
 - project-folder: the home's `Files` view shows `Project folder` and an expandable folder tree; choose a file to open it.
@@ -31,12 +31,12 @@ A project groups chats with its own instructions and context. The chat shows the
 - List: type part of a project name into `Search projects...`. Only matching projects remain.
 - Enter: choose a project in `Projects`. The header shows its name, and the home opens on `Files`. Choose `Recent chats` to see only that project's chats; enter another project and its home opens on `Recent chats` too.
 - Teammate in a project: with a Supporter license, enter a project. The row of faces shows the teammates, with the teammate of the last chat started selected. Send a message: the chat that opens is that teammate's, and it is listed in the project's `Recent chats` with the teammate's face.
-- Leave: choose `Home` at the left of the header, from the project home or a project chat, with the chat tabs showing and again with the [Copilot Navigator](copilot-navigator.md) open. The global start screen returns with its `Recent chats`, `Relevant Notes`, and `Projects` shelf. Send a message in a chat outside the project, enter the project, and choose `Home`: the start screen shows, not that chat.
+- Leave: choose `Copilot` at the left of the header, from the project home or a project chat, with the chat tabs showing and again with the [Copilot Navigator](copilot-navigator.md) open. The global start screen returns with its `Recent chats`, `Relevant Notes`, and `Projects` shelf. Send a message in a chat outside the project, enter the project, and choose `Copilot`: the start screen shows, not that chat.
 - Project home: inside a project chat, choose the project name: the project home returns with `Chat in <project>`. On the project home, click the project name: nothing happens, and hovering it shows no link.
 - Leave with the Navigator: choose `New chat` in the Navigator. The global start screen returns.
 - Switch layouts: inside a project, open and close the Navigator. The header stays the same.
-- Header reveal: choose `Reveal project folder in vault` in the header. The file explorer selects the project folder.
-- Info: ask the agent to create or edit a project file, then choose `Project info for <project>`. `Changed in this chat` shows the file and its line counts. Choose the row: the file opens and the popover closes.
+- Header reveal: open `<project> options` in the header and choose `Reveal in vault`. The file explorer selects the project folder.
+- Info: ask the agent to create or edit a project file, then open `<project> options`. `Project info` reads `1 changed`; choose it. `Changed in this chat` shows the file and its line counts. Choose the row: the file opens and the popover closes.
 - Folder tree: on the project home, ask the agent to generate a file: it appears at the top of the project folder. Expand a folder and its nested folders, then choose a file. It opens in a tab. Create, rename, or delete a file in the folder: the tree updates without restarting.
 - Files: in project info, expand nested folders under `Project folder` or `Linked` and choose a file to open it. The popover offers no `Link context`. In a narrow chat pane, expand a long tree: the popover fits the pane and scrolls.
 - Context: choose `Link context` → `Files` and select a note outside the project folder. It appears under `Linked` with its parent folder. Choose `Folders`, select a nested folder, and expand its row to browse its contents.
@@ -46,7 +46,7 @@ A project groups chats with its own instructions and context. The chat shows the
 - Any value: choose a property and `Any value`. The row reads `<property>: (any)` and lists notes that declare that property.
 - Unlink: hover a linked row and choose `Unlink`. Its link disappears; the original note or folder stays in the vault.
 - Drop: drag a nested vault folder over `Files`. The area highlights with `Link files to this project`; dropping it adds it under `Linked`. Drop a PDF from Finder: a copy appears in `sources/`, and a notice reads `Copied <file> into sources/`. Drop a PDF from Finder that is already in the vault: it appears under `Linked` and nothing is copied. Select a vault file and a file outside the vault in Finder and drop both: the first is linked and the second is copied. Drop a folder from Finder: a notice refuses it, and nothing is copied or linked. Cancel a drag with Escape: the highlight disappears. Drop a PDF from Finder on the message box: a copy appears in `sources/`, a notice names it, and its badge shows above the text.
-- Edit: choose `Project settings` in the header. The `Edit project` dialog opens; edit the fields and choose `Save`. Enter saves; Escape cancels. In a narrow window, open the dialog: Cancel and Save remain visible.
+- Edit: open `<project> options` in the header and choose `Project settings`. The `Edit project` dialog opens; edit the fields and choose `Save`. Enter saves; Escape cancels. In a narrow window, open the dialog: Cancel and Save remain visible.
 - Description: set `Description` to the project's goal and choose `Save`. In a new chat in the project, ask what the project is for: the agent answers with that goal.
 - Reveal: choose `Reveal in vault`. The file explorer opens with the project's folder selected.
 - Archive: choose `Archive`. The project leaves `Projects` and the count drops; it is listed under `View archived` in Recent chats.

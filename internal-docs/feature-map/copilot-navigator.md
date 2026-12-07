@@ -19,7 +19,7 @@ Each chat in the list is a [chat row](chat-rows.md). A chat with a teammate star
 
 ## How to get to it
 
-Run the `Open Copilot Navigator` command, or choose `Open Copilot Navigator` at the left of the chat tabs. Supporter preview only: it needs a Supporter license.
+Run the `Open Copilot Navigator` command, or choose `Copilot Navigator` at the right of the [chat header](chat-header.md). Supporter preview only: it needs a Supporter license.
 
 ## Driving it
 
@@ -33,7 +33,7 @@ Run the `Open Copilot Navigator` command, or choose `Open Copilot Navigator` at 
 - Project name: open a chat outside every project. Each project name is dimmed; open a chat in one project and its name brightens.
 - Teammate faces: open the Navigator with chats from teammates and from Copilot. Teammates' chats show their face, Copilot chats their agent's icon; the running spinner and the unread bell stay at the right end.
 - Archived: choose `Sidebar options` → View archived. Archived chats are listed; Unarchive returns one to Recents.
-- Close: close the Navigator. The chat tabs return, one per chat still showing `Running`.
+- Close: choose `Copilot Navigator` in the chat header again. The Navigator closes and the chat tabs return, one per chat still showing `Running`.
 
 ## Gotchas
 

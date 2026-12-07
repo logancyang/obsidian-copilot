@@ -13,8 +13,8 @@ import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
 import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
 import { ConnectorsAttentionBanner } from "@/agentMode/ui/ConnectorsAttentionBanner";
 import { AgentProjectHeader } from "@/projects/ui/AgentProjectHeader";
+import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
 import { ProjectFilesView } from "@/projects/ui/ProjectFilesView";
-import { ProjectInfoPopover } from "@/projects/ui/ProjectInfoPopover";
 import { AgentTabStrip } from "@/agentMode/ui/AgentTabStrip";
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { QueuedMessageList } from "@/agentMode/ui/QueuedMessageList";
@@ -37,7 +37,7 @@ import { RelevantNotesShelfPanel } from "@/agentMode/ui/RelevantNotesShelfPanel"
 import { useRelevantNotesPaneOpen } from "@/agentMode/ui/useRelevantNotesPaneOpen";
 import { useAgentChatRuntimeState } from "@/agentMode/ui/hooks/useAgentChatRuntimeState";
 import { useManagerSetSnapshot } from "@/agentMode/ui/hooks/useManagerSetSnapshot";
-import { openSessionsSidebar } from "@/agentMode/navigator/openSessionsSidebar";
+import { useSessionsSidebarToggle } from "@/agentMode/navigator/openSessionsSidebar";
 import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
@@ -66,7 +66,6 @@ import { chatRunningAgents } from "@/agents/agentMode/ui/RunningAgents";
 import { useCustomAgentsGate } from "@/agents/customAgentsGate";
 import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
-import { AgentIdentityBar } from "@/agents/ui/AgentIdentityBar";
 import {
   ChatAgentsContext,
   ChatRunsContext,
@@ -276,18 +275,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     ? getProjectFolderPath(activeProjectRecord.folderName)
     : undefined;
   const projectName = activeProject?.name ?? "";
-  const lastProjectHeaderRef = useRef({
-    name: projectName,
-    orphaned: isOrphanedProject,
-  });
-  if (isProjectScope) {
-    lastProjectHeaderRef.current = {
-      name: projectName,
-      orphaned: isOrphanedProject,
-    };
-  }
-  const headerName = isProjectScope ? projectName : lastProjectHeaderRef.current.name;
-  const headerOrphaned = isProjectScope ? isOrphanedProject : lastProjectHeaderRef.current.orphaned;
 
   const {
     chatHistoryItems,
@@ -346,9 +333,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
 
-  const handleOpenSessionsSidebar = useCallback(() => {
-    openSessionsSidebar(plugin).catch((e) => logError("[AgentMode] open sidebar failed", e));
-  }, [plugin]);
+  const navigator = useSessionsSidebarToggle(plugin);
 
   // Home promises the start screen, so it never brings back a chat left open outside the project.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1087
@@ -875,16 +860,9 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       return (await manager.saveActiveSession())?.path ?? "";
     });
 
-  const showHeader = isProjectScope;
   const headerProjectActions = activeProject
     ? projectRowActions({ app, project: activeProject })
     : undefined;
-  const collapsibleHeaderRef = useRef<HTMLDivElement>(null);
-  // The collapsed header stays mounted for its animation, so it is made inert to keep its buttons out of the tab order.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/804
-  useEffect(() => {
-    if (collapsibleHeaderRef.current) collapsibleHeaderRef.current.inert = !showHeader;
-  }, [showHeader]);
 
   const handleReportError = () => {
     const evidence = activeSession?.getReportEvidence();
@@ -897,41 +875,35 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   return (
     <div ref={setRootEl} className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
-      <div
-        className={cn(
-          "tw-grid tw-shrink-0 tw-transition-[grid-template-rows,opacity] tw-duration-200 tw-ease-out motion-reduce:tw-transition-none",
-          showHeader
-            ? "tw-grid-rows-[1fr] tw-opacity-100"
-            : "tw-pointer-events-none tw-grid-rows-[0fr] tw-opacity-0"
-        )}
-        aria-hidden={!showHeader}
-        ref={collapsibleHeaderRef}
-      >
-        <div className="tw-min-h-0 tw-overflow-hidden">
-          <AgentProjectHeader
-            projectName={headerName}
-            onOpenHome={handleOpenProjectHome}
-            onExit={handleGoHome}
-            orphaned={headerOrphaned}
-            onOpenSettings={headerProjectActions?.edit}
-            onRevealFolder={headerProjectActions?.reveal}
-            isProjectHome={isProjectLanding}
-            menu={
-              activeProject ? (
-                <ProjectInfoPopover
-                  app={app}
-                  project={activeProject}
-                  messages={messages}
-                  container={rootEl}
-                />
-              ) : undefined
-            }
-          />
-        </div>
-      </div>
+      <AgentChatHeader
+        breadcrumb={
+          isProjectScope ? (
+            <AgentProjectHeader
+              projectName={projectName}
+              onOpenHome={handleOpenProjectHome}
+              orphaned={isOrphanedProject}
+              isProjectHome={isProjectLanding}
+              menu={
+                activeProject && {
+                  app,
+                  project: activeProject,
+                  messages,
+                  container: rootEl,
+                  showInfo: !isProjectLanding,
+                  onOpenSettings: headerProjectActions?.edit,
+                  onRevealFolder: headerProjectActions?.reveal,
+                }
+              }
+            />
+          ) : undefined
+        }
+        onLeaveBreadcrumb={isProjectScope ? handleGoHome : undefined}
+        onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
+        navigatorOpen={navigator.open}
+        onToggleNavigator={navigator.toggle}
+      />
       <AgentTabStrip
         manager={manager}
-        onOpenSidebar={handleOpenSessionsSidebar}
         agents={agentHome.agents}
         onTabClick={profile.agent ? leaveProfile : undefined}
       />
@@ -943,17 +915,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         />
       )}
       <AgentProfileCover
-        header={
-          // A new chat's row of faces already shows who it is with; the bar takes over once the chat has a message.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/938
-          // A task's or an asked agent's view names who it shows in its own header, which takes the bar's place.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/967
-          !isLanding &&
-          !detailOpen &&
-          agentHome.selected && (
-            <AgentIdentityBar agent={agentHome.selected} onOpenProfile={profile.open} />
-          )
-        }
         profile={
           profile.agent &&
           customAgents && (

@@ -225,6 +225,22 @@ describe("main", () => {
       );
     });
 
+    describe("openCopilotSettings()", () => {
+      it("opens Obsidian's settings on Copilot's Basic tab, from the chat header — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+        const plugin = createPluginUnderTest([]);
+        const setting = { open: jest.fn(), openTabById: jest.fn() };
+        Object.assign(plugin, { app: { setting } });
+        const ownerWindow = {
+          requestAnimationFrame: (callback: () => void) => callback(),
+        } as unknown as Window;
+
+        plugin.openCopilotSettings(ownerWindow);
+
+        expect(setting.open).toHaveBeenCalledTimes(1);
+        expect(setting.openTabById).toHaveBeenCalledWith("copilot");
+      });
+    });
+
     describe("openChatDeepLink()", () => {
       beforeEach(() => jest.clearAllMocks());
 

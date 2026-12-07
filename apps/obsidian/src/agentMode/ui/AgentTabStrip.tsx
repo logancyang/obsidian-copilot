@@ -2,6 +2,7 @@ import { backendRegistry } from "@/agentMode/backends/registry";
 import { overflowDot, tabDot, type TabDot } from "@/agents/agentMode/tabDot";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { AgentFace } from "@/agents/ui/AgentFace";
+import { AgentIdentityCard } from "@/agents/ui/AgentIdentityCard";
 import { TruncatedText } from "@/components/TruncatedText";
 import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
 import { Button } from "@/components/ui/button";
@@ -20,12 +21,11 @@ import { logError } from "@/logger";
 import type { AgentSession, AgentSessionStatus } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { BackendDescriptor } from "@/agentMode/session/types";
-import { Loader2, MoreHorizontal, PanelLeft, Plus, X } from "lucide-react";
+import { Loader2, MoreHorizontal, Plus, X } from "lucide-react";
 import React from "react";
 
 interface Props {
   manager: AgentSessionManager;
-  onOpenSidebar: () => void;
   agents?: readonly CustomAgent[];
   onTabClick?: () => void;
 }
@@ -67,7 +67,7 @@ function useSessionDisplay(session: AgentSession, agents: readonly CustomAgent[]
     label,
     dot,
     descriptor,
-    faceSrc: agents.find((agent) => agent.slug === session.agentSlug)?.faceSrc,
+    agent: agents.find((agent) => agent.slug === session.agentSlug),
     displayLabel: label ?? descriptor?.displayName ?? "Chat",
   };
 }
@@ -97,12 +97,7 @@ function useOverflowDot(sessions: readonly AgentSession[]) {
   return dot;
 }
 
-export const AgentTabStrip: React.FC<Props> = ({
-  manager,
-  onOpenSidebar,
-  agents = NO_AGENTS,
-  onTabClick,
-}) => {
+export const AgentTabStrip: React.FC<Props> = ({ manager, agents = NO_AGENTS, onTabClick }) => {
   const isHidden = useSessionsSidebarOpen(useApp());
   const [, setTick] = React.useState(0);
   React.useEffect(() => manager.subscribe(() => setTick((v) => v + 1)), [manager]);
@@ -163,21 +158,7 @@ export const AgentTabStrip: React.FC<Props> = ({
   if (sessionCount === 0 || isHidden) return null;
 
   return (
-    <div className="tw-flex tw-w-full tw-items-stretch tw-pl-2">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost2"
-            size="icon"
-            onClick={onOpenSidebar}
-            aria-label="Open Copilot Navigator"
-            className="tw-my-1 tw-shrink-0"
-          >
-            <PanelLeft className="tw-size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Open Copilot Navigator</TooltipContent>
-      </Tooltip>
+    <div className="tw-flex tw-w-full tw-items-stretch">
       <div
         ref={stripRef}
         className="tw-relative tw-flex tw-min-w-0 tw-flex-1 tw-items-stretch tw-gap-1 tw-overflow-hidden tw-px-2"
@@ -256,7 +237,7 @@ const SessionTab: React.FC<TabProps> = ({
   onSubmitRename,
   onCancelRename,
 }) => {
-  const { status, label, dot, descriptor, faceSrc, displayLabel } = useSessionDisplay(
+  const { status, label, dot, descriptor, agent, displayLabel } = useSessionDisplay(
     session,
     agents,
     isActive
@@ -275,9 +256,9 @@ const SessionTab: React.FC<TabProps> = ({
     );
   }
 
-  return (
+  const tab = (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
-      <DropdownMenuTrigger asChild>
+      <TabTrigger agent={agent}>
         <div
           role="tab"
           aria-selected={isActive}
@@ -310,26 +291,55 @@ const SessionTab: React.FC<TabProps> = ({
         >
           <BrandIcon
             descriptor={descriptor}
-            faceSrc={faceSrc}
+            faceSrc={agent?.faceSrc}
             status={status}
             dot={dot}
             onCloseOnHover={onClose}
           />
-          <TruncatedText
-            className="tw-min-w-0 tw-flex-1 !tw-text-current"
-            tooltipContent={displayLabel}
-          >
-            {displayLabel}
-          </TruncatedText>
+          {agent ? (
+            <span className="tw-min-w-0 tw-flex-1 tw-truncate">{displayLabel}</span>
+          ) : (
+            <TruncatedText
+              className="tw-min-w-0 tw-flex-1 !tw-text-current"
+              tooltipContent={displayLabel}
+            >
+              {displayLabel}
+            </TruncatedText>
+          )}
         </div>
-      </DropdownMenuTrigger>
+      </TabTrigger>
       <DropdownMenuContent align="start" className="tw-w-32">
         <DropdownMenuItem onSelect={onStartRename}>Rename</DropdownMenuItem>
         <DropdownMenuItem onSelect={onClose}>Close</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
+  if (!agent) return tab;
+  // The tab's face is the only sign of who a teammate chat is with, so hovering it says who that is.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+  return (
+    <Tooltip>
+      {tab}
+      <TooltipContent side="bottom" align="start" className="tw-w-64 tw-p-2.5">
+        <AgentIdentityCard agent={agent} chatLabel={displayLabel} />
+      </TooltipContent>
+    </Tooltip>
+  );
 };
+
+interface TabTriggerProps {
+  agent: CustomAgent | undefined;
+  children: React.ReactElement;
+}
+
+const TabTrigger: React.FC<TabTriggerProps> = ({ agent, children }) =>
+  agent ? (
+    <TooltipTrigger asChild>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+    </TooltipTrigger>
+  ) : (
+    <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+  );
 
 interface RenameInputProps {
   initialValue: string;
@@ -515,7 +525,7 @@ const OverflowRow: React.FC<OverflowRowProps> = ({
   onActivate,
   onClose,
 }) => {
-  const { status, dot, descriptor, faceSrc, displayLabel } = useSessionDisplay(
+  const { status, dot, descriptor, agent, displayLabel } = useSessionDisplay(
     session,
     agents,
     isActive
@@ -531,7 +541,13 @@ const OverflowRow: React.FC<OverflowRowProps> = ({
         isActive && "tw-bg-interactive-accent/10"
       )}
     >
-      <BrandIcon descriptor={descriptor} faceSrc={faceSrc} faceSize="s" status={status} dot={dot} />
+      <BrandIcon
+        descriptor={descriptor}
+        faceSrc={agent?.faceSrc}
+        faceSize="s"
+        status={status}
+        dot={dot}
+      />
       <TruncatedText
         className="tw-min-w-0 tw-flex-1 !tw-text-current"
         tooltipContent={displayLabel}

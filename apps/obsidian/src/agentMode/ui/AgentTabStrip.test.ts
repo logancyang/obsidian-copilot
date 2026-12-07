@@ -23,7 +23,6 @@ function renderStrip(
   manager: unknown,
   {
     workspace = makeFakeWorkspaceApp(),
-    onOpenSidebar = jest.fn(),
     agents = undefined as readonly CustomAgent[] | undefined,
     onTabClick = undefined as (() => void) | undefined,
   } = {}
@@ -37,7 +36,6 @@ function renderStrip(
         null,
         React.createElement(AgentTabStrip, {
           manager: manager as AgentSessionManager,
-          onOpenSidebar,
           agents,
           onTabClick,
         })
@@ -104,8 +102,20 @@ function makeManagerWithChats(chats: FakeChat[]) {
   };
 }
 
-const COCO = { slug: "coco", name: "Coco", faceSrc: "face:coco" } as CustomAgent;
-const LEO = { slug: "leo", name: "Leo", faceSrc: "face:leo" } as CustomAgent;
+const COCO = {
+  slug: "coco",
+  name: "Coco",
+  title: "Keeps the whole vault in view",
+  instruction: "",
+  faceSrc: "face:coco",
+} as CustomAgent;
+const LEO = {
+  slug: "leo",
+  name: "Leo",
+  title: "Keeps the books",
+  instruction: "",
+  faceSrc: "face:leo",
+} as CustomAgent;
 
 function iconOf(element: HTMLElement) {
   return {
@@ -259,17 +269,6 @@ describe("AgentTabStrip", () => {
       expect(manager.createSession).toHaveBeenCalledTimes(1);
     });
 
-    it("opens the sessions sidebar from the icon at the left end of the strip for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
-      const onOpenSidebar = jest.fn();
-      renderStrip(makeManagerWithOneChat(), { onOpenSidebar });
-
-      const [leftmost] = screen.getAllByRole("button");
-      expect(leftmost).toBe(screen.getByRole("button", { name: "Open Copilot Navigator" }));
-      fireEvent.click(leftmost);
-
-      expect(onOpenSidebar).toHaveBeenCalledTimes(1);
-    });
-
     it("hides every tab while a sessions sidebar leaf exists and shows the same tabs once the last leaf closes for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
       const workspace = makeFakeWorkspaceApp();
       renderStrip(makeManagerWithOneChat(), { workspace });
@@ -277,7 +276,6 @@ describe("AgentTabStrip", () => {
 
       act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 }));
       expect(screen.queryByRole("tab")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Open Copilot Navigator" })).toBeNull();
 
       act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 2 }));
       act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 }));
@@ -285,7 +283,6 @@ describe("AgentTabStrip", () => {
 
       act(() => workspace.setLeaves({}));
       expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Open Copilot Navigator" })).toBeTruthy();
     });
 
     it("starts hidden when a sessions sidebar leaf already exists for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
@@ -297,7 +294,7 @@ describe("AgentTabStrip", () => {
       expect(screen.queryByRole("tab")).toBeNull();
     });
 
-    it("keeps the tabs and the Navigator icon beside a Navigator leaf blocked for a user without Navigator access for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
+    it("keeps the tabs beside a Navigator leaf blocked for a user without Navigator access for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
       await setNavigatorAccess("free");
       const workspace: FakeWorkspaceApp = makeFakeWorkspaceApp();
       workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
@@ -305,7 +302,27 @@ describe("AgentTabStrip", () => {
       renderStrip(makeManagerWithOneChat(), { workspace });
 
       expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Open Copilot Navigator" })).toBeTruthy();
+    });
+
+    it("says who a teammate's tab is with when the tab is hovered or focused, and shows no card on a Copilot chat's tab — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+      renderStrip(
+        makeManagerWithChats([
+          { label: "Launch video plan", agentSlug: "coco" },
+          { label: "Notes" },
+        ]),
+        { agents: [COCO, LEO] }
+      );
+
+      fireEvent.focus(screen.getByRole("tab", { name: /Launch video plan/ }));
+      expect(screen.getAllByText("Working with you in Launch video plan").length).toBeGreaterThan(
+        0
+      );
+      expect(screen.getAllByText(COCO.name).length).toBeGreaterThan(0);
+
+      fireEvent.blur(screen.getByRole("tab", { name: /Launch video plan/ }));
+      fireEvent.focus(screen.getByRole("tab", { name: /Notes/ }));
+      expect(screen.queryByText(/Working with you in/)).toBeNull();
     });
 
     it(`shows an agent chat's face as its tab icon and keeps the backend icon on a Copilot chat (${IDENTITY_ISSUE})`, () => {

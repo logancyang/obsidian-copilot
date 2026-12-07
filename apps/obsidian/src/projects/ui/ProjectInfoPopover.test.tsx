@@ -79,13 +79,24 @@ function projectFolderFixture(folderPath = PROJECT_FOLDER) {
   ]);
 }
 
-function renderPopover(app: App, messages: AgentChatMessage[]) {
+function openProjectMenu(): void {
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Q4 Launch options" }), {
+    button: 0,
+    ctrlKey: false,
+  });
+}
+
+async function renderPopover(app: App, messages: AgentChatMessage[], showInfo = true) {
   const view = render(
     <AppContext.Provider value={app}>
-      <ProjectInfoPopover app={app} project={PROJECT} messages={messages} />
+      <ProjectInfoPopover app={app} project={PROJECT} messages={messages} showInfo={showInfo} />
     </AppContext.Provider>
   );
-  fireEvent.click(screen.getByRole("button", { name: "Project info for Q4 Launch" }));
+  openProjectMenu();
+  if (showInfo) {
+    fireEvent.click(screen.getByRole("menuitem", { name: /Project info/ }));
+    await screen.findByRole("region", { name: "Changed in this chat" });
+  }
   return view;
 }
 
@@ -164,10 +175,37 @@ describe("ProjectInfoPopover", () => {
   });
 
   describe("ProjectInfoPopover()", () => {
-    it("opens with the files this chat changed, latest first, then the project's Project folder and Linked, with no Progress or Outputs", () => {
+    it("counts the files this chat changed on the menu's Project info item — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      render(
+        <AppContext.Provider value={app}>
+          <ProjectInfoPopover
+            app={app}
+            project={PROJECT}
+            messages={[turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]}
+            showInfo
+          />
+        </AppContext.Provider>
+      );
+
+      openProjectMenu();
+
+      expect(screen.getByRole("menuitem", { name: /Project info/ }).textContent).toBe(
+        "Project info1 changed"
+      );
+    });
+
+    it("offers no Project info on the project home, where the Files tab already shows it — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      await renderPopover(app, [], false);
+
+      expect(screen.queryByRole("menuitem", { name: /Project info/ })).toBeNull();
+    });
+
+    it("opens with the files this chat changed, latest first, then the project's Project folder and Linked, with no Progress or Outputs", async () => {
       const { app } = makeApp([projectFolderFixture()]);
 
-      renderPopover(app, [
+      await renderPopover(app, [
         turn("first", [change(`${PROJECT_FOLDER}/outputs/timeline.md`, null, "week 1\n")]),
         turn("second", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")]),
       ]);
@@ -181,26 +219,26 @@ describe("ProjectInfoPopover", () => {
       expect(screen.queryByText("Outputs")).toBeNull();
     });
 
-    it("shows the empty Changed in this chat above the Files view in a chat that has changed nothing", () => {
+    it("shows the empty Changed in this chat above the Files view in a chat that has changed nothing", async () => {
       const { app } = makeApp([projectFolderFixture()]);
 
-      renderPopover(app, [turn("reply")]);
+      await renderPopover(app, [turn("reply")]);
 
       expect(screen.getByText("No files changed in this chat yet.")).toBeTruthy();
       expect(sectionTitles()).toEqual(["Changed in this chat", "Project folder", "Linked"]);
     });
 
-    it("offers no Link context, since linking happens only on the project home's Files tab — https://github.com/Brevilabs/obsidian-copilot-private/issues/839", () => {
+    it("offers no Link context, since linking happens only on the project home's Files tab — https://github.com/Brevilabs/obsidian-copilot-private/issues/839", async () => {
       const { app } = makeApp([projectFolderFixture()]);
-      renderPopover(app, [turn("reply")]);
+      await renderPopover(app, [turn("reply")]);
 
       expect(screen.getByRole("region", { name: "Linked" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Link context" })).toBeNull();
     });
 
-    it("takes no drops on its Files view, so dragging a computer file over it neither highlights nor is claimed from the chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/839", () => {
+    it("takes no drops on its Files view, so dragging a computer file over it neither highlights nor is claimed from the chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/839", async () => {
       const { app } = makeApp([projectFolderFixture()]);
-      renderPopover(app, [turn("reply")]);
+      await renderPopover(app, [turn("reply")]);
       const filesView = screen.getByRole("region", { name: "Linked" }).parentElement!;
 
       const dragOver = fireEvent.dragOver(filesView, { dataTransfer: { types: ["Files"] } });
@@ -210,9 +248,11 @@ describe("ProjectInfoPopover", () => {
       expect(screen.queryByText("Link files to this project")).toBeNull();
     });
 
-    it("opens a changed file in a tab and closes the popover", () => {
+    it("opens a changed file in a tab and closes the popover", async () => {
       const { app, openFile } = makeApp([projectFolderFixture()]);
-      renderPopover(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+      await renderPopover(app, [
+        turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")]),
+      ]);
 
       fireEvent.click(
         within(screen.getByRole("region", { name: "Changed in this chat" })).getByRole("button", {
@@ -226,10 +266,10 @@ describe("ProjectInfoPopover", () => {
       expect(screen.queryByRole("region", { name: "Changed in this chat" })).toBeNull();
     });
 
-    it("shows the new folder path and its files when the project folder is renamed while the popover is open", () => {
+    it("shows the new folder path and its files when the project folder is renamed while the popover is open", async () => {
       const renamed = "copilot/projects/Q4 Renamed";
       const { app, add } = makeApp([projectFolderFixture()]);
-      renderPopover(app, []);
+      await renderPopover(app, []);
 
       add(projectFolderFixture(renamed));
       act(() => setProjectFolder(renamed));
