@@ -1,5 +1,5 @@
 import { logInfo } from "@/logger";
-import { type BoostSource, buildBoostPool } from "@/miyo/searchBoost/boostPool";
+import { buildBoostPool } from "@/miyo/searchBoost/boostPool";
 import {
   buildJevRequest,
   type JevNoulAnswer,
@@ -13,7 +13,6 @@ import { getTagsFromNote, withTimeout } from "@/utils";
 import type { App, TFile } from "obsidian";
 
 export const AI_BOOST_TIMEOUT_MS = 2500;
-export const RECENT_FILE_MIN_PROBABILITY = 0.5;
 
 export interface JevClient {
   broca<TState, TQuestion, TAnswer>(
@@ -23,7 +22,6 @@ export interface JevClient {
 }
 
 interface Judgment {
-  readonly sources: readonly BoostSource[];
   readonly miyoRank: number | null;
   readonly jevRank: number;
 }
@@ -53,18 +51,12 @@ export class JevBooster {
     if (request !== this.newestRequest) return null;
     let settled: Promise<void> | null = null;
     try {
-      // The file list is taken when the dialog opens, and a file deleted since then would open nothing.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-      const files = this.searchable.files.filter(
-        (file) => this.app.vault.getAbstractFileByPath(file.path) === file
-      );
       // Miyo keeps the folder rules it was registered with, so it can return files Copilot search now leaves out; those are shown but never sent.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-      const searchable = new Set(files);
+      const searchable = new Set(this.searchable.files);
       const pool = buildBoostPool(
         rows.filter(({ file }) => searchable.has(file)),
-        this.searchable.matchFileNames(query).map(({ item }) => item),
-        files
+        this.searchable.matchFileNames(query).map(({ item }) => item)
       );
       const { state, questions } = buildJevRequest(
         query,
@@ -88,19 +80,9 @@ export class JevBooster {
       const judged = pool
         .filter(({ file }) => probabilities.has(file))
         .map((candidate) => ({ ...candidate, probability: probabilities.get(candidate.file) ?? 0 }))
-        // Jev rates unrelated recent files up to about 45%, above weaker real matches, so a file the search did not find needs a likely match to be lifted.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-        .filter(
-          ({ sources, probability }) =>
-            probability >= RECENT_FILE_MIN_PROBABILITY ||
-            sources.some((source) => source === "miyo" || source === "fileName")
-        )
         .sort((a, b) => b.probability - a.probability);
       this.judgments = new Map(
-        judged.map(({ file, sources, miyoRank }, index) => [
-          file,
-          { sources, miyoRank, jevRank: index + 1 },
-        ])
+        judged.map(({ file, miyoRank }, index) => [file, { miyoRank, jevRank: index + 1 }])
       );
       logInfo("[Copilot search] AI boost", {
         // The log goes into diagnostic reports, so the search text is kept out unless debug is on.
@@ -108,12 +90,6 @@ export class JevBooster {
         ...(getSettings().debug ? { query } : {}),
         queryLength: query.length,
         poolSize: pool.length,
-        poolSizeBySource: Object.fromEntries(
-          (["miyo", "fileName", "created", "modified"] as const).map((source) => [
-            source,
-            pool.filter(({ sources }) => sources.includes(source)).length,
-          ])
-        ),
         probabilities: judged.map(({ probability }) => probability),
         latencyMs: Date.now() - startedAt,
       });

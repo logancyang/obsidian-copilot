@@ -26,14 +26,12 @@ const crm = vaultFile(
 
 const fromMiyo: BoostCandidate = {
   file: crm,
-  sources: ["miyo", "fileName"],
   miyoScore: 0.834567,
   miyoRank: 1,
   snippet: "Anna Kowalczyk runs procurement",
 };
-const recentOnly: BoostCandidate = {
+const nameOnly: BoostCandidate = {
   file: contract,
-  sources: ["created"],
   miyoScore: null,
   miyoRank: null,
   snippet: null,
@@ -88,7 +86,7 @@ describe("jevQuestions", () => {
       const { questions } = buildJevRequest(
         "the pdf i added today",
         "Work",
-        [recentOnly],
+        [nameOnly],
         NOW,
         tagsOf
       );
@@ -110,7 +108,7 @@ describe("jevQuestions", () => {
   describe("parseJevProbabilities()", () => {
     it("maps each answered question back to its candidate's file", () => {
       expect(
-        parseJevProbabilities([fromMiyo, recentOnly], { c0: { noul: 0.12 }, c1: { noul: 0.92 } })
+        parseJevProbabilities([fromMiyo, nameOnly], { c0: { noul: 0.12 }, c1: { noul: 0.92 } })
       ).toEqual(
         new Map([
           [crm, 0.12],
@@ -121,7 +119,7 @@ describe("jevQuestions", () => {
 
     it("skips answers without a finite probability and answers to questions it did not ask", () => {
       expect(
-        parseJevProbabilities([fromMiyo, recentOnly], {
+        parseJevProbabilities([fromMiyo, nameOnly], {
           c0: { noul: Number.NaN },
           c1: {},
           c7: { noul: 1 },
