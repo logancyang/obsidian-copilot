@@ -889,6 +889,8 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                   project: activeProject,
                   messages,
                   container: rootEl,
+                  // The project home already shows the project's files, so only a chat gets Project info.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/840
                   showInfo: !isProjectLanding,
                   onOpenSettings: headerProjectActions?.edit,
                   onRevealFolder: headerProjectActions?.reveal,
