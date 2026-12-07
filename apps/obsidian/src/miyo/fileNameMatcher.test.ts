@@ -68,8 +68,11 @@ describe("fileNameMatcher", () => {
         const meetings = [
           "Weekly meeting.md",
           "Meeting prep.md",
+          "Meeting notes.md",
           "Smith call.md",
+          "Smith review.md",
           "Budget plan.md",
+          "Travel log.md",
         ];
         expect(matchedPaths(meetings, "meeting smith")[0]).toBe("Smith call.md");
       });
@@ -102,10 +105,14 @@ describe("fileNameMatcher", () => {
         ]);
       });
 
-      it("ranks an exact spelling above a near one", () => {
+      it("ranks an exact spelling above a near one, also when the near one has two neighbouring letters swapped (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
         expect(matchedPaths(["Data model.md", "Date ideas.md"], "date")).toEqual([
           "Date ideas.md",
           "Data model.md",
+        ]);
+        expect(matchedPaths(["Dairy.md", "Diary 2026-12-07.md"], "diary")).toEqual([
+          "Diary 2026-12-07.md",
+          "Dairy.md",
         ]);
       });
 

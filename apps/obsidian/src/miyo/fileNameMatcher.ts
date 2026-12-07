@@ -16,6 +16,7 @@ export const EMPTY_FILE_NAME_MATCHES: readonly FileNameMatch[] = Object.freeze([
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
 const WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u;
 const RECIPROCAL_RANK_OFFSET = 60;
+const MINISEARCH_FUZZY_WEIGHT = 0.45;
 
 function wordsOf(text: string): string[] {
   return text.toLowerCase().split(WORD_SEPARATOR).filter(Boolean);
@@ -53,6 +54,7 @@ export class FileNameIndex {
     if (queryWords.length === 0) return EMPTY_FILE_NAME_MATCHES;
     // MiniSearch counts swapped neighbouring letters as two mistakes, so "meetign" would miss "Meeting" without its swaps searched as words.
     // Swapping a doubled letter gives back a typed word, which would then count that word's matches twice.
+    // Swaps get MiniSearch's fuzzy weight, or "Dairy" would rank level with "Diary" for a correctly typed "diary".
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
     const swaps = new Map(
       queryWords
@@ -63,7 +65,10 @@ export class FileNameIndex {
     const matches = this.index
       .search({
         combineWith: "OR",
-        queries: [{ queries: queryWords, fuzzy: allowedMistakes }, { queries: [...swaps.keys()] }],
+        queries: [
+          { queries: queryWords, fuzzy: allowedMistakes },
+          { queries: [...swaps.keys()], boostTerm: () => MINISEARCH_FUZZY_WEIGHT },
+        ],
       })
       .flatMap(({ id, queryTerms }) => {
         const matchedWords = new Set(queryTerms.map((term) => swaps.get(term) ?? term)).size;
