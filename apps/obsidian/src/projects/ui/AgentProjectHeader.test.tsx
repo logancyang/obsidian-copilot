@@ -48,10 +48,12 @@ describe("AgentProjectHeader", () => {
       expect(screen.getByText("My Research")).toBeTruthy();
     });
 
-    it("goes to the project home when the project name is clicked in a project chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/1087", () => {
+    it("goes to the project home when the project name is clicked in a project chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/1087 — and names it by its text with no hover tooltip — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
       const { onOpenHome } = renderHeader({ projectName: "My Research" });
+      const name = screen.getByRole("button", { name: "My Research" });
 
-      fireEvent.click(screen.getByRole("button", { name: "Go to My Research home" }));
+      expect(name.hasAttribute("aria-label") || name.hasAttribute("title")).toBe(false);
+      fireEvent.click(name);
 
       expect(onOpenHome).toHaveBeenCalledTimes(1);
     });
@@ -61,7 +63,7 @@ describe("AgentProjectHeader", () => {
 
       fireEvent.click(screen.getByText("My Research"));
 
-      expect(screen.queryByRole("button", { name: "Go to My Research home" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "My Research" })).toBeNull();
       expect(screen.getByText("My Research").closest("[aria-current='page']")).toBeTruthy();
       expect(onOpenHome).not.toHaveBeenCalled();
     });
@@ -69,10 +71,9 @@ describe("AgentProjectHeader", () => {
     it("puts the given project menu right after the project name — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
       renderHeader({ menu: projectMenu("Demo") });
 
-      expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-        "Go to Demo home",
-        "Demo options",
-      ]);
+      expect(
+        screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)
+      ).toEqual(["Demo", "Demo options"]);
     });
 
     it("says the project no longer exists, with no name or menu, when the project is orphaned", () => {

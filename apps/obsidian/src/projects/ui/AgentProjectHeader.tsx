@@ -47,7 +47,6 @@ export const AgentProjectHeader = memo(
             variant="ghost2"
             size="sm"
             onClick={onOpenHome}
-            aria-label={`Go to ${projectName} home`}
             className="tw-group tw-min-w-0 tw-cursor-pointer tw-justify-start tw-gap-1.5 tw-px-1.5 tw-text-normal"
           >
             <ProjectFolderIcon />

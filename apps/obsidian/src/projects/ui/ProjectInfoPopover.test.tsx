@@ -266,6 +266,15 @@ describe("ProjectInfoPopover", () => {
       expect(screen.queryByRole("region", { name: "Changed in this chat" })).toBeNull();
     });
 
+    it("names Project info for screen readers without an aria-label, which Obsidian would show as a tooltip over the whole popover — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      await renderPopover(app, [turn("reply")]);
+
+      const dialog = screen.getByRole("dialog", { name: "Project info for Q4 Launch" });
+
+      expect(dialog.hasAttribute("aria-label")).toBe(false);
+    });
+
     it("returns keyboard focus to the project's options button when Escape closes Project info — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const { app } = makeApp([projectFolderFixture()]);
       await renderPopover(app, [turn("reply")]);

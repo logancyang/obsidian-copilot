@@ -12,7 +12,7 @@ import { logError } from "@/logger";
 import { openFileInTab, type OpenPane } from "@/utils/openVaultPath";
 import { App, TFile } from "obsidian";
 import { ProjectMenu } from "@/projects/ui/ProjectMenu";
-import React, { memo, useMemo, useRef, useState } from "react";
+import React, { memo, useId, useMemo, useRef, useState } from "react";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
   created: "new",
@@ -115,6 +115,7 @@ export const ProjectInfoPopover = memo(
     const [open, setOpen] = useState(false);
     const optionsButtonRef = useRef<HTMLButtonElement>(null);
     const interactedOutsideRef = useRef(false);
+    const titleId = useId();
     const changedFileCount = useMemo(
       () => (showInfo ? countChatFileChanges(messages) : 0),
       [showInfo, messages]
@@ -133,7 +134,7 @@ export const ProjectInfoPopover = memo(
         </PopoverAnchor>
         <PopoverContent
           align="start"
-          aria-label={`Project info for ${project.name}`}
+          aria-labelledby={titleId}
           container={container}
           collisionBoundary={container}
           collisionPadding={8}
@@ -150,6 +151,9 @@ export const ProjectInfoPopover = memo(
             interactedOutsideRef.current = false;
           }}
         >
+          <span id={titleId} className="tw-sr-only">
+            Project info for {project.name}
+          </span>
           <ProjectInfoContent
             app={app}
             projectId={project.id}

@@ -30,12 +30,11 @@ export function AgentChatHeader({
     </span>
   );
   return (
-    <div className="tw-flex tw-h-9 tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-px-2 tw-@container/chat-header">
+    <div className="tw-mb-1 tw-flex tw-h-9 tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-px-2 tw-@container/chat-header">
       {onLeaveBreadcrumb ? (
         <Button
           variant="ghost2"
           size="sm"
-          aria-label="Copilot home"
           onClick={onLeaveBreadcrumb}
           className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-px-1.5 tw-text-normal"
         >

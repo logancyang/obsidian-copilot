@@ -44,11 +44,13 @@ describe("AgentChatHeader", () => {
       expect(navigator.getAttribute("aria-pressed")).toBe("true");
     });
 
-    it(`shows a breadcrumb after Copilot, and Copilot becomes the way back out of it (${ISSUE})`, () => {
+    it(`shows a breadcrumb after Copilot, and Copilot becomes the way back out of it, named by its text with no hover tooltip (${ISSUE})`, () => {
       const onLeaveBreadcrumb = jest.fn();
       renderHeader({ breadcrumb: <span>Research</span>, onLeaveBreadcrumb });
+      const copilot = screen.getByRole("button", { name: "Copilot" });
 
-      fireEvent.click(screen.getByRole("button", { name: "Copilot home" }));
+      expect(copilot.hasAttribute("aria-label") || copilot.hasAttribute("title")).toBe(false);
+      fireEvent.click(copilot);
 
       expect(screen.getByText("Research")).toBeTruthy();
       expect(onLeaveBreadcrumb).toHaveBeenCalledTimes(1);
@@ -57,7 +59,7 @@ describe("AgentChatHeader", () => {
     it(`keeps Copilot as plain text when there is nothing to go back from (${ISSUE})`, () => {
       renderHeader();
 
-      expect(screen.queryByRole("button", { name: "Copilot home" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Copilot" })).toBeNull();
     });
   });
 });
