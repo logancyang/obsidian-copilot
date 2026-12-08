@@ -146,7 +146,7 @@ export function NoteSearchDialog({
               onMouseMove={() => index !== activeIndex && onHighlight(index)}
               onClick={(event) => onChoose(index, event)}
               className={cn(
-                "tw-flex tw-cursor-pointer tw-flex-col tw-gap-0.5 tw-rounded-md tw-px-3 tw-py-2",
+                "tw-flex tw-cursor-pointer tw-scroll-my-2 tw-flex-col tw-gap-0.5 tw-rounded-md tw-px-3 tw-py-2",
                 index === activeIndex && "tw-bg-modifier-hover"
               )}
             >
