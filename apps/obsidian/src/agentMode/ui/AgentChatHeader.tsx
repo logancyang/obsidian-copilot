@@ -30,7 +30,7 @@ export function AgentChatHeader({
     </span>
   );
   return (
-    <div className="tw-mb-1 tw-flex tw-h-9 tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-px-2 tw-@container/chat-header">
+    <div className="tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-p-2 tw-@container/chat-header">
       {onLeaveBreadcrumb ? (
         <Button
           variant="ghost2"
@@ -60,7 +60,7 @@ export function AgentChatHeader({
         variant="ghost2"
         size="icon"
         aria-label="Copilot settings"
-        className="tw-size-7 tw-shrink-0 tw-text-muted hover:tw-text-normal"
+        className="tw-size-8 tw-shrink-0 tw-text-muted hover:tw-text-normal"
         onClick={(event) => onOpenSettings(event.currentTarget.win)}
       >
         <Settings className="tw-size-4" />
@@ -71,7 +71,7 @@ export function AgentChatHeader({
         aria-label="Copilot Navigator"
         aria-pressed={navigatorOpen}
         className={cn(
-          "tw-size-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
+          "tw-size-8 tw-shrink-0 tw-text-muted hover:tw-text-normal",
           navigatorOpen && "tw-bg-modifier-hover tw-text-normal"
         )}
         onClick={onToggleNavigator}
