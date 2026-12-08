@@ -4,7 +4,7 @@ The row above the [chat tabs](chat-tabs.md) that says this is Copilot, with Copi
 
 ## Sub-features
 
-- header-brand: the Copilot logo and `Copilot` sit at the left of every chat, start screen, and project home.
+- header-brand: the Copilot logo and `Copilot` sit at the left of every chat, start screen, and project home. A line runs under the row, level with the line under the [Copilot Navigator](copilot-navigator.md)'s header.
 - header-settings: `Copilot settings` opens Copilot's settings on the Basic tab.
 - header-navigator: `Copilot Navigator`, at the right end, opens the [Copilot Navigator](copilot-navigator.md) and shows pressed while it is open; choosing it again closes the Navigator.
 - header-navigator-dot: while any open chat has a tab dot, `Copilot Navigator` carries the most urgent one in its top-right corner, orange over green, like the tabs.

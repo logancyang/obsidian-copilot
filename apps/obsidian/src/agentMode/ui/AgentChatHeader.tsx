@@ -35,7 +35,7 @@ export function AgentChatHeader({
     </span>
   );
   return (
-    <div className="tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-p-2 tw-@container/chat-header">
+    <div className="tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-p-2 tw-@container/chat-header">
       {onLeaveBreadcrumb ? (
         <Button
           variant="ghost2"
