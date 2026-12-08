@@ -73,7 +73,7 @@ export interface NoteSelection {
   clear: () => void;
 }
 
-function noteSelection(app: App, target: Node): NoteSelection | null {
+export function noteSelection(app: App, target: Node): NoteSelection | null {
   const view = app.workspace.getActiveViewOfType(MarkdownView);
   const file = view?.file;
   if (!view || !file || !view.containerEl.contains(target)) return null;
@@ -114,7 +114,7 @@ function noteSelection(app: App, target: Node): NoteSelection | null {
   }
 
   const cm = view.editor.cm;
-  if (!cm?.hasFocus) return null;
+  if (!cm) return null;
   const { doc: text, selection } = cm.state;
   const quotes = selection.ranges.flatMap((range) => {
     const content = text.sliceString(range.from, range.to);
@@ -142,7 +142,9 @@ export function watchNoteSelections(
 ): void {
   const read = (event: Event) => {
     const selection = noteSelection(plugin.app, event.target as Node);
-    if (selection) onSelect(selection);
+    // The palette command reads the editor's selection while the palette holds focus, so only a release in the note needs editor focus. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
+    if (selection && (selection.view.getMode() === "preview" || selection.view.editor.cm?.hasFocus))
+      onSelect(selection);
   };
   watchEveryDocument(plugin, (doc) => {
     // Only a left-button mouse selection shows the tooltip: users found it intrusive after a keyboard selection, and a right-click opens the editor's context menu. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100

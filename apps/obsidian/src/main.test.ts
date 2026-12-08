@@ -67,6 +67,7 @@ const mockSkillManagerDispose = jest.fn();
 const mockSkillManagerHasInstance = jest.fn(() => true);
 const mockHiddenAgentChats = {};
 const mockNoteQuotesStart = jest.fn();
+const mockNoteQuotesAddToChatAction = jest.fn();
 const mockNoteQuoteHighlightSource = { quotes: jest.fn() };
 jest.mock("@/agentMode", () => ({
   SkillManager: {
@@ -90,10 +91,12 @@ jest.mock("@/agentMode", () => ({
   NoteQuotes: jest.fn(() => ({
     start: mockNoteQuotesStart,
     highlightSource: () => mockNoteQuoteHighlightSource,
+    addToChatAction: mockNoteQuotesAddToChatAction,
   })),
 }));
 jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: jest.fn() }));
 jest.mock("@/editor/noteQuoteHighlights", () => ({ watchNoteQuoteHighlights: jest.fn() }));
+jest.mock("@/commands/contextMenu", () => ({ registerContextMenu: jest.fn() }));
 jest.mock("@/connectors/connectionManager");
 jest.mock("@/connectors/custom/customConnectors");
 
@@ -144,6 +147,7 @@ import { findChatFileByDeepLinkId } from "@/utils/chatDeepLink";
 import { Notice, TFile, type MarkdownView, type WorkspaceLeaf } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { watchNoteQuoteHighlights } from "@/editor/noteQuoteHighlights";
+import { registerContextMenu } from "@/commands/contextMenu";
 import { ConnectionManager } from "@/connectors/connectionManager";
 import { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { START_AGENT_CHAT_COMMAND_ID } from "@/agents/startAgentChatCommand";
@@ -645,6 +649,12 @@ describe("main", () => {
         return { plugin, registrations, finishStartup, openCopilotChatLink, openRegisteredView };
       }
 
+      function editorMenuHandler(plugin: CopilotPlugin) {
+        type Handler = (menu: unknown, editor: unknown) => void;
+        const on = plugin.app.workspace.on as unknown as jest.Mock<unknown, [string, Handler]>;
+        return on.mock.calls.find(([event]) => event === "editor-menu")![1];
+      }
+
       function deferred() {
         let resolve: () => void = () => undefined;
         const promise = new Promise<void>((done) => (resolve = done));
@@ -911,6 +921,43 @@ describe("main", () => {
         expect(watchNoteQuoteHighlights).toHaveBeenCalledWith(plugin, mockNoteQuoteHighlightSource);
         expect(plugin.openNoteQuoteAtPassage?.("q1")).toBe(true);
         expect(openAtPassage).toHaveBeenCalledWith("q1");
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1105 gives the editor's Copilot menu the note quotes' Add to chat for the editor's selection on desktop", async () => {
+        (isDesktopRuntime as jest.Mock).mockReturnValue(true);
+        (startActiveWebTabTracking as jest.Mock).mockReturnValue({
+          activeLeafRef: {},
+          layoutRef: {},
+        });
+        const addToChat = jest.fn();
+        mockNoteQuotesAddToChatAction.mockReturnValue(addToChat);
+        const { plugin, finishStartup } = createLoadingPlugin();
+
+        plugin.onload();
+        await finishStartup();
+        const openMenu = editorMenuHandler(plugin);
+        const menu = { id: "menu" };
+        const editor = { id: "editor" };
+        openMenu(menu, editor);
+
+        expect(mockNoteQuotesAddToChatAction).toHaveBeenCalledWith(editor);
+        expect(registerContextMenu).toHaveBeenCalledWith(menu, plugin.app, addToChat);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1105 leaves Add to chat out of the editor's Copilot menu and the command palette where agent chats cannot open, as on mobile", async () => {
+        const { plugin, registrations, finishStartup } = createLoadingPlugin();
+
+        plugin.onload();
+        await finishStartup();
+        const openMenu = editorMenuHandler(plugin);
+        const menu = { id: "menu" };
+        openMenu(menu, { id: "editor" });
+
+        expect(registerContextMenu).toHaveBeenCalledWith(menu, plugin.app, undefined);
+        expect(NoteQuotes).not.toHaveBeenCalled();
+        expect(
+          registrations.addCommand.mock.calls.map(([command]) => (command as { id: string }).id)
+        ).not.toContain("add-selection-to-chat-context");
       });
 
       it("starts no connection manager on mobile, where connector logins cannot run", async () => {

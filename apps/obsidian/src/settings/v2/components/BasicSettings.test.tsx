@@ -135,6 +135,16 @@ describe("BasicSettings", () => {
       expect(settingsStore.get(settingsAtom).autoAttachActiveNote).toBe(false);
     });
 
+    it("turns off the note selection toolbar from its switch, saying Add to chat and Quick Ask stay in the right-click Copilot menu (https://github.com/Brevilabs/obsidian-copilot-private/issues/1105)", () => {
+      render(<BasicSettings />);
+
+      const row = screen.getByText("Note selection toolbar").parentElement!.parentElement!;
+      expect(within(row).getByText(/right-click Copilot menu/)).not.toBeNull();
+      fireEvent.click(within(row).getByRole("switch"));
+
+      expect(settingsStore.get(settingsAtom).noteSelectionToolbar).toBe(false);
+    });
+
     it("binds the Copilot folder input to the persisted root", () => {
       render(<BasicSettings />);
       expect(screen.getByLabelText<HTMLInputElement>("Copilot folder").value).toBe("copilot");

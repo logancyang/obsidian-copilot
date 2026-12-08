@@ -15,6 +15,7 @@ import {
   type SelectionReport,
 } from "@/selection/selectionStore";
 import {
+  noteSelection,
   watchNoteSelections,
   watchSelections,
   type NoteSelection,
@@ -37,6 +38,7 @@ const ISSUE_1080 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1086 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1086";
 const ISSUE_1100 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1100";
 const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1102";
+const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -362,6 +364,50 @@ describe("selectionWatcher", () => {
     });
   });
 
+  describe("noteSelection()", () => {
+    beforeAll(installDOMRect);
+
+    it(`reads the selection of the note editor holding the given element, as the right-click menu does (${ISSUE_1105})`, () => {
+      const { cm, view, app } = editingNote("Intro line\nSecond line", [
+        EditorSelection.range(11, 17),
+      ]);
+
+      const selection = noteSelection(app, cm.contentDOM);
+
+      expect(selection?.view).toBe(view);
+      expect(selection?.quotes).toEqual([
+        expect.objectContaining({
+          content: "Second",
+          notePath: "Research.md",
+          startLine: 2,
+          endLine: 2,
+        }),
+      ]);
+      cm.destroy();
+    });
+
+    it(`reads the selection of a note editor that lost focus, as to the command palette running Add note selection to chat (${ISSUE_1105})`, () => {
+      const { cm, app } = editingNote("Intro line\nSecond line", [EditorSelection.range(11, 17)]);
+      const palette = document.body.appendChild(document.createElement("input"));
+      palette.focus();
+
+      expect(cm.hasFocus).toBe(false);
+      expect(noteSelection(app, cm.contentDOM)?.quotes).toEqual([
+        expect.objectContaining({ content: "Second", startLine: 2, endLine: 2 }),
+      ]);
+      cm.destroy();
+    });
+
+    it(`reads nothing for an element outside the active note, such as a Canvas card's editor (${ISSUE_1105})`, () => {
+      const { cm, app } = editingNote("Intro line", [EditorSelection.range(0, 5)]);
+      const card = document.createElement("div");
+      document.body.append(card);
+
+      expect(noteSelection(app, card)?.quotes).toBeUndefined();
+      cm.destroy();
+    });
+  });
+
   describe("watchNoteSelections()", () => {
     beforeAll(() => {
       installDOMRect();
@@ -551,6 +597,20 @@ describe("selectionWatcher", () => {
       cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
       cm.dispatch({ selection: { anchor: 0, head: 5 } });
       document.body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers nothing when the mouse is released in a note whose editor does not have focus, unlike the palette command (${ISSUE_1105})`, () => {
+      const { cm, app } = editingNote("Intro line", [EditorSelection.range(0, 5)]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+
+      document.body.appendChild(document.createElement("button")).focus();
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
 
       expect(onSelect).not.toHaveBeenCalled();
       cm.destroy();

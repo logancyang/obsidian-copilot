@@ -3,14 +3,32 @@ jest.mock("@/noteQuotes/NoteSelectionTooltip", () => ({
   showNoteSelectionTooltip: jest.fn(),
   showNoteQuoteForm: jest.fn(),
 }));
-jest.mock("@/selection/selectionWatcher", () => ({ watchNoteSelections: jest.fn() }));
+jest.mock("@/selection/selectionWatcher", () => ({
+  noteSelection: jest.fn(),
+  watchNoteSelections: jest.fn(),
+}));
 
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { logError } from "@/logger";
 import { NoteQuotes, type NoteQuotesHost } from "@/noteQuotes/NoteQuotes";
 import { showNoteQuoteForm, showNoteSelectionTooltip } from "@/noteQuotes/NoteSelectionTooltip";
-import { watchNoteSelections, type NoteSelection } from "@/selection/selectionWatcher";
-import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
+import { DEFAULT_SETTINGS } from "@/constants";
+import {
+  noteSelection,
+  watchNoteSelections,
+  type NoteSelection,
+} from "@/selection/selectionWatcher";
+import { settingsAtom, settingsStore } from "@/settings/model";
+import {
+  Notice,
+  type Command,
+  type Editor,
+  type MarkdownView,
+  type Plugin,
+  type WorkspaceLeaf,
+} from "obsidian";
+
+const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
 
 function selectionIn(quickAskEditor: unknown): NoteSelection {
   const containerEl = document.createElement("div");
@@ -40,9 +58,11 @@ function setUp(
   const cleanups: Array<() => void> = [];
   const leaf = { id: "agent chat" } as unknown as WorkspaceLeaf;
   const revealLeaf = jest.fn();
+  const addCommand = jest.fn<void, [Command]>();
   const plugin = {
     app: { workspace: { revealLeaf } },
     register: (cleanup: () => void) => cleanups.push(cleanup),
+    addCommand,
   } as unknown as Plugin;
   const editQuote = jest.fn<void, Parameters<AgentSessionManager["editQuote"]>>();
   const addQuotes = jest.fn(addQuotesToActiveChat);
@@ -53,7 +73,8 @@ function setUp(
   };
   jest.mocked(showNoteSelectionTooltip).mockImplementation(() => jest.fn());
   jest.mocked(showNoteQuoteForm).mockImplementation(() => jest.fn());
-  new NoteQuotes(plugin, manager, host).start();
+  const noteQuotes = new NoteQuotes(plugin, manager, host);
+  noteQuotes.start();
   const select = jest.mocked(watchNoteSelections).mock.lastCall![1];
   const actions = () => jest.mocked(showNoteSelectionTooltip).mock.lastCall![1];
   const form = () => jest.mocked(showNoteQuoteForm).mock.lastCall![1];
@@ -63,7 +84,17 @@ function setUp(
       return addQuotesToActiveChat(...args);
     })
   );
+  const contentDOM = document.createElement("div");
+  const editor = { cm: { contentDOM } } as unknown as Editor;
+  const runCommand = (checking: boolean) =>
+    addCommand.mock.calls[0][0].editorCheckCallback!(checking, editor, {} as MarkdownView);
   return {
+    plugin,
+    noteQuotes,
+    addCommand,
+    contentDOM,
+    editor,
+    runCommand,
     leaf,
     revealLeaf,
     host,
@@ -208,6 +239,79 @@ describe("NoteQuotes", () => {
 
         unload();
         expect(second.value).toHaveBeenCalledTimes(1);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1105 shows nothing for a note selection while the Note selection toolbar setting is off, and shows the toolbar again once it is back on, without a reload", () => {
+        const { select } = setUp();
+
+        settingsStore.set(settingsAtom, { ...DEFAULT_SETTINGS, noteSelectionToolbar: false });
+        select(selectionIn(null));
+        expect(showNoteSelectionTooltip).not.toHaveBeenCalled();
+
+        settingsStore.set(settingsAtom, { ...DEFAULT_SETTINGS, noteSelectionToolbar: true });
+        select(selectionIn(null));
+        expect(showNoteSelectionTooltip).toHaveBeenCalledTimes(1);
+      });
+
+      it(`registers Add note selection to chat under the removed Add selection to chat context command's id, so hotkeys bound to it run the menu's Add to chat on the editor's note selection (${ISSUE_1105})`, async () => {
+        const selection = selectionIn(null);
+        jest.mocked(noteSelection).mockReturnValue(selection);
+        const { plugin, addCommand, contentDOM, runCommand, addQuotes, added } = setUp();
+
+        expect(addCommand.mock.calls[0][0]).toMatchObject({
+          id: "add-selection-to-chat-context",
+          name: "Add note selection to chat",
+        });
+        expect(runCommand(true)).toBe(true);
+        expect(selection.clear).not.toHaveBeenCalled();
+        expect(addQuotes).not.toHaveBeenCalled();
+
+        expect(runCommand(false)).toBe(true);
+        await added;
+        expect(noteSelection).toHaveBeenLastCalledWith(plugin.app, contentDOM);
+        expect(selection.clear).toHaveBeenCalledTimes(1);
+        expect(addQuotes).toHaveBeenCalledWith(selection.quotes);
+        expect(showNoteQuoteForm).toHaveBeenCalledWith(
+          selection.view.containerEl,
+          expect.objectContaining({ anchor: selection.anchor, quote: selection.quotes[0] })
+        );
+      });
+
+      it(`makes Add note selection to chat unavailable when the editor holds no note selection (${ISSUE_1105})`, () => {
+        jest.mocked(noteSelection).mockReturnValue(null);
+        const { runCommand, addQuotes } = setUp();
+
+        expect(runCommand(true)).toBe(false);
+        expect(runCommand(false)).toBe(false);
+        expect(addQuotes).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("addToChatAction()", () => {
+      beforeEach(() => jest.clearAllMocks());
+
+      it(`gives the editor's Copilot menu an Add to chat that clears the note selection, adds its quotes, and opens the comment form over the note, as the toolbar's Add to chat does (${ISSUE_1105})`, async () => {
+        const selection = selectionIn(null);
+        jest.mocked(noteSelection).mockReturnValue(selection);
+        const { plugin, noteQuotes, editor, contentDOM, addQuotes, added } = setUp();
+
+        noteQuotes.addToChatAction(editor)!();
+        await added;
+
+        expect(noteSelection).toHaveBeenCalledWith(plugin.app, contentDOM);
+        expect(selection.clear).toHaveBeenCalledTimes(1);
+        expect(addQuotes).toHaveBeenCalledWith(selection.quotes);
+        expect(showNoteQuoteForm).toHaveBeenCalledWith(
+          selection.view.containerEl,
+          expect.objectContaining({ anchor: selection.anchor, quote: selection.quotes[0] })
+        );
+      });
+
+      it(`leaves Add to chat out of the menu when the editor holds no note selection (${ISSUE_1105})`, () => {
+        jest.mocked(noteSelection).mockReturnValue(null);
+        const { noteQuotes, editor } = setUp();
+
+        expect(noteQuotes.addToChatAction(editor)).toBeUndefined();
       });
     });
 

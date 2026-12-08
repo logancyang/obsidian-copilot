@@ -1,7 +1,7 @@
 import { startReleaseUpdateCheck } from "@/services/releaseUpdateNotice";
 import { releaseCursorAssociation } from "@/editor/releaseCursorAssociation";
 import { registerNoteHeaderAction } from "@/editor/registerNoteHeaderAction";
-import type { AgentSessionManager, HiddenAgentChats, SkillManager } from "@/agentMode";
+import type { AgentSessionManager, HiddenAgentChats, NoteQuotes, SkillManager } from "@/agentMode";
 import { CustomAgentStore, runCustomAgentStoreWhileEnabled } from "@/agents/CustomAgentStore";
 import { registerStartAgentChatCommand } from "@/agents/startAgentChatCommand";
 import { isNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -188,6 +188,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private CopilotAgentView?: typeof import("@/agentMode").CopilotAgentView;
   private PlanPreviewView?: typeof import("@/agentMode").PlanPreviewView;
   private TurnDiffView?: typeof import("@/agentMode").TurnDiffView;
+  private noteQuotes?: NoteQuotes;
   openNoteQuoteAtPassage?: (quoteId: string) => boolean;
   private agentModelDiscoveryUnsubscriber?: () => void;
   modelManagement!: ModelManagementApi;
@@ -548,9 +549,9 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     registerCommands(this, publishFile);
 
     this.registerEvent(
-      this.app.workspace.on("editor-menu", (menu: Menu) => {
-        registerContextMenu(menu, this.app);
-      })
+      this.app.workspace.on("editor-menu", (menu: Menu, editor: Editor) =>
+        registerContextMenu(menu, this.app, this.noteQuotes?.addToChatAction(editor))
+      )
     );
 
     this.registerEvent(
@@ -580,6 +581,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         quickAsk: (view, editor) => this.quickAskController.show(view, editor),
       });
       noteQuotes.start();
+      this.noteQuotes = noteQuotes;
       this.openNoteQuoteAtPassage = watchNoteQuoteHighlights(this, noteQuotes.highlightSource());
     }
 
