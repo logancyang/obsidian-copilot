@@ -40,6 +40,7 @@ import type {
   BackendId,
   BackendModelCatalog,
   BackendState,
+  ChatReply,
   InstallState,
   ModelSelection,
   SessionEvent,
@@ -287,6 +288,10 @@ function makeMockSession(overrides: {
     getRawSnapshot: () => ({ models: null, modes: null, configOptions: null }),
     getTasks: () => tasks,
     getPendingToolPermissions: () => pendingPermissions,
+    getPendingAskUserQuestions: () => [],
+    hasPendingPlanPermission: () => false,
+    getCurrentPlan: () => null,
+    getLastTurnError: () => null,
     getQueuedPrompts: () => queuedPrompts,
     getNeedsAttention: () => needsAttention,
     markNeedsAttention: () => {
@@ -324,7 +329,10 @@ function makeMockSession(overrides: {
       for (const l of listeners) l.onTasksChanged?.();
     },
     setPendingPermissionCount: (count) => {
-      pendingPermissions = Array.from({ length: count }, (_, i) => ({ id: i }));
+      pendingPermissions = Array.from({ length: count }, (_, i) => ({
+        id: i,
+        toolCall: { toolCallId: `tool-${i}`, title: `Run step ${i}` },
+      }));
     },
     setQueuedPromptCount: (count) => {
       queuedPrompts = Array.from({ length: count }, (_, i) => ({ id: `prompt-${i}` }));
@@ -893,6 +901,41 @@ function makeIndexStorage() {
       files.set(p, c);
     },
   };
+}
+
+const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
+
+function buildIndexedManager(storage = makeIndexStorage()) {
+  jest.useFakeTimers();
+  const index = new AgentSessionIndex(storage, UNREAD_INDEX_FILE);
+  return { mgr: buildManager({ sessionIndex: index }), index, storage };
+}
+
+async function finishBackgroundReply(
+  mgr: AgentSessionManager,
+  endStatus: MockSessionStatus = "idle"
+): Promise<{ active: AgentSession; background: AgentSession }> {
+  const sessions = await createActiveAndBackgroundSessions(mgr);
+  getSessionTestHandle(sessions.background).setMessages([{ message: "The budget is $8k." }], true);
+  endTurn(sessions.background, endStatus);
+  await jest.advanceTimersByTimeAsync(2000);
+  return sessions;
+}
+
+function untilHistoryChanged(mgr: AgentSessionManager): Promise<void> {
+  const target = mgr.getHistoryRevision() + 1;
+  return new Promise((resolve) => {
+    const unsubscribe = mgr.subscribe(() => {
+      if (mgr.getHistoryRevision() < target) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+async function savedUnread(index: AgentSessionIndex, session: AgentSession) {
+  return (await index.getEntry(session.backendId, session.getBackendSessionId()!))?.unread;
 }
 
 function buildHistoryHarness(opts?: {
@@ -2207,6 +2250,32 @@ describe("AgentSessionManager", () => {
         expect(mgr.getActiveSession()).toBe(a);
       });
 
+      it(`clears the chat's saved unread state (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await finishBackgroundReply(mgr);
+        expect(await savedUnread(index, background)).toBe(true);
+        const cleared = untilHistoryChanged(mgr);
+
+        mgr.setActiveSession(background.internalId);
+        await cleared;
+
+        expect(await savedUnread(index, background)).toBeUndefined();
+      });
+
+      it(`saves a reply as read when the user opens its chat while the reply is still being saved (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        getSessionTestHandle(background).setMessages([{ message: "The budget is $8k." }], true);
+
+        endTurn(background);
+        mgr.setActiveSession(background.internalId);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const saved = await index.getEntry(background.backendId, background.getBackendSessionId()!);
+        expect(saved?.reply).toMatchObject({ kind: "reply", text: "The budget is $8k." });
+        expect(saved?.unread).toBeUndefined();
+      });
+
       it("re-attaches a session detached from its tab when it is surfaced", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
@@ -2369,6 +2438,19 @@ describe("AgentSessionManager", () => {
         expect(mgr.getActiveSession()).toBeNull();
         expect(mockSessionCancel).toHaveBeenCalled();
         expect(mockSessionDispose).toHaveBeenCalled();
+      });
+
+      it(`clears the saved unread state of the chat it selects in place of the closed one (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { active, background } = await finishBackgroundReply(mgr);
+        const cleared = untilHistoryChanged(mgr);
+
+        await mgr.closeSession(active.internalId);
+        await cleared;
+
+        expect(mgr.getActiveSession()).toBe(background);
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(await savedUnread(index, background)).toBeUndefined();
       });
 
       it("revokes the closed session's feedback server token", async () => {
@@ -3281,6 +3363,19 @@ describe("AgentSessionManager", () => {
     });
 
     describe("detachSessionFromTab()", () => {
+      it(`clears the saved unread state of the chat it selects in place of the closed tab (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { active, background } = await finishBackgroundReply(mgr);
+        const cleared = untilHistoryChanged(mgr);
+
+        mgr.detachSessionFromTab(active.internalId);
+        await cleared;
+
+        expect(mgr.getActiveSession()).toBe(background);
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(await savedUnread(index, background)).toBeUndefined();
+      });
+
       it("keeps a chat the user sent a message in open and discoverable in history for https://github.com/Brevilabs/obsidian-copilot-private/issues/429", async () => {
         const mgr = buildManager();
         const session = await mgr.createSession();
@@ -3675,6 +3770,44 @@ describe("AgentSessionManager", () => {
 
         expect(mgr.getSessionsForScope("proj-detach")).not.toContain(old);
         expect(mgr.getAttentionChatIds().has(nativeIdOf(old))).toBe(true);
+      });
+    });
+
+    describe("markRead()", () => {
+      it(`clears a chat's saved unread state and its live flag, and keeps its reply (${ISSUE_1059})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await finishBackgroundReply(mgr);
+
+        await mgr.markRead(nativeIdOf(background));
+
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(
+          await index.getEntry(background.backendId, background.getBackendSessionId()!)
+        ).toMatchObject({
+          unread: undefined,
+          reply: { kind: "reply", text: "The budget is $8k." },
+        });
+      });
+
+      it(`clears a saved chat's unread state through the agent session its note names (${ISSUE_1059})`, async () => {
+        const { manager, index } = buildHistoryHarness({
+          files: {
+            "chats/agent__launch.md": { epoch: 1_000, backendId: "opencode", sessionId: "s1" },
+          },
+        });
+        await index.recordSession({
+          backendId: "opencode",
+          sessionId: "s1",
+          title: "Launch",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+        });
+        const reply = { kind: "reply" as const, text: "Done.", images: [] };
+        await index.recordReply("opencode", "s1", reply, true, 3_000);
+
+        await manager.markRead("chats/agent__launch.md");
+
+        expect((await index.getEntry("opencode", "s1"))?.unread).toBeUndefined();
       });
     });
 
@@ -6192,6 +6325,90 @@ describe("AgentSessionManager", () => {
     });
 
     describe("getChatHistoryItems()", () => {
+      it(`lists a chat whose turn ended while the user was on another chat as unread with its reply, also after Copilot restarts (${ISSUE_1059})`, async () => {
+        const storage = makeIndexStorage();
+        const { mgr, index } = buildIndexedManager(storage);
+        const { background } = await finishBackgroundReply(mgr);
+        const landedAt = Date.now() - 2000;
+        await index.flush();
+
+        const restarted = buildIndexedManager(storage).mgr;
+        const item = (await restarted.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(background)
+        );
+
+        expect(item).toMatchObject({
+          unread: true,
+          lastReplyAt: landedAt,
+          reply: { kind: "reply", text: "The budget is $8k.", images: [] },
+        });
+      });
+
+      it(`lists the reply of the chat the user is on as read (${ISSUE_1059})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { active } = await createActiveAndBackgroundSessions(mgr);
+        getSessionTestHandle(active).setMessages([{ message: "Here you go." }], true);
+
+        endTurn(active);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const item = (await mgr.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(active)
+        );
+        expect(item?.unread).toBeUndefined();
+        expect(item?.reply).toMatchObject({ kind: "reply", text: "Here you go." });
+      });
+
+      it(`lists the late end of a reply that arrives after its turn ended, still unread (${ISSUE_1059})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await finishBackgroundReply(mgr);
+        const before = (await mgr.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(background)
+        );
+
+        getSessionTestHandle(background).setMessages(
+          [{ message: "The budget is $8k. It covers the launch video." }],
+          true
+        );
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const item = (await mgr.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(background)
+        );
+        expect(item).toMatchObject({
+          unread: true,
+          lastReplyAt: before?.lastReplyAt,
+          reply: { kind: "reply", text: "The budget is $8k. It covers the launch video." },
+        });
+      });
+
+      it(`lists a chat left waiting on a permission as unread with the request, and as having been waiting after Copilot restarts (${ISSUE_1059})`, async () => {
+        const storage = makeIndexStorage();
+        const { mgr, index } = buildIndexedManager(storage);
+        const { active, background } = await createActiveAndBackgroundSessions(mgr);
+        mgr.setActiveSession(active.internalId);
+        getSessionTestHandle(background).setPendingPermissionCount(1);
+        getSessionTestHandle(background).setMessages([{ message: "I'll run it." }], true);
+        endTurn(background, "awaiting_permission");
+        await jest.advanceTimersByTimeAsync(2000);
+        const live = (await mgr.getChatHistoryItems()).find((c) => c.id === nativeIdOf(background));
+        await index.flush();
+
+        const restarted = buildIndexedManager(storage).mgr;
+        const after = (await restarted.getChatHistoryItems()).find(
+          (c) => c.id === nativeIdOf(background)
+        );
+
+        expect(live).toMatchObject({
+          unread: true,
+          reply: { kind: "waiting", text: "Run step 0" },
+        });
+        expect(after).toMatchObject({
+          unread: true,
+          reply: { kind: "was_waiting", text: "Run step 0" },
+        });
+      });
+
       it("merges markdown and native entries, de-duplicated on backend session id", async () => {
         const { manager, index } = buildHistoryHarness({
           files: {
@@ -7600,7 +7817,7 @@ describe("AgentSessionManager", () => {
         const issue = "https://github.com/Brevilabs/obsidian-copilot-private/issues/814";
         const NOTE = "chats/agent__browsed.md";
 
-        async function openBrowsedChat(goneSessionId?: string) {
+        async function openBrowsedChat(goneSessionId?: string, unreadReply?: ChatReply) {
           jest.useFakeTimers();
           getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: true });
           const files: Record<string, FakeFrontmatter> = {
@@ -7624,6 +7841,9 @@ describe("AgentSessionManager", () => {
               createdAtMs: 1_000,
               lastAccessedAtMs: 1_000,
             });
+            if (unreadReply) {
+              await harness.index.recordReply("opencode", goneSessionId, unreadReply, true, 1_000);
+            }
           }
           Object.assign(harness.persistence, {
             loadFile: jest.fn(async () => ({
@@ -7690,6 +7910,18 @@ describe("AgentSessionManager", () => {
             session.getBackendSessionId(),
           ]);
           expect((await manager.getChatHistoryItems()).map((i) => i.id)).toEqual([NOTE]);
+        });
+
+        it(`clears the unread state the chat has under its unresumable session when it is opened (${ISSUE_1059})`, async () => {
+          const reply = { kind: "reply" as const, text: "Done.", images: [] };
+          const { manager, index } = await openBrowsedChat("gone-1", reply);
+
+          expect(await index.getEntry("opencode", "gone-1")).toMatchObject({
+            unread: undefined,
+            reply,
+          });
+          expect((await manager.getChatHistoryItems())[0]).toMatchObject({ id: NOTE, reply });
+          expect((await manager.getChatHistoryItems())[0].unread).toBeUndefined();
         });
 
         it("https://github.com/Brevilabs/obsidian-copilot-private/issues/902 keeps its unresumable session in the session index when it is opened and left before a message is sent", async () => {
@@ -7851,6 +8083,39 @@ describe("AgentSessionManager", () => {
     });
 
     describe("loadNativeSessionFromHistory()", () => {
+      it(`clears the saved unread state of a chat opened after Copilot restarted, and keeps the summary saved before the restart as its messages load (${ISSUE_1059})`, async () => {
+        jest.useFakeTimers();
+        getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: false });
+        const replay = buildReplayingBackend({
+          onLoad: (emit) => {
+            emit(replayChunk("user_message_chunk", "Run echo hi.", "u1"));
+            emit(replayChunk("agent_message_chunk", "I'll run echo hi.", "a1"));
+          },
+        });
+        const { manager, index } = buildHistoryHarness({
+          createBackendProcess: jest.fn(() => replay.backend),
+        });
+        await index.recordSession({
+          backendId: "opencode",
+          sessionId: "s1",
+          title: "Launch budget",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+        });
+        const reply = { kind: "was_waiting" as const, text: "Run echo hi", images: [] };
+        await index.recordReply("opencode", "s1", reply, true, 3_000);
+
+        const reopened = await manager.loadNativeSessionFromHistory("opencode", "s1");
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(senderAndText(reopened)).toEqual([
+          [USER_SENDER, "Run echo hi."],
+          [AI_SENDER, "I'll run echo hi."],
+        ]);
+
+        expect(await index.getEntry("opencode", "s1")).toMatchObject({ unread: undefined, reply });
+      });
+
       it("reopens a custom agent chat that has no note as the agent its chat index records", async () => {
         jest.useFakeTimers();
         getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: false });
