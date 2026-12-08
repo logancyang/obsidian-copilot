@@ -12,7 +12,7 @@ describe("CopyChatLinkButton", () => {
           <CopyChatLinkButton onCopyLink={onCopyLink} />
         </TooltipProvider>
       );
-      fireEvent.click(screen.getByTitle("Copy chat link"));
+      fireEvent.click(screen.getByLabelText("Copy chat link"));
       expect(onCopyLink).toHaveBeenCalledTimes(1);
     });
 
@@ -22,7 +22,7 @@ describe("CopyChatLinkButton", () => {
           <CopyChatLinkButton />
         </TooltipProvider>
       );
-      expect(screen.getByTitle("Copy chat link")).toHaveProperty("disabled", true);
+      expect(screen.getByLabelText("Copy chat link")).toHaveProperty("disabled", true);
     });
   });
 });

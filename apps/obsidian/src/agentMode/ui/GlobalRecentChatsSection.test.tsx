@@ -214,10 +214,10 @@ describe("GlobalRecentChatsSection", () => {
         onLoadChat,
         onDeleteChat,
       });
-      const liveDots = screen.getAllByLabelText("Running");
+      const liveDots = screen.getAllByText("Running");
       expect(liveDots).toHaveLength(2);
-      expect(liveDots[0].parentElement?.getAttribute("title")).toBe("Running");
-      expect(screen.getByLabelText("Responding")).toBeTruthy();
+      expect(liveDots[0].closest("[title]")).toBeNull();
+      expect(screen.getByText("Responding")).toBeTruthy();
       const buttons = screen.getAllByRole("button", { name: "Shut down" });
       expect(buttons).toHaveLength(2);
       fireEvent.keyDown(buttons[0], { key: "Enter" });
@@ -248,14 +248,14 @@ describe("GlobalRecentChatsSection", () => {
     it("renders a running spinner instead of the time for a backgrounded session", () => {
       const item = makeItem("running-1");
       renderSection({ items: [item], runningChatIds: new Set([item.id]) });
-      expect(screen.getByLabelText("Responding")).toBeTruthy();
+      expect(screen.getByText("Responding")).toBeTruthy();
       expect(screen.queryByText("now")).toBeNull();
     });
 
     it("renders the relative time (no spinner) when the session is not running", () => {
       const item = makeItem("idle-1");
       renderSection({ items: [item], runningChatIds: new Set() });
-      expect(screen.queryByLabelText("Responding")).toBeNull();
+      expect(screen.queryByText("Responding")).toBeNull();
       expect(screen.getByText("now")).toBeTruthy();
     });
 
@@ -283,11 +283,11 @@ describe("GlobalRecentChatsSection", () => {
       });
 
       const badge = screen.getByLabelText("Project: Product research");
-      const timestamp = screen.getByTitle(new Date(item.lastAccessedAt).toLocaleString());
+      const timestamp = badge.nextElementSibling!;
       const title = screen.getByText(item.title);
       expect(badge.textContent).toBe("Product research");
       expect(badge.getAttribute("title")).toBe("Product research");
-      expect(badge.parentElement).toBe(timestamp.parentElement);
+      expect(timestamp.hasAttribute("title")).toBe(false);
       expect(title.nextElementSibling).toBe(badge.parentElement);
     });
 

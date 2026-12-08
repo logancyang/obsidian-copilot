@@ -22,13 +22,13 @@ describe("ProviderVerificationStatus", () => {
       expect(screen.getByText(label)).toBeTruthy();
     });
 
-    it(`exposes the verification failure detail on the badge (${issue})`, () => {
+    it(`shows a failed check without a hover tooltip, since the detail lives in the provider's settings (${issue})`, () => {
       render(
         <ProviderVerificationStatus
           result={{ ok: false, message: "Could not reach provider", checkedAt: 0 }}
         />
       );
-      expect(screen.getByTitle("Could not reach provider")).toBeTruthy();
+      expect(screen.getByText("Check failed").hasAttribute("title")).toBe(false);
     });
   });
 

@@ -26,7 +26,7 @@ describe("ModelEffortPicker", () => {
           }}
         />
       );
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /^model/ }));
       fireEvent.click(await screen.findByRole("option", { name: /other/ }));
       expect(commitSelection).not.toHaveBeenCalled();
       fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -47,7 +47,7 @@ describe("ModelEffortPicker", () => {
         />
       );
 
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /^model/ }));
 
       expect(within(container).getByRole("listbox", { name: "Model" })).not.toBeNull();
       container.remove();
@@ -79,7 +79,7 @@ describe("ModelEffortPicker", () => {
             }}
           />
         );
-        fireEvent.click(screen.getByTitle("Model · effort"));
+        fireEvent.click(screen.getByRole("button", { name: /^model/ }));
         const dialog = await screen.findByRole("dialog");
         if (action === "icon") {
           fireEvent.keyDown(dialog, { key: "ArrowRight" });
@@ -127,7 +127,7 @@ describe("ModelEffortPicker", () => {
         expect(screen.queryByRole("dialog")).toBeNull();
         expect(commitSelection).not.toHaveBeenCalled();
         expect(onChange).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByTitle("Model · effort"));
+        fireEvent.click(screen.getByRole("button", { name: /^model/ }));
         expect(
           (await screen.findByRole("option", { name: /^model/ })).getAttribute("aria-selected")
         ).toBe("true");
@@ -157,7 +157,7 @@ describe("ModelEffortPicker", () => {
           }}
         />
       );
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /^model/ }));
       const row = await screen.findByRole("option", { name: /unavailable/ });
       expect(row.getAttribute("aria-disabled")).toBe("true");
       fireEvent.click(row);
@@ -192,7 +192,7 @@ describe("ModelEffortPicker", () => {
           }}
         />
       );
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /^model/ }));
       const blocked = await screen.findByRole("option", { name: /Qwen/ });
       expect(blocked.textContent).toContain("Blocked by your OpenCode settings");
       expect(blocked.getAttribute("title")).toBe("Check enabled_providers.");
@@ -216,7 +216,7 @@ describe("ModelEffortPicker", () => {
             }}
           />
         );
-        fireEvent.click(screen.getByTitle("Model · effort"));
+        fireEvent.click(screen.getByRole("button", { name: /^model/ }));
         fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
         expect(onChange).toHaveBeenCalledWith("low");
       }
@@ -234,7 +234,7 @@ describe("ModelEffortPicker", () => {
           }}
         />
       );
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /^model/ }));
       fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
       expect(onChange).not.toHaveBeenCalled();
     });

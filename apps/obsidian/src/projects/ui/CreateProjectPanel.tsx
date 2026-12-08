@@ -1,7 +1,7 @@
 import { AgentProjectCreateForm } from "@/projects/ui/AgentProjectCreateForm";
 import { computeVerticalPlacement } from "@/utils/panelPlacement";
 import * as React from "react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 interface CreateProjectPanelProps {
@@ -26,6 +26,7 @@ export function CreateProjectPanel({
   onSave,
 }: CreateProjectPanelProps): React.ReactPortal {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   const doc = anchorEl.ownerDocument;
   const win = doc.defaultView ?? window;
 
@@ -83,12 +84,13 @@ export function CreateProjectPanel({
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="New project"
+      aria-labelledby={titleId}
       className="tw-fixed tw-z-popover tw-w-[260px] tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-shadow-lg"
       style={{ top: position.top, left: position.left }}
     >
       <AgentProjectCreateForm
         title="New project"
+        titleId={titleId}
         subtitle="Create a new project in your vault"
         onSave={onSave}
         onCancel={onClose}

@@ -566,6 +566,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
 
 export const EVENT_NAMES = {
   CHAT_IS_VISIBLE: "chat-is-visible",
+  OPEN_NAVIGATOR: "open-navigator",
   ACTIVE_LEAF_CHANGE: "active-leaf-change",
   ABORT_STREAM: "abort-stream",
   INSERT_TEXT_TO_CHAT: "insert-text-to-chat",

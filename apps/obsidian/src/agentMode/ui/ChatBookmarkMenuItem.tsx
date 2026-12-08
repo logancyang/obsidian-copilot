@@ -43,7 +43,8 @@ export function ChatBookmarkMenuItem({
             contentClassName="tw-max-w-60"
             content="Turn on the Bookmarks core plugin to bookmark chats. Select to open it in Settings."
           >
-            <Info className="tw-size-3.5" aria-label="Bookmarks is turned off" />
+            <Info className="tw-size-3.5" />
+            <span className="tw-sr-only">Bookmarks is turned off</span>
           </HelpTooltip>
         </span>
       </DropdownMenuItem>

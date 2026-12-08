@@ -67,14 +67,14 @@ export function QuickAskFooter({
             size="icon"
             className="hover:tw-bg-modifier-hover"
             onClick={onClear}
-            title="Clear conversation"
+            aria-label="Clear conversation"
           >
             <MessageSquareX className="tw-size-4" />
           </Button>
         )}
 
         {isStreaming ? (
-          <Button variant="destructive" size="icon" onClick={onStop} title="Stop generating">
+          <Button variant="destructive" size="icon" onClick={onStop} aria-label="Stop generating">
             <Square className="tw-size-4" />
           </Button>
         ) : (
@@ -83,7 +83,7 @@ export function QuickAskFooter({
             size="icon"
             onClick={onSubmit}
             disabled={!canSubmit}
-            title="Send message"
+            aria-label="Send message"
           >
             <Send className="tw-size-4" />
           </Button>

@@ -21,9 +21,8 @@ export const AgentMessageCard: React.FC<AgentMessageCardProps> = ({
   after,
   run,
 }) => {
-  const { agents, self, openRun } = useContext(ChatAgentsContext);
+  const { openRun } = useContext(ChatAgentsContext);
   const hasRun = useContext(ChatRunsContext);
-  const from = agents.find((agent) => agent.slug === self)?.name ?? "Copilot";
   const open = openRun && run && hasRun(run) ? () => openRun(run) : undefined;
   return (
     <AgentActivityCard
@@ -37,7 +36,6 @@ export const AgentMessageCard: React.FC<AgentMessageCardProps> = ({
         </>
       }
       onOpen={open}
-      ariaLabel={open ? `Open ${from}'s conversation with ${name}` : undefined}
     />
   );
 };

@@ -103,7 +103,6 @@ export function ModelSelector({
               )}
               <DropdownMenuItem
                 disabled={itemDisabled && !model._needsLicense}
-                title={disabledReason ?? undefined}
                 onSelect={(event) => {
                   if (model._needsLicense) {
                     (event.currentTarget as HTMLElement).win.open(

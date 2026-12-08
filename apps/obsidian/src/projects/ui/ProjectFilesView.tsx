@@ -318,12 +318,16 @@ function RowLabel({
 }
 
 function RowGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  const labelId = useId();
   return (
     <div
       role="group"
-      aria-label={label}
+      aria-labelledby={labelId}
       className="tw-ml-3 tw-border-0 tw-border-l tw-border-solid tw-border-border tw-pl-1"
     >
+      <span id={labelId} className="tw-sr-only">
+        {label}
+      </span>
       {children}
     </div>
   );

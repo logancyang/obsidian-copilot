@@ -11,6 +11,7 @@ import {
 } from "@/connectors/ui/ConnectedConnectors";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
+import { labelledName } from "@/connectors/ui/testing/labelledName";
 
 function snapshotOf(
   connections: ConnectionState[],
@@ -115,9 +116,12 @@ describe("ConnectedConnectors", () => {
       expect(screen.getByRole("heading", { name: "Connectors" })).toBeTruthy();
       expect(screen.getByText("Connect agents with external services.")).toBeTruthy();
       expect(screen.queryByText(/keychain/)).toBeNull();
-      expect(
-        screen.getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))
-      ).toEqual(["Linear", "Miro", "Granola", "Notion"]);
+      expect(screen.getAllByRole("listitem").map(labelledName)).toEqual([
+        "Linear",
+        "Miro",
+        "Granola",
+        "Notion",
+      ]);
     });
 
     it("offers Add custom connector beside Browse connectors on the empty state and below the list", () => {
@@ -139,9 +143,13 @@ describe("ConnectedConnectors", () => {
         customConnectors: [CUSTOM_OFF, CUSTOM_CONNECTED, CUSTOM_NEEDS_KEY],
       });
 
-      expect(
-        screen.getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))
-      ).toEqual(["Acme Docs", "Linear", "Echo", "Notion", "Zeta"]);
+      expect(screen.getAllByRole("listitem").map(labelledName)).toEqual([
+        "Acme Docs",
+        "Linear",
+        "Echo",
+        "Notion",
+        "Zeta",
+      ]);
       expect(within(row("Acme Docs")).getByText("Custom")).toBeTruthy();
     });
 
@@ -345,9 +353,7 @@ describe("ConnectedConnectors", () => {
       });
 
       expect(screen.getByRole("heading", { name: "Connectors" })).toBeTruthy();
-      expect(
-        screen.getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))
-      ).toEqual(["Notion", "Linear"]);
+      expect(screen.getAllByRole("listitem").map(labelledName)).toEqual(["Notion", "Linear"]);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/858 shows why a first login didn't finish, and connects again on Try again", () => {
@@ -376,9 +382,6 @@ describe("ConnectedConnectors", () => {
 
       const reconnect = within(row("Todoist")).getByRole("button", { name: "Reconnect" });
       expect((reconnect as HTMLButtonElement).disabled).toBe(true);
-      expect(reconnect.parentElement?.getAttribute("title")).toBe(
-        "Finish or cancel the Linear login first"
-      );
     });
 
     it("shows why a reconnect didn't finish, with Try again", () => {

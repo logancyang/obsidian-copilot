@@ -110,10 +110,11 @@ describe("QueuedMessageList", () => {
         />
       );
 
-      const controls = screen.getAllByRole("button", { name: "Send waiting messages now" });
+      const controls = screen.getAllByRole("button", { name: "Send now" });
       fireEvent.click(controls[0]);
 
       expect(controls).toHaveLength(1);
+      expect(controls[0].hasAttribute("title")).toBe(false);
       expect(onSendNow).toHaveBeenCalledTimes(1);
     });
 
@@ -127,7 +128,7 @@ describe("QueuedMessageList", () => {
         />
       );
 
-      expect(screen.queryByRole("button", { name: "Send waiting messages now" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/509 tells the user that messages Copilot holds send when the agent finishes", () => {

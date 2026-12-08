@@ -14,17 +14,12 @@ export const ChatIconWithAttention: React.FC<ChatIconWithAttentionProps> = ({
   isSessionLive,
   iconClassName,
 }) => (
-  // The full icon owns the tooltip because the blue dot is too small to target reliably.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/429
-  <span
-    className="tw-relative tw-inline-flex tw-shrink-0 tw-items-center tw-justify-center"
-    title={isSessionLive ? "Running" : undefined}
-  >
+  <span className="tw-relative tw-inline-flex tw-shrink-0 tw-items-center tw-justify-center">
     <Icon className={iconClassName} />
+    {isSessionLive && <span className="tw-sr-only">Running</span>}
     {(needsAttention || isSessionLive) && (
       <span
-        aria-label={isSessionLive ? "Running" : undefined}
-        aria-hidden={!isSessionLive}
+        aria-hidden="true"
         className={cn(
           "tw-absolute -tw-bottom-0.5 -tw-right-0.5 tw-size-1.5 tw-rounded-full tw-ring-1 tw-ring-[var(--background-primary)]",
           needsAttention ? "tw-bg-interactive-accent" : "tw-bg-current tw-text-loading"

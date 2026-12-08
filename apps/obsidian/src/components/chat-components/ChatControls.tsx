@@ -65,7 +65,7 @@ export function ChatControls({
         </div>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost2" size="icon" title="New chat" onClick={onNewChat}>
+            <Button variant="ghost2" size="icon" aria-label="New chat" onClick={onNewChat}>
               <MessageCirclePlus className="tw-size-4" />
             </Button>
           </TooltipTrigger>
@@ -79,7 +79,7 @@ export function ChatControls({
               <Button
                 variant="ghost2"
                 size="icon"
-                title="Save chat as note"
+                aria-label="Save chat as note"
                 onClick={() => void onSaveAsNote()}
               >
                 <Download className="tw-size-4" />
@@ -97,7 +97,12 @@ export function ChatControls({
             onOpenSourceFile={onOpenSourceFile}
           >
             <TooltipTrigger asChild>
-              <Button variant="ghost2" size="icon" title="Chat history" onClick={onLoadHistory}>
+              <Button
+                variant="ghost2"
+                size="icon"
+                aria-label="Chat history"
+                onClick={onLoadHistory}
+              >
                 <History className="tw-size-4" />
               </Button>
             </TooltipTrigger>
@@ -107,7 +112,7 @@ export function ChatControls({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost2" size="icon" title="Advanced settings">
+            <Button variant="ghost2" size="icon" aria-label="Advanced settings">
               <MoreHorizontal className="tw-size-4" />
             </Button>
           </DropdownMenuTrigger>

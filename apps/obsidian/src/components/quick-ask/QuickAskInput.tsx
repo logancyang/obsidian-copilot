@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useId, useState } from "react";
 import { $getRoot, EditorState, LexicalEditor as LexicalEditorType } from "lexical";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
@@ -51,6 +51,7 @@ export const QuickAskInput = React.memo(function QuickAskInput({
   onEditorReady,
   currentActiveFile = null,
 }: QuickAskInputProps) {
+  const editorLabelId = useId();
   const [focusFn, setFocusFn] = useState<(() => void) | null>(null);
 
   const handleFocusRegistration = useCallback((fn: () => void) => {
@@ -110,11 +111,14 @@ export const QuickAskInput = React.memo(function QuickAskInput({
     <LexicalComposer initialConfig={initialConfig}>
       <ActiveFileProvider currentActiveFile={currentActiveFile}>
         <div className={cn("tw-relative", className)}>
+          <span id={editorLabelId} className="tw-sr-only">
+            Quick Ask input
+          </span>
           <PlainTextPlugin
             contentEditable={
               <ContentEditable
                 className="tw-max-h-48 tw-min-h-12 tw-w-full tw-resize-none tw-overflow-y-auto tw-border-none tw-bg-transparent tw-px-1 tw-py-2 tw-pr-8 tw-text-sm tw-text-normal tw-outline-none"
-                aria-label="Quick Ask input"
+                aria-labelledby={editorLabelId}
               />
             }
             placeholder={

@@ -239,9 +239,9 @@ describe("ChatSingleMessage", () => {
         </TooltipProvider>
       );
       await waitFor(() => expect(renderMarkdownMock).toHaveBeenCalled());
-      fireEvent.click(screen.getByTitle("Copy"));
+      fireEvent.click(screen.getByLabelText("Copy"));
       expect(mockCopy).toHaveBeenLastCalledWith(markdown);
-      fireEvent.click(screen.getByTitle("Edit"));
+      fireEvent.click(screen.getByLabelText("Edit"));
       expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Edit message" }).value).toBe(
         markdown
       );
@@ -446,7 +446,7 @@ describe("ChatSingleMessage", () => {
 
       const duration = screen.getByText("Worked for 24s");
       const footer = duration.closest(".tw-justify-between");
-      expect(footer?.contains(screen.getByTitle("Copy"))).toBe(true);
+      expect(footer?.contains(screen.getByLabelText("Copy"))).toBe(true);
       expect(screen.queryByText(formatMessageClock(sentAt))).toBeNull();
 
       rerender(
@@ -483,7 +483,7 @@ describe("ChatSingleMessage", () => {
       const time = screen.getByText(formatMessageClock(sentAt));
       const bar = time.closest(".tw-absolute");
       expect(bubble?.contains(time)).toBe(false);
-      expect(bar?.contains(screen.getByTitle("Copy"))).toBe(true);
+      expect(bar?.contains(screen.getByLabelText("Copy"))).toBe(true);
       expect(bar?.className).toContain("tw-right-4");
       expect(bar?.className).toContain("tw-bottom-0");
       expect(bar?.className).toContain("tw-opacity-0");
@@ -548,8 +548,8 @@ describe("ChatSingleMessage", () => {
       );
       await waitFor(() => expect(renderMarkdownMock).toHaveBeenCalled());
 
-      fireEvent.click(screen.getByTitle("Copy"));
-      fireEvent.click(screen.getByTitle("Insert / Replace at cursor"));
+      fireEvent.click(screen.getByLabelText("Copy"));
+      fireEvent.click(screen.getByLabelText("Insert / Replace at cursor"));
 
       expect(mockCopy).toHaveBeenLastCalledWith("I asked Maya.\n\nThe year is fixed.");
       expect(insert).toHaveBeenCalledWith(app, "I asked Maya.\n\nThe year is fixed.");
@@ -564,7 +564,7 @@ describe("ChatSingleMessage", () => {
       );
       await waitFor(() => expect(renderMarkdownMock).toHaveBeenCalled());
 
-      expect(screen.getByTitle("Copy").closest(".tw-overflow-hidden")).toBeNull();
+      expect(screen.getByLabelText("Copy").closest(".tw-overflow-hidden")).toBeNull();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 renders no row under a reply inside a response, whose row sits at the response's end", async () => {
@@ -581,7 +581,7 @@ describe("ChatSingleMessage", () => {
       );
       await waitFor(() => expect(renderMarkdownMock).toHaveBeenCalled());
 
-      expect(screen.queryByTitle("Copy")).toBeNull();
+      expect(screen.queryByLabelText("Copy")).toBeNull();
       expect(screen.queryByText("Worked for 24s")).toBeNull();
     });
 

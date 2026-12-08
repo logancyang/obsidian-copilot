@@ -102,7 +102,6 @@ export const AgentProjectRowActions = memo(
           size="sm"
           variant="ghost"
           aria-label={`Reveal ${project.name} in vault`}
-          title="Reveal in vault"
           className="tw-size-5 tw-p-0"
           onClick={(e) => {
             e.stopPropagation();
@@ -115,7 +114,6 @@ export const AgentProjectRowActions = memo(
           size="sm"
           variant="ghost"
           aria-label={`Edit project ${project.name}`}
-          title="Edit project"
           className="tw-size-5 tw-p-0"
           onClick={(e) => {
             e.stopPropagation();
@@ -128,7 +126,6 @@ export const AgentProjectRowActions = memo(
           size="sm"
           variant="ghost"
           aria-label={`Archive project ${project.name}`}
-          title="Archive"
           className="tw-size-5 tw-p-0"
           onClick={(e) => {
             e.stopPropagation();
@@ -141,7 +138,6 @@ export const AgentProjectRowActions = memo(
           size="sm"
           variant="ghost"
           aria-label={`Delete project ${project.name}`}
-          title="Delete"
           className="tw-size-5 tw-p-0 tw-text-error hover:tw-text-error"
           onClick={(e) => {
             e.stopPropagation();

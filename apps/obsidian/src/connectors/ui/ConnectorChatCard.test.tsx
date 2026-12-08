@@ -192,9 +192,6 @@ describe("ConnectorChatCard", () => {
       act(() => void manager.connect("linear"));
 
       expect((button("Connect") as HTMLButtonElement).disabled).toBe(true);
-      expect(button("Connect").parentElement?.getAttribute("title")).toBe(
-        "Finish or cancel the Linear login first"
-      );
     });
 
     it(`${ISSUE} offers plans instead of a login to a user without the Supporter preview`, () => {

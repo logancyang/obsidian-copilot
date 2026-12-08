@@ -1,10 +1,8 @@
 import {
-  NavigatorBlockedNotice,
   NavigatorUpsellContent,
   type NavigatorUpsellContentProps,
 } from "@/agentMode/navigator/ui/NavigatorUpsell";
 import type { Meta, StoryObj } from "@/lib/story";
-import React from "react";
 
 const meta = {
   title: "Agent Mode/Navigator Upsell",
@@ -15,8 +13,3 @@ const meta = {
 export default meta;
 
 export const UpgradeDialog: StoryObj<NavigatorUpsellContentProps> = {};
-
-export const BlockedView: StoryObj<NavigatorUpsellContentProps> = {
-  render: () => <NavigatorBlockedNotice onClose={() => undefined} />,
-  parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
-};

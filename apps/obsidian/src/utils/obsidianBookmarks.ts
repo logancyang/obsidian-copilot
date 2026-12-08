@@ -12,6 +12,17 @@ function getBookmarksPlugin(app: App, lookup: "getPluginById" | "getEnabledPlugi
   return callMethod(readProperty(app, "internalPlugins"), lookup, "bookmarks");
 }
 
+function findUrlBookmark(items: unknown, url: string): unknown {
+  if (!Array.isArray(items)) return undefined;
+  for (const item of items) {
+    const type = readProperty(item, "type");
+    if (type === "url" && readProperty(item, "url") === url) return item;
+    const nested = type === "group" ? findUrlBookmark(readProperty(item, "items"), url) : undefined;
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
+}
+
 export function getUrlBookmarks(app: App): UrlBookmarks | null {
   const instance = getBookmarksPlugin(app, "getEnabledPluginById");
   // The Bookmarks core plugin has no public API, so a changed shape must hide bookmarking rather than throw.
@@ -20,11 +31,13 @@ export function getUrlBookmarks(app: App): UrlBookmarks | null {
     !isRecord(instance) ||
     typeof instance.addItem !== "function" ||
     typeof instance.removeItem !== "function" ||
-    !isRecord(instance.urlBookmarkLookup)
+    !Array.isArray(instance.items)
   ) {
     return null;
   }
-  const findBookmark = (url: string) => readProperty(instance.urlBookmarkLookup, url);
+  // Obsidian 1.16 dropped urlBookmarkLookup, so search the saved bookmark list that every version keeps.
+  // https://github.com/logancyang/obsidian-copilot/issues/4829
+  const findBookmark = (url: string) => findUrlBookmark(instance.items, url);
   return {
     has: (url) => findBookmark(url) !== undefined,
     add: (url, title) => {

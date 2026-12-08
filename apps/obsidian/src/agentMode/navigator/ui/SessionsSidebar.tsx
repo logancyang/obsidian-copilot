@@ -21,16 +21,18 @@ import React, { useCallback, useEffect, useMemo, useSyncExternalStore } from "re
 import { debounce } from "@/utils/debounce";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
-interface SessionsSidebarProps {
+export interface SessionsSidebarProps {
   manager: AgentSessionManager;
   plugin: CopilotPlugin;
   customAgents: CustomAgentStore | undefined;
+  onClose: () => void;
 }
 
 export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   manager,
   plugin,
   customAgents,
+  onClose,
 }) => {
   const {
     chatHistoryItems,
@@ -98,18 +100,23 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
     };
   }, [plugin, loadChatHistory]);
 
+  // New chat starts where the user is, so inside a project it adds a project chat as the tab strip's + does.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
   const handleNewChat = useCallback(async () => {
+    if (manager.getIsStarting()) return;
+    onClose();
     try {
-      await manager.openGlobalLanding();
+      await manager.createSession();
       await plugin.activateAgentView();
     } catch (e) {
       logError("[AgentMode] sidebar new chat failed", e);
       new Notice("Failed to start a new chat. Please try again.");
     }
-  }, [manager, plugin]);
+  }, [manager, plugin, onClose]);
 
   const handleOpenProject = useCallback(
     async (projectId: string) => {
+      onClose();
       try {
         await manager.openProjectLanding(projectId);
         await plugin.activateAgentView();
@@ -118,15 +125,16 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
         new Notice("Failed to open project. Please try again.");
       }
     },
-    [manager, plugin]
+    [manager, plugin, onClose]
   );
 
   const handleCreateProject = useCallback(
     async (name: string) => {
       await createProjectAndEnter(app, manager, name);
+      onClose();
       await plugin.activateAgentView();
     },
-    [app, manager, plugin]
+    [app, manager, plugin, onClose]
   );
 
   const handleCloseSession = useCallback(
@@ -172,18 +180,36 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
     ]
   );
 
+  const handleOpenChat = useCallback(
+    async (id: string) => {
+      onClose();
+      await loadChat(id);
+    },
+    [loadChat, onClose]
+  );
+
   const handleViewArchived = useCallback(() => {
     const projectActions = createProjectArchiveActions(app, manager);
     new ArchivedChatsModal(app, archivedChatItems, archivedProjects, {
       onUnarchive: (id) => setChatArchived(id, false),
-      onOpen: loadChat,
+      onOpen: handleOpenChat,
       ...projectActions,
       onOpenProject: async (id) => {
+        onClose();
         await projectActions.onOpenProject(id);
         await plugin.activateAgentView();
       },
     }).open();
-  }, [app, plugin, manager, archivedChatItems, archivedProjects, setChatArchived, loadChat]);
+  }, [
+    app,
+    plugin,
+    manager,
+    archivedChatItems,
+    archivedProjects,
+    setChatArchived,
+    handleOpenChat,
+    onClose,
+  ]);
 
   const handleProjectDeleted = useCallback(
     (deletedId: string) => leaveDeletedProject(manager, deletedId),
@@ -213,7 +239,8 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
       waitingChatIds={waitingChatIds}
       attentionChatIds={attentionChatIds}
       onNewChat={safeAsyncHandler(handleNewChat)}
-      onOpenChat={safeAsyncHandler(loadChat)}
+      onOpenChat={safeAsyncHandler(handleOpenChat)}
+      onClose={onClose}
     />
   );
 };

@@ -1,4 +1,4 @@
-import { buildChatFileChanges } from "@/agentMode/session/turnFileChanges";
+import { buildChatFileChanges, countChatFileChanges } from "@/agentMode/session/turnFileChanges";
 import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types";
 import { FileChangeCounts } from "@/agentMode/ui/FileChangeSummary";
 import {
@@ -7,13 +7,12 @@ import {
   ProjectFilesView,
 } from "@/projects/ui/ProjectFilesView";
 import { ProjectConfig } from "@/aiParams";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { logError } from "@/logger";
 import { openFileInTab, type OpenPane } from "@/utils/openVaultPath";
-import { List } from "lucide-react";
 import { App, TFile } from "obsidian";
-import React, { memo, useMemo, useState } from "react";
+import { ProjectMenu } from "@/projects/ui/ProjectMenu";
+import React, { memo, useId, useMemo, useRef, useState } from "react";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
   created: "new",
@@ -93,37 +92,68 @@ function ProjectInfoContent({
   );
 }
 
-interface ProjectInfoPopoverProps {
+export interface ProjectInfoPopoverProps {
   app: App;
   project: ProjectConfig;
   messages: readonly AgentChatMessage[];
+  showInfo: boolean;
+  onOpenSettings?: () => void;
+  onRevealFolder?: () => void;
   container?: HTMLElement | null;
 }
 
 export const ProjectInfoPopover = memo(
-  ({ app, project, messages, container }: ProjectInfoPopoverProps) => {
+  ({
+    app,
+    project,
+    messages,
+    showInfo,
+    onOpenSettings,
+    onRevealFolder,
+    container,
+  }: ProjectInfoPopoverProps) => {
     const [open, setOpen] = useState(false);
-
+    const optionsButtonRef = useRef<HTMLButtonElement>(null);
+    const interactedOutsideRef = useRef(false);
+    const titleId = useId();
+    const changedFileCount = useMemo(
+      () => (showInfo ? countChatFileChanges(messages) : 0),
+      [showInfo, messages]
+    );
     return (
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost2"
-            size="icon"
-            aria-label={`Project info for ${project.name}`}
-            className="tw-size-7 tw-text-muted hover:tw-text-normal"
-          >
-            <List className="tw-size-4" />
-          </Button>
-        </PopoverTrigger>
+        <PopoverAnchor className="tw-flex tw-items-center">
+          <ProjectMenu
+            projectName={project.name}
+            onOpenSettings={onOpenSettings}
+            onRevealFolder={onRevealFolder}
+            changedFileCount={changedFileCount}
+            onOpenInfo={showInfo ? () => setOpen(true) : undefined}
+            triggerRef={optionsButtonRef}
+          />
+        </PopoverAnchor>
         <PopoverContent
-          align="end"
+          align="start"
+          aria-labelledby={titleId}
           container={container}
           collisionBoundary={container}
           collisionPadding={8}
           className="tw-max-h-[var(--radix-popover-content-available-height)] tw-w-80 tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-p-0"
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={() => {
+            interactedOutsideRef.current = true;
+          }}
+          onCloseAutoFocus={(event) => {
+            // An anchored popover has no Radix trigger to refocus, so closing it would drop keyboard focus to the page.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+            event.preventDefault();
+            if (!interactedOutsideRef.current) optionsButtonRef.current?.focus();
+            interactedOutsideRef.current = false;
+          }}
         >
+          <span id={titleId} className="tw-sr-only">
+            Project info for {project.name}
+          </span>
           <ProjectInfoContent
             app={app}
             projectId={project.id}

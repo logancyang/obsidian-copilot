@@ -243,7 +243,7 @@ export function QuickAskPanel({
           className="tw-absolute tw-right-2 tw-top-1 tw-rounded tw-p-1 tw-text-normal"
           variant="ghost2"
           onClick={onClose}
-          title="Close"
+          aria-label="Close"
         >
           <X className="tw-size-4" />
         </Button>
