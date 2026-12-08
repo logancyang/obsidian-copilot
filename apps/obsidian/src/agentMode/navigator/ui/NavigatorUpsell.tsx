@@ -22,7 +22,7 @@ export function NavigatorUpsellContent({
 }: NavigatorUpsellContentProps): React.ReactElement {
   return (
     <SupporterPreviewUpsell
-      description="Copilot Navigator keeps all your chats in one sidebar, so long-running work stays easy to find and manage."
+      description="Copilot Navigator slides in over Copilot Chat with all your chats in one place, so long-running work stays easy to find and manage."
       points={NAVIGATOR_POINTS}
       media={
         // Width cap keeps the 4:3 animation under 40vh tall so the footer buttons fit short windows: https://github.com/Brevilabs/obsidian-copilot-private/issues/819

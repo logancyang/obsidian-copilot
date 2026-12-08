@@ -40,7 +40,9 @@ describe("NavigatorUpsell", () => {
         <NavigatorUpsellContent onClose={jest.fn()} />
       );
 
-      const intro = screen.getByText(/keeps all your chats in one sidebar/);
+      const intro = screen.getByText(
+        /slides in over Copilot Chat with all your chats in one place/
+      );
       const animation = screen.getByRole("img");
       expect(animation.getAttribute("src")).toBe(NAVIGATOR_HIGHLIGHT_URL);
       expect(
