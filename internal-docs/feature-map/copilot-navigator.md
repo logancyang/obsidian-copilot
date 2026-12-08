@@ -14,14 +14,14 @@ A panel listing chats and projects that slides in over the full height of Copilo
 - nav-project-folders: a project row opens its home and closes the Navigator; its `Show/Hide chats in <project>` chevron expands or collapses its chats without navigating. `New chat in <project>` opens that project's home. A project name is dimmed unless the current chat is in it or a chat folded inside it needs the user.
 - nav-new-project: `New project` creates a project and opens it.
 - nav-reorder: drag pinned chats and projects to reorder them.
-- nav-archived: `Sidebar options` → View archived lists archived chats and projects to open or unarchive.
+- nav-archived: `Sidebar options` → View archived lists archived chats and projects to open or unarchive. Opening one closes the Navigator.
 - nav-upgrade: without a Supporter license, opening it shows the `Copilot Navigator is a preview for Supporters` dialog instead, with `See plans` and `Already a Supporter? Enter your license key`. Entering a license with Navigator access from there opens the Navigator.
 
 Each chat in the list is a [chat row](chat-rows.md). A chat with a teammate starts with the teammate's face in place of its agent's icon, under Pinned, Projects, and Recents alike.
 
 ## How to get to it
 
-Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or run the `Open Copilot Navigator` command, which opens Copilot Chat with the Navigator open. Supporter preview only: it needs a Supporter license.
+Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or run the `Open Copilot Navigator` command, which opens Copilot Chat with the Navigator open, even while the agent still needs signing in or setting up. Supporter preview only: it needs a Supporter license.
 
 ## Driving it
 

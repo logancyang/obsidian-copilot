@@ -37,11 +37,6 @@ import { RelevantNotesShelfPanel } from "@/agentMode/ui/RelevantNotesShelfPanel"
 import { useRelevantNotesPaneOpen } from "@/agentMode/ui/useRelevantNotesPaneOpen";
 import { useAgentChatRuntimeState } from "@/agentMode/ui/hooks/useAgentChatRuntimeState";
 import { useManagerSetSnapshot } from "@/agentMode/ui/hooks/useManagerSetSnapshot";
-import { useNavigatorDrawer } from "@/agentMode/ui/hooks/useNavigatorDrawer";
-import {
-  NavigatorDrawer,
-  useNavigatorReplacesRecentChats,
-} from "@/agentMode/navigator/ui/NavigatorDrawer";
 import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
@@ -121,6 +116,12 @@ import { Notice } from "obsidian";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
+export interface AgentHomeNavigator {
+  open: boolean;
+  toggle: () => void;
+  replacesRecentChats: boolean;
+}
+
 interface AgentHomeProps {
   backend: AgentChatBackend;
   sessionId: string;
@@ -131,6 +132,7 @@ interface AgentHomeProps {
   hiddenAgentChats: HiddenAgentChats | undefined;
   onSaveChat: (saveAsNote: () => Promise<void>) => void;
   updateUserMessageHistory: (newMessage: string) => void;
+  navigator: AgentHomeNavigator;
 }
 
 const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
@@ -148,6 +150,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
+  navigator,
 }) => {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -155,7 +158,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const isRelevantNotesPaneOpen = useRelevantNotesPaneOpen(app);
   const draft = useAgentInputDrafts({ store: manager.drafts, chatInputId });
 
-  useChatInputAutoFocus();
+  useChatInputAutoFocus({ suspended: navigator.open });
 
   const {
     messages,
@@ -337,7 +340,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
 
-  const navigator = useNavigatorDrawer();
   const navigatorDot = useMostUrgentDot(manager.getSessions());
 
   // Home promises the start screen, so it never brings back a chat left open outside the project.
@@ -584,7 +586,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const [globalShelfTab, setGlobalShelfTab] = useHomeShelfTab(app, HOME_SHELF_TAB_STORAGE_KEY);
   const [projectShelfTab, setProjectShelfTab] = useHomeShelfTab(app, PROJECT_SHELF_TAB_STORAGE_KEY);
 
-  const navigatorReplacesRecentChats = useNavigatorReplacesRecentChats();
+  const navigatorReplacesRecentChats = navigator.replacesRecentChats;
   const landingSections = useMemo<AgentHomeShelfSection[]>(
     () => [
       ...(navigatorReplacesRecentChats
@@ -1172,14 +1174,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
           </div>
         </AgentProfileCover>
       </div>
-      <NavigatorDrawer
-        open={navigator.open}
-        onOpen={navigator.show}
-        onClose={navigator.close}
-        manager={manager}
-        plugin={plugin}
-        customAgents={customAgents}
-      />
     </div>
   );
 };

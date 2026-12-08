@@ -1,4 +1,4 @@
-import { useNavigatorDrawer } from "@/agentMode/ui/hooks/useNavigatorDrawer";
+import { useNavigatorDrawer } from "@/agentMode/navigator/hooks/useNavigatorDrawer";
 import { ChatViewEventTarget, EventTargetContext } from "@/context";
 import { act, renderHook } from "@testing-library/react";
 import React from "react";

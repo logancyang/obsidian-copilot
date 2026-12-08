@@ -180,19 +180,6 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
     ]
   );
 
-  const handleViewArchived = useCallback(() => {
-    const projectActions = createProjectArchiveActions(app, manager);
-    new ArchivedChatsModal(app, archivedChatItems, archivedProjects, {
-      onUnarchive: (id) => setChatArchived(id, false),
-      onOpen: loadChat,
-      ...projectActions,
-      onOpenProject: async (id) => {
-        await projectActions.onOpenProject(id);
-        await plugin.activateAgentView();
-      },
-    }).open();
-  }, [app, plugin, manager, archivedChatItems, archivedProjects, setChatArchived, loadChat]);
-
   const handleOpenChat = useCallback(
     async (id: string) => {
       onClose();
@@ -200,6 +187,29 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
     },
     [loadChat, onClose]
   );
+
+  const handleViewArchived = useCallback(() => {
+    const projectActions = createProjectArchiveActions(app, manager);
+    new ArchivedChatsModal(app, archivedChatItems, archivedProjects, {
+      onUnarchive: (id) => setChatArchived(id, false),
+      onOpen: handleOpenChat,
+      ...projectActions,
+      onOpenProject: async (id) => {
+        onClose();
+        await projectActions.onOpenProject(id);
+        await plugin.activateAgentView();
+      },
+    }).open();
+  }, [
+    app,
+    plugin,
+    manager,
+    archivedChatItems,
+    archivedProjects,
+    setChatArchived,
+    handleOpenChat,
+    onClose,
+  ]);
 
   const handleProjectDeleted = useCallback(
     (deletedId: string) => leaveDeletedProject(manager, deletedId),

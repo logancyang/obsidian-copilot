@@ -198,7 +198,6 @@
     ],
     "apps/obsidian/src/agentMode/ui/AgentHome.tsx": [
       "@/agentMode/backends/registry",
-      "@/agentMode/navigator/ui/NavigatorDrawer",
       "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/AgentSessionManager",
       "@/agentMode/session/feedback/feedbackOffer",
@@ -251,6 +250,7 @@
       "@/miyo/useMiyoLinkBadges"
     ],
     "apps/obsidian/src/agentMode/ui/AgentModeChat.tsx": [
+      "@/agentMode/navigator/ui/NavigatorDrawer",
       "@/agentMode/session/useBackendAuthState",
       "@/agents/CustomAgentStore",
       "@/agents/agentMode/hiddenAgentChats",

@@ -1,4 +1,8 @@
 import {
+  useNavigatorDrawer,
+  type NavigatorDrawerState,
+} from "@/agentMode/navigator/hooks/useNavigatorDrawer";
+import {
   ensureNavigatorEntitlement,
   useIsNavigatorEnabled,
 } from "@/agentMode/navigator/navigatorEntitlement";
@@ -7,8 +11,18 @@ import {
   SessionsSidebar,
   type SessionsSidebarProps,
 } from "@/agentMode/navigator/ui/SessionsSidebar";
+import { EVENT_NAMES } from "@/constants";
+import { EventTargetContext } from "@/context";
 import { cn } from "@/lib/utils";
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 export interface NavigatorDrawerFrameProps {
   onClose: () => void;
@@ -25,10 +39,20 @@ export function NavigatorDrawerFrame({
 }: NavigatorDrawerFrameProps): React.ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const eventTarget = useContext(EventTargetContext);
 
   // Focusing the panel while it still sits off-screen would scroll it into view and make the slide-in jump.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
   useEffect(() => panelRef.current?.focus({ preventScroll: true }), []);
+
+  // Coming back to Copilot Chat with the Navigator open returns the keyboard to the Navigator, not the chat hidden under it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+  useEffect(() => {
+    if (closing) return;
+    const refocus = () => panelRef.current?.focus({ preventScroll: true });
+    eventTarget?.addEventListener(EVENT_NAMES.CHAT_IS_VISIBLE, refocus);
+    return () => eventTarget?.removeEventListener(EVENT_NAMES.CHAT_IS_VISIBLE, refocus);
+  }, [eventTarget, closing]);
 
   // With no slide-out running, no animationend would ever remove the panel from over the chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
@@ -91,6 +115,13 @@ export function NavigatorDrawer({
   const enabled = useIsNavigatorEnabled();
   const { app } = sidebarProps.plugin;
   const awaitingUnlock = useRef(false);
+  const admitted = useRef(false);
+
+  const closeIntoUpsell = useCallback(() => {
+    onClose();
+    new NavigatorUpsellModal(app).open();
+    awaitingUnlock.current = true;
+  }, [app, onClose]);
 
   // Every open checks the license, so usage is counted; without access the Supporter dialog opens instead of the Navigator.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/834
@@ -98,15 +129,23 @@ export function NavigatorDrawer({
     if (!open) return;
     let current = true;
     void ensureNavigatorEntitlement(app).then((allowed) => {
-      if (!current || allowed) return;
-      onClose();
-      new NavigatorUpsellModal(app).open();
-      awaitingUnlock.current = true;
+      if (!current) return;
+      if (allowed) admitted.current = true;
+      else closeIntoUpsell();
     });
     return () => {
       current = false;
+      admitted.current = false;
     };
-  }, [open, app, onClose]);
+  }, [open, app, closeIntoUpsell]);
+
+  // A cached grant opens the Navigator at once, so a license check that then revokes access must close it, or its button stays pressed over nothing.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/834
+  useEffect(() => {
+    if (!open || !admitted.current || enabled !== false) return;
+    admitted.current = false;
+    closeIntoUpsell();
+  }, [open, enabled, closeIntoUpsell]);
 
   // A Supporter who unlocks preview from the dialog lands in the Navigator without finding its button again.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/819
@@ -126,6 +165,33 @@ export function NavigatorDrawer({
     <NavigatorDrawerFrame onClose={onClose} closing={!open} onClosed={handleClosed}>
       <SessionsSidebar {...sidebarProps} onClose={onClose} />
     </NavigatorDrawerFrame>
+  );
+}
+
+export interface NavigatorControls extends NavigatorDrawerState {
+  replacesRecentChats: boolean;
+}
+
+export interface NavigatorDrawerHostProps extends Omit<SessionsSidebarProps, "onClose"> {
+  children: (navigator: NavigatorControls) => React.ReactNode;
+}
+
+export function NavigatorDrawerHost({
+  children,
+  ...sidebarProps
+}: NavigatorDrawerHostProps): React.ReactElement {
+  const navigator = useNavigatorDrawer();
+  const replacesRecentChats = useNavigatorReplacesRecentChats();
+  return (
+    <div className="tw-relative tw-size-full tw-overflow-hidden">
+      {children({ ...navigator, replacesRecentChats })}
+      <NavigatorDrawer
+        open={navigator.open}
+        onOpen={navigator.show}
+        onClose={navigator.close}
+        {...sidebarProps}
+      />
+    </div>
   );
 }
 

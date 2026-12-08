@@ -2,6 +2,7 @@ import { ensureNavigatorEntitlement } from "@/agentMode/navigator/navigatorEntit
 import {
   NavigatorDrawer,
   NavigatorDrawerFrame,
+  NavigatorDrawerHost,
   useNavigatorReplacesRecentChats,
 } from "@/agentMode/navigator/ui/NavigatorDrawer";
 import type { SessionsSidebarProps } from "@/agentMode/navigator/ui/SessionsSidebar";
@@ -11,7 +12,7 @@ import {
   setNavigatorAccess,
   verifyStoredToken,
 } from "@/agentMode/ui/testing/navigatorAccess";
-import { AppContext } from "@/context";
+import { AppContext, ChatViewEventTarget, EventTargetContext } from "@/context";
 import type CopilotPlugin from "@/main";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { App } from "obsidian";
@@ -39,12 +40,15 @@ const plugin = { app } as unknown as CopilotPlugin;
 
 function renderFrame() {
   const onClose = jest.fn();
+  const bus = new ChatViewEventTarget();
   const view = render(
-    <NavigatorDrawerFrame onClose={onClose}>
-      <p>Chats</p>
-    </NavigatorDrawerFrame>
+    <EventTargetContext.Provider value={bus}>
+      <NavigatorDrawerFrame onClose={onClose}>
+        <button type="button">Chats</button>
+      </NavigatorDrawerFrame>
+    </EventTargetContext.Provider>
   );
-  return { ...view, onClose };
+  return { ...view, onClose, bus };
 }
 
 function renderDrawer({ open = true } = {}) {
@@ -95,6 +99,16 @@ describe("NavigatorDrawer", () => {
       expect(document.activeElement).toBe(panel);
       expect(focus).toHaveBeenCalledWith({ preventScroll: true });
       focus.mockRestore();
+    });
+
+    it("takes the focus back when Copilot Chat comes back into view, so the keyboard never reaches the chat under it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      const { bus } = renderFrame();
+      const panel = screen.getByRole("region", { name: "Copilot Navigator" });
+      screen.getByRole("button", { name: "Chats" }).focus();
+
+      act(() => bus.queueVisible());
+
+      expect(document.activeElement).toBe(panel);
     });
 
     it("names the panel for screen readers without an aria-label, which Obsidian would show as a tooltip over the whole panel, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
@@ -219,6 +233,18 @@ describe("NavigatorDrawer", () => {
       expect(mockOpenUpsell).toHaveBeenCalledTimes(1);
     });
 
+    it("closes into the Supporter dialog when a license check revokes the access that opened it, so its button never stays pressed over nothing, for https://github.com/Brevilabs/obsidian-copilot-private/issues/834", async () => {
+      const settle = deferEntitlementCheck();
+      const { onClose } = renderDrawer();
+      await settle(true);
+      expect(onClose).not.toHaveBeenCalled();
+
+      await act(() => verifyStoredToken(false));
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(mockOpenUpsell).toHaveBeenCalledTimes(1);
+    });
+
     it("opens no dialog when the Navigator is closed before its license check finishes, for https://github.com/Brevilabs/obsidian-copilot-private/issues/834", async () => {
       await setNavigatorAccess("free");
       const settle = deferEntitlementCheck();
@@ -228,6 +254,39 @@ describe("NavigatorDrawer", () => {
       await settle(false);
 
       expect(mockOpenUpsell).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("NavigatorDrawerHost()", () => {
+    beforeEach(() => setNavigatorAccess("supporter"));
+
+    it("hands the chat it wraps the Navigator's state and opens the Navigator over it when the Open Copilot Navigator command asks, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      const bus = new ChatViewEventTarget();
+      render(
+        <AppContext.Provider value={app}>
+          <EventTargetContext.Provider value={bus}>
+            <NavigatorDrawerHost
+              manager={{} as AgentSessionManager}
+              plugin={plugin}
+              customAgents={undefined}
+            >
+              {(navigator) => (
+                <p>
+                  {navigator.open ? "Navigator open" : "Navigator closed"},{" "}
+                  {navigator.replacesRecentChats ? "no Recent chats" : "Recent chats"}
+                </p>
+              )}
+            </NavigatorDrawerHost>
+          </EventTargetContext.Provider>
+        </AppContext.Provider>
+      );
+      expect(screen.getByText("Navigator closed, no Recent chats")).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "Copilot Navigator" })).toBeNull();
+
+      act(() => bus.queueOpenNavigator());
+
+      expect(screen.getByText("Navigator open, no Recent chats")).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Copilot Navigator" })).toBeTruthy();
     });
   });
 
