@@ -226,6 +226,20 @@ export class AgentSessionIndex {
     return true;
   }
 
+  async endWait(backendId: BackendId, sessionId: string): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (existing?.reply?.kind !== "waiting") return false;
+    this.entries.set(key, {
+      ...existing,
+      unread: undefined,
+      reply: { ...existing.reply, kind: "was_waiting" },
+    });
+    this.scheduleSave();
+    return true;
+  }
+
   async setTitle(backendId: BackendId, sessionId: string, title: string): Promise<void> {
     await this.ensureLoaded();
     const key = entryKey(backendId, sessionId);

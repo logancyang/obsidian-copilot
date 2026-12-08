@@ -14,6 +14,12 @@ const INDEX_PATH = "config/plugins/copilot/agent-chat-index.json";
 const ISSUE_977 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/977";
 const ISSUE_980 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/980";
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
+const WAITING_REPLY = Object.freeze({
+  kind: "waiting" as const,
+  text: "Bash: echo hi",
+  images: Object.freeze([]),
+});
 const FINISHED_REPLY = Object.freeze({
   kind: "reply" as const,
   text: "The launch budget is $8k, with the video under two minutes.",
@@ -191,6 +197,36 @@ describe("AgentSessionIndex", () => {
 
       expect(await index.markRead("opencode", "s1")).toBe(false);
       expect(await index.markRead("opencode", "missing")).toBe(false);
+    });
+  });
+
+  describe("endWait()", () => {
+    it(`marks a chat that was waiting on the user as read and as having been waiting (${ISSUE_1063})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", WAITING_REPLY, true, 7_000);
+
+      expect(await index.endWait("opencode", "s1")).toBe(true);
+
+      const saved = await index.getEntry("opencode", "s1");
+      expect(saved).toMatchObject({
+        lastReplyAtMs: 7_000,
+        reply: { kind: "was_waiting", text: "Bash: echo hi", images: [] },
+      });
+      expect(saved?.unread).toBeUndefined();
+    });
+
+    it(`changes nothing for a chat whose last turn did not end waiting, or that is not listed (${ISSUE_1063})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+
+      expect(await index.endWait("opencode", "s1")).toBe(false);
+      expect(await index.endWait("opencode", "missing")).toBe(false);
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        unread: true,
+        reply: FINISHED_REPLY,
+      });
     });
   });
 
