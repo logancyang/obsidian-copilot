@@ -91,7 +91,6 @@ export function useAtMentionSearch(
               data: tab,
               content: undefined,
               disabled: !isLoaded,
-              disabledReason: "Switch to this tab to load it first",
               icon: isLoaded
                 ? React.createElement(Globe, { className: "tw-size-4" })
                 : React.createElement(CircleDashed, { className: "tw-size-4 tw-text-muted" }),

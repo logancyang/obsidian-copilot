@@ -131,9 +131,9 @@ describe("SettingsMainV2", () => {
       render(<SettingsMainV2 plugin={plugin} />);
 
       expect(
-        screen.getByRole("tab", { name: "Skills: Some skills failed to load" })
+        screen.getByRole("tab", { name: /^Skills\s?: Some skills failed to load$/ })
       ).not.toBeNull();
-      expect(screen.getByTitle("Some skills failed to load")).not.toBeNull();
+      expect(screen.getByRole("tab", { name: /^Skills/ }).hasAttribute("aria-label")).toBe(false);
     });
 
     it("marks the Connectors tab with a red dot while a connector needs a login", () => {
@@ -141,7 +141,7 @@ describe("SettingsMainV2", () => {
 
       expect(
         screen.getByRole("tab", {
-          name: "Connectors: You have connectors that need your attention",
+          name: /^Connectors\s?: You have connectors that need your attention$/,
         })
       ).not.toBeNull();
     });

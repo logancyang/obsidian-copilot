@@ -5,7 +5,7 @@ import { NO_OBSIDIAN_TOOLTIP } from "@/connectors/ui/ConnectorRow";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ExternalLink, Lock } from "lucide-react";
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 
 const PREVIEW_SERVICE_IDS = ["notion", "linear", "atlassian", "todoist", "granola", "readwise"];
 
@@ -23,6 +23,7 @@ export function ConnectorsUpsell({
   onSeePlans,
 }: ConnectorsUpsellProps): React.ReactElement {
   const [showAll, setShowAll] = useState(false);
+  const listId = useId();
   const services = showAll ? CONNECTOR_CATALOG : PREVIEW_SERVICES;
   return (
     <div className="tw-flex tw-flex-col tw-gap-5">
@@ -72,12 +73,17 @@ export function ConnectorsUpsell({
           {services.map((service) => (
             <li
               key={service.id}
-              aria-label={service.name}
+              aria-labelledby={`${listId}-${service.id}`}
               className="tw-flex tw-items-center tw-gap-3 tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-3 tw-py-2"
             >
               <ConnectorLogo service={service} />
               <div className="tw-min-w-0 tw-flex-1">
-                <div className="tw-truncate tw-text-ui-small tw-font-semibold">{service.name}</div>
+                <div
+                  id={`${listId}-${service.id}`}
+                  className="tw-truncate tw-text-ui-small tw-font-semibold"
+                >
+                  {service.name}
+                </div>
                 <div className="tw-truncate tw-text-ui-smaller tw-text-muted">
                   {service.description}
                 </div>

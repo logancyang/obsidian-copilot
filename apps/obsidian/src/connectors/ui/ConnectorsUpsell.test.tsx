@@ -2,6 +2,7 @@ import { CONNECTOR_CATALOG } from "@/connectors/catalog";
 import { ConnectorsUpsell } from "@/connectors/ui/ConnectorsUpsell";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
+import { labelledName } from "@/connectors/ui/testing/labelledName";
 
 function renderUpsell() {
   const onEnterLicenseKey = jest.fn();
@@ -11,9 +12,7 @@ function renderUpsell() {
 }
 
 function serviceNames(): string[] {
-  return screen
-    .getAllByRole("listitem", { name: /./ })
-    .map((item) => item.getAttribute("aria-label") ?? "");
+  return screen.getAllByRole("listitem", { name: /./ }).map(labelledName);
 }
 
 describe("ConnectorsUpsell", () => {

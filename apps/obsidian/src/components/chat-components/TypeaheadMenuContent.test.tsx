@@ -92,7 +92,7 @@ describe("TypeaheadMenuContent", () => {
       } as TypeaheadOption;
       const { container, onSelect } = renderMenu([maya, NOTES]);
 
-      expect(screen.getByLabelText("Supporter preview")).toBeTruthy();
+      expect(screen.getByText("Supporter preview").className).toContain("tw-sr-only");
       expect(container.querySelectorAll('[role="separator"]')).toHaveLength(0);
 
       fireEvent.mouseDown(screen.getByText("Maya"));

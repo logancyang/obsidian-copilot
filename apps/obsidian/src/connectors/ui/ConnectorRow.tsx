@@ -14,7 +14,7 @@ import {
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { cn } from "@/lib/utils";
 import { AlertCircle, Copy, Loader2, MoreHorizontal } from "lucide-react";
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 
 // Obsidian shows every aria-label as its own tooltip, which floated service names over the rows below.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/858
@@ -37,9 +37,10 @@ export function ConnectorRow({
   footer,
   highlighted,
 }: ConnectorRowProps): React.ReactElement {
+  const nameId = useId();
   return (
     <li
-      aria-label={service.name}
+      aria-labelledby={nameId}
       className={cn(
         "tw-flex tw-flex-col tw-gap-1.5 tw-rounded-md tw-border tw-border-solid tw-px-3.5 tw-py-2.5",
         NO_OBSIDIAN_TOOLTIP,
@@ -52,7 +53,10 @@ export function ConnectorRow({
         <ConnectorLogo service={service} />
         <div className="tw-min-w-0 tw-flex-1 tw-basis-24">
           <div className="tw-flex tw-min-w-0 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-0.5">
-            <div className="tw-truncate tw-text-ui-small tw-font-semibold tw-text-normal">
+            <div
+              id={nameId}
+              className="tw-truncate tw-text-ui-small tw-font-semibold tw-text-normal"
+            >
               {service.name}
             </div>
             {tag && (
@@ -200,12 +204,7 @@ interface LoginButtonProps extends ButtonProps {
 }
 
 export function LoginButton({ blockedBy, ...props }: LoginButtonProps): React.ReactElement {
-  if (!blockedBy) return <Button size="sm" {...props} />;
-  return (
-    <span title={`Finish or cancel the ${blockedBy} login first`} className="tw-inline-flex">
-      <Button size="sm" {...props} disabled />
-    </span>
-  );
+  return <Button size="sm" {...props} disabled={blockedBy ? true : props.disabled} />;
 }
 
 export interface RowMenuItem {

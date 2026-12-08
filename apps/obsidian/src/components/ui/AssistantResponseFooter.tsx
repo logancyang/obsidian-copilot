@@ -1,4 +1,4 @@
-import { formatMessageClock, formatMessageDateTime } from "@/lib/messageTime";
+import { formatMessageClock } from "@/lib/messageTime";
 import { cn } from "@/lib/utils";
 import { Platform } from "obsidian";
 import React from "react";
@@ -51,7 +51,6 @@ export const AssistantResponseFooter: React.FC<AssistantResponseFooterProps> = (
                 "tw-truncate tw-text-xs tw-tabular-nums tw-text-faint",
                 rests && HIDDEN_AT_REST
               )}
-              title={formatMessageDateTime(timestampMs)}
             >
               {formatMessageClock(timestampMs)}
             </div>
