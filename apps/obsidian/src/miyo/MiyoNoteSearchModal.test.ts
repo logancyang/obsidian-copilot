@@ -15,6 +15,15 @@ import { type App, type Modifier, TFile } from "obsidian";
 
 jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn() }));
 
+jest.mock("@/miyo/noteSearchPreview", () => ({
+  renderNoteSearchPreview: jest.fn(
+    async (_app: unknown, pane: HTMLElement, { file }: NoteMatch, signal: AbortSignal) => {
+      const shown = pane.createEl("output", { text: file.path });
+      signal.addEventListener("abort", () => shown.remove());
+    }
+  ),
+}));
+
 function vaultFile(path: string): TFile {
   const TFileConstructor = TFile as unknown as new (path: string) => TFile;
   return new TFileConstructor(path);
@@ -120,8 +129,8 @@ function isBusy(modal: MiyoNoteSearchModal): boolean {
   return dialog(modal).getByRole("listbox").getAttribute("aria-busy") === "true";
 }
 
-function highlighted(modal: MiyoNoteSearchModal): string | null {
-  return dialog(modal).queryByRole("option", { selected: true })?.textContent ?? null;
+function previewed(modal: MiyoNoteSearchModal): string | null {
+  return dialog(modal).queryByRole("status")?.textContent ?? null;
 }
 
 function press(modal: MiyoNoteSearchModal, key: string, modifiers: Modifier[] = []): void {
@@ -176,16 +185,17 @@ describe("MiyoNoteSearchModal", () => {
 
   describe("MiyoNoteSearchModal", () => {
     describe("constructor()", () => {
-      it("moves the highlight down and up with the arrow keys, wrapping at either end", async () => {
+      it("moves the highlight and the preview down and up with the arrow keys, wrapping at either end", async () => {
         const { modal } = await openWithRows([match("A.md"), match("B.md"), match("C.md")]);
 
         press(modal, "ArrowDown");
-        expect(highlighted(modal)).toBe("B");
+        expect(previewed(modal)).toBe("B.md");
         press(modal, "ArrowDown");
         press(modal, "ArrowDown");
-        expect(highlighted(modal)).toBe("A");
+        expect(previewed(modal)).toBe("A.md");
         press(modal, "ArrowUp");
-        expect(highlighted(modal)).toBe("C");
+        expect(previewed(modal)).toBe("C.md");
+        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toContain("C");
       });
 
       it("opens the highlighted row in the current tab on Enter, closes the dialog and reports the opened file to AI boost's logs", async () => {
@@ -240,18 +250,19 @@ describe("MiyoNoteSearchModal", () => {
         press(modal, "ArrowDown");
         press(modal, "Enter");
 
-        expect(highlighted(modal)).toBeNull();
+        expect(previewed(modal)).toBeNull();
         expect(openFile).not.toHaveBeenCalled();
         expect(modal.close).not.toHaveBeenCalled();
       });
     });
 
     describe("onOpen()", () => {
-      it("shows the search box with the prompt and no row before anything is typed", () => {
+      it("shows the search box with the prompt and no preview before anything is typed", () => {
         const modal = openModal(jest.fn());
 
         expect(dialog(modal).getByRole<HTMLInputElement>("combobox").value).toBe("");
         expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
+        expect(previewed(modal)).toBeNull();
       });
 
       it("searches what the user types into the search box", async () => {
@@ -267,14 +278,14 @@ describe("MiyoNoteSearchModal", () => {
         expect(dialog(modal).getByRole<HTMLInputElement>("combobox").value).toBe("st");
       });
 
-      it("moves the highlight to the row under the pointer", async () => {
+      it("moves the highlight and the preview to the row under the pointer", async () => {
         const { modal } = await openWithRows([match("A.md"), match("B.md")]);
 
         act(() => {
           fireEvent.mouseMove(dialog(modal).getAllByRole("option")[1]);
         });
 
-        expect(highlighted(modal)).toBe("B");
+        expect(previewed(modal)).toBe("B.md");
       });
 
       it("opens a clicked row, in a new tab with Cmd or Ctrl, even while the list is loading", async () => {
@@ -316,7 +327,7 @@ describe("MiyoNoteSearchModal", () => {
     });
 
     describe("search()", () => {
-      it("shows Miyo's notes for the typed query with the first one highlighted", async () => {
+      it("shows Miyo's notes for the typed query with the first one highlighted and previewed", async () => {
         const search = jest.fn().mockResolvedValue([match("Stoicism.md"), match("Seneca.md")]);
         const modal = openModal(search);
 
@@ -326,7 +337,10 @@ describe("MiyoNoteSearchModal", () => {
 
         expect(search).toHaveBeenCalledWith("how to stay calm");
         expect(shown(modal)).toEqual(["Stoicism", "Seneca"]);
-        expect(highlighted(modal)).toBe("Stoicism");
+        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toContain(
+          "Stoicism"
+        );
+        expect(previewed(modal)).toBe("Stoicism.md");
       });
 
       it("shows each result as its name, a type badge for files that are not Markdown notes, then its folder, and no snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {

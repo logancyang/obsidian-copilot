@@ -2,6 +2,7 @@ import { FULL_BLEED_MODAL_CLASS } from "@/components/modals/ReactModal";
 import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { type AiScoreTone, NoteSearchDialog, type NoteSearchRow } from "@/miyo/ui/NoteSearchDialog";
+import { renderNoteSearchPreview } from "@/miyo/noteSearchPreview";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { createPluginRoot } from "@/utils/react/createPluginRoot";
 import { type App, Keymap, Modal, Platform, type TFile } from "obsidian";
@@ -60,6 +61,8 @@ export class MiyoNoteSearchModal extends Modal {
   private rows: readonly NoteMatch[] = EMPTY_MIYO_NOTE_MATCHES;
   private emptyText = MIYO_NOTE_SEARCH_PROMPT;
   private activeIndex = 0;
+  private previewed: NoteMatch | null = null;
+  private mountPreview: ((pane: HTMLElement) => () => void) | null = null;
   private root: Root | null = null;
   private settleTimer: number | undefined;
   private wake: () => void = ignore;
@@ -119,6 +122,7 @@ export class MiyoNoteSearchModal extends Modal {
   }
 
   private render(): void {
+    this.updatePreview(this.rows[this.activeIndex] ?? null);
     this.root?.render(
       createElement(NoteSearchDialog, {
         query: this.query,
@@ -128,12 +132,27 @@ export class MiyoNoteSearchModal extends Modal {
         loading: this.loading,
         emptyText: this.emptyText,
         modKey: Platform.isMacOS ? "⌘" : "Ctrl",
+        mountPreview: this.mountPreview,
         onQueryChange: (query) => void this.search(query),
         onClear: () => void this.search(""),
         onHighlight: (index) => this.highlight(index),
         onChoose: (index, event) => this.choose(index, event.nativeEvent),
       })
     );
+  }
+
+  private updatePreview(row: NoteMatch | null): void {
+    if (row === this.previewed) return;
+    this.previewed = row;
+    this.mountPreview = row
+      ? (pane) => {
+          const rendering = new AbortController();
+          renderNoteSearchPreview(this.app, pane, row, rendering.signal).catch((error) =>
+            logError(`Could not preview ${row.file.path}`, error)
+          );
+          return () => rendering.abort();
+        }
+      : null;
   }
 
   private highlight(index: number): void {

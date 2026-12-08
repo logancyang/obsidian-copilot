@@ -1081,10 +1081,11 @@ If your plugin does not need CSS, delete this file.
   background-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
 }
 
-/* Copilot search's frame is Obsidian's modal, which React does not own, so it takes a fixed height here and keeps its size as results change.
+/* Copilot search's frame is Obsidian's modal, which React does not own, so it takes the split dialog's size here.
    On desktop the search row's clear button sits where Obsidian's close button would, and Escape dismisses instead.
    https://github.com/Brevilabs/obsidian-copilot-private/issues/1109 */
 .modal.copilot-search-dialog {
+  width: min(65rem, calc(100vw - 2rem));
   height: min(40rem, calc(100vh - 4rem));
 }
 
@@ -1095,4 +1096,10 @@ If your plugin does not need CSS, delete this file.
 body:not(.is-mobile) .modal.copilot-search-dialog .modal-close-button,
 body:not(.is-mobile) .modal.copilot-search-dialog .modal-header-button {
   display: none;
+}
+
+/* The passage Miyo matched is marked over Obsidian's rendered note, where no element wraps it, in the color of a ==highlight==.
+   https://github.com/Brevilabs/obsidian-copilot-private/issues/1109 */
+::highlight(copilot-search-match) {
+  background-color: var(--highlight-background, var(--text-highlight-bg));
 }

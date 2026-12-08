@@ -33,6 +33,7 @@ function renderDialog(overrides: Partial<NoteSearchDialogProps> = {}) {
     loading: false,
     emptyText: "Type what the note is about.",
     modKey: "Ctrl",
+    mountPreview: null,
     onQueryChange: jest.fn(),
     onClear: jest.fn(),
     onHighlight: jest.fn(),
@@ -112,6 +113,21 @@ describe("NoteSearchDialog", () => {
       const scrolled = jest.mocked(Element.prototype.scrollIntoView).mock.contexts;
       expect(scrolled).toEqual([screen.getByRole("option", { selected: true })]);
       expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    });
+
+    it("mounts the highlighted result's preview into the pane beside the list, and unmounts it when the preview changes", () => {
+      const unmount = jest.fn();
+      const mountPreview = jest.fn((pane: HTMLElement) => {
+        pane.createEl("p", { text: "Preview of the highlighted note" });
+        return unmount;
+      });
+      const { rerender } = renderDialog({ mountPreview });
+
+      expect(screen.queryByText("Preview of the highlighted note")).not.toBeNull();
+      rerender({ mountPreview: null });
+
+      expect(unmount).toHaveBeenCalledTimes(1);
+      expect(mountPreview).toHaveBeenCalledTimes(1);
     });
 
     it("reports what the user types", () => {

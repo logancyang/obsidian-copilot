@@ -45,6 +45,27 @@ const ROWS: readonly NoteSearchRow[] = [
   { id: "Inbox.md", name: "Inbox", badge: null, folder: "", score: null },
 ];
 
+function mountSamplePreview(pane: HTMLElement): () => void {
+  const header = pane.createDiv({
+    cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
+    text: "Meetings/Meeting with Kowalczyk.md · Modified 3 days ago",
+  });
+  const body = pane.createDiv({ cls: "markdown-rendered" });
+  body.createEl("h1", { text: "Meeting with Kowalczyk" });
+  body.createEl("p", { text: "Call with Anna Kowalczyk (Baltic Freight) and her ops lead." });
+  body.createEl("p").createEl("mark", {
+    text: "Discussed the freight contract renewal, delivery delays in Gdansk, and next steps for the Q2 pricing tiers.",
+  });
+  body.createEl("h2", { text: "Action items" });
+  const items = body.createEl("ul");
+  items.createEl("li", { text: "Send revised volume pricing by Friday" });
+  items.createEl("li", { text: "Ask ops for the Gdansk delay report" });
+  return () => {
+    header.remove();
+    body.remove();
+  };
+}
+
 function SizedDialog(props: NoteSearchDialogProps) {
   return (
     <div className="tw-h-[36rem]">
@@ -64,6 +85,7 @@ const meta = {
     loading: false,
     emptyText: "Type what the note is about.",
     modKey: "⌘",
+    mountPreview: mountSamplePreview,
     onQueryChange: () => undefined,
     onClear: () => undefined,
     onHighlight: () => undefined,
@@ -82,9 +104,9 @@ export const Loading: StoryObj<NoteSearchDialogProps> = {
 };
 
 export const Prompt: StoryObj<NoteSearchDialogProps> = {
-  args: { query: "", rows: [] },
+  args: { query: "", rows: [], mountPreview: null },
 };
 
 export const NoMatches: StoryObj<NoteSearchDialogProps> = {
-  args: { query: "zzqx", rows: [], emptyText: "No matching notes." },
+  args: { query: "zzqx", rows: [], mountPreview: null, emptyText: "No matching notes." },
 };

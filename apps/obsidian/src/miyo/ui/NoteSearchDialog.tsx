@@ -20,6 +20,7 @@ export interface NoteSearchDialogProps {
   loading: boolean;
   emptyText: string;
   modKey: string;
+  mountPreview: ((pane: HTMLElement) => () => void) | null;
   onQueryChange: (query: string) => void;
   onClear: () => void;
   onHighlight: (index: number) => void;
@@ -52,6 +53,7 @@ export function NoteSearchDialog({
   loading,
   emptyText,
   modKey,
+  mountPreview,
   onQueryChange,
   onClear,
   onHighlight,
@@ -60,6 +62,7 @@ export function NoteSearchDialog({
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const activeId = rows.length > 0 ? `${id}-option-${activeIndex}` : undefined;
 
   useEffect(() => {
@@ -67,8 +70,13 @@ export function NoteSearchDialog({
       listRef.current?.querySelector(`[id="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
   }, [activeId]);
 
+  useEffect(() => {
+    const pane = previewRef.current;
+    return pane && mountPreview ? mountPreview(pane) : undefined;
+  }, [mountPreview]);
+
   return (
-    <div className="tw-flex tw-h-full tw-flex-col">
+    <div className="tw-flex tw-h-full tw-flex-col tw-@container/search">
       <div
         className={cn(
           "copilot-divider-b tw-flex tw-items-center tw-gap-2.5 tw-px-4 tw-py-3",
@@ -123,57 +131,65 @@ export function NoteSearchDialog({
           </button>
         )}
       </div>
-      <div
-        ref={listRef}
-        id={`${id}-list`}
-        role="listbox"
-        aria-labelledby={`${id}-label`}
-        aria-busy={loading}
-        className={cn(
-          "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-0.5 tw-overflow-y-auto tw-p-2 tw-transition-opacity",
-          loading && "tw-opacity-60"
-        )}
-      >
-        {rows.length === 0 ? (
-          <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
-        ) : (
-          rows.map((row, index) => (
-            <div
-              key={row.id}
-              id={`${id}-option-${index}`}
-              role="option"
-              aria-selected={index === activeIndex}
-              onMouseMove={() => index !== activeIndex && onHighlight(index)}
-              onClick={(event) => onChoose(index, event)}
-              className={cn(
-                "tw-flex tw-cursor-pointer tw-scroll-my-2 tw-flex-col tw-gap-0.5 tw-rounded-md tw-px-3 tw-py-2",
-                index === activeIndex && "tw-bg-modifier-hover"
-              )}
-            >
-              <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
-                <span className="tw-truncate tw-text-normal">{row.name}</span>
-                {row.badge && (
-                  <span className="tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted">
-                    {row.badge}
-                  </span>
+      <div className="tw-flex tw-min-h-0 tw-flex-1">
+        <div
+          ref={listRef}
+          id={`${id}-list`}
+          role="listbox"
+          aria-labelledby={`${id}-label`}
+          aria-busy={loading}
+          className={cn(
+            "tw-flex tw-w-full tw-flex-col tw-gap-0.5 tw-overflow-y-auto tw-p-2 tw-transition-opacity",
+            "@[40rem]/search:tw-w-96 @[40rem]/search:tw-shrink-0",
+            "@[40rem]/search:tw-border-0 @[40rem]/search:tw-border-r @[40rem]/search:tw-border-solid @[40rem]/search:tw-border-border",
+            loading && "tw-opacity-60"
+          )}
+        >
+          {rows.length === 0 ? (
+            <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
+          ) : (
+            rows.map((row, index) => (
+              <div
+                key={row.id}
+                id={`${id}-option-${index}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                onMouseMove={() => index !== activeIndex && onHighlight(index)}
+                onClick={(event) => onChoose(index, event)}
+                className={cn(
+                  "tw-flex tw-cursor-pointer tw-scroll-my-2 tw-flex-col tw-gap-0.5 tw-rounded-md tw-px-3 tw-py-2",
+                  index === activeIndex && "tw-bg-modifier-hover"
                 )}
-                {row.score && (
-                  <span
-                    className={cn(
-                      "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
-                      AI_SCORE_TONE_CLASS[row.score.tone]
-                    )}
-                  >
-                    {row.score.percent}%
-                  </span>
+              >
+                <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+                  <span className="tw-truncate tw-text-normal">{row.name}</span>
+                  {row.badge && (
+                    <span className="tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted">
+                      {row.badge}
+                    </span>
+                  )}
+                  {row.score && (
+                    <span
+                      className={cn(
+                        "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
+                        AI_SCORE_TONE_CLASS[row.score.tone]
+                      )}
+                    >
+                      {row.score.percent}%
+                    </span>
+                  )}
+                </div>
+                {row.folder && (
+                  <div className="tw-truncate tw-text-ui-smaller tw-text-faint">{row.folder}</div>
                 )}
               </div>
-              {row.folder && (
-                <div className="tw-truncate tw-text-ui-smaller tw-text-faint">{row.folder}</div>
-              )}
-            </div>
-          ))
-        )}
+            ))
+          )}
+        </div>
+        <div
+          ref={previewRef}
+          className="tw-hidden tw-min-w-0 tw-flex-1 tw-overflow-y-auto tw-px-8 tw-pb-7 tw-pt-5 @[40rem]/search:tw-block"
+        />
       </div>
       <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">
         <KeyHint keys="↑↓" action="to navigate" />
