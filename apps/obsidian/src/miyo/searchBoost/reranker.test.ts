@@ -295,6 +295,28 @@ describe("reranker", () => {
           await expect(booster.rerank("kowalczyk crm", rows)).resolves.not.toBeNull();
           expect(rerank).toHaveBeenCalledTimes(2);
         });
+
+        it("counts the wait for an older query's call against the newer query's 1.5 s, so the dialog never waits longer for AI boost (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+          const older = deferred<Ranking>();
+          const rerank = jest
+            .fn()
+            .mockReturnValueOnce(older.promise)
+            .mockReturnValueOnce(new Promise<Ranking>(() => undefined));
+          const booster = boosterWith(rerank);
+          void booster.rerank("kow", rows);
+
+          let answered = false;
+          const newer = booster.rerank("kowalczyk", rows).finally(() => (answered = true));
+          await jest.advanceTimersByTimeAsync(1_000);
+          older.resolve(scored([0, 0.5]));
+          await jest.advanceTimersByTimeAsync(499);
+          expect(rerank).toHaveBeenCalledTimes(2);
+          expect(answered).toBe(false);
+          await jest.advanceTimersByTimeAsync(1);
+
+          expect(answered).toBe(true);
+          await expect(newer).resolves.toBeNull();
+        });
       });
     });
 

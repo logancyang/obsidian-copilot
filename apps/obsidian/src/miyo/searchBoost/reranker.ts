@@ -86,7 +86,9 @@ export class AiBooster {
       );
       const ranking = withTimeout(
         () => this.client.rerank(query, documents),
-        AI_BOOST_TIMEOUT_MS,
+        // The dialog waits for this answer before it shows any list, so a query that queued behind an older call keeps only what is left of its 1.5 s.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+        AI_BOOST_TIMEOUT_MS - (Date.now() - startedAt),
         "AI boost"
       );
       settled = ranking.then(ignore, ignore);
