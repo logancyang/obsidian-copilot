@@ -1,0 +1,365 @@
+jest.mock("obsidian", () => ({
+  ...jest.requireActual<Record<string, unknown>>("obsidian"),
+  MarkdownView: class MarkdownView {},
+}));
+
+import { watchNoteQuoteHighlights, type NoteQuoteSource } from "@/editor/noteQuoteHighlights";
+import { installDOMRect } from "@/selection/testing/domRect";
+import type { QuoteContext } from "@/types/message";
+import { EditorSelection, EditorState, StateEffect, type Extension } from "@codemirror/state";
+import { Decoration, EditorView } from "@codemirror/view";
+import { MarkdownView, type Plugin } from "obsidian";
+
+const ISSUE_1101 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1101";
+
+const LAUNCH = [
+  "# Launch",
+  "",
+  "We ship the beta on Friday afternoon.",
+  "",
+  "Theo owns the announcement post.",
+].join("\n");
+
+function noteQuote(id: string, content: string, startLine: number, notePath = "Plans/Launch.md") {
+  return {
+    id,
+    sourceType: "note" as const,
+    quoted: true as const,
+    content,
+    noteTitle: "Launch",
+    notePath,
+    startLine,
+    endLine: startLine,
+  };
+}
+
+const friday = noteQuote("friday", "ship the beta on Friday", 3);
+const theo = noteQuote("theo", "Theo owns the announcement post.", 5);
+
+function openNote(path: string, text: string) {
+  const cm = new EditorView({
+    parent: document.body.appendChild(document.createElement("div")),
+    state: EditorState.create({ doc: text }),
+  });
+  const view = Object.assign(new MarkdownView({} as never), {
+    file: { path },
+    editor: { cm },
+  });
+  return { cm, leaf: { view } };
+}
+
+function setUp(initialQuotes: readonly QuoteContext[], leaves: Array<{ view: unknown }>) {
+  let quotes = initialQuotes;
+  const listeners = new Set<() => void>();
+  const workspaceHandlers = new Map<string, () => void>();
+  const extensions: Extension[] = [];
+  const cleanups: Array<() => void> = [];
+  const source: NoteQuoteSource = {
+    quotes: () => quotes,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    open: jest.fn(),
+  };
+  const plugin = {
+    app: {
+      workspace: {
+        getLeavesOfType: (type: string) => (type === "markdown" ? leaves : []),
+        on: (name: string, handler: () => void) => {
+          workspaceHandlers.set(name, handler);
+          return { name };
+        },
+      },
+    },
+    register: (cleanup: () => void) => cleanups.push(cleanup),
+    registerEvent: jest.fn(),
+    registerEditorExtension: (extension: Extension) => extensions.push(extension),
+  } as unknown as Plugin;
+
+  const openAtPassage = watchNoteQuoteHighlights(plugin, source);
+
+  return {
+    source,
+    openAtPassage,
+    extensions,
+    setQuotes: (next: readonly QuoteContext[]) => {
+      quotes = next;
+      listeners.forEach((listener) => listener());
+    },
+    trigger: (event: string) => workspaceHandlers.get(event)!(),
+    unload: () => cleanups.forEach((cleanup) => cleanup()),
+  };
+}
+
+function showInPane(cm: EditorView, passageTop: number): void {
+  Object.assign(cm.dom, { isShown: () => cm.dom.isConnected });
+  jest
+    .spyOn(cm.scrollDOM, "getBoundingClientRect")
+    .mockReturnValue({ left: 0, right: 600, top: 100, bottom: 500 } as DOMRect);
+  jest.spyOn(cm, "coordsAtPos").mockImplementation((pos) => ({
+    left: pos,
+    right: pos,
+    top: passageTop,
+    bottom: passageTop + 16,
+  }));
+}
+
+function highlighted(cm: EditorView): string[] {
+  return Array.from(cm.contentDOM.querySelectorAll(".copilot-note-quote")).map(
+    (el) => el.textContent ?? ""
+  );
+}
+
+function install(cm: EditorView, extensions: Extension[]): void {
+  cm.dispatch({ effects: extensions.map((extension) => StateEffect.appendConfig.of(extension)) });
+}
+
+function clickOn(cm: EditorView, text: string, extensions: Extension[]): void {
+  install(cm, extensions);
+  const at = cm.state.doc.toString().indexOf(text);
+  jest.spyOn(cm, "posAtCoords").mockReturnValue(at + 1);
+  const target = Array.from(cm.contentDOM.querySelectorAll<HTMLElement>("*")).find(
+    (el) => el.childElementCount === 0 && el.textContent?.includes(text)
+  )!;
+  target.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 10 }));
+}
+
+describe("noteQuoteHighlights", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  describe("watchNoteQuoteHighlights()", () => {
+    beforeAll(installDOMRect);
+
+    it("highlights each of the chat's quotes from an open note at its passage once the chat's quotes change", () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const elsewhere = noteQuote("budget", "Hire two contractors", 5, "Plans/Budget.md");
+      const { setQuotes } = setUp([], [note.leaf]);
+
+      setQuotes([friday, theo, elsewhere]);
+
+      expect(highlighted(note.cm)).toEqual([friday.content, theo.content]);
+    });
+
+    it("keeps both highlights on their passages when text is typed above them", () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes } = setUp([], [note.leaf]);
+      setQuotes([friday, theo]);
+
+      note.cm.dispatch({ changes: { from: 0, insert: "New first line\n\n" } });
+      note.cm.dispatch({ changes: { from: 0, insert: "Draft: " } });
+
+      expect(highlighted(note.cm)).toEqual([friday.content, theo.content]);
+    });
+
+    it("removes a quote's highlight when it leaves the chat, and every highlight when the message is sent", () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes } = setUp([], [note.leaf]);
+      setQuotes([friday, theo]);
+
+      setQuotes([theo]);
+      expect(highlighted(note.cm)).toEqual([theo.content]);
+
+      setQuotes([]);
+      expect(highlighted(note.cm)).toEqual([]);
+    });
+
+    it(`${ISSUE_1101} drops the highlight of a passage whose text is deleted or typed over and leaves the quote in the chat`, () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, source, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      setQuotes([friday, theo]);
+
+      const at = LAUNCH.indexOf(friday.content);
+      note.cm.dispatch({ changes: { from: at, to: at + friday.content.length } });
+      expect(highlighted(note.cm)).toEqual([theo.content]);
+
+      const theoAt = note.cm.state.doc.toString().indexOf(theo.content);
+      note.cm.dispatch({
+        changes: { from: theoAt, to: theoAt + theo.content.length, insert: "Maya writes it." },
+      });
+      expect(highlighted(note.cm)).toEqual([]);
+      expect(source.quotes()).toEqual([friday, theo]);
+    });
+
+    it(`${ISSUE_1101} keeps the highlight in a second pane when an edit there arrives as a replacement of the passage's whole line`, () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      setQuotes([friday, theo]);
+
+      const line = note.cm.state.doc.line(3);
+      note.cm.dispatch({ changes: { from: line.from, to: line.to, insert: `\n${line.text}` } });
+
+      expect(highlighted(note.cm)).toEqual([friday.content, theo.content]);
+    });
+
+    it(`${ISSUE_1101} highlights a deleted passage again as soon as undo restores its text`, () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      setQuotes([friday, theo]);
+      const at = LAUNCH.indexOf(friday.content);
+      const deletion = note.cm.state.update({
+        changes: { from: at, to: at + friday.content.length },
+      });
+      note.cm.dispatch(deletion);
+
+      note.cm.dispatch({
+        changes: deletion.changes.invert(deletion.startState.doc),
+        userEvent: "undo",
+      });
+
+      expect(highlighted(note.cm)).toEqual([friday.content, theo.content]);
+    });
+
+    it("highlights the quotes of a note opened after they were added", () => {
+      const leaf: { view: unknown } = { view: null };
+      const { trigger } = setUp([friday], [leaf]);
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      leaf.view = note.leaf.view;
+
+      trigger("file-open");
+
+      expect(highlighted(note.cm)).toEqual([friday.content]);
+    });
+
+    it(`${ISSUE_1101} highlights the occurrence nearest the quote's line when its text appears more than once`, () => {
+      const text = ["Ship it.", "", "Ship it.", "", "Ship it."].join("\n");
+      const note = openNote("Plans/Launch.md", text);
+      const { setQuotes } = setUp([], [note.leaf]);
+
+      setQuotes([noteQuote("middle", "Ship it.", 3)]);
+
+      const line = note.cm.contentDOM.querySelector(".copilot-note-quote")!.closest(".cm-line");
+      expect(Array.from(note.cm.contentDOM.querySelectorAll(".cm-line")).indexOf(line!)).toBe(2);
+    });
+
+    it(`${ISSUE_1101} highlights the copy on the quote's line over a copy ending the line before, however long the quote's line is`, () => {
+      const text = ["Ship it.", "A long paragraph about the launch plan ends with Ship it."].join(
+        "\n"
+      );
+      const note = openNote("Plans/Launch.md", text);
+      const { setQuotes } = setUp([], [note.leaf]);
+
+      setQuotes([noteQuote("second", "Ship it.", 2)]);
+
+      const line = note.cm.contentDOM.querySelector(".copilot-note-quote")!.closest(".cm-line");
+      expect(Array.from(note.cm.contentDOM.querySelectorAll(".cm-line")).indexOf(line!)).toBe(1);
+    });
+
+    it(`${ISSUE_1101} opens the clicked quote's comment form over its note, anchored at the end of its highlighted passage wherever that passage moves`, () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, source, extensions } = setUp([], [note.leaf]);
+      setQuotes([friday, theo]);
+      jest
+        .spyOn(note.cm, "coordsAtPos")
+        .mockImplementation((pos) => ({ left: pos, right: pos, top: 40, bottom: 56 }));
+
+      clickOn(note.cm, theo.content, extensions);
+
+      expect(source.open).toHaveBeenCalledWith(theo, note.cm.dom, expect.any(Function));
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      const end = LAUNCH.indexOf(theo.content) + theo.content.length;
+      expect(anchor()).toMatchObject({ left: end, top: 40, width: 0, height: 16 });
+      note.cm.dispatch({ changes: { from: 0, insert: "Draft\n" } });
+      expect(anchor()).toMatchObject({ left: end + "Draft\n".length });
+    });
+
+    it(`${ISSUE_1101} opens nothing for a click on a link inside a highlighted passage, which opens the link instead`, () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, source, extensions } = setUp([], [note.leaf]);
+      setQuotes([theo]);
+      const at = LAUNCH.indexOf("announcement");
+      const link = Decoration.mark({ class: "cm-underline" }).range(at, at + "announcement".length);
+      note.cm.dispatch({
+        effects: StateEffect.appendConfig.of(EditorView.decorations.of(Decoration.set([link]))),
+      });
+
+      clickOn(note.cm, "announcement", extensions);
+
+      expect(source.open).not.toHaveBeenCalled();
+    });
+
+    it("opens nothing for a click outside every highlighted passage or one that ends a selection", () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, source, extensions } = setUp([], [note.leaf]);
+      setQuotes([friday]);
+
+      clickOn(note.cm, "# Launch", extensions);
+      note.cm.dispatch({ selection: { anchor: 0, head: LAUNCH.length } });
+      clickOn(note.cm, friday.content, extensions);
+
+      expect(source.open).not.toHaveBeenCalled();
+    });
+
+    it(`${ISSUE_1101} opens a note quote's comment form over its passage in an editing pane where that passage is in view, without scrolling, and reports it opened there`, () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, source, openAtPassage } = setUp([], [note.leaf]);
+      setQuotes([friday, theo]);
+      showInPane(note.cm, 240);
+      const dispatch = jest.spyOn(note.cm, "dispatch");
+
+      expect(openAtPassage("theo")).toBe(true);
+
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(source.open).toHaveBeenCalledWith(theo, note.cm.dom, expect.any(Function));
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      const end = LAUNCH.indexOf(theo.content) + theo.content.length;
+      expect(anchor()).toMatchObject({ left: end, top: 240, width: 0, height: 16 });
+    });
+
+    it(`${ISSUE_1101} centers a passage scrolled out of its pane and opens the form only once that scroll ends, since scrolling the note closes the form`, () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, source, openAtPassage } = setUp([], [note.leaf]);
+      setQuotes([friday, theo]);
+      showInPane(note.cm, 900);
+      const dispatch = jest.spyOn(note.cm, "dispatch");
+
+      expect(openAtPassage("friday")).toBe(true);
+
+      const from = LAUNCH.indexOf(friday.content);
+      expect(dispatch).toHaveBeenCalledWith({
+        effects: EditorView.scrollIntoView(
+          EditorSelection.range(from, from + friday.content.length),
+          { y: "center" }
+        ),
+      });
+      expect(source.open).not.toHaveBeenCalled();
+      note.cm.scrollDOM.dispatchEvent(new Event("scrollend"));
+      expect(source.open).toHaveBeenCalledWith(friday, note.cm.dom, expect.any(Function));
+    });
+
+    it(`${ISSUE_1101} reports it could not open a quote over its note, opening nothing, for a chat-reply quote, a note shown only in reading view or a background tab, or a passage whose text was deleted`, () => {
+      const shown = openNote("Plans/Launch.md", LAUNCH);
+      const hidden = openNote("Plans/Launch.md", LAUNCH);
+      const reply = { id: "reply", sourceType: "chat" as const, content: "Ship on Friday" };
+      const { setQuotes, source, openAtPassage } = setUp([], [shown.leaf, hidden.leaf]);
+      setQuotes([friday, theo, reply]);
+      showInPane(shown.cm, 240);
+      showInPane(hidden.cm, 240);
+      hidden.cm.dom.remove();
+      const at = LAUNCH.indexOf(friday.content);
+      shown.cm.dispatch({ changes: { from: at, to: at + friday.content.length } });
+
+      expect(openAtPassage("reply")).toBe(false);
+      expect(openAtPassage("friday")).toBe(false);
+      shown.cm.dom.remove();
+      expect(openAtPassage("theo")).toBe(false);
+
+      expect(source.open).not.toHaveBeenCalled();
+    });
+
+    it("removes every highlight when the plugin unloads", () => {
+      const note = openNote("Plans/Launch.md", LAUNCH);
+      const { setQuotes, unload } = setUp([], [note.leaf]);
+      setQuotes([friday, theo]);
+
+      unload();
+
+      expect(highlighted(note.cm)).toEqual([]);
+    });
+  });
+});

@@ -41,16 +41,50 @@ export class NoteQuotes {
     // The quote replaces the excerpt auto-attached from the same selection, which would send the passage twice. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
     clearSelection();
     const added = this.addQuotes(selection.quotes);
-    const newest = selection.quotes[selection.quotes.length - 1];
-    const editNewest = (edit: (quote: QuoteContext) => QuoteContext | null) =>
-      void added.then(() => this.manager.editQuote(newest.id, edit));
     // The comment opens over the passage it is about; at the chat's badge it felt disconnected from the note. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
-    this.hideOverlay = showNoteQuoteForm(selection.view.containerEl, {
-      anchor: selection.anchor,
+    this.openForm(
+      selection.view.containerEl,
+      selection.anchor,
+      selection.quotes[selection.quotes.length - 1],
+      added
+    );
+  }
+
+  highlightSource() {
+    return {
+      // Add to chat pins to the active chat, so its draft holds the quotes the note shows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
+      quotes: () => {
+        const chat = this.manager.getActiveSession();
+        return chat ? this.manager.drafts.get(chat.chatInputId)?.quotes : undefined;
+      },
+      subscribe: (listener: () => void) => {
+        const unsubscribeChats = this.manager.subscribe(listener);
+        const unsubscribeDrafts = this.manager.drafts.subscribe(listener);
+        return () => {
+          unsubscribeChats();
+          unsubscribeDrafts();
+        };
+      },
+      open: (quote: QuoteContext, noteEl: HTMLElement, anchor: () => DOMRect) =>
+        this.openForm(noteEl, anchor, quote, Promise.resolve()),
+    };
+  }
+
+  private openForm(
+    noteEl: HTMLElement,
+    anchor: () => DOMRect,
+    quote: QuoteContext,
+    ready: Promise<void>
+  ): void {
+    const edit = (change: (quote: QuoteContext) => QuoteContext | null) =>
+      void ready.then(() => this.manager.editQuote(quote.id, change));
+    this.hideOverlay?.();
+    this.hideOverlay = showNoteQuoteForm(noteEl, {
+      anchor,
       mount: (host) => createPluginRoot(host, this.plugin.app),
-      quote: newest,
-      onSubmit: (comment) => editNewest((quote) => ({ ...quote, comment })),
-      onDelete: () => editNewest(() => null),
+      quote,
+      onSubmit: (comment) => edit((current) => ({ ...current, comment })),
+      onDelete: () => edit(() => null),
     });
   }
 

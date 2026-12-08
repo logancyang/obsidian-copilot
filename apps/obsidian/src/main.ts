@@ -15,6 +15,7 @@ import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import ChainOwner from "@/LLMProviders/chainOwner";
 import { clearSelection, reportSelection, subscribeSelection } from "@/selection/selectionStore";
 import { watchSelections } from "@/selection/selectionWatcher";
+import { watchNoteQuoteHighlights } from "@/editor/noteQuoteHighlights";
 import { activeCanvasSelection } from "@/selection/canvasSelection";
 import { activeDrawingSelection } from "@/excalidraw/excalidrawApi";
 import { activePdfSelection } from "@/pdf/pdfSelection";
@@ -192,6 +193,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private CopilotAgentView?: typeof import("@/agentMode").CopilotAgentView;
   private PlanPreviewView?: typeof import("@/agentMode").PlanPreviewView;
   private TurnDiffView?: typeof import("@/agentMode").TurnDiffView;
+  openNoteQuoteAtPassage?: (quoteId: string) => boolean;
   private agentModelDiscoveryUnsubscriber?: () => void;
   modelManagement!: ModelManagementApi;
   selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
@@ -589,10 +591,12 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
     this.initSelectionHandler();
     if (agentMode && this.agentSessionManager) {
-      new agentMode[0].NoteQuotes(this, this.agentSessionManager, {
+      const noteQuotes = new agentMode[0].NoteQuotes(this, this.agentSessionManager, {
         openChatView: (active) => this.openOrRevealView(CHAT_AGENT_VIEWTYPE, false, active),
         quickAsk: (view, editor) => this.quickAskController.show(view, editor),
-      }).start();
+      });
+      noteQuotes.start();
+      this.openNoteQuoteAtPassage = watchNoteQuoteHighlights(this, noteQuotes.highlightSource());
     }
 
     this.initWebSelectionWatcher();
