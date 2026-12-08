@@ -36,7 +36,7 @@ export const TruncatedText = ({
   };
 
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <Tooltip open={open} onOpenChange={onOpenChange}>
         <TooltipTrigger asChild>
           <div

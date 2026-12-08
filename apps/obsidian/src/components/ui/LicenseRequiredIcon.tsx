@@ -8,7 +8,7 @@ const LICENSE_REQUIRED = "Copilot license required";
 export function LicenseRequiredIcon({ className }: { className?: string }) {
   return (
     <span className={cn("tw-flex tw-shrink-0 tw-items-center tw-text-muted", className)}>
-      <HelpTooltip content={LICENSE_REQUIRED} side="top" delayDuration={0}>
+      <HelpTooltip content={LICENSE_REQUIRED} side="top">
         <Lock className="tw-size-3.5" />
       </HelpTooltip>
       <span className="tw-sr-only">{LICENSE_REQUIRED}</span>

@@ -23,7 +23,7 @@ export const AddContextButton: React.FC<AddContextButtonProps> = ({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <TooltipProvider delayDuration={0}>
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <PopoverTrigger asChild>

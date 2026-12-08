@@ -2,7 +2,7 @@
 import { RelevantNoteRow } from "@/components/chat-components/ui/RelevantNoteRow";
 import type { RelevantNoteEntry } from "@/miyo/findRelevantNotes";
 import { renderMarkdown } from "@/utils/renderMarkdown";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { TFile } from "obsidian";
 import React from "react";
 
@@ -78,6 +78,28 @@ describe("RelevantNoteRow", () => {
         expect.anything(),
         false
       );
+    });
+
+    it("waits 400 ms of hovering before showing the note preview, so sweeping the pointer across rows opens nothing", () => {
+      jest.useFakeTimers();
+      try {
+        renderRow();
+        const title = screen.getByText("Design principles");
+
+        fireEvent.mouseEnter(title);
+        act(() => jest.advanceTimersByTime(399));
+        expect(screen.queryByText("Similarity")).toBeNull();
+
+        fireEvent.mouseLeave(title);
+        act(() => jest.advanceTimersByTime(400));
+        expect(screen.queryByText("Similarity")).toBeNull();
+
+        fireEvent.mouseEnter(title);
+        act(() => jest.advanceTimersByTime(400));
+        expect(screen.getByText("Similarity")).toBeTruthy();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("names the note and states how strongly it matches", () => {

@@ -63,7 +63,7 @@ export default class CopilotAgentView extends ItemView {
   private renderTree(): React.ReactNode {
     return (
       <EventTargetContext.Provider value={this.eventTarget}>
-        <Tooltip.Provider delayDuration={0}>
+        <Tooltip.Provider>
           <AgentModeChat
             plugin={this.plugin}
             customAgents={this.customAgents}
