@@ -5,7 +5,7 @@ A panel listing chats and projects that slides in over the full height of Copilo
 ## Sub-features
 
 - nav-toggle: `Copilot Navigator` in the chat header opens it. `Close Copilot Navigator` in its header, a click on the chat beside it, and Esc also close it.
-- nav-width: at most 448 px wide, with a 1 px border and a shadow along its left edge over the chat; in a pane narrower than 672 px it fills the pane. A line runs under its header row.
+- nav-width: at most 448 px wide, with a shadow along its left edge over the chat; in a pane narrower than 672 px it fills the pane. A line runs under its header row.
 - nav-search: `Search chats` filters the list.
 - nav-sections: chats grouped under Pinned, Projects, and Recents.
 - nav-open-chat: click a chat to switch to its tab, or open it in a new one, entering its project when it has one. The Navigator closes.
