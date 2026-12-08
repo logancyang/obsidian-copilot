@@ -611,7 +611,7 @@ export interface TurnFileChange {
   deletions: number;
 }
 
-export type ChatReplyKind = "reply" | "waiting" | "was_waiting" | "failed";
+export type ChatReplyKind = "reply" | "waiting" | "failed";
 
 export interface ChatReply {
   kind: ChatReplyKind;
