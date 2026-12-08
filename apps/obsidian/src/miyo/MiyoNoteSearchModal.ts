@@ -93,7 +93,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
 
   renderSuggestion({ file, snippet, aiScore }: NoteMatch, el: HTMLElement): void {
     el.addClass("mod-complex");
-    const content = el.createDiv({ cls: "suggestion-content" });
+    const content = el.createDiv({ cls: "suggestion-content tw-flex-1" });
     const title = content.createDiv({ cls: "suggestion-title tw-flex tw-items-center tw-gap-1.5" });
     title.createSpan({ cls: "tw-truncate", text: file.basename });
     // Most results are Markdown notes, so only other file types carry a type badge.
