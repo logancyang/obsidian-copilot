@@ -143,6 +143,9 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
     addCommand(plugin, COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR, () => {
       void plugin.openCopilotNavigator();
     });
+    addCheckCommand(plugin, COMMAND_IDS.FIND_IN_CHAT, (checking) =>
+      plugin.findInActiveChat(checking)
+    );
     addCommand(plugin, COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW, () => {
       void plugin.toggleAgentView();
     });

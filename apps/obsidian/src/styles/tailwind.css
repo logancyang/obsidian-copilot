@@ -1080,3 +1080,16 @@ If your plugin does not need CSS, delete this file.
 ::highlight(copilot-chat-quote-open) {
   background-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
 }
+
+/* Find-in-chat matches are CSS Custom Highlight ranges, which only ::highlight() can style.
+   https://github.com/logancyang/obsidian-copilot/issues/4867 */
+::highlight(copilot-chat-find) {
+  background-color: var(
+    --text-highlight-bg,
+    color-mix(in srgb, var(--color-yellow) 30%, transparent)
+  );
+}
+
+::highlight(copilot-chat-find-current) {
+  background-color: color-mix(in srgb, var(--color-orange) 60%, transparent);
+}

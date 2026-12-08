@@ -36,6 +36,7 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 
 ## Gotchas
 
+- While [find in chat](find-in-chat.md) is open, its bar covers the tabs; closing it shows them again.
 - `New chat` in the [chat controls](chat-controls.md) replaces the current tab's chat instead of adding a tab. The replaced chat follows the tab-close rule.
 - A past chat reopened from history counts as untouched until the user sends a message.
 - Closing Copilot Chat stops the agent of every untouched chat in a background tab, so those tabs are gone when Copilot Chat opens again.

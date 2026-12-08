@@ -150,6 +150,17 @@ module.exports = {
       read: jest.fn(),
     },
   })),
+  Scope: class Scope {
+    constructor(parent) {
+      this.parent = parent;
+      this.keys = [];
+    }
+    register(modifiers, key, func) {
+      const handler = { scope: this, modifiers, key, func };
+      this.keys.push(handler);
+      return handler;
+    }
+  },
   ItemView: class ItemView {
     constructor(leaf) {
       this.leaf = leaf;

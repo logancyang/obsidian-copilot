@@ -41,6 +41,10 @@ export class ChatViewEventTarget extends EventTarget {
     this.openNavigatorPending = false;
     return pending;
   }
+
+  requestFind(): void {
+    this.dispatchEvent(new CustomEvent(EVENT_NAMES.FIND_IN_CHAT));
+  }
 }
 
 export const EventTargetContext = React.createContext<EventTarget | undefined>(undefined);
