@@ -1336,8 +1336,8 @@ export class AgentSession implements ChatStateHost, ChatView {
 
     if (update.sessionUpdate === "session_info_update") {
       // An update that omits `title` (opencode's compaction and retry markers) leaves the title alone; only an explicit null clears it. https://github.com/Brevilabs/obsidian-copilot-private/issues/632
-      // Codex sends the raw first prompt, Copilot's context included, as a stand-in title while a reply runs and while a chat reopens; its own title comes after the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/30
-      if (update.title !== undefined && !this.historyReplay.isOpen() && !this.isReplyRunning()) {
+      // Codex sends the raw first prompt, Copilot's context included, as a stand-in title during a turn and while a chat reopens; agent titles come once the turn ends, while the reply may still be settling. https://github.com/Brevilabs/obsidian-copilot-private/issues/30
+      if (update.title !== undefined && !this.historyReplay.isOpen() && !this.turns.isTurnOpen()) {
         this.applyAgentLabel(update.title);
       }
       return;

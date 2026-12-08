@@ -5882,6 +5882,31 @@ describe("AgentSession", () => {
           expect(session.getLabelSource()).toBe("agent");
         });
 
+        it("takes the title Claude sends once its turn ends, while the reply is still settling its file changes (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
+          const mock = makeMockBackend();
+          const turns = controlTurns(mock);
+          const session = makeSession(mock, {
+            backendId: "claude",
+            getDescriptor: firstPromptTitleDescriptor,
+          });
+          session.sendPrompt("Review my quarterly planning notes");
+          await waitFor(() => expect(turns).toHaveLength(1));
+
+          mock.emitUpdate({
+            sessionUpdate: "turn_ended",
+            turnId: turns[0].input.promptId,
+            stopReason: "end_turn",
+          });
+          mock.emitUpdate({
+            sessionUpdate: "session_info_update",
+            title: "Quarterly planning review",
+          });
+
+          expect(session.isReplyRunning()).toBe(true);
+          expect(session.getLabel()).toBe("Quarterly planning review");
+          expect(session.getLabelSource()).toBe("agent");
+        });
+
         it("does not poll listSessions after a turn for backends whose listed titles are not summaries", async () => {
           const mock = makeMockBackend();
           const session = makeSession(mock, {

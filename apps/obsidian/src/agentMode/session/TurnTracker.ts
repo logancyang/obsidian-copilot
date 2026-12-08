@@ -102,6 +102,10 @@ export class TurnTracker {
     return this.sendController !== null || this.openTurnId !== null;
   }
 
+  isTurnOpen(): boolean {
+    return this.openTurnId !== null;
+  }
+
   hasLastTurnFailed(): boolean {
     return this.lastTurnFailed;
   }

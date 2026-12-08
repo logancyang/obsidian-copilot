@@ -169,6 +169,20 @@ describe("TurnTracker", () => {
       });
     });
 
+    describe("isTurnOpen()", () => {
+      it("reports open only between the turn's start and end, not while its send is pending or settling", () => {
+        const { tracker } = setup();
+        const { turnSend } = runningTurn(tracker, "p1", "t1");
+        expect(tracker.isTurnOpen()).toBe(true);
+
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+
+        expect(tracker.isTurnOpen()).toBe(false);
+        expect(tracker.isMainTurnRunning()).toBe(true);
+        tracker.endSend(turnSend.signal);
+      });
+    });
+
     describe("hasLastTurnFailed()", () => {
       it("reports a failure from a failed reply until the next send starts", () => {
         const { tracker } = setup();
