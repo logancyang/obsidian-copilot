@@ -15,7 +15,7 @@ import { ConnectorsAttentionBanner } from "@/agentMode/ui/ConnectorsAttentionBan
 import { AgentProjectHeader } from "@/projects/ui/AgentProjectHeader";
 import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
 import { ProjectFilesView } from "@/projects/ui/ProjectFilesView";
-import { AgentTabStrip } from "@/agentMode/ui/AgentTabStrip";
+import { AgentTabStrip, useMostUrgentDot } from "@/agentMode/ui/AgentTabStrip";
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { QueuedMessageList } from "@/agentMode/ui/QueuedMessageList";
 import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
@@ -334,6 +334,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const attentionChatIds = useAttentionChatIds(manager);
 
   const navigator = useSessionsSidebarToggle(plugin);
+  const navigatorDot = useMostUrgentDot(manager.getSessions());
 
   // Home promises the start screen, so it never brings back a chat left open outside the project.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1087
@@ -902,6 +903,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         onLeaveBreadcrumb={isProjectScope ? handleGoHome : undefined}
         onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
         navigatorOpen={navigator.open}
+        navigatorDot={navigatorDot}
         onToggleNavigator={navigator.toggle}
       />
       <AgentTabStrip

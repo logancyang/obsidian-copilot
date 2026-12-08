@@ -32,16 +32,32 @@ interface Props {
 
 const NO_AGENTS: readonly CustomAgent[] = Object.freeze([]);
 
-const TAB_GAP_PX = 4;
-const TAB_WIDTH_PX = 128;
-const PLUS_BUTTON_PX = 28 + TAB_GAP_PX;
-const OVERFLOW_BUTTON_PX = 28;
-
 const DOT_CLASS: Record<TabDot, string> = {
   waiting: "tw-bg-[var(--color-orange)]",
   done: "tw-bg-[var(--color-green)]",
   error: "tw-bg-red",
 };
+
+interface CornerChatDotProps {
+  dot: TabDot;
+}
+
+export function CornerChatDot({ dot }: CornerChatDotProps): React.ReactElement {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "tw-absolute tw-right-1 tw-top-1 tw-size-1.5 tw-rounded-full tw-ring-1 tw-ring-[var(--background-primary)]",
+        DOT_CLASS[dot]
+      )}
+    />
+  );
+}
+
+const TAB_GAP_PX = 4;
+const TAB_WIDTH_PX = 128;
+const PLUS_BUTTON_PX = 28 + TAB_GAP_PX;
+const OVERFLOW_BUTTON_PX = 28;
 
 function useSessionDisplay(session: AgentSession, agents: readonly CustomAgent[], active: boolean) {
   const [, setTick] = React.useState(0);
@@ -76,7 +92,7 @@ function overflowDotOf(sessions: readonly AgentSession[]) {
   return overflowDot(sessions.map((session) => tabDot(session)));
 }
 
-function useOverflowDot(sessions: readonly AgentSession[]) {
+export function useMostUrgentDot(sessions: readonly AgentSession[]): TabDot | null {
   const [, setTick] = React.useState(0);
   const dot = overflowDotOf(sessions);
   const dotRef = React.useRef(dot);
@@ -469,7 +485,7 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
   onClose,
 }) => {
   const [open, setOpen] = React.useState(false);
-  const dot = useOverflowDot(sessions);
+  const dot = useMostUrgentDot(sessions);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
@@ -480,15 +496,7 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
           aria-label={`Show ${sessions.length} more chat${sessions.length === 1 ? "" : "s"}`}
         >
           <MoreHorizontal className="tw-size-4" />
-          {dot && (
-            <span
-              aria-hidden
-              className={cn(
-                "tw-absolute tw-right-1 tw-top-1 tw-size-1.5 tw-rounded-full tw-ring-1 tw-ring-[var(--background-primary)]",
-                DOT_CLASS[dot]
-              )}
-            />
-          )}
+          {dot && <CornerChatDot dot={dot} />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="tw-w-64">

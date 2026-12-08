@@ -1,6 +1,7 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
-import { AgentTabStrip } from "@/agentMode/ui/AgentTabStrip";
+import { AgentTabStrip, useMostUrgentDot } from "@/agentMode/ui/AgentTabStrip";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
+import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SESSIONS_SIDEBAR_VIEWTYPE } from "@/constants";
@@ -11,7 +12,7 @@ import {
 } from "@/agentMode/ui/testing/fakeWorkspaceApp";
 import { setNavigatorAccess } from "@/agentMode/ui/testing/navigatorAccess";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import React from "react";
 
 jest.mock("@/entitlement");
@@ -100,6 +101,27 @@ function makeManagerWithChats(chats: FakeChat[]) {
     getActiveSession: () => sessions[0],
     getIsStarting: () => false,
   };
+}
+
+const NAVIGATOR_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1103";
+
+function attentionChat(status: string, needsAttention = false) {
+  const listeners = new Set<{ onNeedsAttentionChanged?: (value: boolean) => void }>();
+  let attention = needsAttention;
+  const session = {
+    getStatus: () => status,
+    getNeedsAttention: () => attention,
+    store: { getDisplayMessages: () => [] },
+    subscribe: (listener: { onNeedsAttentionChanged?: (value: boolean) => void }) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  } as unknown as AgentSession;
+  const setNeedsAttention = (value: boolean): void => {
+    attention = value;
+    listeners.forEach((listener) => listener.onNeedsAttentionChanged?.(value));
+  };
+  return { session, setNeedsAttention };
 }
 
 const COCO = {
@@ -463,6 +485,38 @@ describe("AgentTabStrip", () => {
       expect(dotOf(screen.getByRole("tab", { name: /School pickup/ }))).toBeNull();
       expect(dotOf(screen.getByRole("tab", { name: /October books/ }))).toBe("orange");
       expect(dotOf(screen.getByRole("button", { name: "Show 1 more chat" }))).toBe("orange");
+    });
+  });
+  describe("useMostUrgentDot()", () => {
+    it(`returns no dot while no chat needs the user (${NAVIGATOR_ISSUE})`, () => {
+      const sessions = [attentionChat("idle").session];
+
+      const { result } = renderHook(() => useMostUrgentDot(sessions));
+
+      expect(result.current).toBeNull();
+    });
+
+    it(`returns the most urgent dot, a waiting chat over a finished one (${NAVIGATOR_ISSUE})`, () => {
+      const sessions = [
+        attentionChat("idle", true).session,
+        attentionChat("awaiting_permission", true).session,
+      ];
+
+      const { result } = renderHook(() => useMostUrgentDot(sessions));
+
+      expect(result.current).toBe("waiting");
+    });
+
+    it(`updates when a chat starts or stops needing the user (${NAVIGATOR_ISSUE})`, () => {
+      const chat = attentionChat("idle");
+      const sessions = [chat.session];
+      const { result } = renderHook(() => useMostUrgentDot(sessions));
+
+      act(() => chat.setNeedsAttention(true));
+      expect(result.current).toBe("done");
+
+      act(() => chat.setNeedsAttention(false));
+      expect(result.current).toBeNull();
     });
   });
 });

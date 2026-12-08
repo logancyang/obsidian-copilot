@@ -16,3 +16,7 @@ export const CopilotChat: StoryObj<AgentChatHeaderProps> = {};
 export const NavigatorOpen: StoryObj<AgentChatHeaderProps> = {
   args: { navigatorOpen: true },
 };
+
+export const ChatNeedsYou: StoryObj<AgentChatHeaderProps> = {
+  args: { navigatorDot: "waiting" },
+};

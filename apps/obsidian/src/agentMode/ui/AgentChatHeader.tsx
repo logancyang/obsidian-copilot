@@ -1,3 +1,4 @@
+import { CornerChatDot } from "@/agentMode/ui/AgentTabStrip";
 import { Button } from "@/components/ui/button";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ export interface AgentChatHeaderProps {
   onLeaveBreadcrumb?: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
   navigatorOpen: boolean;
+  navigatorDot?: React.ComponentProps<typeof CornerChatDot>["dot"] | null;
   onToggleNavigator: () => void;
 }
 
@@ -17,6 +19,7 @@ export function AgentChatHeader({
   onLeaveBreadcrumb,
   onOpenSettings,
   navigatorOpen,
+  navigatorDot = null,
   onToggleNavigator,
 }: AgentChatHeaderProps): React.ReactElement {
   const brandName = (
@@ -71,12 +74,15 @@ export function AgentChatHeader({
         aria-label="Copilot Navigator"
         aria-pressed={navigatorOpen}
         className={cn(
-          "tw-size-8 tw-shrink-0 tw-text-muted hover:tw-text-normal",
+          "tw-relative tw-size-8 tw-shrink-0 tw-text-muted hover:tw-text-normal",
           navigatorOpen && "tw-bg-modifier-hover tw-text-normal"
         )}
         onClick={onToggleNavigator}
       >
         <PanelRight className="tw-size-4" />
+        {/* A chat that needs the user may be in another project or out of sight, so the Navigator button carries the most urgent tab dot.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1103 */}
+        {navigatorDot && <CornerChatDot dot={navigatorDot} />}
       </Button>
     </div>
   );

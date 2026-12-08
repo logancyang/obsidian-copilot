@@ -44,6 +44,22 @@ describe("AgentChatHeader", () => {
       expect(navigator.getAttribute("aria-pressed")).toBe("true");
     });
 
+    it(`puts no dot on the Navigator button while no chat needs the user (${ISSUE})`, () => {
+      renderHeader();
+
+      const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
+      expect(navigator.querySelector(".tw-rounded-full")).toBeNull();
+    });
+
+    it(`puts the dot of the chat that most needs the user on the Navigator button, orange while one waits (${ISSUE})`, () => {
+      renderHeader({ navigatorDot: "waiting" });
+
+      const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
+      const dot = navigator.querySelector(".tw-rounded-full");
+      expect(dot?.classList.contains("tw-bg-[var(--color-orange)]")).toBe(true);
+      expect(dot?.getAttribute("aria-hidden")).toBe("true");
+    });
+
     it(`shows a breadcrumb after Copilot, and Copilot becomes the way back out of it, named by its text with no hover tooltip (${ISSUE})`, () => {
       const onLeaveBreadcrumb = jest.fn();
       renderHeader({ breadcrumb: <span>Research</span>, onLeaveBreadcrumb });
