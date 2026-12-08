@@ -147,30 +147,20 @@ const CONTROL_ROLES = new Set([
 ]);
 const TEXT_FIELD_COMPONENTS = new Set(["Input", "Textarea", "ContentEditable"]);
 
-const hasOwnText = (element) =>
-  element.children.some(
-    (child) =>
-      (child.type === "JSXText" && child.value.trim() !== "") ||
-      (child.type === "JSXExpressionContainer" &&
-        (child.expression.type === "TemplateLiteral" ||
-          (child.expression.type === "Literal" &&
-            typeof child.expression.value === "string" &&
-            child.expression.value.trim() !== "")))
-  );
-
-const literalAttribute = (openingElement, name) =>
-  openingElement.attributes.find(
-    (attribute) =>
-      attribute.type === "JSXAttribute" &&
-      attribute.name.name === name &&
-      attribute.value?.type === "Literal"
-  )?.value.value;
-
-const hasTruncateClass = (openingElement) => {
+const attributeExpression = (openingElement, name) => {
   const value = openingElement.attributes.find(
-    (attribute) => attribute.type === "JSXAttribute" && attribute.name.name === "className"
+    (attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name
   )?.value;
-  const expression = value?.type === "JSXExpressionContainer" ? value.expression : value;
+  return value?.type === "JSXExpressionContainer" ? value.expression : value;
+};
+
+const literalAttribute = (openingElement, name) => {
+  const expression = attributeExpression(openingElement, name);
+  return expression?.type === "Literal" ? expression.value : undefined;
+};
+
+const hasClass = (openingElement, className) => {
+  const expression = attributeExpression(openingElement, "className");
   const classStrings =
     expression?.type === "CallExpression" && expression.callee.name === "cn"
       ? expression.arguments
@@ -179,9 +169,25 @@ const hasTruncateClass = (openingElement) => {
     (node) =>
       node?.type === "Literal" &&
       typeof node.value === "string" &&
-      node.value.split(/\s+/).includes("tw-truncate")
+      node.value.split(/\s+/).includes(className)
   );
 };
+
+const hasVisibleText = (element) =>
+  element.children.some(
+    (child) =>
+      (child.type === "JSXText" && child.value.trim() !== "") ||
+      (child.type === "JSXExpressionContainer" &&
+        (child.expression.type === "TemplateLiteral" ||
+          (child.expression.type === "Literal" &&
+            typeof child.expression.value === "string" &&
+            child.expression.value.trim() !== ""))) ||
+      (child.type === "JSXFragment" && hasVisibleText(child)) ||
+      (child.type === "JSXElement" &&
+        !hasClass(child.openingElement, "tw-sr-only") &&
+        literalAttribute(child.openingElement, "aria-hidden") !== "true" &&
+        hasVisibleText(child))
+  );
 
 const isControl = (openingElement, name) =>
   DOM_CONTROLS.has(name) ||
@@ -204,8 +210,8 @@ const tooltipsOnlyOnIconControlsRule = {
     const lucideIcons = new Set();
     const showsTooltipWrongly = (openingElement, name) => {
       if (lucideIcons.has(name) || TEXT_FIELD_COMPONENTS.has(name)) return true;
-      if (isControl(openingElement, name)) return hasOwnText(openingElement.parent);
-      return /^[a-z]/.test(name) && !hasTruncateClass(openingElement);
+      if (isControl(openingElement, name)) return hasVisibleText(openingElement.parent);
+      return /^[a-z]/.test(name) && !hasClass(openingElement, "tw-truncate");
     };
     return {
       ImportDeclaration(node) {

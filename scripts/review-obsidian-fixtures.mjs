@@ -227,6 +227,8 @@ async function main() {
     'import { Input } from "@/components/ui/input";\nexport const A = () => <Input aria-label="Name" />;',
     'export const A = () => <input type="text" title="Name" />;',
     'export const A = () => <div className="tw-flex tw-min-w-0" title="Full name"><span className="tw-truncate">Name</span></div>;',
+    'export const A = () => <button type="button" title="Save"><span>Save</span></button>;',
+    'export const A = () => <button type="button" aria-label="Save"><>{"Save"}</></button>;',
   ];
   for (const code of rejectedTooltips) {
     const result = await lintSourceFixture(code, "apps/obsidian/src/components/ui/button.tsx");
@@ -240,6 +242,9 @@ async function main() {
   const allowedTooltips = [
     'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close"><X /></button>;',
     'export const A = () => <div role="button" tabIndex={0} aria-label="Enable"><svg /></div>;',
+    'export const A = () => <div role={"button"} tabIndex={0} aria-label="Close"><svg /></div>;',
+    'export const A = () => <button type="button" aria-label="Close"><svg /><span className="tw-sr-only">Close</span></button>;',
+    'export const A = () => <button type="button" aria-label="Dismiss"><span aria-hidden="true">×</span></button>;',
     'export const A = () => <input type="checkbox" aria-label="Select row" />;',
     'const Card = (props: { title: string }) => <div>{props.title}</div>;\nexport const A = () => <Card title="Model" />;',
     'export const A = () => <span className="tw-min-w-0 tw-truncate" title="Full name">Name</span>;',
