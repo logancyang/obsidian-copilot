@@ -35,10 +35,17 @@ const rows: NoteMatch[] = [
   { file: nameOnly, miyoScore: null, snippet: null },
 ];
 
+const noteTexts: Record<string, string> = {
+  [crm.path]: "---\ntags: [crm]\n---\n# Kowalczyk CRM\n\nAnna runs procurement.",
+  [meeting.path]: "Discussed the renewal with Anna.",
+};
+const cachedRead = jest.fn(async (file: TFile) => noteTexts[file.path] ?? "");
+
 const app = {
   metadataCache: {
     getFileCache: (file: TFile) => (file === crm ? { frontmatter: { tags: ["crm"] } } : null),
   },
+  vault: { cachedRead },
 } as unknown as App;
 
 const searchable: SearchableFiles = {
@@ -70,11 +77,25 @@ function sentDocuments(rerank: jest.Mock, call = 0): string[] {
   return rerank.mock.calls[call][1] as string[];
 }
 
+function contentLine(document: string): string | undefined {
+  return document.split("\n").find((line) => line.startsWith("Content: "));
+}
+
+async function documentsSentFor(texts: Record<string, string>): Promise<string[]> {
+  cachedRead.mockImplementation(async (file: TFile) => texts[file.path] ?? "");
+  const rerank = jest.fn().mockResolvedValue(scored([0, 0.5]));
+  await boosterWith(rerank).rerank("kowalczyk", rows);
+  return sentDocuments(rerank);
+}
+
 describe("reranker", () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    cachedRead.mockImplementation(async (file: TFile) => noteTexts[file.path] ?? "");
+  });
 
   describe("rerankDocument()", () => {
-    it("describes a Miyo match by name, folder, type, local dates with their distance from today, size, tags, and Miyo's snippet", () => {
+    it("describes a Miyo match by name, folder, type, local dates with their distance from today, size, tags, Miyo's snippet, and the start of the note's text", () => {
       const candidate: BoostCandidate = {
         file: vaultFile("CRM/Kowalczyk CRM.md", {
           ctime: new Date(2026, 10, 29, 23, 50).getTime(),
@@ -85,7 +106,9 @@ describe("reranker", () => {
         snippet: "Anna Kowalczyk runs procurement",
       };
 
-      expect(rerankDocument(candidate, ["crm", "client"], NOW)).toBe(
+      expect(
+        rerankDocument(candidate, ["crm", "client"], NOW, "# Kowalczyk CRM Anna runs procurement.")
+      ).toBe(
         [
           "File: Kowalczyk CRM.md",
           "Folder: CRM",
@@ -95,11 +118,12 @@ describe("reranker", () => {
           "Size: 840 B",
           "Tags: crm, client",
           "Snippet: Anna Kowalczyk runs procurement",
+          "Content: # Kowalczyk CRM Anna runs procurement.",
         ].join("\n")
       );
     });
 
-    it("leaves out the folder, tags, and snippet lines when a file at the vault root has none, and sends no file content (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+    it("leaves out the folder, tags, snippet, and content lines when a file at the vault root has none (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
       const today = new Date(2026, 11, 2, 9, 5).getTime();
       const candidate: BoostCandidate = {
         file: vaultFile("Vendor agreement.PDF", { ctime: today, mtime: today, size: 2_100_000 }),
@@ -107,7 +131,7 @@ describe("reranker", () => {
         snippet: null,
       };
 
-      expect(rerankDocument(candidate, [], NOW)).toBe(
+      expect(rerankDocument(candidate, [], NOW, "")).toBe(
         [
           "File: Vendor agreement.PDF",
           "Type: pdf",
@@ -241,6 +265,60 @@ describe("reranker", () => {
         expect(rerank.mock.calls[1][0]).toBe("kowalczyk");
       });
 
+      it("sends each Markdown note's text after its snippet, without the front matter and with every whitespace run collapsed to one space (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const documents = await documentsSentFor({
+          [crm.path]:
+            "---\ntags: [crm]\nowner: Anna\n---\n\n# Kowalczyk CRM\n\n  Anna\t runs\n\nprocurement.  \n",
+          [meeting.path]: "Discussed   the renewal\nwith Anna.",
+        });
+
+        expect(documents[0].split("\n").slice(-2)).toEqual([
+          "Snippet: Anna runs procurement",
+          "Content: # Kowalczyk CRM Anna runs procurement.",
+        ]);
+        expect(contentLine(documents[1])).toBe("Content: Discussed the renewal with Anna.");
+      });
+
+      it("sends only the first 1,000 characters of a long note's text (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const opening = "Kowalczyk ".repeat(100);
+        const documents = await documentsSentFor({ [crm.path]: `${opening}procurement terms` });
+
+        expect(contentLine(documents[0])).toBe(`Content: ${opening.slice(0, 1_000)}`);
+      });
+
+      it("sends no content line for a file that is not a Markdown note, and never reads it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const documents = await documentsSentFor({ [nameOnly.path]: '{"nodes":[]}' });
+
+        expect(contentLine(documents[2])).toBeUndefined();
+        expect(cachedRead.mock.calls.map(([file]) => file)).toEqual([crm, meeting]);
+      });
+
+      it("sends no content line for a note with no text below its front matter (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const documents = await documentsSentFor({
+          [crm.path]: "---\ntags: [crm]\n---\n \n\t\n",
+          [meeting.path]: "",
+        });
+
+        expect(contentLine(documents[0])).toBeUndefined();
+        expect(contentLine(documents[1])).toBeUndefined();
+      });
+
+      it("drops only the content line of a note that cannot be read and still sends every candidate (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        cachedRead.mockImplementation(async (file: TFile) => {
+          if (file === crm) throw new Error("ENOENT");
+          return "Discussed the renewal with Anna.";
+        });
+        const rerank = jest.fn().mockResolvedValue(scored([0, 0.5]));
+
+        await boosterWith(rerank).rerank("kowalczyk", rows);
+
+        const documents = sentDocuments(rerank);
+        expect(documents).toHaveLength(3);
+        expect(documents[0]).toMatch(/^File: Kowalczyk CRM\.md\n/);
+        expect(contentLine(documents[0])).toBeUndefined();
+        expect(contentLine(documents[1])).toBe("Content: Discussed the renewal with Anna.");
+      });
+
       it("logs the query's length, pool size, and scores, but the query text only while debug is on, because the log goes into diagnostic reports (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const rerank = jest.fn().mockResolvedValue(scored([2, 0.71], [0, 0.32]));
 
@@ -294,6 +372,17 @@ describe("reranker", () => {
           await expect(hung).resolves.toBeNull();
           await expect(booster.rerank("kowalczyk crm", rows)).resolves.not.toBeNull();
           expect(rerank).toHaveBeenCalledTimes(2);
+        });
+
+        it("counts reading the notes against the 1.5 s, so a read that hangs gives no ranking and sends nothing (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+          cachedRead.mockReturnValue(new Promise<string>(() => undefined));
+          const rerank = jest.fn().mockResolvedValue(scored([0, 0.5]));
+
+          const hung = boosterWith(rerank).rerank("kowalczyk", rows);
+          await jest.advanceTimersByTimeAsync(1_500);
+
+          await expect(hung).resolves.toBeNull();
+          expect(rerank).not.toHaveBeenCalled();
         });
 
         it("counts the wait for an older query's call against the newer query's 1.5 s, so the dialog never waits longer for AI boost (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {

@@ -27,10 +27,10 @@ interface ShownResults {
 
 function ignore(): void {}
 
-// In the rerank eval, rows scoring 75%+ were the searched file 69–94% of the time, 50–75% rarely, and below 50% almost never.
+// In the eval sending 1,000 characters of each note, rows at 78%+ were the searched file 74% (personal vault) / 83% (test vault) of the time; 60–77% marks possible matches.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-const AI_SCORE_STRONG_MATCH_PERCENT = 75;
-const AI_SCORE_POSSIBLE_MATCH_PERCENT = 50;
+const AI_SCORE_STRONG_MATCH_PERCENT = 78;
+const AI_SCORE_POSSIBLE_MATCH_PERCENT = 60;
 
 // Obsidian's light-theme green and yellow read at about 2:1 on white, so the light theme darkens them toward the text color.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/516

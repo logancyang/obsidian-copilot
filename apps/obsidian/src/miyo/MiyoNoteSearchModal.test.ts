@@ -558,26 +558,26 @@ describe("MiyoNoteSearchModal", () => {
           };
         }
 
-        it("colors a score of 75% or more green as a strong match", () => {
+        it("colors a score of 78% or more green as a strong match", () => {
           expect(renderedScore(0.91)).toEqual({ text: "91%", colors: [strong] });
         });
 
-        it("colors a score from 50% up to 75% yellow as a possible match", () => {
-          expect(renderedScore(0.62)).toEqual({ text: "62%", colors: [possible] });
+        it("colors a score from 60% up to 77% yellow as a possible match", () => {
+          expect(renderedScore(0.66)).toEqual({ text: "66%", colors: [possible] });
         });
 
-        it("keeps a score below 50% in the muted text color rather than a warning color", () => {
-          expect(renderedScore(0.3)).toEqual({ text: "30%", colors: [weak] });
+        it("keeps a score below 60% in the muted text color rather than a warning color", () => {
+          expect(renderedScore(0.52)).toEqual({ text: "52%", colors: [weak] });
         });
 
-        it("colors a row by the percentage it shows, so one reading 75% is green and one reading 74% is yellow", () => {
-          expect(renderedScore(0.745)).toEqual({ text: "75%", colors: [strong] });
-          expect(renderedScore(0.744)).toEqual({ text: "74%", colors: [possible] });
+        it("colors a row by the percentage it shows, so one reading 78% is green and one reading 77% is yellow", () => {
+          expect(renderedScore(0.775)).toEqual({ text: "78%", colors: [strong] });
+          expect(renderedScore(0.774)).toEqual({ text: "77%", colors: [possible] });
         });
 
-        it("colors a row by the percentage it shows, so one reading 50% is yellow and one reading 49% is muted", () => {
-          expect(renderedScore(0.495)).toEqual({ text: "50%", colors: [possible] });
-          expect(renderedScore(0.494)).toEqual({ text: "49%", colors: [weak] });
+        it("colors a row by the percentage it shows, so one reading 60% is yellow and one reading 59% is muted", () => {
+          expect(renderedScore(0.595)).toEqual({ text: "60%", colors: [possible] });
+          expect(renderedScore(0.594)).toEqual({ text: "59%", colors: [weak] });
         });
       });
 

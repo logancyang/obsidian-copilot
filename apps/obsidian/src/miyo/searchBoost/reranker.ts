@@ -5,9 +5,10 @@ import { getSettings } from "@/settings/model";
 import { getTagsFromNote, withTimeout } from "@/utils";
 import { formatBytes } from "@/utils/formatBytes";
 import { DateTime } from "luxon";
-import type { App, TFile } from "obsidian";
+import { type App, getFrontMatterInfo, type TFile } from "obsidian";
 
 const AI_BOOST_TIMEOUT_MS = 1500;
+const NOTE_TEXT_CHARS = 1000;
 
 export interface RerankClient {
   rerank(
@@ -34,7 +35,8 @@ function localDate(timestamp: number, now: DateTime): string {
 export function rerankDocument(
   { file, snippet }: BoostCandidate,
   tags: readonly string[],
-  now: Date
+  now: Date,
+  content: string
 ): string {
   const localNow = DateTime.fromJSDate(now);
   const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));
@@ -46,10 +48,21 @@ export function rerankDocument(
     `Modified: ${localDate(file.stat.mtime, localNow)}`,
     `Size: ${formatBytes(file.stat.size)}`,
     ...(tags.length > 0 ? [`Tags: ${tags.join(", ")}`] : []),
-    // Miyo's short snippet is the only file text sent, so AI boost never reads a file; the evaluated document format ends with it.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     ...(snippet ? [`Snippet: ${snippet}`] : []),
+    ...(content ? [`Content: ${content}`] : []),
   ].join("\n");
+}
+
+// A long note's Miyo snippet is often its header, which buried it; its first 1,000 characters lifted R@1 from 76% to 86% in the eval, so Markdown notes send them.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+async function noteText(app: App, file: TFile): Promise<string> {
+  if (file.extension !== "md") return "";
+  const text = await app.vault.cachedRead(file);
+  return text
+    .slice(getFrontMatterInfo(text).contentStart)
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, NOTE_TEXT_CHARS);
 }
 
 export class AiBooster {
@@ -81,11 +94,22 @@ export class AiBooster {
         this.searchable.matchFileNames(query).map(({ item }) => item)
       );
       const now = this.now();
-      const documents = pool.map((candidate) =>
-        rerankDocument(candidate, getTagsFromNote(this.app, candidate.file, false), now)
-      );
       const ranking = withTimeout(
-        () => this.client.rerank(query, documents),
+        async () => {
+          const documents = await Promise.all(
+            pool.map(async (candidate) =>
+              rerankDocument(
+                candidate,
+                getTagsFromNote(this.app, candidate.file, false),
+                now,
+                // A note that cannot be read is still judged on its name and snippet rather than failing the whole search.
+                // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+                await noteText(this.app, candidate.file).catch(() => "")
+              )
+            )
+          );
+          return this.client.rerank(query, documents);
+        },
         // The dialog waits for this answer before it shows any list, so a query that queued behind an older call keeps only what is left of its 1.5 s.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
         AI_BOOST_TIMEOUT_MS - (Date.now() - startedAt),
