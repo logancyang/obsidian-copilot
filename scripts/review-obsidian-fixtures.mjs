@@ -217,6 +217,46 @@ async function main() {
       `issue-linked comment or tool directive was rejected: ${code}`
     );
   }
+  const tooltipRule = "copilot/tooltips-only-on-icon-controls";
+  const rejectedTooltips = [
+    'export const A = () => <div aria-label="Panel">Body</div>;',
+    'export const A = () => <span title="Full name">Name</span>;',
+    'export const A = () => <button type="button" aria-label="Save">Save</button>;',
+    'import { Button } from "@/components/ui/button";\nexport const A = () => <Button title="Run">{"Run"}</Button>;',
+    'import { Lock } from "lucide-react";\nexport const A = () => <Lock aria-label="Locked" />;',
+    'import { Input } from "@/components/ui/input";\nexport const A = () => <Input aria-label="Name" />;',
+    'export const A = () => <input type="text" title="Name" />;',
+    'export const A = () => <div className="tw-flex tw-min-w-0" title="Full name"><span className="tw-truncate">Name</span></div>;',
+    'export const A = () => <button type="button" title="Save"><span>Save</span></button>;',
+    'export const A = () => <button type="button" aria-label="Save"><>{"Save"}</></button>;',
+  ];
+  for (const code of rejectedTooltips) {
+    const result = await lintSourceFixture(code, "apps/obsidian/src/components/ui/button.tsx");
+    assert(
+      result.messages.some(
+        (message) => message.ruleId === tooltipRule && message.message.includes("icon-only")
+      ),
+      `hover tooltip outside an icon-only control was accepted: ${code}`
+    );
+  }
+  const allowedTooltips = [
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close"><X /></button>;',
+    'export const A = () => <div role="button" tabIndex={0} aria-label="Enable"><svg /></div>;',
+    'export const A = () => <div role={"button"} tabIndex={0} aria-label="Close"><svg /></div>;',
+    'export const A = () => <button type="button" aria-label="Close"><svg /><span className="tw-sr-only">Close</span></button>;',
+    'export const A = () => <button type="button" aria-label="Dismiss"><span aria-hidden="true">×</span></button>;',
+    'export const A = () => <input type="checkbox" aria-label="Select row" />;',
+    'const Card = (props: { title: string }) => <div>{props.title}</div>;\nexport const A = () => <Card title="Model" />;',
+    'export const A = () => <span className="tw-min-w-0 tw-truncate" title="Full name">Name</span>;',
+    'import { cn } from "@/lib/utils";\nexport const A = (props: { muted: boolean }) => <div className={cn("tw-truncate", props.muted && "tw-text-muted")} aria-label="Full name">Name</div>;',
+  ];
+  for (const code of allowedTooltips) {
+    const result = await lintSourceFixture(code, "apps/obsidian/src/components/ui/button.tsx");
+    assert(
+      result.messages.every((message) => message.ruleId !== tooltipRule),
+      `icon-only control or non-DOM title prop was rejected: ${code}`
+    );
+  }
   const emptyCatchResult = await lintSourceFixture(
     "export function parse(text: string): unknown {\n  try {\n    return JSON.parse(text);\n  } catch {}\n  return undefined;\n}",
     "apps/obsidian/src/utils.ts"

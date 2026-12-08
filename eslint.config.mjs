@@ -119,10 +119,129 @@ const issueLinkedCommentsRule = {
   },
 };
 
+const TOOLTIP_ATTRIBUTES = new Set(["aria-label", "title"]);
+const NON_TEXT_INPUT_TYPES = new Set([
+  "checkbox",
+  "radio",
+  "file",
+  "range",
+  "color",
+  "hidden",
+  "submit",
+  "reset",
+  "button",
+  "image",
+]);
+const DOM_CONTROLS = new Set(["button", "a", "select", "summary", "Button"]);
+const CONTROL_ROLES = new Set([
+  "button",
+  "link",
+  "tab",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "option",
+  "radio",
+  "checkbox",
+  "switch",
+]);
+const TEXT_FIELD_COMPONENTS = new Set(["Input", "Textarea", "ContentEditable"]);
+
+const attributeExpression = (openingElement, name) => {
+  const value = openingElement.attributes.find(
+    (attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name
+  )?.value;
+  return value?.type === "JSXExpressionContainer" ? value.expression : value;
+};
+
+const literalAttribute = (openingElement, name) => {
+  const expression = attributeExpression(openingElement, name);
+  return expression?.type === "Literal" ? expression.value : undefined;
+};
+
+const hasClass = (openingElement, className) => {
+  const expression = attributeExpression(openingElement, "className");
+  const classStrings =
+    expression?.type === "CallExpression" && expression.callee.name === "cn"
+      ? expression.arguments
+      : [expression];
+  return classStrings.some(
+    (node) =>
+      node?.type === "Literal" &&
+      typeof node.value === "string" &&
+      node.value.split(/\s+/).includes(className)
+  );
+};
+
+const hasVisibleText = (element) =>
+  element.children.some(
+    (child) =>
+      (child.type === "JSXText" && child.value.trim() !== "") ||
+      (child.type === "JSXExpressionContainer" &&
+        (child.expression.type === "TemplateLiteral" ||
+          (child.expression.type === "Literal" &&
+            typeof child.expression.value === "string" &&
+            child.expression.value.trim() !== ""))) ||
+      (child.type === "JSXFragment" && hasVisibleText(child)) ||
+      (child.type === "JSXElement" &&
+        !hasClass(child.openingElement, "tw-sr-only") &&
+        literalAttribute(child.openingElement, "aria-hidden") !== "true" &&
+        hasVisibleText(child))
+  );
+
+const isControl = (openingElement, name) =>
+  DOM_CONTROLS.has(name) ||
+  (name === "input" && NON_TEXT_INPUT_TYPES.has(literalAttribute(openingElement, "type"))) ||
+  CONTROL_ROLES.has(literalAttribute(openingElement, "role"));
+
+// Obsidian shows a hovered element's closest aria-label as a tooltip, so only icon-only controls may carry one: https://github.com/Brevilabs/obsidian-copilot-private/issues/1106
+const tooltipsOnlyOnIconControlsRule = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      tooltip:
+        "Tooltips come only from icon-only controls: Obsidian turns aria-label into a hover tooltip and the browser shows title. " +
+        "Name this element with its visible text, the `label` prop of <Input> / <Textarea>, or aria-labelledby pointing at a heading or a `tw-sr-only` element. " +
+        "Text cut off with tw-truncate may carry its full text in a title on that element.",
+    },
+  },
+  create(context) {
+    const lucideIcons = new Set();
+    const showsTooltipWrongly = (openingElement, name) => {
+      if (lucideIcons.has(name) || TEXT_FIELD_COMPONENTS.has(name)) return true;
+      if (isControl(openingElement, name)) return hasVisibleText(openingElement.parent);
+      return /^[a-z]/.test(name) && !hasClass(openingElement, "tw-truncate");
+    };
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== "lucide-react") return;
+        for (const specifier of node.specifiers) {
+          if (specifier.type !== "ImportNamespaceSpecifier") lucideIcons.add(specifier.local.name);
+        }
+      },
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier") return;
+        const tooltipAttributes = node.attributes.filter(
+          (attribute) =>
+            attribute.type === "JSXAttribute" &&
+            attribute.name.type === "JSXIdentifier" &&
+            TOOLTIP_ATTRIBUTES.has(attribute.name.name)
+        );
+        if (tooltipAttributes.length === 0 || !showsTooltipWrongly(node, node.name.name)) return;
+        for (const attribute of tooltipAttributes) {
+          context.report({ node: attribute, messageId: "tooltip" });
+        }
+      },
+    };
+  },
+};
+
 const copilotLintPlugin = {
   rules: {
     "no-direct-node-imports": noDirectNodeImportsRule,
     "issue-linked-comments": issueLinkedCommentsRule,
+    "tooltips-only-on-icon-controls": tooltipsOnlyOnIconControlsRule,
     ...architecture.lintRules,
   },
 };
@@ -184,17 +303,6 @@ const restrictedBrowserStorage = {
     "ObjectPattern > Property > Literal.key[value=/^(localStorage|sessionStorage)$/]",
   message:
     "Use Obsidian's vault-scoped storage through app.loadLocalStorage() / app.saveLocalStorage() instead of raw browser storage.",
-};
-
-// Obsidian shows any hovered element's closest aria-label as a tooltip: https://github.com/Brevilabs/obsidian-copilot-private/issues/216
-const restrictedTextFieldTooltips = {
-  selector:
-    "JSXOpeningElement[name.name=/^(input|textarea|Input|Textarea|ContentEditable)$/]" +
-    ":not(:has(JSXAttribute[name.name='type'][value.value=/^(checkbox|radio|file|range|color|hidden|submit|reset|button|image)$/]))" +
-    " > JSXAttribute[name.name=/^(aria-label|title)$/]",
-  message:
-    "Text fields never carry aria-label or title: Obsidian shows aria-label as a hover tooltip and the browser shows title. " +
-    "Name the field with a visible <label htmlFor>, the `label` prop of <Input> / <Textarea>, or aria-labelledby pointing at a hidden element.",
 };
 
 const restrictedConsoleCalls = [
@@ -329,6 +437,7 @@ export default [
     plugins: { copilot: copilotLintPlugin },
     rules: {
       "copilot/no-direct-node-imports": "error",
+      "copilot/tooltips-only-on-icon-controls": "error",
     },
   },
 
@@ -350,7 +459,6 @@ export default [
         ...restrictedSourceImports,
         restrictedZodSourceImport,
         restrictedBrowserStorage,
-        restrictedTextFieldTooltips,
         ...restrictedConsoleCalls,
       ],
     },
