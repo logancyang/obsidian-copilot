@@ -27,7 +27,7 @@ describe("AgentLandingStack", () => {
       ]);
     });
 
-    it("keeps the full gap above and under the hero by default so the picked face clears the chat tabs, and a small gap under the short-pane picker with room above it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1078", () => {
+    it("keeps the full gap above and under the hero by default so the picked face clears the chat tabs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1107, and a small gap under the short-pane picker with room above it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1078", () => {
       const { rerender } = render(
         <AgentLandingStack hero={<div>Hero</div>} composer={<div>Composer</div>} />
       );
