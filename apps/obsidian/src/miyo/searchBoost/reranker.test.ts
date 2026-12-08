@@ -261,17 +261,7 @@ describe("reranker", () => {
       it.each([
         ["an HTTP error", new Error("HTTP error: 429")],
         ["a network failure", new Error("offline")],
-        [
-          "a response with no usable score",
-          {
-            response: {
-              data: [
-                { index: 7, relevance_score: 0.9 },
-                { index: 0, relevance_score: Number.NaN },
-              ],
-            },
-          },
-        ],
+        ["a response with no scores", scored()],
       ])(
         "gives no ranking after %s, so the list stays as it was (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)",
         async (_, failure) => {

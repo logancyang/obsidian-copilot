@@ -93,14 +93,11 @@ export class AiBooster {
       this.inFlight = settled;
       const scores = new Map<TFile, number>();
       for (const { index, relevance_score } of (await ranking).response.data) {
-        const candidate = pool[index];
-        if (candidate && Number.isFinite(relevance_score)) {
-          scores.set(candidate.file, relevance_score);
-        }
+        scores.set(pool[index].file, relevance_score);
       }
       // Redrawing an unchanged list would still reset its scroll, so an answer with nothing usable counts as a failure.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-      if (scores.size === 0) throw new Error("AI boost answered without a usable score");
+      if (scores.size === 0) throw new Error("AI boost answered without a score");
       const judged = pool
         .filter(({ file }) => scores.has(file))
         .map((candidate) => ({ ...candidate, score: scores.get(candidate.file) ?? 0 }))
