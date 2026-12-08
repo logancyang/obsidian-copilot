@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
@@ -25,6 +26,23 @@ interface ShownResults {
 }
 
 function ignore(): void {}
+
+// In the rerank eval, rows scoring 0.75+ were the searched file 69–94% of the time, 0.50–0.75 rarely, and below 0.50 almost never.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+const AI_SCORE_STRONG_MATCH = 0.75;
+const AI_SCORE_POSSIBLE_MATCH = 0.5;
+
+// Obsidian's light-theme green and yellow read at about 2:1 on white, so the light theme darkens them toward the text color.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+function aiScoreColor(score: number): string {
+  if (score >= AI_SCORE_STRONG_MATCH) {
+    return "tw-text-success [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--text-success)_50%,var(--text-normal))]";
+  }
+  if (score >= AI_SCORE_POSSIBLE_MATCH) {
+    return "tw-text-[color:var(--color-yellow)] [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--color-yellow)_50%,var(--text-normal))]";
+  }
+  return "tw-text-muted";
+}
 
 export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   private wantedQuery = "";
@@ -91,7 +109,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     if (aiScore !== undefined) {
       const score = `${Math.round(aiScore * 100)}%`;
       title.createSpan({
-        cls: "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted",
+        cls: cn("tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller", aiScoreColor(aiScore)),
         text: score,
         attr: { "aria-label": `AI boost relevance ${score}` },
       });

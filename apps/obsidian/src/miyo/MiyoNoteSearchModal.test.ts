@@ -537,6 +537,44 @@ describe("MiyoNoteSearchModal", () => {
         );
       });
 
+      describe("AI boost score color (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const strong = "tw-text-success";
+        const possible = "tw-text-[color:var(--color-yellow)]";
+        const weak = "tw-text-muted";
+
+        function scoreClasses(aiScore: number): string[] {
+          const el = renderRow(
+            new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster()),
+            {
+              ...match("Stoicism.md"),
+              aiScore,
+            }
+          );
+          const classes = [...(el.querySelector("[aria-label]")?.classList ?? [])];
+          return [strong, possible, weak].filter((color) => classes.includes(color));
+        }
+
+        it("colors a score of 75% or more green as a strong match", () => {
+          expect(scoreClasses(0.91)).toEqual([strong]);
+        });
+
+        it("colors a score of exactly 0.75 green, since the strong band includes its lower edge", () => {
+          expect(scoreClasses(0.75)).toEqual([strong]);
+        });
+
+        it("colors a score from 50% up to 75% yellow as a possible match", () => {
+          expect(scoreClasses(0.62)).toEqual([possible]);
+        });
+
+        it("colors a score of exactly 0.50 yellow, since the possible band includes its lower edge", () => {
+          expect(scoreClasses(0.5)).toEqual([possible]);
+        });
+
+        it("keeps a score below 50% in the muted text color rather than a warning color", () => {
+          expect(scoreClasses(0.49)).toEqual([weak]);
+        });
+      });
+
       it("shows no score on a row AI boost did not judge, so the number shown is always the one the list is sorted by (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
         const unjudged = { ...match("Reading/Stoicism.pdf", "…the obstacle"), miyoScore: 0.5345 };
