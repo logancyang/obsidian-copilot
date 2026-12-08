@@ -441,7 +441,6 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
           variant="ghost2"
           size="icon"
           aria-label="Close Copilot Navigator"
-          title="Close Copilot Navigator"
           className="tw-size-8 tw-shrink-0"
           onClick={onClose}
         >
