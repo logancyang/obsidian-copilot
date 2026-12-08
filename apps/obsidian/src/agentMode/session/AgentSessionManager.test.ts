@@ -1618,7 +1618,7 @@ describe("AgentSessionManager", () => {
         expect(session.getNeedsAttention()).toBe(false);
       });
 
-      it(`clears a waiting chat's unread state once the user answers, denies or stops, which each resume its turn, and saves the request as one it was waiting on (${ISSUE_1063})`, async () => {
+      it(`clears a waiting chat's unread state once the user answers, denies or stops, which each resume its turn, and drops the request from its saved summary (${ISSUE_1063})`, async () => {
         const { mgr, index } = buildIndexedManager();
         const { background } = await leaveBackgroundWaiting(mgr);
         mgr.setActiveSession(background.internalId);
@@ -1632,7 +1632,7 @@ describe("AgentSessionManager", () => {
         expect(background.getNeedsAttention()).toBe(false);
         const entry = await index.getEntry(background.backendId, background.getBackendSessionId()!);
         expect(entry?.unread).toBeUndefined();
-        expect(entry?.reply).toMatchObject({ kind: "was_waiting", text: "Run step 0" });
+        expect(entry?.reply).toBeUndefined();
       });
 
       it(`keeps a waiting chat unread when its turn fails before the user answers (${ISSUE_1063})`, async () => {

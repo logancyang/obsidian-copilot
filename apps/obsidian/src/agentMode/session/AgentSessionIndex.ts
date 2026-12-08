@@ -232,7 +232,7 @@ export class AgentSessionIndex {
     this.entries.set(key, {
       ...existing,
       unread: undefined,
-      reply: { ...existing.reply, kind: "was_waiting" },
+      reply: undefined,
     });
     this.scheduleSave();
     return true;
