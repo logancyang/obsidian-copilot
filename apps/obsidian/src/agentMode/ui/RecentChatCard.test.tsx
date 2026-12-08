@@ -125,15 +125,6 @@ describe("RecentChatCard", () => {
       expect(screen.getByText("Edit Travel/Lisbon.md")).toBeTruthy();
     });
 
-    it("shows what a chat was waiting for once the request is gone after a restart", () => {
-      renderCard({
-        item: chat({ reply: reply({ kind: "was_waiting", text: "Edit Travel/Lisbon.md" }) }),
-      });
-
-      expect(screen.getByText("Was waiting for your approval:")).toBeTruthy();
-      expect(screen.getByText("Edit Travel/Lisbon.md")).toBeTruthy();
-    });
-
     it("shows a failed reply's error as the agent reported it, after the name of who replied", () => {
       renderCard({
         teammate: { name: "Maya", faceSrc: "app://faces/maya" },

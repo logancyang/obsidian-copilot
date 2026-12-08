@@ -111,17 +111,6 @@ export const WaitingForApproval: StoryObj<RecentChatCardProps> = {
   args: { projectName: "Travel", onMarkRead: undefined, item: LISBON_WAITING },
 };
 
-export const WasWaitingAfterRestart: StoryObj<RecentChatCardProps> = {
-  args: {
-    projectName: "Travel",
-    item: {
-      ...LISBON_WAITING,
-      lastReplyAt: Date.now() - 26 * 60 * MINUTE,
-      reply: { kind: "was_waiting", text: "Edit Travel/Lisbon.md", images: [] },
-    },
-  },
-};
-
 export const FailedReply: StoryObj<RecentChatCardProps> = {
   args: { item: EMBEDS_FAILED },
 };
