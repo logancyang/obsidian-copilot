@@ -1,7 +1,8 @@
+import { NavigatorDrawerHost } from "@/agentMode/navigator/ui/NavigatorDrawer";
 import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
 import { useBackendAuthState } from "@/agentMode/session/useBackendAuthState";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
-import { AgentHome } from "@/agentMode/ui/AgentHome";
+import { AgentHome, type AgentHomeNavigator } from "@/agentMode/ui/AgentHome";
 import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
 import { AgentSelectPanel } from "@/agentMode/ui/AgentSelectPanel";
 import { AgentSelectPane } from "@/agentMode/ui/AgentSelectPane";
@@ -24,12 +25,26 @@ interface Props {
   updateUserMessageHistory: (newMessage: string) => void;
 }
 
-export const AgentModeChat: React.FC<Props> = ({
+export const AgentModeChat: React.FC<Props> = (props) => {
+  const manager = props.plugin.agentSessionManager;
+  if (!manager) return null;
+
+  // The Navigator stays reachable while the chosen agent is signed out or not set up, so saved chats and projects are one command away.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+  return (
+    <NavigatorDrawerHost manager={manager} plugin={props.plugin} customAgents={props.customAgents}>
+      {(navigator) => <AgentModeChatBody {...props} navigator={navigator} />}
+    </NavigatorDrawerHost>
+  );
+};
+
+const AgentModeChatBody: React.FC<Props & { navigator: AgentHomeNavigator }> = ({
   plugin,
   customAgents,
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
+  navigator,
 }) => {
   const manager = plugin.agentSessionManager;
   const descriptor = useSessionBackendDescriptor(manager);
@@ -89,6 +104,7 @@ export const AgentModeChat: React.FC<Props> = ({
         hiddenAgentChats={hiddenAgentChats}
         onSaveChat={onSaveChat}
         updateUserMessageHistory={updateUserMessageHistory}
+        navigator={navigator}
       />
     );
   }

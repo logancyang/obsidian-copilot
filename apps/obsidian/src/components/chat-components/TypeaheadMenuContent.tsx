@@ -10,7 +10,6 @@ export interface TypeaheadOption {
   category?: string;
   icon?: React.ReactNode;
   disabled?: boolean;
-  disabledReason?: string;
   lockedNote?: string;
 }
 
@@ -145,7 +144,6 @@ export function TypeaheadMenuContent({
                     option.lockedNote && "tw-text-muted",
                     shouldHighlight && "tw-bg-modifier-hover"
                   )}
-                  title={isDisabled ? option.disabledReason : undefined}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     if (isDisabled) return;
@@ -193,10 +191,10 @@ export function TypeaheadMenuContent({
                         )}
                       </div>
                       {option.lockedNote && (
-                        <Lock
-                          aria-label={option.lockedNote}
-                          className="tw-size-4 tw-shrink-0 tw-text-faint"
-                        />
+                        <>
+                          <Lock className="tw-size-4 tw-shrink-0 tw-text-faint" />
+                          <span className="tw-sr-only">{option.lockedNote}</span>
+                        </>
                       )}
                     </div>
                   )}

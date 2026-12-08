@@ -126,7 +126,7 @@ export const QuickAskMessageComponent = React.memo(function QuickAskMessageCompo
             size="icon"
             className="tw-size-5 hover:tw-bg-modifier-hover"
             onClick={() => onCopy(message.id)}
-            title="Copy to clipboard"
+            aria-label="Copy to clipboard"
           >
             <Copy className="tw-size-3" />
           </Button>
@@ -135,7 +135,7 @@ export const QuickAskMessageComponent = React.memo(function QuickAskMessageCompo
             size="icon"
             className="tw-size-5 hover:tw-bg-modifier-hover"
             onClick={() => onInsert(message.id)}
-            title="Insert at cursor"
+            aria-label="Insert at cursor"
           >
             <ClipboardPaste className="tw-size-3" />
           </Button>
@@ -146,7 +146,7 @@ export const QuickAskMessageComponent = React.memo(function QuickAskMessageCompo
               className="tw-size-5 hover:tw-bg-modifier-hover"
               onClick={() => onReplace(message.id)}
               disabled={!isReplaceValid}
-              title={
+              aria-label={
                 isDisabledDueToStreaming
                   ? "Stop generating to replace"
                   : !isReplaceValid

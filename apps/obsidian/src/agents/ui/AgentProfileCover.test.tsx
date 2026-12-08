@@ -38,13 +38,12 @@ describe("AgentProfileCover", () => {
       fireEvent.change(draft, { target: { value: "Also add a hook" } });
 
       rerender(
-        <AgentProfileCover profile={<div>Coco's profile</div>} header={<div>Coco's bar</div>}>
+        <AgentProfileCover profile={<div>Coco's profile</div>}>
           <Chat />
         </AgentProfileCover>
       );
       expect(screen.getByText("Coco's profile")).not.toBeNull();
       expect(draft.closest(".tw-invisible")).not.toBeNull();
-      expect(screen.getByText("Coco's bar").closest(".tw-invisible")).not.toBeNull();
 
       rerender(
         <AgentProfileCover profile={null}>

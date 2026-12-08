@@ -60,11 +60,7 @@ export function ReleaseNotesDialogContent({
             />
           ))
         ) : state.status === "error" ? (
-          <div
-            aria-label="Couldn’t load release notes"
-            className="tw-flex tw-h-full tw-items-center tw-justify-center"
-            role="alert"
-          >
+          <div className="tw-flex tw-h-full tw-items-center tw-justify-center" role="alert">
             <div className="tw-flex tw-max-w-md tw-items-start tw-gap-3 tw-rounded-md tw-border tw-border-solid tw-bg-callout-warning/20 tw-p-4 tw-border-warning/40">
               <AlertTriangle
                 aria-hidden="true"

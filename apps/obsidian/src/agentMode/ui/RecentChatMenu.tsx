@@ -66,7 +66,6 @@ export const RowActionButton = forwardRef<HTMLButtonElement, RowActionButtonProp
         variant="ghost"
         className="tw-size-5 tw-p-0"
         aria-label={label}
-        title={label}
         {...props}
         onClick={(event) => {
           event.stopPropagation();

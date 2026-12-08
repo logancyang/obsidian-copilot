@@ -133,7 +133,7 @@ export function MobileCard<T extends object>({
                   e.stopPropagation();
                   primaryAction.onClick(item);
                 }}
-                title={primaryAction.tooltip}
+                aria-label={primaryAction.tooltip}
               >
                 {primaryAction.icon}
               </Button>

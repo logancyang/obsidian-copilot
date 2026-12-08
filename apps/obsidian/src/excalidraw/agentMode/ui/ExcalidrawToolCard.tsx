@@ -66,11 +66,12 @@ export const ExcalidrawToolCard: React.FC<ExcalidrawToolCardProps> = ({
           <Button
             variant="link"
             size="fit"
-            title={path}
             className="!tw-h-auto tw-min-w-0 tw-justify-start !tw-border-0 !tw-bg-transparent !tw-px-0 tw-text-sm !tw-text-accent !tw-shadow-none"
             {...openLinkClickProps((pane) => onOpenDrawing(path, pane))}
           >
-            <span className="tw-truncate">{name}</span>
+            <span className="tw-truncate" title={path}>
+              {name}
+            </span>
           </Button>
         ) : path ? (
           <span title={path} className="tw-min-w-0 tw-truncate tw-text-muted">

@@ -44,8 +44,9 @@ describe("ExcalidrawToolCard", () => {
       }
     );
 
-    it("opens the drawing at its full path when its name is clicked", () => {
+    it("opens the drawing at its full path when its name is clicked, and shows that path on hover", () => {
       const { onOpenDrawing } = renderCard();
+      expect(screen.getByText("Investigation playbook").getAttribute("title")).toBe(PATH);
 
       fireEvent.click(screen.getByRole("button", { name: "Investigation playbook" }));
 

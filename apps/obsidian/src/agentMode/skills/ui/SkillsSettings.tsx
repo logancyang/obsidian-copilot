@@ -44,7 +44,7 @@ import { AlertTriangle, Search } from "lucide-react";
 import { App, FileSystemAdapter, Notice, TFolder } from "obsidian";
 import { useApp } from "@/context";
 import { usePlugin } from "@/contexts/PluginContext";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 const SYNC_BRANDS: ReadonlyArray<{ substr: string; brand: string }> = [
   { substr: "onedrive", brand: "OneDrive" },
@@ -62,6 +62,7 @@ export const SkillsSettings: React.FC = () => {
   const app = useApp();
   const plugin = usePlugin();
   const settings = useSettingsValue();
+  const yourSkillsHeadingId = useId();
   const skillsFolder = deriveSkillsFolder(settings);
   const descriptors = useMemo(() => listBackendDescriptors(), []);
   const agents = useMemo<ReadonlyArray<AgentBrand>>(
@@ -337,14 +338,15 @@ export const SkillsSettings: React.FC = () => {
               onChange={(e) => setSearchValue(e.target.value)}
               placeholder="Search skills…"
               className="!tw-w-full !tw-pl-8 sm:!tw-w-64"
-              aria-label="Search skills"
+              label="Search skills"
             />
           </div>
           <span className="tw-text-xs tw-text-muted">{userSkills.length} loaded</span>
         </div>
 
-        <div className="tw-mt-4" role="region" aria-label="Your skills">
+        <div className="tw-mt-4" role="region" aria-labelledby={yourSkillsHeadingId}>
           <div
+            id={yourSkillsHeadingId}
             role="heading"
             aria-level={3}
             className="tw-mb-3 tw-text-left tw-text-base tw-font-semibold"
@@ -426,7 +428,7 @@ const EpermBanner: React.FC<{ onDismiss: () => void }> = ({ onDismiss }) => {
         className="tw-px-1 tw-text-faint hover:tw-text-normal"
         aria-label="Dismiss"
       >
-        ×
+        <span aria-hidden="true">×</span>
       </button>
     </div>
   );
@@ -458,7 +460,7 @@ const SyncFolderBanner: React.FC<{ brand: string; onDismiss: () => void }> = ({
         className="tw-px-1 tw-text-faint hover:tw-text-normal"
         aria-label="Dismiss"
       >
-        ×
+        <span aria-hidden="true">×</span>
       </button>
     </div>
   );

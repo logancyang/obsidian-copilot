@@ -580,7 +580,7 @@ describe("AgentRoster", () => {
 
       openCompactPicker("Copilot");
       const maya = screen.getByRole("menuitem", { name: /Maya/ });
-      expect(within(maya).queryByLabelText("Locked")).not.toBeNull();
+      expect(within(maya).queryByText("Locked")).not.toBeNull();
       fireEvent.click(maya);
 
       expect(onOpenLocked).toHaveBeenCalledWith("maya");
@@ -612,13 +612,13 @@ describe("AgentRoster", () => {
       openCompactPicker("Copilot");
 
       expect(
-        within(screen.getByRole("menuitem", { name: /Leo/ })).queryByLabelText("Pinned")
+        within(screen.getByRole("menuitem", { name: /Leo/ })).queryByText("Pinned")
       ).not.toBeNull();
       expect(
-        within(screen.getByRole("menuitem", { name: /Coco/ })).queryByLabelText("Pinned")
+        within(screen.getByRole("menuitem", { name: /Coco/ })).queryByText("Pinned")
       ).toBeNull();
       expect(
-        within(screen.getByRole("menuitem", { name: /New teammate/ })).queryByLabelText("Locked")
+        within(screen.getByRole("menuitem", { name: /New teammate/ })).queryByText("Locked")
       ).not.toBeNull();
     });
 
@@ -678,7 +678,7 @@ describe("AgentRoster", () => {
 
       openMoreMenu(3);
       const items = screen.getAllByRole("menuitem");
-      expect(items.map((item) => within(item).queryByLabelText("Locked"))).not.toContain(null);
+      expect(items.map((item) => within(item).queryByText("Locked"))).not.toContain(null);
       fireEvent.click(items[1]);
 
       expect(onOpenLocked).toHaveBeenCalledWith("kai");
@@ -712,7 +712,7 @@ describe("AgentRoster", () => {
 
       openMoreMenu(3);
       const items = screen.getAllByRole("menuitem");
-      expect(items.map((item) => !!within(item).queryByLabelText("Locked"))).toEqual([
+      expect(items.map((item) => !!within(item).queryByText("Locked"))).toEqual([
         false,
         true,
         false,

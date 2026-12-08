@@ -54,7 +54,7 @@ const FileRow: React.FC<FileRowProps> = ({ change, onOpen }) => {
     <div className="tw-relative tw-flex tw-flex-col tw-gap-0.5 tw-px-3 tw-py-1.5 hover:tw-bg-modifier-hover">
       <button
         type="button"
-        title={change.path}
+        aria-label={change.path}
         onClick={() => onOpen(change)}
         className="tw-absolute tw-inset-0 tw-size-full tw-cursor-pointer !tw-rounded-none tw-border-none !tw-bg-transparent tw-p-0 !tw-shadow-none focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
       />

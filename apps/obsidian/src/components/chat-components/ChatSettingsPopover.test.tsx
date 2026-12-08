@@ -46,7 +46,7 @@ describe("ChatSettingsPopover", () => {
       const select = openSettings();
       expect(select.value).toBe("");
       expect(select.selectedOptions[0].text).toBe("Default (AGENTS.md)");
-      expect(screen.getByTitle("Open the source file")).toHaveProperty("disabled", true);
+      expect(screen.getByLabelText("Open the source file")).toHaveProperty("disabled", true);
       expect(screen.queryByText("Legacy default (Default)")).toBeNull();
     });
 
@@ -54,7 +54,7 @@ describe("ChatSettingsPopover", () => {
       mockSessionPrompt = "Writing coach";
       const select = openSettings();
       expect(select.value).toBe("Writing coach");
-      expect(screen.getByTitle("Open the source file")).toHaveProperty("disabled", false);
+      expect(screen.getByLabelText("Open the source file")).toHaveProperty("disabled", false);
 
       fireEvent.change(select, { target: { value: "" } });
       expect(select.selectedOptions[0].text).toBe("Default (AGENTS.md)");

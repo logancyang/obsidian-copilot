@@ -122,7 +122,7 @@ describe("ModelEnableList", () => {
         defaultOpenGroupKey: "provider-b",
       });
       expect(groupState("Provider A")).toBe("closed");
-      expect(screen.getByTitle("2 selected").textContent).toBe("2");
+      expect(screen.getByText("2").hasAttribute("title")).toBe(false);
     });
 
     it("omits the selected-model badge for a provider with no selected models (https://github.com/Brevilabs/obsidian-copilot-private/issues/631)", () => {

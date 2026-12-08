@@ -32,9 +32,9 @@ const EMPTY_CHAT_FILE_CHANGES: readonly TurnFileChange[] = Object.freeze([]);
 
 // A file changed in several turns reads as one change from before its first change to after its last, as a turn
 // folds its own edits, so a file the chat created stays new. https://github.com/Brevilabs/obsidian-copilot-private/issues/839
-export function buildChatFileChanges(
+function chatFileSpans(
   messages: readonly AgentChatMessage[]
-): readonly TurnFileChange[] {
+): Map<string, { first: TurnFileChange; last: TurnFileChange }> {
   const spans = new Map<string, { first: TurnFileChange; last: TurnFileChange }>();
   for (const message of [...messages].reverse()) {
     const changes = [...(message.fileChanges ?? [])].sort((a, b) => a.path.localeCompare(b.path));
@@ -44,10 +44,26 @@ export function buildChatFileChanges(
       else spans.set(change.path, { first: change, last: change });
     }
   }
-  const merged = [...spans.values()].flatMap(
+  return spans;
+}
+
+export function buildChatFileChanges(
+  messages: readonly AgentChatMessage[]
+): readonly TurnFileChange[] {
+  const merged = [...chatFileSpans(messages).values()].flatMap(
     ({ first, last }) => buildTurnFileChange(last.path, first.before, last.after) ?? []
   );
   return merged.length > 0 ? merged : EMPTY_CHAT_FILE_CHANGES;
+}
+
+// Counting skips the line diffs, since the count re-runs on every streamed message update.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+export function countChatFileChanges(messages: readonly AgentChatMessage[]): number {
+  let count = 0;
+  for (const { first, last } of chatFileSpans(messages).values()) {
+    if (first.before !== last.after) count += 1;
+  }
+  return count;
 }
 
 function diffSidePath(fileName: string | undefined): string | null {

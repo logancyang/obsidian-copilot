@@ -10,29 +10,21 @@ interface FakeItem {
   url?: string;
   title?: string;
   ctime?: number;
+  items?: FakeItem[];
 }
 
 function makeBookmarksInstance(items: FakeItem[] = []) {
   const instance = {
     items,
-    urlBookmarkLookup: {} as Record<string, FakeItem>,
     addItem: jest.fn((item: FakeItem) => {
       instance.items.push(item);
-      rebuild();
     }),
     removeItem: jest.fn((item: FakeItem) => {
-      instance.items.splice(instance.items.indexOf(item), 1);
-      rebuild();
+      const group = instance.items.find((entry) => entry.items?.includes(item));
+      const list = group?.items ?? instance.items;
+      list.splice(list.indexOf(item), 1);
     }),
   };
-  const rebuild = () => {
-    instance.urlBookmarkLookup = Object.fromEntries(
-      instance.items
-        .filter((item) => item.type === "url")
-        .map((item): [string, FakeItem] => [item.url ?? "", item])
-    );
-  };
-  rebuild();
   return instance;
 }
 
@@ -91,6 +83,19 @@ describe("obsidianBookmarks", () => {
       expect(instance.items).toEqual([other]);
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/4829 finds and removes a chat bookmark the user moved into a bookmark group", () => {
+      const chat: FakeItem = { type: "url", url: CHAT_URL, title: "Plan" };
+      const group: FakeItem = { type: "group", title: "Chats", items: [chat] };
+      const instance = makeBookmarksInstance([group]);
+      const bookmarks = requireUrlBookmarks(appWithBookmarks(instance));
+
+      expect(bookmarks.has(CHAT_URL)).toBe(true);
+      bookmarks.remove(CHAT_URL);
+
+      expect(instance.removeItem).toHaveBeenCalledWith(chat);
+      expect(group.items).toEqual([]);
+    });
+
     it("removes nothing when no bookmark points at the URL", () => {
       const instance = makeBookmarksInstance([{ type: "url", url: "https://example.com" }]);
 
@@ -108,7 +113,7 @@ describe("obsidianBookmarks", () => {
         getUrlBookmarks(appWithBookmarks({ ...makeBookmarksInstance(), removeItem: undefined }))
       ).toBeNull();
       expect(
-        getUrlBookmarks(appWithBookmarks({ ...makeBookmarksInstance(), urlBookmarkLookup: null }))
+        getUrlBookmarks(appWithBookmarks({ ...makeBookmarksInstance(), items: null }))
       ).toBeNull();
       expect(getUrlBookmarks({} as App)).toBeNull();
     });

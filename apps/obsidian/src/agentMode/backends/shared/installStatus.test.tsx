@@ -31,16 +31,15 @@ describe("installStatus", () => {
       expect(installBadge({ kind: "absent" })).toBeNull();
     });
 
-    it("returns a destructive 'Error' badge carrying the message as a tooltip", () => {
+    it("returns a destructive 'Error' badge without a hover tooltip", () => {
       const state: InstallState = { kind: "error", message: "boom" };
       expect(installBadge(state)).toEqual({
         label: "Error",
         variant: "destructive",
-        title: "boom",
       });
     });
 
-    it("returns a shared incompatible-version badge with the requirement as a tooltip", () => {
+    it("returns a shared incompatible-version badge without a hover tooltip", () => {
       const state: InstallState = {
         kind: "incompatible",
         source: "custom",
@@ -51,7 +50,6 @@ describe("installStatus", () => {
       expect(installBadge(state)).toEqual({
         label: "Incompatible version",
         variant: "destructive",
-        title: state.message,
       });
     });
 

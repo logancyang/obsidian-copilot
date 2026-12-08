@@ -56,8 +56,10 @@ class FakeManager {
   active = NONE;
   readonly listeners = new Set<() => void>();
   readonly events: string[] = [];
-  openGlobalLanding = jest.fn(async () => {
-    this.events.push("landing");
+  starting = false;
+  getIsStarting = () => this.starting;
+  createSession = jest.fn(async () => {
+    this.events.push("new chat");
   });
   openProjectLanding = jest.fn(async (projectId: string) => {
     this.events.push(`landing:${projectId}`);
@@ -148,6 +150,7 @@ function renderSidebar(
       manager.events.push("view");
       return null;
     }),
+    onClose: jest.fn(),
   };
   render(
     <AppContext.Provider value={plugin.app as unknown as App}>
@@ -155,6 +158,7 @@ function renderSidebar(
         manager={manager as unknown as AgentSessionManager}
         plugin={plugin as unknown as CopilotPlugin}
         customAgents={customAgents}
+        onClose={plugin.onClose}
       />
     </AppContext.Provider>
   );
@@ -169,7 +173,7 @@ function rowTitles(): string[] {
     )
     .filter(
       (button) =>
-        !/^(New chat|New project|Search chats|Sidebar options|More actions|Show more|Pin chat|Unpin chat|Archive chat)/.test(
+        !/^(New chat|New project|Search chats|Sidebar options|Close Copilot Navigator|More actions|Show more|Pin chat|Unpin chat|Archive chat)/.test(
           button.getAttribute("aria-label") ?? button.textContent ?? ""
         )
     )
@@ -288,7 +292,7 @@ describe("SessionsSidebar", () => {
       await waitFor(() => expect(rowTitles()).toEqual(["Live chat"]));
     });
 
-    it("opens the clicked chat through the plugin, which also reveals the Agent view for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
+    it("opens the clicked chat through the plugin, which also reveals the Agent view, and closes the Navigator so the chat shows, for https://github.com/Brevilabs/obsidian-copilot-private/issues/801 and https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const manager = new FakeManager();
       manager.items = [chat("chats/a.md", "Alpha", 1_000)];
       const plugin = renderSidebar(manager);
@@ -296,6 +300,7 @@ describe("SessionsSidebar", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Alpha" }));
 
       await waitFor(() => expect(plugin.loadChatById).toHaveBeenCalledWith("chats/a.md"));
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
     });
 
     it("tells the user when the chat cannot be opened for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
@@ -342,9 +347,9 @@ describe("SessionsSidebar", () => {
       renderSidebar(manager);
 
       const row = (name: RegExp) => screen.findByRole("button", { name });
-      expect(within(await row(/Runner/)).getByLabelText("Responding")).toBeTruthy();
-      expect(within(await row(/Waiter/)).getByLabelText("Waiting for permission")).toBeTruthy();
-      expect(within(await row(/Reader/)).getByLabelText("Unread result")).toBeTruthy();
+      expect(within(await row(/Runner/)).getByText("Responding")).toBeTruthy();
+      expect(within(await row(/Waiter/)).getByText("Waiting for permission")).toBeTruthy();
+      expect(within(await row(/Reader/)).getByText("Unread result")).toBeTruthy();
       expect(within(await row(/Idler/)).queryByRole("img")).toBeNull();
     });
 
@@ -375,23 +380,34 @@ describe("SessionsSidebar", () => {
       );
     });
 
-    it("reveals the Agent view once the new global chat is open, so its composer takes the focus for https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
+    it("starts New chat where the user is, as the tab strip's + does, closes the Navigator and reveals the Agent view so its composer takes the focus for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const manager = new FakeManager();
       manager.items = [chat("a.md", "Alpha", 1_000)];
-      renderSidebar(manager);
+      const plugin = renderSidebar(manager);
       await screen.findByRole("button", { name: "Alpha" });
 
       fireEvent.click(screen.getByRole("button", { name: "New chat" }));
 
-      await waitFor(() => expect(manager.openGlobalLanding).toHaveBeenCalledTimes(1));
-      expect(manager.events).toEqual(["landing", "view"]);
+      await waitFor(() => expect(manager.events).toEqual(["new chat", "view"]));
+      expect(manager.createSession).toHaveBeenCalledWith();
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores New chat while another chat is still starting, as the tab strip's + does, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      const manager = new FakeManager();
+      manager.starting = true;
+      renderSidebar(manager);
+
+      fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
+
+      expect(manager.createSession).not.toHaveBeenCalled();
     });
 
     it("reports a failed new chat without throwing for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
       const manager = new FakeManager();
       manager.items = [chat("a.md", "Alpha", 1_000)];
       const failure = new Error("spawn failed");
-      manager.openGlobalLanding.mockRejectedValueOnce(failure);
+      manager.createSession.mockRejectedValueOnce(failure);
       renderSidebar(manager);
       await screen.findByRole("button", { name: "Alpha" });
 
@@ -646,10 +662,10 @@ describe("SessionsSidebar", () => {
       expect(projects.map((project) => project.id)).toEqual(["shelved"]);
     });
 
-    it("reveals the Agent view after entering a project opened from the Archived dialog for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", async () => {
+    it("reveals the Agent view after entering a project opened from the Archived dialog, and closes the Navigator so the project shows, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802 and https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const manager = new FakeManager();
       manager.items = [chat("a.md", "Alpha", 1_000)];
-      renderSidebar(manager);
+      const plugin = renderSidebar(manager);
       await screen.findByRole("button", { name: "Alpha" });
       fireEvent.pointerDown(screen.getByRole("button", { name: "Sidebar options" }), {
         button: 0,
@@ -661,6 +677,25 @@ describe("SessionsSidebar", () => {
       await actions.onOpenProject("shelved");
 
       expect(manager.events).toEqual(["enter:shelved", "view"]);
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens a chat picked in the Archived dialog and closes the Navigator so the chat shows, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      const manager = new FakeManager();
+      manager.items = [chat("a.md", "Alpha", 1_000)];
+      const plugin = renderSidebar(manager);
+      await screen.findByRole("button", { name: "Alpha" });
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Sidebar options" }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      fireEvent.click(screen.getByRole("menuitem", { name: "View archived" }));
+
+      const [, , , actions] = jest.mocked(ArchivedChatsModal).mock.calls[0];
+      await actions.onOpen("shelved.md");
+
+      expect(plugin.loadChatById).toHaveBeenCalledWith("shelved.md");
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
     });
 
     it("leaves the project when the open project is deleted from its folder menu, as the landing list does, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", async () => {
@@ -702,15 +737,16 @@ describe("SessionsSidebar", () => {
       expect(plugin.activateAgentView).not.toHaveBeenCalled();
     });
 
-    it("opens the project landing from the folder's plus without expanding the folder for https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
+    it("opens the project landing from the folder's plus without expanding the folder, and closes the Navigator so the landing shows, for https://github.com/Brevilabs/obsidian-copilot-private/issues/803 and https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       projectsState.updateCachedProjectRecords([projectRecord("garden", "Garden plans")]);
       const manager = new FakeManager();
       manager.items = [chat("b.md", "Seedling notes", 2_000, { projectId: "garden" })];
-      renderSidebar(manager);
+      const plugin = renderSidebar(manager);
 
       fireEvent.click(await screen.findByRole("button", { name: "New chat in Garden plans" }));
 
       await waitFor(() => expect(manager.events).toEqual(["landing:garden", "view"]));
+      expect(plugin.onClose).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("button", { name: "Seedling notes" })).toBeNull();
     });
 

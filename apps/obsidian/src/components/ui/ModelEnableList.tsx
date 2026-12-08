@@ -56,11 +56,7 @@ const EnabledCountBadge: React.FC<EnabledCountBadgeProps> = ({ rows }) => {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/631
   if (count === 0) return null;
   return (
-    <Badge
-      variant="accent"
-      title={`${count} selected`}
-      className="tw-shrink-0 tw-px-1.5 tw-py-0 tw-font-normal"
-    >
+    <Badge variant="accent" className="tw-shrink-0 tw-px-1.5 tw-py-0 tw-font-normal">
       {count}
     </Badge>
   );

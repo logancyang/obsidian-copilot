@@ -39,6 +39,7 @@ const meta = {
     onCreateProject: async () => {},
     onProjectDeleted: () => {},
     onViewArchived: () => {},
+    onClose: () => {},
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<SessionsSidebarPanelProps>;

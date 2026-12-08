@@ -92,7 +92,7 @@ describe("AgentFacePicker", () => {
     it(`holds the grid's place with twelve shimmering round placeholders, hidden from screen readers, and says the faces are loading, while they load (${ISSUE})`, () => {
       render(<AgentFacePicker presets={{ status: "loading" }} onPick={jest.fn()} />);
 
-      const grid = screen.getByRole("group", { name: "Preset faces" });
+      const grid = screen.getByRole("group", { name: "Pick a face" });
       expect(grid.className).toContain("tw-grid-cols-6");
       expect(within(grid).getByText("Loading faces").className).toContain("tw-sr-only");
       expect(within(grid).queryAllByRole("button")).toEqual([]);
@@ -111,8 +111,9 @@ describe("AgentFacePicker", () => {
     it(`replaces the placeholders with the loaded faces in the same grid (${ISSUE})`, () => {
       render(<AgentFacePicker presets={PRESETS} onPick={jest.fn()} />);
 
-      const grid = screen.getByRole("group", { name: "Preset faces" });
+      const grid = screen.getByRole("group", { name: "Pick a face" });
       expect(grid.className).toContain("tw-grid-cols-6");
+      expect(grid.hasAttribute("aria-label")).toBe(false);
       expect(within(grid).getAllByRole("button")).toHaveLength(2);
       expect(within(grid).queryByText("Loading faces")).toBeNull();
       expect(grid.querySelectorAll('[aria-hidden="true"]:not(svg):not(img)')).toHaveLength(0);
@@ -125,7 +126,7 @@ describe("AgentFacePicker", () => {
         screen.getByText("Couldn't load the preset faces. You can upload an image.")
       ).not.toBeNull();
       expect(screen.getByRole("button", { name: "Upload image" })).not.toBeNull();
-      expect(screen.queryByRole("group", { name: "Preset faces" })).toBeNull();
+      expect(screen.queryByRole("group", { name: "Pick a face" })).toBeNull();
       expect(screen.queryByText("Loading faces")).toBeNull();
     });
 

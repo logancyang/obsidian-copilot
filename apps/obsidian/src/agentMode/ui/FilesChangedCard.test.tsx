@@ -45,7 +45,7 @@ function row(name: RegExp): HTMLElement {
 }
 
 function rowNames(): string[] {
-  return screen.getAllByRole("button").map((row) => row.getAttribute("title") ?? "");
+  return screen.getAllByRole("button").map((row) => row.getAttribute("aria-label") ?? "");
 }
 
 describe("FilesChangedCard", () => {

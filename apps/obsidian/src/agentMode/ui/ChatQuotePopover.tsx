@@ -30,7 +30,7 @@ export function ChatQuoteCommentForm({
       <QuotedPassage text={passage} className="tw-line-clamp-3 tw-text-xs" />
       <Textarea
         autoFocus
-        aria-label="Comment"
+        label="Comment"
         placeholder="Add a comment"
         value={comment}
         onChange={(event) => setComment(event.target.value)}

@@ -40,14 +40,17 @@ const LINK_SAVED = "obsidian://copilot-chat?vault=Notes&id=epoch%3A3000";
 
 function makeBookmarks(urls: string[] = []) {
   const bookmarks = {
-    urlBookmarkLookup: Object.fromEntries(
-      urls.map((url) => [url, { type: "url", url, title: url }])
-    ) as Record<string, { type: string; url: string; title: string; ctime?: number }>,
+    items: urls.map((url) => ({ type: "url", url, title: url })) as Array<{
+      type: string;
+      url: string;
+      title: string;
+      ctime?: number;
+    }>,
     addItem: jest.fn((item: { type: string; url: string; title: string }) => {
-      bookmarks.urlBookmarkLookup[item.url] = item;
+      bookmarks.items.push(item);
     }),
-    removeItem: jest.fn((item: { url: string }) => {
-      delete bookmarks.urlBookmarkLookup[item.url];
+    removeItem: jest.fn((item: { type: string; url: string; title: string }) => {
+      bookmarks.items.splice(bookmarks.items.indexOf(item), 1);
     }),
   };
   return bookmarks;
@@ -579,7 +582,7 @@ describe("useAgentHistoryControls", () => {
         await result.current.deleteChat("chats/agent__a.md");
       });
 
-      expect(Object.keys(bookmarks.urlBookmarkLookup)).toEqual([LINK_SAVED]);
+      expect(bookmarks.items.map((entry) => entry.url)).toEqual([LINK_SAVED]);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/694 still deletes the chat and reloads history when removing its bookmark throws", async () => {
@@ -614,7 +617,7 @@ describe("useAgentHistoryControls", () => {
         await expect(result.current.deleteChat("chats/agent__a.md")).rejects.toThrow();
       });
 
-      expect(Object.keys(bookmarks.urlBookmarkLookup)).toEqual([LINK_A]);
+      expect(bookmarks.items.map((entry) => entry.url)).toEqual([LINK_A]);
     });
 
     it("reports a saved chat as bookmarked when the Bookmarks pane holds its chat link", async () => {
@@ -691,9 +694,9 @@ describe("useAgentHistoryControls", () => {
         await result.current.setChatBookmarked("chats/agent__a.md", "Plan the launch", true);
       });
 
-      expect(bookmarks.urlBookmarkLookup[LINK_A]).toEqual(
-        expect.objectContaining({ type: "url", url: LINK_A, title: "Plan the launch" })
-      );
+      expect(bookmarks.items).toEqual([
+        expect.objectContaining({ type: "url", url: LINK_A, title: "Plan the launch" }),
+      ]);
       expect(Notice).toHaveBeenCalledWith("Bookmarked.");
     });
 
@@ -707,7 +710,7 @@ describe("useAgentHistoryControls", () => {
         await result.current.setChatBookmarked("chats/agent__a.md", "Plan the launch", false);
       });
 
-      expect(bookmarks.urlBookmarkLookup).toEqual({});
+      expect(bookmarks.items).toEqual([]);
       expect(Notice).toHaveBeenCalledWith("Removed from bookmarks.");
     });
 
@@ -728,7 +731,7 @@ describe("useAgentHistoryControls", () => {
       });
 
       expect(manager.ensureChatNote).toHaveBeenCalledWith(NATIVE_ID);
-      expect(Object.keys(bookmarks.urlBookmarkLookup)).toEqual([LINK_SAVED]);
+      expect(bookmarks.items.map((entry) => entry.url)).toEqual([LINK_SAVED]);
       expect(result.current.chatHistoryItems).toEqual([{ id: "chats/saved.md" }]);
     });
 
@@ -760,9 +763,9 @@ describe("useAgentHistoryControls", () => {
       });
 
       expect(manager.saveActiveSession).toHaveBeenCalledTimes(1);
-      expect(bookmarks.urlBookmarkLookup[LINK_SAVED]).toEqual(
-        expect.objectContaining({ type: "url", url: LINK_SAVED, title: "Saved chat" })
-      );
+      expect(bookmarks.items).toEqual([
+        expect.objectContaining({ type: "url", url: LINK_SAVED, title: "Saved chat" }),
+      ]);
       expect(Notice).toHaveBeenCalledWith("Bookmarked.");
     });
 
@@ -778,9 +781,9 @@ describe("useAgentHistoryControls", () => {
         await result.current.setActiveChatBookmarked(true);
       });
 
-      expect(bookmarks.urlBookmarkLookup[LINK_SAVED]).toEqual(
-        expect.objectContaining({ url: LINK_SAVED, title: "Renamed chat" })
-      );
+      expect(bookmarks.items).toEqual([
+        expect.objectContaining({ url: LINK_SAVED, title: "Renamed chat" }),
+      ]);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/702 removes the open chat's bookmark through its saved note without resaving the chat", async () => {
@@ -798,7 +801,7 @@ describe("useAgentHistoryControls", () => {
 
       expect(manager.getSessionSourcePath).toHaveBeenCalledWith("live-1");
       expect(manager.saveActiveSession).not.toHaveBeenCalled();
-      expect(bookmarks.urlBookmarkLookup).toEqual({});
+      expect(bookmarks.items).toEqual([]);
       expect(Notice).toHaveBeenCalledWith("Removed from bookmarks.");
     });
 
@@ -934,7 +937,7 @@ describe("useAgentHistoryControls", () => {
         await result.current.deleteChats(["chats/agent__a.md", "chats/saved.md"]);
       });
 
-      expect(Object.keys(bookmarks.urlBookmarkLookup)).toEqual([]);
+      expect(bookmarks.items.map((entry) => entry.url)).toEqual([]);
     });
   });
 

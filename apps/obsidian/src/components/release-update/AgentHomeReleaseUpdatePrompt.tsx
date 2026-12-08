@@ -16,9 +16,10 @@ export function AgentHomeReleaseUpdatePrompt({
   version,
   video,
 }: AgentHomeReleaseUpdatePromptProps): React.ReactElement {
+  const headingId = React.useId();
   return (
     <section
-      aria-label={`Copilot ${version} update available`}
+      aria-labelledby={headingId}
       className="copilot-divider-t tw-absolute tw-inset-x-0 tw-bottom-0 tw-z-popover tw-bg-secondary tw-p-4 tw-text-normal tw-shadow-lg"
       data-agent-home-release-update="bottom-banner"
       role="status"
@@ -38,7 +39,9 @@ export function AgentHomeReleaseUpdatePrompt({
           <ArrowUpCircle aria-hidden="true" className="tw-size-4" />
         </span>
         <div className="tw-min-w-0">
-          <div className="tw-text-ui-medium tw-font-semibold">Copilot {version} is ready</div>
+          <div id={headingId} className="tw-text-ui-medium tw-font-semibold">
+            Copilot {version} is ready
+          </div>
           <p className="tw-mb-0 tw-mt-1 tw-text-ui-smaller tw-text-muted">
             Review what changed before updating Copilot in this vault.
           </p>

@@ -53,6 +53,7 @@ export function AgentHomeShelf({
   const requested = sections.find((s) => s.id === activeId);
   const active = requested && !requested.disabled ? requested : firstSelectable;
   const panelId = useId();
+  const loneSectionTitleId = useId();
 
   const tabId = (sectionId: string) => `${panelId}-tab-${sectionId}`;
 
@@ -67,7 +68,10 @@ export function AgentHomeShelf({
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/804
   if (sections.length === 1) {
     return (
-      <section aria-label={active.title} className={frameClassName}>
+      <section aria-labelledby={loneSectionTitleId} className={frameClassName}>
+        <span id={loneSectionTitleId} className="tw-sr-only">
+          {active.title}
+        </span>
         <AgentHomeShelfViewport>{active.renderBody()}</AgentHomeShelfViewport>
       </section>
     );
