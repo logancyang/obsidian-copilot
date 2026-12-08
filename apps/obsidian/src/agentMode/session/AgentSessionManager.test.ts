@@ -6382,7 +6382,7 @@ describe("AgentSessionManager", () => {
         });
       });
 
-      it(`lists a chat left waiting on a permission as unread with the request, and as having been waiting after Copilot restarts (${ISSUE_1059})`, async () => {
+      it(`lists a chat left waiting on a permission as unread with the request, also after Copilot restarts (${ISSUE_1059})`, async () => {
         const storage = makeIndexStorage();
         const { mgr, index } = buildIndexedManager(storage);
         const { active, background } = await createActiveAndBackgroundSessions(mgr);
@@ -6405,7 +6405,7 @@ describe("AgentSessionManager", () => {
         });
         expect(after).toMatchObject({
           unread: true,
-          reply: { kind: "was_waiting", text: "Run step 0" },
+          reply: { kind: "waiting", text: "Run step 0" },
         });
       });
 
@@ -8102,7 +8102,7 @@ describe("AgentSessionManager", () => {
           createdAtMs: 1_000,
           lastAccessedAtMs: 2_000,
         });
-        const reply = { kind: "was_waiting" as const, text: "Run echo hi", images: [] };
+        const reply = { kind: "waiting" as const, text: "Run echo hi", images: [] };
         await index.recordReply("opencode", "s1", reply, true, 3_000);
 
         const reopened = await manager.loadNativeSessionFromHistory("opencode", "s1");

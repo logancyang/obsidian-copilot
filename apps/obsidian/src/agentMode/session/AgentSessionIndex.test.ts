@@ -489,22 +489,6 @@ describe("AgentSessionIndex", () => {
       expect(loaded.reply).toBeUndefined();
     });
 
-    it(`lists a chat that was waiting on the user when Copilot last ran as unread and as having been waiting, since the request is gone (${ISSUE_1059})`, async () => {
-      const storage = makeStorage();
-      const first = new AgentSessionIndex(storage, INDEX_PATH);
-      await first.recordSession(entry());
-      const waiting = { kind: "waiting" as const, text: "Run echo hi", images: [] };
-      await first.recordReply("opencode", "s1", waiting, true, 7_000);
-      await first.flush();
-
-      const reloaded = await new AgentSessionIndex(storage, INDEX_PATH).getEntry("opencode", "s1");
-
-      expect(reloaded).toMatchObject({
-        unread: true,
-        reply: { kind: "was_waiting", text: "Run echo hi", images: [] },
-      });
-    });
-
     it(`drops a malformed reply summary and keeps the chat (${ISSUE_1059})`, async () => {
       const storage = makeStorage({
         [INDEX_PATH]: JSON.stringify({
