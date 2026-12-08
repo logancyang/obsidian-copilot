@@ -39,9 +39,11 @@ When a page is open in the desktop Web Viewer, Copilot Chat attaches it as an **
 
 On desktop, selecting text in a note with the mouse shows **Add to chat** above it. It adds the passage to Copilot Chat as a quote and opens a comment box over it in the note. Type a comment if you want one, or click away to keep the plain quote. With several cursors, each selected passage becomes its own quote. Reading view quotes show the note path without line numbers. In editing view, the passage stays highlighted in the note until you send; click it or its badge to edit its comment there. In Live Preview, **Quick Ask** sits beside **Add to chat**. Selecting note text without choosing **Add to chat** attaches nothing.
 
+To stop these buttons from showing on every selection, turn off **Note selection toolbar** in settings. In editing view, you can always right-click selected text and choose **Copilot → Add to chat**, or run **Add note selection to chat** from the command palette or with a hotkey. Both work the same way.
+
 Text selected in the desktop Web Viewer, a PDF, or an agent turn's diff tab, and cards or shapes selected in a Canvas or an Excalidraw drawing, are attached as you select them, in Copilot Chat and Quick Chat. Selection badges show the start of the selected text; hover over one to see the full excerpt and its source, and review or remove it before sending. For text selected in the Web Viewer, you can also run **Add web selection to chat context**. Copilot sends the selected excerpt together with the active web tab it came from.
 
-The editor's Copilot menu contains Quick Ask, quick commands, and custom commands.
+The editor's Copilot menu contains Add to chat (when note text is selected), Quick Ask, quick commands, and custom commands.
 
 To point at part of a reply, select text in one message and choose **Add to chat**. Type a comment on it if you want one, or click away to keep the plain quote. The passage stays highlighted until you send. Select the highlight or its badge to edit the comment, or choose **Delete** to remove it.
 

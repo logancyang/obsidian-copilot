@@ -62,6 +62,8 @@ function customCommand(title: string, order: number, showInContextMenu: boolean)
   };
 }
 
+const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
+
 function findItem(menu: TestMenu, title: string): TestMenuItem | undefined {
   return menu.items.find((item) => item.title === title);
 }
@@ -104,6 +106,41 @@ describe("contextMenu", () => {
 
       findItem(findItem(menu, "Copilot")!.submenu!, "Quick Ask")?.click?.();
       expect(executeCommandById).toHaveBeenCalledWith(`copilot:${COMMAND_IDS.TRIGGER_QUICK_ASK}`);
+    });
+
+    it(`offers Add to chat first, before Quick Ask, when there is a note selection to add, and choosing it runs the given action (${ISSUE_1105})`, () => {
+      jest.mocked(getCachedCustomCommands).mockReturnValue([]);
+      const executeCommandById = jest.fn();
+      const addToChat = jest.fn();
+      const menu = new TestMenu();
+
+      registerContextMenu(
+        menu as unknown as Menu,
+        { commands: { executeCommandById } } as unknown as App,
+        addToChat
+      );
+
+      const copilotMenu = findItem(menu, "Copilot")!.submenu!;
+      expect(copilotMenu.items.map((item) => item.title)).toEqual([
+        "Add to chat",
+        "Quick Ask",
+        "Trigger quick command",
+      ]);
+      findItem(copilotMenu, "Add to chat")?.click?.();
+      expect(addToChat).toHaveBeenCalledTimes(1);
+      expect(executeCommandById).not.toHaveBeenCalled();
+    });
+
+    it(`leaves Add to chat out when there is no note selection to add (${ISSUE_1105})`, () => {
+      jest.mocked(getCachedCustomCommands).mockReturnValue([]);
+      const menu = new TestMenu();
+
+      registerContextMenu(
+        menu as unknown as Menu,
+        { commands: { executeCommandById: jest.fn() } } as unknown as App
+      );
+
+      expect(findItem(findItem(menu, "Copilot")!.submenu!, "Add to chat")).toBeUndefined();
     });
   });
 });

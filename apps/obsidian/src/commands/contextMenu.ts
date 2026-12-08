@@ -16,7 +16,11 @@ function hasCommandManager(app: App): app is AppWithCommands {
   return typeof (app as Partial<AppWithCommands>).commands?.executeCommandById === "function";
 }
 
-export function registerContextMenu(menu: Menu, obsidianApp: App): void {
+export function registerContextMenu(
+  menu: Menu,
+  obsidianApp: App,
+  addSelectionToChat?: () => void
+): void {
   if (!hasCommandManager(obsidianApp)) return;
 
   const execute = (commandId: string): void => {
@@ -29,6 +33,12 @@ export function registerContextMenu(menu: Menu, obsidianApp: App): void {
 
     const submenu = item.submenu;
     if (!submenu) return;
+
+    if (addSelectionToChat) {
+      submenu.addItem((subItem) => {
+        subItem.setTitle("Add to chat").onClick(addSelectionToChat);
+      });
+    }
 
     submenu.addItem((subItem) => {
       subItem.setTitle("Quick Ask").onClick(() => {
