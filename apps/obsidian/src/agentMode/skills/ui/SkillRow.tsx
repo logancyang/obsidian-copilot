@@ -281,7 +281,7 @@ const MirroredLockdownMenu: React.FC<{
     "data-[highlighted]:tw-bg-transparent data-[highlighted]:tw-text-faint"
   );
   return (
-    <TooltipProvider delayDuration={120}>
+    <TooltipProvider>
       <DropdownMenuItem className="tw-gap-2.5 tw-text-ui-small" onSelect={onMigrate}>
         <Move className="tw-size-3.5" aria-hidden="true" />
         Migrate to shared folder

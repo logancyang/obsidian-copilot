@@ -30,7 +30,7 @@ export function TruncatedPillText({
   };
 
   return (
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider>
       <Tooltip open={open} onOpenChange={onOpenChange}>
         <TooltipTrigger asChild>
           <span className={cn("tw-inline-flex tw-items-center", maxWidth, className)}>

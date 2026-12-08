@@ -6,7 +6,7 @@ Notes related to the current note or chat, found by Miyo, in the start screen's 
 
 - rn-source: `Relevant to` names what the list is about: the open note, `Chat context` once the user works in the chat, or `—` when neither applies.
 - rn-list: related notes ranked by similarity, each with its folder, a percentage and bar, and `Outgoing link` or `Backlink` marks.
-- rn-preview: hovering a note shows a preview of it with its `Similarity`, `Add to chat`, and `Open note`.
+- rn-preview: resting the pointer on a note for a moment shows a preview of it with its `Similarity`, `Add to chat`, and `Open note`.
 - rn-add-to-chat: `Add to chat` attaches the note to the [chat input](chat-input.md).
 - rn-open: `Open note` or the note's title opens it in a new tab.
 - rn-live: the `Live` switch re-ranks the notes as the source changes.
@@ -22,7 +22,7 @@ Notes related to the current note or chat, found by Miyo, in the start screen's 
 
 - Source: open a note beside Copilot Chat and choose `Relevant Notes`. `Relevant to` names the note. Click into the chat input: it reads `Chat context`. Open another note: it names that note.
 - List: with a note open, the list shows related notes with percentages, highest first. Add a link from the open note to a listed note: that row shows the `Outgoing link` mark.
-- Preview: hover a listed note. A preview shows its text, `Similarity` with a percentage, `Add to chat`, and `Open note`.
+- Preview: rest the pointer on a listed note. After a moment, a preview shows its text, `Similarity` with a percentage, `Add to chat`, and `Open note`.
 - Add to chat: hover a row and choose `Add to chat`. The note shows as a chip in the chat input.
 - Open: hover a row and choose `Open note`. The note opens in a new tab.
 - Live: with `Live` on, edit the open note. The percentages and order update without reopening the note.
