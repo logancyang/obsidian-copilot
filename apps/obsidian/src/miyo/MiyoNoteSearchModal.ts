@@ -19,28 +19,19 @@ export interface NoteBooster {
   logOpened(file: TFile): void;
 }
 
-interface ResultList {
-  values: NoteMatch[] | null;
-  selectedItem: number;
-  setSuggestions(values: NoteMatch[]): void;
-  setSelectedItem(index: number, evt: Event | null): void;
-}
-
 interface ShownResults {
   readonly query: string;
   readonly rows: readonly NoteMatch[];
-  readonly miyoLatencyMs: number;
 }
+
+function ignore(): void {}
 
 export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   private wantedQuery = "";
   private running: Promise<NoteMatch[]> | null = null;
   private shown: ShownResults | null = null;
-  private boostTimer: number | undefined;
-  private listVersion = 0;
-  // SuggestModal has no public way to read or replace its rows or keep a highlight, so AI boost uses its result list directly.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-  private readonly resultList = (this as unknown as { chooser: ResultList }).chooser;
+  private settleTimer: number | undefined;
+  private wake: () => void = ignore;
 
   constructor(
     app: App,
@@ -50,6 +41,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     super(app);
     this.setPlaceholder("Search notes by meaning...");
     this.emptyStateText = MIYO_NOTE_SEARCH_PROMPT;
+    this.modalEl.addClass("copilot-search-prompt");
     this.scope.register(["Mod"], "Enter", (evt) => {
       this.selectActiveSuggestion(evt);
       return false;
@@ -61,27 +53,27 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     // A search still running when the dialog closes would otherwise land as the wanted query and start AI boost.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.wantedQuery = "";
-    this.cancelBoost();
+    this.dropPendingWork();
   }
 
   getSuggestions(query: string): NoteMatch[] | Promise<NoteMatch[]> {
-    // A space typed before the next word leaves the search unchanged, so the list keeps its AI boost order.
+    const wanted = query.trim();
+    // A space typed before the next word leaves the search unchanged, so the list and the work for it carry on.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    if (this.shown && this.shown.query === query.trim()) {
-      return this.resultList.values ?? (this.shown.rows as NoteMatch[]);
-    }
-    this.cancelBoost();
+    if (this.running && wanted === this.wantedQuery) return this.running;
+    if (!this.running && wanted === this.shown?.query) return this.shown.rows as NoteMatch[];
+    this.wantedQuery = wanted;
     this.shown = null;
-    this.wantedQuery = query.trim();
+    this.dropPendingWork();
+    this.setBusy(wanted !== "");
+    if (!wanted) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
     // Obsidian renders whichever search settles last, so one search runs at a time and every caller gets the newest query's results.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    if (this.running) return this.running;
-    if (!this.wantedQuery) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
-    this.running = this.searchNewestQuery();
+    this.running ??= this.searchNewestQuery();
     return this.running;
   }
 
-  renderSuggestion({ file, miyoScore, snippet }: NoteMatch, el: HTMLElement): void {
+  renderSuggestion({ file, snippet, aiScore }: NoteMatch, el: HTMLElement): void {
     el.addClass("mod-complex");
     const content = el.createDiv({ cls: "suggestion-content" });
     content.createDiv({ cls: "suggestion-title", text: file.basename });
@@ -99,14 +91,23 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
       cls: "tw-ml-1.5",
       text: new Date(file.stat.mtime).toLocaleDateString(undefined, { dateStyle: "medium" }),
     });
-    if (miyoScore !== null) {
-      const score = miyoScore.toFixed(2);
+    // The score shown is the one the list is sorted by, so rows AI boost did not judge show none.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    if (aiScore !== undefined) {
+      const score = aiScore.toFixed(2);
       details.createSpan({
         cls: "tw-ml-1.5",
         text: score,
-        attr: { "aria-label": `Miyo score ${score}` },
+        attr: { "aria-label": `AI boost score ${score}` },
       });
     }
+  }
+
+  selectSuggestion(value: NoteMatch, evt: MouseEvent | KeyboardEvent): void {
+    // While the typed query loads, the dimmed list still holds the previous query's rows, and Enter would open one of them.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    if (this.running && evt instanceof KeyboardEvent) return;
+    super.selectSuggestion(value, evt);
   }
 
   onChooseSuggestion({ file }: NoteMatch, evt: MouseEvent | KeyboardEvent): void {
@@ -123,13 +124,11 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
         const query = this.wantedQuery;
         if (!query) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
         try {
-          const startedAt = Date.now();
-          const matches = await this.searchNotes(query);
+          const rows = await this.rankNotes(query);
           if (query !== this.wantedQuery) continue;
           this.emptyStateText = MIYO_NOTE_SEARCH_NO_MATCHES;
-          this.shown = { query, rows: matches, miyoLatencyMs: Date.now() - startedAt };
-          this.scheduleBoost();
-          return matches as NoteMatch[];
+          this.shown = { query, rows };
+          return rows as NoteMatch[];
         } catch (error) {
           logError("Miyo note search failed", error);
           if (query !== this.wantedQuery) continue;
@@ -144,46 +143,55 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
       }
     } finally {
       this.running = null;
+      this.setBusy(false);
     }
   }
 
-  private scheduleBoost(): void {
-    const shown = this.shown;
-    if (!shown || shown.query.length < AI_BOOST_MIN_QUERY_LENGTH) return;
-    const version = this.listVersion;
-    this.boostTimer = window.setTimeout(() => {
-      // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-      logInfo("[Copilot search] Miyo", {
-        queryLength: shown.query.length,
-        results: shown.rows.length,
-        latencyMs: shown.miyoLatencyMs,
-      });
-      void this.booster.rerank(shown.query, shown.rows).then((boosted) => {
-        // A newer query or a closed dialog makes the ranking stale; a failed ranking leaves the list as it was.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-        if (boosted && version === this.listVersion) this.showRows(boosted);
-      });
-    }, AI_BOOST_SETTLE_MS);
+  private async rankNotes(query: string): Promise<readonly NoteMatch[]> {
+    const startedAt = Date.now();
+    const matches = await this.searchNotes(query);
+    // An empty list or a query this short gives AI boost nothing useful to rank, so it shows as soon as Miyo answers.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    const nothingToRank = matches.length === 0 || query.length < AI_BOOST_MIN_QUERY_LENGTH;
+    if (nothingToRank || query !== this.wantedQuery) return matches;
+    const miyoLatencyMs = Date.now() - startedAt;
+    // Showing Miyo's order and then re-sorting it moved rows under the user, so the list waits for AI boost and changes once per query.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    await this.untilQueryChanges(
+      new Promise<void>((done) => {
+        this.settleTimer = window.setTimeout(done, AI_BOOST_SETTLE_MS);
+      })
+    );
+    if (query !== this.wantedQuery) return matches;
+    // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    logInfo("[Copilot search] Miyo", {
+      queryLength: query.length,
+      results: matches.length,
+      latencyMs: miyoLatencyMs,
+    });
+    return (await this.untilQueryChanges(this.booster.rerank(query, matches))) ?? matches;
   }
 
-  private cancelBoost(): void {
-    this.listVersion++;
-    window.clearTimeout(this.boostTimer);
+  private untilQueryChanges<T>(work: Promise<T>): Promise<T | undefined> {
+    return Promise.race([
+      work,
+      new Promise<undefined>((done) => {
+        this.wake = () => done(undefined);
+      }),
+    ]);
+  }
+
+  private dropPendingWork(): void {
+    window.clearTimeout(this.settleTimer);
+    this.wake();
     // A boost waiting for the call in flight would still send its query after a newer query or a closed dialog.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.booster.cancel();
   }
 
-  private showRows(rows: readonly NoteMatch[]): void {
-    const list = this.resultList;
-    // A row the user moved to stays highlighted; the default first-row highlight follows AI boost's best match so Enter opens it.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    const highlighted = list.selectedItem > 0 ? list.values?.[list.selectedItem]?.file : undefined;
-    const shown = rows.slice(0, this.limit);
-    list.setSuggestions(shown);
-    const index = shown.findIndex(({ file }) => file === highlighted);
-    if (index > 0) list.setSelectedItem(index, null);
+  private setBusy(busy: boolean): void {
+    this.modalEl.setAttribute("aria-busy", String(busy));
   }
 
   private showNothing(message: string): NoteMatch[] {

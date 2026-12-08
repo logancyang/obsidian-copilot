@@ -1,11 +1,6 @@
 import { logInfo } from "@/logger";
 import { BOOST_MIYO_COUNT, type BoostCandidate } from "@/miyo/searchBoost/boostPool";
-import {
-  AI_BOOST_TIMEOUT_MS,
-  AiBooster,
-  type RerankClient,
-  rerankDocument,
-} from "@/miyo/searchBoost/reranker";
+import { AiBooster, type RerankClient, rerankDocument } from "@/miyo/searchBoost/reranker";
 import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
 import { setSettings } from "@/settings/model";
 import { readdirSync, readFileSync } from "fs";
@@ -146,12 +141,16 @@ describe("reranker", () => {
     });
 
     describe("rerank()", () => {
-      it("puts the candidates the reranker scored first, highest score first, and keeps the other rows below in their order, each row unchanged", async () => {
+      it("puts the candidates the reranker scored first, highest score first, each carrying its score, and keeps the other rows below in their order with no score (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const rerank = jest.fn().mockResolvedValue(scored([2, 0.71], [0, 0.32]));
 
         const reranked = await boosterWith(rerank).rerank("kowalczyk org chart", rows);
 
-        expect(reranked).toEqual([rows[2], rows[0], rows[1]]);
+        expect(reranked).toEqual([
+          { ...rows[2], aiScore: 0.71 },
+          { ...rows[0], aiScore: 0.32 },
+          rows[1],
+        ]);
       });
 
       it("keeps the pool's order for candidates with equal scores", async () => {
@@ -159,7 +158,7 @@ describe("reranker", () => {
 
         const reranked = await boosterWith(rerank).rerank("kowalczyk", rows);
 
-        expect(reranked).toEqual(rows);
+        expect(reranked).toEqual(rows.map((row) => ({ ...row, aiScore: 0.5 })));
       });
 
       it("sends the query and one document per Miyo note and file-name match, and no other file, in one request with each note's tags", async () => {
@@ -178,7 +177,7 @@ describe("reranker", () => {
         expect(documents[0]).toContain("Tags: crm");
       });
 
-      it("shows the Miyo snippet and score of a listed note that entered the pool as a file-name match below Miyo's top notes, while the reranker gets no snippet for it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      it("keeps the Miyo snippet of a listed note that entered the pool as a file-name match below Miyo's top notes, while the reranker gets no snippet for it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const topMiyoRows: NoteMatch[] = Array.from({ length: BOOST_MIYO_COUNT }, (_, index) => ({
           file: vaultFile(`Notes/Note ${index}.md`),
           miyoScore: 0.9,
@@ -202,7 +201,7 @@ describe("reranker", () => {
         const lisbonDocument = sentDocuments(rerank)[20];
         expect(lisbonDocument).toMatch(/^File: Lisbon\.md\n/);
         expect(lisbonDocument).not.toContain("Snippet:");
-        expect(reranked?.[0]).toEqual(listedLisbon);
+        expect(reranked?.[0]).toEqual({ ...listedLisbon, aiScore: 0.8 });
       });
 
       it("sends the reranker nothing about a note Miyo returned from a folder Copilot search leaves out, and keeps it below the judged rows (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
@@ -279,15 +278,18 @@ describe("reranker", () => {
         beforeEach(() => jest.useFakeTimers());
         afterEach(() => jest.useRealTimers());
 
-        it(`gives no ranking once the reranker takes ${AI_BOOST_TIMEOUT_MS} ms, and lets the next query call it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
+        it("gives no ranking once the reranker takes 1.5 s, so the dialog shows Miyo's order, and lets the next query call it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
           const rerank = jest
             .fn()
             .mockReturnValueOnce(new Promise<Ranking>(() => undefined))
             .mockResolvedValueOnce(scored([0, 0.5]));
           const booster = boosterWith(rerank);
 
-          const hung = booster.rerank("kowalczyk", rows);
-          await jest.advanceTimersByTimeAsync(AI_BOOST_TIMEOUT_MS);
+          let answered = false;
+          const hung = booster.rerank("kowalczyk", rows).finally(() => (answered = true));
+          await jest.advanceTimersByTimeAsync(1_499);
+          expect(answered).toBe(false);
+          await jest.advanceTimersByTimeAsync(1);
 
           await expect(hung).resolves.toBeNull();
           await expect(booster.rerank("kowalczyk crm", rows)).resolves.not.toBeNull();

@@ -19,6 +19,7 @@ export interface NoteMatch {
   readonly file: TFile;
   readonly miyoScore: number | null;
   readonly snippet: string | null;
+  readonly aiScore?: number;
 }
 
 export interface SearchableFiles {

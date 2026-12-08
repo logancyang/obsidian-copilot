@@ -58,22 +58,6 @@ function idleBooster(): NoteBooster {
   return { rerank: jest.fn().mockResolvedValue(null), cancel: jest.fn(), logOpened: jest.fn() };
 }
 
-interface ResultList {
-  values: NoteMatch[] | null;
-  selectedItem: number;
-  setSuggestions(values: NoteMatch[]): void;
-}
-
-function resultListOf(modal: MiyoNoteSearchModal): ResultList {
-  return (modal as unknown as { chooser: ResultList }).chooser;
-}
-
-async function showResults(modal: MiyoNoteSearchModal, query: string): Promise<NoteMatch[]> {
-  const shown = await modal.getSuggestions(query);
-  resultListOf(modal).setSuggestions(shown);
-  return shown;
-}
-
 function boosterAnswering(...rankings: Array<Promise<readonly NoteMatch[] | null>>) {
   const rerank = jest.fn();
   rankings.forEach((ranking) => rerank.mockReturnValueOnce(ranking));
@@ -121,7 +105,10 @@ describe("MiyoNoteSearchModal", () => {
         const search = jest.fn().mockResolvedValue([note]);
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, search, idleBooster());
 
-        await expect(modal.getSuggestions("  how to stay calm ")).resolves.toEqual([note]);
+        const shown = modal.getSuggestions("  how to stay calm ");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+
+        await expect(shown).resolves.toEqual([note]);
         expect(search).toHaveBeenCalledWith("how to stay calm");
       });
 
@@ -134,7 +121,7 @@ describe("MiyoNoteSearchModal", () => {
         expect(search).not.toHaveBeenCalled();
       });
 
-      it("says no notes matched when Miyo finds nothing", async () => {
+      it("says no notes matched at once, with no AI boost, when Miyo finds nothing", async () => {
         const modal = new MiyoNoteSearchModal(
           appWithLeaf().app,
           jest.fn().mockResolvedValue([]),
@@ -171,6 +158,7 @@ describe("MiyoNoteSearchModal", () => {
         await newestSearched;
         expect(search).toHaveBeenLastCalledWith("stoic");
         latest.resolve([newest]);
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
         await expect(Promise.all([typedS, typedSto, typedStoic])).resolves.toEqual([
           [newest],
@@ -205,6 +193,7 @@ describe("MiyoNoteSearchModal", () => {
         const typed = modal.getSuggestions("s");
         const typedStoic = modal.getSuggestions("stoic");
         first.reject(new Error("timed out"));
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
         await expect(Promise.all([typed, typedStoic])).resolves.toEqual([[note], [note]]);
         expect(search).toHaveBeenLastCalledWith("stoic");
@@ -253,89 +242,73 @@ describe("MiyoNoteSearchModal", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, search, idleBooster());
 
         await modal.getSuggestions("query");
+        const retried = modal.getSuggestions("query");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
-        await expect(modal.getSuggestions("query")).resolves.toEqual([note]);
+        await expect(retried).resolves.toEqual([note]);
       });
 
-      it(`re-sorts the shown list by AI boost ${AI_BOOST_SETTLE_MS} ms after the typing settles (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
+      it(`keeps the previous list on screen and marks the dialog busy until the new query's list is ready, then shows it once in AI boost's order ${AI_BOOST_SETTLE_MS} ms after the typing settles (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
         const miyo = [match("Freight renewal.md"), match("Meeting notes.md")];
-        const boosted = [miyo[1], miyo[0]];
+        const boosted = [
+          { ...miyo[1], aiScore: 0.84 },
+          { ...miyo[0], aiScore: 0.31 },
+        ];
         const booster = boosterAnswering(Promise.resolve(boosted));
         const modal = new MiyoNoteSearchModal(
           appWithLeaf().app,
           jest.fn().mockResolvedValue(miyo),
           booster
         );
+        let shown: NoteMatch[] | undefined;
 
-        await showResults(modal, " meeting ");
+        void Promise.resolve(modal.getSuggestions(" meeting ")).then((rows) => (shown = rows));
         await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS - 1);
+        expect(shown).toBeUndefined();
+        expect(modal.modalEl.getAttribute("aria-busy")).toBe("true");
         expect(booster.rerank).not.toHaveBeenCalled();
         await jest.advanceTimersByTimeAsync(1);
-        await booster.rerank.mock.results[0].value;
 
         expect(booster.rerank).toHaveBeenCalledWith("meeting", miyo);
-        expect(resultListOf(modal).values).toEqual(boosted);
+        expect(shown).toEqual(boosted);
+        expect(modal.modalEl.getAttribute("aria-busy")).toBe("false");
       });
 
-      it("keeps the highlight on the row the user moved to when the list re-sorts (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
-        const miyo = [match("A.md"), match("B.md"), match("C.md")];
-        const boosted = [miyo[2], miyo[0], miyo[1]];
-        const booster = boosterAnswering(Promise.resolve(boosted));
-        const modal = new MiyoNoteSearchModal(
-          appWithLeaf().app,
-          jest.fn().mockResolvedValue(miyo),
-          booster
-        );
-        await showResults(modal, "notes");
-        resultListOf(modal).selectedItem = 1;
-
-        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
-        await booster.rerank.mock.results[0].value;
-
-        expect(resultListOf(modal).values?.[resultListOf(modal).selectedItem]).toBe(miyo[1]);
-      });
-
-      it("highlights the new first row when the user had not moved the highlight, so Enter opens AI boost's best match (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      it("shows Miyo's order at once when AI boost gives no ranking after a timeout or an error (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const miyo = [match("A.md"), match("B.md")];
-        const booster = boosterAnswering(Promise.resolve([miyo[1], miyo[0]]));
         const modal = new MiyoNoteSearchModal(
           appWithLeaf().app,
           jest.fn().mockResolvedValue(miyo),
-          booster
+          boosterAnswering(Promise.resolve(null))
         );
-        await showResults(modal, "notes");
 
+        const shown = modal.getSuggestions("notes");
         await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
-        await booster.rerank.mock.results[0].value;
 
-        expect(resultListOf(modal).selectedItem).toBe(0);
-        expect(resultListOf(modal).values?.[0]).toBe(miyo[1]);
+        await expect(shown).resolves.toEqual(miyo);
+        expect(modal.modalEl.getAttribute("aria-busy")).toBe("false");
       });
 
-      it("leaves the list exactly as it was when AI boost gives no ranking after a timeout or an HTTP error (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
-        const miyo = [match("A.md"), match("B.md")];
-        const booster = boosterAnswering(Promise.resolve(null));
+      it("shows a query shorter than 3 characters as soon as Miyo answers, with no AI boost", async () => {
+        const booster = idleBooster();
+        const notes = [match("AB testing.md")];
         const modal = new MiyoNoteSearchModal(
           appWithLeaf().app,
-          jest.fn().mockResolvedValue(miyo),
+          jest.fn().mockResolvedValue(notes),
           booster
         );
-        const shown = await showResults(modal, "notes");
-        resultListOf(modal).selectedItem = 1;
-        const setSuggestions = jest.spyOn(resultListOf(modal), "setSuggestions");
 
-        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
-        await booster.rerank.mock.results[0].value;
+        await expect(modal.getSuggestions("ab")).resolves.toEqual(notes);
 
-        expect(setSuggestions).not.toHaveBeenCalled();
-        expect(resultListOf(modal).values).toBe(shown);
-        expect(resultListOf(modal).selectedItem).toBe(1);
+        expect(jest.getTimerCount()).toBe(0);
+        expect(booster.rerank).not.toHaveBeenCalled();
+        expect(modal.modalEl.getAttribute("aria-busy")).toBe("false");
       });
 
-      it("drops a ranking that arrives after the user typed a newer query (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      it("searches a query typed while AI boost runs without waiting for the older ranking, and never shows it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const stale = deferredRanking();
-        const booster = boosterAnswering(stale.promise);
         const newer = [match("Newer.md")];
+        const booster = boosterAnswering(stale.promise, Promise.resolve(null));
         const modal = new MiyoNoteSearchModal(
           appWithLeaf().app,
           jest
@@ -344,14 +317,33 @@ describe("MiyoNoteSearchModal", () => {
             .mockResolvedValueOnce(newer),
           booster
         );
-        await showResults(modal, "older");
+        const older = modal.getSuggestions("older");
         await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
-        await showResults(modal, "newer");
-        stale.resolve([match("Stale.md")]);
-        await stale.promise;
+        const newest = modal.getSuggestions("newer");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
-        expect(resultListOf(modal).values).toEqual(newer);
+        await expect(Promise.all([older, newest])).resolves.toEqual([newer, newer]);
+        expect(booster.cancel).toHaveBeenCalled();
+        expect(booster.rerank).toHaveBeenLastCalledWith("newer", newer);
+      });
+
+      it("shows the prompt, clears the busy mark and asks AI boost nothing when the box is cleared while a search runs (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const search = deferred();
+        const booster = idleBooster();
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, () => search.promise, booster);
+        const typed = modal.getSuggestions("stoic");
+        expect(modal.modalEl.getAttribute("aria-busy")).toBe("true");
+
+        expect(modal.getSuggestions("")).toEqual([]);
+        expect(modal.modalEl.getAttribute("aria-busy")).toBe("false");
+        expect(booster.cancel).toHaveBeenCalled();
+        search.resolve([match("Stale.md")]);
+        await expect(typed).resolves.toEqual([]);
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+
+        expect(booster.rerank).not.toHaveBeenCalled();
+        expect(modal.emptyStateText).toBe(MIYO_NOTE_SEARCH_PROMPT);
       });
 
       it("logs Miyo's result count and latency once the typing settles, not for every keystroke, so the log keeps room for other diagnostics (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
@@ -361,7 +353,7 @@ describe("MiyoNoteSearchModal", () => {
           idleBooster()
         );
 
-        for (const query of ["mee", "meet", "meeting"]) await showResults(modal, query);
+        for (const query of ["mee", "meet", "meeting"]) void modal.getSuggestions(query);
         await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
         const miyoLogs = (logInfo as jest.Mock).mock.calls.filter(
@@ -371,57 +363,96 @@ describe("MiyoNoteSearchModal", () => {
         expect(miyoLogs[0][1]).toMatchObject({ queryLength: 7, results: 1 });
       });
 
-      it("keeps the AI boost ranking and asks nothing again when only a space was added to the query (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      it("keeps the shown list and asks nothing again when only a space was added to the query (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const miyo = [match("Freight renewal.md"), match("Meeting notes.md")];
         const boosted = [miyo[1], miyo[0]];
         const booster = boosterAnswering(Promise.resolve(boosted));
         const search = jest.fn().mockResolvedValue(miyo);
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, search, booster);
-        await showResults(modal, "meeting");
+        const shown = modal.getSuggestions("meeting");
         await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
-        await booster.rerank.mock.results[0].value;
+        await shown;
 
-        await showResults(modal, "meeting ");
+        const withSpace = modal.getSuggestions("meeting ");
         await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
-        expect(resultListOf(modal).values).toEqual(boosted);
+        expect(withSpace).toEqual(boosted);
         expect(search).toHaveBeenCalledTimes(1);
         expect(booster.rerank).toHaveBeenCalledTimes(1);
       });
 
-      it("schedules no AI boost for a query shorter than 3 characters", async () => {
+      it("keeps loading the same query when only a space was added while it loads (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const search = jest.fn().mockResolvedValue([match("Meeting notes.md")]);
         const booster = idleBooster();
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, search, booster);
+
+        const typed = modal.getSuggestions("meeting");
+        const withSpace = modal.getSuggestions("meeting ");
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
+
+        expect(withSpace).toBe(typed);
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(booster.cancel).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("selectSuggestion()", () => {
+      it("opens the highlighted row on Enter once the typed query's list is shown", async () => {
+        const { app, openFile } = appWithLeaf();
+        const note = match("Note.md");
         const modal = new MiyoNoteSearchModal(
-          appWithLeaf().app,
-          jest.fn().mockResolvedValue([match("AB testing.md")]),
-          booster
+          app,
+          jest.fn().mockResolvedValue([note]),
+          idleBooster()
+        );
+        await modal.getSuggestions("no");
+
+        modal.selectSuggestion(note, new KeyboardEvent("keydown", { key: "Enter" }));
+
+        expect(openFile).toHaveBeenCalledWith(note.file);
+      });
+
+      it("ignores Enter while the typed query's list is loading, so a row of the previous query's list never opens (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const { app, openFile } = appWithLeaf();
+        const modal = new MiyoNoteSearchModal(app, () => deferred().promise, idleBooster());
+        void modal.getSuggestions("stoic");
+
+        modal.selectSuggestion(
+          match("Previous.md"),
+          new KeyboardEvent("keydown", { key: "Enter" })
         );
 
-        await showResults(modal, "ab");
+        expect(openFile).not.toHaveBeenCalled();
+        expect(modal.close).not.toHaveBeenCalled();
+      });
 
-        expect(jest.getTimerCount()).toBe(0);
-        expect(booster.rerank).not.toHaveBeenCalled();
+      it("opens a row the user clicks while the list is loading", () => {
+        const { app, openFile } = appWithLeaf();
+        const clicked = match("Clicked.md");
+        const modal = new MiyoNoteSearchModal(app, () => deferred().promise, idleBooster());
+        void modal.getSuggestions("stoic");
+
+        modal.selectSuggestion(clicked, new MouseEvent("click"));
+
+        expect(openFile).toHaveBeenCalledWith(clicked.file);
       });
     });
 
     describe("onClose()", () => {
-      it("drops a ranking that arrives after the dialog closed", async () => {
+      it("shows nothing from a ranking that arrives after the dialog closed", async () => {
         const late = deferredRanking();
-        const booster = boosterAnswering(late.promise);
-        const miyo = [match("A.md")];
         const modal = new MiyoNoteSearchModal(
           appWithLeaf().app,
-          jest.fn().mockResolvedValue(miyo),
-          booster
+          jest.fn().mockResolvedValue([match("A.md")]),
+          boosterAnswering(late.promise)
         );
-        await showResults(modal, "notes");
+        const pending = modal.getSuggestions("notes");
         await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS);
 
         modal.onClose();
         late.resolve([match("Late.md")]);
-        await late.promise;
 
-        expect(resultListOf(modal).values).toEqual(miyo);
+        await expect(pending).resolves.toEqual([]);
       });
 
       it("cancels AI boost requests still waiting to be sent, so nothing more goes to Brevilabs after close (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
@@ -449,36 +480,48 @@ describe("MiyoNoteSearchModal", () => {
     });
 
     describe("renderSuggestion()", () => {
-      it("shows the note's name, folder, Miyo snippet, type, modified date, and Miyo score to two decimals", () => {
+      it("shows the note's name, folder, Miyo snippet, type, modified date, and AI boost's score to two decimals, never Miyo's score (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
 
         expect(
-          renderedTexts(
-            modal,
-            match("Reading/Philosophy/Stoicism.pdf", 0.5345, "…the obstacle is the way")
-          )
+          renderedTexts(modal, {
+            ...match("Reading/Philosophy/Stoicism.pdf", 0.5345, "…the obstacle is the way"),
+            aiScore: 0.8372,
+          })
         ).toEqual([
           "Stoicism",
           "Reading/Philosophy",
           "…the obstacle is the way",
           "PDF",
           DECEMBER_2_2026_IN_SYSTEM_LOCALE,
-          "0.53",
+          "0.84",
         ]);
       });
 
-      it("labels the score with its name and value for its tooltip and screen readers", () => {
+      it("labels AI boost's score with its name and value for its tooltip and screen readers", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
         const el = document.createElement("div");
 
-        modal.renderSuggestion(match("Stoicism.md", 0.5345), el);
+        modal.renderSuggestion({ ...match("Stoicism.md", 0.5345), aiScore: 0.8372 }, el);
 
         expect(el.querySelector("[aria-label]")?.getAttribute("aria-label")).toBe(
-          "Miyo score 0.53"
+          "AI boost score 0.84"
         );
       });
 
-      it("shows no snippet or score for a note matched only by its file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
+      it("shows no score on a row AI boost did not judge, so the number shown is always the one the list is sorted by (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
+
+        expect(renderedTexts(modal, match("Reading/Stoicism.md", 0.5345, "snippet"))).toEqual([
+          "Stoicism",
+          "Reading",
+          "snippet",
+          "MD",
+          DECEMBER_2_2026_IN_SYSTEM_LOCALE,
+        ]);
+      });
+
+      it("shows no snippet for a note matched only by its file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
 
         expect(renderedTexts(modal, match("CRM/Kowalczyk CRM.md", null, null))).toEqual([
@@ -496,7 +539,6 @@ describe("MiyoNoteSearchModal", () => {
           "Inbox",
           "MD",
           DECEMBER_2_2026_IN_SYSTEM_LOCALE,
-          "0.25",
         ]);
       });
     });

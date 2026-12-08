@@ -7,7 +7,7 @@ import { formatBytes } from "@/utils/formatBytes";
 import { DateTime } from "luxon";
 import type { App, TFile } from "obsidian";
 
-export const AI_BOOST_TIMEOUT_MS = 2500;
+const AI_BOOST_TIMEOUT_MS = 1500;
 
 export interface RerankClient {
   rerank(
@@ -118,7 +118,10 @@ export class AiBooster {
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
       const listed = new Map(rows.map((row) => [row.file, row]));
       return [
-        ...judged.map(({ file }) => listed.get(file) ?? { file, miyoScore: null, snippet: null }),
+        ...judged.map(({ file, score }) => ({
+          ...(listed.get(file) ?? { file, miyoScore: null, snippet: null }),
+          aiScore: score,
+        })),
         ...rows.filter(({ file }) => !this.judgments.has(file)),
       ];
     } catch (error) {
