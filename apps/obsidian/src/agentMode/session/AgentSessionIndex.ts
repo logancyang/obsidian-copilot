@@ -49,7 +49,7 @@ const MAX_ENTRIES = 500;
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/980
 const MAX_ASKED_CONVERSATIONS = 100;
 const ENDINGS: ReadonlySet<unknown> = new Set(["finished", "stopped", "didnt_finish"]);
-const REPLY_KINDS: ReadonlySet<unknown> = new Set(["reply", "waiting", "was_waiting", "failed"]);
+const REPLY_KINDS: ReadonlySet<unknown> = new Set(["reply", "waiting", "failed"]);
 const NO_IMAGES: readonly string[] = Object.freeze([]);
 
 function entryKey(backendId: string, sessionId: string): string {
@@ -92,9 +92,7 @@ function sanitizeReply(raw: unknown): ChatReply | undefined {
     ? images.filter((image): image is string => typeof image === "string")
     : [];
   return {
-    // The index is read once per start, so a saved wait is from before Copilot restarted and its request is gone.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
-    kind: kind === "waiting" ? "was_waiting" : (kind as ChatReplyKind),
+    kind: kind as ChatReplyKind,
     text,
     images: paths.length > 0 ? paths : NO_IMAGES,
   };
@@ -234,7 +232,7 @@ export class AgentSessionIndex {
     this.entries.set(key, {
       ...existing,
       unread: undefined,
-      reply: { ...existing.reply, kind: "was_waiting" },
+      reply: undefined,
     });
     this.scheduleSave();
     return true;

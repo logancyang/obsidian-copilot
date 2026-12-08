@@ -41,8 +41,6 @@ function statusLabel(who: string, kind: ChatReply["kind"]): string | undefined {
   switch (kind) {
     case "waiting":
       return "Waiting for your approval:";
-    case "was_waiting":
-      return "Was waiting for your approval:";
     case "failed":
       return `${who} ran into a problem:`;
     case "reply":

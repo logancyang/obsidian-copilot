@@ -201,7 +201,7 @@ describe("AgentSessionIndex", () => {
   });
 
   describe("endWait()", () => {
-    it(`marks a chat that was waiting on the user as read and as having been waiting (${ISSUE_1063})`, async () => {
+    it(`marks a chat that was waiting on the user as read and drops the request it no longer waits on, keeping when the reply landed (${ISSUE_1063})`, async () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());
       await index.recordReply("opencode", "s1", WAITING_REPLY, true, 7_000);
@@ -209,10 +209,8 @@ describe("AgentSessionIndex", () => {
       expect(await index.endWait("opencode", "s1")).toBe(true);
 
       const saved = await index.getEntry("opencode", "s1");
-      expect(saved).toMatchObject({
-        lastReplyAtMs: 7_000,
-        reply: { kind: "was_waiting", text: "Bash: echo hi", images: [] },
-      });
+      expect(saved?.lastReplyAtMs).toBe(7_000);
+      expect(saved?.reply).toBeUndefined();
       expect(saved?.unread).toBeUndefined();
     });
 
@@ -523,22 +521,6 @@ describe("AgentSessionIndex", () => {
       expect(loaded.unread).toBeUndefined();
       expect(loaded.lastReplyAtMs).toBeUndefined();
       expect(loaded.reply).toBeUndefined();
-    });
-
-    it(`lists a chat that was waiting on the user when Copilot last ran as unread and as having been waiting, since the request is gone (${ISSUE_1059})`, async () => {
-      const storage = makeStorage();
-      const first = new AgentSessionIndex(storage, INDEX_PATH);
-      await first.recordSession(entry());
-      const waiting = { kind: "waiting" as const, text: "Run echo hi", images: [] };
-      await first.recordReply("opencode", "s1", waiting, true, 7_000);
-      await first.flush();
-
-      const reloaded = await new AgentSessionIndex(storage, INDEX_PATH).getEntry("opencode", "s1");
-
-      expect(reloaded).toMatchObject({
-        unread: true,
-        reply: { kind: "was_waiting", text: "Run echo hi", images: [] },
-      });
     });
 
     it(`drops a malformed reply summary and keeps the chat (${ISSUE_1059})`, async () => {
