@@ -542,7 +542,7 @@ describe("MiyoNoteSearchModal", () => {
         const possible = "tw-text-[color:var(--color-yellow)]";
         const weak = "tw-text-muted";
 
-        function scoreClasses(aiScore: number): string[] {
+        function renderedScore(aiScore: number): { text: string; colors: string[] } {
           const el = renderRow(
             new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster()),
             {
@@ -550,28 +550,34 @@ describe("MiyoNoteSearchModal", () => {
               aiScore,
             }
           );
-          const classes = [...(el.querySelector("[aria-label]")?.classList ?? [])];
-          return [strong, possible, weak].filter((color) => classes.includes(color));
+          const score = el.querySelector("[aria-label]");
+          const classes = [...(score?.classList ?? [])];
+          return {
+            text: score?.textContent ?? "",
+            colors: [strong, possible, weak].filter((color) => classes.includes(color)),
+          };
         }
 
         it("colors a score of 75% or more green as a strong match", () => {
-          expect(scoreClasses(0.91)).toEqual([strong]);
-        });
-
-        it("colors a score of exactly 0.75 green, since the strong band includes its lower edge", () => {
-          expect(scoreClasses(0.75)).toEqual([strong]);
+          expect(renderedScore(0.91)).toEqual({ text: "91%", colors: [strong] });
         });
 
         it("colors a score from 50% up to 75% yellow as a possible match", () => {
-          expect(scoreClasses(0.62)).toEqual([possible]);
-        });
-
-        it("colors a score of exactly 0.50 yellow, since the possible band includes its lower edge", () => {
-          expect(scoreClasses(0.5)).toEqual([possible]);
+          expect(renderedScore(0.62)).toEqual({ text: "62%", colors: [possible] });
         });
 
         it("keeps a score below 50% in the muted text color rather than a warning color", () => {
-          expect(scoreClasses(0.49)).toEqual([weak]);
+          expect(renderedScore(0.3)).toEqual({ text: "30%", colors: [weak] });
+        });
+
+        it("colors a row by the percentage it shows, so one reading 75% is green and one reading 74% is yellow", () => {
+          expect(renderedScore(0.745)).toEqual({ text: "75%", colors: [strong] });
+          expect(renderedScore(0.744)).toEqual({ text: "74%", colors: [possible] });
+        });
+
+        it("colors a row by the percentage it shows, so one reading 50% is yellow and one reading 49% is muted", () => {
+          expect(renderedScore(0.495)).toEqual({ text: "50%", colors: [possible] });
+          expect(renderedScore(0.494)).toEqual({ text: "49%", colors: [weak] });
         });
       });
 

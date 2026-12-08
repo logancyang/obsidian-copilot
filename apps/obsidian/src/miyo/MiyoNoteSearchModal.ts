@@ -27,18 +27,18 @@ interface ShownResults {
 
 function ignore(): void {}
 
-// In the rerank eval, rows scoring 0.75+ were the searched file 69–94% of the time, 0.50–0.75 rarely, and below 0.50 almost never.
+// In the rerank eval, rows scoring 75%+ were the searched file 69–94% of the time, 50–75% rarely, and below 50% almost never.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-const AI_SCORE_STRONG_MATCH = 0.75;
-const AI_SCORE_POSSIBLE_MATCH = 0.5;
+const AI_SCORE_STRONG_MATCH_PERCENT = 75;
+const AI_SCORE_POSSIBLE_MATCH_PERCENT = 50;
 
 // Obsidian's light-theme green and yellow read at about 2:1 on white, so the light theme darkens them toward the text color.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-function aiScoreColor(score: number): string {
-  if (score >= AI_SCORE_STRONG_MATCH) {
+function aiScoreColor(percent: number): string {
+  if (percent >= AI_SCORE_STRONG_MATCH_PERCENT) {
     return "tw-text-success [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--text-success)_50%,var(--text-normal))]";
   }
-  if (score >= AI_SCORE_POSSIBLE_MATCH) {
+  if (percent >= AI_SCORE_POSSIBLE_MATCH_PERCENT) {
     return "tw-text-[color:var(--color-yellow)] [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--color-yellow)_50%,var(--text-normal))]";
   }
   return "tw-text-muted";
@@ -107,9 +107,10 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     // The score shown is the one the list is sorted by, so rows AI boost did not judge show none.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     if (aiScore !== undefined) {
-      const score = `${Math.round(aiScore * 100)}%`;
+      const percent = Math.round(aiScore * 100);
+      const score = `${percent}%`;
       title.createSpan({
-        cls: cn("tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller", aiScoreColor(aiScore)),
+        cls: cn("tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller", aiScoreColor(percent)),
         text: score,
         attr: { "aria-label": `AI boost relevance ${score}` },
       });
