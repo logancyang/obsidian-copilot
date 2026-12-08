@@ -671,6 +671,8 @@ export class ClaudeSdkBackendProcess implements BackendProcess {
       systemPromptAppend: this.resolveSystemPromptAppend(params.agent),
       customAgent: params.agent !== undefined,
       translator: createTranslatorState(claudeTaskPlan),
+      // A reopened chat keeps the title Copilot saved, so its transcript, which can reach hundreds of megabytes, is not read again for one. https://github.com/Brevilabs/obsidian-copilot-private/issues/30
+      titled: true,
     });
 
     const state = this.computeState(params.sessionId);

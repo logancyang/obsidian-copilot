@@ -1981,6 +1981,22 @@ describe("ClaudeSdkBackendProcess", () => {
         expect(options.resume).toBe(sessionId);
       });
 
+      it("reads a reopened chat's transcript only to replay it, never again for a title after its turns, since the chat keeps its saved title (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
+        await writeTranscript({ type: "user", uuid: "u-1", message: { content: "hello" } });
+        queryMock.mockImplementation(answering([resultMessage()]));
+        const proc = makeProcWithConfigDir();
+        registerCollector(proc, sessionId);
+        const transcriptReads = jest.spyOn(
+          proc as unknown as { transcriptLines: () => Promise<AsyncIterable<string>> },
+          "transcriptLines"
+        );
+
+        await proc.loadSession({ sessionId, cwd });
+        await promptTurn(proc, { sessionId, prompt: [{ type: "text", text: "continue" }] });
+
+        expect(transcriptReads).toHaveBeenCalledTimes(1);
+      });
+
       it("carries the replayed task list into the next live turn so a TaskUpdate updates a task created before reopening", async () => {
         await writeTranscript(
           {
