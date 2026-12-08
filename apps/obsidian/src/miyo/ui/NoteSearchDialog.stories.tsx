@@ -53,7 +53,7 @@ function mountSamplePreview(pane: HTMLElement): () => void {
   const body = pane.createDiv({ cls: "markdown-rendered" });
   body.createEl("h1", { text: "Meeting with Kowalczyk" });
   body.createEl("p", { text: "Call with Anna Kowalczyk (Baltic Freight) and her ops lead." });
-  body.createEl("p").createEl("mark", {
+  body.createEl("p", {
     text: "Discussed the freight contract renewal, delivery delays in Gdansk, and next steps for the Q2 pricing tiers.",
   });
   body.createEl("h2", { text: "Action items" });

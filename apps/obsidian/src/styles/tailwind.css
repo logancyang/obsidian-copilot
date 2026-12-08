@@ -1097,9 +1097,3 @@ body:not(.is-mobile) .modal.copilot-search-dialog .modal-close-button,
 body:not(.is-mobile) .modal.copilot-search-dialog .modal-header-button {
   display: none;
 }
-
-/* The passage Miyo matched is marked over Obsidian's rendered note, where no element wraps it, in the color of a ==highlight==.
-   https://github.com/Brevilabs/obsidian-copilot-private/issues/1109 */
-::highlight(copilot-search-match) {
-  background-color: var(--highlight-background, var(--text-highlight-bg));
-}

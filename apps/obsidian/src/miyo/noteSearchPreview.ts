@@ -3,8 +3,6 @@ import { DateTime } from "luxon";
 import { renderMarkdown } from "@/utils/renderMarkdown";
 import { type App, Component } from "obsidian";
 
-const MATCH_HIGHLIGHT = "copilot-search-match";
-
 function comparableChars(text: string, onChar: (char: string, index: number) => void): void {
   for (let index = 0; index < text.length; index++) {
     if (!/[\p{L}\p{N}]/u.test(text[index])) continue;
@@ -46,7 +44,6 @@ export async function renderNoteSearchPreview(
   { file, snippet }: NoteMatch,
   signal: AbortSignal
 ): Promise<void> {
-  const view = pane.ownerDocument.defaultView;
   pane.scrollTop = 0;
   const header = pane.createDiv({
     cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
@@ -56,7 +53,6 @@ export async function renderNoteSearchPreview(
   const component = new Component();
   component.load();
   signal.addEventListener("abort", () => {
-    view?.CSS.highlights.delete(MATCH_HIGHLIGHT);
     component.unload();
     header.remove();
     body.remove();
@@ -68,9 +64,10 @@ export async function renderNoteSearchPreview(
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1109
   if (signal.aborted) return;
   await renderMarkdown(app, markdown, body, file.path, component, true);
+  // Miyo cuts its passage at a character count, so marking it marked unrelated text; the preview only scrolls to it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1109
   const passage = !signal.aborted && snippet ? findPassage(body, snippet) : null;
-  if (!passage || !view) return;
-  view.CSS.highlights.set(MATCH_HIGHLIGHT, new view.Highlight(passage));
+  if (!passage) return;
   const top = passage.getBoundingClientRect().top - pane.getBoundingClientRect().top;
   pane.scrollTop += top - pane.clientHeight / 3;
 }

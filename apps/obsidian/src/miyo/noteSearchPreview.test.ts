@@ -5,12 +5,6 @@ import { type App, Component, TFile } from "obsidian";
 
 jest.mock("@/utils/renderMarkdown", () => ({ renderMarkdown: jest.fn() }));
 
-class FakeHighlight extends Set<Range> {
-  constructor(...ranges: Range[]) {
-    super(ranges);
-  }
-}
-
 const NOTE = [
   "# Warehouse expansion research",
   "Notes collected while comparing sites.",
@@ -40,10 +34,19 @@ function appReading(cachedRead: (file: TFile) => Promise<string> = async () => N
   return { vault: { cachedRead: jest.fn(cachedRead) } } as unknown as App;
 }
 
-function highlighted(): string[] {
-  return Array.from(CSS.highlights.get("copilot-search-match") ?? [], (range) =>
-    (range as Range).toString()
-  );
+const PARAGRAPH_HEIGHT = 100;
+
+function previewPane(scrollTop = 0): HTMLElement {
+  const pane = document.createElement("div");
+  Object.defineProperty(pane, "scrollTop", { value: scrollTop, writable: true });
+  Object.defineProperty(pane, "clientHeight", { value: 150 });
+  return pane;
+}
+
+function paragraphTop(this: Range): DOMRect {
+  const paragraph = this.startContainer.parentElement as HTMLElement;
+  const index = Array.from(paragraph.parentElement?.children ?? []).indexOf(paragraph);
+  return { top: index * PARAGRAPH_HEIGHT } as DOMRect;
 }
 
 function deferredText() {
@@ -63,12 +66,7 @@ function preview(app: App, pane: HTMLElement, match: NoteMatch) {
 describe("noteSearchPreview", () => {
   const { getBoundingClientRect } = Range.prototype;
   beforeAll(() => {
-    Range.prototype.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
-    Object.defineProperty(window, "Highlight", { value: FakeHighlight, configurable: true });
-    Object.defineProperty(window, "CSS", {
-      value: { highlights: new Map<string, Highlight>() },
-      configurable: true,
-    });
+    Range.prototype.getBoundingClientRect = paragraphTop;
   });
   afterAll(() => {
     Range.prototype.getBoundingClientRect = getBoundingClientRect;
@@ -76,7 +74,6 @@ describe("noteSearchPreview", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(renderMarkdown).mockImplementation(renderAsParagraphs);
-    CSS.highlights.clear();
   });
 
   describe("renderNoteSearchPreview()", () => {
@@ -121,42 +118,46 @@ describe("noteSearchPreview", () => {
       expect(app.vault.cachedRead).not.toHaveBeenCalled();
     });
 
-    it("highlights Miyo's matched passage in the rendered note, though the snippet keeps Markdown syntax and starts and ends mid-word (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
+    it("scrolls Miyo's matched passage a third of the way down the pane, though the snippet keeps Markdown syntax and starts and ends mid-word (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
+      const pane = previewPane();
+
       await preview(
         appReading(),
-        document.createElement("div"),
+        pane,
         result(
           "Projects/Warehouse expansion research.md",
           "…otterdam option wins: Van der **Berg** Logistics offered cold-ch…"
         )
       ).done;
 
-      expect(highlighted()).toEqual([
-        "otterdam option wins: Van der Berg Logistics offered cold-ch",
-      ]);
+      expect(pane.scrollTop).toBe(2 * PARAGRAPH_HEIGHT - 50);
     });
 
     it("finds a passage whose wikilink and Markdown link targets the rendered note does not show (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
+      const pane = previewPane();
+
       await preview(
-        appReading(async () => "Ask ops for the delay report today."),
-        document.createElement("div"),
+        appReading(async () => "Action items\nAsk ops for the delay report today."),
+        pane,
         result(
           "Meetings/Kowalczyk.md",
           "Ask ops for the [[Gdansk delay report|delay report]] [today](https://example.com)."
         )
       ).done;
 
-      expect(highlighted()).toEqual(["Ask ops for the delay report today"]);
+      expect(pane.scrollTop).toBe(PARAGRAPH_HEIGHT - 50);
     });
 
-    it("highlights nothing when the passage is not in the rendered note", async () => {
+    it("shows the note from its top, even in a pane the previous preview left scrolled, when the passage is not in the rendered note", async () => {
+      const pane = previewPane(400);
+
       await preview(
         appReading(),
-        document.createElement("div"),
+        pane,
         result("Projects/Warehouse expansion research.md", "…a passage this note does not contain…")
       ).done;
 
-      expect(highlighted()).toEqual([]);
+      expect(pane.scrollTop).toBe(0);
     });
 
     it("never renders a note whose preview was aborted before the note was read, and unloads its component at once (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
@@ -178,7 +179,7 @@ describe("noteSearchPreview", () => {
       expect(pane.childElementCount).toBe(0);
     });
 
-    it("highlights nothing for a note whose preview was aborted while it rendered (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
+    it("never scrolls a note whose preview was aborted while it rendered (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
       let finishRender!: () => void;
       let renderStarted!: () => void;
       const rendering = new Promise<void>((started) => {
@@ -190,7 +191,7 @@ describe("noteSearchPreview", () => {
           finishRender = () => void renderAsParagraphs(app, markdown, el).then(resolve);
         });
       });
-      const pane = document.createElement("div");
+      const pane = previewPane();
       const older = preview(
         appReading(),
         pane,
@@ -202,11 +203,11 @@ describe("noteSearchPreview", () => {
       finishRender();
       await older.done;
 
-      expect(highlighted()).toEqual([]);
+      expect(pane.scrollTop).toBe(0);
       expect(pane.childElementCount).toBe(0);
     });
 
-    it("removes the preview, its highlight and its render when aborted after rendering", async () => {
+    it("removes the preview and its render when aborted after rendering", async () => {
       const unload = jest.spyOn(Component.prototype, "unload");
       const pane = document.createElement("div");
       const shown = preview(
@@ -215,12 +216,10 @@ describe("noteSearchPreview", () => {
         result("Projects/Warehouse expansion research.md", "Budget review follows.")
       );
       await shown.done;
-      expect(highlighted()).toEqual(["Budget review follows"]);
 
       shown.abort();
 
       expect(unload).toHaveBeenCalledTimes(1);
-      expect(highlighted()).toEqual([]);
       expect(pane.childElementCount).toBe(0);
     });
   });
