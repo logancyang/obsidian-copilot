@@ -1,0 +1,191 @@
+import {
+  NoteSearchDialog,
+  type NoteSearchDialogProps,
+  type NoteSearchRow,
+} from "@/miyo/ui/NoteSearchDialog";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import React from "react";
+
+const ROWS: readonly NoteSearchRow[] = [
+  {
+    id: "Meetings/Meeting with Kowalczyk.md",
+    name: "Meeting with Kowalczyk",
+    badge: null,
+    folder: "Meetings",
+    score: { percent: 86, tone: "strong" },
+  },
+  {
+    id: "Docs/Q3 freight invoices.pdf",
+    name: "Q3 freight invoices",
+    badge: "PDF",
+    folder: "Docs",
+    score: { percent: 66, tone: "possible" },
+  },
+  { id: "Inbox.md", name: "Inbox", badge: null, folder: "", score: null },
+];
+
+function renderDialog(overrides: Partial<NoteSearchDialogProps> = {}) {
+  const props: NoteSearchDialogProps = {
+    query: "kowalczyk",
+    placeholder: "Search notes by meaning...",
+    rows: ROWS,
+    activeIndex: 0,
+    loading: false,
+    emptyText: "Type what the note is about.",
+    modKey: "Ctrl",
+    onQueryChange: jest.fn(),
+    onClear: jest.fn(),
+    onHighlight: jest.fn(),
+    onChoose: jest.fn(),
+    ...overrides,
+  };
+  const view = render(<NoteSearchDialog {...props} />);
+  return {
+    ...props,
+    rerender: (changes: Partial<NoteSearchDialogProps>) =>
+      view.rerender(<NoteSearchDialog {...props} {...changes} />),
+  };
+}
+
+function rowLines(option: HTMLElement): string[][] {
+  return [...option.children].map((line) =>
+    line.childElementCount === 0
+      ? [line.textContent ?? ""]
+      : [...line.children].map((part) => part.textContent ?? "")
+  );
+}
+
+describe("NoteSearchDialog", () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = jest.fn();
+  });
+
+  describe("NoteSearchDialog()", () => {
+    it("shows each result as its name, a type badge for files that are not Markdown notes and the AI score, over its folder, with no snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", () => {
+      renderDialog();
+
+      expect(screen.getAllByRole("option").map(rowLines)).toEqual([
+        [["Meeting with Kowalczyk", "86%"], ["Meetings"]],
+        [["Q3 freight invoices", "PDF", "66%"], ["Docs"]],
+        [["Inbox"]],
+      ]);
+    });
+
+    it("colors the AI score by its tone, keeping a weak score in the muted text color", () => {
+      renderDialog({
+        rows: [
+          { ...ROWS[0], score: { percent: 91, tone: "strong" } },
+          { ...ROWS[1], score: { percent: 62, tone: "possible" } },
+          { ...ROWS[2], score: { percent: 30, tone: "weak" } },
+        ],
+      });
+
+      const [strong, possible, weak] = ["91%", "62%", "30%"].map((text) => screen.getByText(text));
+      expect(strong.classList.contains("tw-text-success")).toBe(true);
+      expect(possible.classList.contains("tw-text-[color:var(--color-yellow)]")).toBe(true);
+      expect(weak.classList.contains("tw-text-muted")).toBe(true);
+    });
+
+    it("marks the highlighted row as the selected option of a labelled search combobox", () => {
+      renderDialog({ activeIndex: 1 });
+
+      const input = screen.getByRole("combobox", { name: "Copilot search" });
+      const selected = screen.getByRole("option", { selected: true });
+      expect(selected.textContent).toContain("Q3 freight invoices");
+      expect(input.getAttribute("aria-activedescendant")).toBe(selected.id);
+      expect(input.getAttribute("aria-controls")).toBe(screen.getByRole("listbox").id);
+    });
+
+    it("scrolls the list just enough to keep the highlighted row in view as the highlight moves", () => {
+      const { rerender } = renderDialog({ activeIndex: 0 });
+      jest.mocked(Element.prototype.scrollIntoView).mockClear();
+
+      rerender({ activeIndex: 2 });
+
+      const scrolled = jest.mocked(Element.prototype.scrollIntoView).mock.contexts;
+      expect(scrolled).toEqual([screen.getByRole("option", { selected: true })]);
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    });
+
+    it("reports what the user types", () => {
+      const { onQueryChange } = renderDialog({ query: "" });
+
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "freight" } });
+
+      expect(onQueryChange).toHaveBeenCalledWith("freight");
+    });
+
+    it("highlights the row under the moving pointer and chooses the row that is clicked", () => {
+      const { onHighlight, onChoose } = renderDialog();
+      const [, pdf] = screen.getAllByRole("option");
+
+      fireEvent.mouseMove(pdf);
+      fireEvent.click(pdf, { metaKey: true });
+
+      expect(onHighlight).toHaveBeenCalledWith(1);
+      expect(onChoose).toHaveBeenCalledWith(1, expect.objectContaining({ metaKey: true }));
+    });
+
+    it("does not report the highlighted row again when the pointer moves within it", () => {
+      const { onHighlight } = renderDialog({ activeIndex: 0 });
+
+      fireEvent.mouseMove(screen.getAllByRole("option")[0]);
+
+      expect(onHighlight).not.toHaveBeenCalled();
+    });
+
+    it("shows the empty text and no options when there are no rows", () => {
+      renderDialog({ rows: [], emptyText: "No matching notes." });
+
+      expect(screen.queryAllByRole("option")).toHaveLength(0);
+      expect(screen.queryByText("No matching notes.")).not.toBeNull();
+      expect(screen.getByRole("combobox").hasAttribute("aria-activedescendant")).toBe(false);
+    });
+
+    it("while loading, keeps the previous rows dimmed and busy and shows a spinner in the clear button that still clears (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", () => {
+      const { onClear } = renderDialog({ loading: true });
+
+      const list = screen.getByRole("listbox");
+      expect(list.getAttribute("aria-busy")).toBe("true");
+      expect(list.classList.contains("tw-opacity-60")).toBe(true);
+      expect(within(list).getAllByRole("option")).toHaveLength(3);
+      const clear = screen.getByRole("button", { name: "Clear search" });
+      expect(clear.querySelector(".tw-animate-spin")).not.toBeNull();
+      fireEvent.click(clear);
+      expect(onClear).toHaveBeenCalled();
+    });
+
+    it("puts the cursor back in the search box after the clear button is clicked, so the next query can be typed at once", () => {
+      renderDialog();
+      const clear = screen.getByRole("button", { name: "Clear search" });
+      clear.focus();
+
+      fireEvent.click(clear);
+
+      expect(document.activeElement).toBe(screen.getByRole("combobox"));
+    });
+
+    it("shows the clear button without a spinner and marks the list not busy once loaded", () => {
+      renderDialog();
+      expect(
+        screen.getByRole("button", { name: "Clear search" }).querySelector(".tw-animate-spin")
+      ).toBeNull();
+      expect(screen.getByRole("listbox").getAttribute("aria-busy")).toBe("false");
+    });
+
+    it("shows no clear button while the box is empty and nothing loads", () => {
+      renderDialog({ query: "", rows: [] });
+
+      expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+    });
+
+    it("lists the keys for navigating, opening, opening in a new tab with the given modifier key, and dismissing", () => {
+      renderDialog({ modKey: "⌘" });
+
+      expect(screen.getByText("to navigate").textContent).toBe("↑↓ to navigate");
+      expect(screen.getByText("to open").textContent).toBe("↵ to open");
+      expect(screen.getByText("to open in new tab").textContent).toBe("⌘↵ to open in new tab");
+      expect(screen.getByText("to dismiss").textContent).toBe("esc to dismiss");
+    });
+  });
+});

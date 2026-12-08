@@ -1,8 +1,12 @@
-import { cn } from "@/lib/utils";
+import { FULL_BLEED_MODAL_CLASS } from "@/components/modals/ReactModal";
 import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
+import { type AiScoreTone, NoteSearchDialog, type NoteSearchRow } from "@/miyo/ui/NoteSearchDialog";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
-import { type App, Keymap, SuggestModal, type TFile } from "obsidian";
+import { createPluginRoot } from "@/utils/react/createPluginRoot";
+import { type App, Keymap, Modal, Platform, type TFile } from "obsidian";
+import { createElement } from "react";
+import type { Root } from "react-dom/client";
 
 export const MIYO_NOTE_SEARCH_PROMPT = "Type what the note is about.";
 export const MIYO_NOTE_SEARCH_NO_MATCHES = "No matching notes.";
@@ -20,11 +24,6 @@ export interface NoteBooster {
   logOpened(file: TFile): void;
 }
 
-interface ShownResults {
-  readonly query: string;
-  readonly rows: readonly NoteMatch[];
-}
-
 function ignore(): void {}
 
 // In the eval sending 1,000 characters of each note, rows at 78%+ were the searched file 74% (personal vault) / 83% (test vault) of the time; 60–77% marks possible matches.
@@ -32,22 +31,36 @@ function ignore(): void {}
 const AI_SCORE_STRONG_MATCH_PERCENT = 78;
 const AI_SCORE_POSSIBLE_MATCH_PERCENT = 60;
 
-// Obsidian's light-theme green and yellow read at about 2:1 on white, so the light theme darkens them toward the text color.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-function aiScoreColor(percent: number): string {
-  if (percent >= AI_SCORE_STRONG_MATCH_PERCENT) {
-    return "tw-text-success [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--text-success)_50%,var(--text-normal))]";
-  }
-  if (percent >= AI_SCORE_POSSIBLE_MATCH_PERCENT) {
-    return "tw-text-[color:var(--color-yellow)] [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--color-yellow)_50%,var(--text-normal))]";
-  }
-  return "tw-text-muted";
+function aiScoreTone(percent: number): AiScoreTone {
+  if (percent >= AI_SCORE_STRONG_MATCH_PERCENT) return "strong";
+  if (percent >= AI_SCORE_POSSIBLE_MATCH_PERCENT) return "possible";
+  return "weak";
 }
 
-export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
+function toRow({ file, aiScore }: NoteMatch): NoteSearchRow {
+  const percent = aiScore === undefined ? null : Math.round(aiScore * 100);
+  return {
+    id: file.path,
+    name: file.basename,
+    // Most results are Markdown notes, so only other file types carry a type badge.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+    badge: file.extension === "md" ? null : file.extension.toUpperCase(),
+    folder: file.path.slice(0, Math.max(0, file.path.lastIndexOf("/"))),
+    // The score shown is the one the list is sorted by, so rows AI boost did not judge show none.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    score: percent === null ? null : { percent, tone: aiScoreTone(percent) },
+  };
+}
+
+export class MiyoNoteSearchModal extends Modal {
+  private query = "";
   private wantedQuery = "";
-  private running: Promise<NoteMatch[]> | null = null;
-  private shown: ShownResults | null = null;
+  private running: Promise<void> | null = null;
+  private shownQuery: string | null = null;
+  private rows: readonly NoteMatch[] = EMPTY_MIYO_NOTE_MATCHES;
+  private emptyText = MIYO_NOTE_SEARCH_PROMPT;
+  private activeIndex = 0;
+  private root: Root | null = null;
   private settleTimer: number | undefined;
   private wake: () => void = ignore;
 
@@ -57,103 +70,126 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     private readonly booster: NoteBooster
   ) {
     super(app);
-    this.setPlaceholder("Search notes by meaning...");
-    this.emptyStateText = MIYO_NOTE_SEARCH_PROMPT;
-    this.modalEl.addClass("copilot-search-prompt");
-    this.scope.register(["Mod"], "Enter", (evt) => {
-      this.selectActiveSuggestion(evt);
-      return false;
-    });
+    this.modalEl.addClass(FULL_BLEED_MODAL_CLASS, "copilot-search-dialog");
+    this.scope.register([], "ArrowDown", () => this.moveHighlight(1));
+    this.scope.register([], "ArrowUp", () => this.moveHighlight(-1));
+    this.scope.register([], "Enter", (evt) => this.chooseFromKeyboard(evt));
+    this.scope.register(["Mod"], "Enter", (evt) => this.chooseFromKeyboard(evt));
+  }
+
+  onOpen(): void {
+    this.root = createPluginRoot(this.contentEl, this.app);
+    this.render();
   }
 
   onClose(): void {
-    super.onClose();
     // A search still running when the dialog closes would otherwise land as the wanted query and start AI boost.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.wantedQuery = "";
     this.dropPendingWork();
+    this.root?.unmount();
+    this.root = null;
   }
 
-  getSuggestions(query: string): NoteMatch[] | Promise<NoteMatch[]> {
+  search(query: string): Promise<void> {
+    this.query = query;
     const wanted = query.trim();
     // A space typed before the next word leaves the search unchanged, so the list and the work for it carry on.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    if (this.running && wanted === this.wantedQuery) return this.running;
-    if (!this.running && wanted === this.shown?.query) return this.shown.rows as NoteMatch[];
+    if (wanted === this.wantedQuery && (this.running || wanted === this.shownQuery)) {
+      this.render();
+      return this.running ?? Promise.resolve();
+    }
     this.wantedQuery = wanted;
-    this.shown = null;
+    this.shownQuery = null;
     this.dropPendingWork();
-    this.setBusy(wanted !== "");
-    if (!wanted) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
-    // Obsidian renders whichever search settles last, so one search runs at a time and every caller gets the newest query's results.
+    if (!wanted) {
+      this.show(EMPTY_MIYO_NOTE_MATCHES, MIYO_NOTE_SEARCH_PROMPT);
+      return Promise.resolve();
+    }
+    // Rows render whichever search settles last, so one search runs at a time and every caller waits for the newest query's results.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     this.running ??= this.searchNewestQuery();
+    this.render();
     return this.running;
   }
 
-  renderSuggestion({ file, snippet, aiScore }: NoteMatch, el: HTMLElement): void {
-    el.addClass("mod-complex");
-    const content = el.createDiv({ cls: "suggestion-content tw-flex-1" });
-    const title = content.createDiv({ cls: "suggestion-title tw-flex tw-items-center tw-gap-1.5" });
-    title.createSpan({ cls: "tw-truncate", text: file.basename });
-    // Most results are Markdown notes, so only other file types carry a type badge.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    if (file.extension !== "md") {
-      title.createSpan({
-        cls: "tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted",
-        text: file.extension.toUpperCase(),
-      });
-    }
-    // The score shown is the one the list is sorted by, so rows AI boost did not judge show none.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    if (aiScore !== undefined) {
-      const percent = Math.round(aiScore * 100);
-      const score = `${percent}%`;
-      title.createSpan({
-        cls: cn("tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller", aiScoreColor(percent)),
-        text: score,
-        attr: { "aria-label": `AI boost relevance ${score}` },
-      });
-    }
-    const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));
-    if (folder) content.createDiv({ cls: "suggestion-note", text: folder });
-    // Notes found only by their file name have no Miyo snippet to show.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    if (snippet) content.createDiv({ cls: "suggestion-note tw-truncate", text: snippet });
+  private get loading(): boolean {
+    return this.running !== null && this.wantedQuery !== "";
   }
 
-  selectSuggestion(value: NoteMatch, evt: MouseEvent | KeyboardEvent): void {
+  private render(): void {
+    this.root?.render(
+      createElement(NoteSearchDialog, {
+        query: this.query,
+        placeholder: "Search notes by meaning...",
+        rows: this.rows.map(toRow),
+        activeIndex: this.activeIndex,
+        loading: this.loading,
+        emptyText: this.emptyText,
+        modKey: Platform.isMacOS ? "⌘" : "Ctrl",
+        onQueryChange: (query) => void this.search(query),
+        onClear: () => void this.search(""),
+        onHighlight: (index) => this.highlight(index),
+        onChoose: (index, event) => this.choose(index, event.nativeEvent),
+      })
+    );
+  }
+
+  private highlight(index: number): void {
+    this.activeIndex = index;
+    this.render();
+  }
+
+  private moveHighlight(step: number): false {
+    if (this.rows.length > 0) {
+      this.highlight((this.activeIndex + step + this.rows.length) % this.rows.length);
+    }
+    return false;
+  }
+
+  private chooseFromKeyboard(evt: KeyboardEvent): false {
     // While the typed query loads, the dimmed list still holds the previous query's rows, and Enter would open one of them.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    if (this.running && evt instanceof KeyboardEvent) return;
-    super.selectSuggestion(value, evt);
+    if (!this.loading) this.choose(this.activeIndex, evt);
+    return false;
   }
 
-  onChooseSuggestion({ file }: NoteMatch, evt: MouseEvent | KeyboardEvent): void {
-    this.booster.logOpened(file);
+  private choose(index: number, evt: MouseEvent | KeyboardEvent): void {
+    const row = this.rows[index];
+    if (!row) return;
+    this.close();
+    this.booster.logOpened(row.file);
     this.app.workspace
       .getLeaf(Keymap.isModEvent(evt))
-      .openFile(file)
-      .catch((error) => logError(`Could not open ${file.path}`, error));
+      .openFile(row.file)
+      .catch((error) => logError(`Could not open ${row.file.path}`, error));
   }
 
-  private async searchNewestQuery(): Promise<NoteMatch[]> {
+  private show(rows: readonly NoteMatch[], emptyText: string): void {
+    this.rows = rows;
+    this.emptyText = emptyText;
+    this.activeIndex = 0;
+    this.render();
+  }
+
+  private async searchNewestQuery(): Promise<void> {
     try {
       for (;;) {
         const query = this.wantedQuery;
-        if (!query) return this.showNothing(MIYO_NOTE_SEARCH_PROMPT);
+        if (!query) return;
         try {
           const rows = await this.rankNotes(query);
           if (query !== this.wantedQuery) continue;
-          this.emptyStateText = MIYO_NOTE_SEARCH_NO_MATCHES;
-          this.shown = { query, rows };
-          return rows as NoteMatch[];
+          this.shownQuery = query;
+          return this.show(rows, MIYO_NOTE_SEARCH_NO_MATCHES);
         } catch (error) {
           logError("Miyo note search failed", error);
           if (query !== this.wantedQuery) continue;
           // Only a vault-scoped 404 says Miyo lacks this vault; anything else is an unreachable or failing Miyo.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-          return this.showNothing(
+          return this.show(
+            EMPTY_MIYO_NOTE_MATCHES,
             error instanceof MiyoRequestError && error.status === 404
               ? MIYO_NOTE_SEARCH_NOT_REGISTERED
               : MIYO_NOTE_SEARCH_UNAVAILABLE
@@ -162,7 +198,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
       }
     } finally {
       this.running = null;
-      this.setBusy(false);
+      this.render();
     }
   }
 
@@ -208,14 +244,5 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     // A boost waiting for the call in flight would still send its query after a newer query or a closed dialog.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.booster.cancel();
-  }
-
-  private setBusy(busy: boolean): void {
-    this.modalEl.setAttribute("aria-busy", String(busy));
-  }
-
-  private showNothing(message: string): NoteMatch[] {
-    this.emptyStateText = message;
-    return EMPTY_MIYO_NOTE_MATCHES as NoteMatch[];
   }
 }

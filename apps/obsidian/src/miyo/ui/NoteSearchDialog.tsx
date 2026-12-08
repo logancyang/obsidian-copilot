@@ -1,0 +1,185 @@
+import { cn } from "@/lib/utils";
+import { CircleX, LoaderCircle, Search } from "lucide-react";
+import React, { useEffect, useId, useRef } from "react";
+
+export type AiScoreTone = "strong" | "possible" | "weak";
+
+export interface NoteSearchRow {
+  readonly id: string;
+  readonly name: string;
+  readonly badge: string | null;
+  readonly folder: string;
+  readonly score: { readonly percent: number; readonly tone: AiScoreTone } | null;
+}
+
+export interface NoteSearchDialogProps {
+  query: string;
+  placeholder: string;
+  rows: readonly NoteSearchRow[];
+  activeIndex: number;
+  loading: boolean;
+  emptyText: string;
+  modKey: string;
+  onQueryChange: (query: string) => void;
+  onClear: () => void;
+  onHighlight: (index: number) => void;
+  onChoose: (index: number, event: React.MouseEvent) => void;
+}
+
+// Obsidian's light-theme green and yellow read at about 2:1 on white, so the light theme darkens them toward the text color.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+const AI_SCORE_TONE_CLASS: Record<AiScoreTone, string> = {
+  strong:
+    "tw-text-success [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--text-success)_50%,var(--text-normal))]",
+  possible:
+    "tw-text-[color:var(--color-yellow)] [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--color-yellow)_50%,var(--text-normal))]",
+  weak: "tw-text-muted",
+};
+
+function KeyHint({ keys, action }: { keys: string; action: string }) {
+  return (
+    <span>
+      <kbd className="tw-font-sans tw-font-semibold tw-text-muted">{keys}</kbd> {action}
+    </span>
+  );
+}
+
+export function NoteSearchDialog({
+  query,
+  placeholder,
+  rows,
+  activeIndex,
+  loading,
+  emptyText,
+  modKey,
+  onQueryChange,
+  onClear,
+  onHighlight,
+  onChoose,
+}: NoteSearchDialogProps) {
+  const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const activeId = rows.length > 0 ? `${id}-option-${activeIndex}` : undefined;
+
+  useEffect(() => {
+    if (activeId)
+      listRef.current?.querySelector(`[id="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
+  return (
+    <div className="tw-flex tw-h-full tw-flex-col">
+      <div
+        className={cn(
+          "copilot-divider-b tw-flex tw-items-center tw-gap-2.5 tw-px-4 tw-py-3",
+          "[.is-mobile_&]:tw-pr-12"
+        )}
+      >
+        <Search aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-faint" />
+        <label htmlFor={`${id}-input`} className="tw-sr-only">
+          Copilot search
+        </label>
+        <input
+          ref={inputRef}
+          id={`${id}-input`}
+          type="text"
+          role="combobox"
+          aria-expanded={rows.length > 0}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={activeId}
+          autoComplete="off"
+          spellCheck={false}
+          autoFocus
+          value={query}
+          placeholder={placeholder}
+          onChange={(event) => onQueryChange(event.target.value)}
+          className={cn(
+            "tw-min-w-0 tw-flex-1 tw-text-normal placeholder:tw-text-faint",
+            "[&[type=text]:focus]:tw-shadow-none [&[type=text]]:tw-h-auto [&[type=text]]:tw-border-none [&[type=text]]:tw-bg-transparent [&[type=text]]:tw-p-0 [&[type=text]]:tw-text-ui-medium [&[type=text]]:tw-shadow-none"
+          )}
+        />
+        {(loading || query !== "") && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              onClear();
+              inputRef.current?.focus();
+            }}
+            className="clickable-icon tw-group tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-p-0 tw-text-faint hover:tw-text-normal focus-visible:tw-outline focus-visible:tw-outline-2 focus-visible:tw-outline-[color:var(--interactive-accent)]"
+          >
+            {loading && (
+              <LoaderCircle
+                aria-hidden="true"
+                className="tw-size-4 tw-animate-spin group-hover:tw-hidden motion-reduce:tw-animate-none"
+              />
+            )}
+            <CircleX
+              aria-hidden="true"
+              className={cn("tw-size-4", loading && "tw-hidden group-hover:tw-block")}
+            />
+          </button>
+        )}
+      </div>
+      <div
+        ref={listRef}
+        id={`${id}-list`}
+        role="listbox"
+        aria-labelledby={`${id}-input`}
+        aria-busy={loading}
+        className={cn(
+          "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-0.5 tw-overflow-y-auto tw-p-2 tw-transition-opacity",
+          loading && "tw-opacity-60"
+        )}
+      >
+        {rows.length === 0 ? (
+          <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
+        ) : (
+          rows.map((row, index) => (
+            <div
+              key={row.id}
+              id={`${id}-option-${index}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              onMouseMove={() => index !== activeIndex && onHighlight(index)}
+              onClick={(event) => onChoose(index, event)}
+              className={cn(
+                "tw-flex tw-cursor-pointer tw-flex-col tw-gap-0.5 tw-rounded-md tw-px-3 tw-py-2",
+                index === activeIndex && "tw-bg-modifier-hover"
+              )}
+            >
+              <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+                <span className="tw-truncate tw-text-normal">{row.name}</span>
+                {row.badge && (
+                  <span className="tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted">
+                    {row.badge}
+                  </span>
+                )}
+                {row.score && (
+                  <span
+                    className={cn(
+                      "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
+                      AI_SCORE_TONE_CLASS[row.score.tone]
+                    )}
+                  >
+                    {row.score.percent}%
+                  </span>
+                )}
+              </div>
+              {row.folder && (
+                <div className="tw-truncate tw-text-ui-smaller tw-text-faint">{row.folder}</div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+      <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">
+        <KeyHint keys="↑↓" action="to navigate" />
+        <KeyHint keys="↵" action="to open" />
+        <KeyHint keys={`${modKey}↵`} action="to open in new tab" />
+        <KeyHint keys="esc" action="to dismiss" />
+      </div>
+    </div>
+  );
+}
