@@ -108,7 +108,7 @@ describe("SessionsSidebarFolderRow", () => {
       (hiddenStatus, label) => {
         renderFolderRow({ hiddenStatus });
 
-        expect(screen.getByLabelText(label)).toBeTruthy();
+        expect(screen.getByText(label)).toBeTruthy();
       }
     );
 
@@ -156,7 +156,7 @@ describe("SessionsSidebarFolderRow", () => {
     it("keeps the bubbled status's space and overlays the chevron on it, so hovering moves nothing, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
       renderFolderRow({ hiddenStatus: "waiting" });
 
-      const statusSlot = screen.getByLabelText("Waiting for permission").parentElement!;
+      const statusSlot = screen.getByText("Waiting for permission").parentElement!.parentElement!;
       expect(statusSlot.className).toContain("group-hover:tw-invisible");
       expect(statusSlot.className).not.toContain("group-hover:tw-hidden");
       expect(
@@ -180,7 +180,7 @@ describe("SessionsSidebarFolderRow", () => {
 
         act(() => row.focus());
 
-        const statusSlot = screen.getByLabelText("Waiting for permission").parentElement!;
+        const statusSlot = screen.getByText("Waiting for permission").parentElement!.parentElement!;
         const chevron = screen.getByRole("button", { name: "Show chats in Garden plans" });
         const actions = screen.getByRole("button", {
           name: "More actions for Garden plans",

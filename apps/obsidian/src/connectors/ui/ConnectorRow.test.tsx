@@ -199,7 +199,7 @@ describe("ConnectorRow", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it("is disabled and names the waiting login while another service's login waits", () => {
+    it("is disabled without a hover tooltip while another service's login waits", () => {
       const onClick = jest.fn();
       render(
         <LoginButton blockedBy="Notion" onClick={onClick}>
@@ -211,9 +211,7 @@ describe("ConnectorRow", () => {
       fireEvent.click(button);
       expect(button).toHaveProperty("disabled", true);
       expect(onClick).not.toHaveBeenCalled();
-      expect(button.parentElement?.getAttribute("title")).toBe(
-        "Finish or cancel the Notion login first"
-      );
+      expect(button.hasAttribute("title")).toBe(false);
     });
   });
 

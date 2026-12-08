@@ -16,7 +16,7 @@ export const MessageActionButton: React.FC<MessageActionButtonProps> = ({
 }) => (
   <Tooltip>
     <TooltipTrigger asChild>
-      <Button onClick={onClick} variant="ghost2" size="fit" title={label}>
+      <Button onClick={onClick} variant="ghost2" size="fit" aria-label={label}>
         <Icon className="tw-size-4" />
       </Button>
     </TooltipTrigger>

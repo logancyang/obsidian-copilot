@@ -8,7 +8,7 @@ import { SettingsSubPageLayout, type SettingsSubPageLayoutProps } from "./Settin
 
 function Rows({ count }: { count: number }): React.ReactElement {
   return (
-    <ul aria-label="Items" className="tw-m-0 tw-list-none tw-p-0">
+    <ul className="tw-m-0 tw-list-none tw-p-0">
       {Array.from({ length: count }, (_, index) => (
         <li
           key={index}

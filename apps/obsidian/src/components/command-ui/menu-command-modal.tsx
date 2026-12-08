@@ -197,7 +197,6 @@ export function MenuCommandModal({
                 size="sm"
                 onClick={onFollowUpSubmit}
                 disabled={!followUpValue.trim() || isBusy}
-                title="Send message"
               >
                 <Send className="tw-mr-1 tw-size-4" />
                 Send

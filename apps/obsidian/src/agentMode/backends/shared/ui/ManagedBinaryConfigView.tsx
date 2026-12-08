@@ -187,7 +187,7 @@ export const ManagedBinaryConfigView: React.FC<ManagedBinaryConfigViewProps> = (
   >
     <ConfigSection>
       <SegmentedControl
-        aria-label={`${binaryName} installation source`}
+        label={`${binaryName} installation source`}
         className={cn("tw-self-start")}
         options={SOURCE_OPTIONS}
         value={source}

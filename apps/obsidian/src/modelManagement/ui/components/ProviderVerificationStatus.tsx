@@ -24,7 +24,6 @@ export function ProviderVerificationStatus({ result }: ProviderVerificationStatu
   return (
     <Badge
       variant={result && !result.ok ? "destructive" : "secondary"}
-      title={result?.message}
       className={cn("tw-shrink-0 tw-rounded-full", result?.ok && "tw-bg-success tw-text-success")}
     >
       {label}

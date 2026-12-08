@@ -100,8 +100,7 @@ import {
 
 export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 export { default as CopilotAgentView } from "./ui/CopilotAgentView";
-export { openSessionsSidebar } from "./navigator/openSessionsSidebar";
-export { default as SessionsSidebarView } from "./navigator/ui/SessionsSidebarView";
+export { closeRetiredNavigatorLeaves } from "./navigator/closeRetiredNavigatorLeaves";
 export { useBackendInstallState, useManagedInstallActionState } from "./ui/useBackendDescriptor";
 export type { AgentSessionManager } from "./session/AgentSessionManager";
 export type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";

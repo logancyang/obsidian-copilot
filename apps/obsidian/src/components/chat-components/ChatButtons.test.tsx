@@ -71,16 +71,16 @@ describe("ChatButtons", () => {
   describe("ChatButtons() for a user message", () => {
     it("shows Edit and Delete when their handlers are provided", () => {
       renderButtons({ message: message(USER_SENDER), onEdit: () => {}, onDelete: () => {} });
-      expect(screen.getByTitle("Copy")).toBeTruthy();
-      expect(screen.getByTitle("Edit")).toBeTruthy();
-      expect(screen.getByTitle("Delete")).toBeTruthy();
+      expect(screen.getByLabelText("Copy")).toBeTruthy();
+      expect(screen.getByLabelText("Edit")).toBeTruthy();
+      expect(screen.getByLabelText("Delete")).toBeTruthy();
     });
 
     it("hides Edit and Delete when no handlers are provided (Agent Mode)", () => {
       renderButtons({ message: message(USER_SENDER) });
-      expect(screen.getByTitle("Copy")).toBeTruthy();
-      expect(screen.queryByTitle("Edit")).toBeNull();
-      expect(screen.queryByTitle("Delete")).toBeNull();
+      expect(screen.getByLabelText("Copy")).toBeTruthy();
+      expect(screen.queryByLabelText("Edit")).toBeNull();
+      expect(screen.queryByLabelText("Delete")).toBeNull();
     });
   });
 
@@ -92,25 +92,25 @@ describe("ChatButtons", () => {
         onRegenerate: () => {},
         onDelete: () => {},
       });
-      expect(screen.getByTitle("Insert / Replace at cursor")).toBeTruthy();
-      expect(screen.getByTitle("Copy")).toBeTruthy();
-      expect(screen.getByTitle("Regenerate")).toBeTruthy();
-      expect(screen.getByTitle("Delete")).toBeTruthy();
+      expect(screen.getByLabelText("Insert / Replace at cursor")).toBeTruthy();
+      expect(screen.getByLabelText("Copy")).toBeTruthy();
+      expect(screen.getByLabelText("Regenerate")).toBeTruthy();
+      expect(screen.getByLabelText("Delete")).toBeTruthy();
     });
 
     it("keeps Insert / Copy but hides Regenerate and Delete with no handlers (Agent Mode)", () => {
       renderButtons({ message: message("AI"), onInsertIntoEditor: () => {} });
-      expect(screen.getByTitle("Insert / Replace at cursor")).toBeTruthy();
-      expect(screen.getByTitle("Copy")).toBeTruthy();
-      expect(screen.queryByTitle("Regenerate")).toBeNull();
-      expect(screen.queryByTitle("Delete")).toBeNull();
-      expect(screen.queryByTitle("Continue from here in a new chat")).toBeNull();
+      expect(screen.getByLabelText("Insert / Replace at cursor")).toBeTruthy();
+      expect(screen.getByLabelText("Copy")).toBeTruthy();
+      expect(screen.queryByLabelText("Regenerate")).toBeNull();
+      expect(screen.queryByLabelText("Delete")).toBeNull();
+      expect(screen.queryByLabelText("Continue from here in a new chat")).toBeNull();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 copies the text it is given, which is the whole response when the reply ends one", () => {
       renderButtons({ message: message("AI"), text: "I asked Maya.\n\nThe year is fixed." });
 
-      fireEvent.click(screen.getByTitle("Copy"));
+      fireEvent.click(screen.getByLabelText("Copy"));
 
       expect(mockCopy).toHaveBeenCalledWith("I asked Maya.\n\nThe year is fixed.");
     });
@@ -119,7 +119,7 @@ describe("ChatButtons", () => {
       const onContinue = jest.fn();
       renderButtons({ message: message("AI"), onContinue });
 
-      fireEvent.click(screen.getByTitle("Continue from here in a new chat"));
+      fireEvent.click(screen.getByLabelText("Continue from here in a new chat"));
 
       expect(onContinue).toHaveBeenCalledTimes(1);
     });
@@ -141,7 +141,7 @@ describe("ChatButtons", () => {
       expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
         "Message actions",
       ]);
-      expect(screen.queryByTitle("Copy")).toBeNull();
+      expect(screen.queryByLabelText("Copy")).toBeNull();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 opens a menu naming the speaker above the reply's actions, in the order the desktop shows them", () => {

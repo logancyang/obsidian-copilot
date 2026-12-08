@@ -35,12 +35,13 @@ describe("AgentMessageCard", () => {
       expect(screen.getByText("Messaged").className).not.toContain("tw-text-normal");
     });
 
-    it(`starts with a message icon in the tool-icon slot before its label, keeping the button's name (${ISSUE})`, () => {
+    it(`starts with a message icon in the tool-icon slot before its label, named by its visible text without a hover tooltip (${ISSUE})`, () => {
       render(
         inChat(<AgentMessageCard before="Messaged" name="Leo" faceSrc={LEO.faceSrc} run={RUN} />)
       );
 
-      const card = screen.getByRole("button", { name: "Open Coco's conversation with Leo" });
+      const card = screen.getByRole("button", { name: /Messaged\s*Leo/ });
+      expect(card.hasAttribute("aria-label")).toBe(false);
       expect(card.firstElementChild?.querySelector("svg.lucide-message-square")).toBeTruthy();
       expect(card.firstElementChild?.textContent).toBe("");
     });
@@ -51,11 +52,11 @@ describe("AgentMessageCard", () => {
       expect(screen.getByRole("button").textContent).toBe("Leostopped");
     });
 
-    it(`opens the conversation of the run it names, as a button named for both agents (${ISSUE})`, () => {
+    it(`opens the conversation of the run it names (${ISSUE})`, () => {
       const openRun = jest.fn();
       render(inChat(<AgentMessageCard before="Messaged" name="Leo" run={RUN} />, { openRun }));
 
-      fireEvent.click(screen.getByRole("button", { name: "Open Coco's conversation with Leo" }));
+      fireEvent.click(screen.getByRole("button", { name: /Leo/ }));
 
       expect(openRun).toHaveBeenCalledWith(RUN);
     });
@@ -75,14 +76,6 @@ describe("AgentMessageCard", () => {
       expect(header.className).toContain("tw-cursor-default");
       expect(header.getAttribute("aria-label")).toBeNull();
       expect(openRun).not.toHaveBeenCalled();
-    });
-
-    it(`names Copilot as the asking side in a chat without an agent (${ISSUE})`, () => {
-      render(inChat(<AgentMessageCard before="Messaged" name="Leo" run={RUN} />, { self: null }));
-
-      expect(
-        screen.getByRole("button", { name: "Open Copilot's conversation with Leo" })
-      ).toBeTruthy();
     });
   });
 });

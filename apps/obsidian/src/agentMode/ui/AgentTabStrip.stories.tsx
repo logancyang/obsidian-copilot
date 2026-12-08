@@ -57,7 +57,6 @@ const WithTooltips: React.FC<Partial<AgentTabStripProps>> = (props) => (
 const meta = {
   title: "Agent Mode/Tab Strip",
   component: AgentTabStrip,
-  args: { onOpenSidebar: () => {} },
   parameters: { gallery: { host: "leaf", layout: "padded" } },
 } satisfies Meta<AgentTabStripProps>;
 export default meta;

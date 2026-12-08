@@ -24,7 +24,6 @@ export function AgentModeBanner({ onOpenAgent }: AgentModeBannerProps) {
         "hover:tw-bg-interactive-hover hover:tw-text-normal",
         "tw-whitespace-normal"
       )}
-      title="Open Copilot Chat"
       onClick={onOpenAgent}
     >
       <span className="tw-flex tw-w-full tw-flex-col tw-gap-2">

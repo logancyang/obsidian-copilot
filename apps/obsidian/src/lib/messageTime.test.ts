@@ -1,10 +1,4 @@
-import {
-  dayLabels,
-  formatDayLabel,
-  formatMessageClock,
-  formatMessageDateTime,
-  startOfDay,
-} from "@/lib/messageTime";
+import { dayLabels, formatDayLabel, formatMessageClock, startOfDay } from "@/lib/messageTime";
 
 const at = (y: number, month: number, d: number, h = 12, min = 0, s = 0) =>
   new Date(y, month - 1, d, h, min, s).getTime();
@@ -26,14 +20,6 @@ describe("messageTime", () => {
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 follows a 24-hour locale's clock", () => {
       expect(formatMessageClock(at(2026, 11, 18, 14, 2, 11), "en-GB")).toBe("14:02");
-    });
-  });
-
-  describe("formatMessageDateTime()", () => {
-    it("spells out the date and the time to the second for the tooltip", () => {
-      expect(formatMessageDateTime(at(2026, 11, 18, 14, 2, 11), "en-US")).toBe(
-        "November 18, 2026 at 2:02:11 PM"
-      );
     });
   });
 

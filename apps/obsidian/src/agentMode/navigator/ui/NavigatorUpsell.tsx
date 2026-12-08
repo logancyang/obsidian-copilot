@@ -1,11 +1,5 @@
 import { ReactModal } from "@/components/modals/ReactModal";
-import {
-  EnterLicenseKeyButton,
-  SupporterPreviewUpsell,
-} from "@/components/modals/SupporterPreviewUpsell";
-import { Button } from "@/components/ui/button";
-import { navigateToPlusPage } from "@/plusUtils";
-import { ExternalLink } from "lucide-react";
+import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpsell";
 import type { App } from "obsidian";
 import * as React from "react";
 
@@ -28,7 +22,7 @@ export function NavigatorUpsellContent({
 }: NavigatorUpsellContentProps): React.ReactElement {
   return (
     <SupporterPreviewUpsell
-      description="Copilot Navigator keeps all your chats in one sidebar, so long-running work stays easy to find and manage."
+      description="Copilot Navigator slides in over Copilot Chat with all your chats in one place, so long-running work stays easy to find and manage."
       points={NAVIGATOR_POINTS}
       media={
         // Width cap keeps the 4:3 animation under 40vh tall so the footer buttons fit short windows: https://github.com/Brevilabs/obsidian-copilot-private/issues/819
@@ -54,31 +48,4 @@ export class NavigatorUpsellModal extends ReactModal {
   protected renderContent(close: () => void): React.ReactElement {
     return <NavigatorUpsellContent onClose={close} />;
   }
-}
-
-export interface NavigatorBlockedNoticeProps {
-  onClose: () => void;
-}
-
-export function NavigatorBlockedNotice({
-  onClose,
-}: NavigatorBlockedNoticeProps): React.ReactElement {
-  return (
-    <div className="tw-flex tw-h-full tw-flex-col tw-items-center tw-justify-center tw-gap-3 tw-p-4 tw-text-center">
-      <p className="tw-m-0 tw-font-semibold">Your preview access ended</p>
-      <p className="tw-m-0 tw-text-sm tw-text-muted">
-        Copilot Navigator is a preview for Supporters. Your chats are still under Recent chats in
-        Copilot Chat.
-      </p>
-      <div className="tw-flex tw-flex-wrap tw-justify-center tw-gap-2">
-        <Button onClick={() => navigateToPlusPage("navigator_blocked_view")}>
-          See plans <ExternalLink className="tw-size-4" />
-        </Button>
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      <EnterLicenseKeyButton />
-    </div>
-  );
 }

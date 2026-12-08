@@ -104,9 +104,11 @@ describe("BuiltinSkillsTable", () => {
       const { rerender } = render(
         <BuiltinSkillsTable {...p} preferences={{ transcript: { disabled: true } }} />
       );
-      expect(screen.getByText("Disabled")).toBeTruthy();
+      const labels = screen.getAllByText("Disabled");
+      expect(labels).toHaveLength(2);
+      expect(labels.every((label) => !label.closest("[title], [aria-label]"))).toBe(true);
       rerender(<BuiltinSkillsTable {...p} />);
-      expect(screen.queryByText("Disabled")).toBeNull();
+      expect(screen.queryAllByText("Disabled")).toHaveLength(0);
     });
     it(`reports whole-skill and agent choices independently for ${issue}`, () => {
       const p = props();

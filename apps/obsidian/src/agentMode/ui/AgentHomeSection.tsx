@@ -20,7 +20,6 @@ export const AgentHomeCreateRow = memo(function AgentHomeCreateRow({
       variant="ghost2"
       size="sm"
       onClick={(e) => onClick(e.currentTarget)}
-      aria-label={label}
       className="tw-mt-1 tw-w-full tw-shrink-0 tw-text-accent hover:tw-text-accent"
     >
       <Plus className="tw-size-3" aria-hidden="true" />
@@ -76,7 +75,6 @@ export const AgentHomeListRow = memo(function AgentHomeListRow({
           "tw-shrink-0 tw-whitespace-nowrap tw-text-xs tw-text-muted",
           trailing && "group-focus-within:tw-hidden group-hover:tw-hidden"
         )}
-        title={new Date(timeMs).toLocaleString()}
       >
         {formatCompactRelativeTime(timeMs)}
       </span>

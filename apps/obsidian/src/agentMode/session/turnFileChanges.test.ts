@@ -2,9 +2,31 @@ import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types
 import {
   buildChatFileChanges,
   buildTurnFileChange,
+  countChatFileChanges,
   filePatchesByVaultPath,
   revertFilePatch,
 } from "@/agentMode/session/turnFileChanges";
+
+function turn(...fileChanges: TurnFileChange[]): AgentChatMessage {
+  return {
+    id: `turn-${fileChanges.map((change) => change.path).join("+")}`,
+    sender: "ai",
+    timestamp: null,
+    isVisible: true,
+    message: "",
+    fileChanges,
+  };
+}
+
+function reply(): AgentChatMessage {
+  return { id: "reply", sender: "user", timestamp: null, isVisible: true, message: "thanks" };
+}
+
+function change(path: string, before: string | null, after: string | null): TurnFileChange {
+  const built = buildTurnFileChange(path, before, after);
+  if (!built) throw new Error(`no change for ${path}`);
+  return built;
+}
 
 const PLAN_BEFORE =
   "# Project Plan\n\n## Goals\n\n- Ship the beta\n- Collect feedback\n\n## Timeline\n\nWeek 1: design\nWeek 2: build\nWeek 3: test\n\n## Risks\n\nNone known yet.\n\n## Notes\n\nLast line without newline";
@@ -344,27 +366,6 @@ describe("turnFileChanges", () => {
     });
   });
   describe("buildChatFileChanges()", () => {
-    function turn(...fileChanges: TurnFileChange[]): AgentChatMessage {
-      return {
-        id: `turn-${fileChanges.map((change) => change.path).join("+")}`,
-        sender: "ai",
-        timestamp: null,
-        isVisible: true,
-        message: "",
-        fileChanges,
-      };
-    }
-
-    function reply(): AgentChatMessage {
-      return { id: "reply", sender: "user", timestamp: null, isVisible: true, message: "thanks" };
-    }
-
-    function change(path: string, before: string | null, after: string | null): TurnFileChange {
-      const built = buildTurnFileChange(path, before, after);
-      if (!built) throw new Error(`no change for ${path}`);
-      return built;
-    }
-
     it("lists each file the chat created or edited with its new or edited status and line counts, the latest turn's files first and one turn's files in path order", () => {
       const brief = change("Q4/brief.md", "one\ntwo\n", "one\nTWO\nthree\n");
       const timeline = change("Q4/outputs/timeline.md", null, "week 1\nweek 2\n");
@@ -418,6 +419,28 @@ describe("turnFileChanges", () => {
 
       expect(empty).toEqual([]);
       expect(buildChatFileChanges([reply(), turn()])).toBe(empty);
+    });
+  });
+
+  describe("countChatFileChanges()", () => {
+    it("counts each file the chat changed once, however many turns changed it", () => {
+      const created = change("Q4/timeline.md", null, "week 1\n");
+      const edited = change("Q4/timeline.md", "week 1\n", "week 1\nweek 2\n");
+      const brief = change("Q4/brief.md", "a\n", "b\n");
+
+      expect(countChatFileChanges([turn(created, brief), reply(), turn(edited)])).toBe(2);
+    });
+
+    it("leaves out a file a later turn put back the way the chat found it, matching the Project info list — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      const edited = change("Q4/brief.md", "draft\n", "final\n");
+      const reverted = change("Q4/brief.md", "final\n", "draft\n");
+      const other = change("Q4/pricing.md", "old\n", "new\n");
+
+      expect(countChatFileChanges([turn(edited, other), turn(reverted)])).toBe(1);
+    });
+
+    it("counts zero for a chat that has changed no file", () => {
+      expect(countChatFileChanges([reply(), turn()])).toBe(0);
     });
   });
 });

@@ -10,7 +10,7 @@ import { AskedAgentView, ChatAskedAgentView } from "@/agents/agentMode/ui/AskedA
 import { formatAgentReply } from "@/agents/agentReply";
 import { COCO, LEO } from "@/agents/ui/testing/rosterFixtures";
 import { AppContext } from "@/context";
-import { formatMessageClock, formatMessageDateTime } from "@/lib/messageTime";
+import { formatMessageClock } from "@/lib/messageTime";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { App } from "obsidian";
 import React from "react";
@@ -225,7 +225,7 @@ describe("AskedAgentView", () => {
       ]);
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 writes the divider's time as the view's message times show theirs, a short clock time in the user's locale with the full date and time on hover", async () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 writes the divider's time as the view's message times show theirs, a short clock time in the user's locale", async () => {
       const first = await turn(job("Reconcile October."), "Matched 182 of 214.");
       const second = await turn(job("Send Leo back to it."), "Picking up at 183.");
       const sentBack = new Date(2026, 10, 16, 21, 54).getTime();
@@ -242,7 +242,6 @@ describe("AskedAgentView", () => {
 
       const divider = screen.getByText(/^Continued at/);
       expect(divider.textContent).toBe(`Continued at ${formatMessageClock(sentBack)}`);
-      expect(divider.getAttribute("title")).toBe(formatMessageDateTime(sentBack));
     });
 
     it(`opened for an earlier run, rests where that run ends, above the next run's divider, so its reply is in view (${CARDS})`, async () => {

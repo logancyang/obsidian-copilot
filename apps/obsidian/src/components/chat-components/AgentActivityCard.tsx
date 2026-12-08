@@ -11,7 +11,6 @@ export interface AgentActivityCardProps {
   open?: boolean;
   onToggle?: () => void;
   onOpen?: () => void;
-  ariaLabel?: string;
   children?: React.ReactNode;
 }
 
@@ -24,7 +23,6 @@ export const AgentActivityCard: React.FC<AgentActivityCardProps> = ({
   open = false,
   onToggle,
   onOpen,
-  ariaLabel,
   children,
 }) => {
   const bodyId = useId();
@@ -43,7 +41,6 @@ export const AgentActivityCard: React.FC<AgentActivityCardProps> = ({
         )}
         role={activate ? "button" : undefined}
         tabIndex={activate ? 0 : undefined}
-        aria-label={ariaLabel}
         aria-expanded={canToggle ? open : undefined}
         aria-controls={canToggle ? bodyId : undefined}
         onClick={activate}

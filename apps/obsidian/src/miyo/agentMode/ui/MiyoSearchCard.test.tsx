@@ -218,7 +218,7 @@ describe("MiyoSearchCard", () => {
       expect(onToggle).not.toHaveBeenCalled();
     });
 
-    it(`lists a note from another Miyo folder with that folder but offers no way to open it (${ISSUE_750})`, () => {
+    it(`lists a note from another Miyo folder with that folder and its full path on hover, but offers no way to open it (${ISSUE_750})`, () => {
       const { onOpenNote } = renderCard({
         status: "completed",
         notes: [{ folder: "Reading Notes", path: "Research/Sleep.md" }],
@@ -227,7 +227,9 @@ describe("MiyoSearchCard", () => {
 
       fireEvent.click(screen.getByText("Sleep"));
 
-      expect(screen.getByText("Reading Notes/Research")).toBeTruthy();
+      expect(screen.getByText("Reading Notes/Research").getAttribute("title")).toBe(
+        "Reading Notes/Research/Sleep.md"
+      );
       expect(screen.queryByRole("button", { name: /Sleep/ })).toBeNull();
       expect(onOpenNote).not.toHaveBeenCalled();
     });
