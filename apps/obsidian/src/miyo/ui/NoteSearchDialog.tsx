@@ -76,7 +76,7 @@ export function NoteSearchDialog({
         )}
       >
         <Search aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-faint" />
-        <label htmlFor={`${id}-input`} className="tw-sr-only">
+        <label id={`${id}-label`} htmlFor={`${id}-input`} className="tw-sr-only">
           Copilot search
         </label>
         <input
@@ -127,7 +127,7 @@ export function NoteSearchDialog({
         ref={listRef}
         id={`${id}-list`}
         role="listbox"
-        aria-labelledby={`${id}-input`}
+        aria-labelledby={`${id}-label`}
         aria-busy={loading}
         className={cn(
           "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-0.5 tw-overflow-y-auto tw-p-2 tw-transition-opacity",

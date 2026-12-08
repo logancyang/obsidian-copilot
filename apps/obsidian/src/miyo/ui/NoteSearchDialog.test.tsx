@@ -96,6 +96,13 @@ describe("NoteSearchDialog", () => {
       expect(input.getAttribute("aria-controls")).toBe(screen.getByRole("listbox").id);
     });
 
+    it("names the result list Copilot search, not the typed query that a list labelled by the search box would read out", () => {
+      renderDialog({ query: "kowalczyk" });
+
+      const labelId = screen.getByRole("listbox").getAttribute("aria-labelledby") ?? "";
+      expect(document.getElementById(labelId)?.textContent).toBe("Copilot search");
+    });
+
     it("scrolls the list just enough to keep the highlighted row in view as the highlight moves", () => {
       const { rerender } = renderDialog({ activeIndex: 0 });
       jest.mocked(Element.prototype.scrollIntoView).mockClear();
