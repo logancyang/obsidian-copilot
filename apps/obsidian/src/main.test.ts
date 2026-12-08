@@ -155,7 +155,6 @@ function createPluginUnderTest(calls: string[]) {
 
   Object.assign(plugin, {
     app: { workspace: { getLeavesOfType: jest.fn(() => []) } },
-    chatSelectionHighlightController: { cleanup: jest.fn(() => calls.push("highlight")) },
     agentModelDiscoveryUnsubscriber: jest.fn(() => calls.push("modelDiscovery")),
     agentSessionManager: {
       shutdown: jest.fn(async () => {
@@ -1209,7 +1208,7 @@ describe("main", () => {
 
         plugin.onunload();
 
-        expect(calls).toEqual(["audio", "highlight", "modelDiscovery"]);
+        expect(calls).toEqual(["audio", "modelDiscovery"]);
         releaseSessions();
         await flushTeardown();
       });
@@ -1228,7 +1227,6 @@ describe("main", () => {
         await flushTeardown();
 
         expect(calls).toEqual([
-          "highlight",
           "modelDiscovery",
           "sessions",
           "customCommands",
@@ -1246,7 +1244,6 @@ describe("main", () => {
         const calls: string[] = [];
         const plugin = createPluginUnderTest(calls);
         Object.assign(plugin, {
-          chatSelectionHighlightController: undefined,
           agentModelDiscoveryUnsubscriber: undefined,
           agentSessionManager: undefined,
           customCommandRegister: undefined,

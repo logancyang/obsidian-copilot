@@ -37,21 +37,11 @@ A new chat starts with an **Active Note** badge unless **Auto-attach active note
 
 When a page is open in the desktop Web Viewer, Copilot Chat attaches it as an **Active Web Tab** badge on every message, so the agent sees the page you are reading, including pages you are signed in to. The page's full content is sent the first time. While it stays the same, later messages do not send it again, because the agent already has it earlier in the chat. If you go to another page, or the content changes, the new content is sent in full. If you remove the badge, no web page is attached to later messages in that chat, even after you open another page, until you add the **Active Web Tab** again from **Add context** or with `@`.
 
-Active Note and selected text are separate attachments in Copilot Chat and Quick Chat. You can include either one or both, even when the excerpt comes from the active note. Removing one badge leaves the other attached. Selection badges show the start of the selected text. Hover over a badge to see the full excerpt and its source.
+On desktop, selecting text in a note with the mouse shows **Add to chat** above it. It adds the passage to Copilot Chat as a quote and opens a comment box over it in the note. Type a comment if you want one, or click away to keep the plain quote. With several cursors, each selected passage becomes its own quote. Reading view quotes show the note path without line numbers. In editing view, the passage stays highlighted in the note until you send; click it or its badge to edit its comment there. In Live Preview, **Quick Ask** sits beside **Add to chat**. Selecting note text without choosing **Add to chat** attaches nothing.
 
-To attach an excerpt from a note:
+Text selected in the desktop Web Viewer, a PDF, or an agent turn's diff tab, and cards or shapes selected in a Canvas or an Excalidraw drawing, are attached as you select them, in Copilot Chat and Quick Chat. Selection badges show the start of the selected text; hover over one to see the full excerpt and its source, and review or remove it before sending. For text selected in the Web Viewer, you can also run **Add web selection to chat context**. Copilot sends the selected excerpt together with the active web tab it came from.
 
-1. Select the text.
-2. Run **Add selection to chat context** from the command palette.
-3. Review the removable selection badge before sending.
-
-The manual selection command is available from the command palette or an assigned hotkey. The editor's Copilot menu contains Quick Ask, quick commands, and custom commands.
-
-For text selected in the Web Viewer, run **Add web selection to chat context**. Copilot sends the selected excerpt together with the active web tab it came from.
-
-Selected text in notes is automatically added to chat context as you select it in Reading or Edit view, and stays attached when you move to chat. Reading view selections show the note path without line numbers. On desktop, this also works with Web Viewer selections. Text selected in a PDF or in an agent turn's diff tab, and shapes selected in an Excalidraw drawing, are attached the same way. Review or remove the selection badge before sending.
-
-On desktop, selecting text in a note with the mouse also shows **Add to chat** above it. It adds the passage to the chat as a quote and opens a comment box over it in the note. Type a comment if you want one, or click away to keep the plain quote. With several cursors, each selected passage becomes its own quote. In editing view, the passage stays highlighted in the note until you send; click it or its badge to edit its comment there. In Live Preview, **Quick Ask** sits beside **Add to chat**.
+The editor's Copilot menu contains Quick Ask, quick commands, and custom commands.
 
 To point at part of a reply, select text in one message and choose **Add to chat**. Type a comment on it if you want one, or click away to keep the plain quote. The passage stays highlighted until you send. Select the highlight or its badge to edit the comment, or choose **Delete** to remove it.
 

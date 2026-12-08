@@ -13,7 +13,7 @@ import {
 } from "@/utils/chatDeepLink";
 import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import ChainOwner from "@/LLMProviders/chainOwner";
-import { clearSelection, reportSelection, subscribeSelection } from "@/selection/selectionStore";
+import { clearSelection, reportSelection } from "@/selection/selectionStore";
 import { watchSelections } from "@/selection/selectionWatcher";
 import { watchNoteQuoteHighlights } from "@/editor/noteQuoteHighlights";
 import { activeCanvasSelection } from "@/selection/canvasSelection";
@@ -121,12 +121,7 @@ import { ChatManagerChatUIState } from "@/state/ChatUIState";
 import { VaultDataManager } from "@/state/vaultDataAtoms";
 import { FileParserManager } from "@/tools/FileParserManager";
 import { initializeBuiltinTools } from "@/tools/builtinTools";
-import {
-  ChatSelectionHighlightController,
-  hideChatSelectionHighlight,
-  QuickAskController,
-  SelectionHighlight,
-} from "@/editor";
+import { QuickAskController, SelectionHighlight } from "@/editor";
 import {
   addIcon,
   Editor,
@@ -199,7 +194,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
   private ribbonIconEl?: HTMLElement;
   quickAskController: QuickAskController;
-  chatSelectionHighlightController: ChatSelectionHighlightController;
   private lastActiveChatViewType: typeof CHAT_VIEWTYPE | typeof CHAT_AGENT_VIEWTYPE = CHAT_VIEWTYPE;
   private webSelectionTracker?: WebSelectionTracker;
   private readonly chatHistoryLastAccessedAtManager = new RecentUsageManager<string>();
@@ -503,14 +497,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     this.registerEditorExtension(this.quickAskController.createExtension());
     this.registerEditorExtension(releaseCursorAssociation);
 
-    this.chatSelectionHighlightController = new ChatSelectionHighlightController(this.app);
-    this.chatSelectionHighlightController.initialize();
-    this.register(
-      subscribeSelection((contexts) =>
-        this.chatSelectionHighlightController.clearIfNoNoteContexts(contexts)
-      )
-    );
-
     if (isDesktopRuntime()) {
       const { activeLeafRef, layoutRef } = startActiveWebTabTracking(this.app, {
         preserveOnViewTypes: [CHAT_VIEWTYPE, CHAT_AGENT_VIEWTYPE],
@@ -569,8 +555,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
-        this.chatSelectionHighlightController.handleActiveLeafChange(leaf ?? null);
-
         const activeViewType = leaf?.getViewState().type;
         if (activeViewType === CHAT_VIEWTYPE || activeViewType === CHAT_AGENT_VIEWTYPE) {
           this.lastActiveChatViewType = activeViewType;
@@ -783,8 +767,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private async teardown(): Promise<void> {
     this.clearAllPersistentSelectionHighlights();
 
-    this.chatSelectionHighlightController?.cleanup();
-
     this.agentModelDiscoveryUnsubscriber?.();
     await this.agentSessionManager?.shutdown();
 
@@ -831,7 +813,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         const cm = view.editor?.cm;
         if (cm) {
           SelectionHighlight.hide(cm);
-          hideChatSelectionHighlight(cm);
         }
       }
     } catch (error) {
