@@ -199,7 +199,7 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
       tone="error"
       summary={`${failed.displayName} ran into a problem`}
       message={bootError.message}
-      // Retry always starts a new chat, so a second click while one starts would open a duplicate.
+      // Retry starts or restarts a chat, so a second click while one starts would open a duplicate.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1117
       action={{ label: "Retry", disabled: manager.getIsStarting(), onClick: handleRetry }}
     />
