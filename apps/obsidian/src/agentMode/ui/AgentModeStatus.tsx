@@ -178,13 +178,17 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
     );
   }
 
+  // The agent that failed to start need not be the open chat's, so the card names and retries the failed one.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1117
+  const failed = findBackendDescriptor(bootError.backendId) ?? descriptor;
+
   const handleRetry = (): void => {
     // A failed session may remain active after startup rejects. Apply corrected
     // settings before retrying so that session cannot mask the new config.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/475
-    const retry = heldConfigChange
-      ? manager.applyHeldConfigChange(descriptor.id)
-      : manager.getOrCreateActiveSession();
+    const retry = manager.hasHeldConfigChange(failed.id)
+      ? manager.applyHeldConfigChange(failed.id)
+      : manager.createSession(failed.id);
     retry.catch((e) => {
       logError("[AgentMode] retry failed", e);
     });
@@ -193,8 +197,8 @@ export const AgentModeStatus: React.FC<Props> = ({ manager, plugin, onInstallCli
   return (
     <AgentStatusCard
       tone="error"
-      summary={`${descriptor.displayName} ran into a problem`}
-      message={bootError}
+      summary={`${failed.displayName} ran into a problem`}
+      message={bootError.message}
       action={{ label: "Retry", onClick: handleRetry }}
     />
   );

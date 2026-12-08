@@ -363,6 +363,11 @@ export const PERMISSION_REJECT_KINDS: readonly PermissionOptionKind[] = [
   "reject_always",
 ];
 
+export interface BackendError {
+  backendId: BackendId;
+  message: string;
+}
+
 export interface SignInOffer {
   backendId: BackendId;
   afterUserMessageId: string | null;
