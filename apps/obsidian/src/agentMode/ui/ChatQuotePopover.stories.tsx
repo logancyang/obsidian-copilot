@@ -2,11 +2,11 @@ import type { ComponentProps } from "react";
 import React from "react";
 import {
   ChatQuoteCommentForm,
-  ChatQuoteAddButton,
+  ChatQuoteActions,
   ChatQuotePopover,
+  ChatQuotePopoverContent,
   type OpenedChatQuote,
 } from "@/agentMode/ui/ChatQuotePopover";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import type { Meta, StoryObj } from "@/lib/story";
 import type { ChatReplyQuoteContext } from "@/types/message";
 
@@ -19,24 +19,25 @@ function OverPassage({
   highlighted?: boolean;
   children: React.ReactNode;
 }) {
+  const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+  const passage = React.useRef<HTMLSpanElement>(null);
   return (
-    <div className="tw-pt-40">
-      <Popover open>
-        <PopoverAnchor asChild>
-          <span
-            className={
-              highlighted
-                ? "tw-bg-[color-mix(in_srgb,var(--interactive-accent)_40%,transparent)]"
-                : "tw-bg-[var(--text-selection)]"
-            }
-          >
-            Run the migration before the deploy.
-          </span>
-        </PopoverAnchor>
-        <PopoverContent side="top" className="tw-w-auto tw-p-1">
+    <div ref={setContainer} className="tw-pt-40">
+      <span
+        ref={passage}
+        className={
+          highlighted
+            ? "tw-bg-[color-mix(in_srgb,var(--interactive-accent)_40%,transparent)]"
+            : "tw-bg-[var(--text-selection)]"
+        }
+      >
+        Run the migration before the deploy.
+      </span>
+      {container && (
+        <ChatQuotePopoverContent target={passage} container={container} onClose={() => {}}>
           {children}
-        </PopoverContent>
-      </Popover>
+        </ChatQuotePopoverContent>
+      )}
     </div>
   );
 }
@@ -76,8 +77,9 @@ function QuotedTranscript() {
   const [chat, setChat] = React.useState<HTMLDivElement | null>(null);
   const [quotes, setQuotes] = React.useState<ChatReplyQuoteContext[]>(SEEDED_QUOTES);
   const [opened, setOpened] = React.useState<OpenedChatQuote | null>(null);
+  const [panel, setPanel] = React.useState<HTMLDivElement | null>(null);
   return (
-    <div className="tw-flex tw-flex-col tw-gap-4 tw-pt-24">
+    <div ref={setPanel} className="tw-flex tw-flex-col tw-gap-4 tw-pt-24">
       <div ref={setChat} className="tw-flex tw-select-text tw-flex-col tw-gap-3 tw-text-sm">
         <div data-message-id="reply">
           <p className="tw-m-0">{REPLY}</p>
@@ -100,6 +102,7 @@ function QuotedTranscript() {
       </div>
       <ChatQuotePopover
         scopeEl={chat}
+        container={panel}
         quotes={quotes}
         setQuotes={setQuotes}
         opened={opened}
@@ -123,7 +126,14 @@ export default meta;
 export const Actions: StoryObj<Props> = {
   render: () => (
     <OverPassage>
-      <ChatQuoteAddButton onAdd={() => {}} />
+      <ChatQuoteActions onAdd={() => {}} />
+    </OverPassage>
+  ),
+};
+export const NoteSelectionActions: StoryObj<Props> = {
+  render: () => (
+    <OverPassage>
+      <ChatQuoteActions onAdd={() => {}} onQuickAsk={() => {}} />
     </OverPassage>
   ),
 };

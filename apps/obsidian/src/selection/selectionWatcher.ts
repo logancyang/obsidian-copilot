@@ -1,4 +1,9 @@
-import { reportSelection, type SelectionReport } from "@/selection/selectionStore";
+import {
+  reportSelection,
+  type KeyedSelection,
+  type SelectionReport,
+} from "@/selection/selectionStore";
+import { isSourceModeOn } from "@/utils";
 import { EditorView } from "@codemirror/view";
 import {
   editorInfoField,
@@ -104,7 +109,7 @@ export function watchSelections(
       else readInputSources();
     })
   );
-  const watchDocument = (doc: Document) => {
+  watchEveryDocument(plugin, (doc) => {
     plugin.registerDomEvent(doc, "selectionchange", () => {
       const report = readingSelectionReport(plugin.app, doc);
       if (report) schedule(() => report);
@@ -113,7 +118,10 @@ export function watchSelections(
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/794
     plugin.registerDomEvent(doc, "pointerup", readInputSources);
     plugin.registerDomEvent(doc, "keyup", readInputSources);
-  };
+  });
+}
+
+function watchEveryDocument(plugin: Plugin, watchDocument: (doc: Document) => void): void {
   // Loading while a popout such as Settings had focus left the main window unwatched until an app reload.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1017
   // On an app restart Copilot can finish starting before the workspace exists, so the windows are read once it loads.
@@ -124,5 +132,91 @@ export function watchSelections(
     workspace.iterateAllLeaves((leaf) => openDocs.add(leaf.getContainer().doc));
     openDocs.forEach(watchDocument);
     plugin.registerEvent(workspace.on("window-open", (win) => watchDocument(win.doc)));
+  });
+}
+
+type NoteQuote = Extract<KeyedSelection["context"], { sourceType: "note" }> & {
+  quoted: true;
+};
+
+export interface NoteSelection {
+  view: MarkdownView;
+  quotes: NoteQuote[];
+  anchor: () => DOMRect;
+  quickAskEditor: EditorView | null;
+  clear: () => void;
+}
+
+function noteSelection(app: App, target: Node): NoteSelection | null {
+  const view = app.workspace.getActiveViewOfType(MarkdownView);
+  const file = view?.file;
+  if (!view || !file || !view.containerEl.contains(target)) return null;
+
+  const doc = view.containerEl.ownerDocument;
+  if (view.getMode() === "preview") {
+    const context = readingSelectionReport(app, doc)?.context;
+    const selection = doc.getSelection();
+    if (context?.sourceType !== "note" || !selection?.focusNode) return null;
+    const caret = doc.createRange();
+    caret.setStart(selection.focusNode, selection.focusOffset);
+    const range = selection.getRangeAt(0).cloneRange();
+    return {
+      view,
+      quotes: [{ ...context, quoted: true }],
+      // A triple-click ends the selection at a paragraph boundary, where the caret has no box to place the tooltip at. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
+      anchor: () => caret.getClientRects()[0] ?? range.getBoundingClientRect(),
+      quickAskEditor: null,
+      clear: () => selection.removeAllRanges(),
+    };
+  }
+
+  const cm = view.editor.cm;
+  if (!cm?.hasFocus) return null;
+  const { doc: text, selection } = cm.state;
+  const quotes = selection.ranges.flatMap((range): NoteQuote[] => {
+    const content = text.sliceString(range.from, range.to);
+    if (!content.trim()) return [];
+    const [startLine, endLine] = [text.lineAt(range.from).number, text.lineAt(range.to).number];
+    return [
+      {
+        id: uuidv4(),
+        sourceType: "note",
+        quoted: true,
+        content,
+        noteTitle: file.basename,
+        notePath: file.path,
+        startLine,
+        endLine,
+      },
+    ];
+  });
+  const { head } = selection.main;
+  const caret = cm.coordsAtPos(head);
+  if (quotes.length === 0 || !caret) return null;
+  return {
+    view,
+    quotes,
+    anchor: () => {
+      const box = cm.coordsAtPos(head) ?? caret;
+      return new DOMRect(box.left, box.top, 0, box.bottom - box.top);
+    },
+    quickAskEditor: isSourceModeOn(app) ? null : cm,
+    clear: () => cm.dispatch({ selection: { anchor: head } }),
+  };
+}
+
+export function watchNoteSelections(
+  plugin: Plugin,
+  onSelect: (selection: NoteSelection) => void
+): void {
+  const read = (event: Event) => {
+    const selection = noteSelection(plugin.app, event.target as Node);
+    if (selection) onSelect(selection);
+  };
+  watchEveryDocument(plugin, (doc) => {
+    // Only a left-button mouse selection shows the tooltip: users found it intrusive after a keyboard selection, and a right-click opens the editor's context menu. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
+    plugin.registerDomEvent(doc, "pointerup", (event) => {
+      if (event.button === 0) read(event);
+    });
   });
 }
