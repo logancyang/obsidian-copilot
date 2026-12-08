@@ -229,6 +229,8 @@ async function main() {
     'export const A = () => <div className="tw-flex tw-min-w-0" title="Full name"><span className="tw-truncate">Name</span></div>;',
     'export const A = () => <button type="button" title="Save"><span>Save</span></button>;',
     'export const A = () => <button type="button" aria-label="Save"><>{"Save"}</></button>;',
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close" title="Close"><X /></button>;',
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" title="Close"><X /></button>;',
   ];
   for (const code of rejectedTooltips) {
     const result = await lintSourceFixture(code, "apps/obsidian/src/components/ui/button.tsx");

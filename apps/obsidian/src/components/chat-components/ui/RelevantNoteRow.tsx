@@ -264,7 +264,7 @@ export function RelevantNoteRow({
             <Button
               variant="ghost2"
               size="icon"
-              title="Add to chat"
+              aria-label="Add to chat"
               className="tw-size-6 tw-p-0"
               onClick={(e) => {
                 e.stopPropagation();
@@ -276,7 +276,7 @@ export function RelevantNoteRow({
             <Button
               variant="ghost2"
               size="icon"
-              title="Open note"
+              aria-label="Open note"
               className="tw-size-6 tw-p-0"
               onClick={(e) => {
                 e.stopPropagation();

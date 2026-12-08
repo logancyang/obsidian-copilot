@@ -235,7 +235,7 @@ describe("AgentProfile", () => {
     it(`sets the model future chats start on in the agent's instructions.md (${ISSUE})`, async () => {
       const { vault } = await setup();
 
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /Opus 5\.5/ }));
       fireEvent.click(await screen.findByRole("option", { name: /Sonnet 5\.5/ }));
       fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
@@ -345,7 +345,9 @@ describe("AgentProfile", () => {
         expect(screen.getByRole("button", { name: "Enter license key" })).not.toBeNull();
         expect(screen.queryByRole("button", { name: "New chat with Coco" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Rename Coco" })).toBeNull();
-        expect(screen.getByTitle("Model · effort").hasAttribute("disabled")).toBe(true);
+        expect(screen.getByRole("button", { name: /Opus 5\.5/ }).hasAttribute("disabled")).toBe(
+          true
+        );
         fireEvent.click(screen.getByRole("button", { name: "Delete Coco…" }));
         await waitFor(() => expect(AgentDeleteModal).toHaveBeenCalledTimes(1));
         const [, , confirm] = jest.mocked(AgentDeleteModal).mock.calls[0] as unknown as [
@@ -383,7 +385,7 @@ describe("AgentProfile", () => {
       expect(screen.queryByRole("button", { name: /^Set up/ })).toBeNull();
       expect(screen.getByRole("button", { name: "Rename Coco" })).not.toBeNull();
       expect(screen.getByRole("button", { name: "Change Coco's face" })).not.toBeNull();
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /Opus 5\.5/ }));
       fireEvent.click(await screen.findByRole("option", { name: /Sonnet 5\.5/ }));
       fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 

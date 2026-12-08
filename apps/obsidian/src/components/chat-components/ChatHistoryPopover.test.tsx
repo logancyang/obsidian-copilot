@@ -37,7 +37,7 @@ describe("ChatHistoryPopover", () => {
       fireEvent.click(screen.getByText("History"));
       expect(screen.queryByText(/^Summary for/)).toBeNull();
 
-      fireEvent.click(screen.getAllByTitle("Delete file")[0]);
+      fireEvent.click(screen.getAllByLabelText("Delete file")[0]);
 
       expect(screen.getAllByText(/^Summary for/)).toHaveLength(1);
     });
@@ -57,7 +57,7 @@ describe("ChatHistoryPopover", () => {
       );
       fireEvent.click(screen.getByText("History"));
 
-      await act(async () => fireEvent.click(screen.getAllByTitle("Open chat note")[1]));
+      await act(async () => fireEvent.click(screen.getAllByLabelText("Open chat note")[1]));
 
       expect(onOpenSourceFile).toHaveBeenCalledWith(history[1].id);
       expect(onLoadChat).not.toHaveBeenCalled();

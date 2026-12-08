@@ -259,7 +259,7 @@ const SortableTableRow: React.FC<{
             variant="ghost"
             size="icon"
             onClick={safeAsyncHandler(async () => onCopy(command))}
-            title="Duplicate command"
+            aria-label="Duplicate command"
           >
             <CopyPlus className="tw-size-4" />
           </Button>

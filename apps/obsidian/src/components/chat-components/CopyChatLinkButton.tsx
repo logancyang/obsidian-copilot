@@ -14,7 +14,7 @@ export function CopyChatLinkButton({ onCopyLink }: CopyChatLinkButtonProps) {
         <Button
           variant="ghost2"
           size="icon"
-          title="Copy chat link"
+          aria-label="Copy chat link"
           disabled={!onCopyLink}
           onClick={() => void onCopyLink?.()}
         >

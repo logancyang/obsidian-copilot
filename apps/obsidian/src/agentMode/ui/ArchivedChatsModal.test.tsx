@@ -116,7 +116,7 @@ describe("ArchivedChatsModal", () => {
       expect(unarchive.parentElement!.className).toContain("tw-opacity-0");
       expect(unarchive.parentElement!.className).toContain("focus-within:tw-opacity-100");
       expect(unarchive.parentElement!.className).toContain("group-hover:tw-opacity-100");
-      expect(unarchive.getAttribute("title")).toBe("Unarchive");
+      expect(unarchive.getAttribute("title")).toBeNull();
       expect(unarchive.textContent).toBe("");
     });
 

@@ -484,7 +484,7 @@ function ChatHistoryItem({
                   onDelete(chat.id);
                 }}
                 className="tw-size-5 tw-p-0 tw-text-error hover:tw-text-error"
-                title="Confirm delete"
+                aria-label="Confirm delete"
               >
                 <Check className="tw-size-3" />
               </Button>
@@ -496,7 +496,7 @@ function ChatHistoryItem({
                   onCancelDelete();
                 }}
                 className="tw-size-5 tw-p-0"
-                title="Cancel deletion"
+                aria-label="Cancel deletion"
               >
                 <X className="tw-size-3" />
               </Button>
@@ -509,7 +509,6 @@ function ChatHistoryItem({
                   variant="ghost"
                   className="tw-size-5 tw-p-0"
                   aria-label="Shut down"
-                  title="Shut down"
                   onClick={(event) => {
                     event.stopPropagation();
                     safeAsyncHandler(onCloseSession)(chat.id);
@@ -528,7 +527,7 @@ function ChatHistoryItem({
                   }
                 }}
                 className="tw-size-5 tw-p-0"
-                title="Open chat note"
+                aria-label="Open chat note"
               >
                 <FileText className="tw-size-3.5" />
               </Button>
@@ -552,7 +551,7 @@ function ChatHistoryItem({
                   onDelete(chat.id);
                 }}
                 className="tw-size-5 tw-p-0 tw-text-error hover:tw-text-error"
-                title="Delete file"
+                aria-label="Delete file"
               >
                 <Trash2 className="tw-size-3" />
               </Button>

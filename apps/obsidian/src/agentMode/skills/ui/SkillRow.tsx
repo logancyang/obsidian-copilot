@@ -164,12 +164,7 @@ export const SkillRow: React.FC<SkillRowProps> = ({
         // https://github.com/logancyang/obsidian-copilot-preview/issues/118
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="More actions"
-              aria-label={`More actions for ${skill.name}`}
-            >
+            <Button variant="ghost" size="icon" aria-label={`More actions for ${skill.name}`}>
               <MoreVertical className="tw-size-4" />
             </Button>
           </DropdownMenuTrigger>

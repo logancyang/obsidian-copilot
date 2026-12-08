@@ -143,8 +143,8 @@ describe("CreateAgentForm", () => {
       expect(screen.getByLabelText("What it handles").getAttribute("placeholder")).toMatch(
         /^e\.g\. You keep the books for my company\./
       );
-      expect(screen.getByTitle("Model · effort").textContent).toContain("Opus 5.5");
-      expect(screen.getByTitle("Model · effort").textContent).toContain("high");
+      expect(screen.getByRole("button", { name: /Opus 5\.5/ }).textContent).toContain("Opus 5.5");
+      expect(screen.getByRole("button", { name: /Opus 5\.5/ }).textContent).toContain("high");
       expect(screen.getByText("Saved in copilot/teammates/")).not.toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
       expect(createButton().disabled).toBe(true);
@@ -220,7 +220,7 @@ describe("CreateAgentForm", () => {
       enterName("Kai");
       type("What Kai handles", "You handle marketing.");
 
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /Opus 5\.5/ }));
       fireEvent.click(await screen.findByRole("option", { name: /Sonnet 5\.5/ }));
       fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
       fireEvent.click(createButton());

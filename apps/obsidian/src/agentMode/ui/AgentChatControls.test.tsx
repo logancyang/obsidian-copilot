@@ -32,7 +32,7 @@ function renderSessionControls(
 }
 
 function openMoreActions(): HTMLElement {
-  fireEvent.pointerDown(screen.getByTitle("More actions"), { button: 0, ctrlKey: false });
+  fireEvent.pointerDown(screen.getByLabelText("More actions"), { button: 0, ctrlKey: false });
   return screen.getByRole("menu");
 }
 
@@ -58,20 +58,20 @@ describe("AgentChatControls", () => {
           <AgentChatControls />
         </TooltipProvider>
       );
-      expect(screen.queryByTitle("More actions")).toBeNull();
+      expect(screen.queryByLabelText("More actions")).toBeNull();
     });
 
     it("keeps the bar to the usage meter, New chat, Save chat as note, Chat history, and More actions", () => {
       mockUseSettingsValue.mockReturnValue({ autosaveChat: false });
       renderSessionControls({
-        usageMeter: <span title="Context usage" />,
+        usageMeter: <span aria-label="Context usage" />,
         onSaveAsNote: () => {},
       });
 
-      const titles = Array.from(document.querySelectorAll("[title]")).map((el) =>
-        el.getAttribute("title")
+      const labels = Array.from(document.querySelectorAll("[aria-label]")).map((el) =>
+        el.getAttribute("aria-label")
       );
-      expect(titles).toEqual([
+      expect(labels).toEqual([
         "Context usage",
         "New chat",
         "Save chat as note",
@@ -193,12 +193,12 @@ describe("AgentChatControls", () => {
       const onSaveAsNote = jest.fn();
       mockUseSettingsValue.mockReturnValue({ autosaveChat: true });
       const { unmount } = renderSessionControls({ onSaveAsNote });
-      expect(screen.queryByTitle("Save chat as note")).toBeNull();
+      expect(screen.queryByLabelText("Save chat as note")).toBeNull();
       unmount();
 
       mockUseSettingsValue.mockReturnValue({ autosaveChat: false });
       renderSessionControls({ onSaveAsNote });
-      fireEvent.click(screen.getByTitle("Save chat as note"));
+      fireEvent.click(screen.getByLabelText("Save chat as note"));
 
       expect(onSaveAsNote).toHaveBeenCalledTimes(1);
     });

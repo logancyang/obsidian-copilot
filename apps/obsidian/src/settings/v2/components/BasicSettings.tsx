@@ -272,7 +272,6 @@ export const BasicSettings: React.FC = () => {
               size="icon"
               onClick={() => revealFolderInExplorer(app, settings.copilotFolder)}
               aria-label="Open Copilot folder"
-              title="Open Copilot folder"
             >
               <Folder className="tw-size-4" />
             </Button>

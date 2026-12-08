@@ -550,7 +550,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
                     type="button"
                     className="remove-image-button"
                     onClick={() => setSelectedImages((prev) => prev.filter((_, i) => i !== index))}
-                    title="Remove image"
+                    aria-label="Remove image"
                   >
                     <X className="tw-size-4" />
                   </button>

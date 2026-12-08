@@ -114,7 +114,7 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
         {onNewChat && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost2" size="icon" title="New chat" onClick={onNewChat}>
+              <Button variant="ghost2" size="icon" aria-label="New chat" onClick={onNewChat}>
                 <MessageCirclePlus className="tw-size-4" />
               </Button>
             </TooltipTrigger>
@@ -127,7 +127,7 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
               <Button
                 variant="ghost2"
                 size="icon"
-                title="Save chat as note"
+                aria-label="Save chat as note"
                 onClick={() => void onSaveAsNote()}
               >
                 <Download className="tw-size-4" />
@@ -154,7 +154,7 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
                 <Button
                   variant="ghost2"
                   size="icon"
-                  title="Chat history"
+                  aria-label="Chat history"
                   onClick={() => {
                     void onLoadHistory?.();
                   }}
@@ -169,7 +169,12 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
         {onNewChat && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost2" size="icon" title="More actions" ref={trackMoreActionsBody}>
+              <Button
+                variant="ghost2"
+                size="icon"
+                aria-label="More actions"
+                ref={trackMoreActionsBody}
+              >
                 <MoreHorizontal className="tw-size-4" />
               </Button>
             </DropdownMenuTrigger>
