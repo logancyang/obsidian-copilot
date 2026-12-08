@@ -82,7 +82,7 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
   }
 
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <div className="tw-hidden tw-items-center tw-gap-1.5 @[420px]/chat-input:tw-flex">
         {showAutonomousAgent && (
           <Tooltip>

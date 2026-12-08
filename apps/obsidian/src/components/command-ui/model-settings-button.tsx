@@ -12,7 +12,7 @@ interface ModelSettingsButtonProps {
 export function ModelSettingsButton({ needsModel, disabled, onClick }: ModelSettingsButtonProps) {
   const label = needsModel ? "A model must be selected" : "Configure the default model";
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

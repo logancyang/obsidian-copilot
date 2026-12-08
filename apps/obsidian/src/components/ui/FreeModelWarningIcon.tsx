@@ -12,7 +12,7 @@ export function FreeModelWarningIcon({ className }: { className?: string }) {
       onClick={(e) => e.stopPropagation()}
       className={cn("tw-flex tw-shrink-0 tw-items-center tw-text-warning", className)}
     >
-      <HelpTooltip content={FREE_MODEL_PRIVACY_WARNING} side="top" delayDuration={0}>
+      <HelpTooltip content={FREE_MODEL_PRIVACY_WARNING} side="top">
         <AlertTriangle className="tw-size-3.5" />
       </HelpTooltip>
     </span>

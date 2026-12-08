@@ -33,7 +33,7 @@ export function RevokeButton({
   );
   if (blocked === null) return button;
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         <TooltipContent side={tooltipSide}>{blocked}</TooltipContent>

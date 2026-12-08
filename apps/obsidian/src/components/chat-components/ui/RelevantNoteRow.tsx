@@ -8,7 +8,9 @@ import { type RelevantNoteEntry } from "@/miyo/findRelevantNotes";
 import { parentDir } from "@/utils/pathUtils";
 import { ArrowRight, FileInput, FileOutput, FileText, PlusCircle } from "lucide-react";
 import { TFile } from "obsidian";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+
+const HOVER_PREVIEW_OPEN_DELAY_MS = 400;
 
 function meterWidth(score: number): string {
   return `${Math.max(0, Math.min(100, score * 100))}%`;
@@ -77,7 +79,28 @@ function RelevantNoteHoverCard({
   const app = useApp();
   const [open, setOpen] = useState(false);
   const [fileContent, setFileContent] = useState<string | null>(null);
+  const openTimer = useRef<number | null>(null);
   const similarity = note.metadata.score;
+
+  const cancelOpen = () => {
+    if (openTimer.current !== null) window.clearTimeout(openTimer.current);
+    openTimer.current = null;
+  };
+  const openSoon = () => {
+    cancelOpen();
+    openTimer.current = window.setTimeout(() => {
+      openTimer.current = null;
+      setOpen(true);
+    }, HOVER_PREVIEW_OPEN_DELAY_MS);
+  };
+  const keepOpen = () => {
+    cancelOpen();
+    setOpen(true);
+  };
+  const close = () => {
+    cancelOpen();
+    setOpen(false);
+  };
 
   const loadContent = useCallback(async () => {
     if (fileContent) return;
@@ -106,7 +129,7 @@ function RelevantNoteHoverCard({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <div onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+        <div onMouseEnter={openSoon} onMouseLeave={close}>
           {children}
         </div>
       </PopoverAnchor>
@@ -114,8 +137,8 @@ function RelevantNoteHoverCard({
         side="left"
         align="start"
         sideOffset={0}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+        onMouseEnter={keepOpen}
+        onMouseLeave={close}
         onOpenAutoFocus={(e) => e.preventDefault()}
         className="tw-flex tw-w-fit tw-min-w-72 tw-max-w-96 tw-flex-col tw-gap-3 tw-overflow-hidden tw-p-3"
       >
