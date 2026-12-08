@@ -651,6 +651,7 @@ interface ClaudeTranscriptEntry {
   isCompactSummary?: boolean;
   origin?: unknown;
   toolDenialKind?: string;
+  aiTitle?: unknown;
   message?: { content?: unknown };
   attachment?: {
     type?: string;
@@ -660,6 +661,13 @@ interface ClaudeTranscriptEntry {
     isMeta?: boolean;
     origin?: { kind?: string };
   };
+}
+
+// Only the few title lines are parsed, so reading a long transcript for its title stays cheap. https://github.com/Brevilabs/obsidian-copilot-private/issues/30
+export function claudeTranscriptAiTitle(line: string): string | null {
+  if (!line.includes('"ai-title"')) return null;
+  const entry = parseTranscriptEntry(line);
+  return entry?.type === "ai-title" && typeof entry.aiTitle === "string" ? entry.aiTitle : null;
 }
 
 export interface ClaudeTranscriptReplay {

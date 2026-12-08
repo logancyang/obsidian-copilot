@@ -353,7 +353,7 @@ export const ClaudeBackendDescriptor: ClaudeDescriptor = {
   restartOnManagedSkillsChange: false,
   restartOnProviderConfigChange: false,
   restartOnSystemPromptChange: false,
-  summarizesSessionTitle: false,
+  listsSummarizedSessionTitles: false,
   midTurnDelivery: true,
   withdraw: true,
   stopTask: true,

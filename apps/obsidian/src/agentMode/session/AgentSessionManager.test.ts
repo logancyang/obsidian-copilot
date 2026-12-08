@@ -432,7 +432,7 @@ function buildDescriptor(overrides: Record<string, unknown> = {}): BackendDescri
   return {
     id: "opencode",
     displayName: "opencode",
-    summarizesSessionTitle: true,
+    listsSummarizedSessionTitles: true,
     getInstallState: jest.fn(() => ({ kind: "ready" })),
     subscribeInstallState: jest.fn(),
     openInstallUI: jest.fn(),
