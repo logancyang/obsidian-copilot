@@ -83,7 +83,7 @@ export function NavigatorDrawerFrame({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 @[672px]/navigator:tw-w-[448px] @[672px]/navigator:tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)]",
+          "tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-border-0 tw-border-solid tw-border-border tw-bg-secondary tw-outline-none tw-duration-200 @[672px]/navigator:tw-w-[448px] @[672px]/navigator:tw-border-l @[672px]/navigator:tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)]",
           closing
             ? "tw-ease-in tw-animate-out tw-slide-out-to-right-full tw-fill-mode-forwards"
             : "tw-ease-out tw-animate-in tw-slide-in-from-right-full"

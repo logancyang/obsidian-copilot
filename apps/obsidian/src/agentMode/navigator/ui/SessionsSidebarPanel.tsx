@@ -391,7 +391,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
 
   return (
     <div className="tw-flex tw-size-full tw-min-h-0 tw-flex-col tw-gap-2 tw-p-2">
-      <div className="tw-flex tw-items-center tw-gap-1 tw-@container/sidebar-header">
+      <div className="-tw-mx-2 tw-flex tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-px-2 tw-pb-2 tw-@container/sidebar-header">
         <span className="tw-flex-1" />
         {/* New chat keeps its label only while the header has room for it beside the other actions, and drops to its icon
             otherwise; the label stays as its screen-reader name, since an aria-label would show as a tooltip.
