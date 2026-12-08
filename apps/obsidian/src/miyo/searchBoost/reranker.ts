@@ -95,7 +95,7 @@ export class AiBooster {
       );
       const now = this.now();
       const ranking = withTimeout(
-        async () => {
+        async (signal) => {
           const documents = await Promise.all(
             pool.map(async (candidate) =>
               rerankDocument(
@@ -108,6 +108,11 @@ export class AiBooster {
               )
             )
           );
+          // Reads that outlast the 1.5 s or a newer query would otherwise still send a paid call nobody waits for.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+          if (signal.aborted || request !== this.newestRequest) {
+            throw new Error("AI boost was dropped while reading notes");
+          }
           return this.client.rerank(query, documents);
         },
         // The dialog waits for this answer before it shows any list, so a query that queued behind an older call keeps only what is left of its 1.5 s.

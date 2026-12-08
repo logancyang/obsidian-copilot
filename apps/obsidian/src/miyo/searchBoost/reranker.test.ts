@@ -252,9 +252,9 @@ describe("reranker", () => {
         const booster = boosterWith(rerank);
 
         const older = booster.rerank("kow", rows);
+        await firstStarted.promise;
         const superseded = booster.rerank("kowal", rows);
         const newest = booster.rerank("kowalczyk", rows);
-        await firstStarted.promise;
         expect(rerank).toHaveBeenCalledTimes(1);
         first.resolve(scored([0, 0.5]));
 
@@ -374,25 +374,34 @@ describe("reranker", () => {
           expect(rerank).toHaveBeenCalledTimes(2);
         });
 
-        it("counts reading the notes against the 1.5 s, so a read that hangs gives no ranking and sends nothing (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
-          cachedRead.mockReturnValue(new Promise<string>(() => undefined));
+        it("counts reading the notes against the 1.5 s, so reads that finish after it give no ranking and never send the call, while a search started after them is sent (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+          const read = deferred<string>();
+          cachedRead.mockReturnValue(read.promise);
           const rerank = jest.fn().mockResolvedValue(scored([0, 0.5]));
 
-          const hung = boosterWith(rerank).rerank("kowalczyk", rows);
+          const slow = boosterWith(rerank).rerank("kowalczyk", rows);
           await jest.advanceTimersByTimeAsync(1_500);
+          await expect(slow).resolves.toBeNull();
+          read.resolve("Discussed the renewal with Anna.");
+          cachedRead.mockResolvedValue("Discussed the renewal with Anna.");
 
-          await expect(hung).resolves.toBeNull();
-          expect(rerank).not.toHaveBeenCalled();
+          await expect(boosterWith(rerank).rerank("kowalczyk crm", rows)).resolves.not.toBeNull();
+          expect(rerank.mock.calls.map(([query]: [string]) => query)).toEqual(["kowalczyk crm"]);
         });
 
         it("counts the wait for an older query's call against the newer query's 1.5 s, so the dialog never waits longer for AI boost (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
           const older = deferred<Ranking>();
+          const olderSent = deferred<void>();
           const rerank = jest
             .fn()
-            .mockReturnValueOnce(older.promise)
+            .mockImplementationOnce(() => {
+              olderSent.resolve();
+              return older.promise;
+            })
             .mockReturnValueOnce(new Promise<Ranking>(() => undefined));
           const booster = boosterWith(rerank);
           void booster.rerank("kow", rows);
+          await olderSent.promise;
 
           let answered = false;
           const newer = booster.rerank("kowalczyk", rows).finally(() => (answered = true));
@@ -410,11 +419,35 @@ describe("reranker", () => {
     });
 
     describe("cancel()", () => {
+      it("sends nothing for a query cancelled while its notes are being read (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const read = deferred<string>();
+        const readStarted = deferred<void>();
+        cachedRead.mockImplementation(() => {
+          readStarted.resolve();
+          return read.promise;
+        });
+        const rerank = jest.fn().mockResolvedValue(scored([0, 0.5]));
+        const booster = boosterWith(rerank);
+        const reading = booster.rerank("kowalczyk", rows);
+        await readStarted.promise;
+
+        booster.cancel();
+        read.resolve("Discussed the renewal with Anna.");
+
+        await expect(reading).resolves.toBeNull();
+        expect(rerank).not.toHaveBeenCalled();
+      });
+
       it("sends nothing for a query still waiting for the call in flight once it is cancelled (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const first = deferred<Ranking>();
-        const rerank = jest.fn().mockReturnValueOnce(first.promise);
+        const firstSent = deferred<void>();
+        const rerank = jest.fn().mockImplementationOnce(() => {
+          firstSent.resolve();
+          return first.promise;
+        });
         const booster = boosterWith(rerank);
         const running = booster.rerank("kow", rows);
+        await firstSent.promise;
         const waiting = booster.rerank("kowalczyk", rows);
 
         booster.cancel();
