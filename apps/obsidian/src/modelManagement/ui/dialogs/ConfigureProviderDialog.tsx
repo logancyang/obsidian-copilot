@@ -143,6 +143,16 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
         ? provider.origin.catalogProviderId
         : undefined;
 
+  // https://github.com/logancyang/obsidian-copilot/issues/4710
+  const templateId: string | undefined =
+    state.mode === "new"
+      ? state.source.catalogProviderId
+        ? undefined
+        : state.source.id
+      : provider?.origin.kind === "byok"
+        ? provider.origin.templateId
+        : undefined;
+
   const [catalogVersion, setCatalogVersion] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -204,6 +214,7 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
     mode: state.mode,
     providerId: state.mode === "edit" ? state.providerId : undefined,
     providerType,
+    templateId,
     effectiveBaseUrl,
     existingModels,
     catalogMetadata,
@@ -286,6 +297,7 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
       }
       await api.setup.byok.setupProvider({
         catalogProviderId: state.source.catalogProviderId,
+        templateId,
         providerType,
         displayName,
         baseUrl: effectiveBaseUrl || undefined,

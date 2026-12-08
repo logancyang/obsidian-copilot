@@ -11,6 +11,7 @@ export interface UseModelCandidatePoolArgs {
   mode: "new" | "edit";
   providerId: string | undefined;
   providerType: ProviderType | undefined;
+  templateId?: string;
   effectiveBaseUrl: string;
   existingModels: readonly ConfiguredModel[];
   catalogMetadata: Record<string, ModelInfo>;
@@ -40,6 +41,7 @@ export function useModelCandidatePool({
   mode,
   providerId,
   providerType,
+  templateId,
   effectiveBaseUrl,
   existingModels,
   catalogMetadata,
@@ -144,6 +146,7 @@ export function useModelCandidatePool({
       const result = await listProviderModels(providerType, effectiveBaseUrl, {
         apiKey: key,
         extras,
+        templateId,
       });
       if (result.ok) {
         setDiscoveredContext({
@@ -163,7 +166,7 @@ export function useModelCandidatePool({
     } finally {
       setFetching(false);
     }
-  }, [providerType, effectiveBaseUrl, apiKey, extras, mode, providerId, api]);
+  }, [providerType, templateId, effectiveBaseUrl, apiKey, extras, mode, providerId, api]);
 
   // New custom providers start without a routing target. Do not consume the
   // one-shot fetch while the user is still typing that free-form URL; Test
