@@ -137,12 +137,12 @@ function makeMockBackend(): MockBackend {
   };
 }
 
-function summarizingDescriptor(): BackendDescriptor {
-  return { summarizesSessionTitle: true } as unknown as BackendDescriptor;
+function listedSummariesDescriptor(): BackendDescriptor {
+  return { listsSummarizedSessionTitles: true } as unknown as BackendDescriptor;
 }
 
-function nonSummarizingDescriptor(): BackendDescriptor {
-  return { summarizesSessionTitle: false } as unknown as BackendDescriptor;
+function firstPromptTitleDescriptor(): BackendDescriptor {
+  return { listsSummarizedSessionTitles: false } as unknown as BackendDescriptor;
 }
 
 function makeWireOnlyDescriptor(): BackendDescriptor {
@@ -1849,7 +1849,7 @@ describe("AgentSession", () => {
 
       it(`https://github.com/Brevilabs/obsidian-copilot-private/issues/634 does not title a chat from its /compact message`, async () => {
         const mock = makeMockBackend();
-        const session = makeSession(mock, { getDescriptor: nonSummarizingDescriptor });
+        const session = makeSession(mock, { getDescriptor: firstPromptTitleDescriptor });
 
         await session.sendPrompt("/compact").turn;
         expect(session.getLabel()).toBeNull();
@@ -5702,6 +5702,21 @@ describe("AgentSession", () => {
           expect(session.getLabel()).toBe("Second");
         });
 
+        it("ignores a title pushed while a saved chat reopens, so the first prompt Codex replays as a title never names it (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", () => {
+          const mock = makeMockBackend();
+          const session = makeAwaitingResumeSession(mock, { backendId: "codex" });
+
+          mock.emitUpdate({
+            sessionUpdate: "session_info_update",
+            title: "<copilot-context>…</copilot-context> summarize this",
+          });
+          session.completeResume(null);
+          expect(session.getLabel()).toBeNull();
+
+          mock.emitUpdate({ sessionUpdate: "session_info_update", title: "Meeting summary" });
+          expect(session.getLabel()).toBe("Meeting summary");
+        });
+
         it("keeps the agent title when an update omits the title, such as an opencode compaction marker (https://github.com/Brevilabs/obsidian-copilot-private/issues/632)", () => {
           const mock = makeMockBackend();
           const session = makeSession(mock);
@@ -5798,11 +5813,14 @@ describe("AgentSession", () => {
         });
       });
 
-      describe("when the backend does not summarize titles", () => {
-        function makeTitleSession(backendId: "codex" | "claude" | "opencode", summarizes: boolean) {
+      describe("when the backend lists titles that are not agent summaries", () => {
+        function makeTitleSession(
+          backendId: "codex" | "claude" | "opencode",
+          listsSummaries: boolean
+        ) {
           return makeSession(makeMockBackend(), {
             backendId,
-            getDescriptor: summarizes ? summarizingDescriptor : nonSummarizingDescriptor,
+            getDescriptor: listsSummaries ? listedSummariesDescriptor : firstPromptTitleDescriptor,
           });
         }
 
@@ -5835,32 +5853,41 @@ describe("AgentSession", () => {
           expect(session.getLabelSource()).toBe("user");
         });
 
-        it("does not derive a label for a summarizing backend (opencode)", () => {
+        it("does not derive a label for a backend that lists summarized titles (opencode)", () => {
           const session = makeTitleSession("opencode", true);
           session.sendPrompt("This should not become the tab title");
           expect(session.getLabel()).toBeNull();
         });
 
-        it("ignores a backend-pushed session_info_update title for non-summarizing backends", () => {
+        it("keeps the first-prompt title through the raw prompt Codex sends as a stand-in while it replies, then takes the title it sends after the reply (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
           const mock = makeMockBackend();
           const session = makeSession(mock, {
             backendId: "codex",
-            getDescriptor: nonSummarizingDescriptor,
+            getDescriptor: firstPromptTitleDescriptor,
           });
-          session.sendPrompt("Original user prompt");
+
+          const { turn } = session.sendPrompt("Review my quarterly planning notes");
           mock.emitUpdate({
             sessionUpdate: "session_info_update",
-            title: "<copilot-context> leaked title",
+            title: "<copilot-context>…</copilot-context> Review my quarterly planning notes",
           });
-          expect(session.getLabel()).toBe("Original user prompt");
+          expect(session.getLabel()).toBe("Review my quarterly planning notes");
+
+          await turn;
+          mock.emitUpdate({
+            sessionUpdate: "session_info_update",
+            title: "Quarterly planning review",
+          });
+          expect(session.getLabel()).toBe("Quarterly planning review");
+          expect(session.getLabelSource()).toBe("agent");
         });
 
-        it("does not poll listSessions after a turn for non-summarizing backends", async () => {
+        it("does not poll listSessions after a turn for backends whose listed titles are not summaries", async () => {
           const mock = makeMockBackend();
           const session = makeSession(mock, {
             backendId: "codex",
             cwd: "/vault",
-            getDescriptor: nonSummarizingDescriptor,
+            getDescriptor: firstPromptTitleDescriptor,
           });
           await session.sendPrompt("hello").turn;
           await flushMicrotasks();
