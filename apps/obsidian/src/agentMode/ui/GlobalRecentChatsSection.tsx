@@ -20,7 +20,7 @@ import { isNativeChatId } from "@/utils/nativeChatId";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { sortByStrategy, type SortStrategy } from "@/utils/recentUsageManager";
 import { Archive, FileText, LoaderCircle, Pin, PinOff, Power } from "lucide-react";
-import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
@@ -165,20 +165,21 @@ const RecentChatRow = memo(function RecentChatRow({
       <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5">
         {projectName && <RecentChatProjectBadge name={projectName} />}
         {isRunning ? (
-          <LoaderCircle
+          <span
             className={cn(
-              "tw-size-3.5 tw-shrink-0 tw-animate-spin tw-text-accent",
+              "tw-flex tw-shrink-0",
               menuOpen ? "tw-hidden" : "group-focus-within:tw-hidden group-hover:tw-hidden"
             )}
-            aria-label="Responding"
-          />
+          >
+            <LoaderCircle className="tw-size-3.5 tw-animate-spin tw-text-accent" />
+            <span className="tw-sr-only">Responding</span>
+          </span>
         ) : (
           <span
             className={cn(
               "tw-shrink-0 tw-whitespace-nowrap tw-text-xs tw-text-muted",
               menuOpen ? "tw-hidden" : "group-focus-within:tw-hidden group-hover:tw-hidden"
             )}
-            title={new Date(item.lastAccessedAt).toLocaleString()}
           >
             {formatCompactRelativeTime(item.lastAccessedAt.getTime())}
           </span>
@@ -253,6 +254,7 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
   emptyState,
   className,
 }: GlobalRecentChatsSectionProps): React.ReactElement {
+  const titleId = useId();
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -341,10 +343,15 @@ export const GlobalRecentChatsSection = memo(function GlobalRecentChatsSection({
   return (
     <div
       role={title ? "group" : undefined}
-      aria-label={title}
+      aria-labelledby={title ? titleId : undefined}
       className={cn("tw-flex tw-h-full tw-min-h-0 tw-flex-col tw-gap-2", className)}
       onKeyDown={selection.handleKeyDown}
     >
+      {title && (
+        <span id={titleId} className="tw-sr-only">
+          {title}
+        </span>
+      )}
       {items.length > 0 && (
         <div className="tw-p-1">
           <SearchBar

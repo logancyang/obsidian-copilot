@@ -462,10 +462,10 @@ function ChatHistoryItem({
         {getBadge?.(chat)}
 
         {isRunning && (
-          <LoaderCircle
-            className="tw-size-3.5 tw-shrink-0 tw-animate-spin tw-text-accent group-focus-within:tw-hidden group-hover:tw-hidden"
-            aria-label="Responding"
-          />
+          <span className="tw-flex tw-shrink-0 group-focus-within:tw-hidden group-hover:tw-hidden">
+            <LoaderCircle className="tw-size-3.5 tw-animate-spin tw-text-accent" />
+            <span className="tw-sr-only">Responding</span>
+          </span>
         )}
 
         <div

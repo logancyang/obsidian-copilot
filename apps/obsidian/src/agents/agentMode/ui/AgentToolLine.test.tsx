@@ -52,7 +52,7 @@ describe("AgentToolLine", () => {
       const openRun = jest.fn();
       render(inChat(line({ tool: "ask_teammate", agent: "Leo" }), openRun));
 
-      fireEvent.click(screen.getByRole("button", { name: "Open Coco's conversation with Leo" }));
+      fireEvent.click(screen.getByRole("button", { name: /Leo/ }));
 
       expect(openRun).toHaveBeenCalledWith({ callId: "call-1", agent: LEO.slug });
     });

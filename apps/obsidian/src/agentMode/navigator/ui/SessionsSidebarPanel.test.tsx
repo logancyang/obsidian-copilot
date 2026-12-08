@@ -401,7 +401,7 @@ describe("SessionsSidebarPanel", () => {
     describe("folder status", () => {
       function folderStatus(statusLabel: string): boolean {
         const folder = screen.getByRole("button", { name: /^Project 1/ });
-        return within(folder).queryByLabelText(statusLabel) !== null;
+        return within(folder).queryByText(statusLabel) !== null;
       }
 
       it.each([
@@ -450,7 +450,7 @@ describe("SessionsSidebarPanel", () => {
 
         expect(folderStatus("Waiting for permission")).toBe(false);
         expect(
-          within(screen.getByRole("button", { name: /^Chat p1 3/ })).getByLabelText(
+          within(screen.getByRole("button", { name: /^Chat p1 3/ })).getByText(
             "Waiting for permission"
           )
         ).toBeTruthy();
@@ -546,9 +546,9 @@ describe("SessionsSidebarPanel", () => {
         renderPanel({ items, ...sets });
 
         expect(
-          within(screen.getByRole("button", { name: /^Chat B/ })).getByLabelText(label)
+          within(screen.getByRole("button", { name: /^Chat B/ })).getByText(label)
         ).toBeTruthy();
-        expect(screen.getAllByLabelText(label)).toHaveLength(1);
+        expect(screen.getAllByText(label)).toHaveLength(1);
       });
 
       it("marks only chats with a live session and closes that session by its history id for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
@@ -562,9 +562,9 @@ describe("SessionsSidebarPanel", () => {
           openChatIds: new Set(["chats/b.md"]),
         });
 
-        expect(screen.getAllByLabelText("Running")).toHaveLength(1);
+        expect(screen.getAllByText("Running")).toHaveLength(1);
         expect(
-          within(screen.getByRole("button", { name: /^Chat B/ })).getByLabelText("Running")
+          within(screen.getByRole("button", { name: /^Chat B/ })).getByText("Running")
         ).toBeTruthy();
         fireEvent.pointerDown(
           within(screen.getByRole("button", { name: /^Chat B/ }).parentElement!).getByRole(
