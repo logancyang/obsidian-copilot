@@ -1775,9 +1775,7 @@ export class AgentSessionManager {
     }
     if (loaded && note instanceof TFile) {
       this.restoreFromNote(created, false, note, loaded);
-      // The switched chat keeps whoever chose its title, so an agent's title stays open to the agent's retitles.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1118
-      if (loaded.label) created.restoreLabel(loaded.label, replaced?.getLabelSource() ?? "user");
+      if (loaded.label) created.setLabel(loaded.label);
     }
     this.moveIntoTabSlot(created.internalId, oldIdx);
     void this.closeSession(oldId).catch((e) =>

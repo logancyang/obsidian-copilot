@@ -2688,7 +2688,7 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual(tabs.map((s) => (s === continued ? switched : s)));
         expect(mgr.getActiveSession()).toBe(switched);
         expect(switched.store.getDisplayMessages()).toEqual(noteBefore.messages);
-        expect(switched.getLabel()).toBe("Heron chat");
+        expect(switched.setLabel).toHaveBeenCalledWith("Heron chat");
         expect(switched.resendSavedHistoryOnNextTurn).toHaveBeenCalledTimes(1);
         expect(mgr.getSessionSourcePath(switched.internalId)).toBe(note);
         expect(notes.get(note)).toEqual({
@@ -2821,27 +2821,11 @@ describe("AgentSessionManager", () => {
         });
         await closed;
 
-        expect(switched.getLabel()).toBe("Renamed heron chat");
-        expect(switched.getLabelSource()).toBe("user");
+        expect(switched.setLabel).toHaveBeenCalledWith("Renamed heron chat");
         expect(notes.get(note)).toMatchObject({
           backendId: "codex",
           options: { label: "Renamed heron chat", model: codex },
         });
-      });
-
-      it(`https://github.com/Brevilabs/obsidian-copilot-private/issues/1118 keeps a title the agent chose as the agent's through the switch, so the new agent can retitle the chat`, async () => {
-        const { mgr, continued, noteBefore } = await continuedChat();
-        continued.restoreLabel("Heron sighting", "agent");
-        getSessionTestHandle(continued).setMessages(noteBefore.messages, true);
-        const closed = untilClosed(mgr, continued);
-
-        const switched = await mgr.replaceSessionInPlace(continued.internalId, "codex", {
-          seedSelection: codex,
-        });
-        await closed;
-
-        expect(switched.getLabel()).toBe("Heron sighting");
-        expect(switched.getLabelSource()).toBe("agent");
       });
 
       it(`${ISSUE} saves the switched chat's first message, its session and the carried count into the same note`, async () => {
