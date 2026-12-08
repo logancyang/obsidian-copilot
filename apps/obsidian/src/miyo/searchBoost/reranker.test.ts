@@ -1,0 +1,340 @@
+import { logInfo } from "@/logger";
+import { BOOST_MIYO_COUNT, type BoostCandidate } from "@/miyo/searchBoost/boostPool";
+import {
+  AI_BOOST_TIMEOUT_MS,
+  AiBooster,
+  type RerankClient,
+  rerankDocument,
+} from "@/miyo/searchBoost/reranker";
+import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
+import { setSettings } from "@/settings/model";
+import { readdirSync, readFileSync } from "fs";
+import { type App, TFile } from "obsidian";
+import path from "path";
+
+jest.mock("@/logger", () => ({ logInfo: jest.fn() }));
+
+type Ranking = Awaited<ReturnType<RerankClient["rerank"]>>;
+
+const NOW = new Date(2026, 11, 2, 14, 32);
+
+function scored(...scores: [index: number, relevanceScore: number][]): Ranking {
+  return {
+    response: { data: scores.map(([index, relevance_score]) => ({ index, relevance_score })) },
+  };
+}
+
+function vaultFile(filePath: string, stat = { ctime: 0, mtime: 0, size: 100 }): TFile {
+  const TFileConstructor = TFile as unknown as new (path: string) => TFile;
+  const file = new TFileConstructor(filePath);
+  file.stat = stat;
+  return file;
+}
+
+const crm = vaultFile("CRM/Kowalczyk CRM.md");
+const meeting = vaultFile("Meetings/Meeting with Kowalczyk.md");
+const nameOnly = vaultFile("Kowalczyk org chart.canvas");
+const rows: NoteMatch[] = [
+  { file: crm, miyoScore: 0.9, snippet: "Anna runs procurement" },
+  { file: meeting, miyoScore: 0.5, snippet: "Discussed the renewal" },
+  { file: nameOnly, miyoScore: null, snippet: null },
+];
+
+const app = {
+  metadataCache: {
+    getFileCache: (file: TFile) => (file === crm ? { frontmatter: { tags: ["crm"] } } : null),
+  },
+} as unknown as App;
+
+const searchable: SearchableFiles = {
+  files: [crm, meeting, nameOnly],
+  matchFileNames: () => [{ item: nameOnly, matchesEveryWord: true }],
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function sourceFilesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? sourceFilesUnder(path.join(dir, entry.name))
+      : [path.join(dir, entry.name)]
+  );
+}
+
+function boosterWith(rerank: jest.Mock) {
+  return new AiBooster(app, searchable, { rerank }, () => NOW);
+}
+
+function sentDocuments(rerank: jest.Mock, call = 0): string[] {
+  return rerank.mock.calls[call][1] as string[];
+}
+
+describe("reranker", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  describe("rerankDocument()", () => {
+    it("describes a Miyo match by name, folder, type, local dates with their distance from today, size, tags, and Miyo's snippet", () => {
+      const candidate: BoostCandidate = {
+        file: vaultFile("CRM/Kowalczyk CRM.md", {
+          ctime: new Date(2026, 10, 29, 23, 50).getTime(),
+          mtime: new Date(2026, 11, 1, 8, 0).getTime(),
+          size: 840,
+        }),
+        miyoRank: 1,
+        snippet: "Anna Kowalczyk runs procurement",
+      };
+
+      expect(rerankDocument(candidate, ["crm", "client"], NOW)).toBe(
+        [
+          "File: Kowalczyk CRM.md",
+          "Folder: CRM",
+          "Type: md",
+          "Created: 2026-11-29 23:50 (3 days ago)",
+          "Modified: 2026-12-01 08:00 (yesterday)",
+          "Size: 840 B",
+          "Tags: crm, client",
+          "Snippet: Anna Kowalczyk runs procurement",
+        ].join("\n")
+      );
+    });
+
+    it("leaves out the folder, tags, and snippet lines when a file at the vault root has none, and sends no file content (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+      const today = new Date(2026, 11, 2, 9, 5).getTime();
+      const candidate: BoostCandidate = {
+        file: vaultFile("Vendor agreement.PDF", { ctime: today, mtime: today, size: 2_100_000 }),
+        miyoRank: null,
+        snippet: null,
+      };
+
+      expect(rerankDocument(candidate, [], NOW)).toBe(
+        [
+          "File: Vendor agreement.PDF",
+          "Type: pdf",
+          "Created: 2026-12-02 09:05 (today)",
+          "Modified: 2026-12-02 09:05 (today)",
+          "Size: 2.0 MB",
+        ].join("\n")
+      );
+    });
+  });
+
+  describe("AiBooster", () => {
+    describe("constructor()", () => {
+      it("is the search dialog's only caller of the reranker, constructed in exactly one place, with the Brevilabs client passed in (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+        const miyoDir = path.resolve(__dirname, "..");
+        const sources = sourceFilesUnder(miyoDir)
+          .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+          .map((file) => ({
+            file: path.relative(miyoDir, file),
+            source: readFileSync(file, "utf8"),
+          }));
+        const filesWith = (text: string) =>
+          sources.flatMap(({ file, source }) =>
+            Array<string>(source.split(text).length - 1).fill(file)
+          );
+
+        expect(filesWith("@/LLMProviders/brevilabsClient")).toEqual([]);
+        expect(filesWith("this.client.rerank(")).toEqual([path.join("searchBoost", "reranker.ts")]);
+        expect(filesWith("new AiBooster(")).toEqual(["openMiyoNoteSearch.ts"]);
+      });
+    });
+
+    describe("rerank()", () => {
+      it("puts the candidates the reranker scored first, highest score first, and keeps the other rows below in their order, each row unchanged", async () => {
+        const rerank = jest.fn().mockResolvedValue(scored([2, 0.71], [0, 0.32]));
+
+        const reranked = await boosterWith(rerank).rerank("kowalczyk org chart", rows);
+
+        expect(reranked).toEqual([rows[2], rows[0], rows[1]]);
+      });
+
+      it("keeps the pool's order for candidates with equal scores", async () => {
+        const rerank = jest.fn().mockResolvedValue(scored([2, 0.5], [1, 0.5], [0, 0.5]));
+
+        const reranked = await boosterWith(rerank).rerank("kowalczyk", rows);
+
+        expect(reranked).toEqual(rows);
+      });
+
+      it("sends the query and one document per Miyo note and file-name match, and no other file, in one request with each note's tags", async () => {
+        const rerank = jest.fn().mockResolvedValue(scored([0, 0.5]));
+
+        await boosterWith(rerank).rerank("the pdf i added today", rows);
+
+        expect(rerank).toHaveBeenCalledTimes(1);
+        expect(rerank.mock.calls[0][0]).toBe("the pdf i added today");
+        const documents = sentDocuments(rerank);
+        expect(documents.map((document) => document.split("\n")[0])).toEqual([
+          "File: Kowalczyk CRM.md",
+          "File: Meeting with Kowalczyk.md",
+          "File: Kowalczyk org chart.canvas",
+        ]);
+        expect(documents[0]).toContain("Tags: crm");
+      });
+
+      it("shows the Miyo snippet and score of a listed note that entered the pool as a file-name match below Miyo's top notes, while the reranker gets no snippet for it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const topMiyoRows: NoteMatch[] = Array.from({ length: BOOST_MIYO_COUNT }, (_, index) => ({
+          file: vaultFile(`Notes/Note ${index}.md`),
+          miyoScore: 0.9,
+          snippet: "A closer match",
+        }));
+        const lisbon = vaultFile("Travel/Lisbon.md");
+        const listedLisbon: NoteMatch = { file: lisbon, miyoScore: 0.01, snippet: "Lisbon trip" };
+        const rerank = jest.fn().mockResolvedValue(scored([20, 0.8]));
+        const booster = new AiBooster(
+          app,
+          {
+            files: [...topMiyoRows.map(({ file }) => file), lisbon],
+            matchFileNames: () => [{ item: lisbon, matchesEveryWord: true }],
+          },
+          { rerank },
+          () => NOW
+        );
+
+        const reranked = await booster.rerank("lisbon", [...topMiyoRows, listedLisbon]);
+
+        const lisbonDocument = sentDocuments(rerank)[20];
+        expect(lisbonDocument).toMatch(/^File: Lisbon\.md\n/);
+        expect(lisbonDocument).not.toContain("Snippet:");
+        expect(reranked?.[0]).toEqual(listedLisbon);
+      });
+
+      it("sends the reranker nothing about a note Miyo returned from a folder Copilot search leaves out, and keeps it below the judged rows (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const savedChat = vaultFile("copilot/copilot-conversations/Salary chat.md");
+        const rerank = jest.fn().mockResolvedValue(scored([0, 0.7]));
+        const withSavedChat = [{ file: savedChat, miyoScore: 0.95, snippet: "salary" }, ...rows];
+
+        const reranked = await boosterWith(rerank).rerank("kowalczyk salary", withSavedChat);
+
+        expect(sentDocuments(rerank).join("\n")).not.toContain("Salary chat");
+        expect(reranked?.map(({ file }) => file)).toEqual([crm, savedChat, meeting, nameOnly]);
+      });
+
+      it("keeps one reranker call in flight and starts only the newest of the queries that waited for it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const first = deferred<Ranking>();
+        const firstStarted = deferred<void>();
+        const rerank = jest
+          .fn()
+          .mockImplementationOnce(() => {
+            firstStarted.resolve();
+            return first.promise;
+          })
+          .mockResolvedValueOnce(scored([0, 0.5]));
+        const booster = boosterWith(rerank);
+
+        const older = booster.rerank("kow", rows);
+        const superseded = booster.rerank("kowal", rows);
+        const newest = booster.rerank("kowalczyk", rows);
+        await firstStarted.promise;
+        expect(rerank).toHaveBeenCalledTimes(1);
+        first.resolve(scored([0, 0.5]));
+
+        await expect(superseded).resolves.toBeNull();
+        await expect(older).resolves.not.toBeNull();
+        await expect(newest).resolves.not.toBeNull();
+        expect(rerank).toHaveBeenCalledTimes(2);
+        expect(rerank.mock.calls[1][0]).toBe("kowalczyk");
+      });
+
+      it("logs the query's length, pool size, and scores, but the query text only while debug is on, because the log goes into diagnostic reports (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const rerank = jest.fn().mockResolvedValue(scored([2, 0.71], [0, 0.32]));
+
+        setSettings({ debug: false });
+        await boosterWith(rerank).rerank("kowalczyk salary", rows);
+        const quiet: unknown = (logInfo as jest.Mock).mock.calls.at(-1)?.[1];
+        setSettings({ debug: true });
+        await boosterWith(rerank).rerank("kowalczyk salary", rows);
+        const debug: unknown = (logInfo as jest.Mock).mock.calls.at(-1)?.[1];
+        setSettings({ debug: false });
+
+        expect(quiet).toMatchObject({ queryLength: 16, poolSize: 3, scores: [0.71, 0.32] });
+        expect(JSON.stringify(quiet)).not.toContain("kowalczyk");
+        expect(debug).toMatchObject({ query: "kowalczyk salary" });
+      });
+
+      it.each([
+        ["an HTTP error", new Error("HTTP error: 429")],
+        ["a network failure", new Error("offline")],
+        [
+          "a response with no usable score",
+          {
+            response: {
+              data: [
+                { index: 7, relevance_score: 0.9 },
+                { index: 0, relevance_score: Number.NaN },
+              ],
+            },
+          },
+        ],
+      ])(
+        "gives no ranking after %s, so the list stays as it was (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)",
+        async (_, failure) => {
+          const booster = boosterWith(
+            failure instanceof Error
+              ? jest.fn().mockRejectedValue(failure)
+              : jest.fn().mockResolvedValue(failure)
+          );
+
+          await expect(booster.rerank("kowalczyk", rows)).resolves.toBeNull();
+        }
+      );
+
+      describe("with fake timers", () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        it(`gives no ranking once the reranker takes ${AI_BOOST_TIMEOUT_MS} ms, and lets the next query call it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
+          const rerank = jest
+            .fn()
+            .mockReturnValueOnce(new Promise<Ranking>(() => undefined))
+            .mockResolvedValueOnce(scored([0, 0.5]));
+          const booster = boosterWith(rerank);
+
+          const hung = booster.rerank("kowalczyk", rows);
+          await jest.advanceTimersByTimeAsync(AI_BOOST_TIMEOUT_MS);
+
+          await expect(hung).resolves.toBeNull();
+          await expect(booster.rerank("kowalczyk crm", rows)).resolves.not.toBeNull();
+          expect(rerank).toHaveBeenCalledTimes(2);
+        });
+      });
+    });
+
+    describe("cancel()", () => {
+      it("sends nothing for a query still waiting for the call in flight once it is cancelled (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const first = deferred<Ranking>();
+        const rerank = jest.fn().mockReturnValueOnce(first.promise);
+        const booster = boosterWith(rerank);
+        const running = booster.rerank("kow", rows);
+        const waiting = booster.rerank("kowalczyk", rows);
+
+        booster.cancel();
+        first.resolve(scored([0, 0.5]));
+
+        await expect(waiting).resolves.toBeNull();
+        await running;
+        expect(rerank).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("logOpened()", () => {
+      it("logs the opened file's Miyo rank and AI boost rank", async () => {
+        const booster = boosterWith(jest.fn().mockResolvedValue(scored([0, 0.32], [2, 0.71])));
+        await booster.rerank("kowalczyk", rows);
+
+        booster.logOpened(crm);
+
+        expect(logInfo).toHaveBeenLastCalledWith("[Copilot search] Opened a result", {
+          miyoRank: 1,
+          aiRank: 2,
+        });
+      });
+    });
+  });
+});

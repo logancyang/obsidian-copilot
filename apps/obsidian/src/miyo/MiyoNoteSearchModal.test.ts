@@ -259,7 +259,7 @@ describe("MiyoNoteSearchModal", () => {
 
       it(`re-sorts the shown list by AI boost ${AI_BOOST_SETTLE_MS} ms after the typing settles (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
         const miyo = [match("Freight renewal.md"), match("Meeting notes.md")];
-        const boosted = [{ ...miyo[1], aiProbability: 0.92 }, miyo[0]];
+        const boosted = [miyo[1], miyo[0]];
         const booster = boosterAnswering(Promise.resolve(boosted));
         const modal = new MiyoNoteSearchModal(
           appWithLeaf().app,
@@ -373,7 +373,7 @@ describe("MiyoNoteSearchModal", () => {
 
       it("keeps the AI boost ranking and asks nothing again when only a space was added to the query (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const miyo = [match("Freight renewal.md"), match("Meeting notes.md")];
-        const boosted = [{ ...miyo[1], aiProbability: 0.92 }, miyo[0]];
+        const boosted = [miyo[1], miyo[0]];
         const booster = boosterAnswering(Promise.resolve(boosted));
         const search = jest.fn().mockResolvedValue(miyo);
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, search, booster);
@@ -449,19 +449,6 @@ describe("MiyoNoteSearchModal", () => {
     });
 
     describe("renderSuggestion()", () => {
-      it("shows AI boost's probability as a percentage in place of the Miyo score (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
-        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
-        const el = document.createElement("div");
-
-        modal.renderSuggestion(
-          { ...match("Vendor agreement.pdf", 0.21), aiProbability: 0.917 },
-          el
-        );
-
-        expect(el.querySelector(".suggestion-aux")?.lastElementChild?.textContent).toBe("92%");
-        expect(el.querySelector("[aria-label]")?.getAttribute("aria-label")).toBe("AI boost 92%");
-      });
-
       it("shows the note's name, folder, Miyo snippet, type, modified date, and Miyo score to two decimals", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
 

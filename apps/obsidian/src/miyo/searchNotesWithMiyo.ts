@@ -19,7 +19,6 @@ export interface NoteMatch {
   readonly file: TFile;
   readonly miyoScore: number | null;
   readonly snippet: string | null;
-  readonly aiProbability?: number;
 }
 
 export interface SearchableFiles {

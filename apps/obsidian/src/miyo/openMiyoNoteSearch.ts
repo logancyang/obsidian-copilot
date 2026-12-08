@@ -2,7 +2,7 @@ import { ReactModal } from "@/components/modals/ReactModal";
 import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpsell";
 import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
 import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
-import { type JevClient, JevBooster } from "@/miyo/searchBoost/jevBooster";
+import { AiBooster, type RerankClient } from "@/miyo/searchBoost/reranker";
 import { createNoteSearch, indexSearchableFiles } from "@/miyo/searchNotesWithMiyo";
 import { ensureEntitlement, hasVerifiedFeature } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
@@ -33,7 +33,7 @@ export class MiyoNoteSearchUpsellModal extends ReactModal {
   }
 }
 
-export async function openMiyoNoteSearch(app: App, jevClient: JevClient): Promise<void> {
+export async function openMiyoNoteSearch(app: App, rerankClient: RerankClient): Promise<void> {
   // Note search is a Supporter preview; the command stays in the palette and explains the preview instead.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
   const unlocked = await ensureEntitlement(app, "miyo_note_search", () =>
@@ -53,6 +53,6 @@ export async function openMiyoNoteSearch(app: App, jevClient: JevClient): Promis
   new MiyoNoteSearchModal(
     app,
     createNoteSearch(app, files),
-    new JevBooster(app, files, jevClient)
+    new AiBooster(app, files, rerankClient)
   ).open();
 }

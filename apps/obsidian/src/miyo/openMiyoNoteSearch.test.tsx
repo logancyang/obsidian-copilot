@@ -1,7 +1,7 @@
 import { AppContext } from "@/context";
 import { verifyEntitlement, type EntitlementFeature } from "@/entitlement";
 import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
-import { JevBooster } from "@/miyo/searchBoost/jevBooster";
+import { AiBooster } from "@/miyo/searchBoost/reranker";
 import { createNoteSearch } from "@/miyo/searchNotesWithMiyo";
 import {
   MIYO_NOTE_SEARCH_UPSELL_TITLE,
@@ -34,8 +34,8 @@ jest.mock("@/miyo/searchNotesWithMiyo", () => ({
 }));
 
 const mockBooster = { rerank: jest.fn(), cancel: jest.fn(), logOpened: jest.fn() };
-jest.mock("@/miyo/searchBoost/jevBooster", () => ({
-  JevBooster: jest.fn(() => mockBooster),
+jest.mock("@/miyo/searchBoost/reranker", () => ({
+  AiBooster: jest.fn(() => mockBooster),
 }));
 
 const mockOpenSearch = jest.fn();
@@ -57,7 +57,7 @@ jest.mock("@/components/modals/ReactModal", () => ({
 }));
 
 const app = {} as App;
-const jevClient = { broca: jest.fn() };
+const rerankClient = { rerank: jest.fn() };
 
 async function signIn(features: EntitlementFeature[] | null): Promise<void> {
   setSettings({
@@ -111,10 +111,10 @@ describe("openMiyoNoteSearch", () => {
     it("opens the search dialog for a Supporter, with AI boost sharing the search's file index, and counts the use in the license check", async () => {
       await signIn(["miyo_note_search"]);
 
-      await openMiyoNoteSearch(app, jevClient);
+      await openMiyoNoteSearch(app, rerankClient);
 
       expect(createNoteSearch).toHaveBeenCalledWith(app, mockSearchableFiles);
-      expect(JevBooster).toHaveBeenCalledWith(app, mockSearchableFiles, jevClient);
+      expect(AiBooster).toHaveBeenCalledWith(app, mockSearchableFiles, rerankClient);
       expect(MiyoNoteSearchModal).toHaveBeenCalledWith(app, mockNoteSearch, mockBooster);
       expect(mockOpenSearch).toHaveBeenCalled();
       expect(mockValidateLicenseKey).toHaveBeenCalledWith(app, { trigger: "miyo_note_search" });
@@ -129,7 +129,7 @@ describe("openMiyoNoteSearch", () => {
       async ({ features }) => {
         await signIn(features);
 
-        await openMiyoNoteSearch(app, jevClient);
+        await openMiyoNoteSearch(app, rerankClient);
 
         expect(openedModals).toEqual([
           expect.objectContaining({ title: MIYO_NOTE_SEARCH_UPSELL_TITLE }),
@@ -142,7 +142,7 @@ describe("openMiyoNoteSearch", () => {
       await signIn(["miyo_note_search"]);
       setSettings({ enableMiyo: false });
 
-      await openMiyoNoteSearch(app, jevClient);
+      await openMiyoNoteSearch(app, rerankClient);
 
       expect(Notice).toHaveBeenCalledWith("Connect Miyo in Copilot settings to search notes.");
       expect(MiyoNoteSearchModal).not.toHaveBeenCalled();

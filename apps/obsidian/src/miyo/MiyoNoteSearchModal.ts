@@ -81,7 +81,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     return this.running;
   }
 
-  renderSuggestion({ file, miyoScore, snippet, aiProbability }: NoteMatch, el: HTMLElement): void {
+  renderSuggestion({ file, miyoScore, snippet }: NoteMatch, el: HTMLElement): void {
     el.addClass("mod-complex");
     const content = el.createDiv({ cls: "suggestion-content" });
     content.createDiv({ cls: "suggestion-title", text: file.basename });
@@ -99,14 +99,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
       cls: "tw-ml-1.5",
       text: new Date(file.stat.mtime).toLocaleDateString(undefined, { dateStyle: "medium" }),
     });
-    if (aiProbability !== undefined) {
-      const percent = `${Math.round(aiProbability * 100)}%`;
-      details.createSpan({
-        cls: "tw-ml-1.5",
-        text: percent,
-        attr: { "aria-label": `AI boost ${percent}` },
-      });
-    } else if (miyoScore !== null) {
+    if (miyoScore !== null) {
       const score = miyoScore.toFixed(2);
       details.createSpan({
         cls: "tw-ml-1.5",

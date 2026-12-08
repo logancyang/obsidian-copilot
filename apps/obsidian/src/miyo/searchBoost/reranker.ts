@@ -1,36 +1,58 @@
 import { logInfo } from "@/logger";
-import { buildBoostPool } from "@/miyo/searchBoost/boostPool";
-import {
-  buildJevRequest,
-  type JevNoulAnswer,
-  type JevSearchQuestion,
-  type JevSearchState,
-  parseJevProbabilities,
-} from "@/miyo/searchBoost/jevQuestions";
+import { type BoostCandidate, buildBoostPool } from "@/miyo/searchBoost/boostPool";
 import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
 import { getSettings } from "@/settings/model";
 import { getTagsFromNote, withTimeout } from "@/utils";
+import { formatBytes } from "@/utils/formatBytes";
+import { DateTime } from "luxon";
 import type { App, TFile } from "obsidian";
 
 export const AI_BOOST_TIMEOUT_MS = 2500;
 
-export interface JevClient {
-  broca<TState, TQuestion, TAnswer>(
-    state: TState,
-    questions: Record<string, TQuestion>
-  ): Promise<Record<string, TAnswer>>;
+export interface RerankClient {
+  rerank(
+    query: string,
+    documents: string[]
+  ): Promise<{ response: { data: ReadonlyArray<{ index: number; relevance_score: number }> } }>;
 }
 
 interface Judgment {
   readonly miyoRank: number | null;
-  readonly jevRank: number;
+  readonly aiRank: number;
 }
 
 const NO_JUDGMENTS: ReadonlyMap<TFile, Judgment> = new Map();
 
 function ignore(): void {}
 
-export class JevBooster {
+function localDate(timestamp: number, now: DateTime): string {
+  const date = DateTime.fromMillis(timestamp);
+  const relative = date.toRelativeCalendar({ base: now, unit: "days", locale: "en-US" });
+  return `${date.toFormat("yyyy-MM-dd HH:mm")} (${relative})`;
+}
+
+export function rerankDocument(
+  { file, snippet }: BoostCandidate,
+  tags: readonly string[],
+  now: Date
+): string {
+  const localNow = DateTime.fromJSDate(now);
+  const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));
+  return [
+    `File: ${file.name}`,
+    ...(folder ? [`Folder: ${folder}`] : []),
+    `Type: ${file.extension.toLowerCase()}`,
+    `Created: ${localDate(file.stat.ctime, localNow)}`,
+    `Modified: ${localDate(file.stat.mtime, localNow)}`,
+    `Size: ${formatBytes(file.stat.size)}`,
+    ...(tags.length > 0 ? [`Tags: ${tags.join(", ")}`] : []),
+    // Miyo's short snippet is the only file text sent; without it the reranker ranks content queries below Miyo alone.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    ...(snippet ? [`Snippet: ${snippet}`] : []),
+  ].join("\n");
+}
+
+export class AiBooster {
   private newestRequest = 0;
   private inFlight: Promise<void> | null = null;
   private judgments = NO_JUDGMENTS;
@@ -38,14 +60,14 @@ export class JevBooster {
   constructor(
     private readonly app: App,
     private readonly searchable: SearchableFiles,
-    private readonly client: JevClient,
+    private readonly client: RerankClient,
     private readonly now: () => Date = () => new Date()
   ) {}
 
   async rerank(query: string, rows: readonly NoteMatch[]): Promise<readonly NoteMatch[] | null> {
     const startedAt = Date.now();
     const request = ++this.newestRequest;
-    // Each search shares the license's Jev rate limit, so a query waits for the call in flight and only the newest waiting query runs.
+    // Each search shares the license's rate limit, so a query waits for the call in flight and only the newest waiting query runs.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     if (this.inFlight) await this.inFlight;
     if (request !== this.newestRequest) return null;
@@ -58,31 +80,33 @@ export class JevBooster {
         rows.filter(({ file }) => searchable.has(file)),
         this.searchable.matchFileNames(query).map(({ item }) => item)
       );
-      const { state, questions } = buildJevRequest(
-        query,
-        this.app.vault.getName(),
-        pool,
-        this.now(),
-        (file) => getTagsFromNote(this.app, file, false)
+      const now = this.now();
+      const documents = pool.map((candidate) =>
+        rerankDocument(candidate, getTagsFromNote(this.app, candidate.file, false), now)
       );
-      const answers = withTimeout(
-        () => this.client.broca<JevSearchState, JevSearchQuestion, JevNoulAnswer>(state, questions),
+      const ranking = withTimeout(
+        () => this.client.rerank(query, documents),
         AI_BOOST_TIMEOUT_MS,
         "AI boost"
       );
-      settled = answers.then(ignore, ignore);
+      settled = ranking.then(ignore, ignore);
       this.inFlight = settled;
-      const probabilities = parseJevProbabilities(pool, await answers);
+      const scores = new Map<TFile, number>();
+      for (const { index, relevance_score } of (await ranking).response.data) {
+        const candidate = pool[index];
+        if (candidate && Number.isFinite(relevance_score)) {
+          scores.set(candidate.file, relevance_score);
+        }
+      }
       // Redrawing an unchanged list would still reset its scroll, so an answer with nothing usable counts as a failure.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-      if (probabilities.size === 0)
-        throw new Error("AI boost answered without a usable probability");
+      if (scores.size === 0) throw new Error("AI boost answered without a usable score");
       const judged = pool
-        .filter(({ file }) => probabilities.has(file))
-        .map((candidate) => ({ ...candidate, probability: probabilities.get(candidate.file) ?? 0 }))
-        .sort((a, b) => b.probability - a.probability);
+        .filter(({ file }) => scores.has(file))
+        .map((candidate) => ({ ...candidate, score: scores.get(candidate.file) ?? 0 }))
+        .sort((a, b) => b.score - a.score);
       this.judgments = new Map(
-        judged.map(({ file, miyoRank }, index) => [file, { miyoRank, jevRank: index + 1 }])
+        judged.map(({ file, miyoRank }, index) => [file, { miyoRank, aiRank: index + 1 }])
       );
       logInfo("[Copilot search] AI boost", {
         // The log goes into diagnostic reports, so the search text is kept out unless debug is on.
@@ -90,17 +114,14 @@ export class JevBooster {
         ...(getSettings().debug ? { query } : {}),
         queryLength: query.length,
         poolSize: pool.length,
-        probabilities: judged.map(({ probability }) => probability),
+        scores: judged.map(({ score }) => score),
         latencyMs: Date.now() - startedAt,
       });
       // The pool keeps Miyo's snippet and score only for Miyo's top matches, but a lifted row shows what the list showed.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
       const listed = new Map(rows.map((row) => [row.file, row]));
       return [
-        ...judged.map(({ file, probability }) => ({
-          ...(listed.get(file) ?? { file, miyoScore: null, snippet: null }),
-          aiProbability: probability,
-        })),
+        ...judged.map(({ file }) => listed.get(file) ?? { file, miyoScore: null, snippet: null }),
         ...rows.filter(({ file }) => !this.judgments.has(file)),
       ];
     } catch (error) {

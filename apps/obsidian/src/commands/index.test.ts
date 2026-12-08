@@ -295,7 +295,7 @@ describe("commands", () => {
       const plugin = {
         addCommand: jest.fn((command: Command) => commands.push(command)),
         app: { workspace: { getActiveFile: jest.fn(() => null) } },
-        brevilabsClient: { broca: jest.fn() },
+        brevilabsClient: { rerank: jest.fn() },
       } as unknown as CopilotPlugin;
 
       registerCommands(plugin, jest.fn());

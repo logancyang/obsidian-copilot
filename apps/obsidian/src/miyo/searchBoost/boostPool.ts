@@ -6,7 +6,6 @@ export const BOOST_FILE_NAME_COUNT = 5;
 
 export interface BoostCandidate {
   readonly file: TFile;
-  readonly miyoScore: number | null;
   readonly miyoRank: number | null;
   readonly snippet: string | null;
 }
@@ -24,11 +23,9 @@ export function buildBoostPool(
   miyoRows
     .sort((a, b) => b.miyoScore - a.miyoScore)
     .slice(0, BOOST_MIYO_COUNT)
-    .forEach(({ file, miyoScore, snippet }, index) =>
-      pool.set(file, { file, miyoScore, miyoRank: index + 1, snippet })
-    );
+    .forEach(({ file, snippet }, index) => pool.set(file, { file, miyoRank: index + 1, snippet }));
   for (const file of fileNameMatches.slice(0, BOOST_FILE_NAME_COUNT)) {
-    if (!pool.has(file)) pool.set(file, { file, miyoScore: null, miyoRank: null, snippet: null });
+    if (!pool.has(file)) pool.set(file, { file, miyoRank: null, snippet: null });
   }
   return [...pool.values()];
 }

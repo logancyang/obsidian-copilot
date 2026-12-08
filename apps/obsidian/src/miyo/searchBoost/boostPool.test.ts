@@ -49,22 +49,19 @@ describe("boostPool", () => {
       const pool = buildBoostPool([nameOnly, fusedAbove, miyoTop], []);
 
       expect(pool).toEqual([
-        { file: miyoTop.file, miyoScore: 0.9, miyoRank: 1, snippet: "Freight renewal snippet" },
+        { file: miyoTop.file, miyoRank: 1, snippet: "Freight renewal snippet" },
         {
           file: fusedAbove.file,
-          miyoScore: 0.4,
           miyoRank: 2,
           snippet: "Meeting with Kowalczyk snippet",
         },
       ]);
     });
 
-    it("gives a file only the file-name matcher found no Miyo score, rank, or snippet", () => {
+    it("gives a file only the file-name matcher found no Miyo rank or snippet", () => {
       const named = vaultFile("Kowalczyk CRM.md");
 
-      expect(buildBoostPool([], [named])).toEqual([
-        { file: named, miyoScore: null, miyoRank: null, snippet: null },
-      ]);
+      expect(buildBoostPool([], [named])).toEqual([{ file: named, miyoRank: null, snippet: null }]);
     });
 
     it("lists a file both Miyo and the file-name matcher found once, at Miyo's place with its Miyo details, and counts it against the file-name matches", () => {
@@ -75,7 +72,6 @@ describe("boostPool", () => {
 
       expect(pool[0]).toEqual({
         file: pdf,
-        miyoScore: 0.2,
         miyoRank: 1,
         snippet: "Vendor agreement snippet",
       });

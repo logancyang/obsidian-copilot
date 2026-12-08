@@ -14,7 +14,7 @@ jest.mock("@/plusUtils", () => ({
   turnOffPaid: (app?: unknown) => mockTurnOffPaid(app),
 }));
 
-import { BrevilabsApiError, BrevilabsClient } from "@/LLMProviders/brevilabsClient";
+import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import { BREVILABS_MODELS_BASE_URL } from "@/constants";
 
 import * as obsidianModule from "obsidian";
@@ -234,7 +234,7 @@ describe("brevilabsClient", () => {
       });
     });
 
-    describe("broca()", () => {
+    describe("rerank()", () => {
       const requestUrlMock = jest.fn();
 
       beforeEach(() => {
@@ -245,69 +245,52 @@ describe("brevilabsClient", () => {
         setRequestUrlImpl(requestUrlMock);
       });
 
-      it("posts generic state and questions to /broca and returns its answer envelope", async () => {
-        requestUrlMock.mockResolvedValue({
-          status: 200,
-          json: {
-            response: {
-              model: "jev-latest",
-              answers: { relevance: { noul: 0.91 } },
-              usage: { input_tokens: 20 },
-            },
-            elapsed_time_ms: 120,
+      it("posts the query and documents to /rerank without a model, so the service's default reranker scores them, and returns its response", async () => {
+        const response = {
+          response: {
+            object: "list",
+            data: [{ index: 1, relevance_score: 0.71 }],
+            model: "rerank-3-lite",
+            usage: { total_tokens: 42 },
           },
-        });
+          elapsed_time_ms: 120,
+        };
+        requestUrlMock.mockResolvedValue({ status: 200, json: response });
 
-        const result = await BrevilabsClient.getInstance().broca(
-          { title: "Note" },
-          { relevance: { type: "noul", instructions: "Relevant?" } }
-        );
+        const result = await BrevilabsClient.getInstance().rerank("kowalczyk", [
+          "File: A",
+          "File: B",
+        ]);
 
-        expect(result).toEqual({ relevance: { noul: 0.91 } });
+        expect(result).toEqual(response);
         const request = requestUrlMock.mock.calls[0][0] as {
           url: string;
           body: string;
           headers: Record<string, string>;
         };
-        expect(new URL(request.url).pathname).toBe("/v1/broca");
+        expect(new URL(request.url).pathname).toBe("/v1/rerank");
         expect(request.headers.Authorization).toBe("Bearer license");
         expect(JSON.parse(request.body)).toEqual({
-          state: { title: "Note" },
-          questions: { relevance: { type: "noul", instructions: "Relevant?" } },
+          query: "kowalczyk",
+          documents: ["File: A", "File: B"],
           user_id: "user-1",
         });
       });
 
-      it.each([403, 413, 429, 504])(
-        "preserves HTTP %i so a Jev feature can choose its fallback",
-        async (status) => {
-          requestUrlMock.mockResolvedValue({
-            status,
-            json: { detail: { reason: "Proxy failure" } },
-          });
+      it("rejects when the service answers with an HTTP error", async () => {
+        requestUrlMock.mockResolvedValue({ status: 429, json: {} });
 
-          const request = BrevilabsClient.getInstance().broca(
-            {},
-            {
-              relevance: { type: "noul", instructions: "Relevant?" },
-            }
-          );
-
-          await expect(request).rejects.toMatchObject<Partial<BrevilabsApiError>>({ status });
-        }
-      );
+        await expect(BrevilabsClient.getInstance().rerank("kowalczyk", [])).rejects.toThrow(
+          "HTTP error: 429"
+        );
+      });
 
       it("leaves a network failure as a rejected request", async () => {
         requestUrlMock.mockRejectedValue(new Error("offline"));
 
-        await expect(
-          BrevilabsClient.getInstance().broca(
-            {},
-            {
-              relevance: { type: "noul", instructions: "Relevant?" },
-            }
-          )
-        ).rejects.toThrow("offline");
+        await expect(BrevilabsClient.getInstance().rerank("kowalczyk", [])).rejects.toThrow(
+          "offline"
+        );
       });
     });
 
