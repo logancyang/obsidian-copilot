@@ -509,7 +509,6 @@ function ChatHistoryItem({
                   variant="ghost"
                   className="tw-size-5 tw-p-0"
                   aria-label="Shut down"
-                  title="Shut down"
                   onClick={(event) => {
                     event.stopPropagation();
                     safeAsyncHandler(onCloseSession)(chat.id);

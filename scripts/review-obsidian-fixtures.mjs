@@ -257,6 +257,16 @@ async function main() {
       `icon-only control or non-DOM title prop was rejected: ${code}`
     );
   }
+  const doubleTooltipResult = await lintSourceFixture(
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close" title="Close"><X /></button>;',
+    "apps/obsidian/src/components/ui/button.tsx"
+  );
+  assert(
+    doubleTooltipResult.messages.some(
+      (message) => message.ruleId === tooltipRule && message.message.includes("second, native one")
+    ),
+    "icon-only control carrying both aria-label and title was accepted"
+  );
   const emptyCatchResult = await lintSourceFixture(
     "export function parse(text: string): unknown {\n  try {\n    return JSON.parse(text);\n  } catch {}\n  return undefined;\n}",
     "apps/obsidian/src/utils.ts"

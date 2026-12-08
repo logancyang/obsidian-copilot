@@ -204,6 +204,8 @@ const tooltipsOnlyOnIconControlsRule = {
         "Tooltips come only from icon-only controls: Obsidian turns aria-label into a hover tooltip and the browser shows title. " +
         "Name this element with its visible text, the `label` prop of <Input> / <Textarea>, or aria-labelledby pointing at a heading or a `tw-sr-only` element. " +
         "Text cut off with tw-truncate may carry its full text in a title on that element.",
+      doubleTooltip:
+        "Drop this title: Obsidian already shows the aria-label as a hover tooltip, so a title adds a second, native one.",
     },
   },
   create(context) {
@@ -228,6 +230,11 @@ const tooltipsOnlyOnIconControlsRule = {
             attribute.name.type === "JSXIdentifier" &&
             TOOLTIP_ATTRIBUTES.has(attribute.name.name)
         );
+        const isDomElement = /^[a-z]/.test(node.name.name) || DOM_CONTROLS.has(node.name.name);
+        if (isDomElement && tooltipAttributes.length === 2) {
+          const title = tooltipAttributes.find((attribute) => attribute.name.name === "title");
+          context.report({ node: title, messageId: "doubleTooltip" });
+        }
         if (tooltipAttributes.length === 0 || !showsTooltipWrongly(node, node.name.name)) return;
         for (const attribute of tooltipAttributes) {
           context.report({ node: attribute, messageId: "tooltip" });
