@@ -11,28 +11,28 @@ import { type App, TFile } from "obsidian";
 
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 
-const DECEMBER_2_2026 = new Date(2026, 11, 2, 12).getTime();
-const DECEMBER_2_2026_IN_SYSTEM_LOCALE = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-}).format(DECEMBER_2_2026);
-
 function vaultFile(path: string): TFile {
   const TFileConstructor = TFile as unknown as new (path: string) => TFile;
-  const file = new TFileConstructor(path);
-  file.stat = { ctime: DECEMBER_2_2026, mtime: DECEMBER_2_2026, size: 1 };
-  return file;
+  return new TFileConstructor(path);
 }
 
-function match(path: string, miyoScore: number | null = 0.5, snippet: string | null = null) {
-  return { file: vaultFile(path), miyoScore, snippet };
+function match(path: string, snippet: string | null = null): NoteMatch {
+  return { file: vaultFile(path), snippet };
 }
 
-function renderedTexts(modal: MiyoNoteSearchModal, row: NoteMatch): string[] {
+function renderRow(modal: MiyoNoteSearchModal, row: NoteMatch): HTMLElement {
   const el = document.createElement("div");
   modal.renderSuggestion(row, el);
-  return [...el.querySelectorAll("*")]
-    .filter((node) => node.childElementCount === 0)
-    .map((node) => node.textContent ?? "");
+  return el;
+}
+
+function renderedLines(modal: MiyoNoteSearchModal, row: NoteMatch): string[][] {
+  const lines = renderRow(modal, row).querySelectorAll(".suggestion-content > *");
+  return [...lines].map((line) =>
+    line.childElementCount === 0
+      ? [line.textContent ?? ""]
+      : [...line.children].map((part) => part.textContent ?? "")
+  );
 }
 
 interface Deferred {
@@ -209,54 +209,51 @@ describe("MiyoNoteSearchModal", () => {
     });
 
     describe("renderSuggestion()", () => {
-      it("shows the note's name, folder, Miyo snippet, type, modified date, and Miyo score to two decimals", () => {
+      it("shows the note's name, then its folder, then Miyo's snippet, each on its own line", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
 
         expect(
-          renderedTexts(
-            modal,
-            match("Reading/Philosophy/Stoicism.pdf", 0.5345, "…the obstacle is the way")
-          )
-        ).toEqual([
-          "Stoicism",
-          "Reading/Philosophy",
-          "…the obstacle is the way",
-          "PDF",
-          DECEMBER_2_2026_IN_SYSTEM_LOCALE,
-          "0.53",
+          renderedLines(modal, match("Reading/Philosophy/Stoicism.md", "…the obstacle is the way"))
+        ).toEqual([["Stoicism"], ["Reading/Philosophy"], ["…the obstacle is the way"]]);
+      });
+
+      it("shows the file type right after the name for a file that is not a Markdown note (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
+
+        expect(renderedLines(modal, match("Reading/Stoicism.pdf", "…the obstacle"))).toEqual([
+          ["Stoicism", "PDF"],
+          ["Reading"],
+          ["…the obstacle"],
+        ]);
+        expect(renderedLines(modal, match("CRM/Kowalczyk org chart.canvas"))).toEqual([
+          ["Kowalczyk org chart", "CANVAS"],
+          ["CRM"],
         ]);
       });
 
-      it("labels the score with its name and value for its tooltip and screen readers", () => {
+      it("shows no modified date or relevance score", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
-        const el = document.createElement("div");
 
-        modal.renderSuggestion(match("Stoicism.md", 0.5345), el);
-
-        expect(el.querySelector("[aria-label]")?.getAttribute("aria-label")).toBe(
-          "Miyo score 0.53"
+        expect(renderRow(modal, match("Reading/Stoicism.pdf", "…the obstacle")).textContent).toBe(
+          "StoicismPDFReading…the obstacle"
         );
       });
 
-      it("shows no snippet or score for a note matched only by its file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
+      it("shows no snippet for a note matched only by its file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
 
-        expect(renderedTexts(modal, match("CRM/Kowalczyk CRM.md", null, null))).toEqual([
-          "Kowalczyk CRM",
-          "CRM",
-          "MD",
-          DECEMBER_2_2026_IN_SYSTEM_LOCALE,
+        expect(renderedLines(modal, match("CRM/Kowalczyk CRM.md"))).toEqual([
+          ["Kowalczyk CRM"],
+          ["CRM"],
         ]);
       });
 
       it("shows no folder line for a note at the vault root", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn());
 
-        expect(renderedTexts(modal, match("Inbox.md", 0.25, null))).toEqual([
-          "Inbox",
-          "MD",
-          DECEMBER_2_2026_IN_SYSTEM_LOCALE,
-          "0.25",
+        expect(renderedLines(modal, match("Inbox.md", "…today's tasks"))).toEqual([
+          ["Inbox"],
+          ["…today's tasks"],
         ]);
       });
     });

@@ -116,7 +116,7 @@ describe("searchNotesWithMiyo", () => {
       expect(matches[0].file).toBe(marcus);
     });
 
-    it("keeps Miyo's score and snippet on notes Miyo found and leaves both empty on notes matched only by file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+    it("keeps Miyo's snippet on notes Miyo found and leaves it empty on notes matched only by file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
       const transcript = vaultFile("Interviews/Transcript.md");
       const crm = vaultFile("CRM/Kowalczyk.md");
       mockSearch.mockResolvedValue({
@@ -126,8 +126,8 @@ describe("searchNotesWithMiyo", () => {
       const search = createNoteSearch(vaultWith([transcript, crm]));
 
       await expect(search("kowalcyk interview")).resolves.toEqual([
-        { file: transcript, miyoScore: 0.9, snippet: "…met Kowalczyk about the CRM" },
-        { file: crm, miyoScore: null, snippet: null },
+        { file: transcript, snippet: "…met Kowalczyk about the CRM" },
+        { file: crm, snippet: null },
       ]);
     });
 
@@ -169,9 +169,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([crm, savedChat]));
 
-      await expect(search("kowalcyk")).resolves.toEqual([
-        { file: crm, miyoScore: null, snippet: null },
-      ]);
+      await expect(search("kowalcyk")).resolves.toEqual([{ file: crm, snippet: null }]);
     });
 
     it("leaves Copilot's own log file out of both file-name matches and Miyo's results, though Miyo indexes it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -183,9 +181,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([crm, log]));
 
-      await expect(search("copilot log")).resolves.toEqual([
-        { file: crm, miyoScore: 0.5, snippet: null },
-      ]);
+      await expect(search("copilot log")).resolves.toEqual([{ file: crm, snippet: null }]);
     });
 
     it("leaves files hidden by Obsidian's Excluded files, regex entries included, out of both file-name matches and Miyo's results (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -200,9 +196,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createNoteSearch(vaultWith([crm, diary], [diary.path]));
 
-      await expect(search("kowalcyk")).resolves.toEqual([
-        { file: crm, miyoScore: 0.5, snippet: null },
-      ]);
+      await expect(search("kowalcyk")).resolves.toEqual([{ file: crm, snippet: null }]);
     });
 
     it("leaves out a file-name match deleted after the dialog opened (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -216,9 +210,7 @@ describe("searchNotesWithMiyo", () => {
         .spyOn(app.vault, "getAbstractFileByPath")
         .mockImplementation((path) => (path === deleted.path ? null : crm));
 
-      await expect(search("kowalcyk")).resolves.toEqual([
-        { file: crm, miyoScore: null, snippet: null },
-      ]);
+      await expect(search("kowalcyk")).resolves.toEqual([{ file: crm, snippet: null }]);
     });
 
     it("reads the vault's file list once per dialog instead of on every keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -275,7 +267,7 @@ describe("searchNotesWithMiyo", () => {
       ]);
     });
 
-    it("lists a note once, at the rank and with the score and snippet of its best chunk, when Miyo returns several of its chunks (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+    it("lists a note once, at the rank and with the snippet of its best chunk, when Miyo returns several of its chunks (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
       const a = vaultFile("A.md");
       const b = vaultFile("B.md");
       mockSearch.mockResolvedValue({
@@ -287,8 +279,8 @@ describe("searchNotesWithMiyo", () => {
       });
 
       await expect(searchNotesWithMiyo(vaultWith([a, b]), "query", settings)).resolves.toEqual([
-        { file: a, miyoScore: 0.9, snippet: "best part of A" },
-        { file: b, miyoScore: 0.8, snippet: "best part of B" },
+        { file: a, snippet: "best part of A" },
+        { file: b, snippet: "best part of B" },
       ]);
     });
 
@@ -297,7 +289,7 @@ describe("searchNotesWithMiyo", () => {
       mockSearch.mockResolvedValue({ results: [chunk("Vault/Note.md", 0.5)] });
 
       await expect(searchNotesWithMiyo(vaultWith([note]), "query", settings)).resolves.toEqual([
-        { file: note, miyoScore: 0.5, snippet: null },
+        { file: note, snippet: null },
       ]);
     });
 

@@ -13,7 +13,6 @@ export const MIYO_NOTE_SEARCH_TIMEOUT_MS = 8000;
 
 export interface NoteMatch {
   readonly file: TFile;
-  readonly miyoScore: number | null;
   readonly snippet: string | null;
 }
 
@@ -56,7 +55,7 @@ export async function searchNotesWithMiyo(
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     if (!(file instanceof TFile) || isHiddenFromSearch(app, path)) continue;
-    matches.push({ file, miyoScore: result.score, snippet: result.snippet ?? null });
+    matches.push({ file, snippet: result.snippet ?? null });
   }
   return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
 }
@@ -88,8 +87,6 @@ export function createNoteSearch(app: App): (query: string) => Promise<readonly 
       nameMatches
     );
     if (fused.length === 0) return EMPTY_MIYO_NOTE_MATCHES;
-    return fused.map(
-      (file) => miyoMatchByFile.get(file) ?? { file, miyoScore: null, snippet: null }
-    );
+    return fused.map((file) => miyoMatchByFile.get(file) ?? { file, snippet: null });
   };
 }
