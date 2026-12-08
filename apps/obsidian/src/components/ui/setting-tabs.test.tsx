@@ -3,7 +3,7 @@ import {
   TabItem,
   type TabItem as TabItemType,
 } from "@/components/ui/setting-tabs";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE_891 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/891";
@@ -117,6 +117,31 @@ describe("setting-tabs", () => {
         "Miyo",
         "Skills: Some skills failed to load",
       ]);
+    });
+
+    it("re-fits the row when the strip resizes inside a popout window, observing with that window's ResizeObserver", () => {
+      const resizeCallbacks: ResizeObserverCallback[] = [];
+      class PopoutResizeObserver {
+        constructor(callback: ResizeObserverCallback) {
+          resizeCallbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      }
+      const popoutWindow = {
+        ResizeObserver: PopoutResizeObserver,
+      };
+      jest
+        .spyOn(Node.prototype, "doc", "get")
+        .mockReturnValue({ defaultView: popoutWindow } as unknown as Document);
+      stubStripWidth(1000);
+      render(<SettingTabStrip tabs={STRIP_TABS} selectedId="basic" onSelect={jest.fn()} />);
+      expect(visibleTabNames()).toHaveLength(5);
+
+      stubStripWidth(300);
+      act(() => resizeCallbacks.forEach((callback) => callback([], {} as ResizeObserver)));
+
+      expect(visibleTabNames()).toEqual(["Basic", "BYOK", "Miyo"]);
     });
 
     it("shows the first overflowed tab's warning dot on the overflow button for https://github.com/Brevilabs/obsidian-copilot-private/issues/166", () => {

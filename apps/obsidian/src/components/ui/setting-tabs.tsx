@@ -157,8 +157,9 @@ export function SettingTabStrip<Id extends string>({
 
     measure();
 
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
+    const StripResizeObserver = strip.doc.defaultView?.ResizeObserver;
+    if (!StripResizeObserver) return;
+    const ro = new StripResizeObserver(measure);
     ro.observe(strip);
     tabRefs.current.forEach((el) => ro.observe(el));
     if (overflowRef.current) ro.observe(overflowRef.current);
