@@ -8,7 +8,7 @@ import {
 } from "@/agentMode/ui/ChatQuotePopover";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import type { Meta, StoryObj } from "@/lib/story";
-import type { ChatSelectedTextContext } from "@/types/message";
+import type { ChatReplyQuoteContext } from "@/types/message";
 
 type Props = ComponentProps<typeof ChatQuoteCommentForm>;
 
@@ -51,7 +51,7 @@ function quoteOf(
   message: string,
   text: string,
   comment?: string
-): ChatSelectedTextContext {
+): ChatReplyQuoteContext {
   const start = message.indexOf(text);
   return {
     id: `${messageId}-${start}`,
@@ -74,7 +74,7 @@ const SEEDED_QUOTES = [
 
 function QuotedTranscript() {
   const [chat, setChat] = React.useState<HTMLDivElement | null>(null);
-  const [quotes, setQuotes] = React.useState<ChatSelectedTextContext[]>(SEEDED_QUOTES);
+  const [quotes, setQuotes] = React.useState<ChatReplyQuoteContext[]>(SEEDED_QUOTES);
   const [opened, setOpened] = React.useState<OpenedChatQuote | null>(null);
   return (
     <div className="tw-flex tw-flex-col tw-gap-4 tw-pt-24">

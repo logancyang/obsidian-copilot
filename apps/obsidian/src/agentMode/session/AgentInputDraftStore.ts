@@ -1,7 +1,7 @@
 import type { PromptContent } from "@/agentMode/session/types";
 import { getSettings } from "@/settings/model";
-import type { ChatSelectedTextContext, MessageContext } from "@/types/message";
-import type { App, TFile } from "obsidian";
+import type { MessageContext, QuoteContext, SelectedTextContext } from "@/types/message";
+import { TFile, type App, type EventRef, type TAbstractFile } from "obsidian";
 
 export interface QueuedAgentMessage {
   id: string;
@@ -16,7 +16,7 @@ export interface AgentInputDraft {
   images: File[];
   contextNotes: TFile[];
   contextFolders: string[];
-  quotes: ChatSelectedTextContext[];
+  quotes: QuoteContext[];
   includeActiveNote: boolean;
   includeActiveWebTab: boolean;
   loading: boolean;
@@ -26,11 +26,15 @@ export interface AgentInputDraft {
 export class AgentInputDraftStore {
   private readonly drafts = new Map<string, AgentInputDraft>();
   private readonly listeners = new Set<() => void>();
+  private readonly renameRef: EventRef;
 
   constructor(
     private readonly app: App,
     private readonly isLive: (chatInputId: string) => boolean
-  ) {}
+  ) {
+    // A pinned note quote follows its note, so the prompt never names a path that no longer exists. https://github.com/Brevilabs/obsidian-copilot-private/issues/1099
+    this.renameRef = app.vault.on("rename", (file, oldPath) => this.renameNote(file, oldPath));
+  }
 
   get(chatInputId: string): AgentInputDraft | undefined {
     return this.drafts.get(chatInputId);
@@ -68,10 +72,43 @@ export class AgentInputDraftStore {
     }
   }
 
+  dispose(): void {
+    this.app.vault.offref(this.renameRef);
+  }
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+
+  private renameNote(file: TAbstractFile, oldPath: string): void {
+    if (!(file instanceof TFile)) return;
+    const moved = (ctx: SelectedTextContext) =>
+      ctx.sourceType === "note" && ctx.notePath === oldPath;
+    const follow = <T extends SelectedTextContext>(contexts: T[]): T[] =>
+      contexts.some(moved)
+        ? contexts.map((ctx) =>
+            moved(ctx) ? { ...ctx, notePath: file.path, noteTitle: file.basename } : ctx
+          )
+        : contexts;
+    for (const chatInputId of this.drafts.keys()) {
+      this.update(chatInputId, (draft) => {
+        const quotes = follow(draft.quotes);
+        // A message held in the send queue keeps its quotes in its context until it sends or Stop restores it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1099
+        const queue = draft.queue.map((item) => {
+          const selected = item.context?.selectedTextContexts;
+          if (!item.context || !selected) return item;
+          const selectedTextContexts = follow(selected);
+          return selectedTextContexts === selected
+            ? item
+            : { ...item, context: { ...item.context, selectedTextContexts } };
+        });
+        const queueMoved = queue.some((item, index) => item !== draft.queue[index]);
+        if (quotes === draft.quotes && !queueMoved) return draft;
+        return { ...draft, quotes, queue: queueMoved ? queue : draft.queue };
+      });
+    }
+  }
 
   private emit(): void {
     for (const listener of this.listeners) listener();

@@ -1,4 +1,4 @@
-import type { ChatSelectedTextContext } from "@/types/message";
+import type { ChatReplyQuoteContext } from "@/types/message";
 import type { QueuedAgentMessage } from "@/agentMode/session/AgentInputDraftStore";
 import { AgentInputDraftStore } from "@/agentMode/session/AgentInputDraftStore";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
@@ -15,7 +15,10 @@ const queued = (id: string): QueuedAgentMessage => ({
   rawInput: id,
 });
 
-const app = { workspace: { getActiveFile: () => null } } as unknown as App;
+const app = {
+  vault: { on: () => ({}) },
+  workspace: { getActiveFile: () => null },
+} as unknown as App;
 
 interface Props {
   chatInputId: string;
@@ -29,7 +32,7 @@ const renderDrafts = (initialProps: Props) => {
   };
 };
 
-const QUOTE: ChatSelectedTextContext = { id: "q", sourceType: "chat", content: "Ship it" };
+const QUOTE: ChatReplyQuoteContext = { id: "q", sourceType: "chat", content: "Ship it" };
 
 describe("useAgentInputDrafts", () => {
   afterEach(() => settingsStore.set(settingsAtom, DEFAULT_SETTINGS));

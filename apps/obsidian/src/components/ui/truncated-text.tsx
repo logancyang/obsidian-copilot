@@ -17,14 +17,14 @@ type Props = {
 
   tooltipContent?: React.ReactNode;
 
-  alwaysShowTooltip?: boolean;
+  tooltip?: "auto" | "always" | "never";
 } & React.HTMLAttributes<HTMLDivElement>;
 
 export const TruncatedText = ({
   children,
   className,
   tooltipContent,
-  alwaysShowTooltip = false,
+  tooltip = "auto",
   ...props
 }: PropsWithChildren<Props>) => {
   const textRef = useRef<HTMLDivElement | null>(null);
@@ -32,7 +32,7 @@ export const TruncatedText = ({
   const [open, setOpen] = useState<boolean>(false);
 
   const onOpenChange = (isOpen: boolean): void => {
-    setOpen(isOpen && (alwaysShowTooltip || isEllipsesActive(textRef)));
+    setOpen(isOpen && tooltip !== "never" && (tooltip === "always" || isEllipsesActive(textRef)));
   };
 
   return (

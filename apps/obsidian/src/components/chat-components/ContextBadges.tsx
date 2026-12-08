@@ -16,10 +16,11 @@ import { getDomainFromUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import { ContextBadgeWrapper } from "./ContextBadgeWrapper";
 import {
-  type ChatSelectedTextContext,
+  type NoteSelectedTextContext,
+  type QuoteContext,
   SelectedTextContext,
   WebTabContext,
-  isChatSelectedTextContext,
+  isQuoteContext,
   isWebSelectedTextContext,
 } from "@/types/message";
 
@@ -116,7 +117,7 @@ export function ContextActiveNoteBadge({
       isClickable={!!onClick}
       onClick={onClick}
     >
-      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
+      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} tooltip="always">
         {currentActiveFile.basename}
       </TruncatedText>
       <span className="tw-text-xs tw-text-faint">Current</span>
@@ -150,7 +151,7 @@ export function ContextActiveWebTabBadge({
       isClickable={!!onClick}
       onClick={onClick}
     >
-      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
+      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} tooltip="always">
         {displayText}
       </TruncatedText>
       <span className="tw-text-xs tw-text-faint">Current</span>
@@ -168,7 +169,7 @@ export function ContextNoteBadge({ note, onRemove, onClick }: ContextNoteBadgePr
       isClickable={!!onClick}
       onClick={onClick}
     >
-      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
+      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} tooltip="always">
         {note.basename}
       </TruncatedText>
       {note.extension !== "md" && (
@@ -228,7 +229,7 @@ export function ContextTagBadge({ tag, onRemove }: ContextTagBadgeProps) {
 export function ContextFolderBadge({ folder, onRemove }: ContextFolderBadgeProps) {
   return (
     <ContextBadgeWrapper icon={<Folder className="tw-size-3" />} onRemove={onRemove}>
-      <TruncatedText className="tw-max-w-40" tooltipContent={folder} alwaysShowTooltip>
+      <TruncatedText className="tw-max-w-40" tooltipContent={folder} tooltip="always">
         {folder}
       </TruncatedText>
     </ContextBadgeWrapper>
@@ -248,16 +249,24 @@ export function QuotedPassage({ text, className }: { text: string; className?: s
   );
 }
 
-function ChatQuoteBadge({
-  quote,
-  onRemove,
-  onClick,
-}: BaseContextBadgeProps & { quote: ChatSelectedTextContext }) {
+function noteLocation({ startLine, endLine }: NoteSelectedTextContext): string {
+  if (startLine === 0) return "Selection";
+  return startLine === endLine ? `L${startLine}` : `L${startLine}-${endLine}`;
+}
+
+// The comment form opens over its badge, where the badge's tooltip would cover it and catch the click meant for Save. https://github.com/Brevilabs/obsidian-copilot-private/issues/1099
+export const OpenQuoteIdContext = React.createContext<string | null>(null);
+
+function QuoteBadge({ quote, onRemove, onClick }: BaseContextBadgeProps & { quote: QuoteContext }) {
+  const formOpen = React.useContext(OpenQuoteIdContext) === quote.id;
   const Icon = quote.comment ? MessageSquareText : TextQuote;
   const tooltipContent = (
     <div className="tw-max-h-60 tw-overflow-y-auto tw-text-left">
       <QuotedPassage text={quote.content} />
       {quote.comment ? <div className="tw-mt-1 tw-whitespace-pre-wrap">{quote.comment}</div> : null}
+      {quote.sourceType === "note" ? (
+        <div className="tw-mt-1 tw-text-faint">{`${quote.notePath} (${noteLocation(quote)})`}</div>
+      ) : null}
     </div>
   );
   return (
@@ -267,7 +276,11 @@ function ChatQuoteBadge({
       isClickable={!!onClick}
       onClick={onClick}
     >
-      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
+      <TruncatedText
+        className="tw-max-w-40"
+        tooltipContent={tooltipContent}
+        tooltip={formOpen ? "never" : "always"}
+      >
         {(quote.comment ?? quote.content).replace(/\s+/g, " ").trim()}
       </TruncatedText>
     </ContextBadgeWrapper>
@@ -279,20 +292,15 @@ export function ContextSelectedTextBadge({
   onRemove,
   onClick,
 }: ContextSelectedTextBadgeProps) {
-  if (isChatSelectedTextContext(selectedText)) {
-    return <ChatQuoteBadge quote={selectedText} onRemove={onRemove} onClick={onClick} />;
+  if (isQuoteContext(selectedText)) {
+    return <QuoteBadge quote={selectedText} onRemove={onRemove} onClick={onClick} />;
   }
   // Excerpts need their own identity when shown beside the full source note.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/465
   const normalizedContent = selectedText.content.replace(/\s+/g, " ").trim();
 
   const isWebSelection = isWebSelectedTextContext(selectedText);
-  const location =
-    isWebSelection || selectedText.startLine === 0
-      ? "Selection"
-      : selectedText.startLine === selectedText.endLine
-        ? `L${selectedText.startLine}`
-        : `L${selectedText.startLine}-${selectedText.endLine}`;
+  const location = isWebSelection ? "Selection" : noteLocation(selectedText);
   const source = isWebSelection ? selectedText.url : `${selectedText.notePath} (${location})`;
   const tooltipContent = (
     <div className="tw-max-h-60 tw-overflow-y-auto tw-text-left">
@@ -306,7 +314,7 @@ export function ContextSelectedTextBadge({
       icon={<TextSelect aria-hidden="true" className="tw-size-3" />}
       onRemove={onRemove}
     >
-      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} alwaysShowTooltip>
+      <TruncatedText className="tw-max-w-40" tooltipContent={tooltipContent} tooltip="always">
         {normalizedContent}
       </TruncatedText>
       <span className="tw-text-xs tw-text-faint">{location}</span>
