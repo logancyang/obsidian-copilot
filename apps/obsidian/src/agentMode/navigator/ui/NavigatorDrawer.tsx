@@ -7,15 +7,20 @@ import {
   SessionsSidebar,
   type SessionsSidebarProps,
 } from "@/agentMode/navigator/ui/SessionsSidebar";
-import React, { useEffect, useId, useRef } from "react";
+import { cn } from "@/lib/utils";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 export interface NavigatorDrawerFrameProps {
   onClose: () => void;
+  closing?: boolean;
+  onClosed?: () => void;
   children: React.ReactNode;
 }
 
 export function NavigatorDrawerFrame({
   onClose,
+  closing = false,
+  onClosed,
   children,
 }: NavigatorDrawerFrameProps): React.ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -25,9 +30,22 @@ export function NavigatorDrawerFrame({
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
   useEffect(() => panelRef.current?.focus({ preventScroll: true }), []);
 
+  // With no slide-out running, no animationend would ever remove the panel from over the chat.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+  useLayoutEffect(() => {
+    if (!closing || !panelRef.current) return;
+    const { animationName } = panelRef.current.ownerDocument.defaultView!.getComputedStyle(
+      panelRef.current
+    );
+    if (!animationName || animationName === "none") onClosed?.();
+  }, [closing, onClosed]);
+
   return (
     <div
-      className="tw-absolute tw-inset-0 tw-z-cover tw-overflow-hidden tw-@container/navigator"
+      className={cn(
+        "tw-absolute tw-inset-0 tw-z-cover tw-overflow-hidden tw-@container/navigator",
+        closing && "tw-pointer-events-none"
+      )}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
@@ -40,7 +58,15 @@ export function NavigatorDrawerFrame({
         role="region"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 tw-ease-out tw-animate-in tw-slide-in-from-right-full @[672px]/navigator:tw-w-[448px] @[672px]/navigator:tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)]"
+        className={cn(
+          "tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 @[672px]/navigator:tw-w-[448px] @[672px]/navigator:tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)]",
+          closing
+            ? "tw-ease-in tw-animate-out tw-slide-out-to-right-full tw-fill-mode-forwards"
+            : "tw-ease-out tw-animate-in tw-slide-in-from-right-full"
+        )}
+        onAnimationEnd={(event) => {
+          if (closing && event.target === event.currentTarget) onClosed?.();
+        }}
       >
         <span id={titleId} className="tw-sr-only">
           Copilot Navigator
@@ -90,10 +116,14 @@ export function NavigatorDrawer({
     onOpen();
   }, [enabled, onOpen]);
 
-  if (!open || enabled === false) return null;
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  const handleClosed = useCallback(() => setMounted(false), []);
+
+  if (!mounted || enabled === false) return null;
 
   return (
-    <NavigatorDrawerFrame onClose={onClose}>
+    <NavigatorDrawerFrame onClose={onClose} closing={!open} onClosed={handleClosed}>
       <SessionsSidebar {...sidebarProps} onClose={onClose} />
     </NavigatorDrawerFrame>
   );

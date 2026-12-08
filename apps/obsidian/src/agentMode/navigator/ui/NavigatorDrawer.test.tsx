@@ -62,6 +62,16 @@ function renderDrawer({ open = true } = {}) {
   return { ...view, onOpen, onClose, setOpen: (isOpen: boolean) => view.rerender(drawer(isOpen)) };
 }
 
+function slidingOut(style: CSSStyleDeclaration): CSSStyleDeclaration {
+  return new Proxy(style, {
+    get: (target, key) => {
+      if (key === "animationName") return "exit";
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
 function deferEntitlementCheck(): (allowed: boolean) => Promise<void> {
   let settle: (allowed: boolean) => void = () => {};
   jest
@@ -134,6 +144,36 @@ describe("NavigatorDrawer", () => {
       expect(screen.getByRole("region", { name: "Copilot Navigator" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Close from list" })).toBeTruthy();
       expect(ensureNavigatorEntitlement).toHaveBeenCalledWith(app);
+    });
+
+    it("slides out when closed: it stays over the chat but lets clicks through, and leaves once its own slide-out ends, not a child's animation, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      const { setOpen } = renderDrawer();
+      const panel = screen.getByRole("region", { name: "Copilot Navigator" });
+      const styleOf = window.getComputedStyle.bind(window);
+      const computedStyle = jest
+        .spyOn(window, "getComputedStyle")
+        .mockImplementation((element, pseudo) =>
+          element === panel ? slidingOut(styleOf(element, pseudo)) : styleOf(element, pseudo)
+        );
+
+      setOpen(false);
+
+      expect(screen.getByRole("region", { name: "Copilot Navigator" })).toBe(panel);
+      expect(panel.parentElement?.classList.contains("tw-pointer-events-none")).toBe(true);
+      fireEvent.animationEnd(screen.getByRole("button", { name: "Close from list" }));
+      expect(screen.queryByRole("region", { name: "Copilot Navigator" })).toBe(panel);
+
+      fireEvent.animationEnd(panel);
+      expect(screen.queryByRole("region", { name: "Copilot Navigator" })).toBeNull();
+      computedStyle.mockRestore();
+    });
+
+    it("leaves at once when closed with no slide-out running, so it never stays over the chat, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      const { setOpen } = renderDrawer();
+
+      setOpen(false);
+
+      expect(screen.queryByRole("region", { name: "Copilot Navigator" })).toBeNull();
     });
 
     it("hands the list its close, so the list's own close button closes the Navigator, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
