@@ -263,7 +263,7 @@ function AccessPanel({
           <div className="tw-flex tw-flex-col tw-gap-1">
             <div className="tw-text-small tw-text-muted">Link access</div>
             <SegmentedControl
-              aria-label="Link access"
+              label="Link access"
               className="tw-self-start"
               options={LINK_ACCESS_OPTIONS}
               value={state.linkAccess}
@@ -448,7 +448,7 @@ export function OpenArtifactsModalContent({
 
       {confirmationAction === "publish" && (
         <SegmentedControl
-          aria-label="Link access"
+          label="Link access"
           className="tw-self-start"
           options={LINK_ACCESS_OPTIONS}
           value={linkAccess}
@@ -460,10 +460,7 @@ export function OpenArtifactsModalContent({
         <AccessPanel docId={docId} docUrl={docUrl} access={access} />
       )}
 
-      <div
-        className="tw-flex tw-flex-wrap tw-justify-end tw-gap-2"
-        aria-label="OpenArtifacts actions"
-      >
+      <div className="tw-flex tw-flex-wrap tw-justify-end tw-gap-2">
         {confirmationAction ? (
           <>
             <Button variant="secondary" onClick={onClose} disabled={working}>

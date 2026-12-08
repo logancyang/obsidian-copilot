@@ -9,10 +9,6 @@ export function formatMessageClock(epoch: number, locale?: string): string {
   return new Date(epoch).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
 }
 
-export function formatMessageDateTime(epoch: number, locale?: string): string {
-  return new Date(epoch).toLocaleString(locale, { dateStyle: "long", timeStyle: "medium" });
-}
-
 export function formatDayLabel(epoch: number, today: number, locale?: string): string {
   const date = new Date(epoch);
   // Rounding absorbs the hour a daylight saving change adds to or takes from a day.

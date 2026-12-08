@@ -264,11 +264,7 @@ export const BasicSettings: React.FC = () => {
               className="tw-w-full sm:tw-w-[160px]"
               label="Copilot folder"
             />
-            <Button
-              variant="secondary"
-              onClick={applyFolderChange}
-              aria-label="Apply Copilot folder"
-            >
+            <Button variant="secondary" onClick={applyFolderChange}>
               Apply
             </Button>
             <Button

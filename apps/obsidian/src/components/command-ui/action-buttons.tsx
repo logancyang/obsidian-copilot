@@ -59,27 +59,18 @@ export function ActionButtons({
       )}
 
       {state !== "loading" && onRunAgain && (
-        <Button size="sm" variant="secondary" onClick={onRunAgain} title="Run the prompt again">
+        <Button size="sm" variant="secondary" onClick={onRunAgain}>
           Run again
         </Button>
       )}
 
       {state === "result" && (
         <>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={onInsert}
-            title={`Insert below selection (${Platform.isMacOS ? "⌘" : "Ctrl"}+Shift+Enter)`}
-          >
+          <Button size="sm" variant="secondary" onClick={onInsert}>
             Insert
             <InsertShortcutHint />
           </Button>
-          <Button
-            size="sm"
-            onClick={onReplace}
-            title={`Replace selection (${Platform.isMacOS ? "⌘" : "Ctrl"}+Enter)`}
-          >
+          <Button size="sm" onClick={onReplace}>
             Replace
             <ReplaceShortcutHint />
           </Button>

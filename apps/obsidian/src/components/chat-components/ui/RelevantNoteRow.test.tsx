@@ -107,8 +107,8 @@ describe("RelevantNoteRow", () => {
     it("marks a note that is linked in either direction", () => {
       renderRow({ note: entry({ hasOutgoingLinks: true, hasBacklinks: true }) });
 
-      expect(screen.getByTitle("Outgoing link")).toBeTruthy();
-      expect(screen.getByTitle("Backlink")).toBeTruthy();
+      expect(screen.getByText("Outgoing link").className).toContain("tw-sr-only");
+      expect(screen.getByText("Backlink").closest("[title]")).toBeNull();
     });
 
     it("opens the note when its title is clicked", () => {
