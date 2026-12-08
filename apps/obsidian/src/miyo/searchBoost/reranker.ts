@@ -67,7 +67,7 @@ export class AiBooster {
   async rerank(query: string, rows: readonly NoteMatch[]): Promise<readonly NoteMatch[] | null> {
     const startedAt = Date.now();
     const request = ++this.newestRequest;
-    // Each search shares the license's rate limit, so a query waits for the call in flight and only the newest waiting query runs.
+    // Each search is a paid rerank call, and a newer query makes an older answer useless, so a query waits for the call in flight and only the newest waiting query runs.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     if (this.inFlight) await this.inFlight;
     if (request !== this.newestRequest) return null;
