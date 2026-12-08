@@ -180,6 +180,14 @@ Uploaded images are embedded in saved conversation notes. Copilot stores the ima
 
 Type `/` to insert an enabled Skill or [Copilot command](custom-commands.md). For a quick question or rewrite beside the current selection, use [Quick Ask](custom-commands.md#quick-ask).
 
+### Find text in a chat
+
+Press Cmd+F (Ctrl+F on Windows and Linux) in Copilot Chat, or run **Find in chat** from the command palette, to search the open chat. A bar slides down over the tabs and every match is highlighted as you type. The bar shows which match you are on, such as **3 of 12**, starting at the newest one.
+
+- Press Enter or select **Next match** to go down, and Shift+Enter or **Previous match** to go up. The chat scrolls to the current match, loading older messages when it needs to.
+- Find searches the text of messages. It doesn't search inside collapsed tool, activity, or reasoning rows.
+- Press Escape or select **Close find** to close the bar and bring back the tabs. Cmd+F opens the bar again with your last search.
+
 ### Compact a long chat
 
 When a conversation grows long, choose **/compact** at the start of an empty message to have the agent summarize it and free up room in its context window. The `/` menu offers **/compact** only at the start of a message, and it replaces any Skill or command named exactly `compact`. Anything you type after `/compact` is sent with it, so an agent that accepts compaction instructions, such as Claude, can use them.

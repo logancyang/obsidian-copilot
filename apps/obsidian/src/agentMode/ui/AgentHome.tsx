@@ -1,5 +1,5 @@
 import { useChatRelevantNotesContext } from "@/agentMode/ui/hooks/useChatRelevantNotesContext";
-import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
+import AgentChatMessages, { agentFindableMessages } from "@/agentMode/ui/AgentChatMessages";
 import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
@@ -23,6 +23,7 @@ import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
 import { TaskDetailView } from "@/agentMode/ui/TaskDetailView";
 import { runningTasks, taskDisplayStatus } from "@/agentMode/ui/taskDisplay";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
+import { ChatFindBar } from "@/components/chat-components/ChatFindBar";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
 import { AgentHomeShelf, type AgentHomeShelfSection } from "@/agentMode/ui/AgentHomeShelf";
 import { ArchivedChatsModal, createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
@@ -114,6 +115,7 @@ import {
 import { getSettings, useSettingsValue } from "@/settings/model";
 import { FileSearch, Files, Folder, MessageSquare } from "lucide-react";
 import { Notice } from "obsidian";
+import { useChatFind } from "@/hooks/useChatFind";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
@@ -495,6 +497,12 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   // A new chat rebuilt in place, as when the agent's model changes from this profile, keeps its chat input, so the profile stays open over it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
   const profile = useAgentProfileRoute(agentHome.agents, chatInputId);
+  const findableMessages = useMemo(() => agentFindableMessages(messages), [messages]);
+  const find = useChatFind(
+    transcriptEl,
+    findableMessages,
+    !isLanding && !detailOpen && !profile.agent
+  );
   const markProfileClosedByUser = useComposerFocusAfterTaskView(profile.agent !== null);
   const { close: closeProfile, open: openProfile } = profile;
   const chatAgents = useChatAgentsValue(customAgents, agentHome.selected?.slug ?? null, {
@@ -933,11 +941,14 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         onToggleNavigator={navigator.toggle}
       />
       <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
-        <AgentTabStrip
-          manager={manager}
-          agents={agentHome.agents}
-          onTabClick={profile.agent ? leaveProfile : undefined}
-        />
+        <div className="tw-relative">
+          <AgentTabStrip
+            manager={manager}
+            agents={agentHome.agents}
+            onTabClick={profile.agent ? leaveProfile : undefined}
+          />
+          <ChatFindBar find={find} />
+        </div>
         {createAnchor && (
           <CreateProjectPanel
             anchorEl={createAnchor}
@@ -1107,6 +1118,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                               isLoading={isLoading}
                               chatStates={chatStates}
                               onContinueFrom={handleContinueFrom}
+                              revealMessageId={find.revealMessageId}
                             />
                           </ChatRunsContext.Provider>
                         </ChatAgentsContext.Provider>

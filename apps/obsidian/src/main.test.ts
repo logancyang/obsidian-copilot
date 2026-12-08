@@ -254,6 +254,36 @@ describe("main", () => {
       });
     });
 
+    describe("findInActiveChat()", () => {
+      class AgentView {
+        eventTarget = new ChatViewEventTarget();
+      }
+      const pluginShowing = (view: unknown) => {
+        const plugin = createPluginUnderTest([]);
+        Object.assign(plugin, { CopilotAgentView: AgentView });
+        Object.assign(plugin.app.workspace, { getActiveViewOfType: jest.fn(() => view) });
+        return plugin;
+      };
+
+      it("is offered while Copilot Chat is the active view and asks that chat to open find, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+        const view = new AgentView();
+        const onFind = jest.fn();
+        view.eventTarget.addEventListener(EVENT_NAMES.FIND_IN_CHAT, onFind);
+        const plugin = pluginShowing(view);
+
+        expect(plugin.findInActiveChat(true)).toBe(true);
+        expect(onFind).not.toHaveBeenCalled();
+        expect(plugin.findInActiveChat(false)).toBe(true);
+        expect(onFind).toHaveBeenCalledTimes(1);
+      });
+
+      it("is not offered while another view is active", () => {
+        const plugin = pluginShowing(null);
+
+        expect(plugin.findInActiveChat(true)).toBe(false);
+      });
+    });
+
     describe("openCopilotNavigator()", () => {
       it("reveals Copilot Chat and asks its view to open the Navigator inside it — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
         class AgentView {

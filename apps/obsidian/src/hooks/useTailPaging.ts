@@ -17,8 +17,13 @@ function scrollParent(node: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function useTailPaging(total: number, isPageStart: (index: number) => boolean) {
-  const tailStart = pageStartAtOrBefore(total - PAGE_SIZE, isPageStart);
+export function useTailPaging(
+  total: number,
+  isPageStart: (index: number) => boolean,
+  revealIndex = total
+) {
+  // A revealed message keeps a page of messages above it: scrolled to the very top, the browser does not hold the view in place when older messages load above. https://github.com/logancyang/obsidian-copilot/issues/4867
+  const tailStart = pageStartAtOrBefore(Math.min(total, revealIndex) - PAGE_SIZE, isPageStart);
   const [committedFirst, setCommittedFirst] = useState(tailStart);
   if (tailStart < committedFirst) setCommittedFirst(tailStart);
   const first = Math.min(committedFirst, tailStart);

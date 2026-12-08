@@ -29,6 +29,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 ## Chats
 
 - [chat-tabs](chat-tabs.md): tabs across the top of the chat, one per open chat.
+- [find-in-chat](find-in-chat.md): the bar that slides down over the tabs to find text in the open chat.
 - [chat-header](chat-header.md): the row above the tabs: Copilot, Copilot settings, the Navigator, and the project breadcrumb.
 - [teammate-profile](teammate-profile.md): a teammate's page in the sidebar: its name, face and title, its two files, its model, a new chat with it, and Delete.
 - [copilot-navigator](copilot-navigator.md): the panel listing chats and projects that slides in over Copilot Chat.
