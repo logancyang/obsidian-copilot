@@ -175,7 +175,6 @@ export function ModelEffortPicker({ override, className, container }: ModelEffor
           size="fit"
           disabled={disabled}
           className={cn("tw-min-w-0 tw-justify-start tw-text-muted", className)}
-          title="Model · effort"
         >
           <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-1">
             {currentModel ? (

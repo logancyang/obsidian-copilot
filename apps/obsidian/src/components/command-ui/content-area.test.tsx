@@ -17,7 +17,7 @@ describe("content-area", () => {
           onCopy={onCopy}
         />
       );
-      fireEvent.click(screen.getByTitle("Copy to clipboard"));
+      fireEvent.click(screen.getByLabelText("Copy to clipboard"));
       expect(onCopy).toHaveBeenCalledTimes(1);
     });
     it("keeps the copy control while the result is being edited", () => {
@@ -31,8 +31,8 @@ describe("content-area", () => {
           onCopy={() => undefined}
         />
       );
-      fireEvent.click(screen.getByTitle("Edit content"));
-      expect(screen.getByTitle("Copy to clipboard")).not.toBeNull();
+      fireEvent.click(screen.getByLabelText("Edit content"));
+      expect(screen.getByLabelText("Copy to clipboard")).not.toBeNull();
     });
     it("withholds copy while the result is still streaming", () => {
       render(
@@ -43,7 +43,7 @@ describe("content-area", () => {
           onCopy={() => undefined}
         />
       );
-      expect(screen.queryByTitle("Copy to clipboard")).toBeNull();
+      expect(screen.queryByLabelText("Copy to clipboard")).toBeNull();
     });
   });
 });

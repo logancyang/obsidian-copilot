@@ -81,7 +81,7 @@ describe("QuickAskPanel", () => {
       fireEvent.change(screen.getByLabelText("Question"), {
         target: { value: "Fix the sentence" },
       });
-      fireEvent.click(screen.getByTitle("Send message"));
+      fireEvent.click(screen.getByLabelText("Send message"));
       await waitFor(() => expect(mockSend).toHaveBeenCalledWith("Fix the sentence"));
       expect(screen.getByLabelText<HTMLInputElement>("Question").value).toBe("");
     });
@@ -103,12 +103,12 @@ describe("QuickAskPanel", () => {
       fireEvent.change(screen.getByLabelText("Question"), {
         target: { value: "Fix the sentence" },
       });
-      fireEvent.click(screen.getByTitle("Send message"));
+      fireEvent.click(screen.getByLabelText("Send message"));
       expect(mockSend).not.toHaveBeenCalled();
       expect(Notice).toHaveBeenCalledWith("Select a model to continue.");
       expect(screen.getByLabelText<HTMLInputElement>("Question").value).toBe("Fix the sentence");
       fireEvent.change(screen.getByLabelText("Model"), { target: { value: "gpt" } });
-      fireEvent.click(screen.getByTitle("Send message"));
+      fireEvent.click(screen.getByLabelText("Send message"));
       await waitFor(() => expect(mockSend).toHaveBeenCalledWith("Fix the sentence"));
     });
   });

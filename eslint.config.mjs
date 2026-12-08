@@ -194,25 +194,25 @@ const isControl = (openingElement, name) =>
   (name === "input" && NON_TEXT_INPUT_TYPES.has(literalAttribute(openingElement, "type"))) ||
   CONTROL_ROLES.has(literalAttribute(openingElement, "role"));
 
-// Obsidian shows a hovered element's closest aria-label as a tooltip, so only icon-only controls may carry one: https://github.com/Brevilabs/obsidian-copilot-private/issues/1106
+// Obsidian shows a hovered element's closest aria-label as a tooltip and the browser adds title as a second, native one, so only icon-only controls may carry an aria-label and title is left to truncated text: https://github.com/Brevilabs/obsidian-copilot-private/issues/1106
 const tooltipsOnlyOnIconControlsRule = {
   meta: {
     type: "problem",
     schema: [],
     messages: {
       tooltip:
-        "Tooltips come only from icon-only controls: Obsidian turns aria-label into a hover tooltip and the browser shows title. " +
-        "Name this element with its visible text, the `label` prop of <Input> / <Textarea>, or aria-labelledby pointing at a heading or a `tw-sr-only` element. " +
+        "Tooltips come only from aria-label on icon-only controls: Obsidian turns aria-label into a hover tooltip and the browser adds title as a second, native one. " +
+        "Name an icon-only control with aria-label alone, and any other element with its visible text, the `label` prop of <Input> / <Textarea>, or aria-labelledby pointing at a heading or a `tw-sr-only` element. " +
         "Text cut off with tw-truncate may carry its full text in a title on that element.",
-      doubleTooltip:
-        "Drop this title: Obsidian already shows the aria-label as a hover tooltip, so a title adds a second, native one.",
     },
   },
   create(context) {
     const lucideIcons = new Set();
-    const showsTooltipWrongly = (openingElement, name) => {
+    const showsTooltipWrongly = (openingElement, name, attributeName) => {
       if (lucideIcons.has(name) || TEXT_FIELD_COMPONENTS.has(name)) return true;
-      if (isControl(openingElement, name)) return hasVisibleText(openingElement.parent);
+      if (isControl(openingElement, name)) {
+        return attributeName === "title" || hasVisibleText(openingElement.parent);
+      }
       return /^[a-z]/.test(name) && !hasClass(openingElement, "tw-truncate");
     };
     return {
@@ -224,20 +224,15 @@ const tooltipsOnlyOnIconControlsRule = {
       },
       JSXOpeningElement(node) {
         if (node.name.type !== "JSXIdentifier") return;
-        const tooltipAttributes = node.attributes.filter(
-          (attribute) =>
+        for (const attribute of node.attributes) {
+          if (
             attribute.type === "JSXAttribute" &&
             attribute.name.type === "JSXIdentifier" &&
-            TOOLTIP_ATTRIBUTES.has(attribute.name.name)
-        );
-        const isDomElement = /^[a-z]/.test(node.name.name) || DOM_CONTROLS.has(node.name.name);
-        if (isDomElement && tooltipAttributes.length === 2) {
-          const title = tooltipAttributes.find((attribute) => attribute.name.name === "title");
-          context.report({ node: title, messageId: "doubleTooltip" });
-        }
-        if (tooltipAttributes.length === 0 || !showsTooltipWrongly(node, node.name.name)) return;
-        for (const attribute of tooltipAttributes) {
-          context.report({ node: attribute, messageId: "tooltip" });
+            TOOLTIP_ATTRIBUTES.has(attribute.name.name) &&
+            showsTooltipWrongly(node, node.name.name, attribute.name.name)
+          ) {
+            context.report({ node: attribute, messageId: "tooltip" });
+          }
         }
       },
     };

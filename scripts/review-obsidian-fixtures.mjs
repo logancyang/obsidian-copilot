@@ -229,6 +229,8 @@ async function main() {
     'export const A = () => <div className="tw-flex tw-min-w-0" title="Full name"><span className="tw-truncate">Name</span></div>;',
     'export const A = () => <button type="button" title="Save"><span>Save</span></button>;',
     'export const A = () => <button type="button" aria-label="Save"><>{"Save"}</></button>;',
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close" title="Close"><X /></button>;',
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" title="Close"><X /></button>;',
   ];
   for (const code of rejectedTooltips) {
     const result = await lintSourceFixture(code, "apps/obsidian/src/components/ui/button.tsx");
@@ -257,16 +259,6 @@ async function main() {
       `icon-only control or non-DOM title prop was rejected: ${code}`
     );
   }
-  const doubleTooltipResult = await lintSourceFixture(
-    'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close" title="Close"><X /></button>;',
-    "apps/obsidian/src/components/ui/button.tsx"
-  );
-  assert(
-    doubleTooltipResult.messages.some(
-      (message) => message.ruleId === tooltipRule && message.message.includes("second, native one")
-    ),
-    "icon-only control carrying both aria-label and title was accepted"
-  );
   const emptyCatchResult = await lintSourceFixture(
     "export function parse(text: string): unknown {\n  try {\n    return JSON.parse(text);\n  } catch {}\n  return undefined;\n}",
     "apps/obsidian/src/utils.ts"

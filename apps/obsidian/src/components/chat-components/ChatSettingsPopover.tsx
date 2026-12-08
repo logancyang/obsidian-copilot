@@ -137,7 +137,7 @@ export function ChatSettingsPopover() {
                       size="icon"
                       onClick={handleOpenSourceFile}
                       className="tw-size-5 tw-shrink-0 tw-p-0"
-                      title="Open the source file"
+                      aria-label="Open the source file"
                       disabled={!displayValue}
                     >
                       <ArrowUpRight className="tw-size-5" />

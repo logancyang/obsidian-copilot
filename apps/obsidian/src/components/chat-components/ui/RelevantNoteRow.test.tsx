@@ -124,7 +124,7 @@ describe("RelevantNoteRow", () => {
       const onAddToChat = jest.fn();
       renderRow({ onAddToChat });
 
-      fireEvent.click(screen.getByTitle("Add to chat"));
+      fireEvent.click(screen.getByLabelText("Add to chat"));
 
       expect(onAddToChat).toHaveBeenCalledTimes(1);
     });
