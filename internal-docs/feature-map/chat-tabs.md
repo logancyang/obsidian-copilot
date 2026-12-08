@@ -11,6 +11,7 @@ The tabs across the top of the chat, one per open chat. A tab stays open, and it
 - tab-attention: a dot marks a tab whose chat finished while the user was elsewhere. The dot is orange while the chat, or a [teammate it asked](asking-a-teammate.md), waits on the user (a question or a permission request) and green once the chat is done; the work of the teammate it asked never makes the chat's tab spin, only the chat's reply that passes its question or reply on.
 - tab-overflow-dot: `Show N more chats` carries a dot, orange or green like the tabs, when a chat with a dot sits in its menu.
 - tab-close: close a tab with its `Close tab` (X), a middle click, or right-click → Close. The agent keeps running if the user sent a message or left unsent text in the chat; otherwise it stops. The chat stays in history either way.
+- tab-title: a new chat's tab takes the short title its agent gives the chat around its first reply; until then a Claude or Codex chat is named after its first message. A name set with Rename is never replaced, and a reopened chat keeps its name.
 - tab-rename: right-click → Rename.
 - tab-overflow: tabs that do not fit move into a `Show N more chats` menu.
 - tab-project: each project has its own tabs; leaving the project brings the other tabs back with their chats still open.
@@ -30,6 +31,7 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 - Overflow dot: with enough tabs that the chat above sits in `Show N more chats`, the button shows the same dot until you open that chat.
 - Close untouched: close the past chat's tab without sending anything. The tab goes away; its row in Recent chats stays but no longer offers `Shut down`.
 - Close worked-in: send a message in a tab, wait for the reply, close the tab. Its row still offers `Shut down`, and opening it brings back the same conversation.
+- Title: in a new Claude chat, send `Help me plan a week in Iceland with two kids`. The tab shows the message, then a few seconds after the reply a short title such as "Iceland family trip plan". A Codex chat does the same. Rename the tab and send another message: the tab keeps your name.
 - Rename: right-click a tab, choose Rename, type a name, press Enter. The tab shows the new name.
 - Overflow: with three or more tabs, narrow the pane. `Show N more chats` lists the tabs that no longer fit.
 - Project: enter a [project](projects.md) from the Projects shelf on the [start screen](start-screen.md). Only its tabs show. Leave the project; the other tabs return.

@@ -41,14 +41,9 @@ import { v4 as uuidv4 } from "uuid";
 import { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { useActiveWebTabState } from "@/components/chat-components/hooks/useActiveWebTabState";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import type { ChatSelectionHighlightController } from "@/editor/chatSelectionHighlightController";
 
 export interface QuickChatServices {
   readonly app: App;
-  readonly chatSelectionHighlightController: Pick<
-    ChatSelectionHighlightController,
-    "persistFromPointerDown"
-  >;
   getChatHistoryItems(): Promise<ChatHistoryItem[]>;
   updateChatTitle(fileId: string, newTitle: string): Promise<void>;
   deleteChatHistory(fileId: string): Promise<void>;
@@ -119,10 +114,6 @@ const ChatInternal: React.FC<ChatProps & { chatInput: ReturnType<typeof useChatI
   const isMountedRef = useRef(false);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
-
-  const handleChatPointerDownCapture = useCallback((): void => {
-    services.chatSelectionHighlightController.persistFromPointerDown();
-  }, [services]);
 
   const safeSet = useMemo<{
     setCurrentAiMessage: (value: string) => void;
@@ -693,11 +684,7 @@ const ChatInternal: React.FC<ChatProps & { chatInput: ReturnType<typeof useChatI
   );
 
   return (
-    <div
-      ref={chatContainerRef}
-      onPointerDownCapture={handleChatPointerDownCapture}
-      className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
-    >
+    <div ref={chatContainerRef} className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
       <div className="tw-h-full">
         <div className="tw-relative tw-flex tw-h-full tw-flex-col">
           {isDragActive && (

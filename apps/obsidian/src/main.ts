@@ -1,7 +1,7 @@
 import { startReleaseUpdateCheck } from "@/services/releaseUpdateNotice";
 import { releaseCursorAssociation } from "@/editor/releaseCursorAssociation";
 import { registerNoteHeaderAction } from "@/editor/registerNoteHeaderAction";
-import type { AgentSessionManager, HiddenAgentChats, SkillManager } from "@/agentMode";
+import type { AgentSessionManager, HiddenAgentChats, NoteQuotes, SkillManager } from "@/agentMode";
 import { CustomAgentStore, runCustomAgentStoreWhileEnabled } from "@/agents/CustomAgentStore";
 import { registerStartAgentChatCommand } from "@/agents/startAgentChatCommand";
 import { isNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -13,8 +13,9 @@ import {
 } from "@/utils/chatDeepLink";
 import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import ChainOwner from "@/LLMProviders/chainOwner";
-import { clearSelection, reportSelection, subscribeSelection } from "@/selection/selectionStore";
+import { clearSelection, reportSelection } from "@/selection/selectionStore";
 import { watchSelections } from "@/selection/selectionWatcher";
+import { watchNoteQuoteHighlights } from "@/editor/noteQuoteHighlights";
 import { activeCanvasSelection } from "@/selection/canvasSelection";
 import { activeDrawingSelection } from "@/excalidraw/excalidrawApi";
 import { activePdfSelection } from "@/pdf/pdfSelection";
@@ -120,12 +121,7 @@ import { ChatManagerChatUIState } from "@/state/ChatUIState";
 import { VaultDataManager } from "@/state/vaultDataAtoms";
 import { FileParserManager } from "@/tools/FileParserManager";
 import { initializeBuiltinTools } from "@/tools/builtinTools";
-import {
-  ChatSelectionHighlightController,
-  hideChatSelectionHighlight,
-  QuickAskController,
-  SelectionHighlight,
-} from "@/editor";
+import { QuickAskController, SelectionHighlight } from "@/editor";
 import {
   addIcon,
   Editor,
@@ -193,12 +189,13 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private CopilotAgentView?: typeof import("@/agentMode").CopilotAgentView;
   private PlanPreviewView?: typeof import("@/agentMode").PlanPreviewView;
   private TurnDiffView?: typeof import("@/agentMode").TurnDiffView;
+  private noteQuotes?: NoteQuotes;
+  openNoteQuoteAtPassage?: (quoteId: string) => boolean;
   private agentModelDiscoveryUnsubscriber?: () => void;
   modelManagement!: ModelManagementApi;
   selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
   private ribbonIconEl?: HTMLElement;
   quickAskController: QuickAskController;
-  chatSelectionHighlightController: ChatSelectionHighlightController;
   private lastActiveChatViewType: typeof CHAT_VIEWTYPE | typeof CHAT_AGENT_VIEWTYPE = CHAT_VIEWTYPE;
   private webSelectionTracker?: WebSelectionTracker;
   private readonly chatHistoryLastAccessedAtManager = new RecentUsageManager<string>();
@@ -502,14 +499,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     this.registerEditorExtension(this.quickAskController.createExtension());
     this.registerEditorExtension(releaseCursorAssociation);
 
-    this.chatSelectionHighlightController = new ChatSelectionHighlightController(this.app);
-    this.chatSelectionHighlightController.initialize();
-    this.register(
-      subscribeSelection((contexts) =>
-        this.chatSelectionHighlightController.clearIfNoNoteContexts(contexts)
-      )
-    );
-
     if (isDesktopRuntime()) {
       const { activeLeafRef, layoutRef } = startActiveWebTabTracking(this.app, {
         preserveOnViewTypes: [CHAT_VIEWTYPE, CHAT_AGENT_VIEWTYPE],
@@ -561,15 +550,13 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     registerCommands(this, publishFile);
 
     this.registerEvent(
-      this.app.workspace.on("editor-menu", (menu: Menu) => {
-        registerContextMenu(menu, this.app);
-      })
+      this.app.workspace.on("editor-menu", (menu: Menu, editor: Editor) =>
+        registerContextMenu(menu, this.app, this.noteQuotes?.addToChatAction(editor))
+      )
     );
 
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
-        this.chatSelectionHighlightController.handleActiveLeafChange(leaf ?? null);
-
         const activeViewType = leaf?.getViewState().type;
         if (activeViewType === CHAT_VIEWTYPE || activeViewType === CHAT_AGENT_VIEWTYPE) {
           this.lastActiveChatViewType = activeViewType;
@@ -589,6 +576,15 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     });
 
     this.initSelectionHandler();
+    if (agentMode && this.agentSessionManager) {
+      const noteQuotes = new agentMode[0].NoteQuotes(this, this.agentSessionManager, {
+        openChatView: (active) => this.openOrRevealView(CHAT_AGENT_VIEWTYPE, false, active),
+        quickAsk: (view, editor) => this.quickAskController.show(view, editor),
+      });
+      noteQuotes.start();
+      this.noteQuotes = noteQuotes;
+      this.openNoteQuoteAtPassage = watchNoteQuoteHighlights(this, noteQuotes.highlightSource());
+    }
 
     this.initWebSelectionWatcher();
   }
@@ -774,8 +770,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private async teardown(): Promise<void> {
     this.clearAllPersistentSelectionHighlights();
 
-    this.chatSelectionHighlightController?.cleanup();
-
     this.agentModelDiscoveryUnsubscriber?.();
     await this.agentSessionManager?.shutdown();
 
@@ -822,7 +816,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         const cm = view.editor?.cm;
         if (cm) {
           SelectionHighlight.hide(cm);
-          hideChatSelectionHighlight(cm);
         }
       }
     } catch (error) {
@@ -1103,7 +1096,8 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   private async openOrRevealView(
     viewType: string,
-    openInRightSidebar = false
+    openInRightSidebar = false,
+    active = true
   ): Promise<WorkspaceLeaf | null> {
     const leaves = this.app.workspace.getLeavesOfType(viewType);
     if (leaves.length > 0) {
@@ -1115,7 +1109,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         ? this.app.workspace.getRightLeaf(false)
         : this.app.workspace.getLeaf(true);
     if (!leaf) return null;
-    await leaf.setViewState({ type: viewType, active: true });
+    await leaf.setViewState({ type: viewType, active });
     // A new right-sidebar leaf can exist while the sidebar remains collapsed.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/579
     if (openInRightSidebar) this.app.workspace.revealLeaf(leaf);

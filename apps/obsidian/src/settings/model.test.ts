@@ -567,6 +567,18 @@ describe("model", () => {
       expect(sanitized.autoAttachActiveNote).toBe(false);
     });
 
+    it("shows the note selection toolbar for settings written before the field existed, and keeps a saved choice to turn it off (https://github.com/Brevilabs/obsidian-copilot-private/issues/1105)", () => {
+      const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
+      delete withoutField.noteSelectionToolbar;
+
+      expect(
+        sanitizeSettings(withoutField as unknown as CopilotSettings).noteSelectionToolbar
+      ).toBe(true);
+      expect(
+        sanitizeSettings({ ...DEFAULT_SETTINGS, noteSelectionToolbar: false }).noteSelectionToolbar
+      ).toBe(false);
+    });
+
     it("drops a persisted global output cap so it cannot truncate answers again (https://github.com/logancyang/obsidian-copilot-preview/issues/312)", () => {
       const withRetiredCap = {
         ...DEFAULT_SETTINGS,

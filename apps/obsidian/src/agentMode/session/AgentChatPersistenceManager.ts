@@ -12,10 +12,11 @@ import { getSettings } from "@/settings/model";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import {
   FormattedDateTime,
-  isChatSelectedTextContext,
-  type ChatSelectedTextContext,
+  isQuoteContext,
   type MessageContext,
+  type QuoteContext,
 } from "@/types/message";
+import { basename } from "@/utils/pathUtils";
 import {
   ensureFolderExists,
   formatDateTime,
@@ -68,7 +69,13 @@ interface SavedMessageData {
   teammates?: string[];
   // A message made of quotes and comments says nothing without them, so they are saved unlike other selections.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1045
-  quotes?: { content: string; comment?: string }[];
+  quotes?: {
+    content: string;
+    comment?: string;
+    notePath?: string;
+    startLine?: number;
+    endLine?: number;
+  }[];
   // A custom agent's save lines come back with the chat only from its note; a build without custom agents ignores the key and shows the reply as ordinary text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/942
   memorySaves?: unknown;
@@ -120,9 +127,19 @@ function savedContext(context: MessageContext | undefined): SavedMessageData {
   if (context?.agents?.length) saved.teammates = context.agents;
   if (context?.webTabs?.length)
     saved.webTabs = context.webTabs.map(({ url, title }) => ({ url, title }));
-  const quotes = (context?.selectedTextContexts ?? []).filter(isChatSelectedTextContext);
+  const quotes = (context?.selectedTextContexts ?? []).filter(isQuoteContext);
   if (quotes.length > 0)
-    saved.quotes = quotes.map(({ content, comment }) => ({ content, comment }));
+    saved.quotes = quotes.map((quote) =>
+      quote.sourceType === "note"
+        ? {
+            content: quote.content,
+            comment: quote.comment,
+            notePath: quote.notePath,
+            startLine: quote.startLine,
+            endLine: quote.endLine,
+          }
+        : { content: quote.content, comment: quote.comment }
+    );
   return saved;
 }
 
@@ -141,17 +158,26 @@ function loadedContext(saved: SavedMessageData, app: App): MessageContext | unde
     (name) => typeof name === "string"
   );
   const quotes = (Array.isArray(saved.quotes) ? saved.quotes : []).flatMap(
-    (quote, index): ChatSelectedTextContext[] =>
-      typeof quote?.content === "string"
-        ? [
-            {
-              id: `saved-quote-${index}`,
-              sourceType: "chat",
-              content: quote.content,
-              ...(typeof quote.comment === "string" ? { comment: quote.comment } : {}),
-            },
-          ]
-        : []
+    (quote, index): QuoteContext[] => {
+      if (typeof quote?.content !== "string") return [];
+      const shared = {
+        id: `saved-quote-${index}`,
+        content: quote.content,
+        ...(typeof quote.comment === "string" ? { comment: quote.comment } : {}),
+      };
+      if (typeof quote.notePath !== "string") return [{ ...shared, sourceType: "chat" }];
+      return [
+        {
+          ...shared,
+          sourceType: "note",
+          quoted: true,
+          notePath: quote.notePath,
+          noteTitle: basename(quote.notePath).replace(/\.[^.]*$/, ""),
+          startLine: typeof quote.startLine === "number" ? quote.startLine : 0,
+          endLine: typeof quote.endLine === "number" ? quote.endLine : 0,
+        },
+      ];
+    }
   );
   if (
     notes.length === 0 &&

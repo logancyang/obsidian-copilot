@@ -162,6 +162,7 @@ describe("architecture", () => {
         "client/features/excalidraw",
         "client/features/miyo",
         "client/features/navigator",
+        "client/features/noteQuotes",
         "client/features/projects",
         "client/features/skills",
         "client/features/teammates",

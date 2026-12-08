@@ -95,7 +95,7 @@ export const OpencodeBackendDescriptor: BackendDescriptor = {
   restartOnManagedSkillsChange: true,
   restartOnProviderConfigChange: true,
   restartOnSystemPromptChange: true,
-  summarizesSessionTitle: true,
+  listsSummarizedSessionTitles: true,
   connectsCopilotMcpServerAtSpawn: true,
   wire: opencodeWire,
 

@@ -148,6 +148,73 @@ describe("persistentHighlight", () => {
 
           expect(highlight.getRange(view)).toBeNull();
         });
+
+        it("keeps the range on the text that replaces it, where a Replace target stays", () => {
+          highlight.show(view, 6, 11);
+
+          view.dispatch({ changes: { from: 6, to: 11, insert: "there" } });
+
+          expect(highlight.getRange(view)).toEqual({ from: 6, to: 11 });
+        });
+
+        it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1101 clears the range when its text is typed over, with dropReplacedRanges", () => {
+          const dropping = createPersistentHighlight("dropping-highlight", {
+            dropReplacedRanges: true,
+          });
+          dropping.show(view, 6, 11);
+
+          view.dispatch({ changes: { from: 6, to: 11, insert: "there" } });
+
+          expect(dropping.getRange(view)).toBeNull();
+        });
+      });
+
+      describe("showRanges", () => {
+        it("highlights several ranges at once, each keeping its id", () => {
+          highlight.showRanges(view, [
+            { id: "hello", from: 0, to: 5 },
+            { id: "world", from: 6, to: 11 },
+          ]);
+
+          expect(highlight.getRanges(view)).toEqual([
+            { id: "hello", from: 0, to: 5 },
+            { id: "world", from: 6, to: 11 },
+          ]);
+          expect(view.contentDOM.querySelectorAll(".test-highlight")).toHaveLength(2);
+        });
+
+        it("keeps every range on its text when text is typed before them", () => {
+          highlight.showRanges(view, [
+            { id: "hello", from: 0, to: 5 },
+            { id: "world", from: 6, to: 11 },
+          ]);
+
+          view.dispatch({ changes: { from: 0, insert: "Oh, " } });
+
+          expect(
+            highlight.getRanges(view).map(({ from, to }) => view.state.sliceDoc(from, to))
+          ).toEqual(["Hello", "World"]);
+        });
+
+        it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1101 drops only the range whose text is deleted", () => {
+          highlight.showRanges(view, [
+            { id: "hello", from: 0, to: 5 },
+            { id: "world", from: 6, to: 11 },
+          ]);
+
+          view.dispatch({ changes: { from: 0, to: 6 } });
+
+          expect(highlight.getRanges(view)).toEqual([{ id: "world", from: 0, to: 5 }]);
+        });
+
+        it("clears every range when given none", () => {
+          highlight.showRanges(view, [{ id: "hello", from: 0, to: 5 }]);
+
+          highlight.showRanges(view, []);
+
+          expect(highlight.getRanges(view)).toEqual([]);
+          expect(view.contentDOM.querySelector(".test-highlight")).toBeNull();
+        });
       });
     });
 

@@ -1342,6 +1342,55 @@ describe("AgentChatPersistenceManager", () => {
       });
     });
 
+    it("saves a quoted note excerpt with its note, lines and comment, and reopens it as a note quote https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", async () => {
+      const saved = await manager.saveSession(
+        [
+          {
+            ...makeMessage(USER_SENDER, ""),
+            context: {
+              notes: [],
+              urls: [],
+              selectedTextContexts: [
+                {
+                  id: "q1",
+                  sourceType: "note",
+                  quoted: true,
+                  noteTitle: "Launch",
+                  notePath: "Plans/Launch.md",
+                  startLine: 3,
+                  endLine: 4,
+                  content: "Ship on Friday",
+                  comment: "Too soon",
+                },
+              ],
+            },
+          },
+        ],
+        "claude"
+      );
+      const file = app.files.get(saved!.path)!;
+
+      const loaded = await manager.loadFile(file as unknown as TFile);
+
+      expect(loaded.messages[0].context).toEqual({
+        notes: [],
+        urls: [],
+        selectedTextContexts: [
+          {
+            id: expect.any(String),
+            sourceType: "note",
+            quoted: true,
+            noteTitle: "Launch",
+            notePath: "Plans/Launch.md",
+            startLine: 3,
+            endLine: 4,
+            content: "Ship on Friday",
+            comment: "Too soon",
+          },
+        ],
+      });
+    });
+
     it("restores each @-mentioned agent's name as the message's context, so the reopened message draws its pill (https://github.com/Brevilabs/obsidian-copilot-private/issues/947)", async () => {
       const saved = await manager.saveSession(
         [
