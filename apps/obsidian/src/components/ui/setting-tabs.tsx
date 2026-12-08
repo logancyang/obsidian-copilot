@@ -53,14 +53,13 @@ export const TabItem: React.FC<TabItemProps> = ({ tab, isSelected, onClick, vari
         "tw-border tw-border-solid tw-border-border",
         variant === "page" ? "tw-rounded-b-[2px] tw-rounded-t-sm" : "tw-rounded-md",
         "tw-bg-primary",
-        "tw-transition-all tw-duration-300 tw-ease-in-out",
+        "tw-transition-colors tw-duration-300 tw-ease-in-out",
         "hover:tw-border-interactive-accent",
         "focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-ring",
         isSelected && [
           "!tw-bg-interactive-accent",
           "tw-text-on-accent",
           "!tw-max-w-full",
-          "tw-transition-all tw-duration-300 tw-ease-in-out",
           "tw-delay-100",
         ],
         isSelected && variant === "inline" && "!tw-border-interactive-accent",
@@ -84,7 +83,6 @@ export const TabItem: React.FC<TabItemProps> = ({ tab, isSelected, onClick, vari
         className={cn(
           "tw-text-sm",
           "tw-font-medium",
-          "tw-transition-all tw-duration-200 tw-ease-in-out",
           "tw-overflow-hidden tw-whitespace-nowrap",
           "tw-max-w-[100px] tw-translate-x-0 tw-opacity-100"
         )}
