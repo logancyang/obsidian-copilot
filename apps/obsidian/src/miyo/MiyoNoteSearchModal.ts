@@ -89,11 +89,11 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     // The score shown is the one the list is sorted by, so rows AI boost did not judge show none.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     if (aiScore !== undefined) {
-      const score = aiScore.toFixed(2);
+      const score = `${Math.round(aiScore * 100)}%`;
       title.createSpan({
         cls: "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted",
         text: score,
-        attr: { "aria-label": `AI boost score ${score}` },
+        attr: { "aria-label": `AI boost relevance ${score}` },
       });
     }
     const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));

@@ -515,12 +515,12 @@ describe("MiyoNoteSearchModal", () => {
         ]);
       });
 
-      it("shows AI boost's score to two decimals at the end of the name line, never Miyo's score or a modified date (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
+      it("shows AI boost's score as a whole percentage at the end of the name line, never Miyo's score or a modified date (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
         const modal = new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster());
         const judged = { ...match("Reading/Stoicism.pdf", "…the obstacle"), miyoScore: 0.5345 };
 
-        expect(renderedLines(modal, { ...judged, aiScore: 0.8372 })).toEqual([
-          ["Stoicism", "PDF", "0.84"],
+        expect(renderedLines(modal, { ...judged, aiScore: 0.784 })).toEqual([
+          ["Stoicism", "PDF", "78%"],
           ["Reading"],
           ["…the obstacle"],
         ]);
@@ -529,11 +529,11 @@ describe("MiyoNoteSearchModal", () => {
       it("labels AI boost's score with its name and value for its tooltip and screen readers", () => {
         const el = renderRow(new MiyoNoteSearchModal(appWithLeaf().app, jest.fn(), idleBooster()), {
           ...match("Stoicism.md"),
-          aiScore: 0.8372,
+          aiScore: 0.784,
         });
 
         expect(el.querySelector("[aria-label]")?.getAttribute("aria-label")).toBe(
-          "AI boost score 0.84"
+          "AI boost relevance 78%"
         );
       });
 
