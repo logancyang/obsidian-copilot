@@ -1,3 +1,4 @@
+import { CHAT_FIND_TEXT } from "@/hooks/useChatFind";
 import { renderFolderMentions } from "@/components/chat-components/renderFolderMentions";
 import { attachedContext } from "@/components/chat-components/attachedContext";
 import { useAgentMentionRenderer } from "@/agents/ui/agentMentionPills";
@@ -930,7 +931,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
             />
           )}
 
-          <div className="message-content tw-break-words !tw-leading-[1.6]">
+          <div className="message-content tw-break-words !tw-leading-[1.6]" {...CHAT_FIND_TEXT}>
             {message.sender === USER_SENDER ? (
               <ClampedContent collapsedClassName={COLLAPSED_USER_MESSAGE_CLASS_NAME}>
                 {renderMessageContent()}

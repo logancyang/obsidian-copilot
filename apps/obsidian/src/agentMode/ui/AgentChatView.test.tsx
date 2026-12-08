@@ -27,6 +27,7 @@ jest.mock("@/agentMode/ui/AgentChatControls", () => ({
 const mockMessagesProps = jest.fn((_props: { transcriptClassName?: string }) => {});
 jest.mock("@/agentMode/ui/AgentChatMessages", () => ({
   __esModule: true,
+  agentFindableMessages: () => [],
   default: (props: { transcriptClassName?: string }) => {
     mockMessagesProps(props);
     return <div data-testid="chat-messages" />;
