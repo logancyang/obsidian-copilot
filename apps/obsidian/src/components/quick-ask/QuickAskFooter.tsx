@@ -34,12 +34,11 @@ export function QuickAskFooter({
     <div className="tw-mt-auto tw-flex tw-items-center tw-justify-between tw-gap-2 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-px-3 tw-py-1.5">
       <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-1">
         <ModelSelector
-          size="sm"
-          variant="ghost"
           value={selectedModel}
           models={models}
           onChange={onSelectModel}
           disabled={isStreaming}
+          className="tw-min-w-0 tw-max-w-full tw-truncate"
         />
 
         <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5">
