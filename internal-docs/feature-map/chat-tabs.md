@@ -7,6 +7,7 @@ The tabs across the top of the chat, one per open chat. A tab stays open, and it
 - tab-new: `New chat` (**+**) opens a new chat in a new tab; every other tab stays open.
 - tab-switch: click a tab to show its chat; the chat left behind stays open with its agent running.
 - tab-agent-face: a chat with a teammate shows the teammate's face in its tab and in the `Show N more chats` menu, in place of its agent's icon; while the chat responds, a ring spins around the face. Copilot chats keep the agent's icon and its spinner. Tabs stay the same width.
+- tab-teammate-card: hovering or focusing a teammate chat's tab shows a card with the teammate's face, name, title, and "Working with you in <chat>". A Copilot chat's tab shows only its title when its title is cut short.
 - tab-attention: a dot marks a tab whose chat finished while the user was elsewhere. The dot is orange while the chat, or a [teammate it asked](asking-a-teammate.md), waits on the user (a question or a permission request) and green once the chat is done; the work of the teammate it asked never makes the chat's tab spin, only the chat's reply that passes its question or reply on.
 - tab-overflow-dot: `Show N more chats` carries a dot, orange or green like the tabs, when a chat with a dot sits in its menu.
 - tab-close: close a tab with its `Close tab` (X), a middle click, or right-click → Close. The agent keeps running if the user sent a message or left unsent text in the chat; otherwise it stops. The chat stays in history either way.
@@ -16,13 +17,14 @@ The tabs across the top of the chat, one per open chat. A tab stays open, and it
 
 ## How to get to it
 
-Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top. They are hidden while the [Copilot Navigator](copilot-navigator.md) is open.
+Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top, under the [chat header](chat-header.md). They are hidden while the [Copilot Navigator](copilot-navigator.md) is open.
 
 ## Driving it
 
 - New tab: open a chat from Recent chats on the [start screen](start-screen.md), then choose `New chat` (**+**). Two tabs show: the past chat and an empty new chat. The past chat's row in Recent chats still offers `Shut down`.
 - Switch: choose the past chat's tab. Its conversation shows and both tabs remain.
 - Teammate face: start chats with two teammates from the [start screen](start-screen.md) and one Copilot chat. Each teammate's tab shows its face and the Copilot tab shows its agent's icon. Send a message in a teammate's chat: a ring spins around its face until the reply finishes. Open enough tabs that some move into `Show N more chats`: the menu shows the same faces.
+- Teammate card: hover a teammate chat's tab. A card shows the teammate's face, name, and title, and the chat it is in. Hover a Copilot chat's tab: no card shows.
 - Attention: send a message, switch tabs before the reply finishes, and wait. The first tab shows a dot until you switch back.
 - Teammate dots: in a teammate's chat, send `@Leo reconcile the books; before you start, ask me which month` and switch to another tab. When Leo's question comes back, the first tab shows an orange dot; answer it there, switch away again, and when Leo's reply comes back the tab shows a green dot. While only Leo works, the first tab shows its face without a ring.
 - Overflow dot: with enough tabs that the chat above sits in `Show N more chats`, the button shows the same dot until you open that chat.

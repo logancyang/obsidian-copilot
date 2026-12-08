@@ -97,6 +97,7 @@ import {
   LEGACY_INDEX_CLEANUP_STORAGE_KEY,
 } from "@/settings/migrations/legacyIndexRemovalMigration";
 import { CopilotSettingTab } from "@/settings/SettingsPage";
+import { openCopilotSettings } from "@/settings/openSettings";
 import {
   type CopilotSettings,
   getSettings,
@@ -1046,6 +1047,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   async deactivateAgentView() {
     this.app.workspace.detachLeavesOfType(CHAT_AGENT_VIEWTYPE);
+  }
+
+  openCopilotSettings(ownerWindow: Window): void {
+    openCopilotSettings(this.app, ownerWindow, "basic");
   }
 
   async activateRelevantNotesView(): Promise<WorkspaceLeaf | null> {

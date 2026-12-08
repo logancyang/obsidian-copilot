@@ -3,6 +3,13 @@ import {
   revealSessionsSidebar,
   type SessionsSidebarHost,
 } from "@/agentMode/navigator/revealSessionsSidebar";
+import {
+  isSessionsSidebarOpen,
+  useSessionsSidebarOpen,
+} from "@/agentMode/navigator/hooks/useSessionsSidebarOpen";
+import { logError } from "@/logger";
+import { useCallback } from "react";
+import { SESSIONS_SIDEBAR_VIEWTYPE } from "@/constants";
 import type { Component } from "obsidian";
 import {
   ensureNavigatorEntitlement,
@@ -37,4 +44,23 @@ export async function openSessionsSidebar(host: NavigatorHost): Promise<void> {
     return;
   }
   await revealSessionsSidebar(host);
+}
+
+export async function toggleSessionsSidebar(host: NavigatorHost): Promise<void> {
+  if (isSessionsSidebarOpen(host.app)) {
+    host.app.workspace.detachLeavesOfType(SESSIONS_SIDEBAR_VIEWTYPE);
+    return;
+  }
+  await openSessionsSidebar(host);
+}
+
+export function useSessionsSidebarToggle(host: NavigatorHost): {
+  open: boolean;
+  toggle: () => void;
+} {
+  const open = useSessionsSidebarOpen(host.app);
+  const toggle = useCallback(() => {
+    toggleSessionsSidebar(host).catch((e) => logError("[Navigator] toggle failed", e));
+  }, [host]);
+  return { open, toggle };
 }

@@ -1,8 +1,16 @@
 import {
   openNavigatorWhenUnlocked,
   openSessionsSidebar,
+  toggleSessionsSidebar,
+  useSessionsSidebarToggle,
   type NavigatorHost,
 } from "@/agentMode/navigator/openSessionsSidebar";
+import {
+  makeFakeWorkspaceApp,
+  type FakeWorkspaceApp,
+} from "@/agentMode/ui/testing/fakeWorkspaceApp";
+import { SESSIONS_SIDEBAR_VIEWTYPE } from "@/constants";
+import { act, renderHook } from "@testing-library/react";
 import { revealSessionsSidebar } from "@/agentMode/navigator/revealSessionsSidebar";
 import { NavigatorUpsellModal } from "@/agentMode/navigator/ui/NavigatorUpsell";
 import {
@@ -39,10 +47,10 @@ interface TestPlugin {
   unload: () => void;
 }
 
-function makePlugin(): TestPlugin {
+function makePlugin(workspace?: FakeWorkspaceApp): TestPlugin {
   const cleanups: Array<() => void> = [];
   const plugin = {
-    app: {},
+    app: workspace?.app ?? {},
     register: jest.fn((cleanup: () => void) => cleanups.push(cleanup)),
   } as unknown as NavigatorHost;
   return { plugin, unload: () => cleanups.forEach((cleanup) => cleanup()) };
@@ -193,6 +201,61 @@ describe("openSessionsSidebar", () => {
       await applyLicenseWithNavigator();
 
       expect(revealSessionsSidebar).toHaveBeenCalledTimes(1);
+      unload();
+    });
+  });
+
+  describe("toggleSessionsSidebar()", () => {
+    it("closes an open Navigator from the chat header's button — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      await setNavigatorAccess("supporter");
+      const workspace = makeFakeWorkspaceApp();
+      workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
+      const { plugin, unload } = makePlugin(workspace);
+
+      await toggleSessionsSidebar(plugin);
+
+      expect(workspace.app.workspace.getLeavesOfType(SESSIONS_SIDEBAR_VIEWTYPE)).toHaveLength(0);
+      expect(revealSessionsSidebar).not.toHaveBeenCalled();
+      unload();
+    });
+
+    it("opens the Navigator when none is open", async () => {
+      await setNavigatorAccess("supporter");
+      const { plugin, unload } = makePlugin(makeFakeWorkspaceApp());
+
+      await toggleSessionsSidebar(plugin);
+
+      expect(revealSessionsSidebar).toHaveBeenCalledTimes(1);
+      unload();
+    });
+
+    it("explains the Navigator, instead of closing it, to a user whose open Navigator is blocked for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
+      await setNavigatorAccess("free");
+      const workspace = makeFakeWorkspaceApp();
+      workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
+      const { plugin, unload } = makePlugin(workspace);
+
+      await toggleSessionsSidebar(plugin);
+
+      expect(workspace.app.workspace.getLeavesOfType(SESSIONS_SIDEBAR_VIEWTYPE)).toHaveLength(1);
+      expect(mockOpenUpsell).toHaveBeenCalledTimes(1);
+      unload();
+    });
+  });
+
+  describe("useSessionsSidebarToggle()", () => {
+    it("reports whether the Navigator is open as its leaves come and go, and closes it from toggle — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      await setNavigatorAccess("supporter");
+      const workspace = makeFakeWorkspaceApp();
+      const { plugin, unload } = makePlugin(workspace);
+      const { result } = renderHook(() => useSessionsSidebarToggle(plugin));
+      expect(result.current.open).toBe(false);
+
+      act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 }));
+      expect(result.current.open).toBe(true);
+
+      act(() => result.current.toggle());
+      expect(result.current.open).toBe(false);
       unload();
     });
   });

@@ -9,6 +9,10 @@ export interface FakeWorkspaceApp {
 export function makeFakeWorkspaceApp(): FakeWorkspaceApp {
   let leavesByViewType: Record<string, number> = {};
   const listenersByRef = new Map<EventRef, () => void>();
+  const setLeaves = (next: Record<string, number>): void => {
+    leavesByViewType = next;
+    for (const listener of listenersByRef.values()) listener();
+  };
   const app = {
     workspace: {
       getLeavesOfType: (viewType: string): object[] =>
@@ -21,14 +25,12 @@ export function makeFakeWorkspaceApp(): FakeWorkspaceApp {
       offref: (ref: EventRef) => {
         listenersByRef.delete(ref);
       },
+      detachLeavesOfType: (viewType: string) => setLeaves({ ...leavesByViewType, [viewType]: 0 }),
     },
   } as unknown as App;
   return {
     app,
-    setLeaves: (next) => {
-      leavesByViewType = next;
-      for (const listener of listenersByRef.values()) listener();
-    },
+    setLeaves,
     layoutListenerCount: () => listenersByRef.size,
   };
 }

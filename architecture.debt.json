@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 707,
+    "imports": 706,
     "clientAccess": 151
   },
   "imports": {
@@ -220,7 +220,6 @@
       "@/agents/agentMode/ui/RunningAgents",
       "@/agents/agentMode/useAgentSetupProblems",
       "@/agents/customAgentsGate",
-      "@/agents/ui/AgentIdentityBar",
       "@/agents/ui/AgentProfileCover",
       "@/agents/ui/AgentRoster",
       "@/agents/ui/CreateAgentModal",
@@ -244,7 +243,6 @@
       "@/projects/ui/AgentProjectRowActions",
       "@/projects/ui/CreateProjectPanel",
       "@/projects/ui/ProjectFilesView",
-      "@/projects/ui/ProjectInfoPopover",
       "@/projects/ui/ProjectPickerList",
       "@/settings/model"
     ],
@@ -287,7 +285,8 @@
       "@/agentMode/session/AgentSessionManager",
       "@/agents/CustomAgentStore",
       "@/agents/agentMode/tabDot",
-      "@/agents/ui/AgentFace"
+      "@/agents/ui/AgentFace",
+      "@/agents/ui/AgentIdentityCard"
     ],
     "apps/obsidian/src/agentMode/ui/AgentTasksContext.tsx": ["@/agentMode/session/AgentSession"],
     "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx": [
@@ -573,7 +572,7 @@
       "@/components/modals/ReactModal"
     ],
     "apps/obsidian/src/agents/ui/AgentFacePicker.tsx": ["@/agents/customAgentFiles"],
-    "apps/obsidian/src/agents/ui/AgentIdentityBar.tsx": [
+    "apps/obsidian/src/agents/ui/AgentIdentityCard.tsx": [
       "@/agents/CustomAgentStore",
       "@/agents/agentTitle"
     ],

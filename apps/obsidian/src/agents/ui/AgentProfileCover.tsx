@@ -27,17 +27,15 @@ export function useAgentProfileRoute(
 
 export interface AgentProfileCoverProps {
   profile: React.ReactNode;
-  header?: React.ReactNode;
   children: React.ReactNode;
 }
 
 // The chat stays laid out, invisible, under the profile, so Back finds its scroll position and draft as they were.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
-export function AgentProfileCover({ profile, header, children }: AgentProfileCoverProps) {
+export function AgentProfileCover({ profile, children }: AgentProfileCoverProps) {
   return (
     <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
       <div className={cn("tw-flex tw-min-h-0 tw-flex-1 tw-flex-col", profile && "tw-invisible")}>
-        {header}
         <div className="tw-min-h-0 tw-flex-1">{children}</div>
       </div>
       {profile && <div className="tw-absolute tw-inset-0">{profile}</div>}
