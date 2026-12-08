@@ -1,3 +1,4 @@
+import { newestModelPerFamily } from "@/agentMode/backends/shared/newestModelPerFamily";
 import { prefetchConfigEfforts } from "@/agentMode/backends/shared/prefetchConfigEfforts";
 import { Notice } from "obsidian";
 import { resolveEffort } from "@/lib/model-effort";
@@ -105,6 +106,7 @@ export const CodexBackendDescriptor: BackendDescriptor = {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/41
   planFeedbackDelivery: "next_turn",
   wire: codexWire,
+  initialEnabledModels: newestModelPerFamily,
   showModelDescriptions: true,
 
   getEnabledModelEntries(settings: CopilotSettings): EnabledModelEntry[] {

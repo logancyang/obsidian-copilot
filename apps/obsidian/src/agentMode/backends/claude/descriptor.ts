@@ -1,3 +1,4 @@
+import { newestModelPerFamily } from "@/agentMode/backends/shared/newestModelPerFamily";
 import { resolveEffort } from "@/lib/model-effort";
 import type { ModelSelectionSession } from "@/agentMode/session/types";
 import { logWarn } from "@/logger";
@@ -359,6 +360,7 @@ export const ClaudeBackendDescriptor: ClaudeDescriptor = {
   stopTask: true,
   agentProductName: "Claude Code",
   wire: claudeWire,
+  initialEnabledModels: newestModelPerFamily,
   showModelDescriptions: true,
 
   dataDestination(settings: CopilotSettings, vaultBase: string | null): Destination {
