@@ -67,6 +67,7 @@ const mockSkillManagerDispose = jest.fn();
 const mockSkillManagerHasInstance = jest.fn(() => true);
 const mockHiddenAgentChats = {};
 const mockNoteQuotesStart = jest.fn();
+const mockNoteQuoteHighlightSource = { quotes: jest.fn() };
 jest.mock("@/agentMode", () => ({
   SkillManager: {
     hasInstance: () => mockSkillManagerHasInstance(),
@@ -86,9 +87,13 @@ jest.mock("@/agentMode", () => ({
   TurnDiffView: jest.fn(),
   startCustomAgentChat: jest.fn(),
   MAX_PROVIDED_TOOL_NAME_LENGTH: 41,
-  NoteQuotes: jest.fn(() => ({ start: mockNoteQuotesStart })),
+  NoteQuotes: jest.fn(() => ({
+    start: mockNoteQuotesStart,
+    highlightSource: () => mockNoteQuoteHighlightSource,
+  })),
 }));
 jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: jest.fn() }));
+jest.mock("@/editor/noteQuoteHighlights", () => ({ watchNoteQuoteHighlights: jest.fn() }));
 jest.mock("@/connectors/connectionManager");
 jest.mock("@/connectors/custom/customConnectors");
 
@@ -138,6 +143,7 @@ import { disposeNotificationSound } from "@/utils/notificationSound";
 import { findChatFileByDeepLinkId } from "@/utils/chatDeepLink";
 import { Notice, TFile, type MarkdownView, type WorkspaceLeaf } from "obsidian";
 import type { EditorView } from "@codemirror/view";
+import { watchNoteQuoteHighlights } from "@/editor/noteQuoteHighlights";
 import { ConnectionManager } from "@/connectors/connectionManager";
 import { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { START_AGENT_CHAT_COMMAND_ID } from "@/agents/startAgentChatCommand";
@@ -888,6 +894,24 @@ describe("main", () => {
         const editor = {} as EditorView;
         host.quickAsk(noteView, editor);
         expect(show).toHaveBeenCalledWith(noteView, editor);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1101 highlights the note quotes' passages in notes on desktop, and lets a chat open a note quote's comment form over its passage in the note from the quote's badge", async () => {
+        (isDesktopRuntime as jest.Mock).mockReturnValue(true);
+        (startActiveWebTabTracking as jest.Mock).mockReturnValue({
+          activeLeafRef: {},
+          layoutRef: {},
+        });
+        const openAtPassage = jest.fn(() => true);
+        jest.mocked(watchNoteQuoteHighlights).mockReturnValueOnce(openAtPassage);
+        const { plugin, finishStartup } = createLoadingPlugin();
+
+        plugin.onload();
+        await finishStartup();
+
+        expect(watchNoteQuoteHighlights).toHaveBeenCalledWith(plugin, mockNoteQuoteHighlightSource);
+        expect(plugin.openNoteQuoteAtPassage?.("q1")).toBe(true);
+        expect(openAtPassage).toHaveBeenCalledWith("q1");
       });
 
       it("starts no connection manager on mobile, where connector logins cannot run", async () => {

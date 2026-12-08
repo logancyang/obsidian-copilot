@@ -51,7 +51,7 @@ For text selected in the Web Viewer, run **Add web selection to chat context**. 
 
 Selected text in notes is automatically added to chat context as you select it in Reading or Edit view, and stays attached when you move to chat. Reading view selections show the note path without line numbers. On desktop, this also works with Web Viewer selections. Text selected in a PDF or in an agent turn's diff tab, and shapes selected in an Excalidraw drawing, are attached the same way. Review or remove the selection badge before sending.
 
-On desktop, selecting text in a note with the mouse also shows **Add to chat** above it. It adds the passage to the chat as a quote and opens a comment box over it in the note. Type a comment if you want one, or click away to keep the plain quote. With several cursors, each selected passage becomes its own quote. In Live Preview, **Quick Ask** sits beside it.
+On desktop, selecting text in a note with the mouse also shows **Add to chat** above it. It adds the passage to the chat as a quote and opens a comment box over it in the note. Type a comment if you want one, or click away to keep the plain quote. With several cursors, each selected passage becomes its own quote. In editing view, the passage stays highlighted in the note until you send; click it or its badge to edit its comment there. In Live Preview, **Quick Ask** sits beside **Add to chat**.
 
 To point at part of a reply, select text in one message and choose **Add to chat**. Type a comment on it if you want one, or click away to keep the plain quote. The passage stays highlighted until you send. Select the highlight or its badge to edit the comment, or choose **Delete** to remove it.
 

@@ -408,8 +408,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const { setContextFolders, setQuotes } = draft;
   const [openedQuote, setOpenedQuote] = useState<OpenedChatQuote | null>(null);
   const openQuoteFromBadge = useCallback(
-    (id: string, badge: HTMLElement) => setOpenedQuote({ id, badge }),
-    []
+    (id: string, badge: HTMLElement) => {
+      // A note quote's comment opens over its passage in the note when an editing pane shows it, the way a chat-reply quote's opens at its passage in the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
+      if (!plugin.openNoteQuoteAtPassage?.(id)) setOpenedQuote({ id, badge });
+    },
+    [plugin]
   );
   const addContextFolders = useCallback(
     (folderPaths: string[]) =>

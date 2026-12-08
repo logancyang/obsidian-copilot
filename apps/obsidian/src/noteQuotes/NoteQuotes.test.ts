@@ -217,5 +217,87 @@ describe("NoteQuotes", () => {
         expect(second.value).toHaveBeenCalledTimes(1);
       });
     });
+
+    describe("highlightSource()", () => {
+      const quote = {
+        id: "q1",
+        sourceType: "note" as const,
+        quoted: true as const,
+        content: "Intro",
+        noteTitle: "Research",
+        notePath: "Research.md",
+        startLine: 1,
+        endLine: 1,
+      };
+
+      function sourceFor(activeChatInputId: string | null) {
+        const chatListeners = new Set<() => void>();
+        const draftListeners = new Set<() => void>();
+        const drafts = new Map([["chat-a", { quotes: [quote] }]]);
+        const editQuote = jest.fn<void, Parameters<AgentSessionManager["editQuote"]>>();
+        const manager = {
+          getActiveSession: () => (activeChatInputId ? { chatInputId: activeChatInputId } : null),
+          subscribe: (listener: () => void) => {
+            chatListeners.add(listener);
+            return () => chatListeners.delete(listener);
+          },
+          drafts: {
+            get: (id: string) => drafts.get(id),
+            subscribe: (listener: () => void) => {
+              draftListeners.add(listener);
+              return () => draftListeners.delete(listener);
+            },
+          },
+          editQuote,
+        } as unknown as AgentSessionManager;
+        const plugin = { app: {} } as Plugin;
+        const host = { openChatView: jest.fn(), quickAsk: jest.fn() };
+        jest.mocked(showNoteQuoteForm).mockImplementation(() => jest.fn());
+        const source = new NoteQuotes(plugin, manager, host).highlightSource();
+        return { source, chatListeners, draftListeners, editQuote };
+      }
+
+      beforeEach(() => jest.clearAllMocks());
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1101 highlights the quotes of the chat that Add to chat adds to, refreshing when the chat or its draft changes", () => {
+        const { source, chatListeners, draftListeners } = sourceFor("chat-a");
+        const listener = jest.fn();
+
+        expect(source.quotes()).toEqual([quote]);
+        const unsubscribe = source.subscribe(listener);
+        chatListeners.forEach((notify) => notify());
+        draftListeners.forEach((notify) => notify());
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        unsubscribe();
+        expect(chatListeners.size + draftListeners.size).toBe(0);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1101 highlights nothing while no chat is active", () => {
+        const { source } = sourceFor(null);
+
+        expect(source.quotes()).toBeUndefined();
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1101 opens a clicked highlight's comment form over the note at the highlight, saving its comment onto that quote", async () => {
+        const { source, editQuote } = sourceFor("chat-a");
+        const noteEl = document.createElement("div");
+        const anchor = () => ({ left: 40, top: 100 }) as DOMRect;
+        const edited = new Promise<void>((resolve) =>
+          editQuote.mockImplementation(() => resolve())
+        );
+
+        source.open(quote, noteEl, anchor);
+        expect(showNoteQuoteForm).toHaveBeenCalledWith(
+          noteEl,
+          expect.objectContaining({ anchor, quote })
+        );
+        jest.mocked(showNoteQuoteForm).mock.lastCall![1].onSubmit("Shorten this");
+        await edited;
+
+        expect(editQuote).toHaveBeenCalledWith("q1", expect.any(Function));
+        expect(editQuote.mock.lastCall![1](quote)).toEqual({ ...quote, comment: "Shorten this" });
+      });
+    });
   });
 });

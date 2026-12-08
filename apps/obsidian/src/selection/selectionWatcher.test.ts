@@ -36,6 +36,7 @@ import {
   type MarkdownFileInfo,
   type Plugin,
 } from "obsidian";
+import { installDOMRect } from "@/selection/testing/domRect";
 
 const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/597";
 const ISSUE_794 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/794";
@@ -128,21 +129,6 @@ function fakePlugin(app: App) {
 }
 
 const CARET = { left: 40, right: 40, top: 100, bottom: 116 };
-
-class TestDOMRect {
-  constructor(
-    readonly x = 0,
-    readonly y = 0,
-    readonly width = 0,
-    readonly height = 0
-  ) {}
-  get left() {
-    return this.x;
-  }
-  get top() {
-    return this.y;
-  }
-}
 
 function editingNote(text: string, ranges: SelectionRange[], { source = false } = {}) {
   const containerEl = document.createElement("div");
@@ -467,7 +453,7 @@ describe("selectionWatcher", () => {
 
   describe("watchNoteSelections()", () => {
     beforeAll(() => {
-      window.DOMRect ??= TestDOMRect as unknown as typeof DOMRect;
+      installDOMRect();
     });
     const readingCaret = { left: 70, top: 20, width: 0, height: 16 };
     beforeEach(() => {
