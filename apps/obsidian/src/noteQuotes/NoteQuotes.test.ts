@@ -9,7 +9,6 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { logError } from "@/logger";
 import { NoteQuotes, type NoteQuotesHost } from "@/noteQuotes/NoteQuotes";
 import { showNoteQuoteForm, showNoteSelectionTooltip } from "@/noteQuotes/NoteSelectionTooltip";
-import { getSelectedTextContexts, reportSelection } from "@/selection/selectionStore";
 import { watchNoteSelections, type NoteSelection } from "@/selection/selectionWatcher";
 import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
 
@@ -83,14 +82,9 @@ describe("NoteQuotes", () => {
     describe("start()", () => {
       beforeEach(() => jest.clearAllMocks());
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1100 shows the tooltip at a note selection, and Add to chat clears the selection, drops its auto-attached excerpt, and adds its quotes to Agent Chat", async () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1100 shows the tooltip at a note selection, and Add to chat clears the selection and adds its quotes to Agent Chat", async () => {
         const { select, actions, addQuotes, added } = setUp();
         const selection = selectionIn(null);
-        reportSelection({
-          location: "Research.md",
-          key: "Research.md:0:0:0:5",
-          context: { ...selection.quotes[0], quoted: undefined },
-        });
 
         select(selection);
         expect(showNoteSelectionTooltip).toHaveBeenCalledWith(
@@ -101,7 +95,6 @@ describe("NoteQuotes", () => {
         await added;
 
         expect(selection.clear).toHaveBeenCalledTimes(1);
-        expect(getSelectedTextContexts()).toEqual([]);
         expect(addQuotes).toHaveBeenCalledWith(selection.quotes);
       });
 

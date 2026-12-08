@@ -1,7 +1,6 @@
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { logError } from "@/logger";
 import { showNoteQuoteForm, showNoteSelectionTooltip } from "@/noteQuotes/NoteSelectionTooltip";
-import { clearSelection } from "@/selection/selectionStore";
 import { type NoteSelection, watchNoteSelections } from "@/selection/selectionWatcher";
 import type { QuoteContext } from "@/types/message";
 import { createPluginRoot } from "@/utils/react/createPluginRoot";
@@ -38,8 +37,6 @@ export class NoteQuotes {
 
   private addSelection(selection: NoteSelection): void {
     selection.clear();
-    // The quote replaces the excerpt auto-attached from the same selection, which would send the passage twice. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
-    clearSelection();
     const added = this.addQuotes(selection.quotes);
     // The comment opens over the passage it is about; at the chat's badge it felt disconnected from the note. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
     this.openForm(

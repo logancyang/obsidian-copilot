@@ -51,9 +51,3 @@ export function getSelectedTextContexts(): SelectedTextContext[] {
 export function useSelectedTextContexts(): SelectedTextContext[] {
   return useAtomValue(contextsAtom, { store: settingsStore });
 }
-
-export function subscribeSelection(
-  listener: (contexts: SelectedTextContext[]) => void
-): () => void {
-  return settingsStore.sub(contextsAtom, () => listener(settingsStore.get(contextsAtom)));
-}

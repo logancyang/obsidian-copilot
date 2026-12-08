@@ -4,7 +4,6 @@ import {
   dismissSelection,
   getSelectedTextContexts,
   reportSelection,
-  subscribeSelection,
   useSelectedTextContexts,
 } from "@/selection/selectionStore";
 import type { NoteSelectedTextContext, WebSelectedTextContext } from "@/types/message";
@@ -69,17 +68,13 @@ describe("selectionStore", () => {
       expect(getSelectedTextContexts()).toEqual([]);
     });
 
-    it(`keeps the attached selection, without notifying listeners, when another note reports nothing selected (${ISSUE_797})`, () => {
+    it(`keeps the attached selection when another note reports nothing selected (${ISSUE_797})`, () => {
       const excerpt = noteExcerpt("Research.md", "Excerpt");
       select(excerpt, "other:select");
-      const listener = jest.fn();
-      const unsubscribe = subscribeSelection(listener);
 
       reportSelection({ location: "Draft.md", context: null });
-      unsubscribe();
 
       expect(getSelectedTextContexts()).toEqual([excerpt]);
-      expect(listener).not.toHaveBeenCalled();
     });
 
     it("attaches the same selection again once the user deselected it in between", () => {
@@ -157,20 +152,6 @@ describe("selectionStore", () => {
 
       act(() => clearSelection());
       expect(result.current).toEqual([]);
-    });
-  });
-
-  describe("subscribeSelection()", () => {
-    it("notifies the listener of each change until it unsubscribes", () => {
-      const listener = jest.fn();
-      const unsubscribe = subscribeSelection(listener);
-      const excerpt = noteExcerpt("Research.md", "Excerpt");
-
-      select(excerpt, "subscribe:select");
-      unsubscribe();
-      clearSelection();
-
-      expect(listener.mock.calls).toEqual([[[excerpt]]]);
     });
   });
 });

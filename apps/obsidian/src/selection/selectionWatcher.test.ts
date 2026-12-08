@@ -15,8 +15,6 @@ import {
   type SelectionReport,
 } from "@/selection/selectionStore";
 import {
-  editorSelectionReport,
-  readingSelectionReport,
   watchNoteSelections,
   watchSelections,
   type NoteSelection,
@@ -29,13 +27,7 @@ import {
   type StateField,
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import {
-  editorInfoField,
-  MarkdownView,
-  type App,
-  type MarkdownFileInfo,
-  type Plugin,
-} from "obsidian";
+import { editorInfoField, MarkdownView, type App, type Plugin } from "obsidian";
 import { installDOMRect } from "@/selection/testing/domRect";
 
 const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/597";
@@ -44,6 +36,7 @@ const ISSUE_1017 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1080 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1080";
 const ISSUE_1086 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1086";
 const ISSUE_1100 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1100";
+const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1102";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -164,113 +157,36 @@ describe("selectionWatcher", () => {
     document.body.replaceChildren();
   });
 
-  describe("editorSelectionReport()", () => {
-    it("reports the selected text with 1-based lines in order, whichever way it was dragged", () => {
-      const report = editorSelectionReport({
-        file: research,
-        editor: {
-          listSelections: () => [{ anchor: { line: 2, ch: 7 }, head: { line: 1, ch: 0 } }],
-          getSelection: () => "An excerpt from the note.",
-        },
-      } as unknown as MarkdownFileInfo);
-
-      expect(report).toMatchObject({
-        location: "Research.md",
-        key: "Research.md:2:7:1:0",
-        context: {
-          content: "An excerpt from the note.",
-          sourceType: "note",
-          notePath: "Research.md",
-          startLine: 2,
-          endLine: 3,
-        },
-      });
-    });
-
-    it("reports nothing selected in the note for a bare cursor", () => {
-      const report = editorSelectionReport({
-        file: research,
-        editor: {
-          listSelections: () => [{ anchor: { line: 0, ch: 4 }, head: { line: 0, ch: 4 } }],
-          getSelection: () => "",
-        },
-      } as unknown as MarkdownFileInfo);
-
-      expect(report).toEqual({
-        location: "Research.md",
-        context: null,
-      });
-    });
-  });
-
-  describe("readingSelectionReport()", () => {
-    it(`reports rendered note text without source lines (${ISSUE_597})`, () => {
-      const { preview, app } = readingNote("Excerpt from the note");
-      selectText(preview.firstChild!, 7);
-
-      expect(readingSelectionReport(app, document)).toMatchObject({
-        location: "Research.md",
-        key: "preview:Research.md:Excerpt",
-        context: { content: "Excerpt", startLine: 0, endLine: 0 },
-      });
-    });
-
-    it(`reports nothing for a selection outside the rendered note, such as in chat (${ISSUE_597})`, () => {
-      const { app } = readingNote("Excerpt from the note");
-      const chat = document.createElement("div");
-      chat.textContent = "Chat input";
-      document.body.append(chat);
-      selectText(chat.firstChild!, 4);
-
-      expect(readingSelectionReport(app, document)).toBeNull();
-    });
-  });
-
   describe("watchSelections()", () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    it(`attaches Reading view text after the debounce even when chat takes the selection first, then clears it in the note (${ISSUE_597})`, () => {
+    it(`attaches nothing for text selected in reading view, which Add to chat adds instead (${ISSUE_1102})`, () => {
       const { preview, app } = readingNote("Excerpt from the note");
-      const chat = document.createElement("div");
-      chat.textContent = "Chat input";
-      document.body.append(chat);
       const { plugin, unload } = fakePlugin(app);
 
       watchSelections(plugin);
       selectText(preview.firstChild!, 7);
-      selectText(chat.firstChild!, 0);
-      expect(getSelectedTextContexts()).toEqual([]);
       jest.advanceTimersByTime(500);
-      expect(getSelectedTextContexts()).toEqual([
-        expect.objectContaining({ content: "Excerpt", notePath: "Research.md" }),
-      ]);
 
-      selectText(preview.firstChild!, 0);
-      jest.advanceTimersByTime(500);
       expect(getSelectedTextContexts()).toEqual([]);
       unload();
     });
 
-    it(`attaches and clears a note excerpt from the focused editor's own note after the debounce (${ISSUE_597})`, () => {
+    it(`attaches nothing for text selected in a note's editor, which Add to chat adds instead (${ISSUE_1102})`, () => {
       const { plugin, extension, unload } = fakePlugin({
         workspace: mainWindowWorkspace(),
       } as unknown as App);
-      watchSelections(plugin);
+      const source = jest.fn(() => null);
+      watchSelections(plugin, [source]);
       const noteInfo = {
         file: research,
         editor: {
-          listSelections: () => [
-            {
-              anchor: { line: 0, ch: cm.state.selection.main.anchor },
-              head: { line: 0, ch: cm.state.selection.main.head },
-            },
-          ],
-          getSelection: () =>
-            cm.state.sliceDoc(cm.state.selection.main.from, cm.state.selection.main.to),
+          listSelections: () => [{ anchor: { line: 0, ch: 0 }, head: { line: 0, ch: 7 } }],
+          getSelection: () => "Excerpt",
         },
-      } as unknown as MarkdownFileInfo;
-      const cm = new EditorView({
+      };
+      const noteEditor = new EditorView({
         doc: "Excerpt from the note",
         parent: document.body,
         extensions: [
@@ -279,18 +195,13 @@ describe("selectionWatcher", () => {
         ],
       });
 
-      cm.focus();
-      cm.dispatch({ selection: { anchor: 0, head: 3 } });
-      cm.dispatch({ selection: { anchor: 0, head: 7 } });
+      noteEditor.focus();
+      noteEditor.dispatch({ selection: { anchor: 0, head: 7 } });
       jest.advanceTimersByTime(500);
-      expect(getSelectedTextContexts()).toEqual([
-        expect.objectContaining({ content: "Excerpt", notePath: "Research.md" }),
-      ]);
 
-      cm.dispatch({ selection: { anchor: 7 } });
-      jest.advanceTimersByTime(500);
       expect(getSelectedTextContexts()).toEqual([]);
-      cm.destroy();
+      expect(source).not.toHaveBeenCalled();
+      noteEditor.destroy();
       unload();
     });
 
@@ -439,11 +350,11 @@ describe("selectionWatcher", () => {
     });
 
     it("drops a pending selection update when the plugin unloads", () => {
-      const { preview, app } = readingNote("Excerpt from the note");
+      const { app } = readingNote("Unrelated");
       const { plugin, unload } = fakePlugin(app);
 
-      watchSelections(plugin);
-      selectText(preview.firstChild!, 12);
+      watchSelections(plugin, [() => drawingSource("box1 rectangle")]);
+      document.dispatchEvent(new Event("pointerup"));
       unload();
       jest.advanceTimersByTime(500);
 
@@ -586,6 +497,26 @@ describe("selectionWatcher", () => {
         })
       );
       expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);
+      unload();
+    });
+
+    it(`offers nothing for a reading view selection that runs outside the rendered note, such as into chat (${ISSUE_597})`, () => {
+      const { preview, app } = readingNote("Excerpt from the note");
+      Object.assign(app.workspace.getActiveViewOfType(MarkdownView)!, { containerEl: preview });
+      const chat = document.createElement("div");
+      chat.textContent = "Chat input";
+      document.body.append(chat);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      const range = document.createRange();
+      range.setStart(preview.firstChild!, 0);
+      range.setEnd(chat.firstChild!, 4);
+      document.getSelection()!.addRange(range);
+      preview.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
       unload();
     });
 
