@@ -1,6 +1,6 @@
 import {
   ChatQuoteCommentForm,
-  ChatQuoteAddButton,
+  ChatQuoteActions,
   ChatQuotePopover,
   type OpenedChatQuote,
 } from "@/agentMode/ui/ChatQuotePopover";
@@ -220,14 +220,30 @@ describe("ChatQuotePopover", () => {
     });
   });
 
-  describe("ChatQuoteAddButton()", () => {
-    it("adds the selected passage when Add to chat is chosen", () => {
+  describe("ChatQuoteActions()", () => {
+    it("adds the selected passage when Add to chat is chosen, and offers nothing else without Quick Ask", () => {
       const onAdd = jest.fn();
-      render(<ChatQuoteAddButton onAdd={onAdd} />);
+      render(<ChatQuoteActions onAdd={onAdd} />);
 
       fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
 
       expect(onAdd).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+    });
+
+    it("offers Quick Ask beside Add to chat when the selection can open it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1100", () => {
+      const onAdd = jest.fn();
+      const onQuickAsk = jest.fn();
+      render(<ChatQuoteActions onAdd={onAdd} onQuickAsk={onQuickAsk} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Quick Ask" }));
+
+      expect(onQuickAsk).toHaveBeenCalledTimes(1);
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+        "Add to chat",
+        "Quick Ask",
+      ]);
     });
   });
 

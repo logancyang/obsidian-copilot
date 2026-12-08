@@ -588,6 +588,12 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     });
 
     this.initSelectionHandler();
+    if (agentMode && this.agentSessionManager) {
+      new agentMode[0].NoteQuotes(this, this.agentSessionManager, {
+        openChatView: (active) => this.openOrRevealView(CHAT_AGENT_VIEWTYPE, false, active),
+        quickAsk: (view, editor) => this.quickAskController.show(view, editor),
+      }).start();
+    }
 
     this.initWebSelectionWatcher();
   }
@@ -1095,7 +1101,8 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   private async openOrRevealView(
     viewType: string,
-    openInRightSidebar = false
+    openInRightSidebar = false,
+    active = true
   ): Promise<WorkspaceLeaf | null> {
     const leaves = this.app.workspace.getLeavesOfType(viewType);
     if (leaves.length > 0) {
@@ -1107,7 +1114,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         ? this.app.workspace.getRightLeaf(false)
         : this.app.workspace.getLeaf(true);
     if (!leaf) return null;
-    await leaf.setViewState({ type: viewType, active: true });
+    await leaf.setViewState({ type: viewType, active });
     // A new right-sidebar leaf can exist while the sidebar remains collapsed.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/579
     if (openInRightSidebar) this.app.workspace.revealLeaf(leaf);

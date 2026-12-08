@@ -37,6 +37,7 @@ import {
   readChatPathProjectId,
 } from "@/utils/chatHistoryUtils";
 import { readFrontmatterViaAdapter } from "@/utils/vaultAdapterUtils";
+import type { QuoteContext } from "@/types/message";
 import { App, FileSystemAdapter, Notice, Platform, TFile } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 import { AgentSession, ATTENTION_TRIGGER_STATUSES } from "./AgentSession";
@@ -238,6 +239,7 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
   private readonly promptedChatInputIds = new Set<string>();
   private readonly closingSessions = new Map<string, Promise<void>>();
+  private readonly pendingQuotes = new Map<ProjectScopeId, readonly QuoteContext[]>();
   private readonly unlistedSessions = new Map<
     string,
     { session: AgentSession; backend: BackendProcess; askedFrom?: BackendId } | null
@@ -846,6 +848,11 @@ export class AgentSessionManager {
     });
     this.sessions.set(session.internalId, session);
     this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
+    const pendingQuotes = this.pendingQuotes.get(projectId);
+    if (pendingQuotes) {
+      this.pendingQuotes.delete(projectId);
+      this.appendQuotes(resolvedChatInputId, pendingQuotes);
+    }
     if (landingCaptureSignature) {
       this.landingCaptureSignatures.set(session.internalId, landingCaptureSignature);
     } else {
@@ -992,6 +999,40 @@ export class AgentSessionManager {
   async addContextNoteToActiveChat(note: TFile): Promise<void> {
     const session = await this.getOrCreateActiveSession();
     this.drafts.addContextNote(session.chatInputId, note);
+  }
+
+  async addQuotesToActiveChat(quotes: readonly QuoteContext[]): Promise<void> {
+    const scope = this.activeProjectId;
+    let session: AgentSession;
+    try {
+      session = await this.getOrCreateActiveSession();
+    } catch (error) {
+      // Before any agent is picked no chat can start, so the quotes wait for the chat the user starts next. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
+      logWarn("[AgentMode] no chat to add quotes to; keeping them for the next chat", error);
+      this.pendingQuotes.set(scope, [...(this.pendingQuotes.get(scope) ?? []), ...quotes]);
+      return;
+    }
+    this.appendQuotes(session.chatInputId, quotes);
+  }
+
+  editQuote(id: string, edit: (quote: QuoteContext) => QuoteContext | null): void {
+    const edited = (quotes: readonly QuoteContext[]) =>
+      quotes.flatMap((quote) => (quote.id === id ? (edit(quote) ?? []) : [quote]));
+    for (const [scope, quotes] of this.pendingQuotes) this.pendingQuotes.set(scope, edited(quotes));
+    for (const { chatInputId } of this.sessions.values()) {
+      this.drafts.update(chatInputId, (draft) =>
+        draft.quotes.some((quote) => quote.id === id)
+          ? { ...draft, quotes: edited(draft.quotes) }
+          : draft
+      );
+    }
+  }
+
+  private appendQuotes(chatInputId: string, quotes: readonly QuoteContext[]): void {
+    this.drafts.update(chatInputId, (draft) => ({
+      ...draft,
+      quotes: [...draft.quotes, ...quotes],
+    }));
   }
 
   private setLastError(message: string): void {

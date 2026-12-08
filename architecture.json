@@ -138,6 +138,14 @@
       "files": ["apps/obsidian/src/excalidraw/**"]
     },
     {
+      "box": "client/features/noteQuotes",
+      "files": ["apps/obsidian/src/noteQuotes/**/*.tsx"]
+    },
+    {
+      "box": "host/features/noteQuotes",
+      "files": ["apps/obsidian/src/noteQuotes/**"]
+    },
+    {
       "box": "host/features/openArtifacts",
       "files": [
         "apps/obsidian/src/openArtifacts/**",
