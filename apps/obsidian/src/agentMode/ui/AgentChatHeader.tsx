@@ -26,7 +26,9 @@ export function AgentChatHeader({
     <span
       className={cn(
         "tw-text-ui-medium tw-font-semibold tw-text-normal",
-        breadcrumb && "tw-hidden @[320px]/chat-header:tw-inline"
+        breadcrumb && "tw-hidden @[320px]/chat-header:tw-inline",
+        onLeaveBreadcrumb &&
+          "group-hover:tw-text-accent group-hover:tw-underline group-focus-visible:tw-text-accent group-focus-visible:tw-underline"
       )}
     >
       Copilot
@@ -39,7 +41,7 @@ export function AgentChatHeader({
           variant="ghost2"
           size="sm"
           onClick={onLeaveBreadcrumb}
-          className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-px-1.5 tw-text-normal"
+          className="tw-group tw-flex tw-shrink-0 tw-cursor-pointer tw-items-center tw-gap-1.5 tw-px-1.5 tw-text-normal"
         >
           <CopilotBrandIcon className="tw-size-4" />
           {brandName}
