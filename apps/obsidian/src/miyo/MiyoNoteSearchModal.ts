@@ -76,31 +76,31 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
   renderSuggestion({ file, snippet, aiScore }: NoteMatch, el: HTMLElement): void {
     el.addClass("mod-complex");
     const content = el.createDiv({ cls: "suggestion-content" });
-    content.createDiv({ cls: "suggestion-title", text: file.basename });
-    const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));
-    if (folder) content.createDiv({ cls: "suggestion-note", text: folder });
-    // Notes found only by their file name have no Miyo snippet or score to show.
+    const title = content.createDiv({ cls: "suggestion-title tw-flex tw-items-center tw-gap-1.5" });
+    title.createSpan({ cls: "tw-truncate", text: file.basename });
+    // Most results are Markdown notes, so only other file types carry a type badge.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    if (snippet) content.createDiv({ cls: "suggestion-note tw-truncate", text: snippet });
-    const details = el.createDiv({ cls: "suggestion-aux tw-text-xs tw-text-muted" });
-    details.createSpan({
-      cls: "tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-secondary-alt tw-px-1",
-      text: file.extension.toUpperCase(),
-    });
-    details.createSpan({
-      cls: "tw-ml-1.5",
-      text: new Date(file.stat.mtime).toLocaleDateString(undefined, { dateStyle: "medium" }),
-    });
+    if (file.extension !== "md") {
+      title.createSpan({
+        cls: "tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted",
+        text: file.extension.toUpperCase(),
+      });
+    }
     // The score shown is the one the list is sorted by, so rows AI boost did not judge show none.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     if (aiScore !== undefined) {
       const score = aiScore.toFixed(2);
-      details.createSpan({
-        cls: "tw-ml-1.5",
+      title.createSpan({
+        cls: "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted",
         text: score,
         attr: { "aria-label": `AI boost score ${score}` },
       });
     }
+    const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));
+    if (folder) content.createDiv({ cls: "suggestion-note", text: folder });
+    // Notes found only by their file name have no Miyo snippet to show.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+    if (snippet) content.createDiv({ cls: "suggestion-note tw-truncate", text: snippet });
   }
 
   selectSuggestion(value: NoteMatch, evt: MouseEvent | KeyboardEvent): void {
