@@ -488,9 +488,17 @@ function AgentMenuItem({ agent, locked, selected, onSelect }: AgentMenuItemProps
       onSelect={() => onSelect(agent.slug)}
     >
       {agent.pinnedAt !== null && (
-        <Pin aria-label="Pinned" className="tw-size-3 tw-shrink-0 tw-text-faint" />
+        <>
+          <Pin className="tw-size-3 tw-shrink-0 tw-text-faint" />
+          <span className="tw-sr-only">Pinned</span>
+        </>
       )}
-      {locked && <Lock aria-label="Locked" className="tw-size-3.5 tw-shrink-0 tw-text-muted" />}
+      {locked && (
+        <>
+          <Lock className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+          <span className="tw-sr-only">Locked</span>
+        </>
+      )}
     </MenuRow>
   );
 }
@@ -591,7 +599,10 @@ function CompactAgentPicker({
               onSelect={newAgent.onClick}
             >
               {newAgent.locked && (
-                <Lock aria-label="Locked" className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+                <>
+                  <Lock className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+                  <span className="tw-sr-only">Locked</span>
+                </>
               )}
             </MenuRow>
           </>

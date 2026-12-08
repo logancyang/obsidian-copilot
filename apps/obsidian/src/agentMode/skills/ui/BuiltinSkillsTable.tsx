@@ -1,6 +1,6 @@
 import type { BuiltinPreferences } from "@/settings/builtinSkillPreferences";
 import type { AgentBrand, BackendId } from "@/agentMode/session/types";
-import React from "react";
+import React, { useId } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,9 +42,15 @@ export function BuiltinSkillsTable({
   onToggleSkill,
   onToggleAgent,
 }: BuiltinSkillsTableProps) {
+  const headingId = useId();
   return (
-    <section aria-label="Built-in skills" className="tw-space-y-3">
-      <div role="heading" aria-level={3} className="tw-text-left tw-text-base tw-font-semibold">
+    <section aria-labelledby={headingId} className="tw-space-y-3">
+      <div
+        id={headingId}
+        role="heading"
+        aria-level={3}
+        className="tw-text-left tw-text-base tw-font-semibold"
+      >
         Built-in skills
       </div>
       {error && (
@@ -114,18 +120,16 @@ const BuiltinSkillItem = React.memo(function BuiltinSkillItem({
                 >
                   Disabled
                 </Badge>
-                <span
-                  title="Disabled"
-                  aria-label="Disabled"
-                  className="tw-shrink-0 @[140px]/skill-title:tw-hidden"
-                >
+                <span className="tw-shrink-0 @[140px]/skill-title:tw-hidden">
                   <CircleOff aria-hidden="true" className="tw-size-3.5 tw-text-muted" />
+                  <span className="tw-sr-only">Disabled</span>
                 </span>
               </>
             )}
             {unavailableReason && (
-              <span title={unavailableReason} aria-label={unavailableReason}>
+              <span>
                 <AlertTriangle className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+                <span className="tw-sr-only">{unavailableReason}</span>
               </span>
             )}
           </>
@@ -192,10 +196,7 @@ const BuiltinSkillItem = React.memo(function BuiltinSkillItem({
         }
       />
       {previewOpen && (
-        <pre
-          aria-label={`${skill.name} content (read-only)`}
-          className="tw-max-h-80 tw-overflow-auto tw-whitespace-pre-wrap tw-break-all tw-rounded-md tw-bg-secondary tw-p-3 tw-text-ui-smaller"
-        >
+        <pre className="tw-max-h-80 tw-overflow-auto tw-whitespace-pre-wrap tw-break-all tw-rounded-md tw-bg-secondary tw-p-3 tw-text-ui-smaller">
           {skill.content}
         </pre>
       )}

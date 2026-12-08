@@ -11,6 +11,7 @@ import React, { useState } from "react";
 
 interface AgentProjectCreateFormProps {
   title?: string;
+  titleId?: string;
   subtitle?: string;
   onSave: (data: { name: string }) => Promise<void>;
   onCancel: () => void;
@@ -18,6 +19,7 @@ interface AgentProjectCreateFormProps {
 
 export function AgentProjectCreateForm({
   title,
+  titleId,
   subtitle,
   onSave,
   onCancel,
@@ -60,7 +62,9 @@ export function AgentProjectCreateForm({
     <div className="tw-flex tw-flex-col tw-gap-4">
       {title && (
         <div className="tw-flex tw-flex-col tw-gap-1">
-          <div className="tw-text-base tw-font-semibold tw-text-normal">{title}</div>
+          <div id={titleId} className="tw-text-base tw-font-semibold tw-text-normal">
+            {title}
+          </div>
           {subtitle && <div className="tw-text-sm tw-text-muted">{subtitle}</div>}
         </div>
       )}

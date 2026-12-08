@@ -342,9 +342,9 @@ describe("SessionsSidebar", () => {
       renderSidebar(manager);
 
       const row = (name: RegExp) => screen.findByRole("button", { name });
-      expect(within(await row(/Runner/)).getByLabelText("Responding")).toBeTruthy();
-      expect(within(await row(/Waiter/)).getByLabelText("Waiting for permission")).toBeTruthy();
-      expect(within(await row(/Reader/)).getByLabelText("Unread result")).toBeTruthy();
+      expect(within(await row(/Runner/)).getByText("Responding")).toBeTruthy();
+      expect(within(await row(/Waiter/)).getByText("Waiting for permission")).toBeTruthy();
+      expect(within(await row(/Reader/)).getByText("Unread result")).toBeTruthy();
       expect(within(await row(/Idler/)).queryByRole("img")).toBeNull();
     });
 

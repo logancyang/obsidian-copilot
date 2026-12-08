@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { ClampedContent } from "@/components/ui/clamped-content";
 import { ReactModal } from "@/components/modals/ReactModal";
 import { App } from "obsidian";
-import React from "react";
+import React, { useId } from "react";
 
 export interface SkillLoadIssue {
   location: string;
@@ -21,15 +21,18 @@ export interface SkillLoadIssuesProps {
 
 export const SkillLoadIssues: React.FC<SkillLoadIssuesProps> = ({ issues, onViewDetails }) => {
   const title = `${issues.length} skill${issues.length === 1 ? "" : "s"} could not be loaded`;
+  const titleId = useId();
 
   return (
     <section
       className="tw-flex tw-items-center tw-justify-between tw-gap-3 tw-rounded-sm tw-border tw-border-solid tw-p-3 tw-text-left tw-text-ui-smaller tw-bg-warning/10 tw-border-warning/40"
       role="alert"
-      aria-label={title}
+      aria-labelledby={titleId}
     >
       <div className="tw-min-w-0">
-        <strong className="tw-block tw-text-ui-small tw-text-warning">{title}</strong>
+        <strong id={titleId} className="tw-block tw-text-ui-small tw-text-warning">
+          {title}
+        </strong>
         <p className="tw-mx-0 tw-mb-0 tw-mt-0.5 tw-text-normal">The skills have format errors.</p>
       </div>
       <div className="tw-flex tw-shrink-0 tw-gap-1">

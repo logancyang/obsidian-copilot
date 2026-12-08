@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ImageIcon } from "lucide-react";
 import { Notice } from "obsidian";
-import React, { useRef } from "react";
+import React, { useId, useRef } from "react";
 
 export interface PickedFace {
   image: FaceImage;
@@ -48,6 +48,7 @@ export function AgentFacePicker({
   onPick,
 }: AgentFacePickerProps): React.ReactElement {
   const fileInput = useRef<HTMLInputElement>(null);
+  const headingId = useId();
   // The face being worn shows as chosen rather than taken, also when another agent wears it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
   const fadedIds =
@@ -70,11 +71,14 @@ export function AgentFacePicker({
 
   return (
     <div className="tw-flex tw-w-72 tw-flex-col tw-gap-2">
-      <div className="tw-text-ui-smaller tw-uppercase tw-tracking-wide tw-text-faint">
+      <div
+        id={headingId}
+        className="tw-text-ui-smaller tw-uppercase tw-tracking-wide tw-text-faint"
+      >
         Pick a face
       </div>
       {presets.status !== "failed" && (
-        <div className="tw-grid tw-grid-cols-6 tw-gap-2" role="group" aria-label="Preset faces">
+        <div className="tw-grid tw-grid-cols-6 tw-gap-2" role="group" aria-labelledby={headingId}>
           {presets.status === "loading" ? (
             <>
               <span className="tw-sr-only">Loading faces</span>

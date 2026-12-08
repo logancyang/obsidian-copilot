@@ -89,10 +89,7 @@ function ArchivedRow({
           <Icon className="tw-size-4" />
         </span>
         <RecentChatTitle title={title} />
-        <span
-          className="tw-shrink-0 tw-whitespace-nowrap tw-text-xs tw-text-muted"
-          title={archivedDate.toLocaleString()}
-        >
+        <span className="tw-shrink-0 tw-whitespace-nowrap tw-text-xs tw-text-muted">
           {archivedDate.toLocaleDateString(undefined, {
             year: "numeric",
             month: "long",

@@ -125,9 +125,7 @@ describe("SkillsSettings", () => {
       });
       expect(button().getAttribute("aria-pressed")).toBe("false");
       expect(button().getAttribute("aria-disabled")).toBe("true");
-      expect(screen.getAllByLabelText("An active Copilot Plus license is required.")).toHaveLength(
-        4
-      );
+      expect(screen.getAllByText("An active Copilot Plus license is required.")).toHaveLength(4);
       await act(async () => {
         updateSetting("isPaidUser", true);
       });
