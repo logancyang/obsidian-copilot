@@ -163,7 +163,7 @@ describe("useAgentHistoryControls", () => {
       manager.getChatHistoryItems.mockClear();
 
       await act(async () => {
-        emitMetadataChanged("a", { topic: "Renamed" });
+        emitMetadataChanged("a", { pinnedAt: 3 });
         emitMetadataChanged("b", { archivedAt: 5 });
         emitMetadataChanged("notes/other.md", { archivedAt: 9 });
       });
@@ -178,6 +178,31 @@ describe("useAgentHistoryControls", () => {
         emitMetadataChanged("b", {});
       });
       expect(manager.getChatHistoryItems).toHaveBeenCalledTimes(2);
+    });
+
+    it("reloads with the new title when a listed chat's note gets a different topic, as a tab rename or an agent title writes, and not when its topic still matches the row (https://github.com/Brevilabs/obsidian-copilot-private/issues/1119)", async () => {
+      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
+      manager.getChatHistoryItems.mockResolvedValue([{ ...item("a"), title: "Ok reply" }]);
+      const { result } = renderControls(manager);
+      await act(async () => {
+        await result.current.loadChatHistory();
+      });
+      manager.getChatHistoryItems.mockClear();
+
+      await act(async () => {
+        emitMetadataChanged("a", { topic: " Ok reply " });
+        emitMetadataChanged("a", { topic: "" });
+      });
+      expect(manager.getChatHistoryItems).not.toHaveBeenCalled();
+
+      manager.getChatHistoryItems.mockResolvedValue([{ ...item("a"), title: "Lighthouse story" }]);
+      await act(async () => {
+        emitMetadataChanged("a", { topic: "Lighthouse story" });
+      });
+      expect(manager.getChatHistoryItems).toHaveBeenCalledTimes(1);
+      expect(result.current.chatHistoryItems.map((chat) => chat.title)).toEqual([
+        "Lighthouse story",
+      ]);
     });
 
     it("loads only the chats of the given project scope", async () => {

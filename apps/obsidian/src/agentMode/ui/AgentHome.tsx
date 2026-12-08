@@ -114,7 +114,15 @@ import {
 import { getSettings, useSettingsValue } from "@/settings/model";
 import { FileSearch, Files, Folder, MessageSquare } from "lucide-react";
 import { Notice } from "obsidian";
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 export interface AgentHomeNavigator {
@@ -583,9 +591,14 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
     refresh: refreshContextForEmptyLanding,
   });
 
+  const subscribeToManager = useCallback((l: () => void) => manager.subscribe(l), [manager]);
+  const getHistoryRevision = useCallback(() => manager.getHistoryRevision(), [manager]);
+  const historyRevision = useSyncExternalStore(subscribeToManager, getHistoryRevision);
+  // A chat with no note, as with autosave off, keeps its new title only in the chat index, which bumps the history revision.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1119
   useEffect(() => {
     if (isLanding) void handleLoadChatHistory();
-  }, [isLanding, handleLoadChatHistory, archivedProjectKey]);
+  }, [isLanding, handleLoadChatHistory, archivedProjectKey, historyRevision]);
 
   const [globalShelfTab, setGlobalShelfTab] = useHomeShelfTab(app, HOME_SHELF_TAB_STORAGE_KEY);
   const [projectShelfTab, setProjectShelfTab] = useHomeShelfTab(app, PROJECT_SHELF_TAB_STORAGE_KEY);
