@@ -4,13 +4,8 @@ import type { CustomAgent } from "@/agents/CustomAgentStore";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SESSIONS_SIDEBAR_VIEWTYPE } from "@/constants";
 import { AppContext } from "@/context";
-import {
-  makeFakeWorkspaceApp,
-  type FakeWorkspaceApp,
-} from "@/agentMode/ui/testing/fakeWorkspaceApp";
-import { setNavigatorAccess } from "@/agentMode/ui/testing/navigatorAccess";
+import { makeFakeWorkspaceApp } from "@/agentMode/ui/testing/fakeWorkspaceApp";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import React from "react";
@@ -176,7 +171,6 @@ describe("AgentTabStrip", () => {
   beforeAll(() => installRadixMenuPolyfills());
 
   describe("AgentTabStrip()", () => {
-    beforeEach(() => setNavigatorAccess("supporter"));
     afterEach(() => jest.restoreAllMocks());
 
     it("pins the active chat into the last visible slot and lists the rest in the overflow menu when the strip is too narrow for https://github.com/Brevilabs/obsidian-copilot-private/issues/891", () => {
@@ -289,41 +283,6 @@ describe("AgentTabStrip", () => {
       renderStrip(manager);
       fireEvent.click(screen.getByRole("button", { name: "New chat" }));
       expect(manager.createSession).toHaveBeenCalledTimes(1);
-    });
-
-    it("hides every tab while a sessions sidebar leaf exists and shows the same tabs once the last leaf closes for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
-      const workspace = makeFakeWorkspaceApp();
-      renderStrip(makeManagerWithOneChat(), { workspace });
-      expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
-
-      act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 }));
-      expect(screen.queryByRole("tab")).toBeNull();
-
-      act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 2 }));
-      act(() => workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 }));
-      expect(screen.queryByRole("tab")).toBeNull();
-
-      act(() => workspace.setLeaves({}));
-      expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
-    });
-
-    it("starts hidden when a sessions sidebar leaf already exists for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
-      const workspace: FakeWorkspaceApp = makeFakeWorkspaceApp();
-      workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
-
-      renderStrip(makeManagerWithOneChat(), { workspace });
-
-      expect(screen.queryByRole("tab")).toBeNull();
-    });
-
-    it("keeps the tabs beside a Navigator leaf blocked for a user without Navigator access for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
-      await setNavigatorAccess("free");
-      const workspace: FakeWorkspaceApp = makeFakeWorkspaceApp();
-      workspace.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
-
-      renderStrip(makeManagerWithOneChat(), { workspace });
-
-      expect(screen.getByRole("tab", { name: /Existing chat/ })).toBeTruthy();
     });
 
     it("says who a teammate's tab is with when the tab is hovered or focused, and shows no card on a Copilot chat's tab — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {

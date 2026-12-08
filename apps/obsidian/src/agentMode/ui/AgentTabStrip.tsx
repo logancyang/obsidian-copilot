@@ -13,8 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { useApp } from "@/context";
-import { useSessionsSidebarOpen } from "@/agentMode/navigator/hooks/useSessionsSidebarOpen";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
@@ -114,7 +112,6 @@ export function useMostUrgentDot(sessions: readonly AgentSession[]): TabDot | nu
 }
 
 export const AgentTabStrip: React.FC<Props> = ({ manager, agents = NO_AGENTS, onTabClick }) => {
-  const isHidden = useSessionsSidebarOpen(useApp());
   const [, setTick] = React.useState(0);
   React.useEffect(() => manager.subscribe(() => setTick((v) => v + 1)), [manager]);
 
@@ -128,7 +125,7 @@ export const AgentTabStrip: React.FC<Props> = ({ manager, agents = NO_AGENTS, on
   const [stripWidth, setStripWidth] = React.useState(0);
 
   React.useLayoutEffect(() => {
-    if (sessionCount === 0 || isHidden) return;
+    if (sessionCount === 0) return;
     const strip = stripRef.current;
     if (!strip) return;
 
@@ -143,7 +140,7 @@ export const AgentTabStrip: React.FC<Props> = ({ manager, agents = NO_AGENTS, on
     const ro = new ResizeObserver(measure);
     ro.observe(strip);
     return () => ro.disconnect();
-  }, [sessionCount, isHidden]);
+  }, [sessionCount]);
 
   const { visibleSessions, overflowSessions } = React.useMemo(() => {
     const visibleIndices = computeVisibleTabIndices({
@@ -171,7 +168,7 @@ export const AgentTabStrip: React.FC<Props> = ({ manager, agents = NO_AGENTS, on
     [manager]
   );
 
-  if (sessionCount === 0 || isHidden) return null;
+  if (sessionCount === 0) return null;
 
   return (
     <div className="tw-flex tw-w-full tw-items-stretch">

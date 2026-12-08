@@ -37,7 +37,6 @@ import { RelevantNotesShelfPanel } from "@/agentMode/ui/RelevantNotesShelfPanel"
 import { useRelevantNotesPaneOpen } from "@/agentMode/ui/useRelevantNotesPaneOpen";
 import { useAgentChatRuntimeState } from "@/agentMode/ui/hooks/useAgentChatRuntimeState";
 import { useManagerSetSnapshot } from "@/agentMode/ui/hooks/useManagerSetSnapshot";
-import { useSessionsSidebarToggle } from "@/agentMode/navigator/openSessionsSidebar";
 import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
@@ -117,6 +116,12 @@ import { Notice } from "obsidian";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
+export interface AgentHomeNavigator {
+  open: boolean;
+  toggle: () => void;
+  replacesRecentChats: boolean;
+}
+
 interface AgentHomeProps {
   backend: AgentChatBackend;
   sessionId: string;
@@ -127,6 +132,7 @@ interface AgentHomeProps {
   hiddenAgentChats: HiddenAgentChats | undefined;
   onSaveChat: (saveAsNote: () => Promise<void>) => void;
   updateUserMessageHistory: (newMessage: string) => void;
+  navigator: AgentHomeNavigator;
 }
 
 const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
@@ -144,6 +150,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
+  navigator,
 }) => {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -151,7 +158,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const isRelevantNotesPaneOpen = useRelevantNotesPaneOpen(app);
   const draft = useAgentInputDrafts({ store: manager.drafts, chatInputId });
 
-  useChatInputAutoFocus();
+  useChatInputAutoFocus({ suspended: navigator.open });
 
   const {
     messages,
@@ -333,7 +340,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
 
-  const navigator = useSessionsSidebarToggle(plugin);
   const navigatorDot = useMostUrgentDot(manager.getSessions());
 
   // Home promises the start screen, so it never brings back a chat left open outside the project.
@@ -580,37 +586,42 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const [globalShelfTab, setGlobalShelfTab] = useHomeShelfTab(app, HOME_SHELF_TAB_STORAGE_KEY);
   const [projectShelfTab, setProjectShelfTab] = useHomeShelfTab(app, PROJECT_SHELF_TAB_STORAGE_KEY);
 
+  const navigatorReplacesRecentChats = navigator.replacesRecentChats;
   const landingSections = useMemo<AgentHomeShelfSection[]>(
     () => [
-      {
-        id: "chats",
-        icon: <MessageSquare className="tw-size-4" />,
-        title: "Recent chats",
-        renderBody: () => (
-          <GlobalRecentChatsSection
-            {...recentChats}
-            onLoadChat={openSavedChat}
-            onUpdateTitle={handleUpdateChatTitle}
-            onDeleteChat={handleDeleteChat}
-            onCloseSession={handleCloseSession}
-            openChatIds={openChatIds}
-            onOpenSourceFile={handleOpenSourceFile}
-            onCopyChatLink={handleCopyHistoryChatLink}
-            onSetChatPinned={handleSetChatPinned}
-            onSetChatArchived={handleSetChatArchived}
-            onDeleteChats={handleDeleteChats}
-            onArchiveChats={handleArchiveChats}
-            onViewArchived={handleViewArchived}
-            getChatBookmarkState={getChatBookmarkState}
-            onSetChatBookmarked={handleSetChatBookmarked}
-            onLoadHistory={handleLoadChatHistorySafely}
-            runningChatIds={runningChatIds}
-            attentionChatIds={attentionChatIds}
-            projectNamesById={projectNamesById}
-            sortStrategy={settings.chatHistorySortStrategy}
-          />
-        ),
-      },
+      ...(navigatorReplacesRecentChats
+        ? []
+        : [
+            {
+              id: "chats",
+              icon: <MessageSquare className="tw-size-4" />,
+              title: "Recent chats",
+              renderBody: () => (
+                <GlobalRecentChatsSection
+                  {...recentChats}
+                  onLoadChat={openSavedChat}
+                  onUpdateTitle={handleUpdateChatTitle}
+                  onDeleteChat={handleDeleteChat}
+                  onCloseSession={handleCloseSession}
+                  openChatIds={openChatIds}
+                  onOpenSourceFile={handleOpenSourceFile}
+                  onCopyChatLink={handleCopyHistoryChatLink}
+                  onSetChatPinned={handleSetChatPinned}
+                  onSetChatArchived={handleSetChatArchived}
+                  onDeleteChats={handleDeleteChats}
+                  onArchiveChats={handleArchiveChats}
+                  onViewArchived={handleViewArchived}
+                  getChatBookmarkState={getChatBookmarkState}
+                  onSetChatBookmarked={handleSetChatBookmarked}
+                  onLoadHistory={handleLoadChatHistorySafely}
+                  runningChatIds={runningChatIds}
+                  attentionChatIds={attentionChatIds}
+                  projectNamesById={projectNamesById}
+                  sortStrategy={settings.chatHistorySortStrategy}
+                />
+              ),
+            },
+          ]),
       ...(isRelevantNotesPaneOpen
         ? []
         : [
@@ -672,6 +683,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       runningChatIds,
       attentionChatIds,
       isRelevantNotesPaneOpen,
+      navigatorReplacesRecentChats,
       plugin,
       settings.chatHistorySortStrategy,
     ]
@@ -685,39 +697,44 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         title: "Files",
         renderBody: () => <ProjectFilesView projectId={activeProjectId} canLink />,
       },
-      {
-        id: "project-chats",
-        icon: <MessageSquare className="tw-size-4" />,
-        title: "Recent chats",
-        renderBody: () => (
-          <GlobalRecentChatsSection
-            {...recentChats}
-            variant="project"
-            onLoadChat={openSavedChat}
-            onUpdateTitle={handleUpdateChatTitle}
-            onDeleteChat={handleDeleteChat}
-            onCloseSession={handleCloseSession}
-            openChatIds={openChatIds}
-            onOpenSourceFile={handleOpenSourceFile}
-            onCopyChatLink={handleCopyHistoryChatLink}
-            onSetChatPinned={handleSetChatPinned}
-            onSetChatArchived={handleSetChatArchived}
-            onDeleteChats={handleDeleteChats}
-            onArchiveChats={handleArchiveChats}
-            onViewArchived={handleViewArchived}
-            getChatBookmarkState={getChatBookmarkState}
-            onSetChatBookmarked={handleSetChatBookmarked}
-            onLoadHistory={handleLoadChatHistorySafely}
-            runningChatIds={runningChatIds}
-            attentionChatIds={attentionChatIds}
-            sortStrategy={settings.chatHistorySortStrategy}
-          />
-        ),
-      },
+      ...(navigatorReplacesRecentChats
+        ? []
+        : [
+            {
+              id: "project-chats",
+              icon: <MessageSquare className="tw-size-4" />,
+              title: "Recent chats",
+              renderBody: () => (
+                <GlobalRecentChatsSection
+                  {...recentChats}
+                  variant="project"
+                  onLoadChat={openSavedChat}
+                  onUpdateTitle={handleUpdateChatTitle}
+                  onDeleteChat={handleDeleteChat}
+                  onCloseSession={handleCloseSession}
+                  openChatIds={openChatIds}
+                  onOpenSourceFile={handleOpenSourceFile}
+                  onCopyChatLink={handleCopyHistoryChatLink}
+                  onSetChatPinned={handleSetChatPinned}
+                  onSetChatArchived={handleSetChatArchived}
+                  onDeleteChats={handleDeleteChats}
+                  onArchiveChats={handleArchiveChats}
+                  onViewArchived={handleViewArchived}
+                  getChatBookmarkState={getChatBookmarkState}
+                  onSetChatBookmarked={handleSetChatBookmarked}
+                  onLoadHistory={handleLoadChatHistorySafely}
+                  runningChatIds={runningChatIds}
+                  attentionChatIds={attentionChatIds}
+                  sortStrategy={settings.chatHistorySortStrategy}
+                />
+              ),
+            },
+          ]),
     ],
     [
       recentChats,
       activeProjectId,
+      navigatorReplacesRecentChats,
       openSavedChat,
       handleUpdateChatTitle,
       handleDeleteChat,
@@ -875,7 +892,10 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   };
 
   return (
-    <div ref={setRootEl} className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
+    <div
+      ref={setRootEl}
+      className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+    >
       <AgentChatHeader
         breadcrumb={
           isProjectScope ? (
@@ -906,242 +926,254 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         navigatorDot={navigatorDot}
         onToggleNavigator={navigator.toggle}
       />
-      <AgentTabStrip
-        manager={manager}
-        agents={agentHome.agents}
-        onTabClick={profile.agent ? leaveProfile : undefined}
-      />
-      {createAnchor && (
-        <CreateProjectPanel
-          anchorEl={createAnchor}
-          onClose={() => setCreateAnchor(null)}
-          onSave={persistCreateProject}
+      <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
+        <AgentTabStrip
+          manager={manager}
+          agents={agentHome.agents}
+          onTabClick={profile.agent ? leaveProfile : undefined}
         />
-      )}
-      <AgentProfileCover
-        profile={
-          profile.agent &&
-          customAgents && (
-            <AgentProfile
-              agent={profile.agent}
-              app={app}
-              manager={manager}
-              store={customAgents}
-              hiddenChats={hiddenAgentChats}
-              hostSessionId={sessionId}
-              getModels={getAgentModelChoices}
-              onBack={leaveProfile}
-              onNewChat={startChatFromProfile}
-              setupProblem={
-                customAgentsGate === "full" ? needsSetup.get(profile.agent.slug) : undefined
-              }
-              onSetUp={(backendId) =>
-                backendRegistry[backendId].openInstallUI(plugin.app, plugin.manifest)
-              }
-            />
-          )
-        }
-      >
-        <div ref={chatContainerRef} className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
-          <div className="tw-h-full">
-            <div className="tw-relative tw-flex tw-h-full tw-flex-col">
-              <AgentHomeReleaseUpdate
-                currentVersion={plugin.manifest.version}
-                visible={isLanding && !isProjectLanding}
+        {createAnchor && (
+          <CreateProjectPanel
+            anchorEl={createAnchor}
+            onClose={() => setCreateAnchor(null)}
+            onSave={persistCreateProject}
+          />
+        )}
+        <AgentProfileCover
+          profile={
+            profile.agent &&
+            customAgents && (
+              <AgentProfile
+                agent={profile.agent}
+                app={app}
+                manager={manager}
+                store={customAgents}
+                hiddenChats={hiddenAgentChats}
+                hostSessionId={sessionId}
+                getModels={getAgentModelChoices}
+                onBack={leaveProfile}
+                onNewChat={startChatFromProfile}
+                setupProblem={
+                  customAgentsGate === "full" ? needsSetup.get(profile.agent.slug) : undefined
+                }
+                onSetUp={(backendId) =>
+                  backendRegistry[backendId].openInstallUI(plugin.app, plugin.manifest)
+                }
               />
-              {!isProjectLanding && dropOverlay}
-              <div
-                className={
-                  isLanding
-                    ? "tw-flex tw-size-full tw-flex-col tw-overflow-y-auto tw-px-2"
-                    : "tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
-                }
-                data-agent-landing={
-                  isProjectLanding ? "project" : isLanding ? "global" : "conversation"
-                }
-              >
-                <AgentModeStatus manager={manager} plugin={plugin} onInstallClick={handleInstall} />
-                <ConnectorsAttentionBanner manager={plugin.connectionManager} />
-                {/* An archived chat stays open, so the chat says so and offers the way back to the lists.
+            )
+          }
+        >
+          <div
+            ref={chatContainerRef}
+            className="tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+          >
+            <div className="tw-h-full">
+              <div className="tw-relative tw-flex tw-h-full tw-flex-col">
+                <AgentHomeReleaseUpdate
+                  currentVersion={plugin.manifest.version}
+                  visible={isLanding && !isProjectLanding}
+                />
+                {!isProjectLanding && dropOverlay}
+                <div
+                  className={
+                    isLanding
+                      ? "tw-flex tw-size-full tw-flex-col tw-overflow-y-auto tw-px-2"
+                      : "tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+                  }
+                  data-agent-landing={
+                    isProjectLanding ? "project" : isLanding ? "global" : "conversation"
+                  }
+                >
+                  <AgentModeStatus
+                    manager={manager}
+                    plugin={plugin}
+                    onInstallClick={handleInstall}
+                  />
+                  <ConnectorsAttentionBanner manager={plugin.connectionManager} />
+                  {/* An archived chat stays open, so the chat says so and offers the way back to the lists.
                     https://github.com/Brevilabs/obsidian-copilot-private/issues/968 */}
-                {!isLanding && activeChatArchived && (
-                  <AgentStatusCard
-                    layout="row"
-                    message="This chat is archived."
-                    action={{
-                      label: "Unarchive",
-                      onClick: () => safeAsyncHandler(handleSetActiveChatArchived)(false),
-                    }}
-                  />
-                )}
-                {isLanding ? (
-                  <AgentLandingStack
-                    compactHero={shortPane}
-                    hero={hero}
-                    composer={
-                      <>
-                        {queuedMessagesNode}
-                        {isProjectLanding ? (
-                          // The project home's Files tab takes its own drops, so only the message box shows the attach
-                          // overlay there. https://github.com/Brevilabs/obsidian-copilot-private/issues/461
-                          <div className="tw-relative">
-                            {composerNode}
-                            {dropOverlay}
-                          </div>
+                  {!isLanding && activeChatArchived && (
+                    <AgentStatusCard
+                      layout="row"
+                      message="This chat is archived."
+                      action={{
+                        label: "Unarchive",
+                        onClick: () => safeAsyncHandler(handleSetActiveChatArchived)(false),
+                      }}
+                    />
+                  )}
+                  {isLanding ? (
+                    <AgentLandingStack
+                      compactHero={shortPane}
+                      hero={hero}
+                      composer={
+                        <>
+                          {queuedMessagesNode}
+                          {isProjectLanding ? (
+                            // The project home's Files tab takes its own drops, so only the message box shows the attach
+                            // overlay there. https://github.com/Brevilabs/obsidian-copilot-private/issues/461
+                            <div className="tw-relative">
+                              {composerNode}
+                              {dropOverlay}
+                            </div>
+                          ) : (
+                            <>
+                              {composerNode}
+                              {customAgentsGate === "full" && firstAgentBannerVisible && (
+                                <FirstAgentBanner
+                                  onCreate={openCreateAgentDialog}
+                                  onDismiss={dismissFirstAgentBanner}
+                                />
+                              )}
+                            </>
+                          )}
+                        </>
+                      }
+                      shelf={
+                        isProjectLanding ? (
+                          <AgentHomeShelf
+                            key={activeProjectId}
+                            sections={projectLandingSections}
+                            activeSectionId={projectShelfTab}
+                            onSectionSelect={setProjectShelfTab}
+                          />
                         ) : (
-                          <>
-                            {composerNode}
-                            {customAgentsGate === "full" && firstAgentBannerVisible && (
-                              <FirstAgentBanner
-                                onCreate={openCreateAgentDialog}
-                                onDismiss={dismissFirstAgentBanner}
-                              />
-                            )}
-                          </>
-                        )}
-                      </>
-                    }
-                    shelf={
-                      isProjectLanding ? (
-                        <AgentHomeShelf
-                          key={activeProjectId}
-                          sections={projectLandingSections}
-                          activeSectionId={projectShelfTab}
-                          onSectionSelect={setProjectShelfTab}
-                        />
-                      ) : (
-                        <AgentHomeShelf
-                          sections={landingSections}
-                          activeSectionId={globalShelfTab}
-                          onSectionSelect={setGlobalShelfTab}
-                        />
-                      )
-                    }
-                  />
-                ) : (
-                  <AgentTasksProvider tasks={tasks} openTask={handleOpenTask}>
-                    {detailTask ? (
-                      <TaskDetailView
-                        task={detailTask}
-                        status={taskDisplayStatus(detailTask, pendingToolPermissions)}
-                        messages={backend.getTaskMessages(detailTask.toolCallId)}
-                        app={app}
-                        onBack={handleCloseTask}
-                        chatAwaitsAnswer={
-                          pendingToolPermissions.length > 0 || pendingAskUserQuestions.length > 0
-                        }
-                      />
-                    ) : detailRun ? (
-                      <ChatAskedAgentView
-                        run={detailRun}
-                        chat={activeSession}
-                        hiddenChats={hiddenAgentChats}
-                        messages={messages}
-                        agents={chatAgents.agents}
-                        app={app}
-                        onBack={handleCloseTask}
-                      />
-                    ) : null}
-                    {/* The chat stays laid out, invisible, under a task's view: hiding it with display none collapses its scroller, which then jumps to the end on Back. https://github.com/Brevilabs/obsidian-copilot-private/issues/749 */}
-                    <div
-                      ref={setTranscriptEl}
-                      className={cn(
-                        "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col",
-                        detailOpen && "tw-invisible tw-absolute tw-inset-0"
-                      )}
-                    >
-                      <ChatQuotePopover
-                        scopeEl={transcriptEl}
-                        container={rootEl}
-                        quotes={draft.quotes}
-                        setQuotes={setQuotes}
-                        opened={openedQuote}
-                        onOpenedChange={setOpenedQuote}
-                      />
-                      <ChatAgentsContext.Provider value={chatAgents}>
-                        <ChatRunsContext.Provider value={hasRun}>
-                          <AgentChatMessages
-                            sourcePath={activeSourcePath}
-                            key={sessionId}
-                            messages={messages}
-                            plugin={plugin}
-                            currentPlan={currentPlan}
-                            pendingToolPermissions={pendingToolPermissions}
-                            pendingAskUserQuestions={pendingAskUserQuestions}
-                            chatBackend={backend}
-                            isLoading={isLoading}
-                            chatStates={chatStates}
-                            onContinueFrom={handleContinueFrom}
+                          <AgentHomeShelf
+                            sections={landingSections}
+                            activeSectionId={globalShelfTab}
+                            onSectionSelect={setGlobalShelfTab}
                           />
-                        </ChatRunsContext.Provider>
-                      </ChatAgentsContext.Provider>
-                      {queuedMessagesNode}
-                      <AgentChatControls
-                        onCopyChatLink={
-                          activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
-                        }
-                        getChatBookmarkState={
-                          activeSession?.hasUserVisibleMessages()
-                            ? getActiveChatBookmarkState
-                            : undefined
-                        }
-                        onSetChatBookmarked={handleSetActiveChatBookmarked}
-                        chatArchived={activeChatArchived}
-                        onSetChatArchived={
-                          activeSession?.hasUserVisibleMessages()
-                            ? handleSetActiveChatArchived
-                            : undefined
-                        }
-                        onOpenChatNote={handleOpenChatNote}
-                        onReportError={handleReportError}
-                        onNewChat={handleNewChat}
-                        onSaveAsNote={handleSaveAsNote}
-                        chatHistoryItems={chatHistoryItems}
-                        onLoadHistory={handleLoadChatHistory}
-                        onLoadChat={openSavedChat}
-                        onUpdateChatTitle={handleUpdateChatTitle}
-                        onDeleteChat={handleDeleteChat}
-                        onCloseSession={handleCloseSession}
-                        openChatIds={openChatIds}
-                        runningChatIds={runningChatIds}
-                        onOpenSourceFile={handleOpenSourceFile}
-                        usageMeter={<AgentContextMeter backend={backend} />}
-                        tasksIndicator={
-                          <RunningTasksIndicator
-                            tasks={tasks}
-                            permissions={pendingToolPermissions}
-                            onOpenTask={handleOpenTask}
-                            onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
-                            container={rootEl}
-                            runs={runningAgents}
-                          />
-                        }
-                      />
-                      {lockedChatAgent ? (
-                        <LockedAgentChat
-                          name={lockedChatAgent.name}
-                          onNewChat={handleNewChat}
-                          onUnlock={(ownerWindow) => unlockCustomAgents(app, ownerWindow)}
-                          setup={
-                            customAgentsGate !== "locked" && chatSetupProblem
-                              ? {
-                                  reason: agentSetupReason(lockedChatAgent.name, chatSetupProblem),
-                                  onOpenProfile: () => openProfile(lockedChatAgent.slug),
-                                }
-                              : undefined
+                        )
+                      }
+                    />
+                  ) : (
+                    <AgentTasksProvider tasks={tasks} openTask={handleOpenTask}>
+                      {detailTask ? (
+                        <TaskDetailView
+                          task={detailTask}
+                          status={taskDisplayStatus(detailTask, pendingToolPermissions)}
+                          messages={backend.getTaskMessages(detailTask.toolCallId)}
+                          app={app}
+                          onBack={handleCloseTask}
+                          chatAwaitsAnswer={
+                            pendingToolPermissions.length > 0 || pendingAskUserQuestions.length > 0
                           }
                         />
-                      ) : (
-                        composerNode
-                      )}
-                    </div>
-                  </AgentTasksProvider>
-                )}
+                      ) : detailRun ? (
+                        <ChatAskedAgentView
+                          run={detailRun}
+                          chat={activeSession}
+                          hiddenChats={hiddenAgentChats}
+                          messages={messages}
+                          agents={chatAgents.agents}
+                          app={app}
+                          onBack={handleCloseTask}
+                        />
+                      ) : null}
+                      {/* The chat stays laid out, invisible, under a task's view: hiding it with display none collapses its scroller, which then jumps to the end on Back. https://github.com/Brevilabs/obsidian-copilot-private/issues/749 */}
+                      <div
+                        ref={setTranscriptEl}
+                        className={cn(
+                          "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col",
+                          detailOpen && "tw-invisible tw-absolute tw-inset-0"
+                        )}
+                      >
+                        <ChatQuotePopover
+                          scopeEl={transcriptEl}
+                          container={rootEl}
+                          quotes={draft.quotes}
+                          setQuotes={setQuotes}
+                          opened={openedQuote}
+                          onOpenedChange={setOpenedQuote}
+                        />
+                        <ChatAgentsContext.Provider value={chatAgents}>
+                          <ChatRunsContext.Provider value={hasRun}>
+                            <AgentChatMessages
+                              sourcePath={activeSourcePath}
+                              key={sessionId}
+                              messages={messages}
+                              plugin={plugin}
+                              currentPlan={currentPlan}
+                              pendingToolPermissions={pendingToolPermissions}
+                              pendingAskUserQuestions={pendingAskUserQuestions}
+                              chatBackend={backend}
+                              isLoading={isLoading}
+                              chatStates={chatStates}
+                              onContinueFrom={handleContinueFrom}
+                            />
+                          </ChatRunsContext.Provider>
+                        </ChatAgentsContext.Provider>
+                        {queuedMessagesNode}
+                        <AgentChatControls
+                          onCopyChatLink={
+                            activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
+                          }
+                          getChatBookmarkState={
+                            activeSession?.hasUserVisibleMessages()
+                              ? getActiveChatBookmarkState
+                              : undefined
+                          }
+                          onSetChatBookmarked={handleSetActiveChatBookmarked}
+                          chatArchived={activeChatArchived}
+                          onSetChatArchived={
+                            activeSession?.hasUserVisibleMessages()
+                              ? handleSetActiveChatArchived
+                              : undefined
+                          }
+                          onOpenChatNote={handleOpenChatNote}
+                          onReportError={handleReportError}
+                          onNewChat={handleNewChat}
+                          onSaveAsNote={handleSaveAsNote}
+                          chatHistoryItems={chatHistoryItems}
+                          onLoadHistory={handleLoadChatHistory}
+                          onLoadChat={openSavedChat}
+                          onUpdateChatTitle={handleUpdateChatTitle}
+                          onDeleteChat={handleDeleteChat}
+                          onCloseSession={handleCloseSession}
+                          openChatIds={openChatIds}
+                          runningChatIds={runningChatIds}
+                          onOpenSourceFile={handleOpenSourceFile}
+                          usageMeter={<AgentContextMeter backend={backend} />}
+                          tasksIndicator={
+                            <RunningTasksIndicator
+                              tasks={tasks}
+                              permissions={pendingToolPermissions}
+                              onOpenTask={handleOpenTask}
+                              onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
+                              container={rootEl}
+                              runs={runningAgents}
+                            />
+                          }
+                        />
+                        {lockedChatAgent ? (
+                          <LockedAgentChat
+                            name={lockedChatAgent.name}
+                            onNewChat={handleNewChat}
+                            onUnlock={(ownerWindow) => unlockCustomAgents(app, ownerWindow)}
+                            setup={
+                              customAgentsGate !== "locked" && chatSetupProblem
+                                ? {
+                                    reason: agentSetupReason(
+                                      lockedChatAgent.name,
+                                      chatSetupProblem
+                                    ),
+                                    onOpenProfile: () => openProfile(lockedChatAgent.slug),
+                                  }
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          composerNode
+                        )}
+                      </div>
+                    </AgentTasksProvider>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </AgentProfileCover>
+        </AgentProfileCover>
+      </div>
     </div>
   );
 };

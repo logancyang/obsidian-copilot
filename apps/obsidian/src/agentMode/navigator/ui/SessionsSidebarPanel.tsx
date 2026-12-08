@@ -26,7 +26,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { useKeyboardFocusWithin } from "@/hooks/useKeyboardFocusWithin";
@@ -49,7 +48,15 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Archive, ChevronRight, MoreHorizontal, Plus, Search, SquarePen } from "lucide-react";
+import {
+  Archive,
+  ChevronRight,
+  MoreHorizontal,
+  PanelRightClose,
+  Plus,
+  Search,
+  SquarePen,
+} from "lucide-react";
 import React, { useCallback, useId, useMemo, useRef, useState } from "react";
 
 interface SessionsSidebarPanelProps {
@@ -75,6 +82,7 @@ interface SessionsSidebarPanelProps {
   onCreateProject: (name: string) => Promise<void>;
   onProjectDeleted: (projectId: string) => void;
   onViewArchived: () => void;
+  onClose: () => void;
 }
 
 interface GroupProps {
@@ -264,6 +272,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
   onCreateProject,
   onProjectDeleted,
   onViewArchived,
+  onClose,
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -382,12 +391,9 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
 
   return (
     <div className="tw-flex tw-size-full tw-min-h-0 tw-flex-col tw-gap-2 tw-p-2">
-      <div className="tw-flex tw-items-center tw-gap-1 tw-@container/sidebar-header">
-        <h2 className="tw-m-0 tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-1 tw-pl-2 tw-text-ui-medium tw-font-semibold tw-text-normal">
-          <CopilotBrandIcon className="tw-size-5 tw-shrink-0" />
-          <span className="tw-truncate">Copilot</span>
-        </h2>
-        {/* New chat keeps its label only while at least 16px stays between it and the Copilot title, and drops to its icon
+      <div className="-tw-mx-2 tw-flex tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-px-2 tw-pb-2 tw-@container/sidebar-header">
+        <span className="tw-flex-1" />
+        {/* New chat keeps its label only while the header has room for it beside the other actions, and drops to its icon
             otherwise; the label stays as its screen-reader name, since an aria-label would show as a tooltip.
             Obsidian's grey focus shadow beats the Button ring and barely shows beside the accent fill, so focus adds an outline.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/802 */}
@@ -400,7 +406,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
           onClick={onNewChat}
         >
           <SquarePen className="tw-size-4" />
-          <span className="tw-sr-only @[272px]/sidebar-header:tw-not-sr-only">New chat</span>
+          <span className="tw-sr-only @[220px]/sidebar-header:tw-not-sr-only">New chat</span>
         </Button>
         <Button
           variant="ghost2"
@@ -433,6 +439,16 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Button
+          variant="ghost2"
+          size="icon"
+          aria-label="Close Copilot Navigator"
+          title="Close Copilot Navigator"
+          className="tw-size-8 tw-shrink-0"
+          onClick={onClose}
+        >
+          <PanelRightClose className="tw-size-4" />
+        </Button>
       </div>
       {searchOpen && (
         <div onKeyDown={closeSearchOnEscape}>
