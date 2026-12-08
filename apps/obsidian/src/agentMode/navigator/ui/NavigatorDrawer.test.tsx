@@ -1,5 +1,9 @@
 import { ensureNavigatorEntitlement } from "@/agentMode/navigator/navigatorEntitlement";
-import { NavigatorDrawer, NavigatorDrawerFrame } from "@/agentMode/navigator/ui/NavigatorDrawer";
+import {
+  NavigatorDrawer,
+  NavigatorDrawerFrame,
+  useNavigatorReplacesRecentChats,
+} from "@/agentMode/navigator/ui/NavigatorDrawer";
 import type { SessionsSidebarProps } from "@/agentMode/navigator/ui/SessionsSidebar";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import {
@@ -9,7 +13,7 @@ import {
 } from "@/agentMode/ui/testing/navigatorAccess";
 import { AppContext } from "@/context";
 import type CopilotPlugin from "@/main";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
 
@@ -224,6 +228,37 @@ describe("NavigatorDrawer", () => {
       await settle(false);
 
       expect(mockOpenUpsell).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("useNavigatorReplacesRecentChats()", () => {
+    it.each([
+      { who: "a Supporter whose token carries navigator", access: "supporter", expected: true },
+      {
+        who: "a Supporter whose stored token is still verifying",
+        access: "unverified",
+        expected: true,
+      },
+      { who: "a Plus user without navigator", access: "plus-without-navigator", expected: false },
+      { who: "a free user", access: "free", expected: false },
+    ] as const)(
+      "is $expected for $who, so only users without the Navigator keep Recent chats on the home, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103",
+      async ({ access, expected }) => {
+        await setNavigatorAccess(access);
+
+        const { result } = renderHook(() => useNavigatorReplacesRecentChats());
+
+        expect(result.current).toBe(expected);
+      }
+    );
+
+    it("brings Recent chats back once a stored token turns out to lack navigator, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      await setNavigatorAccess("unverified");
+      const { result } = renderHook(() => useNavigatorReplacesRecentChats());
+
+      await act(() => verifyStoredToken(false));
+
+      expect(result.current).toBe(false);
     });
   });
 });

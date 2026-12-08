@@ -128,3 +128,9 @@ export function NavigatorDrawer({
     </NavigatorDrawerFrame>
   );
 }
+
+export function useNavigatorReplacesRecentChats(): boolean {
+  // The Navigator lists every chat one click from the home, so a Recent chats tab beside it repeats the same list; a token still verifying counts as access, so a Supporter's Recent chats never flashes in and out.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+  return useIsNavigatorEnabled() !== false;
+}
