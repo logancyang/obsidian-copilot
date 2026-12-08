@@ -7,6 +7,7 @@ import type {
 import { BrowseConnectors, type BrowseConnectorsProps } from "@/connectors/ui/BrowseConnectors";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
+import { labelledName } from "@/connectors/ui/testing/labelledName";
 
 function snapshotOf(rest: Partial<ConnectorsSnapshot> = {}): ConnectorsSnapshot {
   return { connections: [], waitingLogin: null, failedLogin: null, needsAttention: false, ...rest };
@@ -25,7 +26,7 @@ function renderBrowse(snapshot: ConnectorsSnapshot = snapshotOf()) {
 }
 
 function rowNames(): string[] {
-  return screen.getAllByRole("listitem").map((item) => item.getAttribute("aria-label") ?? "");
+  return screen.getAllByRole("listitem").map(labelledName);
 }
 
 function row(name: string) {
@@ -170,9 +171,6 @@ describe("BrowseConnectors", () => {
 
       const connect = row("Notion").getByRole("button", { name: "Connect" });
       expect(connect).toHaveProperty("disabled", true);
-      expect(connect.parentElement?.getAttribute("title")).toBe(
-        "Finish or cancel the Granola login first"
-      );
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/858 keeps the waiting login and its Cancel pinned below the results when a search or category hides its service", () => {

@@ -262,13 +262,9 @@ export const BasicSettings: React.FC = () => {
               }}
               placeholder="copilot"
               className="tw-w-full sm:tw-w-[160px]"
-              aria-label="Copilot folder"
+              label="Copilot folder"
             />
-            <Button
-              variant="secondary"
-              onClick={applyFolderChange}
-              aria-label="Apply Copilot folder"
-            >
+            <Button variant="secondary" onClick={applyFolderChange}>
               Apply
             </Button>
             <Button
@@ -276,7 +272,6 @@ export const BasicSettings: React.FC = () => {
               size="icon"
               onClick={() => revealFolderInExplorer(app, settings.copilotFolder)}
               aria-label="Open Copilot folder"
-              title="Open Copilot folder"
             >
               <Folder className="tw-size-4" />
             </Button>

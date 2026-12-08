@@ -8,7 +8,6 @@ interface InstallBadgeSpec {
   variant: "outline" | "destructive" | "success";
   showCheck?: boolean;
   showAlert?: boolean;
-  title?: string;
 }
 
 export function installBadge(
@@ -22,10 +21,10 @@ export function installBadge(
     return { label: "Checking…", variant: "outline" };
   }
   if (state.kind === "incompatible") {
-    return { label: "Incompatible version", variant: "destructive", title: state.message };
+    return { label: "Incompatible version", variant: "destructive" };
   }
   if (state.kind === "error") {
-    return { label: "Error", variant: "destructive", title: state.message };
+    return { label: "Error", variant: "destructive" };
   }
   return null;
 }
@@ -50,7 +49,7 @@ const CONFIG_STATUS_BADGES: Record<InstallState["kind"], InstallBadgeSpec> = {
 };
 
 const StatusBadge: React.FC<{ spec: InstallBadgeSpec }> = ({ spec }) => (
-  <Badge variant={spec.variant} className="tw-gap-1" title={spec.title}>
+  <Badge variant={spec.variant} className="tw-gap-1">
     {spec.showCheck && <Check aria-hidden className="tw-size-icon-xs" />}
     {spec.showAlert && <AlertTriangle aria-hidden className="tw-size-icon-xs" />}
     {spec.label}

@@ -2,7 +2,7 @@ import {
   AssistantResponseFooter,
   type AssistantResponseFooterProps,
 } from "@/components/ui/AssistantResponseFooter";
-import { formatMessageClock, formatMessageDateTime } from "@/lib/messageTime";
+import { formatMessageClock } from "@/lib/messageTime";
 import { render, screen } from "@testing-library/react";
 import { Platform } from "obsidian";
 import React from "react";
@@ -33,11 +33,11 @@ describe("AssistantResponseFooter", () => {
       expect(container.querySelector("[data-response-footer-leading]")).not.toBeNull();
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 shows the time as a short clock time with the full date and time as its tooltip", () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 shows the time as a short clock time without a hover tooltip", () => {
       const { container } = renderFooter({ timestampMs: SENT_AT, actions: undefined });
 
       const time = screen.getByText(SENT_CLOCK);
-      expect(time.getAttribute("title")).toBe(formatMessageDateTime(SENT_AT));
+      expect(time.hasAttribute("title")).toBe(false);
       expect(container.querySelector("[data-response-footer-leading]")).toBeNull();
       expect(container.querySelector("[data-response-footer-actions]")).toBeNull();
     });

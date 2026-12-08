@@ -467,17 +467,19 @@ describe("AgentProfileView", () => {
 
     it("shows the agent's model, or the default model for an agent that has none", () => {
       renderProfile({ agent: agent({ model: { baseModelId: "sonnet", effort: "medium" } }) });
-      expect(screen.getByTitle("Model · effort").textContent).toContain("Sonnet 5.5");
+      expect(screen.getByRole("button", { name: /Sonnet 5\.5/ }).textContent).toContain(
+        "Sonnet 5.5"
+      );
 
       document.body.innerHTML = "";
       renderProfile({ agent: agent({ model: null }) });
-      expect(screen.getByTitle("Model · effort").textContent).toContain("Opus 5.5");
+      expect(screen.getByRole("button", { name: /Opus 5\.5/ }).textContent).toContain("Opus 5.5");
     });
 
     it(`sets the model future chats start on from the model list (${ISSUE})`, async () => {
       const { onChangeModel, onBack } = renderProfile();
 
-      fireEvent.click(screen.getByTitle("Model · effort"));
+      fireEvent.click(screen.getByRole("button", { name: /Opus 5\.5/ }));
       const sonnet = await screen.findByRole("option", { name: /Sonnet 5\.5/ });
       fireEvent.click(sonnet);
       fireEvent.keyDown(sonnet, { key: "Escape" });
@@ -513,7 +515,7 @@ describe("AgentProfileView", () => {
       expect(
         screen.getByText("Locked until you enter a valid Supporter license key")
       ).not.toBeNull();
-      expect(screen.getByTitle("Model · effort").hasAttribute("disabled")).toBe(true);
+      expect(screen.getByRole("button", { name: /Opus 5\.5/ }).hasAttribute("disabled")).toBe(true);
       expect(
         screen
           .getAllByRole("button")
@@ -545,7 +547,9 @@ describe("AgentProfileView", () => {
 
       expect(screen.getByText(reason)).not.toBeNull();
       expect(screen.getByRole("alert").textContent).toBe("Pick a model that runs on this device.");
-      expect(screen.getByTitle("Model · effort").hasAttribute("disabled")).toBe(false);
+      expect(screen.getByRole("button", { name: /Opus 5\.5/ }).hasAttribute("disabled")).toBe(
+        false
+      );
       expect(screen.getByRole("button", { name: "Rename Coco" })).not.toBeNull();
       const newChat = screen.getByRole("button", { name: "New chat with Coco" });
       expect(newChat.getAttribute("aria-disabled")).toBe("true");

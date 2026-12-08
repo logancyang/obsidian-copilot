@@ -263,7 +263,7 @@ describe("RelevantNotes", () => {
       const onAddToChat = jest.fn();
       render(<RelevantNotes onAddToChat={onAddToChat} />);
 
-      fireEvent.click(await screen.findByTitle("Add to chat"));
+      fireEvent.click(await screen.findByLabelText("Add to chat"));
 
       expect(onAddToChat).toHaveBeenCalledWith(expect.objectContaining({ path: "Target.md" }));
     });

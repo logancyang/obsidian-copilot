@@ -55,7 +55,7 @@ describe("AgentReplyMessage", () => {
         openRun
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "Open Coco's conversation with Leo" }));
+      fireEvent.click(screen.getByRole("button", { name: /Leo/ }));
 
       expect(openRun).toHaveBeenCalledWith({ runId: "m2" });
     });

@@ -78,11 +78,17 @@ const MiyoNoteRow: React.FC<MiyoNoteRowProps> = ({ note, onOpen }) => {
   const location = [note.folder, separator === -1 ? undefined : note.path.slice(0, separator)]
     .filter(Boolean)
     .join("/");
+  const fullPath = [note.folder, note.path].filter(Boolean).join("/");
   const content = (
     <>
-      <span className="tw-min-w-0 tw-truncate">{name}</span>
+      <span className="tw-min-w-0 tw-truncate" title={fullPath}>
+        {name}
+      </span>
       {location ? (
-        <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-xs tw-text-muted">
+        <span
+          className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-xs tw-text-muted"
+          title={fullPath}
+        >
           {location}
         </span>
       ) : null}
@@ -92,14 +98,10 @@ const MiyoNoteRow: React.FC<MiyoNoteRowProps> = ({ note, onOpen }) => {
   // Notes from other Miyo folders live outside the vault, so Obsidian cannot open them.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/735
   if (note.folder !== undefined) {
-    return (
-      <div title={`${note.folder}/${note.path}`} className={cn(toolCardRowClass, "tw-text-muted")}>
-        {content}
-      </div>
-    );
+    return <div className={cn(toolCardRowClass, "tw-text-muted")}>{content}</div>;
   }
   return (
-    <ToolCardRowButton title={note.path} {...openLinkClickProps((pane) => onOpen(note.path, pane))}>
+    <ToolCardRowButton {...openLinkClickProps((pane) => onOpen(note.path, pane))}>
       {content}
     </ToolCardRowButton>
   );

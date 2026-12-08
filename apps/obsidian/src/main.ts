@@ -46,7 +46,6 @@ import {
   EVENT_NAMES,
   PLAN_PREVIEW_VIEW_TYPE,
   RELEVANT_NOTES_VIEWTYPE,
-  SESSIONS_SIDEBAR_VIEWTYPE,
   SHARED_VIEW_TYPES,
   TURN_DIFF_VIEW_TYPE,
 } from "@/constants";
@@ -97,6 +96,7 @@ import {
   LEGACY_INDEX_CLEANUP_STORAGE_KEY,
 } from "@/settings/migrations/legacyIndexRemovalMigration";
 import { CopilotSettingTab } from "@/settings/SettingsPage";
+import { openCopilotSettings } from "@/settings/openSettings";
 import {
   type CopilotSettings,
   getSettings,
@@ -192,7 +192,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private CopilotAgentView?: typeof import("@/agentMode").CopilotAgentView;
   private PlanPreviewView?: typeof import("@/agentMode").PlanPreviewView;
   private TurnDiffView?: typeof import("@/agentMode").TurnDiffView;
-  private SessionsSidebarView?: typeof import("@/agentMode").SessionsSidebarView;
   private agentModelDiscoveryUnsubscriber?: () => void;
   modelManagement!: ModelManagementApi;
   selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
@@ -396,10 +395,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       const [
         {
           CopilotAgentView,
-          SessionsSidebarView,
           PlanPreviewView,
           TurnDiffView,
           closeRestoredTurnDiffs,
+          closeRetiredNavigatorLeaves,
           registerTurnDiffCommands,
           acpFrameSink,
           createAgentSessionManager,
@@ -411,10 +410,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         { wireAgentModelDiscovery },
       ] = agentMode;
       this.CopilotAgentView = CopilotAgentView;
-      this.SessionsSidebarView = SessionsSidebarView;
       this.PlanPreviewView = PlanPreviewView;
       this.TurnDiffView = TurnDiffView;
       closeRestoredTurnDiffs(this.app.workspace);
+      closeRetiredNavigatorLeaves(this.app.workspace);
       registerTurnDiffCommands(this);
 
       const adapter = this.app.vault.adapter;
@@ -532,23 +531,13 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       RELEVANT_NOTES_VIEWTYPE,
       (leaf) => new RelevantNotesView(leaf, (note) => void this.addNoteToActiveChat(note))
     );
-    if (
-      this.CopilotAgentView &&
-      this.SessionsSidebarView &&
-      this.PlanPreviewView &&
-      this.TurnDiffView
-    ) {
+    if (this.CopilotAgentView && this.PlanPreviewView && this.TurnDiffView) {
       const AgentView = this.CopilotAgentView;
-      const SidebarView = this.SessionsSidebarView;
       const PreviewView = this.PlanPreviewView;
       const DiffView = this.TurnDiffView;
       this.startedViewCreators.set(
         CHAT_AGENT_VIEWTYPE,
         (leaf) => new AgentView(leaf, this, customAgents, hiddenAgentChats)
-      );
-      this.startedViewCreators.set(
-        SESSIONS_SIDEBAR_VIEWTYPE,
-        (leaf) => new SidebarView(leaf, this, customAgents)
       );
       this.startedViewCreators.set(PLAN_PREVIEW_VIEW_TYPE, (leaf) => new PreviewView(leaf));
       this.startedViewCreators.set(TURN_DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf));
@@ -1046,6 +1035,15 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   async deactivateAgentView() {
     this.app.workspace.detachLeavesOfType(CHAT_AGENT_VIEWTYPE);
+  }
+
+  openCopilotSettings(ownerWindow: Window): void {
+    openCopilotSettings(this.app, ownerWindow, "basic");
+  }
+
+  async openCopilotNavigator(): Promise<void> {
+    const view = (await this.activateAgentView())?.view;
+    if (this.isCopilotAgentView(view)) view.eventTarget.queueOpenNavigator();
   }
 
   async activateRelevantNotesView(): Promise<WorkspaceLeaf | null> {

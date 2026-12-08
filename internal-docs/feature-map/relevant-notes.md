@@ -9,7 +9,7 @@ Notes related to the current note or chat, found by Miyo, in the start screen's 
 - rn-preview: hovering a note shows a preview of it with its `Similarity`, `Add to chat`, and `Open note`.
 - rn-add-to-chat: `Add to chat` attaches the note to the [chat input](chat-input.md).
 - rn-open: `Open note` or the note's title opens it in a new tab.
-- rn-live: the `Live` switch ("Re-rank these notes while you write") re-ranks the notes as the source changes.
+- rn-live: the `Live` switch re-ranks the notes as the source changes.
 - rn-pane: `Open in separate pane` in the [start screen](start-screen.md)'s shelf, or the `Open Relevant Notes` command, opens the standalone pane.
 - rn-miyo: with Miyo off, the list offers `Add semantic matches with Miyo`, `Download Miyo`, and `Set up in Copilot`; other Miyo states, such as `Miyo is not connected`, explain why there are no matches.
 

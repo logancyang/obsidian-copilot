@@ -72,7 +72,7 @@ describe("SessionsSidebarRow", () => {
     ] as const)("labels a %s row with its status icon", (status, label) => {
       renderRow({ status });
 
-      expect(screen.getByLabelText(label)).toBeTruthy();
+      expect(screen.getByText(label)).toBeTruthy();
     });
 
     it("shows no status icon on an idle row", () => {
@@ -87,31 +87,31 @@ describe("SessionsSidebarRow", () => {
       renderRow({ isSessionOpen: true });
 
       const row = screen.getByRole("button", { name: /Plan the fall launch/ });
-      expect(within(row).getByLabelText("Running")).toBeTruthy();
+      expect(within(row).getByText("Running")).toBeTruthy();
     });
 
     it("shows only the more urgent status when a chat with a live session is also running for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
       renderRow({ isSessionOpen: true, status: "running" });
 
-      expect(screen.getByLabelText("Responding")).toBeTruthy();
-      expect(screen.queryByLabelText("Running")).toBeNull();
+      expect(screen.getByText("Responding")).toBeTruthy();
+      expect(screen.queryByText("Running")).toBeNull();
     });
 
     it("swaps the green Running dot for a bell in the spinner's accent color and bolds the title of a chat with an unseen result for https://github.com/Brevilabs/obsidian-copilot-private/issues/890", () => {
       renderRow({ isSessionOpen: true, status: "unread" });
 
       const row = screen.getByRole("button", { name: /Plan the fall launch/ });
-      const bell = within(row).getByLabelText("Unread result").querySelector("svg")!;
+      const bell = within(row).getByText("Unread result").parentElement!.querySelector("svg")!;
       expect(bell.getAttribute("class")).toContain("lucide-bell");
       expect(bell.getAttribute("class")).toContain("tw-text-accent");
-      expect(within(row).queryByLabelText("Running")).toBeNull();
+      expect(within(row).queryByText("Running")).toBeNull();
       expect(within(row).getByText("Plan the fall launch").className).toContain("tw-font-semibold");
     });
 
     it("marks a chat waiting for permission with a red circled question mark for https://github.com/Brevilabs/obsidian-copilot-private/issues/890", () => {
       renderRow({ status: "waiting" });
 
-      const icon = screen.getByLabelText("Waiting for permission").querySelector("svg")!;
+      const icon = screen.getByText("Waiting for permission").parentElement!.querySelector("svg")!;
       expect(icon.getAttribute("class")).toContain("lucide-circle-help");
       expect(icon.getAttribute("class")).toContain("tw-text-error");
     });
@@ -119,7 +119,7 @@ describe("SessionsSidebarRow", () => {
     it("shows the Unread result bell on a chat whose agent has stopped for https://github.com/Brevilabs/obsidian-copilot-private/issues/890", () => {
       renderRow({ isSessionOpen: false, status: "unread" });
 
-      expect(screen.getByLabelText("Unread result")).toBeTruthy();
+      expect(screen.getByText("Unread result")).toBeTruthy();
     });
 
     it("shows a seen chat's title at normal weight for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
@@ -212,7 +212,7 @@ describe("SessionsSidebarRow", () => {
 
       const row = screen.getByRole("button", { name: /Plan the fall launch/ });
       const title = within(row).getByText("Plan the fall launch");
-      const status = within(row).getByLabelText("Waiting for permission");
+      const status = within(row).getByText("Waiting for permission");
       expect(title.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(row.querySelector(".tw-order-first")).toBeNull();
     });
@@ -230,7 +230,7 @@ describe("SessionsSidebarRow", () => {
     it("keeps the status's space and overlays the hover actions on the row's right end, so hovering moves nothing, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
       renderRow({ isSessionOpen: true });
 
-      const statusSlot = screen.getByLabelText("Running").parentElement!;
+      const statusSlot = screen.getByText("Running").parentElement!.parentElement!;
       expect(statusSlot.className).toContain("group-hover:tw-invisible");
       expect(statusSlot.className).not.toContain("group-hover:tw-hidden");
       expect(screen.getByRole("button", { name: "Pin chat" }).parentElement!.className).toContain(
@@ -295,7 +295,7 @@ describe("SessionsSidebarRow", () => {
       });
 
       expect(within(openRowMenu()).queryByRole("menuitem", { name: "Shut down" })).toBeNull();
-      expect(screen.queryByLabelText("Running")).toBeNull();
+      expect(screen.queryByText("Running")).toBeNull();
     });
 
     it("labels a pinned chat with the name of its project for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {

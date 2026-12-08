@@ -539,7 +539,7 @@ export const MiyoSettings: React.FC = () => {
                     description="Only the current vault, or everything Miyo has indexed."
                     control={
                       <SegmentedControl
-                        aria-label="Search scope"
+                        label="Search scope"
                         options={[
                           { label: "Current vault", value: "current" },
                           { label: "Unrestricted", value: "unrestricted" },

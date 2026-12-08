@@ -28,7 +28,7 @@ export function RenameChatForm({
       }}
     >
       <Input
-        aria-label="Chat title"
+        label="Chat title"
         value={title}
         autoFocus
         onFocus={(event) => event.currentTarget.select()}

@@ -44,7 +44,7 @@ export function ContentArea({
       size="icon"
       className="tw-absolute tw-bottom-2 tw-right-2 tw-z-[1] tw-size-6 tw-opacity-60 hover:tw-opacity-100"
       onClick={onCopy}
-      title="Copy to clipboard"
+      aria-label="Copy to clipboard"
     >
       <Copy className="tw-size-3" />
     </Button>
@@ -98,7 +98,7 @@ export function ContentArea({
               size="icon"
               className="tw-absolute tw-right-2 tw-top-2 tw-size-6 tw-opacity-60 hover:tw-opacity-100"
               onClick={() => setIsEditMode(true)}
-              title="Edit content"
+              aria-label="Edit content"
             >
               <PencilLine className="tw-size-3" />
             </Button>
@@ -133,7 +133,7 @@ export function ContentArea({
               size="icon"
               className="tw-absolute tw-right-2 tw-top-2 tw-z-[1] tw-size-6 tw-opacity-60 hover:tw-opacity-100"
               onClick={() => setIsEditMode(false)}
-              title="Preview rendered content"
+              aria-label="Preview rendered content"
             >
               <BookOpen className="tw-size-3" />
             </Button>
