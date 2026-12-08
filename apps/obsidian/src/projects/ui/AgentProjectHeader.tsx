@@ -36,7 +36,7 @@ export const AgentProjectHeader = memo(
           >
             <ProjectFolderIcon />
             <TruncatedText
-              className="tw-min-w-0 tw-text-ui-small tw-font-semibold tw-text-normal"
+              className="tw-min-w-0 tw-text-ui-small tw-font-normal tw-text-normal"
               tooltipContent={projectName}
             >
               {projectName}
@@ -51,7 +51,7 @@ export const AgentProjectHeader = memo(
           >
             <ProjectFolderIcon />
             <TruncatedText
-              className="tw-min-w-0 tw-text-ui-small tw-font-medium group-hover:tw-text-accent group-hover:tw-underline group-focus-visible:tw-text-accent group-focus-visible:tw-underline"
+              className="tw-min-w-0 tw-text-ui-small tw-font-normal group-hover:tw-text-accent group-hover:tw-underline group-focus-visible:tw-text-accent group-focus-visible:tw-underline"
               tooltipContent={projectName}
             >
               {projectName}
