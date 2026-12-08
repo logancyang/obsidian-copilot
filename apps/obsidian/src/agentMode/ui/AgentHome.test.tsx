@@ -9,23 +9,6 @@ import { act, render } from "@testing-library/react";
 import type { App } from "obsidian";
 import React from "react";
 
-jest.mock("@/agentMode/ui/hooks/useAgentChatRuntimeState", () => ({
-  // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix
-  useAgentChatRuntimeState: () => ({
-    messages: [],
-    isStarting: false,
-    isTurnInFlight: false,
-    isReplyRunning: false,
-    hasPendingPlanPermission: false,
-    currentPlan: null,
-    pendingToolPermissions: [],
-    pendingAskUserQuestions: [],
-    chatStates: [],
-    queuedPrompts: [],
-    tasks: [],
-  }),
-}));
-
 class FakeManager {
   private readonly listeners = new Set<() => void>();
   historyRevision = 0;
@@ -73,6 +56,12 @@ function renderHome() {
   const backend = stub({
     subscribe: () => () => {},
     takeWithdrawnPrompts: () => [],
+    getMessages: () => [],
+    getPendingToolPermissions: () => [],
+    getPendingAskUserQuestions: () => [],
+    getQueuedPrompts: () => [],
+    getTasks: () => [],
+    getChatStates: () => ({}),
   }) as unknown as AgentChatBackend;
   render(
     <AppContext.Provider value={app}>
