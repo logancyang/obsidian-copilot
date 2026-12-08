@@ -4,7 +4,7 @@ import {
   ChatQuotePopover,
   type OpenedChatQuote,
 } from "@/agentMode/ui/ChatQuotePopover";
-import type { ChatSelectedTextContext } from "@/types/message";
+import type { QuoteContext } from "@/types/message";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
@@ -27,12 +27,20 @@ function select(node: Node, start = 0, end = node.textContent?.length ?? 0): voi
   selection.addRange(range);
 }
 
-function Transcript({ onQuotes }: { onQuotes: (quotes: ChatSelectedTextContext[]) => void }) {
+const NO_QUOTES: QuoteContext[] = [];
+
+function Transcript({
+  initialQuotes = NO_QUOTES,
+  onQuotes,
+}: {
+  initialQuotes?: QuoteContext[];
+  onQuotes: (quotes: QuoteContext[]) => void;
+}) {
   const [chat, setChat] = React.useState<HTMLDivElement | null>(null);
-  const [quotes, setQuotes] = React.useState<ChatSelectedTextContext[]>([]);
+  const [quotes, setQuotes] = React.useState<QuoteContext[]>(initialQuotes);
   const [opened, setOpened] = React.useState<OpenedChatQuote | null>(null);
   const [rewritten, setRewritten] = React.useState(false);
-  const [sent, setSent] = React.useState<ChatSelectedTextContext[] | null>(null);
+  const [sent, setSent] = React.useState<QuoteContext[] | null>(null);
   React.useEffect(() => onQuotes(quotes), [quotes, onQuotes]);
   return (
     <>
@@ -85,10 +93,10 @@ function Transcript({ onQuotes }: { onQuotes: (quotes: ChatSelectedTextContext[]
   );
 }
 
-function renderTranscript() {
+function renderTranscript(initialQuotes?: QuoteContext[]) {
   const onQuotes = jest.fn();
-  render(<Transcript onQuotes={onQuotes} />);
-  const quotes = (): ChatSelectedTextContext[] => onQuotes.mock.lastCall[0];
+  render(<Transcript initialQuotes={initialQuotes} onQuotes={onQuotes} />);
+  const quotes = (): QuoteContext[] => onQuotes.mock.lastCall[0];
   return { chat: screen.getByTestId("chat"), quotes };
 }
 
@@ -150,6 +158,21 @@ describe("ChatQuotePopover", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
       expect(onSubmit).toHaveBeenCalledWith("Why not SQLite?");
+    });
+
+    it("focuses an existing comment with the caret after its last character, so typing adds to it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", () => {
+      render(
+        <ChatQuoteCommentForm
+          passage="Use Postgres"
+          initialComment="Why?"
+          onSubmit={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      );
+      const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });
+
+      expect(document.activeElement).toBe(box);
+      expect([box.selectionStart, box.selectionEnd]).toEqual([4, 4]);
     });
 
     it("saves an emptied comment as no comment, which leaves a plain quote, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1091", () => {
@@ -441,6 +464,69 @@ describe("ChatQuotePopover", () => {
 
       expect(chat.scrollTop).toBe(300);
       expect(quotes()).toMatchObject([{ content: "Postgres", comment: "Still matters" }]);
+    });
+
+    it("opens a quoted note excerpt from its badge without highlighting the chat, and saves its comment, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", () => {
+      const { quotes } = renderTranscript([
+        {
+          id: "n1",
+          sourceType: "note",
+          quoted: true,
+          noteTitle: "Launch",
+          notePath: "Plans/Launch.md",
+          startLine: 3,
+          endLine: 3,
+          content: "Use Postgres",
+        },
+      ]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Badge Use Postgres" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
+        target: { value: "Matches the chat" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(quotes()).toMatchObject([
+        { id: "n1", notePath: "Plans/Launch.md", comment: "Matches the chat" },
+      ]);
+      expect(highlighted("copilot-chat-quote")).toEqual([]);
+      expect(highlighted("copilot-chat-quote-open")).toEqual([]);
+    });
+
+    it("opens a quote's comment form at its badge when there is no transcript yet, as in a chat with no messages, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", () => {
+      const setQuotes = jest.fn();
+      const badge = document.createElement("button");
+      document.body.appendChild(badge);
+      render(
+        <ChatQuotePopover
+          scopeEl={null}
+          quotes={[
+            {
+              id: "n1",
+              sourceType: "note",
+              quoted: true,
+              noteTitle: "Launch",
+              notePath: "Plans/Launch.md",
+              startLine: 3,
+              endLine: 3,
+              content: "Ship on Friday",
+            },
+          ]}
+          setQuotes={setQuotes}
+          opened={{ id: "n1", badge }}
+          onOpenedChange={jest.fn()}
+        />
+      );
+
+      fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
+        target: { value: "Too soon" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(setQuotes.mock.lastCall[0]([{ id: "n1" }])).toEqual([
+        { id: "n1", comment: "Too soon" },
+      ]);
+      badge.remove();
     });
 
     it("drops highlights when the quotes leave the composer and draws them again when they come back", () => {

@@ -1969,6 +1969,7 @@ export class AgentSessionManager {
     this.projectRecordsUnsubscriber?.();
     this.projectRecordsUnsubscriber = undefined;
     this.contentTracker.dispose();
+    this.drafts.dispose();
     logInfo(
       `[AgentMode] shutdown (pool size=${this.sessions.size}, backends=${this.backends.size})`
     );

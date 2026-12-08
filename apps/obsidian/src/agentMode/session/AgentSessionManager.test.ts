@@ -3134,6 +3134,15 @@ describe("AgentSessionManager", () => {
 
         expect(copilotMcpServer.dispose).toHaveBeenCalledTimes(1);
       });
+
+      it("stops the chat drafts from following note renames", async () => {
+        const mgr = buildManager();
+        const dispose = jest.spyOn(mgr.drafts, "dispose");
+
+        await mgr.shutdown();
+
+        expect(dispose).toHaveBeenCalledTimes(1);
+      });
     });
 
     describe("getLastError()", () => {

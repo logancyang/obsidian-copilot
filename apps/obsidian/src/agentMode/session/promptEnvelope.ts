@@ -5,7 +5,7 @@ import { ContextProcessor } from "@/contextProcessor";
 import { escapeXml } from "@/LLMProviders/chainRunner/utils/xmlParsing";
 import { formatDateTime } from "@/utils";
 import {
-  isChatSelectedTextContext,
+  isChatReplyQuoteContext,
   isNoteSelectedTextContext,
   isWebSelectedTextContext,
   type MessageContext,
@@ -119,7 +119,7 @@ function buildWebSelectionBlocks(context: MessageContext | undefined): string | 
 }
 
 function buildChatQuoteBlock(context: MessageContext | undefined): string | null {
-  const quotes = (context?.selectedTextContexts ?? []).filter(isChatSelectedTextContext);
+  const quotes = (context?.selectedTextContexts ?? []).filter(isChatReplyQuoteContext);
   if (quotes.length === 0) return null;
   const lines = [
     "<chat-quotes>",
@@ -158,6 +158,10 @@ function buildContextEnvelope(context: MessageContext | undefined): string | nul
       const location = e.startLine > 0 ? ` (lines ${e.startLine}-${e.endLine})` : "";
       lines.push(`- ${e.notePath}${location}:`);
       for (const l of e.content.split("\n")) lines.push(`  ${l}`);
+      if (e.comment) {
+        lines.push("  User comment:");
+        for (const l of e.comment.split("\n")) lines.push(`    ${l}`);
+      }
     }
   }
   lines.push("</copilot-context>");

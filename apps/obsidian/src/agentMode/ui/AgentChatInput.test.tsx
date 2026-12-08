@@ -10,8 +10,9 @@ import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Notice, TFile, type App } from "obsidian";
 import type {
-  ChatSelectedTextContext,
+  ChatReplyQuoteContext,
   NoteSelectedTextContext,
+  QuoteContext,
   SelectedTextContext,
   WebSelectedTextContext,
   WebTabContext,
@@ -148,12 +149,27 @@ const imageBlock = { type: "image", mimeType: "image/png", data: "AQID" };
 
 const NEVER_MOVED = () => false;
 
-const QUOTE: ChatSelectedTextContext = { id: "q1", sourceType: "chat", content: "Use Postgres" };
-const COMMENT: ChatSelectedTextContext = {
+const QUOTE: ChatReplyQuoteContext = { id: "q1", sourceType: "chat", content: "Use Postgres" };
+const COMMENT: ChatReplyQuoteContext = {
   id: "q2",
   sourceType: "chat",
   content: "Ship on Friday",
   comment: "Too soon",
+};
+const NOTE_SELECTION: NoteSelectedTextContext = {
+  id: "s1",
+  sourceType: "note",
+  notePath: "Plans/Launch.md",
+  noteTitle: "Launch",
+  startLine: 3,
+  endLine: 4,
+  content: "Hire two contractors",
+};
+const NOTE_QUOTE: QuoteContext = {
+  ...NOTE_SELECTION,
+  id: "q3",
+  quoted: true,
+  comment: "Budget allows one",
 };
 
 const makeDraft = (overrides: Partial<AgentInputDraftControls> = {}): AgentInputDraftControls => ({
@@ -233,7 +249,7 @@ function setupCancellation() {
   } as unknown as AgentChatBackend;
   let draft!: AgentInputDraftControls;
   const store = new AgentInputDraftStore(
-    { workspace: { getActiveFile: () => null } } as unknown as App,
+    { vault: { on: () => ({}) }, workspace: { getActiveFile: () => null } } as unknown as App,
     () => true
   );
   function Composer() {
@@ -600,6 +616,26 @@ describe("AgentChatInput", () => {
       await act(async () => settleCancel());
     });
 
+    it("returns a queued follow-up's note quotes and their comments to the composer, but not the note selection that follows the editor https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", async () => {
+      const { backend, getDraft, settleCancel } = setupCancellation();
+      act(() => getDraft().setInput("first turn"));
+      fireEvent.click(screen.getByText("send"));
+      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      mockSelectedTextContexts = [NOTE_SELECTION];
+      act(() => {
+        getDraft().setInput("and these");
+        getDraft().setQuotes([NOTE_QUOTE, COMMENT]);
+      });
+      fireEvent.click(screen.getByText("send"));
+      await waitFor(() => expect(getDraft().queue).toHaveLength(1));
+      expect(getDraft().quotes).toEqual([]);
+
+      await act(async () => fireEvent.click(screen.getByText("stop")));
+
+      expect(getDraft().quotes).toEqual([NOTE_QUOTE, COMMENT]);
+      await act(async () => settleCancel());
+    });
+
     it("returns a queued follow-up's notes and images to the composer https://github.com/Brevilabs/obsidian-copilot-private/issues/485", async () => {
       const note = makeFile("Queued.md");
       const { backend, getDraft, settleCancel } = setupCancellation();
@@ -811,7 +847,7 @@ describe("AgentChatInput", () => {
         }),
       } as unknown as AgentChatBackend;
       const store = new AgentInputDraftStore(
-        { workspace: { getActiveFile: () => null } } as unknown as App,
+        { vault: { on: () => ({}) }, workspace: { getActiveFile: () => null } } as unknown as App,
         () => true
       );
       let draft!: AgentInputDraftControls;
@@ -1138,7 +1174,7 @@ describe("AgentChatInput", () => {
       } as unknown as AgentChatBackend;
       let draft!: AgentInputDraftControls;
       const store = new AgentInputDraftStore(
-        { workspace: { getActiveFile: () => null } } as unknown as App,
+        { vault: { on: () => ({}) }, workspace: { getActiveFile: () => null } } as unknown as App,
         () => true
       );
       function Composer() {

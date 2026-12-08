@@ -210,6 +210,50 @@ describe("promptEnvelope", () => {
       expect(text).not.toContain("(lines");
     });
 
+    it("sends a quoted note excerpt's comment right after its passage, under the note path and lines, and leaves an uncommented quote bare https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", () => {
+      const blocks = buildPromptBlocks("", {
+        notes: [],
+        urls: [],
+        selectedTextContexts: [
+          {
+            id: "q1",
+            sourceType: "note",
+            quoted: true,
+            notePath: "Plans/Launch.md",
+            noteTitle: "Launch",
+            startLine: 3,
+            endLine: 4,
+            content: "Ship on Friday\nAnnounce on Monday",
+            comment: "Too soon\nMove it a week",
+          },
+          {
+            id: "q2",
+            sourceType: "note",
+            quoted: true,
+            notePath: "Plans/Budget.md",
+            noteTitle: "Budget",
+            startLine: 0,
+            endLine: 0,
+            content: "Hire two contractors",
+          },
+        ],
+      });
+      const text = (blocks[0] as { type: "text"; text: string }).text;
+      expect(text).toContain(
+        [
+          "- Plans/Launch.md (lines 3-4):",
+          "  Ship on Friday",
+          "  Announce on Monday",
+          "  User comment:",
+          "    Too soon",
+          "    Move it a week",
+          "- Plans/Budget.md:",
+          "  Hire two contractors",
+          "</copilot-context>",
+        ].join("\n")
+      );
+    });
+
     it("appends image content blocks after the text envelope", () => {
       const blocks = buildPromptBlocks("here", undefined, [
         { type: "image", mimeType: "image/png", data: "aGVsbG8=" },

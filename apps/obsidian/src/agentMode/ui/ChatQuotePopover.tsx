@@ -2,7 +2,7 @@ import { QuotedPassage } from "@/components/chat-components/ContextBadges";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import type { ChatQuoteAnchor, ChatSelectedTextContext } from "@/types/message";
+import type { ChatQuoteAnchor, ChatReplyQuoteContext, QuoteContext } from "@/types/message";
 import { getScrollableParent } from "@/utils/dom/scrollableParent";
 import { TextQuote, Trash2 } from "lucide-react";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -24,11 +24,18 @@ export function ChatQuoteCommentForm({
   onDelete,
 }: ChatQuoteCommentFormProps) {
   const [comment, setComment] = useState(initialComment);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Reopening a comment continues it, so typing lands after the existing text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1099
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    box?.setSelectionRange(box.value.length, box.value.length);
+  }, []);
   const submit = () => onSubmit(comment.trim() || undefined);
   return (
     <div className="tw-flex tw-w-72 tw-flex-col tw-gap-2 tw-p-1">
       <QuotedPassage text={passage} className="tw-line-clamp-3 tw-text-xs" />
       <Textarea
+        ref={boxRef}
         autoFocus
         label="Comment"
         placeholder="Add a comment"
@@ -107,7 +114,8 @@ function rangeAt(root: Element, start: number, end: number): Range | null {
   return null;
 }
 
-function quoteRange(scopeEl: HTMLElement, anchor: ChatQuoteAnchor | undefined): Range | null {
+function quoteRange(scopeEl: HTMLElement, quote: QuoteContext): Range | null {
+  const anchor = quote.sourceType === "chat" ? quote.anchor : undefined;
   if (!anchor) return null;
   const messageEl = Array.from(scopeEl.querySelectorAll<HTMLElement>(MESSAGE_SELECTOR)).find(
     (el) => el.dataset.messageId === anchor.messageId
@@ -160,7 +168,7 @@ const OPEN_QUOTE_HIGHLIGHT = "copilot-chat-quote-open";
 
 function useQuoteHighlights(
   scopeEl: HTMLElement | null,
-  quotes: readonly ChatSelectedTextContext[],
+  quotes: readonly QuoteContext[],
   openId: string | undefined
 ): void {
   useEffect(() => {
@@ -181,7 +189,7 @@ function useQuoteHighlights(
     const draw = () => {
       clear();
       drawn = quotes.flatMap((quote): [Highlight, Range][] => {
-        const range = quoteRange(scopeEl, quote.anchor);
+        const range = quoteRange(scopeEl, quote);
         return range ? [[quote.id === openId ? open : quoted, range]] : [];
       });
       drawn.forEach(([layer, range]) => layer.add(range));
@@ -205,8 +213,8 @@ export interface OpenedChatQuote {
 interface ChatQuotePopoverProps {
   scopeEl: HTMLElement | null;
   container?: HTMLElement | null;
-  quotes: readonly ChatSelectedTextContext[];
-  setQuotes: React.Dispatch<React.SetStateAction<ChatSelectedTextContext[]>>;
+  quotes: readonly QuoteContext[];
+  setQuotes: React.Dispatch<React.SetStateAction<QuoteContext[]>>;
   opened: OpenedChatQuote | null;
   onOpenedChange: (opened: OpenedChatQuote | null) => void;
 }
@@ -235,7 +243,7 @@ export function ChatQuotePopover({
       const hit = [...quotes]
         .reverse()
         .find((quote) =>
-          Array.from(quoteRange(scopeEl, quote.anchor)?.getClientRects() ?? []).some(
+          Array.from(quoteRange(scopeEl, quote)?.getClientRects() ?? []).some(
             (rect) =>
               event.clientX >= rect.left &&
               event.clientX <= rect.right &&
@@ -258,7 +266,7 @@ export function ChatQuotePopover({
     };
   }, [scopeEl, quotes, onOpenedChange]);
 
-  const openRange = scopeEl && openQuote ? quoteRange(scopeEl, openQuote.anchor) : null;
+  const openRange = scopeEl && openQuote ? quoteRange(scopeEl, openQuote) : null;
   const scrolledFor = useRef<OpenedChatQuote | null>(null);
   useLayoutEffect(() => {
     if (scrolledFor.current === opened) return;
@@ -319,7 +327,7 @@ export function ChatQuotePopover({
 
   if (!passage) return null;
   const add = () => {
-    const quote: ChatSelectedTextContext = {
+    const quote: ChatReplyQuoteContext = {
       id: uuidv4(),
       sourceType: "chat",
       content: passage.text,

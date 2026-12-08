@@ -144,6 +144,27 @@ export const ChatQuotesAndComments: StoryObj<Props> = {
   },
 };
 
+export const NoteQuotesAndComments: StoryObj<Props> = {
+  args: {
+    includeActiveNote: false,
+    selectedTextContexts: [
+      selection,
+      { ...selection, id: "note-quote", quoted: true },
+      {
+        ...selection,
+        id: "note-comment",
+        quoted: true,
+        notePath: "Interviews.md",
+        noteTitle: "Interviews",
+        content: "Most participants export their notes every week.",
+        startLine: 4,
+        endLine: 4,
+        comment: "Check whether the survey asked about exports.",
+      },
+    ],
+  },
+};
+
 function attachedFile(path: string): TFile {
   const file: unknown = Object.create(TFile.prototype);
   if (!(file instanceof TFile)) throw new Error("Expected a TFile fixture");

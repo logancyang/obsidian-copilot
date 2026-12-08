@@ -24,7 +24,7 @@ import { useMentionableAgents } from "@/agents/ui/chatAgents";
 import { logError, logWarn } from "@/logger";
 import { buildWebTabsWithActiveSnapshot } from "@/services/webViewerService/activeWebTabSnapshot";
 import {
-  isChatSelectedTextContext,
+  isQuoteContext,
   isNoteSelectedTextContext,
   type MessageContext,
   type SelectedTextContext,
@@ -261,9 +261,7 @@ export const AgentChatInput = memo(function AgentChatInput({
       }
       // A comment is the user's own writing, so unlike a selection it comes back with its message.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1045
-      const restoredQuotes = (restored.context?.selectedTextContexts ?? []).filter(
-        isChatSelectedTextContext
-      );
+      const restoredQuotes = (restored.context?.selectedTextContexts ?? []).filter(isQuoteContext);
       if (restoredQuotes.length > 0) setQuotes((previous) => [...restoredQuotes, ...previous]);
       const images = (restored.promptContent ?? [])
         .map(imageBlockToFile)
