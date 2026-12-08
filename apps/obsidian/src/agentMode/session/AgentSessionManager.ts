@@ -1775,7 +1775,9 @@ export class AgentSessionManager {
     }
     if (loaded && note instanceof TFile) {
       this.restoreFromNote(created, false, note, loaded);
-      if (loaded.label) created.setLabel(loaded.label);
+      // The switched chat keeps whoever chose its title, so an agent's title stays open to the agent's retitles.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1118
+      if (loaded.label) created.restoreLabel(loaded.label, replaced?.getLabelSource() ?? "user");
     }
     this.moveIntoTabSlot(created.internalId, oldIdx);
     void this.closeSession(oldId).catch((e) =>
@@ -2094,6 +2096,9 @@ export class AgentSessionManager {
     const previousActiveId = this.activeSessionId;
 
     const loaded = await this.opts.persistenceManager.loadFile(file);
+    const indexEntry = loaded.sessionId
+      ? await this.opts.sessionIndex?.getEntry(loaded.backendId, loaded.sessionId)
+      : null;
     const projectId = loaded.projectId;
     if (projectId !== GLOBAL_SCOPE && !getCachedProjectRecordById(projectId)) {
       new Notice("This chat belongs to a project that no longer exists.");
@@ -2134,7 +2139,12 @@ export class AgentSessionManager {
 
     this.restoreFromNote(session, resumed !== null, file, loaded);
     this.opts.onChatReopened?.(session);
-    if (loaded.label) session.setLabel(loaded.label);
+    // A note keeps only its title, so the title is the agent's while the index still holds it as the agent's; a rename made while the chat was closed changes only the note.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1118
+    if (loaded.label) {
+      const agentTitled = indexEntry?.titleSource === "agent" && indexEntry.title === loaded.label;
+      session.restoreLabel(loaded.label, agentTitled ? "agent" : "user");
+    }
     if (loaded.sessionId) {
       void this.opts.sessionIndex?.touch(loaded.backendId, loaded.sessionId);
     }

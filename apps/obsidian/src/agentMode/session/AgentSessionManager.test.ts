@@ -265,7 +265,10 @@ function makeMockSession(overrides: {
       label = next;
       labelSource = source;
     },
-    setLabel: jest.fn(),
+    setLabel: jest.fn((next: string | null) => {
+      label = next;
+      labelSource = next ? "user" : null;
+    }),
     loadDisplayMessages: jest.fn((messages) => {
       displayMessages = messages;
       hasUserVisibleMessages = messages.length > 0;
@@ -2685,7 +2688,7 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual(tabs.map((s) => (s === continued ? switched : s)));
         expect(mgr.getActiveSession()).toBe(switched);
         expect(switched.store.getDisplayMessages()).toEqual(noteBefore.messages);
-        expect(switched.setLabel).toHaveBeenCalledWith("Heron chat");
+        expect(switched.getLabel()).toBe("Heron chat");
         expect(switched.resendSavedHistoryOnNextTurn).toHaveBeenCalledTimes(1);
         expect(mgr.getSessionSourcePath(switched.internalId)).toBe(note);
         expect(notes.get(note)).toEqual({
@@ -2818,11 +2821,27 @@ describe("AgentSessionManager", () => {
         });
         await closed;
 
-        expect(switched.setLabel).toHaveBeenCalledWith("Renamed heron chat");
+        expect(switched.getLabel()).toBe("Renamed heron chat");
+        expect(switched.getLabelSource()).toBe("user");
         expect(notes.get(note)).toMatchObject({
           backendId: "codex",
           options: { label: "Renamed heron chat", model: codex },
         });
+      });
+
+      it(`https://github.com/Brevilabs/obsidian-copilot-private/issues/1118 keeps a title the agent chose as the agent's through the switch, so the new agent can retitle the chat`, async () => {
+        const { mgr, continued, noteBefore } = await continuedChat();
+        continued.restoreLabel("Heron sighting", "agent");
+        getSessionTestHandle(continued).setMessages(noteBefore.messages, true);
+        const closed = untilClosed(mgr, continued);
+
+        const switched = await mgr.replaceSessionInPlace(continued.internalId, "codex", {
+          seedSelection: codex,
+        });
+        await closed;
+
+        expect(switched.getLabel()).toBe("Heron sighting");
+        expect(switched.getLabelSource()).toBe("agent");
       });
 
       it(`${ISSUE} saves the switched chat's first message, its session and the carried count into the same note`, async () => {
@@ -7594,6 +7613,47 @@ describe("AgentSessionManager", () => {
         expect(session.getBackendSessionId()).toBe("native-1");
         expect(resend).not.toHaveBeenCalled();
         resend.mockRestore();
+      });
+
+      const ISSUE_1118 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1118";
+      async function reopenTitledChat(noteTitle: string, indexTitle: string) {
+        const index = new AgentSessionIndex(makeIndexStorage(), "plugins/copilot/index.json");
+        await index.recordSession({
+          backendId: "opencode",
+          sessionId: "native-1",
+          title: indexTitle,
+          titleSource: "agent",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 1_000,
+        });
+        const replay = buildReplayingBackend();
+        return buildManager({
+          persistence: {
+            loadFile: jest.fn().mockResolvedValue({
+              backendId: "opencode",
+              sessionId: "native-1",
+              projectId: GLOBAL_SCOPE,
+              messages: savedTurn,
+              label: noteTitle,
+            }),
+          },
+          sessionIndex: index,
+          descriptor: buildDescriptor({ createBackendProcess: () => replay.backend }),
+        }).loadSessionFromHistory(mockTFile({ path: "chat/Saved.md" }));
+      }
+
+      it(`${ISSUE_1118} keeps a title the agent chose as the agent's when the index still has that title, so the agent can retitle the reopened chat`, async () => {
+        const session = await reopenTitledChat("Nile", "Nile");
+
+        expect(session.getLabel()).toBe("Nile");
+        expect(session.getLabelSource()).toBe("agent");
+      });
+
+      it(`${ISSUE_1118} keeps the note's title as the user's when it differs from the agent's title in the index, since the user renamed the chat while it was closed`, async () => {
+        const session = await reopenTitledChat("My river pick", "Nile");
+
+        expect(session.getLabel()).toBe("My river pick");
+        expect(session.getLabelSource()).toBe("user");
       });
 
       describe("a saved chat with no resumable session", () => {
