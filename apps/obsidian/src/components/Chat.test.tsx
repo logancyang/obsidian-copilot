@@ -128,7 +128,6 @@ function renderChat(savedPath = "") {
       app: {},
       copyChatLink: jest.fn((resolveChatId: () => Promise<string>) => resolveChatId()),
       loadChatById: jest.fn().mockResolvedValue(undefined),
-      chatSelectionHighlightController: { persistFromPointerDown: jest.fn() },
     },
   } as unknown as React.ComponentProps<typeof Chat>;
   const eventTarget = new EventTarget();
@@ -143,18 +142,6 @@ function renderChat(savedPath = "") {
 describe("Chat", () => {
   afterEach(() => {
     mockSettings.autoAttachActiveNote = true;
-  });
-
-  describe("handleChatPointerDownCapture()", () => {
-    it("keeps the note's selection highlighted when the pointer goes down in Quick Chat", () => {
-      const { services } = renderChat();
-
-      fireEvent.pointerDown(screen.getByText("Send"));
-
-      expect(
-        services.chatSelectionHighlightController.persistFromPointerDown
-      ).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe("handleLoadChat()", () => {

@@ -34,7 +34,6 @@ import { Editor, MarkdownView, Notice, TFile } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 import { COMMAND_IDS, COMMAND_ICONS, COMMAND_NAMES, CommandId } from "@/constants";
 import { attachSelection } from "@/selection/selectionStore";
-import { editorSelectionReport } from "@/selection/selectionWatcher";
 import { webSelectionReport } from "@/services/webViewerService/webViewerServiceSelection";
 
 type PublishFile = (file: TFile) => void;
@@ -273,24 +272,6 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
       logError("Error clearing Copilot log file:", error);
       new Notice("Failed to clear Copilot log file.");
     }
-  });
-
-  addEditorCommand(plugin, COMMAND_IDS.ADD_SELECTION_TO_CHAT_CONTEXT, async (editor: Editor) => {
-    const file = plugin.app.workspace.getActiveFile();
-    if (!file) {
-      new Notice("No active file");
-      return;
-    }
-
-    const report = editorSelectionReport({ editor, file });
-    if (!report?.context) {
-      new Notice("No text selected");
-      return;
-    }
-
-    attachSelection(report);
-
-    await plugin.activateChatViewForContext();
   });
 
   addCommand(plugin, COMMAND_IDS.ADD_WEB_SELECTION_TO_CHAT_CONTEXT, async () => {

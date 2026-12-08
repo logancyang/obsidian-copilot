@@ -24,7 +24,6 @@ function quickChatServices(getCurrentChainManager: () => ChainManager): QuickCha
     chainOwner: { getCurrentChainManager },
     chatUIState: {} as ChatManagerChatUIState,
     updateUserMessageHistory: jest.fn(),
-    chatSelectionHighlightController: { persistFromPointerDown: jest.fn() },
     getChatHistoryItems: jest.fn(),
     updateChatTitle: jest.fn(),
     deleteChatHistory: jest.fn(),

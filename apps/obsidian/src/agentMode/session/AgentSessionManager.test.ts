@@ -2067,6 +2067,108 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("addQuotesToActiveChat()", () => {
+      const quote = (id: string, content: string) => ({
+        id,
+        sourceType: "note" as const,
+        quoted: true as const,
+        content,
+        noteTitle: "Research",
+        notePath: "Research.md",
+        startLine: 1,
+        endLine: 1,
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1100 appends the quotes, in order, after the quotes already in the active chat's draft", async () => {
+        const mgr = buildManager();
+        const session = await mgr.createSession();
+        await mgr.addQuotesToActiveChat([quote("q1", "First")]);
+
+        await mgr.addQuotesToActiveChat([quote("q2", "Second"), quote("q3", "Third")]);
+
+        expect(mgr.drafts.get(session.chatInputId)?.quotes.map((q) => q.id)).toEqual([
+          "q1",
+          "q2",
+          "q3",
+        ]);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1100 starts the first chat when none exists so the quotes have a draft to land in", async () => {
+        const mgr = buildManager();
+
+        await mgr.addQuotesToActiveChat([quote("q1", "First")]);
+
+        const session = mgr.getActiveSession();
+        expect(mgr.getSessions()).toEqual([session]);
+        expect(mgr.drafts.get(session!.chatInputId)?.quotes).toEqual([quote("q1", "First")]);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1100 keeps the quotes for the chat the user starts next when no chat can start yet, as on a first run before any agent is picked", async () => {
+        const mgr = buildManager();
+        sessionCreateSpy.mockImplementationOnce(() => {
+          throw new Error("no agent picked");
+        });
+
+        await expect(mgr.addQuotesToActiveChat([quote("q1", "First")])).resolves.toBeUndefined();
+        expect(mgr.getSessions()).toEqual([]);
+
+        const started = await mgr.getOrCreateActiveSession();
+
+        expect(mgr.drafts.get(started.chatInputId)?.quotes).toEqual([quote("q1", "First")]);
+      });
+    });
+
+    describe("editQuote()", () => {
+      const quote = (id: string, content: string) => ({
+        id,
+        sourceType: "note" as const,
+        quoted: true as const,
+        content,
+        noteTitle: "Research",
+        notePath: "Research.md",
+        startLine: 1,
+        endLine: 1,
+      });
+
+      it("writes the edit onto the quote in the chat draft that holds it and leaves the other quotes alone", async () => {
+        const mgr = buildManager();
+        const session = await mgr.createSession();
+        await mgr.addQuotesToActiveChat([quote("q1", "First"), quote("q2", "Second")]);
+
+        mgr.editQuote("q2", (q) => ({ ...q, comment: "Move this to Tuesday" }));
+
+        expect(mgr.drafts.get(session.chatInputId)?.quotes).toEqual([
+          quote("q1", "First"),
+          { ...quote("q2", "Second"), comment: "Move this to Tuesday" },
+        ]);
+      });
+
+      it("removes the quote when the edit returns null", async () => {
+        const mgr = buildManager();
+        const session = await mgr.createSession();
+        await mgr.addQuotesToActiveChat([quote("q1", "First"), quote("q2", "Second")]);
+
+        mgr.editQuote("q1", () => null);
+
+        expect(mgr.drafts.get(session.chatInputId)?.quotes).toEqual([quote("q2", "Second")]);
+      });
+
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1100 edits a quote held for the next chat, so a comment written before any agent is picked lands with the quote when the chat starts", async () => {
+        const mgr = buildManager();
+        sessionCreateSpy.mockImplementationOnce(() => {
+          throw new Error("no agent picked");
+        });
+        await mgr.addQuotesToActiveChat([quote("q1", "First")]);
+
+        mgr.editQuote("q1", (q) => ({ ...q, comment: "Check with finance" }));
+        const started = await mgr.getOrCreateActiveSession();
+
+        expect(mgr.drafts.get(started.chatInputId)?.quotes).toEqual([
+          { ...quote("q1", "First"), comment: "Check with finance" },
+        ]);
+      });
+    });
+
     describe("getOrCreateActiveSession()", () => {
       it("returns the existing active session on subsequent calls", async () => {
         const mgr = buildManager();
@@ -3133,6 +3235,15 @@ describe("AgentSessionManager", () => {
         await mgr.shutdown();
 
         expect(copilotMcpServer.dispose).toHaveBeenCalledTimes(1);
+      });
+
+      it("stops the chat drafts from following note renames", async () => {
+        const mgr = buildManager();
+        const dispose = jest.spyOn(mgr.drafts, "dispose");
+
+        await mgr.shutdown();
+
+        expect(dispose).toHaveBeenCalledTimes(1);
       });
     });
 

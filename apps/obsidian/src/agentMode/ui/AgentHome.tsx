@@ -3,6 +3,7 @@ import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
 import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
+import { OpenQuoteIdContext } from "@/components/chat-components/ContextBadges";
 import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
 import { formatChatReportNote } from "@/agentMode/session/feedback/feedbackOffer";
 import AgentContextMeter from "@/agentMode/ui/AgentContextMeter";
@@ -407,8 +408,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const { setContextFolders, setQuotes } = draft;
   const [openedQuote, setOpenedQuote] = useState<OpenedChatQuote | null>(null);
   const openQuoteFromBadge = useCallback(
-    (id: string, badge: HTMLElement) => setOpenedQuote({ id, badge }),
-    []
+    (id: string, badge: HTMLElement) => {
+      // A note quote's comment opens over its passage in the note when an editing pane shows it, the way a chat-reply quote's opens at its passage in the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
+      if (!plugin.openNoteQuoteAtPassage?.(id)) setOpenedQuote({ id, badge });
+    },
+    [plugin]
   );
   const addContextFolders = useCallback(
     (folderPaths: string[]) =>
@@ -765,29 +769,31 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   const composerNode = (
     <ChatAgentsContext.Provider value={chatAgents}>
-      <AgentChatInput
-        backend={backend}
-        chatInputId={chatInputId}
-        draft={draft}
-        app={app}
-        updateUserMessageHistory={updateUserMessageHistory}
-        // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-        isStarting={isStarting || agentHome.switching}
-        isLoading={isLoading}
-        isReplyRunning={replyRunning}
-        queuedPrompts={queuedPrompts}
-        acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
-        hasPendingPlanPermission={hasPendingPlanPermission}
-        modelPickerOverride={modelPickerOverride ?? undefined}
-        modePickerOverride={modePickerOverride ?? undefined}
-        onCycleMode={handleCycleMode}
-        disabled={isOrphanedProject}
-        projectFolderPath={projectFolderPath}
-        hasChatMovedFrom={hasChatMovedFrom}
-        placeholder={agentComposerHint(agentHome.selected)}
-        onSelectedTextClick={openQuoteFromBadge}
-      />
+      <OpenQuoteIdContext.Provider value={openedQuote?.id ?? null}>
+        <AgentChatInput
+          backend={backend}
+          chatInputId={chatInputId}
+          draft={draft}
+          app={app}
+          updateUserMessageHistory={updateUserMessageHistory}
+          // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+          isStarting={isStarting || agentHome.switching}
+          isLoading={isLoading}
+          isReplyRunning={replyRunning}
+          queuedPrompts={queuedPrompts}
+          acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
+          hasPendingPlanPermission={hasPendingPlanPermission}
+          modelPickerOverride={modelPickerOverride ?? undefined}
+          modePickerOverride={modePickerOverride ?? undefined}
+          onCycleMode={handleCycleMode}
+          disabled={isOrphanedProject}
+          projectFolderPath={projectFolderPath}
+          hasChatMovedFrom={hasChatMovedFrom}
+          placeholder={agentComposerHint(agentHome.selected)}
+          onSelectedTextClick={openQuoteFromBadge}
+        />
+      </OpenQuoteIdContext.Provider>
     </ChatAgentsContext.Provider>
   );
 
@@ -990,6 +996,15 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                     onInstallClick={handleInstall}
                   />
                   <ConnectorsAttentionBanner manager={plugin.connectionManager} />
+                  {/* A quoted note excerpt can sit in a chat that has no messages yet, so its comment form opens from the badge on the landing composer too. https://github.com/Brevilabs/obsidian-copilot-private/issues/1099 */}
+                  <ChatQuotePopover
+                    scopeEl={transcriptEl}
+                    container={rootEl}
+                    quotes={draft.quotes}
+                    setQuotes={setQuotes}
+                    opened={openedQuote}
+                    onOpenedChange={setOpenedQuote}
+                  />
                   {/* An archived chat stays open, so the chat says so and offers the way back to the lists.
                     https://github.com/Brevilabs/obsidian-copilot-private/issues/968 */}
                   {!isLanding && activeChatArchived && (
@@ -1078,14 +1093,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                           detailOpen && "tw-invisible tw-absolute tw-inset-0"
                         )}
                       >
-                        <ChatQuotePopover
-                          scopeEl={transcriptEl}
-                          container={rootEl}
-                          quotes={draft.quotes}
-                          setQuotes={setQuotes}
-                          opened={openedQuote}
-                          onOpenedChange={setOpenedQuote}
-                        />
                         <ChatAgentsContext.Provider value={chatAgents}>
                           <ChatRunsContext.Provider value={hasRun}>
                             <AgentChatMessages

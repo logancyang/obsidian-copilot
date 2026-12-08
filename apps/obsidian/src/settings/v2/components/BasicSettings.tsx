@@ -24,6 +24,7 @@ import { QuickChatPanel } from "@/settings/v2/components/QuickChatPanel";
 import { DesktopOnlySettingsPanel } from "@/settings/v2/components/DesktopOnlySettingsPanel";
 import { CopilotFolderChangeNotice } from "@/settings/v2/components/CopilotFolderChangeNotice";
 import { LegacyChatPromptsNotice } from "@/settings/v2/components/LegacyChatPromptsNotice";
+import { NoteSelectionToolbarSetting } from "@/settings/v2/components/NoteSelectionToolbarSetting";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import { VaultInstructionsSetting } from "@/settings/v2/components/VaultInstructionsSetting";
 import { formatDateTime } from "@/utils";
@@ -242,6 +243,11 @@ export const BasicSettings: React.FC = () => {
           description="Attach the note open in the editor to each new chat. With this off, add it from Add context or with @ when you need it."
           checked={settings.autoAttachActiveNote}
           onCheckedChange={(checked) => updateSetting("autoAttachActiveNote", checked)}
+        />
+
+        <NoteSelectionToolbarSetting
+          checked={settings.noteSelectionToolbar}
+          onCheckedChange={(checked) => updateSetting("noteSelectionToolbar", checked)}
         />
 
         <SettingItem

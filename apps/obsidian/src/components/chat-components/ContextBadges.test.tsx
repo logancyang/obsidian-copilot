@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import {
   ContextNoteBadge,
   ContextSelectedTextBadge,
+  OpenQuoteIdContext,
 } from "@/components/chat-components/ContextBadges";
 import type { SelectedTextContext } from "@/types/message";
 import { TFile } from "obsidian";
@@ -11,13 +12,15 @@ jest.mock("@/components/TruncatedText", () => ({
   TruncatedText: ({
     children,
     tooltipContent,
+    tooltip,
   }: {
     children: React.ReactNode;
     tooltipContent: React.ReactNode;
+    tooltip?: "auto" | "always" | "never";
   }) => (
     <>
       <span data-testid="label">{children}</span>
-      <div role="tooltip">{tooltipContent}</div>
+      {tooltip === "never" ? null : <div role="tooltip">{tooltipContent}</div>}
     </>
   ),
 }));
@@ -144,6 +147,41 @@ describe("ContextBadges", () => {
       }
     );
 
+    it.each([
+      { kind: "quote", comment: undefined, label: "Ship on Friday" },
+      { kind: "comment", comment: "Too soon", label: "Too soon" },
+    ])(
+      "shows a quoted note $kind as a clickable quote badge labelled '$label', naming its note and lines in the tooltip https://github.com/Brevilabs/obsidian-copilot-private/issues/1099",
+      ({ comment, label }) => {
+        const onClick = jest.fn();
+        render(
+          <ContextSelectedTextBadge
+            selectedText={{
+              id: "q",
+              sourceType: "note",
+              quoted: true,
+              noteTitle: "Research",
+              notePath: "Projects/Research.md",
+              startLine: 2,
+              endLine: 3,
+              content: "Ship on Friday",
+              comment,
+            }}
+            onClick={onClick}
+          />
+        );
+
+        fireEvent.click(screen.getByTestId("label"));
+
+        expect(screen.getByTestId("label").textContent).toBe(label);
+        expect(screen.getByRole("tooltip").textContent).toBe(
+          `Ship on Friday${comment ?? ""}Projects/Research.md (L2-3)`
+        );
+        expect(screen.queryByText("L2-3")).toBeNull();
+        expect(onClick).toHaveBeenCalledTimes(1);
+      }
+    );
+
     it.each([note, web])("removes a $sourceType selection from its excerpt badge", (source) => {
       const onRemove = jest.fn();
       render(
@@ -174,6 +212,23 @@ describe("ContextBadges", () => {
 
       expect(onRemove).toHaveBeenCalledTimes(1);
       expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("hides the tooltip of the quote badge whose comment form is open, so the tooltip cannot cover the form, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", () => {
+      render(
+        <OpenQuoteIdContext.Provider value="open">
+          <ContextSelectedTextBadge
+            selectedText={{ id: "open", sourceType: "chat", content: "Ship on Friday" }}
+          />
+          <ContextSelectedTextBadge
+            selectedText={{ id: "closed", sourceType: "chat", content: "Then add a cache" }}
+          />
+        </OpenQuoteIdContext.Provider>
+      );
+
+      expect(screen.getAllByRole("tooltip").map((tooltip) => tooltip.textContent)).toEqual([
+        "Then add a cache",
+      ]);
     });
 
     it("leaves a chat quote badge unclickable without a click handler, as on a sent message", () => {
