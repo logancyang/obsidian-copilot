@@ -75,7 +75,7 @@ describe("commands", () => {
       expect(command?.name).not.toBe(COMMAND_NAMES[COMMAND_IDS.NEW_AGENT_CHAT]);
     });
 
-    it("registers a command that opens the Copilot Navigator in Copilot Chat on desktop only for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+    it("registers a command that opens the Copilot Navigator in Copilot Chat on desktop only, under the id hotkeys for the Navigator sidebar were bound to, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const register = (): { commands: Command[]; plugin: CopilotPlugin } => {
         const commands: Command[] = [];
         const plugin = {
@@ -96,6 +96,7 @@ describe("commands", () => {
       const { commands, plugin } = register();
       const command = find(commands);
       expect(command).toMatchObject({
+        id: "agent-sessions-sidebar-open",
         name: "Open Copilot Navigator",
         icon: COMMAND_ICONS[COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR],
       });
