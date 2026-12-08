@@ -40,6 +40,15 @@ export function useAgentChatIcon(agents: readonly CustomAgent[]): AgentRecentCha
   }, [agents]);
 }
 
+export function useAgentTeammate(
+  agents: readonly CustomAgent[]
+): (item: ChatHistoryItem) => CustomAgent | undefined {
+  return useMemo(() => {
+    const bySlug = new Map(agents.map((agent) => [agent.slug, agent]));
+    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
+  }, [agents]);
+}
+
 export function useAgentRecentChats(
   items: ChatHistoryItem[],
   agents: readonly CustomAgent[],
