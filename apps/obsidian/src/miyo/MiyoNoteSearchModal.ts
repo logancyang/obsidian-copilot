@@ -149,19 +149,20 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
 
   private async rankNotes(query: string): Promise<readonly NoteMatch[]> {
     const startedAt = Date.now();
-    const matches = await this.searchNotes(query);
     // An empty list or a query this short gives AI boost nothing useful to rank, so it shows as soon as Miyo answers.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    const nothingToRank = matches.length === 0 || query.length < AI_BOOST_MIN_QUERY_LENGTH;
-    if (nothingToRank || query !== this.wantedQuery) return matches;
+    const settled =
+      query.length < AI_BOOST_MIN_QUERY_LENGTH
+        ? null
+        : new Promise<void>((done) => {
+            this.settleTimer = window.setTimeout(done, AI_BOOST_SETTLE_MS);
+          });
+    const matches = await this.searchNotes(query);
+    if (!settled || matches.length === 0 || query !== this.wantedQuery) return matches;
     const miyoLatencyMs = Date.now() - startedAt;
     // Showing Miyo's order and then re-sorting it moved rows under the user, so the list waits for AI boost and changes once per query.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    await this.untilQueryChanges(
-      new Promise<void>((done) => {
-        this.settleTimer = window.setTimeout(done, AI_BOOST_SETTLE_MS);
-      })
-    );
+    await this.untilQueryChanges(settled);
     if (query !== this.wantedQuery) return matches;
     // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516

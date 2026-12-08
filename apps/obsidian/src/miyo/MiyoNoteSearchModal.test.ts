@@ -274,6 +274,19 @@ describe("MiyoNoteSearchModal", () => {
         expect(modal.modalEl.getAttribute("aria-busy")).toBe("false");
       });
 
+      it(`asks AI boost ${AI_BOOST_SETTLE_MS} ms after the search started, not ${AI_BOOST_SETTLE_MS} ms after Miyo answered, so Miyo's time does not add to the wait (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
+        const miyo = deferred();
+        const booster = idleBooster();
+        const modal = new MiyoNoteSearchModal(appWithLeaf().app, () => miyo.promise, booster);
+
+        void modal.getSuggestions("meeting");
+        await jest.advanceTimersByTimeAsync(300);
+        miyo.resolve([match("Meeting notes.md")]);
+        await jest.advanceTimersByTimeAsync(AI_BOOST_SETTLE_MS - 300);
+
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
+      });
+
       it("shows Miyo's order at once when AI boost gives no ranking after a timeout or an error (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const miyo = [match("A.md"), match("B.md")];
         const modal = new MiyoNoteSearchModal(
