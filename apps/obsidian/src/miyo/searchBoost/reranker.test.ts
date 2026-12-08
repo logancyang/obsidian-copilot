@@ -286,6 +286,12 @@ describe("reranker", () => {
         expect(contentLine(documents[0])).toBe(`Content: ${opening.slice(0, 1_000)}`);
       });
 
+      it("counts the 1,000 characters by character, so an emoji at the cap is sent whole rather than cut in half (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+        const documents = await documentsSentFor({ [crm.path]: `${"a".repeat(999)}🙂🙂 and more` });
+
+        expect(contentLine(documents[0])).toBe(`Content: ${"a".repeat(999)}🙂`);
+      });
+
       it("sends no content line for a file that is not a Markdown note, and never reads it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const documents = await documentsSentFor({ [nameOnly.path]: '{"nodes":[]}' });
 

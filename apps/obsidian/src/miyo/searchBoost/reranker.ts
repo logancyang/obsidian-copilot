@@ -58,11 +58,8 @@ export function rerankDocument(
 async function noteText(app: App, file: TFile): Promise<string> {
   if (file.extension !== "md") return "";
   const text = await app.vault.cachedRead(file);
-  return text
-    .slice(getFrontMatterInfo(text).contentStart)
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, NOTE_TEXT_CHARS);
+  const body = text.slice(getFrontMatterInfo(text).contentStart).replace(/\s+/g, " ").trim();
+  return Array.from(body).slice(0, NOTE_TEXT_CHARS).join("");
 }
 
 export class AiBooster {
