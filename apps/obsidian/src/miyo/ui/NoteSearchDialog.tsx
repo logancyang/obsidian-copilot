@@ -103,11 +103,12 @@ export function NoteSearchDialog({
           <button
             type="button"
             aria-label="Clear search"
+            tabIndex={-1}
             onClick={() => {
               onClear();
               inputRef.current?.focus();
             }}
-            className="clickable-icon tw-group tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-p-0 tw-text-faint hover:tw-text-normal focus-visible:tw-outline focus-visible:tw-outline-2 focus-visible:tw-outline-[color:var(--interactive-accent)]"
+            className="clickable-icon tw-group tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-p-0 tw-text-faint hover:tw-text-normal"
           >
             {loading && (
               <LoaderCircle

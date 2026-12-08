@@ -165,6 +165,12 @@ describe("NoteSearchDialog", () => {
       expect(document.activeElement).toBe(screen.getByRole("combobox"));
     });
 
+    it("keeps the clear button out of the Tab order, so Tab never parks focus where Enter would open the highlighted row instead of clearing", () => {
+      renderDialog();
+
+      expect(screen.getByRole("button", { name: "Clear search" }).tabIndex).toBe(-1);
+    });
+
     it("shows the clear button without a spinner and marks the list not busy once loaded", () => {
       renderDialog();
       expect(
