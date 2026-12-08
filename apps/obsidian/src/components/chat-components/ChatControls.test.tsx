@@ -53,7 +53,7 @@ describe("ChatControls", () => {
         </TooltipProvider>
       );
 
-      fireEvent.pointerDown(screen.getByTitle("Advanced settings"), {
+      fireEvent.pointerDown(screen.getByLabelText("Advanced settings"), {
         button: 0,
         ctrlKey: false,
       });

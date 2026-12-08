@@ -159,7 +159,6 @@ export const MessageActionsMenuButton: React.FC<MessageActionsMenuButtonProps> =
       variant="ghost2"
       size="fit"
       aria-label="Message actions"
-      title="Message actions"
       onClick={openMenu}
       className="-tw-my-2.5 -tw-mr-2.5 tw-size-11"
     >

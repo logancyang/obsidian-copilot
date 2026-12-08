@@ -10,6 +10,7 @@ import { GlobalRecentChatsSection } from "@/agentMode/ui/GlobalRecentChatsSectio
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
+import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
 import { AgentProjectHeader } from "@/projects/ui/AgentProjectHeader";
 import { FileSearch, Files, Folder, MessageSquare, RefreshCw } from "lucide-react";
 import React, { useState } from "react";
@@ -267,14 +268,21 @@ function AgentHomeCanvas({
   return (
     <TooltipProvider>
       <div className="tw-flex tw-size-full tw-flex-col">
-        {project && (
-          <AgentProjectHeader
-            projectName="4.0.21 launch video"
-            onOpenHome={() => {}}
-            onExit={() => {}}
-            isProjectHome
-          />
-        )}
+        <AgentChatHeader
+          breadcrumb={
+            project ? (
+              <AgentProjectHeader
+                projectName="4.0.21 launch video"
+                onOpenHome={() => {}}
+                isProjectHome
+              />
+            ) : undefined
+          }
+          onLeaveBreadcrumb={project ? () => {} : undefined}
+          onOpenSettings={() => {}}
+          navigatorOpen={false}
+          onToggleNavigator={() => {}}
+        />
         <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-px-2">
           <AgentLandingStack
             compactHero={compact}

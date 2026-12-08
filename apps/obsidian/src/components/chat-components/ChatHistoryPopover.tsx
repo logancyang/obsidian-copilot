@@ -462,10 +462,10 @@ function ChatHistoryItem({
         {getBadge?.(chat)}
 
         {isRunning && (
-          <LoaderCircle
-            className="tw-size-3.5 tw-shrink-0 tw-animate-spin tw-text-accent group-focus-within:tw-hidden group-hover:tw-hidden"
-            aria-label="Responding"
-          />
+          <span className="tw-flex tw-shrink-0 group-focus-within:tw-hidden group-hover:tw-hidden">
+            <LoaderCircle className="tw-size-3.5 tw-animate-spin tw-text-accent" />
+            <span className="tw-sr-only">Responding</span>
+          </span>
         )}
 
         <div
@@ -484,7 +484,7 @@ function ChatHistoryItem({
                   onDelete(chat.id);
                 }}
                 className="tw-size-5 tw-p-0 tw-text-error hover:tw-text-error"
-                title="Confirm delete"
+                aria-label="Confirm delete"
               >
                 <Check className="tw-size-3" />
               </Button>
@@ -496,7 +496,7 @@ function ChatHistoryItem({
                   onCancelDelete();
                 }}
                 className="tw-size-5 tw-p-0"
-                title="Cancel deletion"
+                aria-label="Cancel deletion"
               >
                 <X className="tw-size-3" />
               </Button>
@@ -509,7 +509,6 @@ function ChatHistoryItem({
                   variant="ghost"
                   className="tw-size-5 tw-p-0"
                   aria-label="Shut down"
-                  title="Shut down"
                   onClick={(event) => {
                     event.stopPropagation();
                     safeAsyncHandler(onCloseSession)(chat.id);
@@ -528,7 +527,7 @@ function ChatHistoryItem({
                   }
                 }}
                 className="tw-size-5 tw-p-0"
-                title="Open chat note"
+                aria-label="Open chat note"
               >
                 <FileText className="tw-size-3.5" />
               </Button>
@@ -552,7 +551,7 @@ function ChatHistoryItem({
                   onDelete(chat.id);
                 }}
                 className="tw-size-5 tw-p-0 tw-text-error hover:tw-text-error"
-                title="Delete file"
+                aria-label="Delete file"
               >
                 <Trash2 className="tw-size-3" />
               </Button>

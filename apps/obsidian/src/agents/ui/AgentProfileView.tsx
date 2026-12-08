@@ -525,7 +525,7 @@ function InlineEdit({
       <div className="tw-relative tw-flex tw-w-full tw-max-w-60 tw-items-center">
         <Input
           autoFocus
-          aria-label={label}
+          label={label}
           aria-invalid={!!error}
           value={draft}
           placeholder={placeholder}

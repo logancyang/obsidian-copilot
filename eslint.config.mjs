@@ -119,10 +119,131 @@ const issueLinkedCommentsRule = {
   },
 };
 
+const TOOLTIP_ATTRIBUTES = new Set(["aria-label", "title"]);
+const NON_TEXT_INPUT_TYPES = new Set([
+  "checkbox",
+  "radio",
+  "file",
+  "range",
+  "color",
+  "hidden",
+  "submit",
+  "reset",
+  "button",
+  "image",
+]);
+const DOM_CONTROLS = new Set(["button", "a", "select", "summary", "Button"]);
+const CONTROL_ROLES = new Set([
+  "button",
+  "link",
+  "tab",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "option",
+  "radio",
+  "checkbox",
+  "switch",
+]);
+const TEXT_FIELD_COMPONENTS = new Set(["Input", "Textarea", "ContentEditable"]);
+
+const attributeExpression = (openingElement, name) => {
+  const value = openingElement.attributes.find(
+    (attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name
+  )?.value;
+  return value?.type === "JSXExpressionContainer" ? value.expression : value;
+};
+
+const literalAttribute = (openingElement, name) => {
+  const expression = attributeExpression(openingElement, name);
+  return expression?.type === "Literal" ? expression.value : undefined;
+};
+
+const hasClass = (openingElement, className) => {
+  const expression = attributeExpression(openingElement, "className");
+  const classStrings =
+    expression?.type === "CallExpression" && expression.callee.name === "cn"
+      ? expression.arguments
+      : [expression];
+  return classStrings.some(
+    (node) =>
+      node?.type === "Literal" &&
+      typeof node.value === "string" &&
+      node.value.split(/\s+/).includes(className)
+  );
+};
+
+const hasVisibleText = (element) =>
+  element.children.some(
+    (child) =>
+      (child.type === "JSXText" && child.value.trim() !== "") ||
+      (child.type === "JSXExpressionContainer" &&
+        (child.expression.type === "TemplateLiteral" ||
+          (child.expression.type === "Literal" &&
+            typeof child.expression.value === "string" &&
+            child.expression.value.trim() !== ""))) ||
+      (child.type === "JSXFragment" && hasVisibleText(child)) ||
+      (child.type === "JSXElement" &&
+        !hasClass(child.openingElement, "tw-sr-only") &&
+        literalAttribute(child.openingElement, "aria-hidden") !== "true" &&
+        hasVisibleText(child))
+  );
+
+const isControl = (openingElement, name) =>
+  DOM_CONTROLS.has(name) ||
+  (name === "input" && NON_TEXT_INPUT_TYPES.has(literalAttribute(openingElement, "type"))) ||
+  CONTROL_ROLES.has(literalAttribute(openingElement, "role"));
+
+// Obsidian shows a hovered element's closest aria-label as a tooltip and the browser adds title as a second, native one, so only icon-only controls may carry an aria-label and title is left to truncated text: https://github.com/Brevilabs/obsidian-copilot-private/issues/1106
+const tooltipsOnlyOnIconControlsRule = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      tooltip:
+        "Tooltips come only from aria-label on icon-only controls: Obsidian turns aria-label into a hover tooltip and the browser adds title as a second, native one. " +
+        "Name an icon-only control with aria-label alone, and any other element with its visible text, the `label` prop of <Input> / <Textarea>, or aria-labelledby pointing at a heading or a `tw-sr-only` element. " +
+        "Text cut off with tw-truncate may carry its full text in a title on that element.",
+    },
+  },
+  create(context) {
+    const lucideIcons = new Set();
+    const showsTooltipWrongly = (openingElement, name, attributeName) => {
+      if (lucideIcons.has(name) || TEXT_FIELD_COMPONENTS.has(name)) return true;
+      if (isControl(openingElement, name)) {
+        return attributeName === "title" || hasVisibleText(openingElement.parent);
+      }
+      return /^[a-z]/.test(name) && !hasClass(openingElement, "tw-truncate");
+    };
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== "lucide-react") return;
+        for (const specifier of node.specifiers) {
+          if (specifier.type !== "ImportNamespaceSpecifier") lucideIcons.add(specifier.local.name);
+        }
+      },
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier") return;
+        for (const attribute of node.attributes) {
+          if (
+            attribute.type === "JSXAttribute" &&
+            attribute.name.type === "JSXIdentifier" &&
+            TOOLTIP_ATTRIBUTES.has(attribute.name.name) &&
+            showsTooltipWrongly(node, node.name.name, attribute.name.name)
+          ) {
+            context.report({ node: attribute, messageId: "tooltip" });
+          }
+        }
+      },
+    };
+  },
+};
+
 const copilotLintPlugin = {
   rules: {
     "no-direct-node-imports": noDirectNodeImportsRule,
     "issue-linked-comments": issueLinkedCommentsRule,
+    "tooltips-only-on-icon-controls": tooltipsOnlyOnIconControlsRule,
     ...architecture.lintRules,
   },
 };
@@ -318,6 +439,7 @@ export default [
     plugins: { copilot: copilotLintPlugin },
     rules: {
       "copilot/no-direct-node-imports": "error",
+      "copilot/tooltips-only-on-icon-controls": "error",
     },
   },
 

@@ -1,7 +1,7 @@
 {
   "counts": {
-    "imports": 707,
-    "clientAccess": 151
+    "imports": 697,
+    "clientAccess": 149
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -27,17 +27,15 @@
     "apps/obsidian/src/agentMode/backends/shared/ui/AgentBackendHeader.tsx": [
       "@/components/TruncatedText"
     ],
-    "apps/obsidian/src/agentMode/navigator/hooks/useSessionsSidebarOpen.ts": [
-      "@/agentMode/navigator/navigatorEntitlement",
-      "@/plusUtils"
-    ],
     "apps/obsidian/src/agentMode/navigator/ui/AgentProjectRowMenu.tsx": [
       "@/projects/ui/AgentProjectRowActions"
     ],
+    "apps/obsidian/src/agentMode/navigator/ui/NavigatorDrawer.tsx": [
+      "@/agentMode/navigator/navigatorEntitlement"
+    ],
     "apps/obsidian/src/agentMode/navigator/ui/NavigatorUpsell.tsx": [
       "@/components/modals/ReactModal",
-      "@/components/modals/SupporterPreviewUpsell",
-      "@/plusUtils"
+      "@/components/modals/SupporterPreviewUpsell"
     ],
     "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebar.tsx": [
       "@/agentMode/session/AgentSessionManager",
@@ -57,12 +55,6 @@
     "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebarPanel.tsx": [
       "@/aiParams",
       "@/projects/ui/CreateProjectPanel"
-    ],
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebarView.tsx": [
-      "@/agentMode/navigator/navigatorEntitlement",
-      "@/agentMode/navigator/openSessionsSidebar",
-      "@/agents/CustomAgentStore",
-      "@/main"
     ],
     "apps/obsidian/src/agentMode/navigator/ui/sessionsSidebarGroups.ts": ["@/aiParams"],
     "apps/obsidian/src/agentMode/navigator/ui/testing/sessionsSidebarFixtures.ts": ["@/aiParams"],
@@ -206,7 +198,6 @@
     ],
     "apps/obsidian/src/agentMode/ui/AgentHome.tsx": [
       "@/agentMode/backends/registry",
-      "@/agentMode/navigator/openSessionsSidebar",
       "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/AgentSessionManager",
       "@/agentMode/session/feedback/feedbackOffer",
@@ -220,7 +211,6 @@
       "@/agents/agentMode/ui/RunningAgents",
       "@/agents/agentMode/useAgentSetupProblems",
       "@/agents/customAgentsGate",
-      "@/agents/ui/AgentIdentityBar",
       "@/agents/ui/AgentProfileCover",
       "@/agents/ui/AgentRoster",
       "@/agents/ui/CreateAgentModal",
@@ -244,7 +234,6 @@
       "@/projects/ui/AgentProjectRowActions",
       "@/projects/ui/CreateProjectPanel",
       "@/projects/ui/ProjectFilesView",
-      "@/projects/ui/ProjectInfoPopover",
       "@/projects/ui/ProjectPickerList",
       "@/settings/model"
     ],
@@ -261,6 +250,7 @@
       "@/miyo/useMiyoLinkBadges"
     ],
     "apps/obsidian/src/agentMode/ui/AgentModeChat.tsx": [
+      "@/agentMode/navigator/ui/NavigatorDrawer",
       "@/agentMode/session/useBackendAuthState",
       "@/agents/CustomAgentStore",
       "@/agents/agentMode/hiddenAgentChats",
@@ -282,12 +272,12 @@
     ],
     "apps/obsidian/src/agentMode/ui/AgentTabStrip.tsx": [
       "@/agentMode/backends/registry",
-      "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
       "@/agentMode/session/AgentSession",
       "@/agentMode/session/AgentSessionManager",
       "@/agents/CustomAgentStore",
       "@/agents/agentMode/tabDot",
-      "@/agents/ui/AgentFace"
+      "@/agents/ui/AgentFace",
+      "@/agents/ui/AgentIdentityCard"
     ],
     "apps/obsidian/src/agentMode/ui/AgentTasksContext.tsx": ["@/agentMode/session/AgentSession"],
     "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx": [
@@ -442,9 +432,7 @@
       "@/agentMode/session/editTargets"
     ],
     "apps/obsidian/src/agentMode/ui/trackTabStripShown.ts": [
-      "@/agentMode/navigator/hooks/useSessionsSidebarOpen",
-      "@/agentMode/session/AgentSessionManager",
-      "@/plusUtils"
+      "@/agentMode/session/AgentSessionManager"
     ],
     "apps/obsidian/src/agentMode/ui/useAgentModePicker.ts": [
       "@/agentMode/session/AgentSessionManager",
@@ -573,7 +561,7 @@
       "@/components/modals/ReactModal"
     ],
     "apps/obsidian/src/agents/ui/AgentFacePicker.tsx": ["@/agents/customAgentFiles"],
-    "apps/obsidian/src/agents/ui/AgentIdentityBar.tsx": [
+    "apps/obsidian/src/agents/ui/AgentIdentityCard.tsx": [
       "@/agents/CustomAgentStore",
       "@/agents/agentTitle"
     ],
@@ -1096,10 +1084,8 @@
   },
   "clientAccess": [
     "apps/obsidian/src/__tests__/mockObsidian.ts",
-    "apps/obsidian/src/agentMode/navigator/hooks/useSessionsSidebarOpen.ts",
     "apps/obsidian/src/agentMode/navigator/ui/NavigatorUpsell.tsx",
     "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebar.tsx",
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebarView.tsx",
     "apps/obsidian/src/agentMode/skills/ui/DeleteConfirmDialog.tsx",
     "apps/obsidian/src/agentMode/skills/ui/MigrateSkillConfirmModal.ts",
     "apps/obsidian/src/agentMode/skills/ui/PropertiesDialog.tsx",

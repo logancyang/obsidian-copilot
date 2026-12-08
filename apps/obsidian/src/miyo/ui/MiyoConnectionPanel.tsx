@@ -38,11 +38,11 @@ export function MiyoConnectionPanel({
   const connected = enabled && (status === "available" || status === "stale");
   const statusLabel = checking ? "Checking…" : connected ? "Connected" : "Offline";
   return (
-    <SettingSection label="Connection">
+    <SettingSection label={<span id={`${groupId}-label`}>Connection</span>}>
       <div className="tw-space-y-3 tw-py-4">
         <div
           role="radiogroup"
-          aria-label="Miyo connection"
+          aria-labelledby={`${groupId}-label`}
           className="tw-flex tw-flex-wrap tw-gap-3"
         >
           {(["local", "remote"] as const).map((value) => {

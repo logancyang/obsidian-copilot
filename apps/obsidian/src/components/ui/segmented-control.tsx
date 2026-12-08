@@ -12,7 +12,7 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
-  "aria-label"?: string;
+  label: string;
   className?: string;
 }
 
@@ -21,10 +21,11 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   disabled = false,
-  "aria-label": ariaLabel,
+  label,
   className,
 }: SegmentedControlProps<T>) {
   const buttonRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const labelId = React.useId();
 
   const enabledIndices = options
     .map((option, index) => (option.disabled || disabled ? -1 : index))
@@ -65,13 +66,16 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       role="radiogroup"
-      aria-label={ariaLabel}
+      aria-labelledby={labelId}
       aria-disabled={disabled || undefined}
       className={cn(
         "tw-inline-flex tw-overflow-hidden tw-rounded-md tw-border tw-border-solid tw-border-border tw-text-ui-smaller tw-font-medium",
         className
       )}
     >
+      <span id={labelId} className="tw-sr-only">
+        {label}
+      </span>
       {options.map((option, index) => {
         const isSelected = option.value === value;
         const isDisabled = disabled || option.disabled;

@@ -83,9 +83,7 @@ export function CustomConnectorRow({
           <StatusLine tone={tone}>
             {/* A remote server's error can be a whole HTTP error page.
               https://github.com/Brevilabs/obsidian-copilot-private/issues/862 */}
-            <span className="tw-block tw-truncate" title={text}>
-              {text}
-            </span>
+            <span className="tw-block tw-truncate">{text}</span>
           </StatusLine>
         )
       }

@@ -58,6 +58,7 @@ function baseProps(
     onOpenProject: jest.fn(),
     onCreateProject: jest.fn().mockResolvedValue(undefined),
     onProjectDeleted: jest.fn(),
+    onClose: jest.fn(),
     onViewArchived: jest.fn(),
     ...overrides,
   };
@@ -401,7 +402,7 @@ describe("SessionsSidebarPanel", () => {
     describe("folder status", () => {
       function folderStatus(statusLabel: string): boolean {
         const folder = screen.getByRole("button", { name: /^Project 1/ });
-        return within(folder).queryByLabelText(statusLabel) !== null;
+        return within(folder).queryByText(statusLabel) !== null;
       }
 
       it.each([
@@ -450,7 +451,7 @@ describe("SessionsSidebarPanel", () => {
 
         expect(folderStatus("Waiting for permission")).toBe(false);
         expect(
-          within(screen.getByRole("button", { name: /^Chat p1 3/ })).getByLabelText(
+          within(screen.getByRole("button", { name: /^Chat p1 3/ })).getByText(
             "Waiting for permission"
           )
         ).toBeTruthy();
@@ -546,9 +547,9 @@ describe("SessionsSidebarPanel", () => {
         renderPanel({ items, ...sets });
 
         expect(
-          within(screen.getByRole("button", { name: /^Chat B/ })).getByLabelText(label)
+          within(screen.getByRole("button", { name: /^Chat B/ })).getByText(label)
         ).toBeTruthy();
-        expect(screen.getAllByLabelText(label)).toHaveLength(1);
+        expect(screen.getAllByText(label)).toHaveLength(1);
       });
 
       it("marks only chats with a live session and closes that session by its history id for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
@@ -562,9 +563,9 @@ describe("SessionsSidebarPanel", () => {
           openChatIds: new Set(["chats/b.md"]),
         });
 
-        expect(screen.getAllByLabelText("Running")).toHaveLength(1);
+        expect(screen.getAllByText("Running")).toHaveLength(1);
         expect(
-          within(screen.getByRole("button", { name: /^Chat B/ })).getByLabelText("Running")
+          within(screen.getByRole("button", { name: /^Chat B/ })).getByText("Running")
         ).toBeTruthy();
         fireEvent.pointerDown(
           within(screen.getByRole("button", { name: /^Chat B/ }).parentElement!).getByRole(
@@ -700,22 +701,27 @@ describe("SessionsSidebarPanel", () => {
     });
 
     describe("header", () => {
-      it("names the sidebar Copilot with the brand icon, then New chat, search and options on the same row for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
-        const { container } = render(
-          <AppContext.Provider value={new App()}>
-            <SessionsSidebarPanel {...baseProps()} />
-          </AppContext.Provider>
-        );
+      it("right-aligns New chat, then search, options and Close Copilot Navigator on one row, with no Copilot title, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+        renderPanel();
 
-        const heading = screen.getByRole("heading", { name: "Copilot" });
-        expect(heading.querySelector("svg")).not.toBeNull();
-        const headerRow = heading.parentElement!;
+        const headerRow = screen.getByRole("button", { name: "New chat" }).parentElement!;
+        const spacer = headerRow.firstElementChild!;
+        expect(spacer.textContent).toBe("");
+        expect(spacer.classList.contains("tw-flex-1")).toBe(true);
         expect(
           within(headerRow)
             .getAllByRole("button")
             .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-        ).toEqual(["New chat", "Search chats", "Sidebar options"]);
-        container.remove();
+        ).toEqual(["New chat", "Search chats", "Sidebar options", "Close Copilot Navigator"]);
+        expect(screen.queryByRole("heading", { name: "Copilot" })).toBeNull();
+      });
+
+      it("asks to close the Navigator from its close button for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+        const { onClose } = renderPanel();
+
+        fireEvent.click(screen.getByRole("button", { name: "Close Copilot Navigator" }));
+
+        expect(onClose).toHaveBeenCalledTimes(1);
       });
 
       it("shows New chat as a primary button named by its own label, with no hover tooltip, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {

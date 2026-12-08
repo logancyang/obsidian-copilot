@@ -24,7 +24,7 @@ describe("QuickAskFooter", () => {
     it("sends the message when Send is pressed", () => {
       const props = renderFooter();
 
-      fireEvent.click(screen.getByTitle("Send message"));
+      fireEvent.click(screen.getByLabelText("Send message"));
 
       expect(props.onSubmit).toHaveBeenCalledTimes(1);
     });
@@ -32,27 +32,27 @@ describe("QuickAskFooter", () => {
     it("disables Send while there is nothing to submit", () => {
       renderFooter({ canSubmit: false });
 
-      expect(screen.getByTitle("Send message")).toHaveProperty("disabled", true);
+      expect(screen.getByLabelText("Send message")).toHaveProperty("disabled", true);
     });
 
     it("replaces Send with Stop while a reply is streaming", () => {
       const props = renderFooter({ isStreaming: true });
 
-      fireEvent.click(screen.getByTitle("Stop generating"));
+      fireEvent.click(screen.getByLabelText("Stop generating"));
 
       expect(props.onStop).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTitle("Send message")).toBeNull();
+      expect(screen.queryByLabelText("Send message")).toBeNull();
     });
 
     it("hides Clear conversation when there is no conversation to clear", () => {
       renderFooter();
-      expect(screen.queryByTitle("Clear conversation")).toBeNull();
+      expect(screen.queryByLabelText("Clear conversation")).toBeNull();
     });
 
     it("clears the conversation when Clear conversation is pressed", () => {
       const props = renderFooter({ onClear: jest.fn() });
 
-      fireEvent.click(screen.getByTitle("Clear conversation"));
+      fireEvent.click(screen.getByLabelText("Clear conversation"));
 
       expect(props.onClear).toHaveBeenCalledTimes(1);
     });

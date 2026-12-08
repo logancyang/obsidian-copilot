@@ -54,11 +54,9 @@ function RelevanceMeter({
 
 function LinkBadge({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
-    <span
-      title={label}
-      className="tw-flex tw-items-center tw-justify-center tw-rounded-sm tw-bg-modifier-hover tw-p-1 tw-text-faint"
-    >
+    <span className="tw-flex tw-items-center tw-justify-center tw-rounded-sm tw-bg-modifier-hover tw-p-1 tw-text-faint">
       {icon}
+      <span className="tw-sr-only">{label}</span>
     </span>
   );
 }
@@ -266,7 +264,7 @@ export function RelevantNoteRow({
             <Button
               variant="ghost2"
               size="icon"
-              title="Add to chat"
+              aria-label="Add to chat"
               className="tw-size-6 tw-p-0"
               onClick={(e) => {
                 e.stopPropagation();
@@ -278,7 +276,7 @@ export function RelevantNoteRow({
             <Button
               variant="ghost2"
               size="icon"
-              title="Open note"
+              aria-label="Open note"
               className="tw-size-6 tw-p-0"
               onClick={(e) => {
                 e.stopPropagation();

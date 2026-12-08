@@ -139,7 +139,6 @@ interface KeyboardButtonProps {
   onClick: () => void;
   className: string;
   testId: string;
-  ariaLabel: string;
   children: React.ReactNode;
 }
 
@@ -147,7 +146,6 @@ const KeyboardButton: React.FC<KeyboardButtonProps> = ({
   onClick,
   className,
   testId,
-  ariaLabel,
   children,
 }) => (
   <div
@@ -161,7 +159,6 @@ const KeyboardButton: React.FC<KeyboardButtonProps> = ({
       }
     }}
     data-testid={testId}
-    aria-label={ariaLabel}
     className={className}
   >
     {children}
@@ -187,7 +184,6 @@ const TemplateRow: React.FC<TemplateRowProps> = ({ template, onClick }) => {
     <KeyboardButton
       onClick={onClick}
       testId={`add-provider-template-${template.id}`}
-      ariaLabel={`Add ${template.displayName} provider`}
       className={ROW_CLASS}
     >
       <span className="tw-flex tw-min-w-0 tw-flex-1 tw-items-baseline tw-gap-1.5 tw-truncate">
@@ -209,7 +205,6 @@ const ProviderRow: React.FC<ProviderRowProps> = ({ provider, onClick, descriptio
   <KeyboardButton
     onClick={onClick}
     testId={`add-provider-card-${provider.id}`}
-    ariaLabel={`Add ${provider.displayName} provider`}
     className={ROW_CLASS}
   >
     <span className="tw-flex tw-min-w-0 tw-flex-1 tw-items-baseline tw-gap-1.5 tw-truncate">
@@ -226,7 +221,6 @@ const CustomProviderCta: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   <KeyboardButton
     onClick={onClick}
     testId="add-provider-custom-cta"
-    ariaLabel="Add a custom provider"
     className={cn(
       "tw-mt-2 tw-flex tw-w-full tw-items-center tw-justify-center tw-gap-1.5 tw-rounded-md tw-px-4 tw-py-5",
       "tw-border tw-border-solid tw-bg-interactive-accent/10 tw-border-interactive-accent/40",

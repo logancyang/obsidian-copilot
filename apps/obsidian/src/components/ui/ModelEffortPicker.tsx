@@ -1,5 +1,5 @@
 import { resolveEffort } from "@/lib/model-effort";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ export function ModelEffortPicker({ override, className, container }: ModelEffor
   const { models, value, effort, effortOptionsByModelKey, commitSelection, disabled } = override;
 
   const [open, setOpen] = useState(false);
+  const listLabelId = useId();
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   const [draftModelKey, setDraftModelKey] = useState<string | null>(null);
   const [draftEffort, setDraftEffort] = useState<string | null>(null);
@@ -174,7 +175,6 @@ export function ModelEffortPicker({ override, className, container }: ModelEffor
           size="fit"
           disabled={disabled}
           className={cn("tw-min-w-0 tw-justify-start tw-text-muted", className)}
-          title="Model · effort"
         >
           <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-1">
             {currentModel ? (
@@ -205,7 +205,14 @@ export function ModelEffortPicker({ override, className, container }: ModelEffor
         container={container}
         onKeyDown={handleKeyDown}
       >
-        <div className="tw-max-h-72 tw-overflow-y-auto tw-py-1" role="listbox" aria-label="Model">
+        <span id={listLabelId} className="tw-sr-only">
+          Model
+        </span>
+        <div
+          className="tw-max-h-72 tw-overflow-y-auto tw-py-1"
+          role="listbox"
+          aria-labelledby={listLabelId}
+        >
           {models.map((entry) => {
             const Row = entry._needsLicense ? "a" : "div";
             const key = getModelKeyFromModel(entry);

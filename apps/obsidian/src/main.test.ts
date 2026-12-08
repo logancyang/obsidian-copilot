@@ -80,7 +80,7 @@ jest.mock("@/agentMode", () => ({
     hiddenAgentChats: mockHiddenAgentChats,
   })),
   CopilotAgentView: jest.fn(),
-  SessionsSidebarView: jest.fn(),
+  closeRetiredNavigatorLeaves: jest.fn(),
   PlanPreviewView: jest.fn(),
   TurnDiffView: jest.fn(),
   startCustomAgentChat: jest.fn(),
@@ -91,7 +91,8 @@ jest.mock("@/connectors/connectionManager");
 jest.mock("@/connectors/custom/customConnectors");
 
 import CopilotPlugin from "@/main";
-import { CopilotAgentView, createAgentSessionManager, SessionsSidebarView } from "@/agentMode";
+import { ChatViewEventTarget } from "@/context";
+import { CopilotAgentView, createAgentSessionManager } from "@/agentMode";
 import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import * as obsidianModule from "obsidian";
 import CopilotView from "@/components/CopilotView";
@@ -223,6 +224,40 @@ describe("main", () => {
           expect(Notice).toHaveBeenCalledWith("Could not copy chat link.");
         }
       );
+    });
+
+    describe("openCopilotSettings()", () => {
+      it("opens Obsidian's settings on Copilot's Basic tab, from the chat header — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+        const plugin = createPluginUnderTest([]);
+        const setting = { open: jest.fn(), openTabById: jest.fn() };
+        Object.assign(plugin, { app: { setting } });
+        const ownerWindow = {
+          requestAnimationFrame: (callback: () => void) => callback(),
+        } as unknown as Window;
+
+        plugin.openCopilotSettings(ownerWindow);
+
+        expect(setting.open).toHaveBeenCalledTimes(1);
+        expect(setting.openTabById).toHaveBeenCalledWith("copilot");
+      });
+    });
+
+    describe("openCopilotNavigator()", () => {
+      it("reveals Copilot Chat and asks its view to open the Navigator inside it — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+        class AgentView {
+          eventTarget = new ChatViewEventTarget();
+        }
+        const plugin = createPluginUnderTest([]);
+        const view = new AgentView();
+        Object.assign(plugin, { CopilotAgentView: AgentView });
+        jest
+          .spyOn(plugin, "activateAgentView")
+          .mockResolvedValue({ view } as unknown as WorkspaceLeaf);
+
+        await plugin.openCopilotNavigator();
+
+        expect(view.eventTarget.consumePendingOpenNavigator()).toBe(true);
+      });
     });
 
     describe("openChatDeepLink()", () => {
@@ -761,7 +796,7 @@ describe("main", () => {
         ).not.toContain(START_AGENT_CHAT_COMMAND_ID);
       });
 
-      it("hands the Agent Chat view the custom agent store and the asked agents' chats, and the sessions sidebar view the same store, since the plugin holds neither (https://github.com/Brevilabs/obsidian-copilot-private/issues/984)", async () => {
+      it("hands the Agent Chat view the custom agent store and the asked agents' chats, since the plugin holds neither (https://github.com/Brevilabs/obsidian-copilot-private/issues/984)", async () => {
         (isDesktopRuntime as jest.Mock).mockReturnValue(true);
         (startActiveWebTabTracking as jest.Mock).mockReturnValue({
           activeLeafRef: {},
@@ -772,14 +807,12 @@ describe("main", () => {
         plugin.onload();
         await finishStartup();
         openRegisteredView(CHAT_AGENT_VIEWTYPE);
-        openRegisteredView(SESSIONS_SIDEBAR_VIEWTYPE);
 
         const store = jest.mocked(createAgentSessionManager).mock.lastCall?.[2];
         const agentViewArgs = jest.mocked(CopilotAgentView).mock.lastCall;
         expect(store).toBeInstanceOf(CustomAgentStore);
         expect(agentViewArgs?.[2]).toBe(store);
         expect(agentViewArgs?.[3]).toBe(mockHiddenAgentChats);
-        expect(jest.mocked(SessionsSidebarView).mock.lastCall?.[2]).toBe(store);
       });
 
       it("starts no connection manager on mobile, where connector logins cannot run", async () => {

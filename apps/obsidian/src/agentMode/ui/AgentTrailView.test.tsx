@@ -135,13 +135,13 @@ describe("AgentTrail", () => {
   it("renders both buttons under a completed message and wires each to the cleaned final text", () => {
     const { app } = renderTrail();
 
-    expect(screen.getByTitle("Copy")).toBeTruthy();
-    expect(screen.getByTitle("Insert / Replace at cursor")).toBeTruthy();
+    expect(screen.getByLabelText("Copy")).toBeTruthy();
+    expect(screen.getByLabelText("Insert / Replace at cursor")).toBeTruthy();
 
-    fireEvent.click(screen.getByTitle("Copy"));
+    fireEvent.click(screen.getByLabelText("Copy"));
     expect(writeText).toHaveBeenCalledWith("The final answer.");
 
-    fireEvent.click(screen.getByTitle("Insert / Replace at cursor"));
+    fireEvent.click(screen.getByLabelText("Insert / Replace at cursor"));
     expect(insertAtCursor).toHaveBeenCalledWith(app, "The final answer.");
   });
 
@@ -151,17 +151,17 @@ describe("AgentTrail", () => {
       responseText: "I asked Maya.\n\nMaya found one wrong year.",
     });
 
-    fireEvent.click(screen.getByTitle("Copy"));
+    fireEvent.click(screen.getByLabelText("Copy"));
     expect(writeText).toHaveBeenCalledWith("I asked Maya.\n\nMaya found one wrong year.");
 
-    fireEvent.click(screen.getByTitle("Insert / Replace at cursor"));
+    fireEvent.click(screen.getByLabelText("Insert / Replace at cursor"));
     expect(insertAtCursor).toHaveBeenCalledWith(app, "I asked Maya.\n\nMaya found one wrong year.");
   });
 
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 renders no row under a reply inside a response, whose row sits at the response's end", () => {
     renderTrail({ hideFooter: true, turnDurationMs: 12_000, timestampMs: SENT_AT });
 
-    expect(screen.queryByTitle("Copy")).toBeNull();
+    expect(screen.queryByLabelText("Copy")).toBeNull();
     expect(screen.queryByText("Worked for")).toBeNull();
     expect(screen.queryByText(SENT_CLOCK)).toBeNull();
   });
@@ -169,10 +169,10 @@ describe("AgentTrail", () => {
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/908 shows Continue from here in a new chat beside Copy only when the chat offers it, and runs it on click", () => {
     const onContinue = jest.fn();
     const view = renderTrail();
-    expect(screen.queryByTitle("Continue from here in a new chat")).toBeNull();
+    expect(screen.queryByLabelText("Continue from here in a new chat")).toBeNull();
 
     view.rerenderTrail({ onContinue });
-    fireEvent.click(screen.getByTitle("Continue from here in a new chat"));
+    fireEvent.click(screen.getByLabelText("Continue from here in a new chat"));
 
     expect(onContinue).toHaveBeenCalledTimes(1);
   });
@@ -227,8 +227,8 @@ describe("AgentTrail", () => {
 
   it("renders neither button while the message is still streaming", () => {
     renderTrail({ isStreaming: true, turnStopReason: undefined });
-    expect(screen.queryByTitle("Copy")).toBeNull();
-    expect(screen.queryByTitle("Insert / Replace at cursor")).toBeNull();
+    expect(screen.queryByLabelText("Copy")).toBeNull();
+    expect(screen.queryByLabelText("Insert / Replace at cursor")).toBeNull();
   });
 
   it("shows the running duration instead of the timestamp while streaming", () => {
@@ -245,22 +245,22 @@ describe("AgentTrail", () => {
 
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 renders no row for a cancelled turn without a duration, since a row of only a hidden time would leave a blank line", () => {
     renderTrail({ turnStopReason: "cancelled", timestampMs: SENT_AT });
-    expect(screen.queryByTitle("Copy")).toBeNull();
-    expect(screen.queryByTitle("Insert / Replace at cursor")).toBeNull();
+    expect(screen.queryByLabelText("Copy")).toBeNull();
+    expect(screen.queryByLabelText("Insert / Replace at cursor")).toBeNull();
     expect(screen.queryByText(SENT_CLOCK)).toBeNull();
   });
 
   it("renders neither button when the turn produced no trailing prose", () => {
     renderTrail({ parts: [{ kind: "tool_call", id: "t1", title: "Read", status: "completed" }] });
-    expect(screen.queryByTitle("Copy")).toBeNull();
-    expect(screen.queryByTitle("Insert / Replace at cursor")).toBeNull();
+    expect(screen.queryByLabelText("Copy")).toBeNull();
+    expect(screen.queryByLabelText("Insert / Replace at cursor")).toBeNull();
   });
 
   it("shows the timestamp with response controls when a completed duration is unavailable", () => {
     renderTrail({ timestampMs: SENT_AT });
 
     expect(screen.getByText(SENT_CLOCK)).toBeTruthy();
-    expect(screen.getByTitle("Copy")).toBeTruthy();
+    expect(screen.getByLabelText("Copy")).toBeTruthy();
     expect(screen.queryByText("Worked for")).toBeNull();
   });
 
@@ -281,8 +281,8 @@ describe("AgentTrail", () => {
     expect(screen.queryByRole("button", { name: /Worked for/i })).toBeNull();
     const footer = screen.getByText("Worked for").closest(".tw-justify-between");
     expect(footer?.classList.contains("tw-items-center")).toBe(true);
-    expect(footer?.contains(screen.getByTitle("Copy"))).toBe(true);
-    expect(footer?.contains(screen.getByTitle("Insert / Replace at cursor"))).toBe(true);
+    expect(footer?.contains(screen.getByLabelText("Copy"))).toBe(true);
+    expect(footer?.contains(screen.getByLabelText("Insert / Replace at cursor"))).toBe(true);
     expect(screen.getByText("The final answer.")).toBeTruthy();
     expect(screen.getByText("Search vault")).toBeTruthy();
   });
@@ -315,7 +315,7 @@ describe("AgentTrail", () => {
     });
 
     expect(screen.getByText("Worked for")).toBeTruthy();
-    expect(screen.getByTitle("Copy")).toBeTruthy();
+    expect(screen.getByLabelText("Copy")).toBeTruthy();
   });
 
   it.each([
@@ -345,7 +345,7 @@ describe("AgentTrail", () => {
 
       expect(screen.getByText("Context compacted")).toBeTruthy();
       expect(screen.queryByText("Worked for")).toBeNull();
-      expect(screen.queryByTitle("Copy")).toBeNull();
+      expect(screen.queryByLabelText("Copy")).toBeNull();
       expect(screen.queryByText(SENT_CLOCK)).toBeNull();
     }
   );
@@ -353,13 +353,13 @@ describe("AgentTrail", () => {
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/633 restores Worked for and the copy action once an answer streams into the same parts list after a compaction", () => {
     const parts: AgentMessagePart[] = [compaction({ trigger: "auto" })];
     const { rerenderTrail } = renderTrail({ parts, turnDurationMs: 138_000 });
-    expect(screen.queryByTitle("Copy")).toBeNull();
+    expect(screen.queryByLabelText("Copy")).toBeNull();
 
     parts.push(text("The final answer."));
     rerenderTrail({ parts, turnDurationMs: 138_000 });
 
     expect(screen.getByText("Worked for")).toBeTruthy();
-    expect(screen.getByTitle("Copy")).toBeTruthy();
+    expect(screen.getByLabelText("Copy")).toBeTruthy();
   });
 
   it("https://github.com/Brevilabs/obsidian-copilot-private/issues/633 shows only the compaction's own elapsed time while a compaction-only reply is running", () => {

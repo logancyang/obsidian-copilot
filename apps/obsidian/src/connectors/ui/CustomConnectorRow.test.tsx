@@ -97,11 +97,11 @@ describe("CustomConnectorRow", () => {
       expect(line?.className.includes("tw-text-error")).toBe(red);
     });
 
-    it(`keeps a long reason, such as a whole HTTP error page, on one truncated line with the full text on hover: ${ISSUE}`, () => {
+    it(`keeps a long reason, such as a whole HTTP error page, on one truncated line: ${ISSUE}`, () => {
       const page = "<!DOCTYPE html><html><body><h1>404 Not Found</h1></body></html>";
       const { row } = renderRow({ kind: "unreachable", reason: page });
 
-      const reason = row.getByTitle(`Couldn't reach · ${page}`);
+      const reason = row.getByText(`Couldn't reach · ${page}`);
       expect(reason.className).toContain("tw-truncate");
     });
 

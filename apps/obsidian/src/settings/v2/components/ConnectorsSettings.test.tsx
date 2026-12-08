@@ -30,6 +30,7 @@ import { SettingsSubPageHost } from "@/settings/v2/SettingsSubPage";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, Notice } from "obsidian";
 import React from "react";
+import { labelledName } from "@/connectors/ui/testing/labelledName";
 
 jest.mock("@/connectors/connectorsEntitlement", () => ({
   ensureConnectorsEntitlement: jest.fn(),
@@ -449,9 +450,7 @@ describe("ConnectorsSettings", () => {
       ]);
       renderSettings(fakeManager([LINEAR_NEEDS_LOGIN]).manager, undefined, custom);
 
-      expect(
-        screen.getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))
-      ).toEqual(["Linear", "GitHub"]);
+      expect(screen.getAllByRole("listitem").map(labelledName)).toEqual(["Linear", "GitHub"]);
       expect(
         within(screen.getByRole("listitem", { name: "GitHub" })).getByRole("button", {
           name: "4 tools",
