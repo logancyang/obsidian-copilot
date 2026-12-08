@@ -26,7 +26,7 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 ## Driving it
 
 - Open: in an 800 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the whole chat, header included, and the tabs stay beside it.
-- Close: press Esc, click the chat beside it, or choose `Close Copilot Navigator`. Each closes it.
+- Close: press Esc, click the chat beside it, or choose `Close Copilot Navigator`. Each slides it back out to the right, and the chat takes clicks right away.
 - Pick: open chat A, then pick chat B in the Navigator. The Navigator closes, B opens in a new tab, and A's tab stays, still showing `Running`.
 - Narrow pane: narrow the pane below 672 px and open the Navigator. It fills the pane.
 - New chat in a project: enter a project and choose `New chat` in the Navigator. A new tab opens in the project and the chat lists under that project.
