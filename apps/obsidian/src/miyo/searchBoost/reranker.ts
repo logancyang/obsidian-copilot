@@ -46,7 +46,7 @@ export function rerankDocument(
     `Modified: ${localDate(file.stat.mtime, localNow)}`,
     `Size: ${formatBytes(file.stat.size)}`,
     ...(tags.length > 0 ? [`Tags: ${tags.join(", ")}`] : []),
-    // Miyo's short snippet is the only file text sent; without it the reranker ranks content queries below Miyo alone.
+    // Miyo's short snippet is the only file text sent, so AI boost never reads a file; the evaluated document format ends with it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     ...(snippet ? [`Snippet: ${snippet}`] : []),
   ].join("\n");
