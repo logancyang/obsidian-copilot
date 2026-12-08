@@ -51,7 +51,7 @@ export class MiyoNoteSearchModal extends SuggestModal<NoteMatch> {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     if (file.extension !== "md") {
       title.createSpan({
-        cls: "tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-secondary-alt tw-px-1 tw-text-ui-smaller tw-text-muted",
+        cls: "tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted",
         text: file.extension.toUpperCase(),
       });
     }
