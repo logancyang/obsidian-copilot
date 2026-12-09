@@ -59,6 +59,12 @@ function DrawerInPane(): React.ReactElement {
           onProjectDeleted={noop}
           onViewArchived={noop}
           onClose={noop}
+          resolveImageSrc={(image) => image}
+          onMarkRead={noop}
+          activityOn={false}
+          onToggleActivity={noop}
+          activityFilter="all"
+          onActivityFilterChange={noop}
         />
       </NavigatorDrawerFrame>
     </div>

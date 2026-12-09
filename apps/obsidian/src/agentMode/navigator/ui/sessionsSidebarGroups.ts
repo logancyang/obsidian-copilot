@@ -83,3 +83,29 @@ export function filterChatsByTitle(
   const needle = query.trim().toLowerCase();
   return items.filter((item) => item.title.toLowerCase().includes(needle)).sort(byNewest);
 }
+
+export type ActivityFilter = "all" | "unread";
+
+const NO_ACTIVITY: readonly ChatHistoryItem[] = Object.freeze([]);
+
+// Activity orders by the last reply, never last use, which opening a chat bumps, so a click never moves a card. A
+// chat with no saved reply (new, or from before replies were saved) counts from its creation, as Recents does.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+function lastReplyOrCreation(item: ChatHistoryItem): number {
+  return item.lastReplyAt ?? item.createdAt.getTime();
+}
+
+// Under Unread the open chat stays listed once it is read, so opening a card does not pull it out of the list.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+export function activityChats(
+  items: readonly ChatHistoryItem[],
+  filter: ActivityFilter,
+  activeChatIds: ReadonlySet<string>
+): readonly ChatHistoryItem[] {
+  const shown =
+    filter === "unread"
+      ? items.filter((item) => item.unread || activeChatIds.has(item.id))
+      : [...items];
+  if (shown.length === 0) return NO_ACTIVITY;
+  return shown.sort((a, b) => lastReplyOrCreation(b) - lastReplyOrCreation(a));
+}

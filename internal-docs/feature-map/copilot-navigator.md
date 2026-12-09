@@ -8,6 +8,7 @@ A panel listing chats and projects that slides in over the full height of Copilo
 - nav-width: at most 448 px wide, with a shadow along its left edge over the chat; in a pane narrower than 672 px it fills the pane. A line runs under its header row.
 - nav-search: `Search chats` filters the list.
 - nav-sections: chats grouped under Pinned, Projects, and Recents.
+- nav-activity: the bell between `New chat` and `Search chats` in the Navigator's header shows how many chats are unread whenever any are. Pressing it (`Show activity`) swaps the groups for Activity: every chat that isn't archived as a card, newest reply first. A card's top-right corner shows the same status icon as the chat's row: the bell while unread, the question mark while waiting for approval, the spinner while responding, and otherwise the time of the last reply. Opening a card opens its chat like a picked chat, which closes the Navigator, and clears the bell without moving the card; `Mark as read` clears it and leaves the Navigator open. A new reply moves its chat to the top as unread. The `All` / `Unread` switch at the bottom narrows the list to unread chats, keeping the open chat until another one opens. `Archive chat` on a card removes it. The Navigator reopens on the view and switch position the user left, after a restart too.
 - nav-open-chat: click a chat to switch to its tab, or open it in a new one, entering its project when it has one. The Navigator closes.
 - nav-new-chat: `New chat` starts a chat where the user is: inside a project it adds a project chat, as **+** in the tabs does. The Navigator closes.
 - nav-shut-down: `Shut down`, on hover or in the row menu of a running chat, stops its agent and closes its tab.
@@ -32,6 +33,7 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 - New chat in a project: enter a project and choose `New chat` in the Navigator. A new tab opens in the project and the chat lists under that project.
 - Shut down: hover a running chat and choose `Shut down`, or choose it from the row's `More actions`. Its tab closes.
 - Search: type part of a chat title into `Search chats`. Only matching chats remain.
+- Activity: with three chats in tabs, finish a turn in a read chat while another tab is selected, then open the Navigator and choose `Show activity`. That chat is at the top with a bell on its card and the header's bell counts it. Open it from its card: the Navigator closes and the chat's tab is selected; open the Navigator again and Activity shows, the card's bell gone and the card where it was. Choose `Unread`: only unread chats and the open chat remain; open another unread card, reopen the Navigator, and the first chat has left the list. Hover a card and choose `Mark as read`: the card's bell goes and the Navigator stays open. Hover a card and choose `Archive chat`: it leaves Activity.
 - Folder: click a project row or press Enter on it. The Navigator closes and the project's home opens. Choose the row's `Show/Hide chats in <project>` chevron, or focus it and press Enter or Space: the chats expand or collapse and the shown chat does not change.
 - Project name: open a chat outside every project. Each project name is dimmed; open a chat in one project and its name brightens.
 - Teammate faces: open the Navigator with chats from teammates and from Copilot. Teammates' chats show their face, Copilot chats their agent's icon; the running spinner and the unread bell stay at the right end.
@@ -40,5 +42,6 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 
 ## Gotchas
 
+- A chat waiting for the user's approval stays unread in Activity until the request is answered; its card offers no `Mark as read`.
 - A chat opened from the Navigator follows the [chat tabs](chat-tabs.md) rule: its agent keeps running until its tab is closed.
 - A Navigator tab left in Obsidian's sidebar from an earlier layout closes when Copilot starts.

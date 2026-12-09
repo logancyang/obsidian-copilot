@@ -7524,6 +7524,17 @@ describe("AgentSessionManager", () => {
         expect(persistence.setArchivedAt).toHaveBeenCalledWith("chats/agent__a.md", ARCHIVED_AT);
       });
 
+      it("marks chat history changed once the archive is written, so the Navigator dot reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
+        const { manager } = buildHistoryHarness({
+          files: { "chats/agent__a.md": { epoch: 1_000, backendId: "opencode" } },
+        });
+        const before = manager.getHistoryRevision();
+
+        await manager.setChatArchived("chats/agent__a.md", true);
+
+        expect(manager.getHistoryRevision()).toBe(before + 1);
+      });
+
       it("unarchives a saved chat by clearing the archive time from its note", async () => {
         const { manager, persistence } = buildHistoryHarness({
           files: {

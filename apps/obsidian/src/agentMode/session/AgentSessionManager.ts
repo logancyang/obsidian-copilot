@@ -721,6 +721,9 @@ export class AgentSessionManager {
     const path = await this.ensureChatNote(id);
     const archivedAt = archived ? Date.now() : null;
     await persistence.setArchivedAt(path, archivedAt);
+    // The Navigator dot reloads only on a history change, and an archive leaves no other signal it hears.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+    this.markHistoryChanged();
     return { id: path, archivedAt: archivedAt ?? undefined };
   }
 

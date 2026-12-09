@@ -1,8 +1,9 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
-import { AgentTabStrip, useAnyChatDot } from "@/agentMode/ui/AgentTabStrip";
+import { AgentTabStrip, useAnyChatDot, useNavigatorDot } from "@/agentMode/ui/AgentTabStrip";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppContext } from "@/context";
 import { makeFakeWorkspaceApp } from "@/agentMode/ui/testing/fakeWorkspaceApp";
@@ -117,6 +118,57 @@ function attentionChat(status: string, needsAttention = false) {
     listeners.forEach((listener) => listener.onNeedsAttentionChanged?.(value));
   };
   return { session, setNeedsAttention };
+}
+
+const ACTIVITY_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1062";
+
+function savedChat(id: string, extra: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
+  return {
+    id,
+    title: `Title of ${id}`,
+    createdAt: new Date(1_000),
+    lastAccessedAt: new Date(2_000),
+    ...extra,
+  };
+}
+
+function makeManagerWithSavedChats(savedChats: ChatHistoryItem[], sessions: AgentSession[] = []) {
+  let saved = savedChats;
+  let revision = 0;
+  let lastLoad: Promise<ChatHistoryItem[]> = Promise.resolve(saved);
+  const listeners = new Set<() => void>();
+  const manager = {
+    getSessions: () => sessions,
+    getHistoryRevision: () => revision,
+    getChatHistoryItems: () => {
+      lastLoad = Promise.resolve(saved);
+      return lastLoad;
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  } as unknown as AgentSessionManager;
+  return {
+    manager,
+    loaded: () => lastLoad,
+    saveAndNotify: (next: ChatHistoryItem[]) => {
+      saved = next;
+      revision++;
+      listeners.forEach((listener) => listener());
+    },
+  };
+}
+
+async function renderNavigatorDot(
+  fake: ReturnType<typeof makeManagerWithSavedChats>,
+  { navigatorEnabled = true } = {}
+) {
+  const rendered = renderHook(() => useNavigatorDot(fake.manager, navigatorEnabled));
+  await act(async () => {
+    await fake.loaded();
+  });
+  return rendered;
 }
 
 const COCO = {
@@ -469,6 +521,62 @@ describe("AgentTabStrip", () => {
       expect(result.current).toBe(true);
 
       act(() => chat.setNeedsAttention(false));
+      expect(result.current).toBe(false);
+    });
+  });
+
+  describe("useNavigatorDot()", () => {
+    it(`lights no dot while no chat is unread and no open chat has a tab dot (${ACTIVITY_ISSUE})`, async () => {
+      const { result } = await renderNavigatorDot(makeManagerWithSavedChats([savedChat("read")]));
+
+      expect(result.current).toBe(false);
+    });
+
+    it(`lights the dot for a Supporter's chat unread in the saved chat index with no open tab, as after a restart (${ACTIVITY_ISSUE})`, async () => {
+      const { result } = await renderNavigatorDot(
+        makeManagerWithSavedChats([savedChat("read"), savedChat("replied", { unread: true })])
+      );
+
+      expect(result.current).toBe(true);
+    });
+
+    it(`lights nothing for a saved unread chat without the Navigator, keeping to open tabs as before it (${ACTIVITY_ISSUE})`, async () => {
+      const { result } = await renderNavigatorDot(
+        makeManagerWithSavedChats([savedChat("replied", { unread: true })]),
+        { navigatorEnabled: false }
+      );
+
+      expect(result.current).toBe(false);
+    });
+
+    it(`keeps an open chat's tab dot without the Navigator (${ACTIVITY_ISSUE})`, async () => {
+      const waiting = attentionChat("awaiting_permission", true).session;
+
+      const { result } = await renderNavigatorDot(makeManagerWithSavedChats([], [waiting]), {
+        navigatorEnabled: false,
+      });
+
+      expect(result.current).toBe(true);
+    });
+
+    it(`ignores an unread chat that is archived, as the bell does (${ACTIVITY_ISSUE})`, async () => {
+      const { result } = await renderNavigatorDot(
+        makeManagerWithSavedChats([savedChat("archived", { unread: true, archivedAt: 3_000 })])
+      );
+
+      expect(result.current).toBe(false);
+    });
+
+    it(`clears once the saved chat index no longer lists an unread chat (${ACTIVITY_ISSUE})`, async () => {
+      const fake = makeManagerWithSavedChats([savedChat("replied", { unread: true })]);
+      const { result } = await renderNavigatorDot(fake);
+      expect(result.current).toBe(true);
+
+      act(() => fake.saveAndNotify([savedChat("replied")]));
+      await act(async () => {
+        await fake.loaded();
+      });
+
       expect(result.current).toBe(false);
     });
   });

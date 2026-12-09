@@ -116,6 +116,10 @@ function ReplyImages({ srcs }: { srcs: readonly string[] }): React.ReactElement 
   );
 }
 
+export function countUnreadChats(items: readonly ChatHistoryItem[]): number {
+  return items.filter((item) => item.unread && item.archivedAt === undefined).length;
+}
+
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
