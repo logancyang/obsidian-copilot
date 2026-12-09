@@ -235,7 +235,9 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
       }
     });
 
-    addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () => openMiyoNoteSearch(plugin.app));
+    addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () =>
+      openMiyoNoteSearch(plugin.app, plugin.brevilabsClient)
+    );
   }
 
   addCommand(plugin, COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION, async () => {

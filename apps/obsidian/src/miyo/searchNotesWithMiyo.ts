@@ -1,5 +1,9 @@
 import { logFileManager } from "@/logFileManager";
-import { FileNameIndex, fuseWithFileNameMatches } from "@/miyo/fileNameMatcher";
+import {
+  FileNameIndex,
+  fuseWithFileNameMatches,
+  type RankedFileNameMatch,
+} from "@/miyo/fileNameMatcher";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
 import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
@@ -13,7 +17,14 @@ export const MIYO_NOTE_SEARCH_TIMEOUT_MS = 8000;
 
 export interface NoteMatch {
   readonly file: TFile;
+  readonly miyoScore: number | null;
   readonly snippet: string | null;
+  readonly aiScore?: number;
+}
+
+export interface SearchableFiles {
+  readonly files: readonly TFile[];
+  matchFileNames(query: string): RankedFileNameMatch<TFile>[];
 }
 
 export const EMPTY_MIYO_NOTE_MATCHES: readonly NoteMatch[] = Object.freeze([]);
@@ -55,15 +66,12 @@ export async function searchNotesWithMiyo(
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     if (!(file instanceof TFile) || isHiddenFromSearch(app, path)) continue;
-    matches.push({ file, snippet: result.snippet ?? null });
+    matches.push({ file, miyoScore: result.score, snippet: result.snippet ?? null });
   }
   return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
 }
 
-export function createNoteSearch(app: App): (query: string) => Promise<readonly NoteMatch[]> {
-  // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
-  // The index is built once per dialog so typing stays responsive in a 10,000-file vault.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+export function indexSearchableFiles(app: App): SearchableFiles {
   // Miyo is registered without Copilot's own folders, so their names would bring them back into the list.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
   const copilotFolders = getCopilotOwnedFolders(app, getSettings());
@@ -73,20 +81,35 @@ export function createNoteSearch(app: App): (query: string) => Promise<readonly 
       (file) => !matchSystemRoots(file.path, copilotFolders) && !isHiddenFromSearch(app, file.path)
     );
   const fileNames = new FileNameIndex(files.map((file) => file.path));
+  return {
+    files,
+    matchFileNames: (query) =>
+      fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
+        // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+        const item = app.vault.getAbstractFileByPath(path);
+        return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
+      }),
+  };
+}
+
+export function createNoteSearch(
+  app: App,
+  // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
+  // The index is built once per dialog so typing stays responsive in a 10,000-file vault.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+  files: SearchableFiles = indexSearchableFiles(app)
+): (query: string) => Promise<readonly NoteMatch[]> {
   return async (query) => {
     const miyoMatches = await searchNotesWithMiyo(app, query, getSettings());
     const miyoMatchByFile = new Map(miyoMatches.map((match) => [match.file, match]));
-    const nameMatches = fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
-      // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-      const item = app.vault.getAbstractFileByPath(path);
-      return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
-    });
     const fused = fuseWithFileNameMatches(
       miyoMatches.map((match) => match.file),
-      nameMatches
+      files.matchFileNames(query)
     );
     if (fused.length === 0) return EMPTY_MIYO_NOTE_MATCHES;
-    return fused.map((file) => miyoMatchByFile.get(file) ?? { file, snippet: null });
+    return fused.map(
+      (file) => miyoMatchByFile.get(file) ?? { file, miyoScore: null, snippet: null }
+    );
   };
 }

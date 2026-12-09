@@ -295,6 +295,7 @@ describe("commands", () => {
       const plugin = {
         addCommand: jest.fn((command: Command) => commands.push(command)),
         app: { workspace: { getActiveFile: jest.fn(() => null) } },
+        brevilabsClient: { rerank: jest.fn() },
       } as unknown as CopilotPlugin;
 
       registerCommands(plugin, jest.fn());
@@ -306,7 +307,7 @@ describe("commands", () => {
         name: "Open Copilot search",
         icon: "search",
       });
-      expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app);
+      expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app, plugin.brevilabsClient);
     });
   });
 });
