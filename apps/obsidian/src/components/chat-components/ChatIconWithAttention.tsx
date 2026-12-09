@@ -18,7 +18,7 @@ export const ChatIconWithAttention: React.FC<ChatIconWithAttentionProps> = ({
     <Icon className={iconClassName} />
     {isSessionLive && <span className="tw-sr-only">Running</span>}
     {needsAttention ? (
-      <AttentionDot className="tw-absolute -tw-bottom-0.5 -tw-right-0.5 tw-ring-1 tw-ring-[var(--background-primary)]" />
+      <AttentionDot className="tw-absolute -tw-right-0.5 -tw-top-0.5 tw-ring-1 tw-ring-[var(--background-primary)]" />
     ) : (
       isSessionLive && (
         <span

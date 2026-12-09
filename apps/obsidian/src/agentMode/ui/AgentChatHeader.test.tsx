@@ -51,7 +51,7 @@ describe("AgentChatHeader", () => {
       expect(navigator.querySelector("[data-attention-dot]")).toBeNull();
     });
 
-    it(`puts the green attention dot on the Navigator button while a chat needs the user (${ISSUE})`, () => {
+    it(`puts the attention dot on the Navigator button while a chat needs the user (${ISSUE})`, () => {
       renderHeader({ navigatorDot: true });
 
       const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
