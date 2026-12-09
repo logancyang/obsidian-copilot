@@ -272,12 +272,12 @@ describe("RecentChatCard", () => {
       expect(screen.getByRole("button", { name: "Archive chat" })).toBeTruthy();
     });
 
-    it("marks an unread card with an Unread dot in place of the time", () => {
+    it("marks an unread card with the green attention dot in place of the time (https://github.com/Brevilabs/obsidian-copilot-private/issues/1122)", () => {
       const { container } = renderCard();
 
       expect(screen.getByText("Unread")).toBeTruthy();
       expect(container.querySelector("[data-unread-dot]")?.className).toContain(
-        "tw-bg-interactive-accent"
+        "tw-bg-[var(--color-green)]"
       );
       expect(screen.queryByText("5m")).toBeNull();
     });
