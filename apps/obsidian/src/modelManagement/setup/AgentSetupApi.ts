@@ -281,13 +281,32 @@ export class AgentSetupApi {
     removed: Array<{ wireId: string; configuredModelId: string }>;
   }> {
     const existing = this.#models.listByProvider(providerId);
-    const existingByWireId = new Map(existing.map((m) => [m.info.id, m]));
-    const desiredWireIds = new Set(infos.map((info) => info.id));
     const autoEnrollFilter = opts.autoEnrollModelIds ? new Set(opts.autoEnrollModelIds) : null;
+
+    // Claude Code moves aliases such as `fable` from one model to another, so a saved model is
+    // matched by its name, when unique, before its id. https://github.com/Brevilabs/obsidian-copilot-private/issues/1125
+    const countName = (list: readonly ModelInfo[], name: string) =>
+      list.filter((info) => info.displayName === name).length;
+    const existingInfos = existing.map((m) => m.info);
+    const matches = new Map<ModelInfo, (typeof existing)[number]>();
+    for (const info of infos) {
+      if (countName(infos, info.displayName) !== 1) continue;
+      if (countName(existingInfos, info.displayName) !== 1) continue;
+      matches.set(info, existing.find((m) => m.info.displayName === info.displayName)!);
+    }
+    const claimed = new Set(matches.values());
+    for (const info of infos) {
+      if (matches.has(info)) continue;
+      const byId = existing.find((m) => m.info.id === info.id && !claimed.has(m));
+      if (byId) {
+        matches.set(info, byId);
+        claimed.add(byId);
+      }
+    }
 
     const added: Array<{ wireId: string; configuredModelId: string }> = [];
     for (const info of infos) {
-      const current = existingByWireId.get(info.id);
+      const current = matches.get(info);
       if (!current) {
         const configuredModelId = await this.#models.add({ providerId, info });
         if (!autoEnrollFilter || autoEnrollFilter.has(info.id)) {
@@ -297,18 +316,19 @@ export class AgentSetupApi {
         continue;
       }
       if (
+        current.info.id !== info.id ||
         current.info.displayName !== info.displayName ||
         current.info.description !== info.description
       ) {
         await this.#models.update(current.configuredModelId, {
-          info: { displayName: info.displayName, description: info.description },
+          info: { id: info.id, displayName: info.displayName, description: info.description },
         });
       }
     }
 
     const removed: Array<{ wireId: string; configuredModelId: string }> = [];
     for (const model of existing) {
-      if (desiredWireIds.has(model.info.id)) continue;
+      if (claimed.has(model)) continue;
       await this.#coordinator.removeConfiguredModel(model.configuredModelId);
       removed.push({ wireId: model.info.id, configuredModelId: model.configuredModelId });
     }
