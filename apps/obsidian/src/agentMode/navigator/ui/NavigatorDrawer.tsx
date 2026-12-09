@@ -67,7 +67,7 @@ export function NavigatorDrawerFrame({
   return (
     <div
       className={cn(
-        "tw-absolute tw-inset-0 tw-z-cover tw-overflow-hidden tw-@container/navigator",
+        "tw-absolute tw-inset-0 tw-z-cover tw-overflow-hidden",
         closing && "tw-pointer-events-none"
       )}
       onKeyDown={(event) => {
@@ -83,7 +83,7 @@ export function NavigatorDrawerFrame({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 @[672px]/navigator:tw-w-[448px] @[672px]/navigator:tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)]",
+          "tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-max-w-[448px] tw-flex-col tw-bg-secondary tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)] tw-outline-none tw-duration-200",
           closing
             ? "tw-ease-in tw-animate-out tw-slide-out-to-right-full tw-fill-mode-forwards"
             : "tw-ease-out tw-animate-in tw-slide-in-from-right-full"

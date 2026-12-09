@@ -5,7 +5,7 @@ A panel listing chats and projects that slides in over the full height of Copilo
 ## Sub-features
 
 - nav-toggle: `Copilot Navigator` in the chat header opens it. `Close Copilot Navigator` in its header, a click on the chat beside it, and Esc also close it.
-- nav-width: at most 448 px wide, with a shadow along its left edge over the chat; in a pane narrower than 672 px it fills the pane. A line runs under its header row.
+- nav-width: as wide as the pane, up to 448 px, with a shadow along its left edge over the chat. A line runs under its header row.
 - nav-search: `Search chats` filters the list.
 - nav-sections: chats grouped under Pinned, Projects, and Recents.
 - nav-activity: the bell between `New chat` and `Search chats` in the Navigator's header shows how many chats are unread whenever any are. Pressing it (`Show activity`) swaps the groups for Activity: every chat that isn't archived as a card, newest reply first. A card's top-right corner shows the same status icon as the chat's row: the bell while unread, the question mark while waiting for approval, the spinner while responding, and otherwise the time of the last reply. An unread card lists the files its chat edited or created since it was last read; choosing a file opens it. Opening a card opens its chat like a picked chat, which closes the Navigator, and clears the bell without moving the card; `Mark as read` clears it and leaves the Navigator open. A new reply moves its chat to the top as unread. The `All` / `Unread` switch at the bottom narrows the list to unread chats, keeping the open chat until another one opens. `Archive chat` on a card removes it. The Navigator reopens on the view and switch position the user left, after a restart too.
@@ -29,7 +29,7 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 - Open: in an 800 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the whole chat, header included, and the tabs stay beside it.
 - Close: press Esc, click the chat beside it, or choose `Close Copilot Navigator`. Each slides it back out to the right, and the chat takes clicks right away.
 - Pick: open chat A, then pick chat B in the Navigator. The Navigator closes, B opens in a new tab, and A's tab stays.
-- Narrow pane: narrow the pane below 672 px and open the Navigator. It fills the pane.
+- Narrow pane: narrow the pane below 448 px and open the Navigator. It fills the pane; widen the pane and the Navigator grows with it until it is 448 px wide.
 - New chat in a project: enter a project and choose `New chat` in the Navigator. A new tab opens in the project and the chat lists under that project.
 - Shut down: hover a running chat and choose `Shut down`, or choose it from the row's `More actions`. Its tab closes.
 - Search: type part of a chat title into `Search chats`. Only matching chats remain.
