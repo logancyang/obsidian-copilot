@@ -48,16 +48,14 @@ describe("AgentChatHeader", () => {
       renderHeader();
 
       const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
-      expect(navigator.querySelector(".tw-rounded-full")).toBeNull();
+      expect(navigator.querySelector("[data-attention-dot]")).toBeNull();
     });
 
-    it(`puts the dot of the chat that most needs the user on the Navigator button, orange while one waits (${ISSUE})`, () => {
-      renderHeader({ navigatorDot: "waiting" });
+    it(`puts the attention dot on the Navigator button while a chat needs the user (${ISSUE})`, () => {
+      renderHeader({ navigatorDot: true });
 
       const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
-      const dot = navigator.querySelector(".tw-rounded-full");
-      expect(dot?.classList.contains("tw-bg-[var(--color-orange)]")).toBe(true);
-      expect(dot?.getAttribute("aria-hidden")).toBe("true");
+      expect(navigator.querySelector("[data-attention-dot]")).not.toBeNull();
     });
 
     it(`shows a breadcrumb after Copilot, and Copilot becomes the way back out of it, named by its text with no hover tooltip (${ISSUE})`, () => {

@@ -114,7 +114,7 @@ function rowTitles(): string[] {
 }
 
 function queryAttentionDot(container: HTMLElement): Element | null {
-  return container.querySelector(".tw-bg-interactive-accent");
+  return container.querySelector("[data-attention-dot]");
 }
 
 function makeItem(
