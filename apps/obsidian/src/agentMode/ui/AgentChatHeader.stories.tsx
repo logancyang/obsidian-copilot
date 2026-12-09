@@ -13,6 +13,10 @@ export default meta;
 
 export const CopilotChat: StoryObj<AgentChatHeaderProps> = {};
 
+export const CopilotSearchAvailable: StoryObj<AgentChatHeaderProps> = {
+  args: { onOpenCopilotSearch: noop },
+};
+
 export const NavigatorOpen: StoryObj<AgentChatHeaderProps> = {
   args: { navigatorOpen: true },
 };

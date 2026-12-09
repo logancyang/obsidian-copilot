@@ -414,7 +414,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
           ref={searchButtonRef}
           aria-label="Search chats"
           aria-pressed={searchOpen}
-          className="tw-size-8 tw-shrink-0"
+          className="tw-h-8 tw-w-7 tw-shrink-0"
           onClick={toggleSearch}
         >
           <Search className="tw-size-4" />
@@ -425,7 +425,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
               variant="ghost2"
               size="icon"
               aria-label="Sidebar options"
-              className="tw-size-8 tw-shrink-0"
+              className="tw-h-8 tw-w-7 tw-shrink-0"
             >
               <MoreHorizontal className="tw-size-4" />
             </Button>
@@ -441,7 +441,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
           variant="ghost2"
           size="icon"
           aria-label="Close Copilot Navigator"
-          className="tw-size-8 tw-shrink-0"
+          className="tw-h-8 tw-w-7 tw-shrink-0"
           onClick={onClose}
         >
           <PanelRightClose className="tw-size-4" />
