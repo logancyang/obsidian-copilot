@@ -1,6 +1,7 @@
 import { CornerChatDot } from "@/agentMode/ui/AgentTabStrip";
 import { Button } from "@/components/ui/button";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
+import { CopilotSearchIcon } from "@/components/ui/CopilotSearchIcon";
 import { cn } from "@/lib/utils";
 import { PanelRight, Settings } from "lucide-react";
 import React from "react";
@@ -8,6 +9,7 @@ import React from "react";
 export interface AgentChatHeaderProps {
   breadcrumb?: React.ReactNode;
   onLeaveBreadcrumb?: () => void;
+  onOpenCopilotSearch?: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
   navigatorOpen: boolean;
   navigatorDot?: boolean;
@@ -17,6 +19,7 @@ export interface AgentChatHeaderProps {
 export function AgentChatHeader({
   breadcrumb,
   onLeaveBreadcrumb,
+  onOpenCopilotSearch,
   onOpenSettings,
   navigatorOpen,
   navigatorDot = false,
@@ -61,11 +64,27 @@ export function AgentChatHeader({
         </>
       )}
       <div className="tw-flex-1" />
+      {onOpenCopilotSearch && (
+        <Button
+          variant="ghost2"
+          size="icon"
+          aria-label="Find notes with Copilot search"
+          className={cn(
+            "tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
+            // In a narrow sidebar the project name would shrink to nothing, so search stays in the command palette there.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1110
+            breadcrumb && "tw-hidden @[240px]/chat-header:tw-inline-flex"
+          )}
+          onClick={onOpenCopilotSearch}
+        >
+          <CopilotSearchIcon className="tw-size-4" />
+        </Button>
+      )}
       <Button
         variant="ghost2"
         size="icon"
         aria-label="Copilot settings"
-        className="tw-size-8 tw-shrink-0 tw-text-muted hover:tw-text-normal"
+        className="tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal"
         onClick={(event) => onOpenSettings(event.currentTarget.win)}
       >
         <Settings className="tw-size-4" />
@@ -76,7 +95,7 @@ export function AgentChatHeader({
         aria-label="Copilot Navigator"
         aria-pressed={navigatorOpen}
         className={cn(
-          "tw-relative tw-size-8 tw-shrink-0 tw-text-muted hover:tw-text-normal",
+          "tw-relative tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
           navigatorOpen && "tw-bg-modifier-hover tw-text-normal"
         )}
         onClick={onToggleNavigator}

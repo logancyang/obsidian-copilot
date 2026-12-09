@@ -98,6 +98,9 @@ jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: j
 jest.mock("@/editor/noteQuoteHighlights", () => ({ watchNoteQuoteHighlights: jest.fn() }));
 jest.mock("@/commands/contextMenu", () => ({ registerContextMenu: jest.fn() }));
 jest.mock("@/connectors/connectionManager");
+jest.mock("@/miyo/openMiyoNoteSearch", () => ({
+  openMiyoNoteSearch: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock("@/connectors/custom/customConnectors");
 
 import CopilotPlugin from "@/main";
@@ -153,6 +156,7 @@ import { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { START_AGENT_CHAT_COMMAND_ID } from "@/agents/startAgentChatCommand";
 import { ConnectorTools } from "@/connectors/connectorTools";
 import { CustomConnectors } from "@/connectors/custom/customConnectors";
+import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 
 function createPluginUnderTest(calls: string[]) {
   const plugin = Object.create(CopilotPlugin.prototype) as CopilotPlugin;
@@ -251,6 +255,18 @@ describe("main", () => {
 
         expect(setting.open).toHaveBeenCalledTimes(1);
         expect(setting.openTabById).toHaveBeenCalledWith("copilot");
+      });
+    });
+
+    describe("openCopilotSearch()", () => {
+      it("opens Copilot search the way its command does, with the plugin's AI boost client — https://github.com/Brevilabs/obsidian-copilot-private/issues/1110", async () => {
+        const plugin = createPluginUnderTest([]);
+        const brevilabsClient = { rerank: jest.fn() };
+        Object.assign(plugin, { brevilabsClient });
+
+        await plugin.openCopilotSearch();
+
+        expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient);
       });
     });
 

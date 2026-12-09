@@ -76,6 +76,7 @@ import {
   resetPersistenceState,
 } from "@/services/settingsPersistence";
 import { watchMiyoFolderName } from "@/miyo/miyoUtils";
+import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 import { clearRecordedPromptPayload } from "@/LLMProviders/chainRunner/utils/promptPayloadRecorder";
 import {
   checkIsPaidUser,
@@ -1032,6 +1033,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   openCopilotSettings(ownerWindow: Window): void {
     openCopilotSettings(this.app, ownerWindow, "basic");
+  }
+
+  openCopilotSearch(): Promise<void> {
+    return openMiyoNoteSearch(this.app, this.brevilabsClient);
   }
 
   async openCopilotNavigator(): Promise<void> {

@@ -24,7 +24,6 @@ import type CopilotPlugin from "@/main";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { requestMiyoIndexRefresh } from "@/miyo/miyoIndex";
 import { getMiyoCustomUrl } from "@/miyo/miyoUtils";
-import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 import { getAllQAMarkdownContent } from "@/search/searchUtils";
 import { getSettings } from "@/settings/model";
 import { WebSelectedTextContext } from "@/types/message";
@@ -235,9 +234,7 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
       }
     });
 
-    addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () =>
-      openMiyoNoteSearch(plugin.app, plugin.brevilabsClient)
-    );
+    addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () => plugin.openCopilotSearch());
   }
 
   addCommand(plugin, COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION, async () => {
