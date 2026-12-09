@@ -36,13 +36,12 @@ These features are previews for Supporters.
 - Copilot Chat has a header with **Copilot settings** one click away. Inside a project, the project's info, settings and folder sit in one menu under its name. ([#4845](https://github.com/logancyang/obsidian-copilot/pull/4845), @zeroliu)
 - Chats start right away with connectors set up, instead of after 10 to 18 seconds in a vault with a slow service such as Airtable. ([#4806](https://github.com/logancyang/obsidian-copilot/pull/4806), @zeroliu)
 - The first time you turn on Claude or Codex, only the newest model of each line is switched on, and model lists are grouped by line with the newest first. ([#4783](https://github.com/logancyang/obsidian-copilot/pull/4783), [#4785](https://github.com/logancyang/obsidian-copilot/pull/4785), @zeroliu)
-- Tooltips stop popping up as you move the mouse. Only icon buttons show one, after a short pause, and a Relevant Notes preview opens when you rest on a note. ([#4817](https://github.com/logancyang/obsidian-copilot/pull/4817), [#4853](https://github.com/logancyang/obsidian-copilot/pull/4853), [#4854](https://github.com/logancyang/obsidian-copilot/pull/4854), [#4859](https://github.com/logancyang/obsidian-copilot/pull/4859), [#4874](https://github.com/logancyang/obsidian-copilot/pull/4874), @zeroliu)
 
 ## 🛠️ Bug Fixes
 
 - Agents no longer call themselves "Obsidian Copilot" in their replies. ([#4798](https://github.com/logancyang/obsidian-copilot/pull/4798), @zeroliu)
 - **Add to chat** appears for text you select in every popout window, not only the first one open when Obsidian starts. ([#4876](https://github.com/logancyang/obsidian-copilot/pull/4876), @zeroliu)
-- Icon buttons in Copilot Chat show one tooltip instead of two. ([#4884](https://github.com/logancyang/obsidian-copilot/pull/4884), @zeroliu)
+- No more extra or double tooltips. Tooltips now appear after a short delay. ([#4817](https://github.com/logancyang/obsidian-copilot/pull/4817), [#4853](https://github.com/logancyang/obsidian-copilot/pull/4853), [#4854](https://github.com/logancyang/obsidian-copilot/pull/4854), [#4859](https://github.com/logancyang/obsidian-copilot/pull/4859), [#4874](https://github.com/logancyang/obsidian-copilot/pull/4874), [#4884](https://github.com/logancyang/obsidian-copilot/pull/4884), @zeroliu)
 - **Add to bookmarks** stays in the chat menu on Obsidian 1.16. ([#4843](https://github.com/logancyang/obsidian-copilot/pull/4843), @zeroliu)
 - Copilot settings open without the tab names flashing over each other, and the tabs fit again when you resize settings in their own window. ([#4873](https://github.com/logancyang/obsidian-copilot/pull/4873), @zeroliu)
 - Notes in your Copilot project folders show up in Miyo results. For a vault you added to Miyo before this release, include the Copilot `projects` folder in Miyo's folder settings. ([#4800](https://github.com/logancyang/obsidian-copilot/pull/4800), @zeroliu)
