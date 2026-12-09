@@ -2,7 +2,6 @@ import {
   SessionsSidebarRow,
   mostUrgentStatus,
   resolveSessionStatus,
-  type SessionStatus,
 } from "@/agentMode/navigator/ui/SessionsSidebarRow";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import {
@@ -12,6 +11,7 @@ import {
 import { AppContext } from "@/context";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "obsidian";
+import type { SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import React from "react";
 
 function renderRow(overrides: Partial<React.ComponentProps<typeof SessionsSidebarRow>> = {}) {

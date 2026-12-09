@@ -30,6 +30,7 @@ function renderCard(props: Partial<RecentChatCardProps> = {}) {
   const view = render(
     <RecentChatCard
       item={chat()}
+      status="unread"
       resolveImageSrc={(image) => `app://vault/${image}`}
       {...handlers}
       {...props}
@@ -69,6 +70,7 @@ describe("RecentChatCard", () => {
       rerender(
         <RecentChatCard
           item={chat()}
+          status="unread"
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
           onArchive={jest.fn()}
@@ -78,12 +80,13 @@ describe("RecentChatCard", () => {
     });
 
     it("shows a read chat's time of the last reply, or of the last visit when it has no saved reply", () => {
-      const { rerender } = renderCard({ item: chat({ unread: undefined }) });
+      const { rerender } = renderCard({ status: "idle", item: chat({ unread: undefined }) });
       expect(screen.getByText("5m")).toBeTruthy();
 
       rerender(
         <RecentChatCard
           item={chat({ unread: undefined, lastReplyAt: undefined, reply: undefined })}
+          status="idle"
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
           onArchive={jest.fn()}
@@ -108,6 +111,7 @@ describe("RecentChatCard", () => {
       rerender(
         <RecentChatCard
           item={chat({ reply: undefined })}
+          status="unread"
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
           onArchive={jest.fn()}
@@ -201,6 +205,7 @@ describe("RecentChatCard", () => {
       rerender(
         <RecentChatCard
           item={chat({ unread: undefined })}
+          status="idle"
           resolveImageSrc={(image) => `app://vault/${image}`}
           onOpen={onOpen}
           onArchive={onArchive}
@@ -219,6 +224,7 @@ describe("RecentChatCard", () => {
             <RecentChatCard
               key={item.id}
               item={item}
+              status="unread"
               resolveImageSrc={() => undefined}
               onOpen={jest.fn()}
               onMarkRead={jest.fn()}
@@ -253,6 +259,7 @@ describe("RecentChatCard", () => {
       rerender(
         <RecentChatCard
           item={chat({ id: "b" })}
+          status="unread"
           resolveImageSrc={() => undefined}
           onOpen={jest.fn()}
           onArchive={jest.fn()}
@@ -272,21 +279,24 @@ describe("RecentChatCard", () => {
       expect(screen.getByRole("button", { name: "Archive chat" })).toBeTruthy();
     });
 
-    it("marks an unread card with the blue attention dot in place of the time (https://github.com/Brevilabs/obsidian-copilot-private/issues/1122)", () => {
-      const { container } = renderCard();
+    it.each([
+      ["unread", "Unread result"],
+      ["waiting", "Waiting for permission"],
+      ["running", "Responding"],
+    ] as const)(
+      "shows a %s chat's row status icon in place of the time (https://github.com/Brevilabs/obsidian-copilot-private/issues/1122)",
+      (status, label) => {
+        renderCard({ status });
 
-      expect(screen.getByText("Unread")).toBeTruthy();
-      expect(container.querySelector("[data-unread-dot]")?.className).toContain(
-        "tw-bg-[var(--color-blue)]"
-      );
-      expect(screen.queryByText("5m")).toBeNull();
-    });
+        expect(screen.getByText(label)).toBeTruthy();
+        expect(screen.queryByText("5m")).toBeNull();
+      }
+    );
 
-    it("shows the time instead of the dot and dims the text on a read card, while the name keeps its weight (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
-      const { container } = renderCard({ item: chat({ unread: undefined }) });
+    it("shows the time instead of a status icon and dims the text on a read card, while the name keeps its weight (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
+      renderCard({ status: "idle", item: chat({ unread: undefined }) });
 
-      expect(screen.queryByText("Unread")).toBeNull();
-      expect(container.querySelector("[data-unread-dot]")).toBeNull();
+      expect(screen.queryByText("Unread result")).toBeNull();
       expect(screen.getByText("5m")).toBeTruthy();
       expect(screen.getByText("Q4 reading list").className).toContain("tw-text-muted");
       expect(screen.getByText("I grouped the 14 papers into four themes.").className).toContain(
@@ -296,7 +306,7 @@ describe("RecentChatCard", () => {
     });
 
     it("marks the open chat's card as current and does not dim it once read", () => {
-      renderCard({ active: true, item: chat({ unread: undefined }) });
+      renderCard({ active: true, status: "idle", item: chat({ unread: undefined }) });
 
       expect(
         screen.getByRole("button", { name: /Q4 reading list/ }).getAttribute("aria-current")
