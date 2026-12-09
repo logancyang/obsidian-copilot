@@ -568,8 +568,8 @@ export class AgentSessionManager {
   setTabStripShown(shown: boolean): void {
     if (shown === this.tabStripShown) return;
     this.tabStripShown = shown;
-    if (shown || this.disposed) return;
-    for (const id of Array.from(this.sessions.keys())) this.closeSessionIfLeft(id);
+    if (this.disposed) return;
+    if (!shown) for (const id of Array.from(this.sessions.keys())) this.closeSessionIfLeft(id);
     this.trackIdleSessions();
   }
 
@@ -589,13 +589,13 @@ export class AgentSessionManager {
     );
   }
 
-  // Loaded sessions otherwise pile up until the user shuts each one down, so an idle one shuts down after a while, the least recently used first past the cap; reopening resumes it from history.
+  // Loaded sessions otherwise pile up until the user shuts each one down, so an idle one shuts down after a while, the least recently used first past the cap; reopening resumes it from history. Only an open Copilot Chat shows a chat, its selected one and its tabs.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1121
   private isIdleLoadedSession(session: AgentSession): boolean {
     const id = session.internalId;
-    if (id === this.activeSessionId || !session.getBackendSessionId()) return false;
-    if (this.closingSessions.has(id)) return false;
-    if (this.tabStripShown && !this.detachedFromTabIds.has(id)) return false;
+    if (!session.getBackendSessionId() || this.closingSessions.has(id)) return false;
+    const inTab = id === this.activeSessionId || !this.detachedFromTabIds.has(id);
+    if (this.tabStripShown && inTab) return false;
     return (
       isIdle(session) &&
       !this.retainedChatInputIds.has(session.chatInputId) &&
@@ -629,7 +629,10 @@ export class AgentSessionManager {
 
   private shutDownIdleSession(id: string): void {
     const session = this.sessions.get(id);
-    if (!session || !this.isIdleLoadedSession(session)) return;
+    if (!session || !this.isIdleLoadedSession(session)) {
+      this.idleSessions.delete(id);
+      return;
+    }
     void this.closeSession(id).catch((e) =>
       logWarn(`[AgentMode] shutting down an idle chat failed`, e)
     );
