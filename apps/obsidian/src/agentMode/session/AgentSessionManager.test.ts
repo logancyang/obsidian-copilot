@@ -48,6 +48,7 @@ import type {
   InstallState,
   ModelSelection,
   SessionEvent,
+  TurnFileChange,
 } from "./types";
 
 const mockBuildProjectContext = buildProjectContext as jest.Mock;
@@ -192,13 +193,20 @@ type MockSessionStatus =
   | "error"
   | "closed";
 
+interface MockDisplayMessage {
+  message: string;
+  fileChanges?: TurnFileChange[];
+}
+
 interface MockSessionTestHandle {
   setStatus(status: MockSessionStatus): void;
-  setMessages(messages: { message: string }[], notify?: boolean): void;
+  setMessages(messages: MockDisplayMessage[], notify?: boolean): void;
   setHasUserVisibleMessages(value: boolean): void;
   setTaskStatuses(statuses: AgentTask["status"][], kinds?: AgentTask["kind"][]): void;
+  setTaskMessages(toolCallId: string, messages: MockDisplayMessage[]): void;
   setPendingPermissionCount(count: number): void;
   setQueuedPromptCount(count: number): void;
+  holdReplyClose(): () => void;
   setModel(current: { baseModelId: string; effort: string | null }): void;
   sendPrompt(): void;
   disconnect(): void;
@@ -229,12 +237,14 @@ function makeMockSession(overrides: {
   let labelSource: "user" | "agent" | null = overrides.label ? "agent" : null;
   let status: MockSessionStatus = "idle";
   let needsAttention = false;
-  let displayMessages: { message: string }[] = [];
+  let displayMessages: MockDisplayMessage[] = [];
   let hasUserVisibleMessages = false;
   let tasks: AgentTask[] = [];
+  const taskMessages = new Map<string, MockDisplayMessage[]>();
   let pendingPermissions: unknown[] = [];
   let queuedPrompts: unknown[] = [];
   let modelState: unknown = null;
+  let replyClosed = Promise.resolve();
   const listeners = new Set<{
     onMessagesChanged?: () => void;
     onStatusChanged?: (s: typeof status) => void;
@@ -254,6 +264,7 @@ function makeMockSession(overrides: {
     ready: overrides.ready ?? Promise.resolve(),
     getBackendSessionId: () => sessionId,
     getStatus: () => status,
+    whenReplyClosed: () => replyClosed,
     store: { getDisplayMessages: () => displayMessages },
     cancel: mockSessionCancel,
     backend: overrides.backend,
@@ -291,6 +302,7 @@ function makeMockSession(overrides: {
     getState: () => modelState,
     getRawSnapshot: () => ({ models: null, modes: null, configOptions: null }),
     getTasks: () => tasks,
+    getTaskMessages: (toolCallId: string) => taskMessages.get(toolCallId) ?? [],
     getPendingToolPermissions: () => pendingPermissions,
     getPendingAskUserQuestions: () => [],
     hasPendingPlanPermission: () => false,
@@ -322,6 +334,11 @@ function makeMockSession(overrides: {
     setHasUserVisibleMessages: (value) => {
       hasUserVisibleMessages = value;
     },
+    holdReplyClose: () => {
+      let close!: () => void;
+      replyClosed = new Promise((resolve) => (close = resolve));
+      return close;
+    },
     setTaskStatuses: (statuses, kinds = []) => {
       tasks = statuses.map((taskStatus, i) => ({
         taskId: `task-${i}`,
@@ -331,6 +348,9 @@ function makeMockSession(overrides: {
         status: taskStatus,
       }));
       for (const l of listeners) l.onTasksChanged?.();
+    },
+    setTaskMessages: (toolCallId, messages) => {
+      taskMessages.set(toolCallId, messages);
     },
     setPendingPermissionCount: (count) => {
       pendingPermissions = Array.from({ length: count }, (_, i) => ({
@@ -565,6 +585,21 @@ const flushTimers = () => new Promise((resolve) => window.setTimeout(resolve, 0)
 
 function nativeIdOf(session: AgentSession): string {
   return buildNativeChatId(session.backendId, session.getBackendSessionId()!);
+}
+
+function turnChange(path: string, before: string | null = null): TurnFileChange {
+  return {
+    path,
+    status: before === null ? "created" : "modified",
+    before,
+    after: "Launch on Monday.",
+    additions: 1,
+    deletions: before === null ? 0 : 1,
+  };
+}
+
+async function listedChat(manager: AgentSessionManager, session: AgentSession) {
+  return (await manager.getChatHistoryItems()).find((chat) => chat.id === nativeIdOf(session));
 }
 
 function endTurn(session: AgentSession, endStatus: MockSessionStatus = "idle"): void {
@@ -909,6 +944,7 @@ function makeIndexStorage() {
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
+const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
 function buildIndexedManager(storage = makeIndexStorage()) {
@@ -6534,6 +6570,94 @@ describe("AgentSessionManager", () => {
           lastReplyAt: landedAt,
           reply: { kind: "reply", text: "The budget is $8k.", images: [] },
         });
+      });
+
+      it(`lists the files every unread turn of a background chat edited or created, also after Copilot restarts, and none once the chat is opened (${ISSUE_1064})`, async () => {
+        const storage = makeIndexStorage();
+        const { mgr, index } = buildIndexedManager(storage);
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+        const drafted = {
+          message: "Drafted the plan.",
+          fileChanges: [turnChange("Launch/Plan.md")],
+        };
+        handle.setMessages([drafted]);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+        handle.setMessages([
+          drafted,
+          { message: "Updated the budget.", fileChanges: [turnChange("Budget.md", "$6k")] },
+        ]);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+        await index.flush();
+
+        const restarted = buildIndexedManager(storage).mgr;
+        expect((await listedChat(restarted, background))?.changedFiles).toEqual([
+          { path: "Budget.md", status: "modified" },
+          { path: "Launch/Plan.md", status: "created" },
+        ]);
+
+        await restarted.markRead(nativeIdOf(background));
+        expect((await listedChat(restarted, background))?.changedFiles).toBeUndefined();
+      });
+
+      it(`lists the files of every reply a chat ended while its subagents kept it busy, not only the last reply's (${ISSUE_1064})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+        handle.setStatus("running");
+        handle.setMessages([
+          { message: "Started two researchers.", fileChanges: [turnChange("Research/Plan.md")] },
+          { message: "Both researchers finished." },
+        ]);
+        handle.setStatus("idle");
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect((await listedChat(mgr, background))?.changedFiles).toEqual([
+          { path: "Research/Plan.md", status: "created" },
+        ]);
+      });
+
+      it(`lists a file a Claude subagent edited once, though its edits are kept in the subagent's own messages (${ISSUE_1064})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+        handle.setTaskStatuses(["completed"]);
+        handle.setTaskMessages("tool-0", [
+          { message: "Appended the line.", fileChanges: [turnChange("Work/Plan.md", "Plan")] },
+        ]);
+        handle.setMessages([{ message: "The subagent added the line to Work/Plan.md." }]);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect((await listedChat(mgr, background))?.changedFiles).toEqual([
+          { path: "Work/Plan.md", status: "modified" },
+        ]);
+      });
+
+      it(`lists the files a stopped reply reads after the chat is already idle (${ISSUE_1064})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+        const closeReply = handle.holdReplyClose();
+        handle.setStatus("running");
+        handle.setMessages([{ message: "Updating the budget" }]);
+        handle.setStatus("idle");
+        await jest.advanceTimersByTimeAsync(2000);
+        expect((await listedChat(mgr, background))?.changedFiles).toBeUndefined();
+
+        handle.setMessages([
+          { message: "Updating the budget", fileChanges: [turnChange("Budget.md", "$6k")] },
+        ]);
+        closeReply();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect((await listedChat(mgr, background))?.changedFiles).toEqual([
+          { path: "Budget.md", status: "modified" },
+        ]);
       });
 
       it(`lists the reply of the chat the user is on as read (${ISSUE_1059})`, async () => {

@@ -94,6 +94,7 @@ interface SessionsSidebarPanelProps {
   onViewArchived: () => void;
   getTeammate?: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
   resolveImageSrc: (image: string) => string | undefined;
+  onOpenFile: (path: string) => void;
   onMarkRead: (id: string) => void;
   activityOn: boolean;
   onToggleActivity: () => void;
@@ -296,6 +297,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
   onViewArchived,
   getTeammate,
   resolveImageSrc,
+  onOpenFile,
   onMarkRead,
   activityOn,
   onToggleActivity,
@@ -567,6 +569,7 @@ export const SessionsSidebarPanel: React.FC<SessionsSidebarPanelProps> = ({
                   active={activeChatIds.has(item.id)}
                   resolveImageSrc={resolveImageSrc}
                   onOpen={onOpenChat}
+                  onOpenFile={onOpenFile}
                   onMarkRead={item.unread && !waitingChatIds.has(item.id) ? onMarkRead : undefined}
                   onArchive={archiveChat}
                   onFocusLost={focusActivitySwitch}

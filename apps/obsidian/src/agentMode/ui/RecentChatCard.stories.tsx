@@ -57,6 +57,23 @@ const Q4_READING_LIST = chat({
   },
 });
 
+const MEETING_NOTES_TIDIED = chat({
+  id: "Copilot/Chats/tidy-meeting-notes.md",
+  title: "Tidy this week's meeting notes",
+  reply: {
+    kind: "reply",
+    text: "I merged the duplicate action items and started a decisions log for the launch.",
+    images: [],
+  },
+  changedFiles: [
+    { path: "Work/Launch decisions.md", status: "created" },
+    { path: "Work/Meetings/2026-11-24 Standup.md", status: "modified" },
+    { path: "Work/Meetings/2026-11-26 Planning.md", status: "modified" },
+    { path: "Work/Meetings/2026-11-27 Retro.md", status: "modified" },
+    { path: "Work/Action items.md", status: "modified" },
+  ],
+});
+
 const LISBON_WAITING = chat({
   id: "Copilot/Chats/lisbon-itinerary.md",
   title: "Lisbon itinerary",
@@ -77,6 +94,7 @@ const BASE_ARGS = {
   status: "unread",
   resolveImageSrc: (image: string) => image,
   onOpen: () => {},
+  onOpenFile: () => {},
   onMarkRead: () => {},
   onArchive: () => {},
 } satisfies RecentChatCardProps;
@@ -105,6 +123,33 @@ export const CopilotReplyInProject: StoryObj<RecentChatCardProps> = {
         images: IMAGES.slice(2, 3),
       },
     }),
+  },
+};
+
+export const ChangedFewFiles: StoryObj<RecentChatCardProps> = {
+  args: {
+    projectName: "Work",
+    item: { ...MEETING_NOTES_TIDIED, changedFiles: MEETING_NOTES_TIDIED.changedFiles?.slice(0, 2) },
+  },
+};
+
+export const ChangedMoreThanTwoFiles: StoryObj<RecentChatCardProps> = {
+  args: { projectName: "Work", item: MEETING_NOTES_TIDIED },
+};
+
+export const ChangedFileWithLongName: StoryObj<RecentChatCardProps> = {
+  args: {
+    teammate: LEO,
+    item: {
+      ...MEETING_NOTES_TIDIED,
+      changedFiles: [
+        {
+          path: "Work/Meetings/Quarterly planning with the design and research teams.md",
+          status: "created",
+        },
+        { path: "Work/Action items.md", status: "modified" },
+      ],
+    },
   },
 };
 
@@ -163,6 +208,7 @@ export const ActivityFeed: StoryObj<RecentChatCardProps> = {
   render: () => (
     <div className="tw-flex tw-flex-col tw-divide-y tw-divide-border tw-bg-secondary tw-p-2">
       <RecentChatCard {...BASE_ARGS} teammate={MAYA} />
+      <RecentChatCard {...BASE_ARGS} item={MEETING_NOTES_TIDIED} projectName="Work" />
       <RecentChatCard
         {...BASE_ARGS}
         item={LISBON_WAITING}

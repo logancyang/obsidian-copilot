@@ -65,6 +65,7 @@ function DrawerInPane(): React.ReactElement {
           onToggleActivity={noop}
           activityFilter="all"
           onActivityFilterChange={noop}
+          onOpenFile={noop}
         />
       </NavigatorDrawerFrame>
     </div>

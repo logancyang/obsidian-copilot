@@ -10,6 +10,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import type { ChatReply } from "@/agentMode/session/types";
 
 const MINUTE = 60_000;
+const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 
 function chat(overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -30,7 +31,12 @@ function reply(overrides: Partial<ChatReply>): ChatReply {
 }
 
 function renderCard(props: Partial<RecentChatCardProps> = {}) {
-  const handlers = { onOpen: jest.fn(), onMarkRead: jest.fn(), onArchive: jest.fn() };
+  const handlers = {
+    onOpen: jest.fn(),
+    onOpenFile: jest.fn(),
+    onMarkRead: jest.fn(),
+    onArchive: jest.fn(),
+  };
   const view = render(
     <RecentChatCard
       item={chat()}
@@ -77,6 +83,7 @@ describe("RecentChatCard", () => {
           status="unread"
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
         />
       );
@@ -93,6 +100,7 @@ describe("RecentChatCard", () => {
           status="idle"
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
         />
       );
@@ -118,6 +126,7 @@ describe("RecentChatCard", () => {
           status="unread"
           resolveImageSrc={(image) => image}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
         />
       );
@@ -187,6 +196,76 @@ describe("RecentChatCard", () => {
       expect(screen.getByLabelText("1 more image").textContent).toBe("+1");
     });
 
+    it(`lists the files the chat changed since it was read as chips showing the note name without .md, with "new" inside the chip of a file it created, each named by its full path and a created one also by "new" (${ISSUE_1064})`, () => {
+      renderCard({
+        item: chat({
+          changedFiles: [
+            { path: "Launch/Plan.md", status: "created" },
+            { path: "Maps/Diagram.canvas", status: "modified" },
+          ],
+        }),
+      });
+
+      const list = screen.getByRole("list", { name: "Files changed" });
+      expect(Array.from(list.querySelectorAll("li"), (chip) => chip.textContent)).toEqual([
+        "Plannew",
+        "Diagram.canvas",
+      ]);
+      expect(screen.getByRole("button", { name: "Launch/Plan.md, new" }).textContent).toBe(
+        "Plannew"
+      );
+      expect(screen.getByRole("button", { name: "Maps/Diagram.canvas" }).textContent).toBe(
+        "Diagram.canvas"
+      );
+    });
+
+    it(`shows the first two changed files, then a +N chip named for the number of files left (${ISSUE_1064})`, () => {
+      const changedFiles = ["a.md", "b.md", "c.md", "d.md", "e.md"].map((path) => ({
+        path,
+        status: "modified" as const,
+      }));
+
+      renderCard({ item: chat({ changedFiles }) });
+
+      const list = screen.getByRole("list", { name: "Files changed" });
+      expect(Array.from(list.querySelectorAll("li"), (chip) => chip.textContent)).toEqual([
+        "a",
+        "b",
+        "+3",
+      ]);
+      expect(screen.getByRole("img", { name: "3 more files" }).textContent).toBe("+3");
+    });
+
+    it(`counts a single file past the first two as +1 more file, and shows no +N chip for two files or fewer (${ISSUE_1064})`, () => {
+      const files = (paths: string[]) =>
+        paths.map((path) => ({ path, status: "modified" as const }));
+      const { unmount } = renderCard({ item: chat({ changedFiles: files(["a", "b", "c"]) }) });
+      expect(screen.getByRole("img", { name: "1 more file" }).textContent).toBe("+1");
+      unmount();
+
+      renderCard({ item: chat({ changedFiles: files(["a", "b"]) }) });
+      expect(screen.getAllByRole("button", { name: /^[ab]$/ })).toHaveLength(2);
+      expect(screen.queryByRole("img", { name: /more file/ })).toBeNull();
+    });
+
+    it(`shows no file list when the chat changed no files (${ISSUE_1064})`, () => {
+      renderCard();
+
+      expect(screen.queryByRole("list")).toBeNull();
+    });
+
+    it(`opens a changed file's full path on click without opening the chat or marking it read (${ISSUE_1064})`, () => {
+      const { onOpen, onOpenFile, onMarkRead } = renderCard({
+        item: chat({ changedFiles: [{ path: "Launch/Plan.md", status: "created" }] }),
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Launch/Plan.md, new" }));
+
+      expect(onOpenFile).toHaveBeenCalledWith("Launch/Plan.md");
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(onMarkRead).not.toHaveBeenCalled();
+    });
+
     it("opens the chat on click, and marks it read or archives it from the hover actions without opening it", () => {
       const { onOpen, onMarkRead, onArchive } = renderCard();
 
@@ -212,6 +291,7 @@ describe("RecentChatCard", () => {
           status="idle"
           resolveImageSrc={(image) => `app://vault/${image}`}
           onOpen={onOpen}
+          onOpenFile={jest.fn()}
           onArchive={onArchive}
         />
       );
@@ -231,6 +311,7 @@ describe("RecentChatCard", () => {
               status="unread"
               resolveImageSrc={() => undefined}
               onOpen={jest.fn()}
+              onOpenFile={jest.fn()}
               onMarkRead={jest.fn()}
               onArchive={jest.fn()}
             />
@@ -266,6 +347,7 @@ describe("RecentChatCard", () => {
           status="unread"
           resolveImageSrc={() => undefined}
           onOpen={jest.fn()}
+          onOpenFile={jest.fn()}
           onArchive={jest.fn()}
           onFocusLost={onFocusLost}
         />

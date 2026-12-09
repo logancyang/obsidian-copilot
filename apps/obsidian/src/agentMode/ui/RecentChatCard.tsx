@@ -1,4 +1,4 @@
-import type { ChatReply } from "@/agentMode/session/types";
+import type { ChatChangedFile, ChatReply } from "@/agentMode/session/types";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import { RowActionButton } from "@/agentMode/ui/RecentChatMenu";
 import { RecentChatProjectBadge } from "@/agentMode/ui/RecentChatTitle";
@@ -7,7 +7,7 @@ import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { Archive, Check, CircleAlert, Hand } from "lucide-react";
+import { Archive, Check, CircleAlert, FileText, Hand } from "lucide-react";
 import React, { memo, useId, useLayoutEffect, useRef } from "react";
 
 export interface RecentChatCardTeammate {
@@ -23,12 +23,14 @@ export interface RecentChatCardProps {
   active?: boolean;
   resolveImageSrc: (image: string) => string | undefined;
   onOpen: (id: string) => void;
+  onOpenFile: (path: string) => void;
   onMarkRead?: (id: string) => void;
   onArchive: (id: string) => void;
   onFocusLost?: () => void;
 }
 
 const SHOWN_IMAGES = 3;
+const SHOWN_FILES = 2;
 
 function siblingCard(
   card: Element,
@@ -116,6 +118,70 @@ function ReplyImages({ srcs }: { srcs: readonly string[] }): React.ReactElement 
   );
 }
 
+interface ChangedFilesProps {
+  files: readonly ChatChangedFile[];
+  onOpenFile: (path: string) => void;
+}
+
+function ChangedFiles({ files, onOpenFile }: ChangedFilesProps): React.ReactElement {
+  const more = files.length - SHOWN_FILES;
+  const chipClass =
+    "tw-flex tw-h-6 tw-max-w-full tw-items-center tw-gap-1 tw-rounded-md tw-border tw-border-solid tw-border-border tw-px-1.5 tw-py-0 tw-text-xs";
+  const labelId = useId();
+  const moreLabelId = useId();
+  return (
+    // A file opens from its own button, which cannot sit inside the chat's, so the row sits in the card grid's text column.
+    // Obsidian shows the nearest aria-label as a hover tooltip, so each chip carries its path and the list takes its
+    // name from a hidden element. https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+    <>
+      <span id={labelId} hidden>
+        Files changed
+      </span>
+      {more > 0 && (
+        <span id={moreLabelId} className="tw-sr-only">
+          {pluralize(more, "more file")}
+        </span>
+      )}
+      <ul
+        aria-labelledby={labelId}
+        className="tw-col-start-2 tw-m-0 -tw-mt-1 tw-flex tw-list-none tw-flex-wrap tw-gap-1 tw-p-0 tw-pb-2 tw-pr-2"
+      >
+        {files.slice(0, SHOWN_FILES).map((file) => (
+          <li key={file.path} className="tw-min-w-0 tw-max-w-full">
+            <button
+              type="button"
+              aria-label={file.status === "created" ? `${file.path}, new` : file.path}
+              onClick={() => onOpenFile(file.path)}
+              className={cn(
+                "clickable-icon tw-bg-primary-alt tw-text-normal hover:tw-border-border-hover hover:tw-bg-interactive-hover hover:tw-text-normal",
+                "focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-ring",
+                chipClass
+              )}
+            >
+              <FileText aria-hidden="true" className="tw-size-3 tw-shrink-0 tw-text-muted" />
+              <span className="tw-min-w-0 tw-max-w-40 tw-truncate">
+                {file.path.slice(file.path.lastIndexOf("/") + 1).replace(/\.md$/, "")}
+              </span>
+              {file.status === "created" && <span className="tw-text-muted">new</span>}
+            </button>
+          </li>
+        ))}
+        {more > 0 && (
+          <li>
+            <span
+              role="img"
+              aria-labelledby={moreLabelId}
+              className={cn(chipClass, "tw-text-muted")}
+            >
+              +{more}
+            </span>
+          </li>
+        )}
+      </ul>
+    </>
+  );
+}
+
 export function countUnreadChats(items: readonly ChatHistoryItem[]): number {
   return items.filter((item) => item.unread && item.archivedAt === undefined).length;
 }
@@ -128,6 +194,7 @@ export const RecentChatCard = memo(function RecentChatCard({
   active = false,
   resolveImageSrc,
   onOpen,
+  onOpenFile,
   onMarkRead,
   onArchive,
   onFocusLost,
@@ -166,7 +233,7 @@ export const RecentChatCard = memo(function RecentChatCard({
       ref={rootRef}
       data-recent-chat-card=""
       className={cn(
-        "tw-group tw-relative tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
+        "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
         active && "tw-bg-modifier-active-hover hover:tw-bg-modifier-active-hover"
       )}
     >
@@ -176,7 +243,7 @@ export const RecentChatCard = memo(function RecentChatCard({
         aria-current={active ? "true" : undefined}
         onClick={() => onOpen(item.id)}
         className={cn(
-          "clickable-icon tw-flex tw-h-auto tw-w-full tw-items-start tw-justify-start tw-gap-2.5 tw-whitespace-normal",
+          "clickable-icon tw-col-span-2 tw-grid tw-h-auto tw-w-full tw-grid-cols-subgrid tw-items-start tw-whitespace-normal",
           "tw-rounded-md tw-bg-transparent tw-p-2 tw-text-left !tw-shadow-none hover:tw-bg-transparent",
           "focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
         )}
@@ -196,7 +263,7 @@ export const RecentChatCard = memo(function RecentChatCard({
             <AgentIcon className="tw-size-4" />
           </span>
         )}
-        <span className="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-0.5">
+        <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
           {/* Hovering lays Mark as read and Archive over the header's right end instead of reflowing it.
               https://github.com/Brevilabs/obsidian-copilot-private/issues/1060 */}
           <span className="tw-flex tw-min-w-0 tw-items-center tw-gap-1.5 group-focus-within:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)] group-hover:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)]">
@@ -252,6 +319,7 @@ export const RecentChatCard = memo(function RecentChatCard({
           <Archive className="tw-size-3.5" />
         </RowActionButton>
       </div>
+      {item.changedFiles && <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />}
     </div>
   );
 });
