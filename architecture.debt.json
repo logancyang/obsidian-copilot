@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 697,
+    "imports": 696,
     "clientAccess": 149
   },
   "imports": {
@@ -576,8 +576,7 @@
     ],
     "apps/obsidian/src/agents/ui/AgentRoster.tsx": [
       "@/agents/CustomAgentStore",
-      "@/agents/agentTitle",
-      "@/connectors/ui/ConnectorRow"
+      "@/agents/agentTitle"
     ],
     "apps/obsidian/src/agents/ui/CreateAgentForm.tsx": [
       "@/agentMode",
