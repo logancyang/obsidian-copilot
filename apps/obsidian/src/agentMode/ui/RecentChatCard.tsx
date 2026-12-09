@@ -207,7 +207,7 @@ export const RecentChatCard = memo(function RecentChatCard({
               <span
                 aria-hidden="true"
                 data-unread-dot=""
-                className="tw-ml-auto tw-size-1.5 tw-shrink-0 tw-rounded-full tw-bg-[var(--color-green)] group-focus-within:tw-invisible group-hover:tw-invisible"
+                className="tw-ml-auto tw-size-1.5 tw-shrink-0 tw-rounded-full tw-bg-[var(--color-blue)] group-focus-within:tw-invisible group-hover:tw-invisible"
               />
             ) : (
               <span className="tw-ml-auto tw-shrink-0 tw-whitespace-nowrap tw-text-ui-smaller tw-text-muted group-focus-within:tw-invisible group-hover:tw-invisible">
