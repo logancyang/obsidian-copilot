@@ -27,4 +27,4 @@ Open a conversation in Copilot Chat and press Cmd/Ctrl+F, or run `Find in chat` 
 - A new search starts at the newest match, at the bottom of the chat, not at the top.
 - The count comes from the messages' text, so a word that appears only in a link's target or in formatting can count without being highlighted.
 - After a jump, the chat keeps the current match in view while older messages load, until the user scrolls.
-- Find works only in a conversation: on the start screen, in a teammate's profile, or while a task's details are open, Cmd/Ctrl+F does nothing.
+- Find works only in a conversation: on the start screen, in a teammate's profile, while a task's details are open, or while Copilot Navigator is open over the chat, Cmd/Ctrl+F does nothing.

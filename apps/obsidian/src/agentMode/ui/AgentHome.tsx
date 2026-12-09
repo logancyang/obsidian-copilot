@@ -501,7 +501,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const find = useChatFind(
     transcriptEl,
     findableMessages,
-    !isLanding && !detailOpen && !profile.agent
+    !isLanding && !detailOpen && !profile.agent && !navigator.open
   );
   const markProfileClosedByUser = useComposerFocusAfterTaskView(profile.agent !== null);
   const { close: closeProfile, open: openProfile } = profile;
