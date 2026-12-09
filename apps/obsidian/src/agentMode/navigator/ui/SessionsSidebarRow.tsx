@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
 import { isNativeChatId } from "@/utils/nativeChatId";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import { Archive, Bell, CircleHelp, LoaderCircle, Pin, PinOff } from "lucide-react";
+import { Archive, Bell, CircleHelp, LoaderCircle, Pin, PinOff, Power } from "lucide-react";
 import React, { useState } from "react";
 
 export type SessionStatus = "idle" | "running" | "waiting" | "unread";
@@ -65,10 +65,7 @@ interface SessionsSidebarRowProps {
   selection?: ChatSelection<ChatHistoryItem>;
 }
 
-export const SessionStatusIcon: React.FC<{ status: SessionStatus; isSessionOpen?: boolean }> = ({
-  status,
-  isSessionOpen,
-}) => {
+export const SessionStatusIcon: React.FC<{ status: SessionStatus }> = ({ status }) => {
   switch (status) {
     case "running":
       return (
@@ -92,11 +89,7 @@ export const SessionStatusIcon: React.FC<{ status: SessionStatus; isSessionOpen?
         </span>
       );
     case "idle":
-      return isSessionOpen ? (
-        <span className="tw-size-2 tw-shrink-0 tw-rounded-full tw-bg-change-inserted">
-          <span className="tw-sr-only">Running</span>
-        </span>
-      ) : null;
+      return null;
   }
 };
 
@@ -117,6 +110,8 @@ export const SessionsSidebarRow: React.FC<SessionsSidebarRowProps> = ({
   const selected = selection?.isSelected(item.id) ?? false;
   const needsAttention = status === "waiting" || status === "unread";
   const ChatIcon = getIcon?.(item) ?? chatBackendIcon(item);
+  const { onCloseSession } = actions;
+  const canShutDown = isSessionOpen && !!onCloseSession;
   return (
     <div
       className={cn(
@@ -145,16 +140,20 @@ export const SessionsSidebarRow: React.FC<SessionsSidebarRowProps> = ({
           "tw-rounded-md tw-bg-transparent tw-p-2 tw-text-left tw-shadow-none hover:tw-bg-transparent"
         )}
       >
-        {/* Hovering lays Pin, Archive and More actions over the row's right end instead of reflowing it, so the title
+        {/* Hovering lays the row actions over the row's right end instead of reflowing it, so the title
             fades out under them while its ellipsis, badge and the status's space stay put.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/802 */}
         <span
           className={cn(
             "tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-2",
             active || needsAttention ? "tw-text-normal" : "tw-text-muted",
-            menuOpen
-              ? "[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)]"
-              : "group-focus-within:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)] group-hover:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)]"
+            canShutDown
+              ? menuOpen
+                ? "[mask-image:linear-gradient(to_left,transparent_4.75rem,black_5.75rem)]"
+                : "group-focus-within:[mask-image:linear-gradient(to_left,transparent_4.75rem,black_5.75rem)] group-hover:[mask-image:linear-gradient(to_left,transparent_4.75rem,black_5.75rem)]"
+              : menuOpen
+                ? "[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)]"
+                : "group-focus-within:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)] group-hover:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)]"
           )}
         >
           <span aria-hidden="true" className="tw-flex tw-shrink-0">
@@ -176,7 +175,7 @@ export const SessionsSidebarRow: React.FC<SessionsSidebarRowProps> = ({
             menuOpen ? "tw-invisible" : "group-focus-within:tw-invisible group-hover:tw-invisible"
           )}
         >
-          <SessionStatusIcon status={status} isSessionOpen={isSessionOpen} />
+          <SessionStatusIcon status={status} />
         </span>
       </button>
       {/* The open menu is anchored to More actions, so the trigger stays shown after the pointer leaves the row.
@@ -193,6 +192,14 @@ export const SessionsSidebarRow: React.FC<SessionsSidebarRowProps> = ({
         >
           {pinned ? <PinOff className="tw-size-4" /> : <Pin className="tw-size-4" />}
         </RowActionButton>
+        {canShutDown && (
+          <RowActionButton
+            label="Shut down"
+            onClick={() => safeAsyncHandler(onCloseSession)(item.id)}
+          >
+            <Power className="tw-size-3.5" />
+          </RowActionButton>
+        )}
         <RowActionButton
           label="Archive chat"
           onClick={() => safeAsyncHandler(actions.onSetChatArchived)(item.id, true)}

@@ -429,7 +429,7 @@ describe("SessionsSidebar", () => {
       manager.items = [chat("a.md", "Alpha", 1_000), chat("b.md", "Beta", 2_000)];
       manager.open = new Set(["b.md"]);
       act(() => manager.emit());
-      await screen.findByRole("button", { name: /^Beta Running$/ });
+      await screen.findByRole("button", { name: "Beta" });
 
       manager.items = [chat("a.md", "Alpha", 1_000), chat("b.md", "Beta finished", 2_000)];
       manager.running = new Set(["b.md"]);

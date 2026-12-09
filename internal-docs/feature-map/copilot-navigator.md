@@ -10,7 +10,7 @@ A panel listing chats and projects that slides in over the full height of Copilo
 - nav-sections: chats grouped under Pinned, Projects, and Recents.
 - nav-open-chat: click a chat to switch to its tab, or open it in a new one, entering its project when it has one. The Navigator closes.
 - nav-new-chat: `New chat` starts a chat where the user is: inside a project it adds a project chat, as **+** in the tabs does. The Navigator closes.
-- nav-shut-down: `Shut down` on a running chat stops its agent and closes its tab.
+- nav-shut-down: `Shut down`, on hover or in the row menu of a running chat, stops its agent and closes its tab.
 - nav-project-folders: a project row opens its home and closes the Navigator; its `Show/Hide chats in <project>` chevron expands or collapses its chats without navigating. `New chat in <project>` opens that project's home. A project name is dimmed unless the current chat is in it or a chat folded inside it needs the user.
 - nav-new-project: `New project` creates a project and opens it.
 - nav-reorder: drag pinned chats and projects to reorder them.
@@ -27,10 +27,10 @@ Choose `Copilot Navigator` at the right of the [chat header](chat-header.md), or
 
 - Open: in an 800 px pane, choose `Copilot Navigator`. The Navigator slides in at the right over the whole chat, header included, and the tabs stay beside it.
 - Close: press Esc, click the chat beside it, or choose `Close Copilot Navigator`. Each slides it back out to the right, and the chat takes clicks right away.
-- Pick: open chat A, then pick chat B in the Navigator. The Navigator closes, B opens in a new tab, and A's tab stays, still showing `Running`.
+- Pick: open chat A, then pick chat B in the Navigator. The Navigator closes, B opens in a new tab, and A's tab stays.
 - Narrow pane: narrow the pane below 672 px and open the Navigator. It fills the pane.
 - New chat in a project: enter a project and choose `New chat` in the Navigator. A new tab opens in the project and the chat lists under that project.
-- Shut down: on a running chat, choose `Shut down` from its row menu. Its tab closes.
+- Shut down: hover a running chat and choose `Shut down`, or choose it from the row's `More actions`. Its tab closes.
 - Search: type part of a chat title into `Search chats`. Only matching chats remain.
 - Folder: click a project row or press Enter on it. The Navigator closes and the project's home opens. Choose the row's `Show/Hide chats in <project>` chevron, or focus it and press Enter or Space: the chats expand or collapse and the shown chat does not change.
 - Project name: open a chat outside every project. Each project name is dimmed; open a chat in one project and its name brightens.

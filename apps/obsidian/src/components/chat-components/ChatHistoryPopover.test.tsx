@@ -79,7 +79,6 @@ describe("ChatHistoryPopover", () => {
         </ChatHistoryPopover>
       );
       fireEvent.click(screen.getByText("History"));
-      expect(screen.getAllByText("Running")).toHaveLength(1);
       const button = screen.getByRole("button", { name: "Shut down" });
       fireEvent.keyDown(button, { key: "Enter" });
       await act(async () => fireEvent.click(button));
@@ -91,7 +90,6 @@ describe("ChatHistoryPopover", () => {
           <button type="button">History</button>
         </ChatHistoryPopover>
       );
-      expect(screen.queryByText("Running")).toBeNull();
       expect(screen.queryByRole("button", { name: "Shut down" })).toBeNull();
       expect(screen.getByText("Open research")).toBeTruthy();
       expect(screen.getByText("Saved research")).toBeTruthy();
@@ -101,7 +99,7 @@ describe("ChatHistoryPopover", () => {
       expect(onLoadChat).toHaveBeenCalledWith(history[0].id);
     });
 
-    it(`${issue} keeps the live-session dot while showing the responding spinner`, () => {
+    it("shows the responding spinner and no loaded-session dot for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", () => {
       render(
         <ChatHistoryPopover
           chatHistory={history}
@@ -118,7 +116,7 @@ describe("ChatHistoryPopover", () => {
 
       fireEvent.click(screen.getByText("History"));
       expect(screen.getByText("Responding")).toBeTruthy();
-      expect(screen.getAllByText("Running")).toHaveLength(2);
+      expect(screen.queryByText("Running")).toBeNull();
     });
   });
 });
