@@ -1,10 +1,7 @@
 import { AgentProjectRowMenu } from "@/agentMode/navigator/ui/AgentProjectRowMenu";
 import { RowActionButton } from "@/agentMode/ui/RecentChatMenu";
-import {
-  SessionStatusIcon,
-  type SessionStatus,
-  type SortHandle,
-} from "@/agentMode/navigator/ui/SessionsSidebarRow";
+import type { SortHandle } from "@/agentMode/navigator/ui/SessionsSidebarRow";
+import { SessionStatusIcon, type SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import type { ProjectConfig } from "@/aiParams";
 import { useApp } from "@/context";
 import { useKeyboardFocusWithin } from "@/hooks/useKeyboardFocusWithin";

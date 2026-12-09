@@ -2,6 +2,7 @@ import type { ChatReply } from "@/agentMode/session/types";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import { RowActionButton } from "@/agentMode/ui/RecentChatMenu";
 import { RecentChatProjectBadge } from "@/agentMode/ui/RecentChatTitle";
+import { SessionStatusIcon, type SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ export interface RecentChatCardTeammate {
 
 export interface RecentChatCardProps {
   item: ChatHistoryItem;
+  status: SessionStatus;
   teammate?: RecentChatCardTeammate;
   projectName?: string;
   active?: boolean;
@@ -116,6 +118,7 @@ function ReplyImages({ srcs }: { srcs: readonly string[] }): React.ReactElement 
 
 export const RecentChatCard = memo(function RecentChatCard({
   item,
+  status,
   teammate,
   projectName,
   active = false,
@@ -174,7 +177,6 @@ export const RecentChatCard = memo(function RecentChatCard({
           "focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
         )}
       >
-        {unread && <span className="tw-sr-only">Unread</span>}
         {teammate ? (
           <img
             src={teammate.faceSrc}
@@ -203,12 +205,12 @@ export const RecentChatCard = memo(function RecentChatCard({
               {who}
             </span>
             {projectName && <RecentChatProjectBadge name={projectName} />}
-            {unread ? (
-              <span
-                aria-hidden="true"
-                data-unread-dot=""
-                className="tw-ml-auto tw-size-1.5 tw-shrink-0 tw-rounded-full tw-bg-[var(--color-blue)] group-focus-within:tw-invisible group-hover:tw-invisible"
-              />
+            {/* A card shows the same status icon as the chat's row, so a chat reads the same in every Navigator list.
+                https://github.com/Brevilabs/obsidian-copilot-private/issues/1122 */}
+            {status !== "idle" ? (
+              <span className="tw-ml-auto tw-flex tw-shrink-0 group-focus-within:tw-invisible group-hover:tw-invisible">
+                <SessionStatusIcon status={status} />
+              </span>
             ) : (
               <span className="tw-ml-auto tw-shrink-0 tw-whitespace-nowrap tw-text-ui-smaller tw-text-muted group-focus-within:tw-invisible group-hover:tw-invisible">
                 {formatCompactRelativeTime(repliedAt)}

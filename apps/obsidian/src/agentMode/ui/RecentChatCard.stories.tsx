@@ -74,6 +74,7 @@ const EMBEDS_FAILED = chat({
 
 const BASE_ARGS = {
   item: Q4_READING_LIST,
+  status: "unread",
   resolveImageSrc: (image: string) => image,
   onOpen: () => {},
   onMarkRead: () => {},
@@ -108,7 +109,7 @@ export const CopilotReplyInProject: StoryObj<RecentChatCardProps> = {
 };
 
 export const WaitingForApproval: StoryObj<RecentChatCardProps> = {
-  args: { projectName: "Travel", onMarkRead: undefined, item: LISBON_WAITING },
+  args: { projectName: "Travel", onMarkRead: undefined, item: LISBON_WAITING, status: "waiting" },
 };
 
 export const FailedReply: StoryObj<RecentChatCardProps> = {
@@ -117,6 +118,7 @@ export const FailedReply: StoryObj<RecentChatCardProps> = {
 
 export const LongStatusWraps: StoryObj<RecentChatCardProps> = {
   args: {
+    status: "waiting",
     item: chat({
       title: "Archive the 2025 meeting notes",
       reply: {
@@ -148,6 +150,7 @@ export const ActivityRead: StoryObj<RecentChatCardProps> = {
   args: {
     teammate: MAYA,
     onMarkRead: undefined,
+    status: "idle",
     item: { ...Q4_READING_LIST, unread: undefined },
   },
 };
@@ -163,12 +166,14 @@ export const ActivityFeed: StoryObj<RecentChatCardProps> = {
       <RecentChatCard
         {...BASE_ARGS}
         item={LISBON_WAITING}
+        status="waiting"
         projectName="Travel"
         onMarkRead={undefined}
       />
       <RecentChatCard
         {...BASE_ARGS}
         onMarkRead={undefined}
+        status="idle"
         item={chat({
           id: "Copilot/Chats/grocery-planner.md",
           title: "Grocery planner",
@@ -186,6 +191,7 @@ export const ActivityFeed: StoryObj<RecentChatCardProps> = {
         {...BASE_ARGS}
         teammate={LEO}
         onMarkRead={undefined}
+        status="idle"
         item={chat({
           id: "Copilot/Chats/weekly-review-draft.md",
           title: "Weekly review draft",
