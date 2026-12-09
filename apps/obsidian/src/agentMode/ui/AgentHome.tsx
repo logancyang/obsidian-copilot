@@ -120,7 +120,7 @@ import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 export interface AgentHomeNavigator {
   open: boolean;
   toggle: () => void;
-  replacesRecentChats: boolean;
+  enabled: boolean;
 }
 
 interface AgentHomeProps {
@@ -341,7 +341,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
 
-  const navigatorDot = useNavigatorDot(manager, navigator.replacesRecentChats);
+  const navigatorDot = useNavigatorDot(manager, navigator.enabled);
 
   // Home promises the start screen, so it never brings back a chat left open outside the project.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1087
@@ -590,42 +590,37 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const [globalShelfTab, setGlobalShelfTab] = useHomeShelfTab(app, HOME_SHELF_TAB_STORAGE_KEY);
   const [projectShelfTab, setProjectShelfTab] = useHomeShelfTab(app, PROJECT_SHELF_TAB_STORAGE_KEY);
 
-  const navigatorReplacesRecentChats = navigator.replacesRecentChats;
   const landingSections = useMemo<AgentHomeShelfSection[]>(
     () => [
-      ...(navigatorReplacesRecentChats
-        ? []
-        : [
-            {
-              id: "chats",
-              icon: <MessageSquare className="tw-size-4" />,
-              title: "Recent chats",
-              renderBody: () => (
-                <GlobalRecentChatsSection
-                  {...recentChats}
-                  onLoadChat={openSavedChat}
-                  onUpdateTitle={handleUpdateChatTitle}
-                  onDeleteChat={handleDeleteChat}
-                  onCloseSession={handleCloseSession}
-                  openChatIds={openChatIds}
-                  onOpenSourceFile={handleOpenSourceFile}
-                  onCopyChatLink={handleCopyHistoryChatLink}
-                  onSetChatPinned={handleSetChatPinned}
-                  onSetChatArchived={handleSetChatArchived}
-                  onDeleteChats={handleDeleteChats}
-                  onArchiveChats={handleArchiveChats}
-                  onViewArchived={handleViewArchived}
-                  getChatBookmarkState={getChatBookmarkState}
-                  onSetChatBookmarked={handleSetChatBookmarked}
-                  onLoadHistory={handleLoadChatHistorySafely}
-                  runningChatIds={runningChatIds}
-                  attentionChatIds={attentionChatIds}
-                  projectNamesById={projectNamesById}
-                  sortStrategy={settings.chatHistorySortStrategy}
-                />
-              ),
-            },
-          ]),
+      {
+        id: "chats",
+        icon: <MessageSquare className="tw-size-4" />,
+        title: "Recent chats",
+        renderBody: () => (
+          <GlobalRecentChatsSection
+            {...recentChats}
+            onLoadChat={openSavedChat}
+            onUpdateTitle={handleUpdateChatTitle}
+            onDeleteChat={handleDeleteChat}
+            onCloseSession={handleCloseSession}
+            openChatIds={openChatIds}
+            onOpenSourceFile={handleOpenSourceFile}
+            onCopyChatLink={handleCopyHistoryChatLink}
+            onSetChatPinned={handleSetChatPinned}
+            onSetChatArchived={handleSetChatArchived}
+            onDeleteChats={handleDeleteChats}
+            onArchiveChats={handleArchiveChats}
+            onViewArchived={handleViewArchived}
+            getChatBookmarkState={getChatBookmarkState}
+            onSetChatBookmarked={handleSetChatBookmarked}
+            onLoadHistory={handleLoadChatHistorySafely}
+            runningChatIds={runningChatIds}
+            attentionChatIds={attentionChatIds}
+            projectNamesById={projectNamesById}
+            sortStrategy={settings.chatHistorySortStrategy}
+          />
+        ),
+      },
       ...(isRelevantNotesPaneOpen
         ? []
         : [
@@ -687,7 +682,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       runningChatIds,
       attentionChatIds,
       isRelevantNotesPaneOpen,
-      navigatorReplacesRecentChats,
       plugin,
       settings.chatHistorySortStrategy,
     ]
@@ -701,44 +695,39 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         title: "Files",
         renderBody: () => <ProjectFilesView projectId={activeProjectId} canLink />,
       },
-      ...(navigatorReplacesRecentChats
-        ? []
-        : [
-            {
-              id: "project-chats",
-              icon: <MessageSquare className="tw-size-4" />,
-              title: "Recent chats",
-              renderBody: () => (
-                <GlobalRecentChatsSection
-                  {...recentChats}
-                  variant="project"
-                  onLoadChat={openSavedChat}
-                  onUpdateTitle={handleUpdateChatTitle}
-                  onDeleteChat={handleDeleteChat}
-                  onCloseSession={handleCloseSession}
-                  openChatIds={openChatIds}
-                  onOpenSourceFile={handleOpenSourceFile}
-                  onCopyChatLink={handleCopyHistoryChatLink}
-                  onSetChatPinned={handleSetChatPinned}
-                  onSetChatArchived={handleSetChatArchived}
-                  onDeleteChats={handleDeleteChats}
-                  onArchiveChats={handleArchiveChats}
-                  onViewArchived={handleViewArchived}
-                  getChatBookmarkState={getChatBookmarkState}
-                  onSetChatBookmarked={handleSetChatBookmarked}
-                  onLoadHistory={handleLoadChatHistorySafely}
-                  runningChatIds={runningChatIds}
-                  attentionChatIds={attentionChatIds}
-                  sortStrategy={settings.chatHistorySortStrategy}
-                />
-              ),
-            },
-          ]),
+      {
+        id: "project-chats",
+        icon: <MessageSquare className="tw-size-4" />,
+        title: "Recent chats",
+        renderBody: () => (
+          <GlobalRecentChatsSection
+            {...recentChats}
+            variant="project"
+            onLoadChat={openSavedChat}
+            onUpdateTitle={handleUpdateChatTitle}
+            onDeleteChat={handleDeleteChat}
+            onCloseSession={handleCloseSession}
+            openChatIds={openChatIds}
+            onOpenSourceFile={handleOpenSourceFile}
+            onCopyChatLink={handleCopyHistoryChatLink}
+            onSetChatPinned={handleSetChatPinned}
+            onSetChatArchived={handleSetChatArchived}
+            onDeleteChats={handleDeleteChats}
+            onArchiveChats={handleArchiveChats}
+            onViewArchived={handleViewArchived}
+            getChatBookmarkState={getChatBookmarkState}
+            onSetChatBookmarked={handleSetChatBookmarked}
+            onLoadHistory={handleLoadChatHistorySafely}
+            runningChatIds={runningChatIds}
+            attentionChatIds={attentionChatIds}
+            sortStrategy={settings.chatHistorySortStrategy}
+          />
+        ),
+      },
     ],
     [
       recentChats,
       activeProjectId,
-      navigatorReplacesRecentChats,
       openSavedChat,
       handleUpdateChatTitle,
       handleDeleteChat,
