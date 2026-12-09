@@ -3,7 +3,6 @@ import {
   NavigatorDrawer,
   NavigatorDrawerFrame,
   NavigatorDrawerHost,
-  useNavigatorReplacesRecentChats,
 } from "@/agentMode/navigator/ui/NavigatorDrawer";
 import type { SessionsSidebarProps } from "@/agentMode/navigator/ui/SessionsSidebar";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
@@ -14,7 +13,7 @@ import {
 } from "@/agentMode/ui/testing/navigatorAccess";
 import { AppContext, ChatViewEventTarget, EventTargetContext } from "@/context";
 import type CopilotPlugin from "@/main";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
 
@@ -258,11 +257,8 @@ describe("NavigatorDrawer", () => {
   });
 
   describe("NavigatorDrawerHost()", () => {
-    beforeEach(() => setNavigatorAccess("supporter"));
-
-    it("hands the chat it wraps the Navigator's state and opens the Navigator over it when the Open Copilot Navigator command asks, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
-      const bus = new ChatViewEventTarget();
-      render(
+    function renderHost(bus = new ChatViewEventTarget()) {
+      return render(
         <AppContext.Provider value={app}>
           <EventTargetContext.Provider value={bus}>
             <NavigatorDrawerHost
@@ -273,51 +269,51 @@ describe("NavigatorDrawer", () => {
               {(navigator) => (
                 <p>
                   {navigator.open ? "Navigator open" : "Navigator closed"},{" "}
-                  {navigator.replacesRecentChats ? "no Recent chats" : "Recent chats"}
+                  {navigator.enabled ? "enabled" : "disabled"}
                 </p>
               )}
             </NavigatorDrawerHost>
           </EventTargetContext.Provider>
         </AppContext.Provider>
       );
-      expect(screen.getByText("Navigator closed, no Recent chats")).toBeTruthy();
+    }
+
+    it("hands the chat it wraps the Navigator's state and opens the Navigator over it when the Open Copilot Navigator command asks, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
+      await setNavigatorAccess("supporter");
+      const bus = new ChatViewEventTarget();
+      renderHost(bus);
+      expect(screen.getByText("Navigator closed, enabled")).toBeTruthy();
       expect(screen.queryByRole("region", { name: "Copilot Navigator" })).toBeNull();
 
       act(() => bus.queueOpenNavigator());
 
-      expect(screen.getByText("Navigator open, no Recent chats")).toBeTruthy();
+      expect(screen.getByText("Navigator open, enabled")).toBeTruthy();
       expect(screen.getByRole("region", { name: "Copilot Navigator" })).toBeTruthy();
     });
-  });
 
-  describe("useNavigatorReplacesRecentChats()", () => {
     it.each([
-      { who: "a Supporter whose token carries navigator", access: "supporter", expected: true },
+      {
+        who: "a Supporter whose token carries navigator",
+        access: "supporter",
+        expected: "enabled",
+      },
       {
         who: "a Supporter whose stored token is still verifying",
         access: "unverified",
-        expected: true,
+        expected: "enabled",
       },
-      { who: "a Plus user without navigator", access: "plus-without-navigator", expected: false },
-      { who: "a free user", access: "free", expected: false },
-    ] as const)(
-      "is $expected for $who, so only users without the Navigator keep Recent chats on the home, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103",
-      async ({ access, expected }) => {
-        await setNavigatorAccess(access);
+      {
+        who: "a Plus user without navigator",
+        access: "plus-without-navigator",
+        expected: "disabled",
+      },
+      { who: "a free user", access: "free", expected: "disabled" },
+    ] as const)("reports the Navigator $expected for $who", async ({ access, expected }) => {
+      await setNavigatorAccess(access);
 
-        const { result } = renderHook(() => useNavigatorReplacesRecentChats());
+      renderHost();
 
-        expect(result.current).toBe(expected);
-      }
-    );
-
-    it("brings Recent chats back once a stored token turns out to lack navigator, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
-      await setNavigatorAccess("unverified");
-      const { result } = renderHook(() => useNavigatorReplacesRecentChats());
-
-      await act(() => verifyStoredToken(false));
-
-      expect(result.current).toBe(false);
+      expect(screen.getByText(`Navigator closed, ${expected}`)).toBeTruthy();
     });
   });
 });

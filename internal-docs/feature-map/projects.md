@@ -56,7 +56,7 @@ A project groups chats with its own instructions and context. The [chat header](
 - Without a Supporter license, the project home's row shows `New` and every teammate locked, as on the [start screen](start-screen.md).
 - `Project instructions` in `Edit project` and the project's `AGENTS.md` are the same text; editing either changes both.
 - A chat that is already open keeps the description it started with; an edited description reaches new chats only.
-- The home always offers `Files`, and `Recent chats` for a user without access to the [Copilot Navigator](copilot-navigator.md). In a project with no chats, `Recent chats` reads `No chats in this project yet`.
+- The home always offers `Files` and `Recent chats`. In a project with no chats, `Recent chats` reads `No chats in this project yet`.
 - The folder tree shows `AGENTS.md` when present, but hides the project's configuration note and dotfiles. Folders appear before files, sorted by name.
 - `Link context` stays below the scrolling Project folder and Linked list. A missing linked item stays listed as `Not found` so it can still be unlinked.
 - A drop on `Files` is sorted item by item, so one drop can link some items and copy others. Dropping an item already in the project shows `Already in this project`. Copies get numbered names when needed; existing files are not overwritten. A drop on the message box attaches to the message instead, as the [chat input](chat-input.md) describes; a file from outside the vault is still copied into `sources/` first.

@@ -169,7 +169,7 @@ export function NavigatorDrawer({
 }
 
 export interface NavigatorControls extends NavigatorDrawerState {
-  replacesRecentChats: boolean;
+  enabled: boolean;
 }
 
 export interface NavigatorDrawerHostProps extends Omit<SessionsSidebarProps, "onClose"> {
@@ -181,10 +181,10 @@ export function NavigatorDrawerHost({
   ...sidebarProps
 }: NavigatorDrawerHostProps): React.ReactElement {
   const navigator = useNavigatorDrawer();
-  const replacesRecentChats = useNavigatorReplacesRecentChats();
+  const enabled = useIsNavigatorEnabled() !== false;
   return (
     <div className="tw-relative tw-size-full tw-overflow-hidden">
-      {children({ ...navigator, replacesRecentChats })}
+      {children({ ...navigator, enabled })}
       <NavigatorDrawer
         open={navigator.open}
         onOpen={navigator.show}
@@ -193,10 +193,4 @@ export function NavigatorDrawerHost({
       />
     </div>
   );
-}
-
-export function useNavigatorReplacesRecentChats(): boolean {
-  // The Navigator lists every chat one click from the home, so a Recent chats tab beside it repeats the same list; a token still verifying counts as access, so a Supporter's Recent chats never flashes in and out.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
-  return useIsNavigatorEnabled() !== false;
 }
