@@ -1,7 +1,6 @@
 import { logError } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
-import { EMPTY_MIYO_NOTE_MATCHES, searchNotesWithMiyo } from "@/miyo/searchNotesWithMiyo";
-import { getSettings } from "@/settings/model";
+import { createNoteSearch, EMPTY_MIYO_NOTE_MATCHES } from "@/miyo/searchNotesWithMiyo";
 import { type App, Keymap, SuggestModal, type TFile } from "obsidian";
 
 export const MIYO_NOTE_SEARCH_PROMPT = "Type what the note is about.";
@@ -18,8 +17,7 @@ export class MiyoNoteSearchModal extends SuggestModal<TFile> {
 
   constructor(
     app: App,
-    private readonly searchNotes: SearchNotes = (query) =>
-      searchNotesWithMiyo(app, query, getSettings())
+    private readonly searchNotes: SearchNotes = createNoteSearch(app)
   ) {
     super(app);
     this.setPlaceholder("Search notes by meaning...");
