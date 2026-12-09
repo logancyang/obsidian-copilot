@@ -9,7 +9,7 @@ import React from "react";
 export interface AgentChatHeaderProps {
   breadcrumb?: React.ReactNode;
   onLeaveBreadcrumb?: () => void;
-  onOpenCopilotSearch?: () => void;
+  onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
   navigatorOpen: boolean;
   navigatorDot?: boolean;
@@ -64,22 +64,20 @@ export function AgentChatHeader({
         </>
       )}
       <div className="tw-flex-1" />
-      {onOpenCopilotSearch && (
-        <Button
-          variant="ghost2"
-          size="icon"
-          aria-label="Find notes with Copilot search"
-          className={cn(
-            "tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
-            // In a narrow sidebar the project name would shrink to nothing, so search stays in the command palette there.
-            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1110
-            breadcrumb && "tw-hidden @[240px]/chat-header:tw-inline-flex"
-          )}
-          onClick={onOpenCopilotSearch}
-        >
-          <CopilotSearchIcon className="tw-size-4" />
-        </Button>
-      )}
+      <Button
+        variant="ghost2"
+        size="icon"
+        aria-label="Find notes with Copilot search"
+        className={cn(
+          "tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
+          // In a narrow sidebar the project name would shrink to nothing, so search stays in the command palette there.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1110
+          breadcrumb && "tw-hidden @[240px]/chat-header:tw-inline-flex"
+        )}
+        onClick={onOpenCopilotSearch}
+      >
+        <CopilotSearchIcon className="tw-size-4" />
+      </Button>
       <Button
         variant="ghost2"
         size="icon"

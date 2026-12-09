@@ -1,9 +1,10 @@
+import { GuidancePanel, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { Button } from "@/components/ui/button";
 import type {
   RelevantNotesSearchStatus,
   RelevantNotesStatusDetails,
 } from "@/miyo/findRelevantNotes";
-import { Download, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import React from "react";
 
 type RelevantNotesPaneStatus = RelevantNotesSearchStatus | "idle" | "loading";
@@ -25,49 +26,6 @@ export interface RelevantNotesPaneProps {
   details?: RelevantNotesStatusDetails;
   noteRows: readonly React.ReactNode[];
   actions: RelevantNotesPaneActions;
-}
-
-interface GuidancePanelProps {
-  id:
-    | "download"
-    | "unavailable"
-    | "vault-not-registered"
-    | "no-matches"
-    | "no-text"
-    | "indexing"
-    | "index-error"
-    | "excluded"
-    | "no-usable-context"
-    | "request-too-large"
-    | "request-error"
-    | "not-indexed";
-  title: string;
-  description: string;
-  children?: React.ReactNode;
-}
-
-function GuidancePanel({
-  id,
-  title,
-  description,
-  children,
-}: GuidancePanelProps): React.ReactElement {
-  return (
-    <div className="tw-flex tw-w-full tw-justify-center">
-      <div
-        data-miyo-guidance={id}
-        className="tw-flex tw-w-full tw-max-w-xs tw-flex-col tw-items-start tw-gap-3 tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-secondary tw-p-5 tw-text-left"
-      >
-        <div className="tw-flex tw-flex-col tw-gap-1">
-          <span className="tw-text-sm tw-font-semibold tw-text-normal">{title}</span>
-          <span className="tw-text-xs tw-leading-normal tw-text-muted">{description}</span>
-        </div>
-        {children && (
-          <div className="tw-flex tw-flex-wrap tw-justify-start tw-gap-2">{children}</div>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export function RelevantNotesPane({
@@ -122,21 +80,12 @@ export function RelevantNotesPane({
       break;
     case "disabled":
       guidancePanel = (
-        <GuidancePanel
-          id="download"
+        <MiyoSetupGuidance
           title="Add semantic matches with Miyo"
           description="Download Miyo, then connect it in Copilot settings to find related notes."
-        >
-          <Button asChild variant="secondary" size="sm">
-            <a href={actions.miyoDownloadUrl} target="_blank" rel="noopener noreferrer">
-              <Download className="tw-size-3.5" />
-              Download Miyo
-            </a>
-          </Button>
-          <Button variant="default" size="sm" onClick={actions.onOpenMiyoSettings}>
-            Set up in Copilot
-          </Button>
-        </GuidancePanel>
+          downloadUrl={actions.miyoDownloadUrl}
+          onSetUp={actions.onOpenMiyoSettings}
+        />
       );
       break;
     case "vault-not-registered": {

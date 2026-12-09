@@ -1,3 +1,4 @@
+import { MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { cn } from "@/lib/utils";
 import { CircleX, LoaderCircle, Search } from "lucide-react";
 import React, { useEffect, useId, useRef } from "react";
@@ -37,6 +38,25 @@ const AI_SCORE_TONE_CLASS: Record<AiScoreTone, string> = {
     "tw-text-[color:var(--color-yellow)] [.theme-light_&]:tw-text-[color:color-mix(in_srgb,var(--color-yellow)_50%,var(--text-normal))]",
   weak: "tw-text-muted",
 };
+
+const SEARCH_INPUT_CLASS = cn(
+  "tw-min-w-0 tw-flex-1 tw-text-normal placeholder:tw-text-faint",
+  "[&[type=text]:focus]:tw-shadow-none [&[type=text]:hover]:tw-bg-transparent [&[type=text]]:tw-h-auto [&[type=text]]:tw-border-none [&[type=text]]:tw-bg-transparent [&[type=text]]:tw-p-0 [&[type=text]]:tw-text-ui-medium [&[type=text]]:tw-shadow-none"
+);
+
+function SearchBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "copilot-divider-b tw-flex tw-items-center tw-gap-2.5 tw-px-4 tw-py-3",
+        "[.is-mobile_&]:tw-pr-12"
+      )}
+    >
+      <Search aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-faint" />
+      {children}
+    </div>
+  );
+}
 
 function KeyHint({ keys, action }: { keys: string; action: string }) {
   return (
@@ -86,13 +106,7 @@ export function NoteSearchDialog({
 
   return (
     <div className="tw-flex tw-h-full tw-flex-col tw-@container/search">
-      <div
-        className={cn(
-          "copilot-divider-b tw-flex tw-items-center tw-gap-2.5 tw-px-4 tw-py-3",
-          "[.is-mobile_&]:tw-pr-12"
-        )}
-      >
-        <Search aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-faint" />
+      <SearchBar>
         <label id={`${id}-label`} htmlFor={`${id}-input`} className="tw-sr-only">
           Copilot search
         </label>
@@ -111,10 +125,7 @@ export function NoteSearchDialog({
           value={query}
           placeholder={placeholder}
           onChange={(event) => onQueryChange(event.target.value)}
-          className={cn(
-            "tw-min-w-0 tw-flex-1 tw-text-normal placeholder:tw-text-faint",
-            "[&[type=text]:focus]:tw-shadow-none [&[type=text]:hover]:tw-bg-transparent [&[type=text]]:tw-h-auto [&[type=text]]:tw-border-none [&[type=text]]:tw-bg-transparent [&[type=text]]:tw-p-0 [&[type=text]]:tw-text-ui-medium [&[type=text]]:tw-shadow-none"
-          )}
+          className={SEARCH_INPUT_CLASS}
         />
         {(loading || query !== "") && (
           <button
@@ -139,7 +150,7 @@ export function NoteSearchDialog({
             />
           </button>
         )}
-      </div>
+      </SearchBar>
       <div className="tw-flex tw-min-h-0 tw-flex-1">
         <div
           className={cn(
@@ -219,6 +230,51 @@ export function NoteSearchDialog({
         <KeyHint keys="↵" action="to open" />
         <KeyHint keys={`${modKey}↵`} action="to open in new tab" />
         <KeyHint keys="esc" action="to dismiss" />
+      </div>
+    </div>
+  );
+}
+
+export interface NoteSearchSetupDialogProps {
+  placeholder: string;
+  remote: boolean;
+  miyoDownloadUrl: string;
+  onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}
+
+export function NoteSearchSetupDialog({
+  placeholder,
+  remote,
+  miyoDownloadUrl,
+  onSetUp,
+}: NoteSearchSetupDialogProps) {
+  const id = useId();
+  // Mobile can't discover a Miyo running on the device, so there it connects only to a Miyo server's address.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
+  const description = remote
+    ? "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
+    : "Download Miyo, then connect it in Copilot settings to search notes by meaning.";
+  return (
+    <div className="tw-flex tw-h-full tw-flex-col">
+      <SearchBar>
+        <label htmlFor={`${id}-input`} className="tw-sr-only">
+          Copilot search
+        </label>
+        <input
+          id={`${id}-input`}
+          type="text"
+          disabled
+          placeholder={placeholder}
+          className={SEARCH_INPUT_CLASS}
+        />
+      </SearchBar>
+      <div className="tw-flex tw-flex-1 tw-items-center tw-justify-center tw-p-4">
+        <MiyoSetupGuidance
+          title="Copilot search needs Miyo"
+          description={description}
+          downloadUrl={miyoDownloadUrl}
+          onSetUp={onSetUp}
+        />
       </div>
     </div>
   );

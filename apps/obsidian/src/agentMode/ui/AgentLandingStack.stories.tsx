@@ -279,6 +279,7 @@ function AgentHomeCanvas({
             ) : undefined
           }
           onLeaveBreadcrumb={project ? () => {} : undefined}
+          onOpenCopilotSearch={() => {}}
           onOpenSettings={() => {}}
           navigatorOpen={false}
           onToggleNavigator={() => {}}

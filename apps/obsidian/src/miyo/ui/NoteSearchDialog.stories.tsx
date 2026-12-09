@@ -1,8 +1,10 @@
+import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import type { Meta, StoryObj } from "@/lib/story";
 import {
   NoteSearchDialog,
   type NoteSearchDialogProps,
   type NoteSearchRow,
+  NoteSearchSetupDialog,
 } from "@/miyo/ui/NoteSearchDialog";
 import React from "react";
 
@@ -156,4 +158,25 @@ export const Prompt: StoryObj<NoteSearchDialogProps> = {
 
 export const NoMatches: StoryObj<NoteSearchDialogProps> = {
   args: { query: "zzqx", rows: [], mountPreview: null, emptyText: "No matching notes." },
+};
+
+function SizedSetupDialog({ remote }: { remote: boolean }) {
+  return (
+    <div className="tw-h-[36rem]">
+      <NoteSearchSetupDialog
+        placeholder="Search notes by meaning..."
+        remote={remote}
+        miyoDownloadUrl={createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog")}
+        onSetUp={() => undefined}
+      />
+    </div>
+  );
+}
+
+export const MiyoNotSetUp: StoryObj<NoteSearchDialogProps> = {
+  render: () => <SizedSetupDialog remote={false} />,
+};
+
+export const MiyoNotSetUpOnMobile: StoryObj<NoteSearchDialogProps> = {
+  render: () => <SizedSetupDialog remote />,
 };

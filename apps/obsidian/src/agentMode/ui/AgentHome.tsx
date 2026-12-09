@@ -927,11 +927,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
           ) : undefined
         }
         onLeaveBreadcrumb={isProjectScope ? handleGoHome : undefined}
-        // The button follows the Miyo connection setting that also registers the Open Copilot search command.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1110
-        onOpenCopilotSearch={
-          settings.enableMiyo ? safeAsyncHandler(() => plugin.openCopilotSearch()) : undefined
-        }
+        onOpenCopilotSearch={safeAsyncHandler(() => plugin.openCopilotSearch())}
         onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
         navigatorOpen={navigator.open}
         navigatorDot={navigatorDot}
