@@ -13,7 +13,7 @@ export const NoteSelectionToolbarSetting: React.FC<NoteSelectionToolbarSettingPr
   <SettingItem
     type="switch"
     title="Note selection toolbar"
-    description="Show Add to chat when you select text in a note or a PDF. With this off, selecting text no longer shows it."
+    description="Show Add to chat when you select text in a note, a PDF, or a LaTeX file. With this off, selecting text no longer shows it."
     checked={checked}
     onCheckedChange={onCheckedChange}
   />
