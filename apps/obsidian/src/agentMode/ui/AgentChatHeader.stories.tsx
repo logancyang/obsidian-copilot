@@ -18,5 +18,5 @@ export const NavigatorOpen: StoryObj<AgentChatHeaderProps> = {
 };
 
 export const ChatNeedsYou: StoryObj<AgentChatHeaderProps> = {
-  args: { navigatorDot: "waiting" },
+  args: { navigatorDot: true },
 };
