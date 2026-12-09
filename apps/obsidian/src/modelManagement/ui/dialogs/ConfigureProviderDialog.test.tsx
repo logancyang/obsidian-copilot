@@ -61,6 +61,15 @@ jest.mock("@/modelManagement/state/atoms", () => {
         origin: { kind: "byok" },
         addedAt: 0,
       },
+      {
+        providerId: "p-ollama",
+        providerType: "openai-compatible",
+        displayName: "Ollama",
+        baseUrl: "http://192.168.1.20:11434/v1",
+        requiresApiKey: false,
+        origin: { kind: "byok", templateId: "ollama" },
+        addedAt: 0,
+      },
     ]),
     configuredModelsAtom: jotai.atom([
       {
@@ -212,6 +221,41 @@ describe("ConfigureProviderDialog", () => {
       expect(rowCheckbox("llama3.2").getAttribute("aria-checked")).toBe("false");
     });
 
+    it("lists models with the Ollama template id and saves the new provider with it (https://github.com/logancyang/obsidian-copilot/issues/4710)", async () => {
+      mockListProviderModels.mockResolvedValue({ ok: true, modelIds: ["llama3.2"] });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      await waitFor(() => expect(screen.getByTestId("model-row-llama3.2")).toBeTruthy());
+      expect(mockListProviderModels).toHaveBeenCalledWith(
+        "openai-compatible",
+        "http://localhost:11434/v1",
+        expect.objectContaining({ templateId: "ollama" })
+      );
+      fireEvent.click(rowCheckbox("llama3.2"));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(mockSetupProvider).toHaveBeenCalledTimes(1));
+      expect(mockSetupProvider).toHaveBeenCalledWith(
+        expect.objectContaining({ templateId: "ollama", catalogProviderId: undefined })
+      );
+    });
+
+    it("lists models of a saved Ollama-template provider with its template id when editing (https://github.com/logancyang/obsidian-copilot/issues/4710)", async () => {
+      render(
+        <ConfigureProviderForm
+          state={{ mode: "edit", providerId: "p-ollama" }}
+          onClose={jest.fn()}
+        />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      expect(mockListProviderModels).toHaveBeenCalledWith(
+        "openai-compatible",
+        "http://192.168.1.20:11434/v1",
+        expect.objectContaining({ templateId: "ollama" })
+      );
+    });
+
     it("lists models from a typed custom URL only after Test is clicked (https://github.com/logancyang/obsidian-copilot/issues/2895)", async () => {
       mockVerifyCredentials.mockResolvedValue({ ok: true, checkedAt: 1 });
       render(
@@ -277,6 +321,7 @@ describe("ConfigureProviderDialog", () => {
       expect(mockSetupProvider).toHaveBeenCalledWith(
         expect.objectContaining({
           catalogProviderId: "anthropic",
+          templateId: undefined,
           providerType: "anthropic",
           displayName: "Anthropic",
           baseUrl: "https://api.anthropic.com",
@@ -561,7 +606,7 @@ describe("ConfigureProviderDialog", () => {
       expect(mockListProviderModels).toHaveBeenCalledWith(
         "openai-compatible",
         "https://proxy.example/v1",
-        expect.objectContaining({ apiKey: "saved-secret" })
+        expect.objectContaining({ apiKey: "saved-secret", templateId: undefined })
       );
     });
 

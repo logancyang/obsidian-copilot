@@ -93,6 +93,14 @@ usual local URL:
 - Ollama: `http://localhost:11434/v1`
 - LM Studio: `http://localhost:1234/v1`
 
+For a provider added with the **Ollama** choice, Copilot also reads each model's
+context window from Ollama: the `num_ctx` set in the model's Modelfile, or
+otherwise the longest context the model supports. OpenCode then sizes the
+conversation to that limit instead of a generic default. Edit and save the
+provider to pick up a limit you changed in Ollama. An Ollama server added
+as a custom provider, or added before this change, keeps the default; remove it
+and add it again with the **Ollama** choice to use each model's own limit.
+
 Start the local server before testing the provider. For another compatible
 service or proxy, choose **Add a custom provider** and enter its base URL and
 model ID. The API key is optional; add one when the endpoint requires

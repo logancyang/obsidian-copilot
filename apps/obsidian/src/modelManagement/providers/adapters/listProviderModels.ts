@@ -21,6 +21,8 @@ export async function listProviderModels(
     case "openai-compatible": {
       const openAIOrgId =
         typeof opts.extras?.openAIOrgId === "string" ? opts.extras.openAIOrgId : undefined;
+      // Only Ollama-template providers query Ollama's native API, so other hosts never get the extra request.
+      // https://github.com/logancyang/obsidian-copilot/issues/4710
       const lister =
         opts.templateId === OLLAMA_TEMPLATE_ID ? listOllamaModels : listOpenAICompatibleModels;
       return lister(baseUrl, { apiKey: opts.apiKey, openAIOrgId, timeoutMs: opts.timeoutMs });

@@ -143,6 +143,7 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
         ? provider.origin.catalogProviderId
         : undefined;
 
+  // A saved provider keeps its local template so model listing can still use that server's native API.
   // https://github.com/logancyang/obsidian-copilot/issues/4710
   const templateId: string | undefined =
     state.mode === "new"

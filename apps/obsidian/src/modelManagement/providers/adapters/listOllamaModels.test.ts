@@ -77,6 +77,60 @@ describe("listOllamaModels", () => {
       });
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 falls back to the trained context length when num_ctx is not a positive integer", async () => {
+      serveOllama(["zero-ctx"], {
+        "zero-ctx": {
+          json: { parameters: "num_ctx 0", model_info: { "gemma3.context_length": 131072 } },
+        },
+      });
+
+      const result = await listOllamaModels("http://localhost:11434/v1");
+
+      expect(result).toEqual({
+        ok: true,
+        modelIds: ["zero-ctx"],
+        contextWindows: { "zero-ctx": 131072 },
+      });
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 leaves a model without a context window when /api/show reports neither num_ctx nor a usable context length, keeping the others' windows", async () => {
+      serveOllama(["known", "no-limits", "bad-limit"], {
+        known: { json: { parameters: "num_ctx 8192" } },
+        "no-limits": { json: { parameters: "temperature 0.7", model_info: {} } },
+        "bad-limit": { json: { model_info: { "llama.context_length": "big" } } },
+      });
+
+      const result = await listOllamaModels("http://localhost:11434/v1");
+
+      expect(result).toEqual({
+        ok: true,
+        modelIds: ["known", "no-limits", "bad-limit"],
+        contextWindows: { known: 8192 },
+      });
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 keeps a context window /v1/models already reports and asks /api/show only for the rest", async () => {
+      mockSafeFetch.mockImplementation(async (url) =>
+        url.endsWith("/v1/models")
+          ? fakeResponse(200, {
+              data: [{ id: "reported", context_length: 32768 }, { id: "unreported" }],
+            })
+          : fakeResponse(200, { parameters: "num_ctx 16384" })
+      );
+
+      const result = await listOllamaModels("http://localhost:11434/v1");
+
+      expect(result).toEqual({
+        ok: true,
+        modelIds: ["reported", "unreported"],
+        contextWindows: { reported: 32768, unreported: 16384 },
+      });
+      const shown = mockSafeFetch.mock.calls
+        .filter(([url]) => url.endsWith("/api/show"))
+        .map(([, init]) => JSON.parse(init?.body as string) as unknown);
+      expect(shown).toEqual([{ model: "unreported" }]);
+    });
+
     it("https://github.com/logancyang/obsidian-copilot/issues/4710 still returns the model list without a context window when /api/show fails", async () => {
       mockSafeFetch.mockImplementation(async (url, init) => {
         if (url.endsWith("/v1/models")) {
@@ -111,7 +165,7 @@ describe("listOllamaModels", () => {
       });
     });
 
-    it("returns the listing error without calling /api/show", async () => {
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 returns the listing error without calling /api/show", async () => {
       mockSafeFetch.mockResolvedValue(fakeResponse(401, null));
 
       const result = await listOllamaModels("http://localhost:11434/v1");
