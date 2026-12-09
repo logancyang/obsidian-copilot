@@ -5979,6 +5979,21 @@ describe("AgentSession", () => {
       });
     });
 
+    describe("getLastTurnError()", () => {
+      it("returns the error a failed turn showed, and nothing once the next turn starts (https://github.com/Brevilabs/obsidian-copilot-private/issues/1059)", async () => {
+        const mock = makeMockBackend();
+        mock.prompt.mockRejectedValueOnce(new Error("Rate limit reached"));
+        const session = makeSession(mock);
+
+        await expect(session.sendPrompt("hi").turn).rejects.toThrow("Rate limit reached");
+        expect(session.getLastTurnError()).toContain("Rate limit reached");
+
+        const { turn } = session.sendPrompt("retry");
+        expect(session.getLastTurnError()).toBeNull();
+        await turn;
+      });
+    });
+
     describe("getStatus()", () => {
       it("reports 'error' after a failed turn and resets to 'running' on the next sendPrompt", async () => {
         const mock = makeMockBackend();

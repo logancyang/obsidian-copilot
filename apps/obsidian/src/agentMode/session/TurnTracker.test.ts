@@ -196,6 +196,20 @@ describe("TurnTracker", () => {
       });
     });
 
+    describe("getLastTurnError()", () => {
+      it("returns the failed reply's error until the next send starts (https://github.com/Brevilabs/obsidian-copilot-private/issues/1059)", () => {
+        const { tracker } = setup();
+        expect(tracker.getLastTurnError()).toBeNull();
+        tracker.openReply();
+
+        tracker.failReply(new Error("rate limited"));
+        expect(tracker.getLastTurnError()).toContain("rate limited");
+        tracker.startSend();
+
+        expect(tracker.getLastTurnError()).toBeNull();
+      });
+    });
+
     describe("isStopping()", () => {
       it("reports stopping from Stop until both the stopped send and the stopped turn are over", () => {
         const { tracker } = setup();

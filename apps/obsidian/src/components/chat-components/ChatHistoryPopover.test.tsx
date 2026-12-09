@@ -118,5 +118,23 @@ describe("ChatHistoryPopover", () => {
       expect(screen.getByText("Responding")).toBeTruthy();
       expect(screen.queryByText("Running")).toBeNull();
     });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1059 marks a chat that is unread only in the saved chat index, as after a restart, with the unread dot", () => {
+      render(
+        <ChatHistoryPopover
+          chatHistory={[{ ...history[0], unread: true }, history[1]]}
+          onUpdateTitle={jest.fn()}
+          onDeleteChat={async () => {}}
+        >
+          <button type="button">History</button>
+        </ChatHistoryPopover>
+      );
+      fireEvent.click(screen.getByText("History"));
+
+      const unreadDot = (title: string) =>
+        screen.getByTitle(title).parentElement?.querySelector("[data-attention-dot]");
+      expect(unreadDot(history[0].title)).not.toBeNull();
+      expect(unreadDot(history[1].title)).toBeNull();
+    });
   });
 });
