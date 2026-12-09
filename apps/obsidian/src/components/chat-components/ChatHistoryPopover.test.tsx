@@ -134,7 +134,7 @@ describe("ChatHistoryPopover", () => {
       fireEvent.click(screen.getByText("History"));
 
       const unreadDot = (title: string) =>
-        screen.getByTitle(title).parentElement?.querySelector(".tw-bg-interactive-accent");
+        screen.getByTitle(title).parentElement?.querySelector("[data-attention-dot]");
       expect(unreadDot(history[0].title)).not.toBeNull();
       expect(unreadDot(history[1].title)).toBeNull();
     });
