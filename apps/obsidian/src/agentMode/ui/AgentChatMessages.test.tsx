@@ -51,6 +51,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
     hideFooter,
     sourcePath,
     onContinue,
+    revealed,
   }: {
     message: { message: string };
     footerStart?: React.ReactNode;
@@ -58,6 +59,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
     hideFooter?: boolean;
     sourcePath?: string;
     onContinue?: () => void;
+    revealed?: boolean;
   }) => {
     mockSingleMessageRender(message);
     return (
@@ -66,6 +68,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
         data-source-path={sourcePath}
         data-response-text={responseText}
         data-row={hideFooter ? "none" : "shown"}
+        data-revealed={revealed ? "true" : undefined}
       >
         {message.message}
         <div data-testid="single-message-footer">{footerStart}</div>
@@ -353,6 +356,20 @@ describe("AgentChatMessages", () => {
 
       expect(document.querySelector('[data-message-id="m-2"]')).not.toBeNull();
       Reflect.deleteProperty(window, "IntersectionObserver");
+    });
+
+    it("reveals only the message a find match points to, so a long typed message unclamps, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const messages = [
+        assistantMessage("ask", 1, { sender: USER_SENDER, message: "A long question" }),
+        assistantMessage("reply", 2, { message: "An answer" }),
+      ];
+      const { rerender, props } = renderMessages(messages, false);
+
+      rerender(<AgentChatMessages {...props} revealMessageId="ask" />);
+
+      expect(
+        screen.getAllByTestId("single-message").map((row) => row.dataset.revealed ?? "false")
+      ).toEqual(["true", "false"]);
     });
 
     beforeEach(() => {

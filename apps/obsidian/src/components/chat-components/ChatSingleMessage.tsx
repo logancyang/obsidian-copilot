@@ -295,6 +295,7 @@ interface ChatSingleMessageProps {
   footerStart?: React.ReactNode;
   responseText?: string;
   hideFooter?: boolean;
+  revealed?: boolean;
 }
 
 const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
@@ -309,6 +310,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
   footerStart,
   responseText,
   hideFooter = false,
+  revealed,
 }) => {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const parsedReasoningBlock = useMemo(
@@ -933,7 +935,10 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
           <div className="message-content tw-break-words !tw-leading-[1.6]" {...CHAT_FIND_TEXT}>
             {message.sender === USER_SENDER ? (
-              <ClampedContent collapsedClassName={COLLAPSED_USER_MESSAGE_CLASS_NAME}>
+              <ClampedContent
+                collapsedClassName={COLLAPSED_USER_MESSAGE_CLASS_NAME}
+                revealed={revealed}
+              >
                 {renderMessageContent()}
               </ClampedContent>
             ) : (

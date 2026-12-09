@@ -133,6 +133,7 @@ interface AgentMessageRowProps {
   onContinueFrom?: (messageId: string) => void;
   agentReply?: AgentReply;
   relayRun?: AgentMention;
+  revealed: boolean;
 }
 
 // Completed messages retain their object identity across streaming updates, so
@@ -149,6 +150,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
   onContinueFrom,
   agentReply,
   relayRun,
+  revealed,
 }: AgentMessageRowProps) {
   const adaptedMessage = toChatMessageView(message);
   const isAssistant = message.sender !== USER_SENDER;
@@ -233,6 +235,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             responseText={responseText}
             hideFooter={isAssistant && !endsResponse}
             onContinue={onContinue}
+            revealed={revealed}
           />
           {runningTurnDuration ? <div className="tw-px-3">{runningTurnDuration}</div> : null}
         </>
@@ -423,6 +426,7 @@ const AgentChatMessages = memo(
                         onContinueFrom={continueFrom}
                         agentReply={relays.get(message.id)?.relay}
                         relayRun={relays.get(message.id)?.run}
+                        revealed={message.id === revealMessageId}
                       />
                     </React.Fragment>
                   );
