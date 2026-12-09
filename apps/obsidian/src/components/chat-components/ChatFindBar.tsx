@@ -35,40 +35,43 @@ export function ChatFindBar({ find }: ChatFindBarProps) {
   };
 
   return (
-    <div role="search" className="tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-gap-1 tw-bg-primary tw-px-2 tw-duration-150 tw-animate-in tw-slide-in-from-top-full motion-reduce:tw-animate-none">
-        <Input
-          ref={inputRef}
-          label="Find in chat"
-          placeholder="Find in chat"
-          value={query}
-          onChange={(event) => find.setQuery(event.target.value)}
-          onKeyDown={handleKeyDown}
-          className="!tw-h-7 tw-min-w-0 tw-flex-1"
-        />
-        <span aria-live="polite" className="tw-shrink-0 tw-text-xs tw-tabular-nums tw-text-muted">
-          {findStatus(query, current, total)}
-        </span>
-        <Button
-          variant="ghost2"
-          size="icon"
-          aria-label="Previous match"
-          disabled={total === 0}
-          onClick={previous}
-        >
-          <ChevronUp className="tw-size-4" />
-        </Button>
-        <Button
-          variant="ghost2"
-          size="icon"
-          aria-label="Next match"
-          disabled={total === 0}
-          onClick={next}
-        >
-          <ChevronDown className="tw-size-4" />
-        </Button>
-        <Button variant="ghost2" size="icon" aria-label="Close find" onClick={close}>
-          <X className="tw-size-4" />
-        </Button>
+    <div
+      role="search"
+      className="tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-gap-1 tw-bg-primary tw-px-2 tw-duration-150 tw-animate-in tw-slide-in-from-top-full motion-reduce:tw-animate-none"
+    >
+      <Input
+        ref={inputRef}
+        label="Find in chat"
+        placeholder="Find in chat"
+        value={query}
+        onChange={(event) => find.setQuery(event.target.value)}
+        onKeyDown={handleKeyDown}
+        className="!tw-h-7 tw-min-w-0 tw-flex-1"
+      />
+      <span aria-live="polite" className="tw-shrink-0 tw-text-xs tw-tabular-nums tw-text-muted">
+        {findStatus(query, current, total)}
+      </span>
+      <Button
+        variant="ghost2"
+        size="icon"
+        aria-label="Previous match"
+        disabled={total === 0}
+        onClick={previous}
+      >
+        <ChevronUp className="tw-size-4" />
+      </Button>
+      <Button
+        variant="ghost2"
+        size="icon"
+        aria-label="Next match"
+        disabled={total === 0}
+        onClick={next}
+      >
+        <ChevronDown className="tw-size-4" />
+      </Button>
+      <Button variant="ghost2" size="icon" aria-label="Close find" onClick={close}>
+        <X className="tw-size-4" />
+      </Button>
     </div>
   );
 }

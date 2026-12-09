@@ -265,7 +265,11 @@ export function AgentChatView({
 
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
   const findableMessages = useMemo(() => agentFindableMessages(messages), [messages]);
-  const find = useChatFind(transcriptEl, findableMessages, !isLanding && !detailOpen && !chatCovered);
+  const find = useChatFind(
+    transcriptEl,
+    findableMessages,
+    !isLanding && !detailOpen && !chatCovered
+  );
   const isProjectLanding = isLanding && project !== undefined;
   useComposerFocusAfterLandingSend(sessionId, isLanding);
 
