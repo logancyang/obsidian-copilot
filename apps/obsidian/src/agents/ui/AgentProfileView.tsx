@@ -312,10 +312,7 @@ export function AgentProfileView({
                 className={cn(
                   BLOCK_BUTTON_CLASS,
                   "tw-border-border tw-text-normal",
-                  setupLocked
-                    ? "tw-cursor-not-allowed tw-opacity-50"
-                    : "hover:tw-bg-modifier-hover",
-                  NO_OBSIDIAN_TOOLTIP
+                  setupLocked ? "tw-cursor-not-allowed tw-opacity-50" : "hover:tw-bg-modifier-hover"
                 )}
               >
                 <MessageSquarePlus className="tw-size-4 tw-shrink-0" />
