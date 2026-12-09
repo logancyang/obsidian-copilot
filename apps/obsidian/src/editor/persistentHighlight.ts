@@ -6,6 +6,7 @@ import {
   type Extension,
 } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
+import type { StyleSpec } from "style-mod";
 
 export interface PersistentHighlightRange {
   id?: string;
@@ -45,14 +46,14 @@ function isRemoved(changes: ChangeDesc, range: PersistentHighlightRange): boolea
 }
 
 export interface PersistentHighlightOptions {
-  backgroundColor?: string;
+  style?: StyleSpec;
   dropReplacedRanges?: boolean;
 }
 
 export function createPersistentHighlight(
   className: string,
   {
-    backgroundColor = "var(--text-selection)",
+    style = { backgroundColor: "var(--text-selection)" },
     dropReplacedRanges = false,
   }: PersistentHighlightOptions = {}
 ): PersistentHighlightInstance {
@@ -118,10 +119,7 @@ export function createPersistentHighlight(
   });
 
   const theme = EditorView.baseTheme({
-    [`.${className}`]: {
-      backgroundColor,
-      borderRadius: "2px",
-    },
+    [`.${className}`]: { borderRadius: "2px", ...style },
   });
 
   const extension: Extension = [field, theme];

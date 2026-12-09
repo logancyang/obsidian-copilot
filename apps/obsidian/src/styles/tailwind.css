@@ -1074,11 +1074,15 @@ If your plugin does not need CSS, delete this file.
 /* Quoted chat passages are CSS Custom Highlight ranges, which only ::highlight() can style.
    https://github.com/Brevilabs/obsidian-copilot-private/issues/1091 */
 ::highlight(copilot-chat-quote) {
-  background-color: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  background-color: color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+  text-decoration: underline 2px var(--interactive-accent);
+  text-underline-offset: 3px;
 }
 
 ::highlight(copilot-chat-quote-open) {
-  background-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+  background-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+  text-decoration: underline 2px var(--interactive-accent);
+  text-underline-offset: 3px;
 }
 
 /* Copilot search's frame is Obsidian's modal, which React does not own, so it takes the split dialog's size here.
