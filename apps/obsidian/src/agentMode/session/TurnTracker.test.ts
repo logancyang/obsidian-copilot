@@ -651,6 +651,49 @@ describe("TurnTracker", () => {
       });
     });
 
+    describe("whenReplyClosed()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1064 resolves once a stopped reply's file changes are captured, which Stop itself does not wait for", async () => {
+        const { deps, tracker } = setup();
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+        let finishCapture!: () => void;
+        deps.captureFileChanges.mockImplementationOnce(
+          (_files, messageId) =>
+            new Promise<boolean>((resolve) => {
+              finishCapture = () =>
+                resolve(
+                  deps.store.setFileChanges(messageId, [
+                    {
+                      path: "note.md",
+                      status: "modified",
+                      before: "a\n",
+                      after: "a\nb\n",
+                      additions: 1,
+                      deletions: 0,
+                    },
+                  ])
+                );
+            })
+        );
+
+        tracker.stop(false);
+        await outcome;
+        expect(deps.store.getMessage(replyId)?.fileChanges).toBeUndefined();
+        const replyClosed = tracker.whenReplyClosed();
+        finishCapture();
+        await replyClosed;
+
+        expect(deps.store.getMessage(replyId)?.fileChanges?.map((c) => c.path)).toEqual([
+          "note.md",
+        ]);
+      });
+
+      it("resolves at once when no reply has closed", async () => {
+        const { tracker } = setup();
+
+        await expect(tracker.whenReplyClosed()).resolves.toBeUndefined();
+      });
+    });
+
     describe("whenStoppedTurnEnds()", () => {
       it("returns null when no stopped turn is draining", () => {
         const { tracker } = setup();

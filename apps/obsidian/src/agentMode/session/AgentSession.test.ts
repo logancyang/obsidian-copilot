@@ -5980,6 +5980,22 @@ describe("AgentSession", () => {
       });
     });
 
+    describe("whenReplyClosed()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1064 resolves once a stopped reply is closed, after the chat already went idle", async () => {
+        const mock = makeMockBackend();
+        const turns = controlTurns(mock);
+        const session = makeSession(mock);
+        const { turn } = session.sendPrompt("update the budget");
+        await waitFor(() => expect(turns).toHaveLength(1));
+
+        await session.cancel();
+        await turn;
+        expect(session.getStatus()).toBe("idle");
+        await session.whenReplyClosed();
+
+        expect(session.store.getDisplayMessages().at(-1)?.turnStopReason).toBe("cancelled");
+      });
+    });
     describe("getLastTurnError()", () => {
       it("returns the error a failed turn showed, and nothing once the next turn starts (https://github.com/Brevilabs/obsidian-copilot-private/issues/1059)", async () => {
         const mock = makeMockBackend();

@@ -41,6 +41,7 @@ const meta = {
     onViewArchived: () => {},
     onClose: () => {},
     resolveImageSrc: (image: string) => image,
+    onOpenFile: () => {},
     onMarkRead: () => {},
     activityOn: false,
     onToggleActivity: () => {},
