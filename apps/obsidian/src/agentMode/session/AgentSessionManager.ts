@@ -211,6 +211,7 @@ export class AgentSessionManager {
   private scopeSeq = 0;
   private readonly lastActiveByScope = new Map<ProjectScopeId, string>();
   private readonly detachedFromTabIds = new Set<string>();
+  private readonly tabOrder: string[] = [];
   private readonly whenToolsLoaded = (): Promise<void> =>
     this.opts.copilotMcpServer?.whenToolsLoaded() ?? Promise.resolve();
   private historyRevision = 0;
@@ -540,7 +541,7 @@ export class AgentSessionManager {
   detachSessionFromTab(id: string): void {
     const session = this.sessions.get(id);
     if (!session || this.detachedFromTabIds.has(id)) return;
-    const scopeIdsBefore = this.getSessionIdsForScope(session.projectId);
+    const scopeIdsBefore = this.getTabIdsForScope(session.projectId);
     const closedIndex = scopeIdsBefore.indexOf(id);
     this.detachedFromTabIds.add(id);
 
@@ -549,7 +550,7 @@ export class AgentSessionManager {
     }
     if (this.activeSessionId === id) {
       const nextId = pickScopeNeighbor(
-        this.getSessionIdsForScope(session.projectId),
+        this.getTabIdsForScope(session.projectId),
         closedIndex,
         this.lastActiveByScope.get(session.projectId)
       );
@@ -928,6 +929,7 @@ export class AgentSessionManager {
         : {}),
     });
     this.sessions.set(session.internalId, session);
+    this.tabOrder.push(session.internalId);
     this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
     const pendingQuotes = this.pendingQuotes.get(projectId);
     if (pendingQuotes) {
@@ -1155,23 +1157,19 @@ export class AgentSessionManager {
   }
 
   getSessionsForScope(projectId: ProjectScopeId): AgentSession[] {
-    const scoped: AgentSession[] = [];
-    for (const session of this.sessions.values()) {
-      if (session.projectId !== projectId) continue;
-      if (this.detachedFromTabIds.has(session.internalId)) continue;
-      scoped.push(session);
-    }
+    const scoped = this.getTabIdsForScope(projectId).flatMap((id) => this.sessions.get(id) ?? []);
     return scoped.length === 0 ? EMPTY_SESSIONS : scoped;
   }
 
-  private getSessionIdsForScope(projectId: ProjectScopeId): string[] {
-    const ids: string[] = [];
-    for (const session of this.sessions.values()) {
-      if (session.projectId !== projectId) continue;
-      if (this.detachedFromTabIds.has(session.internalId)) continue;
-      ids.push(session.internalId);
-    }
-    return ids;
+  private getTabIdsForScope(projectId: ProjectScopeId): string[] {
+    return this.tabOrder.filter(
+      (id) => this.sessions.get(id)?.projectId === projectId && !this.detachedFromTabIds.has(id)
+    );
+  }
+
+  private removeFromTabOrder(id: string): void {
+    const index = this.tabOrder.indexOf(id);
+    if (index >= 0) this.tabOrder.splice(index, 1);
   }
 
   async enterProject(projectId: ProjectScopeId): Promise<void> {
@@ -1728,7 +1726,7 @@ export class AgentSessionManager {
     const session = this.sessions.get(id);
     if (!session) return;
     const closedScope = session.projectId;
-    const scopeIdsBefore = this.getSessionIdsForScope(closedScope);
+    const scopeIdsBefore = this.getTabIdsForScope(closedScope);
     const closedIdx = scopeIdsBefore.indexOf(id);
     // User-requested release must block new sends before cancellation and saving.
     // Internal teardown also works when the whole backend is being restarted.
@@ -1760,6 +1758,7 @@ export class AgentSessionManager {
     this.detachAutoSave(id);
     this.opts.copilotMcpServer?.disconnect(id);
     this.sessions.delete(id);
+    this.removeFromTabOrder(id);
     if (!this.getLiveChatInputIds().includes(session.chatInputId)) {
       this.promptedChatInputIds.delete(session.chatInputId);
     }
@@ -1771,7 +1770,7 @@ export class AgentSessionManager {
       this.lastActiveByScope.delete(closedScope);
     }
     if (this.activeSessionId === id) {
-      const scopeIdsAfter = this.getSessionIdsForScope(closedScope);
+      const scopeIdsAfter = this.getTabIdsForScope(closedScope);
       const nextId = pickScopeNeighbor(
         scopeIdsAfter,
         closedIdx,
@@ -1852,7 +1851,7 @@ export class AgentSessionManager {
     backendId?: BackendId,
     options: ReplaceSessionOptions = {}
   ): Promise<AgentSession> {
-    const oldIdx = Array.from(this.sessions.keys()).indexOf(oldId);
+    const oldIdx = this.tabOrder.indexOf(oldId);
     const replaced = this.sessions.get(oldId);
     // A chat with messages its agent never received moves with its note: the note is opened again on the other agent, as a restart opens it, and then names that agent.
     // Its pending save is written first, or it would land after the note names the new agent and point it back.
@@ -1911,7 +1910,7 @@ export class AgentSessionManager {
   }
 
   async startNewChatInPlace(oldId: string, backendId?: BackendId): Promise<AgentSession> {
-    const oldIdx = Array.from(this.sessions.keys()).indexOf(oldId);
+    const oldIdx = this.tabOrder.indexOf(oldId);
     const created = await this.createSession(
       backendId,
       this.sessions.get(oldId)?.projectId ?? this.activeProjectId
@@ -1959,20 +1958,12 @@ export class AgentSessionManager {
 
   private moveIntoTabSlot(id: string, slot: number): void {
     if (slot < 0) return;
-    this.moveMapEntry(this.sessions, id, slot);
-    this.moveMapEntry(this.chatUIStates, id, slot);
+    const fromIdx = this.tabOrder.indexOf(id);
+    if (fromIdx >= 0 && fromIdx !== slot) {
+      this.tabOrder.splice(fromIdx, 1);
+      this.tabOrder.splice(slot, 0, id);
+    }
     this.notify();
-  }
-
-  private moveMapEntry<V>(map: Map<string, V>, key: string, targetIdx: number): void {
-    if (!map.has(key)) return;
-    const entries = Array.from(map.entries());
-    const fromIdx = entries.findIndex(([k]) => k === key);
-    if (fromIdx === -1 || fromIdx === targetIdx) return;
-    const [entry] = entries.splice(fromIdx, 1);
-    entries.splice(targetIdx, 0, entry);
-    map.clear();
-    for (const [k, v] of entries) map.set(k, v);
   }
 
   renameSession(id: string, label: string | null): void {
@@ -2155,6 +2146,7 @@ export class AgentSessionManager {
     this.scopeSeq++;
     this.lastActiveByScope.clear();
     this.detachedFromTabIds.clear();
+    this.tabOrder.length = 0;
     this.firstSessionPromiseByScope.clear();
 
     const allBackends = Array.from(this.backends.values());
@@ -2322,11 +2314,7 @@ export class AgentSessionManager {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
     if (!previous || previous.hasUserVisibleMessages() || this.keepsSessionWhenLeft(previous))
       return;
-    const oldIdx = Array.from(this.sessions.keys()).indexOf(previousActiveId);
-    if (oldIdx >= 0) {
-      this.moveMapEntry(this.sessions, loaded.internalId, oldIdx);
-      this.moveMapEntry(this.chatUIStates, loaded.internalId, oldIdx);
-    }
+    this.moveIntoTabSlot(loaded.internalId, this.tabOrder.indexOf(previousActiveId));
     void this.closeSession(previousActiveId).catch((e) =>
       logWarn(`[AgentMode] closing empty tab during history load failed`, e)
     );
@@ -2588,6 +2576,7 @@ export class AgentSessionManager {
       this.lastSeenProjectContentEpochBySession.set(internalId, RESUMED_SESSION_BEHIND_EPOCH);
     }
     this.sessions.set(session.internalId, session);
+    this.tabOrder.push(session.internalId);
     this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
     this.detachedFromTabIds.delete(session.internalId);
     this.attachAutoSave(session);
@@ -3095,6 +3084,7 @@ export class AgentSessionManager {
         this.detachAutoSave(s.internalId);
         this.opts.copilotMcpServer?.disconnect(s.internalId);
         this.sessions.delete(s.internalId);
+        this.removeFromTabOrder(s.internalId);
         this.chatUIStates.delete(s.internalId);
         this.landingCaptureSignatures.delete(s.internalId);
         this.lastSeenProjectContentEpochBySession.delete(s.internalId);
@@ -3344,11 +3334,7 @@ export class AgentSessionManager {
         const scope = this.activeProjectId;
         const next =
           reselectId ??
-          pickScopeNeighbor(
-            this.getSessionIdsForScope(scope),
-            0,
-            this.lastActiveByScope.get(scope)
-          );
+          pickScopeNeighbor(this.getTabIdsForScope(scope), 0, this.lastActiveByScope.get(scope));
         if (next) this.setActiveSession(next);
       }
       this.notify();
