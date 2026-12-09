@@ -34,6 +34,7 @@ import { AgentSessionIndex } from "./session/AgentSessionIndex";
 import { createNodeFileStorage } from "./session/nodeFileStorage";
 import { AgentSessionManager } from "./session/AgentSessionManager";
 import { CHAT_TABS_STORAGE_KEY } from "./session/chatTabs";
+import { whenProjectsLoaded } from "@/projects/state";
 import {
   createCopilotMcpServer,
   SEND_FEEDBACK_TOOL_NAME,
@@ -451,6 +452,7 @@ export function createAgentSessionManager(
       load: () => app.loadLocalStorage(CHAT_TABS_STORAGE_KEY),
       save: (snapshot) => app.saveLocalStorage(CHAT_TABS_STORAGE_KEY, snapshot),
     },
+    whenProjectsLoaded,
   });
   managerRef = manager;
   if (connectorTools) {

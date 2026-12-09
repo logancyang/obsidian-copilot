@@ -1,9 +1,11 @@
 import type { ProjectConfig } from "@/aiParams";
 import {
+  finishProjectsLoading,
   updateCachedProjectRecords,
   useActiveProjects,
   useArchivedProjects,
   useProjects,
+  whenProjectsLoaded,
 } from "@/projects/state";
 import type { ProjectFileRecord } from "@/projects/type";
 import { act, renderHook } from "@testing-library/react";
@@ -66,6 +68,14 @@ describe("state", () => {
       const { result } = renderHook(() => useProjects());
 
       expect(result.current.map((project) => project.id)).toEqual(["a", "b"]);
+    });
+  });
+
+  describe("whenProjectsLoaded()", () => {
+    it("resolves once project loading has finished", async () => {
+      finishProjectsLoading();
+
+      await expect(whenProjectsLoaded()).resolves.toBeUndefined();
     });
   });
 });

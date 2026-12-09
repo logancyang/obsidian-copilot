@@ -508,6 +508,7 @@ interface ManagerOptions {
   resolveAgent?: ManagerDeps["resolveAgent"];
   onChatReopened?: ManagerDeps["onChatReopened"];
   chatTabs?: ManagerDeps["chatTabs"];
+  whenProjectsLoaded?: ManagerDeps["whenProjectsLoaded"];
 }
 
 const builtManagers: AgentSessionManager[] = [];
@@ -542,6 +543,7 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
     resolveAgent: options.resolveAgent ?? mockResolveAgent,
     onChatReopened: options.onChatReopened,
     chatTabs: options.chatTabs,
+    whenProjectsLoaded: options.whenProjectsLoaded,
   });
   builtManagers.push(manager);
   return manager;
@@ -904,8 +906,15 @@ function tabsSnapshot(selected: string, notePaths = TAB_NOTES, projectId: string
   };
 }
 
-function chatTabsFixture(stored: unknown, opts: { projectId?: string } = {}) {
-  const fixture = chatNoteFixture();
+function chatTabsFixture(
+  stored: unknown,
+  opts: {
+    projectId?: string;
+    autosave?: boolean;
+    whenProjectsLoaded?: ManagerDeps["whenProjectsLoaded"];
+  } = {}
+) {
+  const fixture = chatNoteFixture({ autosave: opts.autosave });
   for (const notePath of TAB_NOTES) {
     fixture.notes.set(notePath, {
       messages: [
@@ -925,7 +934,13 @@ function chatTabsFixture(stored: unknown, opts: { projectId?: string } = {}) {
   const updateTopic = jest.fn(async () => undefined);
   const deleteFile = jest.fn(async () => undefined);
   const persistence = { ...fixture.persistence, updateTopic, deleteFile };
-  const build = () => buildManager({ app: fixture.app, persistence, chatTabs });
+  const build = () =>
+    buildManager({
+      app: fixture.app,
+      persistence,
+      chatTabs,
+      whenProjectsLoaded: opts.whenProjectsLoaded,
+    });
   return { ...fixture, storage, chatTabs, updateTopic, build, mgr: build() };
 }
 
@@ -2430,6 +2445,22 @@ describe("AgentSessionManager", () => {
         ]);
       });
 
+      it(`waits for projects to load before deciding the project the user was in still exists (${TABS_ISSUE})`, async () => {
+        const projectsLoaded = deferred();
+        const { mgr } = chatTabsFixture(
+          tabsSnapshot("chats/trip.md", TAB_NOTES, "garden-project"),
+          { projectId: "garden-project", whenProjectsLoaded: () => projectsLoaded.promise }
+        );
+        mgr.restoreTabs();
+
+        const shown = mgr.getOrCreateActiveSession();
+        seedProjects("garden-project");
+        projectsLoaded.resolve();
+
+        expect(mgr.getSessionSourcePath((await shown).internalId)).toBe("chats/trip.md");
+        expect(mgr.getActiveProjectId()).toBe("garden-project");
+      });
+
       it(`starts a new chat outside any project when the project the user was in no longer exists (${TABS_ISSUE})`, async () => {
         const { mgr } = chatTabsFixture(
           tabsSnapshot("chats/trip.md", TAB_NOTES, "deleted-project"),
@@ -2477,6 +2508,49 @@ describe("AgentSessionManager", () => {
           "waiting chats/trip.md",
         ]);
         expect(sessionCreateSpy).toHaveBeenCalledTimes(2);
+      });
+
+      it(`keeps the open tab the user chose while a restored tab's agent was starting, leaving that tab open behind it (${TABS_ISSUE})`, async () => {
+        const { mgr, storage } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        const books = await mgr.getOrCreateActiveSession();
+        const trip = mgr.loadSessionFromHistory(mockTFile({ path: "chats/trip.md" }));
+
+        mgr.setActiveSession(books.internalId);
+        await trip;
+
+        expect(mgr.getActiveSession()).toBe(books);
+        expect(tabsOf(mgr)).toEqual([
+          "waiting chats/garden.md",
+          "open chats/books.md",
+          "open chats/trip.md",
+        ]);
+        expect(storage.value).toEqual(
+          expect.objectContaining({ selectedNotes: { [GLOBAL_SCOPE]: "chats/books.md" } })
+        );
+      });
+
+      it(`opens a restored tab whose chat note was renamed or moved since the restart (${TABS_ISSUE})`, async () => {
+        const { mgr, notes, app } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        const trip = mockTFile({ path: "chats/trip.md" });
+        jest
+          .mocked(app.vault.getAbstractFileByPath)
+          .mockImplementation((path) =>
+            path === trip.path ? trip : notes.has(path) ? mockTFile({ path }) : null
+          );
+        mgr.restoreTabs();
+        const id = tabIdOf(mgr, "chats/trip.md");
+        notes.set("trips/iceland.md", notes.get("chats/trip.md")!);
+        notes.delete("chats/trip.md");
+        trip.path = "trips/iceland.md";
+
+        mgr.setActiveSession(id);
+        await untilShowing(mgr, "trips/iceland.md");
+
+        expect(tabsOf(mgr)).toEqual([
+          "waiting chats/garden.md",
+          "waiting chats/books.md",
+          "open trips/iceland.md",
+        ]);
       });
 
       it(`drops a restored tab whose chat note was deleted since the restart when it is opened (${TABS_ISSUE})`, async () => {
@@ -3701,6 +3775,19 @@ describe("AgentSessionManager", () => {
         expect(copilotMcpServer.dispose).toHaveBeenCalledTimes(1);
       });
 
+      it(`keeps the tab of a new chat whose first save lands while shutting down (${TABS_ISSUE})`, async () => {
+        const fixture = chatTabsFixture(undefined, { autosave: true });
+        fixture.mgr.restoreTabs();
+        const chat = await fixture.mgr.getOrCreateActiveSession();
+        getSessionTestHandle(chat).setMessages([{ message: "Plan the garden." }], true);
+
+        await fixture.mgr.shutdown();
+        const next = fixture.build();
+        next.restoreTabs();
+
+        expect(tabsOf(next)).toEqual(["waiting chats/note-4.md"]);
+      });
+
       it("stops the chat drafts from following note renames", async () => {
         const mgr = buildManager();
         const dispose = jest.spyOn(mgr.drafts, "dispose");
@@ -3756,6 +3843,19 @@ describe("AgentSessionManager", () => {
           tabsSnapshot("chats/books.md", ["chats/garden.md", "chats/books.md"])
         );
         expect(sessionCreateSpy).not.toHaveBeenCalled();
+      });
+
+      it(`closes the chat of a restored tab closed while its agent starts, so the tab does not come back (${TABS_ISSUE})`, async () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        const books = await mgr.getOrCreateActiveSession();
+        const trip = mgr.loadSessionFromHistory(mockTFile({ path: "chats/trip.md" }));
+
+        mgr.detachSessionFromTab(tabIdOf(mgr, "chats/trip.md"));
+
+        await expect(trip).rejects.toThrow("was closed before its chat opened");
+        expect(tabsOf(mgr)).toEqual(["waiting chats/garden.md", "open chats/books.md"]);
+        expect(mgr.getActiveSession()).toBe(books);
+        expect(mgr.getSessions()).toEqual([books]);
       });
 
       it(`opens the restored tab next to the closed one, starting its agent (${TABS_ISSUE})`, async () => {

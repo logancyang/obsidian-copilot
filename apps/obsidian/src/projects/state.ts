@@ -100,6 +100,19 @@ export function deleteCachedProjectRecordByFilePath(filePath: string): void {
   );
 }
 
+let finishLoading: () => void = () => undefined;
+const projectsLoaded = new Promise<void>((resolve) => {
+  finishLoading = resolve;
+});
+
+export function whenProjectsLoaded(): Promise<void> {
+  return projectsLoaded;
+}
+
+export function finishProjectsLoading(): void {
+  finishLoading();
+}
+
 export function subscribeToProjectRecords(
   callback: (records: ProjectFileRecord[]) => void
 ): () => void {

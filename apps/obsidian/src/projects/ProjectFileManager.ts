@@ -20,6 +20,7 @@ import {
 import {
   addPendingFileWrite,
   deleteCachedProjectRecordById,
+  finishProjectsLoading,
   getCachedProjectRecordById,
   getCachedProjectRecords,
   isPendingFileWrite,
@@ -54,9 +55,15 @@ export class ProjectFileManager {
 
   public async initialize(): Promise<StartupMigrationItem | null> {
     logInfo("[Projects] Initializing ProjectFileManager");
-    const migrationResult = await ensureProjectsMigratedIfNeeded(this.app);
-    await loadAllProjects(this.app);
-    return migrationResult;
+    try {
+      const migrationResult = await ensureProjectsMigratedIfNeeded(this.app);
+      await loadAllProjects(this.app);
+      return migrationResult;
+    } finally {
+      // Restored chat tabs wait for projects before reopening a project chat, so a failed load must still release them.
+      // https://github.com/logancyang/obsidian-copilot/issues/2930
+      finishProjectsLoading();
+    }
   }
 
   public async fetchProjects(): Promise<ProjectFileRecord[]> {

@@ -1,11 +1,13 @@
 import { App, Vault } from "obsidian";
 import { ProjectConfig } from "@/aiParams";
 import { ProjectFileManager } from "@/projects/ProjectFileManager";
+import { ensureProjectsMigratedIfNeeded } from "@/projects/projectMigration";
 import {
   getCachedProjectRecords,
   isPendingFileWrite,
   updateCachedProjectRecords,
   upsertCachedProjectRecord,
+  whenProjectsLoaded,
 } from "@/projects/state";
 import { mockTFile } from "@/__tests__/mockObsidian";
 
@@ -88,6 +90,17 @@ describe("ProjectFileManager", () => {
     jest.clearAllMocks();
     resetSingleton();
     updateCachedProjectRecords([]);
+  });
+
+  describe("initialize()", () => {
+    it("marks projects loaded even when their migration fails, so restored chat tabs stop waiting (https://github.com/logancyang/obsidian-copilot/issues/2930)", async () => {
+      const { app } = makeTestVault();
+      jest.mocked(ensureProjectsMigratedIfNeeded).mockRejectedValueOnce(new Error("migration"));
+
+      await expect(ProjectFileManager.getInstance(app).initialize()).rejects.toThrow("migration");
+
+      await expect(whenProjectsLoaded()).resolves.toBeUndefined();
+    });
   });
 
   describe("createProject()", () => {
