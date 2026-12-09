@@ -130,13 +130,6 @@ export const Actions: StoryObj<Props> = {
     </OverPassage>
   ),
 };
-export const NoteSelectionActions: StoryObj<Props> = {
-  render: () => (
-    <OverPassage>
-      <ChatQuoteActions onAdd={() => {}} onQuickAsk={() => {}} />
-    </OverPassage>
-  ),
-};
 export const Commenting: StoryObj<Props> = {
   render: (args: Props) => (
     <OverPassage highlighted>
