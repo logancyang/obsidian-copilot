@@ -6,6 +6,7 @@ import {
   type RecentChatActions,
 } from "@/agentMode/ui/RecentChatMenu";
 import { RecentChatProjectBadge, RecentChatTitle } from "@/agentMode/ui/RecentChatTitle";
+import { SessionStatusIcon, type SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import type { ChatSelection } from "@/agentMode/ui/hooks/useChatSelection";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -13,10 +14,8 @@ import { cn } from "@/lib/utils";
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
 import { isNativeChatId } from "@/utils/nativeChatId";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import { Archive, Bell, CircleHelp, LoaderCircle, Pin, PinOff, Power } from "lucide-react";
+import { Archive, Pin, PinOff, Power } from "lucide-react";
 import React, { useState } from "react";
-
-export type SessionStatus = "idle" | "running" | "waiting" | "unread";
 
 interface SessionStatusFlags {
   waiting: boolean;
@@ -64,34 +63,6 @@ interface SessionsSidebarRowProps {
   sortHandle?: SortHandle;
   selection?: ChatSelection<ChatHistoryItem>;
 }
-
-export const SessionStatusIcon: React.FC<{ status: SessionStatus }> = ({ status }) => {
-  switch (status) {
-    case "running":
-      return (
-        <span className="tw-flex tw-shrink-0">
-          <LoaderCircle className="tw-size-3.5 tw-animate-spin tw-text-accent" />
-          <span className="tw-sr-only">Responding</span>
-        </span>
-      );
-    case "waiting":
-      return (
-        <span className="tw-flex tw-shrink-0">
-          <CircleHelp className="tw-size-3.5 tw-text-error" />
-          <span className="tw-sr-only">Waiting for permission</span>
-        </span>
-      );
-    case "unread":
-      return (
-        <span className="tw-flex tw-shrink-0">
-          <Bell className="tw-size-3.5 tw-text-accent" />
-          <span className="tw-sr-only">Unread result</span>
-        </span>
-      );
-    case "idle":
-      return null;
-  }
-};
 
 export const SessionsSidebarRow: React.FC<SessionsSidebarRowProps> = ({
   item,
