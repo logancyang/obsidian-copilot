@@ -86,6 +86,16 @@ For a search of 3 or more characters, **AI boost** re-ranks Miyo's top matches a
 
 Copilot search is a preview for Supporters. Without Supporter access, the button and the command open a dialog with **Already a Supporter? Enter your license key** and **See plans**.
 
+### See your notes as a map
+
+Run **Open Miyo Map**, or click the map icon in Obsidian's left ribbon. Miyo groups your files by topic and draws each one as a point, with files about similar things close together. Pick a topic to zoom in, and open a file from the map to read it in Obsidian.
+
+- The map opens as a tab. You can drag it to a sidebar or into its own window.
+- Miyo must be running on this computer, but its window can be closed and you don't need to connect Miyo in Copilot settings. Until Miyo runs, the panel shows a sample map. Your own map replaces it when Miyo starts.
+- The map covers every folder in Miyo, not only this vault. If a file is outside this vault, a notice names its Miyo folder.
+- If the panel says **Update Miyo to see your map**, your Miyo is too old to show the map in Obsidian.
+- Phones and tablets show only the sample. The panel never shows the map of a remote Miyo server.
+
 ### Relevant Notes
 
 Hover over a relevant note to read its Markdown preview, with formatted headings, lists, code, and links. The preview hides note properties and scrolls for longer notes.

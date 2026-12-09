@@ -36,6 +36,7 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 | The Add to chat and Quick Ask buttons over note text        | Note selection toolbar                                   | tooltip, pill, popover                |
 | Notes, folders, and other items a project uses as context   | link, Linked, Link context, Unlink                       | inclusion, context source             |
 | The command-palette dialog that finds notes                 | Copilot search; Open Copilot search for the command      | Search notes with Miyo                |
+| The panel that shows Miyo's map of the user's files         | Miyo Map; map for the picture in it                      | graph, galaxy view, knowledge map     |
 
 ## Rules
 

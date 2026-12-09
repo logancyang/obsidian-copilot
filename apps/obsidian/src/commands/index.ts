@@ -129,6 +129,10 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
     await plugin.activateRelevantNotesView();
   });
 
+  addCommand(plugin, COMMAND_IDS.OPEN_MIYO_MAP, async () => {
+    await plugin.openMiyoMap();
+  });
+
   addCommand(plugin, COMMAND_IDS.NEW_CHAT, async () => {
     clearRecordedPromptPayload();
     await plugin.newChat();

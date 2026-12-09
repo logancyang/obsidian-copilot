@@ -46,6 +46,7 @@ import {
   DESKTOP_VIEW_TYPES,
   EVENT_NAMES,
   PLAN_PREVIEW_VIEW_TYPE,
+  MIYO_MAP_VIEWTYPE,
   RELEVANT_NOTES_VIEWTYPE,
   SHARED_VIEW_TYPES,
   TURN_DIFF_VIEW_TYPE,
@@ -75,6 +76,7 @@ import {
   readStoredSettings,
   resetPersistenceState,
 } from "@/services/settingsPersistence";
+import { MiyoMapView } from "@/miyo/MiyoMapView";
 import { watchMiyoFolderName } from "@/miyo/miyoUtils";
 import { openCopilotSearch } from "@/miyo/openCopilotSearch";
 import { clearRecordedPromptPayload } from "@/LLMProviders/chainRunner/utils/promptPayloadRecorder";
@@ -521,6 +523,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       RELEVANT_NOTES_VIEWTYPE,
       (leaf) => new RelevantNotesView(leaf, (note) => void this.addNoteToActiveChat(note))
     );
+    this.startedViewCreators.set(MIYO_MAP_VIEWTYPE, (leaf) => new MiyoMapView(leaf));
     if (this.CopilotAgentView && this.PlanPreviewView && this.TurnDiffView) {
       const AgentView = this.CopilotAgentView;
       const PreviewView = this.PlanPreviewView;
@@ -541,6 +544,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       agentReady ? "Open Copilot Chat" : "Open Copilot Quick Chat",
       () => (this.canUseAgentView() ? this.activateAgentView() : this.activateView())
     );
+    this.addRibbonIcon("map", "Open Miyo Map", () => void this.openMiyoMap());
 
     const publishFile = (file: TFile): void => {
       void openArtifactsPublisher
@@ -1046,6 +1050,16 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   async activateRelevantNotesView(): Promise<WorkspaceLeaf | null> {
     return this.openOrRevealView(RELEVANT_NOTES_VIEWTYPE);
+  }
+
+  async openMiyoMap(): Promise<void> {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(MIYO_MAP_VIEWTYPE)[0];
+    if (!leaf) {
+      leaf = workspace.getLeaf("tab");
+      await leaf.setViewState({ type: MIYO_MAP_VIEWTYPE, active: true });
+    }
+    workspace.revealLeaf(leaf);
   }
 
   async addNoteToActiveChat(note: TFile): Promise<void> {
