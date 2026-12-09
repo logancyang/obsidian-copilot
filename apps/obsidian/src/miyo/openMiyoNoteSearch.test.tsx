@@ -2,7 +2,7 @@ import { AppContext } from "@/context";
 import { verifyEntitlement, type EntitlementFeature } from "@/entitlement";
 import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
 import { AiBooster } from "@/miyo/searchBoost/reranker";
-import { createNoteSearch } from "@/miyo/searchNotesWithMiyo";
+import { createNoteSearch, recentlyEditedFiles } from "@/miyo/searchNotesWithMiyo";
 import {
   MIYO_NOTE_SEARCH_UPSELL_TITLE,
   MiyoNoteSearchUpsellModal,
@@ -28,9 +28,11 @@ jest.mock("@/LLMProviders/brevilabsClient", () => ({
 
 const mockSearchableFiles = { files: [], matchFileNames: jest.fn() };
 const mockNoteSearch = jest.fn();
+const mockRecentFiles = [{ file: { path: "Inbox.md" }, miyoScore: null, snippet: null }];
 jest.mock("@/miyo/searchNotesWithMiyo", () => ({
   indexSearchableFiles: jest.fn(() => mockSearchableFiles),
   createNoteSearch: jest.fn(() => mockNoteSearch),
+  recentlyEditedFiles: jest.fn(() => mockRecentFiles),
 }));
 
 const mockBooster = { rerank: jest.fn(), cancel: jest.fn(), logOpened: jest.fn() };
@@ -108,14 +110,20 @@ describe("openMiyoNoteSearch", () => {
   });
 
   describe("openMiyoNoteSearch()", () => {
-    it("opens the search dialog for a Supporter, with AI boost sharing the search's file index, and counts the use in the license check", async () => {
+    it("opens the search dialog for a Supporter, with AI boost and the recently edited files sharing the search's file index, and counts the use in the license check", async () => {
       await signIn(["miyo_note_search"]);
 
       await openMiyoNoteSearch(app, rerankClient);
 
       expect(createNoteSearch).toHaveBeenCalledWith(app, mockSearchableFiles);
       expect(AiBooster).toHaveBeenCalledWith(app, mockSearchableFiles, rerankClient);
-      expect(MiyoNoteSearchModal).toHaveBeenCalledWith(app, mockNoteSearch, mockBooster);
+      expect(recentlyEditedFiles).toHaveBeenCalledWith(mockSearchableFiles.files);
+      expect(MiyoNoteSearchModal).toHaveBeenCalledWith(
+        app,
+        mockNoteSearch,
+        mockBooster,
+        mockRecentFiles
+      );
       expect(mockOpenSearch).toHaveBeenCalled();
       expect(mockValidateLicenseKey).toHaveBeenCalledWith(app, { trigger: "miyo_note_search" });
       expect(openedModals).toHaveLength(0);

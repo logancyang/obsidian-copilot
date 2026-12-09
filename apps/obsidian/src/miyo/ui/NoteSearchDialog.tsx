@@ -16,6 +16,7 @@ export interface NoteSearchDialogProps {
   query: string;
   placeholder: string;
   rows: readonly NoteSearchRow[];
+  heading: string | null;
   activeIndex: number;
   loading: boolean;
   emptyText: string;
@@ -49,6 +50,7 @@ export function NoteSearchDialog({
   query,
   placeholder,
   rows,
+  heading,
   activeIndex,
   loading,
   emptyText,
@@ -64,13 +66,18 @@ export function NoteSearchDialog({
   const listRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const activeId = rows.length > 0 ? `${id}-option-${activeIndex}` : undefined;
+  const headingShown = heading !== null && rows.length > 0;
 
   // A new list keeps the old list's scroll offset, so with the first row still highlighted it could sit out of view while Enter opens it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1109
   useEffect(() => {
-    if (activeId)
-      listRef.current?.querySelector(`[id="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [activeId, rows]);
+    if (!activeId) return;
+    const list = listRef.current;
+    // Scrolling the first row into view left the heading above it cut off when the highlight wrapped back to the top.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
+    if (activeIndex === 0 && list?.parentElement) list.parentElement.scrollTop = 0;
+    else list?.querySelector(`[id="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [activeId, activeIndex, rows]);
 
   useEffect(() => {
     const pane = previewRef.current;
@@ -135,58 +142,72 @@ export function NoteSearchDialog({
       </div>
       <div className="tw-flex tw-min-h-0 tw-flex-1">
         <div
-          ref={listRef}
-          id={`${id}-list`}
-          role="listbox"
-          aria-labelledby={`${id}-label`}
-          aria-busy={loading}
           className={cn(
-            "tw-flex tw-w-full tw-flex-col tw-gap-0.5 tw-overflow-y-auto tw-p-2 tw-transition-opacity",
+            "tw-w-full tw-overflow-y-auto tw-p-2",
             "@[40rem]/search:tw-w-96 @[40rem]/search:tw-shrink-0",
-            "@[40rem]/search:tw-border-0 @[40rem]/search:tw-border-r @[40rem]/search:tw-border-solid @[40rem]/search:tw-border-border",
-            loading && "tw-opacity-60"
+            "@[40rem]/search:tw-border-0 @[40rem]/search:tw-border-r @[40rem]/search:tw-border-solid @[40rem]/search:tw-border-border"
           )}
         >
-          {rows.length === 0 ? (
-            <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
-          ) : (
-            rows.map((row, index) => (
-              <div
-                key={row.id}
-                id={`${id}-option-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                onMouseMove={() => index !== activeIndex && onHighlight(index)}
-                onClick={(event) => onChoose(index, event)}
-                className={cn(
-                  "tw-flex tw-cursor-pointer tw-scroll-my-2 tw-flex-col tw-gap-0.5 tw-rounded-md tw-px-3 tw-py-2",
-                  index === activeIndex && "tw-bg-modifier-hover"
-                )}
-              >
-                <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
-                  <span className="tw-truncate tw-text-normal">{row.name}</span>
-                  {row.badge && (
-                    <span className="tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted">
-                      {row.badge}
-                    </span>
+          {headingShown && (
+            <div
+              id={`${id}-heading`}
+              className="tw-px-3 tw-pb-1 tw-pt-1.5 tw-text-ui-smaller tw-font-medium tw-text-faint"
+            >
+              {heading}
+            </div>
+          )}
+          <div
+            ref={listRef}
+            id={`${id}-list`}
+            role="listbox"
+            aria-labelledby={headingShown ? `${id}-heading` : `${id}-label`}
+            aria-busy={loading}
+            className={cn(
+              "tw-flex tw-flex-col tw-gap-0.5 tw-transition-opacity",
+              loading && "tw-opacity-60"
+            )}
+          >
+            {rows.length === 0 ? (
+              <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
+            ) : (
+              rows.map((row, index) => (
+                <div
+                  key={row.id}
+                  id={`${id}-option-${index}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  onMouseMove={() => index !== activeIndex && onHighlight(index)}
+                  onClick={(event) => onChoose(index, event)}
+                  className={cn(
+                    "tw-flex tw-cursor-pointer tw-scroll-my-2 tw-flex-col tw-gap-0.5 tw-rounded-md tw-px-3 tw-py-2",
+                    index === activeIndex && "tw-bg-modifier-hover"
                   )}
-                  {row.score && (
-                    <span
-                      className={cn(
-                        "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
-                        AI_SCORE_TONE_CLASS[row.score.tone]
-                      )}
-                    >
-                      {row.score.percent}%
-                    </span>
+                >
+                  <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+                    <span className="tw-truncate tw-text-normal">{row.name}</span>
+                    {row.badge && (
+                      <span className="tw-shrink-0 tw-rounded-sm tw-border tw-border-solid tw-border-border tw-bg-modifier-hover tw-px-1 tw-text-ui-smaller tw-text-muted">
+                        {row.badge}
+                      </span>
+                    )}
+                    {row.score && (
+                      <span
+                        className={cn(
+                          "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
+                          AI_SCORE_TONE_CLASS[row.score.tone]
+                        )}
+                      >
+                        {row.score.percent}%
+                      </span>
+                    )}
+                  </div>
+                  {row.folder && (
+                    <div className="tw-truncate tw-text-ui-smaller tw-text-faint">{row.folder}</div>
                   )}
                 </div>
-                {row.folder && (
-                  <div className="tw-truncate tw-text-ui-smaller tw-text-faint">{row.folder}</div>
-                )}
-              </div>
-            ))
-          )}
+              ))
+            )}
+          </div>
         </div>
         <div
           ref={previewRef}

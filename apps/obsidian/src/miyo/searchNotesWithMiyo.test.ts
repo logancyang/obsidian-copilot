@@ -6,6 +6,8 @@ import {
   indexSearchableFiles,
   MIYO_NOTE_SEARCH_TIMEOUT_MS,
   type NoteMatch,
+  RECENTLY_EDITED_FILE_LIMIT,
+  recentlyEditedFiles,
   searchNotesWithMiyo,
 } from "@/miyo/searchNotesWithMiyo";
 import { getSettings, type CopilotSettings } from "@/settings/model";
@@ -272,6 +274,40 @@ describe("searchNotesWithMiyo", () => {
       const files = indexSearchableFiles(vaultWith([meeting, recipe, crm]));
 
       expect(files.matchFileNames("kowalcyk crm").map(({ item }) => item)).toEqual([crm, meeting]);
+    });
+  });
+
+  describe("recentlyEditedFiles()", () => {
+    function editedAt(path: string, mtime: number): TFile {
+      return Object.assign(vaultFile(path), { stat: { ctime: 0, mtime, size: 1 } });
+    }
+
+    it("lists the given files newest edit first, with no Miyo score or snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", () => {
+      const garden = editedAt("Projects/Garden plan.md", 100);
+      const crm = editedAt("CRM/Kowalczyk CRM.md", 300);
+      const invoices = editedAt("Docs/Q3 invoices.pdf", 200);
+
+      expect(recentlyEditedFiles([garden, crm, invoices])).toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+        { file: invoices, miyoScore: null, snippet: null },
+        { file: garden, miyoScore: null, snippet: null },
+      ]);
+    });
+
+    it(`keeps only the ${RECENTLY_EDITED_FILE_LIMIT} most recently edited files`, () => {
+      const files = Array.from({ length: RECENTLY_EDITED_FILE_LIMIT + 5 }, (_, i) =>
+        editedAt(`Journal/Day ${i}.md`, i)
+      );
+
+      const recent = filesOf(recentlyEditedFiles(files));
+
+      expect(recent).toHaveLength(RECENTLY_EDITED_FILE_LIMIT);
+      expect(recent[0]).toBe(files[files.length - 1]);
+      expect(recent).not.toContain(files[4]);
+    });
+
+    it("returns the shared empty list for a vault with no files", () => {
+      expect(recentlyEditedFiles([])).toBe(EMPTY_MIYO_NOTE_MATCHES);
     });
   });
 

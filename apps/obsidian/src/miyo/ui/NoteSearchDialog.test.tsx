@@ -29,6 +29,7 @@ function renderDialog(overrides: Partial<NoteSearchDialogProps> = {}) {
     query: "kowalczyk",
     placeholder: "Search notes by meaning...",
     rows: ROWS,
+    heading: null,
     activeIndex: 0,
     loading: false,
     emptyText: "Type what the note is about.",
@@ -104,6 +105,23 @@ describe("NoteSearchDialog", () => {
       expect(document.getElementById(labelId)?.textContent).toBe("Copilot search");
     });
 
+    it("shows the heading above the rows and names the list by it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", () => {
+      renderDialog({ query: "", heading: "Recently edited" });
+
+      const list = screen.getByRole("listbox", { name: "Recently edited" });
+      expect(list.previousElementSibling?.textContent).toBe("Recently edited");
+      expect(within(list).getAllByRole("option")).toHaveLength(3);
+    });
+
+    it("shows no heading over an empty list, only the empty text", () => {
+      renderDialog({ query: "", rows: [], heading: "Recently edited" });
+
+      expect(screen.queryByText("Recently edited")).toBeNull();
+      expect(screen.getByRole("listbox", { name: "Copilot search" }).textContent).toBe(
+        "Type what the note is about."
+      );
+    });
+
     it("scrolls the list just enough to keep the highlighted row in view as the highlight moves", () => {
       const { rerender } = renderDialog({ activeIndex: 0 });
       jest.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -115,16 +133,26 @@ describe("NoteSearchDialog", () => {
       expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
     });
 
-    it("scrolls the first row into view when new rows replace the list with the highlight still on the first row, but not when the same rows render again (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", () => {
+    it("scrolls the list back to its top, heading included, when the highlight returns to the first row (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", () => {
+      const { rerender } = renderDialog({ query: "", heading: "Recently edited", activeIndex: 2 });
+      const scroller = screen.getByRole("listbox").parentElement as HTMLElement;
+      scroller.scrollTop = 48;
+
+      rerender({ activeIndex: 0 });
+
+      expect(scroller.scrollTop).toBe(0);
+    });
+
+    it("scrolls back to the top when new rows replace the list with the highlight still on the first row, but not when the same rows render again (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", () => {
       const { rerender } = renderDialog({ activeIndex: 0 });
-      jest.mocked(Element.prototype.scrollIntoView).mockClear();
+      const scroller = screen.getByRole("listbox").parentElement as HTMLElement;
+      scroller.scrollTop = 48;
 
       rerender({ loading: true });
-      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      expect(scroller.scrollTop).toBe(48);
       rerender({ rows: [ROWS[2], ROWS[0]], loading: false });
 
-      const scrolled = jest.mocked(Element.prototype.scrollIntoView).mock.contexts;
-      expect(scrolled).toEqual([screen.getAllByRole("option")[0]]);
+      expect(scroller.scrollTop).toBe(0);
     });
 
     it("mounts the highlighted result's preview into the pane beside the list, and unmounts it when the preview changes", () => {
