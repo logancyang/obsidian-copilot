@@ -32,10 +32,16 @@ function highlighted(name: string): string[] {
 interface HarnessProps {
   messages?: readonly FindableMessage[];
   enabled?: boolean;
+  wideTables?: boolean;
   onFind: (find: ChatFind) => void;
 }
 
-function Harness({ messages = MESSAGES, enabled = true, onFind }: HarnessProps) {
+function Harness({
+  messages = MESSAGES,
+  enabled = true,
+  wideTables = false,
+  onFind,
+}: HarnessProps) {
   const [scopeEl, setScopeEl] = useState<HTMLElement | null>(null);
   onFind(useChatFind(scopeEl, messages, enabled));
   return (
@@ -44,7 +50,17 @@ function Harness({ messages = MESSAGES, enabled = true, onFind }: HarnessProps) 
         {messages.map((message) => (
           <div key={message.id} data-message-id={message.id}>
             <span>Copy {message.text}</span>
-            <p {...CHAT_FIND_TEXT}>{message.text}</p>
+            {wideTables ? (
+              <div
+                {...CHAT_FIND_TEXT}
+                data-testid={`table-${message.id}`}
+                style={{ overflowX: "auto", overflowY: "auto" }}
+              >
+                <p>{message.text}</p>
+              </div>
+            ) : (
+              <p {...CHAT_FIND_TEXT}>{message.text}</p>
+            )}
           </div>
         ))}
       </div>
@@ -78,7 +94,8 @@ function search(find: () => ChatFind, target: ChatViewEventTarget, query: string
 describe("useChatFind", () => {
   const { getBoundingClientRect } = Range.prototype;
   beforeAll(() => {
-    Range.prototype.getBoundingClientRect = () => ({ top: 500, height: 20, width: 40 }) as DOMRect;
+    Range.prototype.getBoundingClientRect = () =>
+      ({ top: 500, left: 300, height: 20, width: 40 }) as DOMRect;
     Object.defineProperty(window, "Highlight", { value: FakeHighlight, configurable: true });
     Object.defineProperty(window, "ResizeObserver", {
       value: FakeResizeObserver,
@@ -254,6 +271,23 @@ describe("useChatFind", () => {
         scroller.appendChild(document.createElement("div"));
       });
       expect(scroller.scrollTop).toBe(0);
+    });
+
+    it("scrolls the chat down to a match inside a sideways-scrolling table and centers the match across the table, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const { target, find, view } = renderFind({ wideTables: true });
+      const scroller = view.getByTestId("scroller");
+      scroller.getBoundingClientRect = () => ({ top: 0, height: 200 }) as DOMRect;
+      scroller.scrollTop = 0;
+      const table = view.getByTestId("table-follow-up");
+      table.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+      table.scrollTop = 0;
+      table.scrollLeft = 0;
+
+      search(find, target, "quoted");
+
+      expect(scroller.scrollTop).toBe(410);
+      expect(table.scrollTop).toBe(0);
+      expect(table.scrollLeft).toBe(220);
     });
   });
 });
