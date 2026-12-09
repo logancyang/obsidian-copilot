@@ -507,6 +507,7 @@ interface ManagerOptions {
   chatExtensions?: ManagerDeps["chatExtensions"];
   resolveAgent?: ManagerDeps["resolveAgent"];
   onChatReopened?: ManagerDeps["onChatReopened"];
+  chatTabs?: ManagerDeps["chatTabs"];
 }
 
 const builtManagers: AgentSessionManager[] = [];
@@ -540,6 +541,7 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
     chatExtensions: options.chatExtensions,
     resolveAgent: options.resolveAgent ?? mockResolveAgent,
     onChatReopened: options.onChatReopened,
+    chatTabs: options.chatTabs,
   });
   builtManagers.push(manager);
   return manager;
@@ -879,6 +881,87 @@ function chatNoteFixture(opts: { autosave?: boolean } = {}) {
     nextAgentWrite,
     persistence: { saveSession, loadFile, setAgent },
   };
+}
+
+const TABS_ISSUE = "https://github.com/logancyang/obsidian-copilot/issues/2930";
+const TAB_NOTES = ["chats/garden.md", "chats/books.md", "chats/trip.md"];
+
+function savedTab(notePath: string, projectId: string = GLOBAL_SCOPE) {
+  return {
+    notePath,
+    projectId,
+    backendId: "opencode",
+    label: `Title of ${notePath}`,
+    agentSlug: null,
+  };
+}
+
+function tabsSnapshot(selected: string, notePaths = TAB_NOTES, projectId: string = GLOBAL_SCOPE) {
+  return {
+    activeProjectId: projectId,
+    tabs: notePaths.map((notePath) => savedTab(notePath, projectId)),
+    selectedNotes: { [projectId]: selected },
+  };
+}
+
+function chatTabsFixture(stored: unknown, opts: { projectId?: string } = {}) {
+  const fixture = chatNoteFixture();
+  for (const notePath of TAB_NOTES) {
+    fixture.notes.set(notePath, {
+      messages: [
+        { id: `u-${notePath}`, sender: USER_SENDER, message: notePath, timestamp: null },
+      ] as never,
+      backendId: "opencode",
+      options: { label: `Title of ${notePath}`, projectId: opts.projectId },
+    });
+  }
+  const storage = { value: stored };
+  const chatTabs = {
+    load: jest.fn(() => storage.value),
+    save: jest.fn((snapshot: unknown) => {
+      storage.value = snapshot;
+    }),
+  };
+  const updateTopic = jest.fn(async () => undefined);
+  const deleteFile = jest.fn(async () => undefined);
+  const persistence = { ...fixture.persistence, updateTopic, deleteFile };
+  const build = () => buildManager({ app: fixture.app, persistence, chatTabs });
+  return { ...fixture, storage, chatTabs, updateTopic, build, mgr: build() };
+}
+
+function tabsOf(mgr: AgentSessionManager, scope: string = GLOBAL_SCOPE): string[] {
+  return mgr
+    .getTabsForScope(scope)
+    .map((tab) =>
+      tab.kind === "chat"
+        ? `open ${mgr.getSessionSourcePath(tab.id)}`
+        : `waiting ${tab.tab.notePath}${tab.opening ? " (opening)" : ""}`
+    );
+}
+
+function tabIdOf(mgr: AgentSessionManager, notePath: string, scope: string = GLOBAL_SCOPE): string {
+  const tab = mgr
+    .getTabsForScope(scope)
+    .find((t) =>
+      t.kind === "chat" ? mgr.getSessionSourcePath(t.id) === notePath : t.tab.notePath === notePath
+    );
+  if (!tab) throw new Error(`No tab for ${notePath}`);
+  return tab.id;
+}
+
+function untilShowing(mgr: AgentSessionManager, notePath: string): Promise<void> {
+  const showing = () => {
+    const active = mgr.getActiveSession();
+    return !!active && mgr.getSessionSourcePath(active.internalId) === notePath;
+  };
+  return new Promise((resolve) => {
+    if (showing()) return resolve();
+    const unsubscribe = mgr.subscribe(() => {
+      if (!showing()) return;
+      unsubscribe();
+      resolve();
+    });
+  });
 }
 
 beforeEach(() => {
@@ -2313,6 +2396,53 @@ describe("AgentSessionManager", () => {
     });
 
     describe("getOrCreateActiveSession()", () => {
+      it(`opens the tab selected when Obsidian closed, in its place, instead of starting a new chat (${TABS_ISSUE})`, async () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+
+        const shown = await mgr.getOrCreateActiveSession();
+
+        expect(mgr.getSessionSourcePath(shown.internalId)).toBe("chats/books.md");
+        expect(tabsOf(mgr)).toEqual([
+          "waiting chats/garden.md",
+          "open chats/books.md",
+          "waiting chats/trip.md",
+        ]);
+        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it(`returns to the project the user was in when Obsidian closed (${TABS_ISSUE})`, async () => {
+        seedProjects("garden-project");
+        const { mgr } = chatTabsFixture(
+          tabsSnapshot("chats/trip.md", TAB_NOTES, "garden-project"),
+          {
+            projectId: "garden-project",
+          }
+        );
+        mgr.restoreTabs();
+
+        await mgr.getOrCreateActiveSession();
+
+        expect(mgr.getActiveProjectId()).toBe("garden-project");
+        expect(tabsOf(mgr, "garden-project")).toEqual([
+          "waiting chats/garden.md",
+          "waiting chats/books.md",
+          "open chats/trip.md",
+        ]);
+      });
+
+      it(`starts a new chat outside any project when the project the user was in no longer exists (${TABS_ISSUE})`, async () => {
+        const { mgr } = chatTabsFixture(
+          tabsSnapshot("chats/trip.md", TAB_NOTES, "deleted-project"),
+          { projectId: "deleted-project" }
+        );
+        mgr.restoreTabs();
+
+        const shown = await mgr.getOrCreateActiveSession();
+
+        expect(mgr.getActiveProjectId()).toBe(GLOBAL_SCOPE);
+        expect(shown.projectId).toBe(GLOBAL_SCOPE);
+      });
+
       it("returns the existing active session on subsequent calls", async () => {
         const mgr = buildManager();
         const a = await mgr.getOrCreateActiveSession();
@@ -2334,6 +2464,40 @@ describe("AgentSessionManager", () => {
     });
 
     describe("setActiveSession()", () => {
+      it(`starts a restored tab's agent only when the tab is opened, keeping the tab in place (${TABS_ISSUE})`, async () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        await mgr.getOrCreateActiveSession();
+
+        mgr.setActiveSession(tabIdOf(mgr, "chats/garden.md"));
+        await untilShowing(mgr, "chats/garden.md");
+
+        expect(tabsOf(mgr)).toEqual([
+          "open chats/garden.md",
+          "open chats/books.md",
+          "waiting chats/trip.md",
+        ]);
+        expect(sessionCreateSpy).toHaveBeenCalledTimes(2);
+      });
+
+      it(`drops a restored tab whose chat note was deleted since the restart when it is opened (${TABS_ISSUE})`, async () => {
+        const { mgr, notes } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        mgr.restoreTabs();
+        notes.delete("chats/trip.md");
+        const dropped = new Promise<void>((resolve) => {
+          const unsubscribe = mgr.subscribe(() => {
+            if (tabsOf(mgr).length !== 2) return;
+            unsubscribe();
+            resolve();
+          });
+        });
+
+        mgr.setActiveSession(tabIdOf(mgr, "chats/trip.md"));
+        await dropped;
+
+        expect(tabsOf(mgr)).toEqual(["waiting chats/garden.md", "waiting chats/books.md"]);
+        expect(noticeMock).toHaveBeenCalledWith("This chat's note no longer exists.");
+      });
+
       it("moves the active pointer to the given id", async () => {
         const mgr = buildManager();
         const a = await createWorkedSession(mgr);
@@ -3581,6 +3745,30 @@ describe("AgentSessionManager", () => {
     });
 
     describe("detachSessionFromTab()", () => {
+      it(`closes a restored tab without starting its agent and forgets it for the next restart (${TABS_ISSUE})`, () => {
+        const { mgr, storage } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        mgr.restoreTabs();
+
+        mgr.detachSessionFromTab(tabIdOf(mgr, "chats/trip.md"));
+
+        expect(tabsOf(mgr)).toEqual(["waiting chats/garden.md", "waiting chats/books.md"]);
+        expect(storage.value).toEqual(
+          tabsSnapshot("chats/books.md", ["chats/garden.md", "chats/books.md"])
+        );
+        expect(sessionCreateSpy).not.toHaveBeenCalled();
+      });
+
+      it(`opens the restored tab next to the closed one, starting its agent (${TABS_ISSUE})`, async () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        const books = await mgr.getOrCreateActiveSession();
+        getSessionTestHandle(books).sendPrompt();
+
+        mgr.detachSessionFromTab(books.internalId);
+        await untilShowing(mgr, "chats/trip.md");
+
+        expect(tabsOf(mgr)).toEqual(["waiting chats/garden.md", "open chats/trip.md"]);
+      });
+
       it(`clears the saved unread state of the chat it selects in place of the closed tab (${ISSUE_1059})`, async () => {
         const { mgr, index } = buildIndexedManager();
         const { active, background } = await finishBackgroundReply(mgr);
@@ -7076,6 +7264,15 @@ describe("AgentSessionManager", () => {
     });
 
     describe("deleteChatHistory()", () => {
+      it(`removes the restored tab of a deleted chat, so no tab is left that cannot open (${TABS_ISSUE})`, async () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        mgr.restoreTabs();
+
+        await mgr.deleteChatHistory("chats/trip.md");
+
+        expect(tabsOf(mgr)).toEqual(["waiting chats/garden.md", "waiting chats/books.md"]);
+      });
+
       it("removes a native entry without touching persistence", async () => {
         const { manager, index, persistence } = buildHistoryHarness();
         await index.recordSession({
@@ -7734,7 +7931,146 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("restoreTabs()", () => {
+      it(`brings back the saved tabs in their saved order without starting an agent for any of them (${TABS_ISSUE})`, () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+
+        mgr.restoreTabs();
+
+        expect(tabsOf(mgr)).toEqual([
+          "waiting chats/garden.md",
+          "waiting chats/books.md",
+          "waiting chats/trip.md",
+        ]);
+        expect(sessionCreateSpy).not.toHaveBeenCalled();
+      });
+
+      it(`leaves out a saved tab whose chat note was deleted while Obsidian was closed (${TABS_ISSUE})`, () => {
+        const { mgr } = chatTabsFixture(
+          tabsSnapshot("chats/garden.md", ["chats/garden.md", "chats/deleted.md"])
+        );
+
+        mgr.restoreTabs();
+
+        expect(tabsOf(mgr)).toEqual(["waiting chats/garden.md"]);
+      });
+
+      it(`restores no tabs when nothing readable was saved (${TABS_ISSUE})`, () => {
+        const { mgr } = chatTabsFixture("not a snapshot");
+
+        mgr.restoreTabs();
+
+        expect(tabsOf(mgr)).toEqual([]);
+      });
+
+      it(`gives back after a restart the tabs, their order and the selected tab the user had open (${TABS_ISSUE})`, async () => {
+        const fixture = chatTabsFixture(undefined);
+        const first = fixture.mgr;
+        first.setTabStripShown(true);
+        first.restoreTabs();
+        for (const notePath of TAB_NOTES) {
+          const chat = await first.loadSessionFromHistory(mockTFile({ path: notePath }));
+          getSessionTestHandle(chat).setHasUserVisibleMessages(true);
+        }
+        first.setActiveSession(tabIdOf(first, "chats/books.md"));
+        await first.shutdown();
+        sessionCreateSpy.mockClear();
+
+        const second = fixture.build();
+        second.restoreTabs();
+        await second.getOrCreateActiveSession();
+
+        expect(tabsOf(second)).toEqual([
+          "waiting chats/garden.md",
+          "open chats/books.md",
+          "waiting chats/trip.md",
+        ]);
+        expect(second.getSessionSourcePath(second.getActiveSession()!.internalId)).toBe(
+          "chats/books.md"
+        );
+        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it(`leaves the saved tabs for the next start when this run never restored them, rather than saving none over them (${TABS_ISSUE})`, async () => {
+        const fixture = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        await fixture.mgr.shutdown();
+
+        const next = fixture.build();
+        next.restoreTabs();
+
+        expect(tabsOf(next)).toHaveLength(3);
+      });
+    });
+
+    describe("getTabsForScope()", () => {
+      it(`marks a restored tab as opening while its agent starts (${TABS_ISSUE})`, () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        mgr.restoreTabs();
+
+        mgr.setActiveSession(tabIdOf(mgr, "chats/trip.md"));
+
+        expect(tabsOf(mgr)).toEqual([
+          "waiting chats/garden.md",
+          "waiting chats/books.md",
+          "waiting chats/trip.md (opening)",
+        ]);
+      });
+
+      it(`lists no tabs for a scope that has none (${TABS_ISSUE})`, () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        mgr.restoreTabs();
+
+        expect(mgr.getTabsForScope("project-without-tabs")).toEqual([]);
+      });
+    });
+
+    describe("renameSession()", () => {
+      it(`renames a restored tab and its chat note without starting its agent (${TABS_ISSUE})`, () => {
+        const { mgr, updateTopic } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        mgr.restoreTabs();
+        const id = tabIdOf(mgr, "chats/trip.md");
+
+        mgr.renameSession(id, "Iceland with kids");
+
+        const tab = mgr.getTabsForScope(GLOBAL_SCOPE).find((t) => t.id === id);
+        expect(tab?.kind === "waiting" && tab.tab.label).toBe("Iceland with kids");
+        expect(updateTopic).toHaveBeenCalledWith("chats/trip.md", "Iceland with kids");
+        expect(sessionCreateSpy).not.toHaveBeenCalled();
+      });
+    });
+
     describe("loadSessionFromHistory()", () => {
+      it(`opens a chat that has a restored tab in that tab instead of adding a second one (${TABS_ISSUE})`, async () => {
+        const { mgr } = chatTabsFixture(tabsSnapshot("chats/books.md"));
+        mgr.restoreTabs();
+
+        await mgr.loadSessionFromHistory(mockTFile({ path: "chats/garden.md" }));
+
+        expect(tabsOf(mgr)).toEqual([
+          "open chats/garden.md",
+          "waiting chats/books.md",
+          "waiting chats/trip.md",
+        ]);
+      });
+
+      it(`saves the open chats' tabs, their order and the selected one as they change (${TABS_ISSUE})`, async () => {
+        const { mgr, storage } = chatTabsFixture(undefined);
+        mgr.restoreTabs();
+
+        const garden = await mgr.loadSessionFromHistory(mockTFile({ path: "chats/garden.md" }));
+        getSessionTestHandle(garden).setHasUserVisibleMessages(true);
+        await mgr.loadSessionFromHistory(mockTFile({ path: "chats/trip.md" }));
+
+        expect(storage.value).toEqual({
+          activeProjectId: GLOBAL_SCOPE,
+          tabs: [
+            expect.objectContaining({ notePath: "chats/garden.md", backendId: "opencode" }),
+            expect.objectContaining({ notePath: "chats/trip.md", backendId: "opencode" }),
+          ],
+          selectedNotes: { [GLOBAL_SCOPE]: "chats/trip.md" },
+        });
+      });
+
       const savedAt = formatDateTime(new Date("2026-01-02T03:04:05Z"));
       const savedChat = (messages: AgentChatMessage[]) =>
         jest.fn().mockResolvedValue({
@@ -8910,6 +9246,23 @@ describe("AgentSessionManager", () => {
 
     describe("enterProject()", () => {
       const PROJECT_ID = "proj-enter";
+
+      it(`drops a project's restored tabs when the project is entered afresh, as it does its open chats (${TABS_ISSUE})`, async () => {
+        seedProjects("garden-project");
+        const { mgr } = chatTabsFixture(
+          tabsSnapshot("chats/trip.md", TAB_NOTES, "garden-project"),
+          { projectId: "garden-project" }
+        );
+        mgr.restoreTabs();
+        await mgr.getOrCreateActiveSession();
+        await mgr.exitProject();
+
+        await mgr.enterProject("garden-project");
+
+        expect(tabsOf(mgr, "garden-project").filter((tab) => tab.startsWith("waiting"))).toEqual(
+          []
+        );
+      });
 
       function makeRecord(
         contextSource: ProjectConfig["contextSource"],

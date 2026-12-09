@@ -2,7 +2,7 @@ import type { AgentChatMessage } from "@/agentMode/session/types";
 import { AgentTabStrip, useAnyChatDot, useNavigatorDot } from "@/agentMode/ui/AgentTabStrip";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import type { AgentSessionManager, ChatTab } from "@/agentMode/session/AgentSessionManager";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppContext } from "@/context";
@@ -15,6 +15,12 @@ jest.mock("@/entitlement");
 
 const IDENTITY_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/938";
 const DOTS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/948";
+
+function chatTabsOf(sessions: readonly { internalId: string }[]): ChatTab[] {
+  return sessions.map(
+    (session) => ({ kind: "chat", id: session.internalId, session }) as unknown as ChatTab
+  );
+}
 
 function renderStrip(
   manager: unknown,
@@ -53,6 +59,7 @@ function makeManagerWithOneChat() {
   return {
     subscribe: () => () => {},
     getSessionsForScope: () => [session],
+    getTabsForScope: () => chatTabsOf([session]),
     getActiveProjectId: () => null,
     getActiveSession: () => session,
     getIsStarting: () => false,
@@ -93,6 +100,7 @@ function makeManagerWithChats(chats: FakeChat[]) {
   return {
     subscribe: () => () => {},
     getSessionsForScope: () => sessions,
+    getTabsForScope: () => chatTabsOf(sessions),
     getActiveProjectId: () => null,
     getActiveSession: () => sessions[0],
     getIsStarting: () => false,
@@ -232,6 +240,7 @@ describe("AgentTabStrip", () => {
       const manager = {
         subscribe: () => () => {},
         getSessionsForScope: () => sessions,
+        getTabsForScope: () => chatTabsOf(sessions),
         getActiveProjectId: () => null,
         getActiveSession: () => sessions[3],
         getIsStarting: () => false,
@@ -257,6 +266,7 @@ describe("AgentTabStrip", () => {
       const manager = {
         subscribe: () => () => {},
         getSessionsForScope: () => [session],
+        getTabsForScope: () => chatTabsOf([session]),
         getActiveProjectId: () => null,
         getActiveSession: () => session,
         getIsStarting: () => false,
@@ -283,6 +293,7 @@ describe("AgentTabStrip", () => {
       const manager = {
         subscribe: () => () => {},
         getSessionsForScope: () => [session],
+        getTabsForScope: () => chatTabsOf([session]),
         getActiveProjectId: () => null,
         getActiveSession: () => session,
         getIsStarting: () => false,
@@ -321,6 +332,7 @@ describe("AgentTabStrip", () => {
       const manager = {
         subscribe: () => () => {},
         getSessionsForScope: () => [session],
+        getTabsForScope: () => chatTabsOf([session]),
         getActiveProjectId: () => null,
         getActiveSession: () => session,
         getIsStarting: () => false,

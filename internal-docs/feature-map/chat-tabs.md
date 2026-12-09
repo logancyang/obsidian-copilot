@@ -15,6 +15,7 @@ The tabs across the top of the chat, one per open chat. A tab stays open, and it
 - tab-rename: right-click → Rename.
 - tab-overflow: tabs that do not fit move into a `Show N more chats` menu.
 - tab-project: each project has its own tabs; leaving the project brings the other tabs back with their chats still open.
+- tab-restore: after Obsidian restarts, Copilot Chat opens with the tabs it had, in the same order, in the same project, with the same tab selected. Only the selected tab's agent starts; any other tab starts its agent the first time it is opened, with a spinner in the tab until it is ready.
 
 ## How to get to it
 
@@ -37,6 +38,7 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 - Rename: right-click a tab, choose Rename, type a name, press Enter. The tab shows the new name.
 - Overflow: with three or more tabs, narrow the pane. `Show N more chats` lists the tabs that no longer fit.
 - Project: enter a [project](projects.md) from the Projects shelf on the [start screen](start-screen.md). Only its tabs show. Leave the project; the other tabs return.
+- Restore: send a message in each of three tabs, select the middle one, and reload Obsidian. Copilot Chat opens on the middle tab's conversation with all three tabs in their order. Choose the first tab: a spinner shows in it, then its conversation. Close the third tab without opening it and reload again: two tabs come back.
 
 ## Gotchas
 
@@ -45,5 +47,6 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 - A past chat reopened from history counts as untouched until the user sends a message.
 - Closing Copilot Chat stops the agent of every untouched chat in a background tab, so those tabs are gone when Copilot Chat opens again.
 - A tab shows its teammate's face with every license, and with none; when the teammate's folder is deleted, the tab shows its agent's icon.
-- Every running agent costs memory, a few hundred MB each for Claude. Tabs do not come back after Obsidian restarts.
+- Every running agent costs memory, a few hundred MB each for Claude.
+- A tab comes back after a restart only if its chat has a note in chat history, so with autosave off a chat never saved by hand loses its tab. A tab whose note was deleted, or whose project no longer exists, does not come back. Tabs come back per device and vault; another computer keeps its own.
 - A chat whose tab was closed stops its agent after an hour unused, unless it is responding, waiting on the user, has an unread result or holds unsent text. Once more than five chats have a running agent, the one whose tab closed longest ago stops first. A chat in a tab never stops this way, even while Copilot Chat is closed.

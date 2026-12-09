@@ -577,6 +577,8 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
     this.initSelectionHandler();
     if (agentMode && this.agentSessionManager) {
+      const manager = this.agentSessionManager;
+      this.app.workspace.onLayoutReady(() => manager.restoreTabs());
       const noteQuotes = new agentMode[0].NoteQuotes(this, this.agentSessionManager, {
         openChatView: (active) => this.openOrRevealView(CHAT_AGENT_VIEWTYPE, false, active),
         quickAsk: (view, editor) => this.quickAskController.show(view, editor),

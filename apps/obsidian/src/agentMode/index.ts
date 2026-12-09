@@ -33,6 +33,7 @@ import { AgentModelPreloader } from "./session/AgentModelPreloader";
 import { AgentSessionIndex } from "./session/AgentSessionIndex";
 import { createNodeFileStorage } from "./session/nodeFileStorage";
 import { AgentSessionManager } from "./session/AgentSessionManager";
+import { CHAT_TABS_STORAGE_KEY } from "./session/chatTabs";
 import {
   createCopilotMcpServer,
   SEND_FEEDBACK_TOOL_NAME,
@@ -446,6 +447,10 @@ export function createAgentSessionManager(
       return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;
     },
     onChatReopened: restoreRelayedRuns,
+    chatTabs: {
+      load: () => app.loadLocalStorage(CHAT_TABS_STORAGE_KEY),
+      save: (snapshot) => app.saveLocalStorage(CHAT_TABS_STORAGE_KEY, snapshot),
+    },
   });
   managerRef = manager;
   if (connectorTools) {

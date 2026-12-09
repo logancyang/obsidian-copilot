@@ -1,4 +1,4 @@
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import type { AgentSessionManager, ChatTab } from "@/agentMode/session/AgentSessionManager";
 import type { AgentSessionStatus } from "@/agentMode/session/AgentSession";
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import { AgentTabStrip } from "@/agentMode/ui/AgentTabStrip";
@@ -9,12 +9,19 @@ import React from "react";
 
 type AgentTabStripProps = React.ComponentProps<typeof AgentTabStrip>;
 
+function chatTabsOf(sessions: readonly { internalId: string }[]): ChatTab[] {
+  return sessions.map(
+    (session) => ({ kind: "chat", id: session.internalId, session }) as unknown as ChatTab
+  );
+}
+
 interface StoryChat {
   label: string;
   status?: AgentSessionStatus;
   needsAttention?: boolean;
   agentSlug?: string;
   messages?: AgentChatMessage[];
+  restored?: "waiting" | "opening";
 }
 
 const LEO_WAITS: AgentChatMessage[] = [
@@ -42,6 +49,24 @@ function makeManager(chats: StoryChat[], activeIndex = 0): AgentSessionManager {
   return {
     subscribe: () => () => {},
     getSessionsForScope: () => sessions,
+    getTabsForScope: () =>
+      chats.map((chat, index): ChatTab => {
+        const [tab] = chatTabsOf([sessions[index]]);
+        if (!chat.restored) return tab;
+        return {
+          kind: "waiting",
+          id: tab.id,
+          opening: chat.restored === "opening",
+          tab: {
+            id: tab.id,
+            notePath: `copilot/chats/${chat.label}.md`,
+            projectId: "__global__",
+            backendId: "claude",
+            label: chat.label,
+            agentSlug: chat.agentSlug ?? null,
+          },
+        };
+      }),
     getActiveProjectId: () => null,
     getActiveSession: () => sessions[activeIndex],
     getIsStarting: () => false,
@@ -128,5 +153,22 @@ export const DotOnOverflow: StoryObj<AgentTabStripProps> = {
       { label: "October books", agentSlug: "coco", needsAttention: true, messages: LEO_WAITS },
       { label: "What to cut from the launch video", agentSlug: "maya", needsAttention: true },
     ]),
+  },
+};
+
+export const RestoredAfterRestart: StoryObj<AgentTabStripProps> = {
+  render: WithTooltips,
+  args: {
+    agents: [COCO, LEO, MAYA, NORA],
+    manager: makeManager(
+      [
+        { label: "Launch video plan", agentSlug: "coco", restored: "waiting" },
+        { label: "Release notes 4.0.21" },
+        { label: "October books", agentSlug: "leo", restored: "opening" },
+        { label: "Plan the garden renovation", restored: "opening" },
+        { label: "Winter break schedule", agentSlug: "nora", restored: "waiting" },
+      ],
+      1
+    ),
   },
 };

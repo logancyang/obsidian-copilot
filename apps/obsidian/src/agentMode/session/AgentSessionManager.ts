@@ -98,6 +98,7 @@ import type {
   TurnFileChange,
 } from "./types";
 import type { BackendStartServices } from "./descriptor";
+import { parseChatTabsSnapshot, type ChatTabsStorage, type SavedChatTab } from "./chatTabs";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
 export const IDLE_SESSION_SHUTDOWN_MS = 60 * 60_000;
@@ -113,6 +114,7 @@ function sessionRefFromFrontmatter(
 }
 
 const EMPTY_SESSIONS = Object.freeze([]) as unknown as AgentSession[];
+const EMPTY_TABS: readonly ChatTab[] = Object.freeze([]);
 const EMPTY_HISTORY_ITEMS = Object.freeze([]) as unknown as ChatHistoryItem[];
 const EMPTY_RECENT_CHAT_IDS: ReadonlySet<string> = new Set();
 const EMPTY_CHAT_INPUT_IDS: readonly string[] = Object.freeze([]);
@@ -169,6 +171,14 @@ export interface ArchivedChat {
   archivedAt?: number;
 }
 
+export interface WaitingChatTab extends SavedChatTab {
+  id: string;
+}
+
+export type ChatTab =
+  | { kind: "chat"; id: string; session: AgentSession }
+  | { kind: "waiting"; id: string; tab: WaitingChatTab; opening: boolean };
+
 export interface ReplaceSessionOptions {
   seedSelection?: ModelSelection;
   agentSlug?: string | null;
@@ -199,6 +209,7 @@ export interface AgentSessionManagerOptions {
   chatExtensions?: readonly ChatExtension<unknown>[];
   resolveAgent?: (slug: string) => Promise<SessionAgent | null>;
   onChatReopened?: (chat: AgentSession) => void;
+  chatTabs?: ChatTabsStorage;
 }
 
 export class AgentSessionManager {
@@ -211,7 +222,14 @@ export class AgentSessionManager {
   private scopeSeq = 0;
   private readonly lastActiveByScope = new Map<ProjectScopeId, string>();
   private readonly detachedFromTabIds = new Set<string>();
+  // Tabs come back after a restart without starting an agent each, so the tab order also holds tabs whose chat has no session yet.
+  // https://github.com/logancyang/obsidian-copilot/issues/2930
   private readonly tabOrder: string[] = [];
+  private readonly waitingTabs = new Map<string, WaitingChatTab>();
+  private readonly openingTabs = new Map<string, Promise<AgentSession>>();
+  private tabsRestored = false;
+  private restoredProjectId: ProjectScopeId | null = null;
+  private savedTabsJson: string | null = null;
   private readonly whenToolsLoaded = (): Promise<void> =>
     this.opts.copilotMcpServer?.whenToolsLoaded() ?? Promise.resolve();
   private historyRevision = 0;
@@ -539,6 +557,10 @@ export class AgentSessionManager {
    * https://github.com/Brevilabs/obsidian-copilot-private/issues/429
    */
   detachSessionFromTab(id: string): void {
+    if (this.waitingTabs.has(id)) {
+      this.removeWaitingTab(id);
+      return;
+    }
     const session = this.sessions.get(id);
     if (!session || this.detachedFromTabIds.has(id)) return;
     const scopeIdsBefore = this.getTabIdsForScope(session.projectId);
@@ -554,9 +576,7 @@ export class AgentSessionManager {
         closedIndex,
         this.lastActiveByScope.get(session.projectId)
       );
-      this.activeSessionId = nextId;
-      if (nextId) this.lastActiveByScope.set(session.projectId, nextId);
-      this.markNeighborOpened(nextId);
+      this.showNeighbor(session.projectId, nextId);
     }
     this.closeSessionIfLeft(id);
     this.notify();
@@ -776,6 +796,9 @@ export class AgentSessionManager {
     if (persistence) {
       for (const path of notePaths) await persistence.deleteFile(path);
     }
+    for (const tab of Array.from(this.waitingTabs.values())) {
+      if (notePaths.has(tab.notePath)) this.removeWaitingTab(tab.id);
+    }
     this.markHistoryChanged();
   }
 
@@ -833,6 +856,12 @@ export class AgentSessionManager {
     if (active && active.projectId === this.activeProjectId && active.getStatus() !== "closed") {
       return active;
     }
+    this.restoreTabs();
+    const restored = await this.openRestoredSelection()?.catch((e) => {
+      logWarn("[AgentMode] opening the tab selected before the restart failed", e);
+      return null;
+    });
+    if (restored) return restored;
     const scope = this.activeProjectId;
     const pending = this.firstSessionPromiseByScope.get(scope);
     if (pending) return pending;
@@ -929,7 +958,7 @@ export class AgentSessionManager {
         : {}),
     });
     this.sessions.set(session.internalId, session);
-    this.tabOrder.push(session.internalId);
+    this.addTab(session);
     this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
     const pendingQuotes = this.pendingQuotes.get(projectId);
     if (pendingQuotes) {
@@ -1161,10 +1190,22 @@ export class AgentSessionManager {
     return scoped.length === 0 ? EMPTY_SESSIONS : scoped;
   }
 
+  getTabsForScope(projectId: ProjectScopeId): readonly ChatTab[] {
+    const tabs = this.getTabIdsForScope(projectId).flatMap((id): ChatTab[] => {
+      const waiting = this.waitingTabs.get(id);
+      if (waiting)
+        return [{ kind: "waiting", id, tab: waiting, opening: this.openingTabs.has(id) }];
+      const session = this.sessions.get(id);
+      return session ? [{ kind: "chat", id, session }] : [];
+    });
+    return tabs.length === 0 ? EMPTY_TABS : tabs;
+  }
+
   private getTabIdsForScope(projectId: ProjectScopeId): string[] {
-    return this.tabOrder.filter(
-      (id) => this.sessions.get(id)?.projectId === projectId && !this.detachedFromTabIds.has(id)
-    );
+    return this.tabOrder.filter((id) => {
+      const scope = this.waitingTabs.get(id)?.projectId ?? this.sessions.get(id)?.projectId;
+      return scope === projectId && !this.detachedFromTabIds.has(id);
+    });
   }
 
   private removeFromTabOrder(id: string): void {
@@ -1235,6 +1276,9 @@ export class AgentSessionManager {
     projectId: ProjectScopeId,
     opts: { includeEmpty: boolean }
   ): void {
+    for (const tab of Array.from(this.waitingTabs.values())) {
+      if (tab.projectId === projectId) this.removeWaitingTab(tab.id);
+    }
     for (const session of this.sessions.values()) {
       if (session.projectId !== projectId) continue;
       if (session.getStatus() === "closed") continue;
@@ -1776,9 +1820,7 @@ export class AgentSessionManager {
         closedIdx,
         this.lastActiveByScope.get(closedScope)
       );
-      this.activeSessionId = nextId;
-      if (nextId) this.lastActiveByScope.set(closedScope, nextId);
-      this.markNeighborOpened(nextId);
+      this.showNeighbor(closedScope, nextId);
     }
     this.notify();
     // Closing an idle chat ends its subagents without a status change, so a restart they held runs now. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
@@ -1786,6 +1828,10 @@ export class AgentSessionManager {
   }
 
   setActiveSession(id: string): void {
+    if (this.waitingTabs.has(id)) {
+      this.openTabInBackground(id);
+      return;
+    }
     const session = this.sessions.get(id);
     if (!session || !this.isOpenSession(session)) return;
     if (this.activeSessionId === id) return;
@@ -1797,6 +1843,17 @@ export class AgentSessionManager {
     this.lastActiveByScope.set(session.projectId, id);
     this.markSessionOpened(session);
     this.notify();
+  }
+
+  private showNeighbor(scope: ProjectScopeId, nextId: string | null): void {
+    if (nextId && this.waitingTabs.has(nextId)) {
+      this.activeSessionId = null;
+      this.openTabInBackground(nextId);
+      return;
+    }
+    this.activeSessionId = nextId;
+    if (nextId) this.lastActiveByScope.set(scope, nextId);
+    this.markNeighborOpened(nextId);
   }
 
   // Closing a chat shows its neighbor, which the user then reads as surely as one they clicked.
@@ -1967,6 +2024,15 @@ export class AgentSessionManager {
   }
 
   renameSession(id: string, label: string | null): void {
+    const waiting = this.waitingTabs.get(id);
+    if (waiting && label) {
+      this.waitingTabs.set(id, { ...waiting, label });
+      this.notify();
+      void this.updateChatTitle(waiting.notePath, label).catch((e) =>
+        logWarn(`[AgentMode] renaming ${waiting.notePath} failed`, e)
+      );
+      return;
+    }
     const session = this.sessions.get(id);
     if (!session) return;
     session.setLabel(label);
@@ -2048,12 +2114,14 @@ export class AgentSessionManager {
     // A chat is left once another one is shown; no chat shown while the next one starts, or a rollback to the same chat, leaves nothing.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
     if (this.activeSessionId !== null) {
+      this.restoredProjectId = null;
       const left = this.lastShownSessionId;
       this.lastShownSessionId = this.activeSessionId;
       if (left && left !== this.activeSessionId) this.closeSessionIfLeft(left);
     }
     this.trackIdleSessions();
     this.drafts.prune();
+    this.saveTabs();
     for (const l of this.listeners) {
       try {
         l();
@@ -2147,6 +2215,7 @@ export class AgentSessionManager {
     this.lastActiveByScope.clear();
     this.detachedFromTabIds.clear();
     this.tabOrder.length = 0;
+    this.waitingTabs.clear();
     this.firstSessionPromiseByScope.clear();
 
     const allBackends = Array.from(this.backends.values());
@@ -2169,6 +2238,147 @@ export class AgentSessionManager {
   }
 
   async loadSessionFromHistory(file: TFile): Promise<AgentSession> {
+    const waiting = Array.from(this.waitingTabs.values()).find((tab) => tab.notePath === file.path);
+    if (waiting) return this.openWaitingTab(waiting.id);
+    return this.openChatNote(file, null);
+  }
+
+  // https://github.com/logancyang/obsidian-copilot/issues/2930
+  restoreTabs(): void {
+    if (this.tabsRestored || this.disposed) return;
+    this.tabsRestored = true;
+    const snapshot = parseChatTabsSnapshot(this.opts.chatTabs?.load());
+    if (!snapshot) return;
+    const idByNote = new Map<string, string>();
+    for (const saved of snapshot.tabs) {
+      if (idByNote.has(saved.notePath)) continue;
+      if (!(this.app.vault.getAbstractFileByPath(saved.notePath) instanceof TFile)) continue;
+      const id = uuidv4();
+      idByNote.set(saved.notePath, id);
+      this.waitingTabs.set(id, { ...saved, id });
+      this.tabOrder.push(id);
+    }
+    for (const [scope, notePath] of Object.entries(snapshot.selectedNotes)) {
+      const id = idByNote.get(notePath);
+      if (id) this.lastActiveByScope.set(scope, id);
+    }
+    this.restoredProjectId = snapshot.activeProjectId;
+    this.notify();
+  }
+
+  // Projects load after the tabs are restored, so the project chats were in applies once Copilot Chat opens and can tell whether it still exists.
+  // https://github.com/logancyang/obsidian-copilot/issues/2930
+  private openRestoredSelection(): Promise<AgentSession> | null {
+    const projectId = this.restoredProjectId;
+    this.restoredProjectId = null;
+    if (projectId === GLOBAL_SCOPE || (projectId && getCachedProjectRecordById(projectId))) {
+      this.setActiveScope(projectId);
+    }
+    const scopeTabIds = this.getTabIdsForScope(this.activeProjectId);
+    const opening = scopeTabIds.find((id) => this.openingTabs.has(id));
+    if (opening) return this.openWaitingTab(opening);
+    const selected =
+      this.lastActiveByScope.get(this.activeProjectId) ?? scopeTabIds[scopeTabIds.length - 1];
+    return selected && this.waitingTabs.has(selected) ? this.openWaitingTab(selected) : null;
+  }
+
+  private openTabInBackground(id: string): void {
+    this.openWaitingTab(id).catch((e) => logWarn("[AgentMode] opening a restored tab failed", e));
+  }
+
+  private openWaitingTab(id: string): Promise<AgentSession> {
+    const inFlight = this.openingTabs.get(id);
+    if (inFlight) return inFlight;
+    const tab = this.waitingTabs.get(id);
+    if (!tab) return Promise.reject(new Error(`No tab ${id} is waiting to open`));
+    const opening = this.loadWaitingTab(tab).finally(() => {
+      this.openingTabs.delete(id);
+      this.notify();
+    });
+    this.openingTabs.set(id, opening);
+    this.notify();
+    return opening;
+  }
+
+  private async loadWaitingTab(tab: WaitingChatTab): Promise<AgentSession> {
+    const note = this.app.vault.getAbstractFileByPath(tab.notePath);
+    if (!(note instanceof TFile)) {
+      this.removeWaitingTab(tab.id);
+      new Notice("This chat's note no longer exists.");
+      throw new Error(`The chat note ${tab.notePath} no longer exists`);
+    }
+    try {
+      const session = await this.openChatNote(note, tab.id);
+      this.removeWaitingTab(tab.id);
+      return session;
+    } catch (err) {
+      if (err instanceof OrphanedProjectError) this.removeWaitingTab(tab.id);
+      throw err;
+    }
+  }
+
+  // A restored tab's chat is created with the tab's id as its input id, so it takes the tab's place the moment it exists.
+  // https://github.com/logancyang/obsidian-copilot/issues/2930
+  private addTab(session: AgentSession): void {
+    const waitingId = session.chatInputId;
+    if (!this.waitingTabs.delete(waitingId)) {
+      this.tabOrder.push(session.internalId);
+      return;
+    }
+    this.tabOrder.splice(this.tabOrder.indexOf(waitingId), 1, session.internalId);
+    for (const [scope, id] of this.lastActiveByScope) {
+      if (id === waitingId) this.lastActiveByScope.set(scope, session.internalId);
+    }
+  }
+
+  private removeWaitingTab(id: string): void {
+    const tab = this.waitingTabs.get(id);
+    if (!tab) return;
+    this.waitingTabs.delete(id);
+    this.removeFromTabOrder(id);
+    if (this.lastActiveByScope.get(tab.projectId) === id)
+      this.lastActiveByScope.delete(tab.projectId);
+    this.notify();
+  }
+
+  private savedTabOf(id: string): SavedChatTab | null {
+    const waiting = this.waitingTabs.get(id);
+    if (waiting) {
+      const { notePath, projectId, backendId, label, agentSlug } = waiting;
+      return { notePath, projectId, backendId, label, agentSlug };
+    }
+    const session = this.sessions.get(id);
+    const notePath = this.getSessionSourcePath(id);
+    if (!session || !notePath || this.detachedFromTabIds.has(id)) return null;
+    return {
+      notePath,
+      projectId: session.projectId,
+      backendId: session.backendId,
+      label: session.getLabel(),
+      agentSlug: session.agentSlug,
+    };
+  }
+
+  private saveTabs(): void {
+    const storage = this.opts.chatTabs;
+    if (!storage || !this.tabsRestored || this.disposed) return;
+    const selectedNotes: Record<ProjectScopeId, string> = {};
+    for (const [scope, id] of this.lastActiveByScope) {
+      const notePath = this.savedTabOf(id)?.notePath;
+      if (notePath) selectedNotes[scope] = notePath;
+    }
+    const snapshot = {
+      activeProjectId: this.restoredProjectId ?? this.activeProjectId,
+      tabs: this.tabOrder.flatMap((id) => this.savedTabOf(id) ?? []),
+      selectedNotes,
+    };
+    const json = JSON.stringify(snapshot);
+    if (json === this.savedTabsJson) return;
+    this.savedTabsJson = json;
+    storage.save(snapshot);
+  }
+
+  private async openChatNote(file: TFile, waitingTabId: string | null): Promise<AgentSession> {
     if (!this.opts.persistenceManager) {
       throw new Error("Agent chat persistence is not configured.");
     }
@@ -2209,7 +2419,7 @@ export class AgentSessionManager {
             loaded.backendId,
             loaded.sessionId,
             projectId,
-            undefined,
+            waitingTabId ?? undefined,
             undefined,
             loaded.agent
           )
@@ -2223,7 +2433,7 @@ export class AgentSessionManager {
           loaded.backendId,
           projectId,
           noteModel ?? undefined,
-          undefined,
+          waitingTabId ?? undefined,
           loaded.agent
         ));
     } catch (err) {
@@ -2242,7 +2452,7 @@ export class AgentSessionManager {
       // A chat its agent can no longer resume opens in a new, already selected session, so its unread state stays under the old one.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
       if (!resumed) this.markSessionOpened(session, loaded.sessionId);
-      this.absorbIntoEmptyActiveTab(session, previousActiveId);
+      if (!waitingTabId) this.absorbIntoEmptyActiveTab(session, previousActiveId);
       this.notify();
     }
     return session;
@@ -2576,7 +2786,7 @@ export class AgentSessionManager {
       this.lastSeenProjectContentEpochBySession.set(internalId, RESUMED_SESSION_BEHIND_EPOCH);
     }
     this.sessions.set(session.internalId, session);
-    this.tabOrder.push(session.internalId);
+    this.addTab(session);
     this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
     this.detachedFromTabIds.delete(session.internalId);
     this.attachAutoSave(session);
@@ -2795,6 +3005,7 @@ export class AgentSessionManager {
       // and adds the chat to the saved lists, which reload on the history revision.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/803
       if (previousSourcePath !== result.path) this.markHistoryChanged();
+      else this.saveTabs();
     }
     return result;
   }
