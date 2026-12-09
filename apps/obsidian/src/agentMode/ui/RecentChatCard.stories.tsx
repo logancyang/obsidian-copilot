@@ -191,7 +191,7 @@ export const ActivityFeed: StoryObj<RecentChatCardProps> = {
         {...BASE_ARGS}
         teammate={LEO}
         onMarkRead={undefined}
-        status="idle"
+        status="running"
         item={chat({
           id: "Copilot/Chats/weekly-review-draft.md",
           title: "Weekly review draft",
