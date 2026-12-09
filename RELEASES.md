@@ -4,7 +4,7 @@
 
 Talking to an agent about part of a note used to mean copying the text and pasting it into the message box. Now you select the passage, choose **Add to chat**, and write your comment right on it. The passage stays highlighted in your note, so you can see what you added and click it to change your comment.
 
-Supporters also get two previews that help you find things faster. **Copilot search** finds a note by what it is about, without waiting on a chat. Copilot Navigator now opens right inside the chat, and its new **Activity** view shows which chats need you. Claude and Codex chats also get short titles written by the agent.
+Supporters also get three previews that help you find things faster. **Copilot search** finds a note by what it is about, without waiting on a chat. **Copilot Navigator** now opens right inside the chat, and the new **Activity** view shows which chats need you. Claude and Codex chats also get short titles written by the agent.
 
 ## 💬 Quote your notes in chat
 
