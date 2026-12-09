@@ -1,8 +1,10 @@
 import type { MiyoSearchResult } from "@/miyo/MiyoClient";
+import { FileNameIndex } from "@/miyo/fileNameMatcher";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import {
   createCopilotSearch,
   EMPTY_MIYO_NOTE_MATCHES,
+  FILE_NAME_MATCH_LIMIT,
   indexSearchableFiles,
   MIYO_NOTE_SEARCH_TIMEOUT_MS,
   type NoteMatch,
@@ -274,6 +276,34 @@ describe("searchNotesWithMiyo", () => {
       const files = indexSearchableFiles(vaultWith([meeting, recipe, crm]));
 
       expect(files.matchFileNames("kowalcyk crm").map(({ item }) => item)).toEqual([crm, meeting]);
+    });
+
+    it(`keeps only the ${FILE_NAME_MATCH_LIMIT} best file-name matches when a word appears in more names, so the list stays responsive (https://github.com/Brevilabs/obsidian-copilot-private/issues/1124)`, () => {
+      const pasted = Array.from({ length: FILE_NAME_MATCH_LIMIT + 20 }, (_, i) =>
+        vaultFile(`Attachments/Pasted image ${i}.png`)
+      );
+      const litho = vaultFile("Research/Image on litho machine.md");
+
+      const matches = indexSearchableFiles(vaultWith([...pasted, litho])).matchFileNames(
+        "image litho"
+      );
+
+      expect(matches).toHaveLength(FILE_NAME_MATCH_LIMIT);
+      expect(matches[0]).toEqual({ item: litho, matchesEveryWord: true });
+    });
+
+    it("matches a query once when the dialog and AI boost both ask for its file names (https://github.com/Brevilabs/obsidian-copilot-private/issues/1124)", () => {
+      const crm = vaultFile("CRM/Kowalczyk CRM.md");
+      const match = jest.spyOn(FileNameIndex.prototype, "match");
+      const files = indexSearchableFiles(vaultWith([crm]));
+
+      const forDialog = files.matchFileNames("kowalczyk");
+      const forBoost = files.matchFileNames("kowalczyk");
+      files.matchFileNames("crm");
+
+      expect(forBoost).toEqual(forDialog);
+      expect(match.mock.calls.map(([query]) => query)).toEqual(["kowalczyk", "crm"]);
+      match.mockRestore();
     });
   });
 

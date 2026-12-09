@@ -71,6 +71,10 @@ export async function searchNotesWithMiyo(
   return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
 }
 
+// One word ("image") matched about 105,000 file names in a 206,881-file vault, and listing every match froze Obsidian.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1124
+export const FILE_NAME_MATCH_LIMIT = 50;
+
 export function indexSearchableFiles(app: App): SearchableFiles {
   // Miyo is registered without Copilot's own folders, so their names would bring them back into the list.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
@@ -81,15 +85,26 @@ export function indexSearchableFiles(app: App): SearchableFiles {
       (file) => !matchSystemRoots(file.path, copilotFolders) && !isHiddenFromSearch(app, file.path)
     );
   const fileNames = new FileNameIndex(files.map((file) => file.path));
+  let matchedQuery: string | null = null;
+  let matched: RankedFileNameMatch<TFile>[] = [];
   return {
     files,
-    matchFileNames: (query) =>
-      fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
-        // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-        const item = app.vault.getAbstractFileByPath(path);
-        return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
-      }),
+    matchFileNames: (query) => {
+      // AI boost asks for the file names the dialog just matched, and matching again cost about 75 ms per query in a 200,000-file vault.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1124
+      if (query === matchedQuery) return matched;
+      matchedQuery = query;
+      matched = fileNames
+        .match(query)
+        .slice(0, FILE_NAME_MATCH_LIMIT)
+        .flatMap(({ path, matchesEveryWord }) => {
+          // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
+          const item = app.vault.getAbstractFileByPath(path);
+          return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
+        });
+      return matched;
+    },
   };
 }
 
