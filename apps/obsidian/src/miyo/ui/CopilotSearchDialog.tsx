@@ -41,7 +41,7 @@ const AI_SCORE_TONE_CLASS: Record<AiScoreTone, string> = {
 
 const SEARCH_INPUT_CLASS = cn(
   "tw-min-w-0 tw-flex-1 tw-text-normal placeholder:tw-text-faint",
-  "[&[type=text]:focus]:tw-shadow-none [&[type=text]:hover]:tw-bg-transparent [&[type=text]]:tw-h-auto [&[type=text]]:tw-border-none [&[type=text]]:tw-bg-transparent [&[type=text]]:tw-p-0 [&[type=text]]:tw-text-ui-medium [&[type=text]]:tw-shadow-none"
+  "[&[type=text]:focus]:tw-shadow-none [&[type=text]:hover]:tw-bg-transparent [&[type=text]]:tw-h-7 [&[type=text]]:tw-border-none [&[type=text]]:tw-bg-transparent [&[type=text]]:tw-p-0 [&[type=text]]:tw-text-ui-medium [&[type=text]]:tw-shadow-none"
 );
 
 function SearchBar({ children }: { children: React.ReactNode }) {
