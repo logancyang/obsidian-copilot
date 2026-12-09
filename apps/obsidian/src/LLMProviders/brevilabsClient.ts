@@ -269,7 +269,6 @@ export class BrevilabsClient {
     const { data, error } = await this.makeRequest<RerankResponse>("/rerank", {
       query,
       documents,
-      model: "rerank-2",
     });
     if (error) {
       throw error;

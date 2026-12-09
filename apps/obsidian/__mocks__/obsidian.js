@@ -124,11 +124,17 @@ module.exports = {
   SuggestModal: class SuggestModal {
     constructor(app) {
       this.app = app;
+      this.modalEl = window.document.createElement("div");
       this.scope = { register: jest.fn() };
       this.selectActiveSuggestion = jest.fn();
       this.open = jest.fn();
       this.close = jest.fn();
       this.setPlaceholder = jest.fn();
+    }
+    onClose() {}
+    selectSuggestion(value, evt) {
+      this.close();
+      this.onChooseSuggestion(value, evt);
     }
   },
   getAllTags: (cache) => {
