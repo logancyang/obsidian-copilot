@@ -11,7 +11,11 @@ import { playNotificationSound } from "@/utils/notificationSound";
 import { refreshLatestVersion } from "@/hooks/useLatestVersion";
 import { AgentSessionIndex } from "./AgentSessionIndex";
 import { listAgentChats } from "@/agents/agentMode/agentChats";
-import { AgentSessionManager } from "./AgentSessionManager";
+import {
+  AgentSessionManager,
+  IDLE_SESSION_SHUTDOWN_MS,
+  MAX_LOADED_SESSIONS,
+} from "./AgentSessionManager";
 import { fakeBackendStartServices } from "./testing/fakeBackendStartServices";
 import type { FindCallingChat } from "./copilotMcpServer";
 import { FEEDBACK_OFFER_EXTENSION } from "./feedback/feedbackOffer";
@@ -1102,6 +1106,25 @@ describe("AgentSessionManager", () => {
     });
 
     describe("createSession()", () => {
+      it("shuts down the least recently used idle chat, passing over a busy older one, once a new chat loads one more than the cap, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        const chats: AgentSession[] = [];
+        for (let i = 0; i < MAX_LOADED_SESSIONS; i++) {
+          chats.push(await createWorkedSession(mgr));
+          await jest.advanceTimersByTimeAsync(1000);
+        }
+        getSessionTestHandle(chats[0]).setStatus("running");
+        expect(closedSessions()).toEqual([]);
+
+        const closed = untilClosed(mgr, chats[1]);
+        const created = await createWorkedSession(mgr);
+        await closed;
+
+        expect(closedSessions()).toEqual([chats[1]]);
+        expect(mgr.getSessions()).toEqual([chats[0], ...chats.slice(2), created]);
+      });
+
       it("starts the backend with the vault app and the host's start services, so a backend never receives the plugin", async () => {
         const app = buildApp();
         const backendStartServices = fakeBackendStartServices({ clientVersion: "4.1.0" });
@@ -1663,7 +1686,7 @@ describe("AgentSessionManager", () => {
       it("keeps every chat the user sent a message in open and closes each chat left without one, sparing the shown chat, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
         const mgr = buildManager();
         const worked: AgentSession[] = [];
-        for (let i = 0; i < 5; i++) worked.push(await createWorkedSession(mgr));
+        for (let i = 0; i < 4; i++) worked.push(await createWorkedSession(mgr));
         const browsed: AgentSession[] = [];
         for (let i = 0; i < 10; i++) browsed.push(await mgr.createSession());
         const shown = browsed[browsed.length - 1];
@@ -2303,9 +2326,102 @@ describe("AgentSessionManager", () => {
 
         expect(mgr.getActiveSession()).toBe(worked);
       });
+
+      it("shuts down a chat the user sent a message in once it has sat idle off screen for the idle timeout, and no sooner, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        const left = await createWorkedSession(mgr);
+        const shown = await createWorkedSession(mgr);
+
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS - 1);
+        expect(mgr.getOpenChatIds()).toContain(nativeIdOf(left));
+
+        const closed = untilClosed(mgr, left);
+        await jest.advanceTimersByTimeAsync(1);
+        await closed;
+
+        expect(closedSessions()).toEqual([left]);
+        expect(mgr.getOpenChatIds()).not.toContain(nativeIdOf(left));
+        expect(mgr.getSessions()).toEqual([shown]);
+        expect(mgr.getActiveSession()).toBe(shown);
+      });
+
+      it("restarts a chat's idle clock when the user shows it again, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        const left = await createWorkedSession(mgr);
+        const shown = await createWorkedSession(mgr);
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS - 1000);
+
+        mgr.setActiveSession(left.internalId);
+        mgr.setActiveSession(shown.internalId);
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS - 1000);
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.getOpenChatIds()).toContain(nativeIdOf(left));
+      });
+
+      it.each([
+        ["is responding", (s: AgentSession) => getSessionTestHandle(s).setStatus("running")],
+        [
+          "waits on the user's permission",
+          (s: AgentSession) => getSessionTestHandle(s).setStatus("awaiting_permission"),
+        ],
+        [
+          "waits on a background subagent",
+          (s: AgentSession) => getSessionTestHandle(s).setTaskStatuses(["running"]),
+        ],
+        ["holds a result the user has not seen", (s: AgentSession) => endTurn(s)],
+      ])(
+        "keeps a chat loaded past the idle timeout while it %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121",
+        async (_label, background) => {
+          jest.useFakeTimers();
+          const mgr = buildManager();
+          const worked = await createWorkedSession(mgr);
+          await createWorkedSession(mgr);
+
+          background(worked);
+          await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
+
+          expect(closedSessions()).toEqual([]);
+          expect(mgr.getOpenChatIds()).toContain(nativeIdOf(worked));
+        }
+      );
+
+      it("keeps the shown chat and a chat holding unsent input loaded past the idle timeout, so neither the view nor the draft is lost, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        const drafted = await createWorkedSession(mgr);
+        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, input: "unsent question" }));
+        const shown = await createWorkedSession(mgr);
+
+        await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.getSessions()).toEqual([drafted, shown]);
+        expect(mgr.drafts.get(drafted.chatInputId)?.input).toBe("unsent question");
+      });
     });
 
     describe("setTabStripShown()", () => {
+      it("keeps every chat held in the shown tab strip loaded past the idle timeout until its tab closes for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        mgr.setTabStripShown(true);
+        const tab = await createWorkedSession(mgr);
+        await createWorkedSession(mgr);
+
+        await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
+        expect(closedSessions()).toEqual([]);
+
+        mgr.detachSessionFromTab(tab.internalId);
+        const closed = untilClosed(mgr, tab);
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
+        await closed;
+
+        expect(closedSessions()).toEqual([tab]);
+      });
+
       it.each([
         ["a new chat", (_s: AgentSession) => {}],
         [
@@ -3310,10 +3426,10 @@ describe("AgentSessionManager", () => {
         expect(mgr.getOpenChatIds()).toEqual(new Set([nativeIdOf(kept)]));
       });
 
-      it("keeps every chat the user sent a message in open however many tabs close for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
+      it("keeps every chat the user sent a message in open when their tabs close for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
         const mgr = buildManager();
         const chats: AgentSession[] = [];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 4; i++) {
           const chat = await mgr.createSession();
           getSessionTestHandle(chat).sendPrompt();
           chats.push(chat);

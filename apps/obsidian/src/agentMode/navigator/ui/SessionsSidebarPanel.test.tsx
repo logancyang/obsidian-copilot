@@ -552,7 +552,7 @@ describe("SessionsSidebarPanel", () => {
         expect(screen.getAllByText(label)).toHaveLength(1);
       });
 
-      it("marks only chats with a live session and closes that session by its history id for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
+      it("offers Shut down only on chats with a loaded session and closes that session by its history id for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", () => {
         const actions = inertChatActions({
           onCloseSession: jest.fn(async () => {}),
           getChatBookmarkState: () => new Promise<never>(() => {}),
@@ -563,9 +563,12 @@ describe("SessionsSidebarPanel", () => {
           openChatIds: new Set(["chats/b.md"]),
         });
 
-        expect(screen.getAllByText("Running")).toHaveLength(1);
+        expect(screen.getAllByRole("button", { name: "Shut down" })).toHaveLength(1);
         expect(
-          within(screen.getByRole("button", { name: /^Chat B/ })).getByText("Running")
+          within(screen.getByRole("button", { name: /^Chat B/ }).parentElement!).getByRole(
+            "button",
+            { name: "Shut down" }
+          )
         ).toBeTruthy();
         fireEvent.pointerDown(
           within(screen.getByRole("button", { name: /^Chat B/ }).parentElement!).getByRole(

@@ -97,6 +97,8 @@ import type {
 import type { BackendStartServices } from "./descriptor";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
+export const IDLE_SESSION_SHUTDOWN_MS = 15 * 60_000;
+export const MAX_LOADED_SESSIONS = 5;
 
 function sessionRefFromFrontmatter(
   frontmatter: Record<string, unknown> | undefined
@@ -129,6 +131,18 @@ function hasUnsentInput(draft: AgentInputDraft | undefined): boolean {
 
 function hasRunningTask(session: AgentSession): boolean {
   return session.getTasks().some((task) => task.status === "running");
+}
+
+function isResponding(session: AgentSession): boolean {
+  return session.getStatus() === "running" || hasRunningTask(session);
+}
+
+function isWaitingOnUser(session: AgentSession): boolean {
+  return session.getStatus() === "awaiting_permission";
+}
+
+function isIdle(session: AgentSession): boolean {
+  return !isResponding(session) && !isWaitingOnUser(session) && !session.getNeedsAttention();
 }
 
 // A subagent ends its own work, but a background command such as a server or a watcher may never end, so only subagents hold a restart; it runs at the next status change, after the reply that reports the subagent. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
@@ -239,6 +253,7 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
   private readonly promptedChatInputIds = new Set<string>();
   private readonly closingSessions = new Map<string, Promise<void>>();
+  private readonly idleSessions = new Map<string, { since: number; timer: number }>();
   private readonly pendingQuotes = new Map<ProjectScopeId, readonly QuoteContext[]>();
   private readonly unlistedSessions = new Map<
     string,
@@ -540,7 +555,7 @@ export class AgentSessionManager {
     this.notify();
   }
 
-  // Leaving a chat closes its session unless the user sent a message in it or left unsent input that closing would discard; any number of worked-in chats stay live.
+  // Leaving a chat closes its session unless the user sent a message in it or left unsent input that closing would discard.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
   private keepsSessionWhenLeft(session: AgentSession): boolean {
     return (
@@ -555,6 +570,7 @@ export class AgentSessionManager {
     this.tabStripShown = shown;
     if (shown || this.disposed) return;
     for (const id of Array.from(this.sessions.keys())) this.closeSessionIfLeft(id);
+    this.trackIdleSessions();
   }
 
   private closeSessionIfLeft(id: string): void {
@@ -573,14 +589,58 @@ export class AgentSessionManager {
     );
   }
 
-  getRunningChatIds(): ReadonlySet<string> {
-    return this.chatIdsWhere(
-      (session) => session.getStatus() === "running" || hasRunningTask(session)
+  // Loaded sessions otherwise pile up until the user shuts each one down, so an idle one shuts down after a while, the least recently used first past the cap; reopening resumes it from history.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1121
+  private isIdleLoadedSession(session: AgentSession): boolean {
+    const id = session.internalId;
+    if (id === this.activeSessionId || !session.getBackendSessionId()) return false;
+    if (this.closingSessions.has(id)) return false;
+    if (this.tabStripShown && !this.detachedFromTabIds.has(id)) return false;
+    return (
+      isIdle(session) &&
+      !this.retainedChatInputIds.has(session.chatInputId) &&
+      !hasUnsentInput(this.drafts.get(session.chatInputId))
     );
   }
 
+  private trackIdleSessions(): void {
+    if (this.disposed) return;
+    for (const [id, { timer }] of this.idleSessions) {
+      const session = this.sessions.get(id);
+      if (session && this.isIdleLoadedSession(session)) continue;
+      window.clearTimeout(timer);
+      this.idleSessions.delete(id);
+    }
+    for (const session of this.sessions.values()) {
+      const id = session.internalId;
+      if (this.idleSessions.has(id) || !this.isIdleLoadedSession(session)) continue;
+      const timer = window.setTimeout(() => this.shutDownIdleSession(id), IDLE_SESSION_SHUTDOWN_MS);
+      this.idleSessions.set(id, { since: Date.now(), timer });
+    }
+    let loaded = 0;
+    for (const session of this.sessions.values()) {
+      if (session.getBackendSessionId() && !this.closingSessions.has(session.internalId)) loaded++;
+    }
+    const leastRecentlyUsed = Array.from(this.idleSessions)
+      .sort(([, a], [, b]) => a.since - b.since)
+      .slice(0, Math.max(0, loaded - MAX_LOADED_SESSIONS));
+    for (const [id] of leastRecentlyUsed) this.shutDownIdleSession(id);
+  }
+
+  private shutDownIdleSession(id: string): void {
+    const session = this.sessions.get(id);
+    if (!session || !this.isIdleLoadedSession(session)) return;
+    void this.closeSession(id).catch((e) =>
+      logWarn(`[AgentMode] shutting down an idle chat failed`, e)
+    );
+  }
+
+  getRunningChatIds(): ReadonlySet<string> {
+    return this.chatIdsWhere(isResponding);
+  }
+
   getWaitingChatIds(): ReadonlySet<string> {
-    return this.chatIdsWhere((session) => session.getStatus() === "awaiting_permission");
+    return this.chatIdsWhere(isWaitingOnUser);
   }
 
   getAttentionChatIds(): ReadonlySet<string> {
@@ -1957,6 +2017,7 @@ export class AgentSessionManager {
       this.lastShownSessionId = this.activeSessionId;
       if (left && left !== this.activeSessionId) this.closeSessionIfLeft(left);
     }
+    this.trackIdleSessions();
     this.drafts.prune();
     for (const l of this.listeners) {
       try {
@@ -2011,6 +2072,8 @@ export class AgentSessionManager {
     this.projectRecordsUnsubscriber = undefined;
     this.contentTracker.dispose();
     this.drafts.dispose();
+    for (const { timer } of this.idleSessions.values()) window.clearTimeout(timer);
+    this.idleSessions.clear();
     logInfo(
       `[AgentMode] shutdown (pool size=${this.sessions.size}, backends=${this.backends.size})`
     );
@@ -2768,6 +2831,7 @@ export class AgentSessionManager {
         tasksRunning = !tasksRunning;
         this.notify();
       },
+      onNeedsAttentionChanged: () => this.trackIdleSessions(),
       // A dropped connection ends an idle chat's subagents with no reply to wait for and no status change. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
       onDisconnected: () => void this.flushDeferredBackendRestartIfReady(session.backendId),
       onPromptSent: () => {
@@ -2783,6 +2847,7 @@ export class AgentSessionManager {
         const wantsUser = wasRunning && ATTENTION_TRIGGER_STATUSES.has(next);
         if (wantsUser) this.signalSessionNeedsAttention(session);
         if (wasRunning !== isRunning) this.notify();
+        else this.trackIdleSessions();
       },
     });
     this.getSessionState(session.internalId).attentionUnsub = unsubscribe;
