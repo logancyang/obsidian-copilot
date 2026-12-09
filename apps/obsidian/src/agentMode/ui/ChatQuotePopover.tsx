@@ -38,7 +38,7 @@ export function ChatQuoteCommentForm({
         ref={boxRef}
         autoFocus
         label="Comment"
-        placeholder="Add a comment"
+        placeholder="Add an optional comment"
         value={comment}
         onChange={(event) => setComment(event.target.value)}
         onKeyDown={(event) => {
