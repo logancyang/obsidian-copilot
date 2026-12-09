@@ -102,6 +102,7 @@ module.exports = {
       this.titleEl.className = "modal-title";
       this.contentEl = this.modalEl.appendChild(doc.createElement("div"));
       this.contentEl.className = "modal-content";
+      this.scope = { register: jest.fn() };
       this.open = jest.fn();
       this.close = jest.fn();
       this.onOpen = jest.fn();
@@ -124,17 +125,9 @@ module.exports = {
   SuggestModal: class SuggestModal {
     constructor(app) {
       this.app = app;
-      this.modalEl = window.document.createElement("div");
-      this.scope = { register: jest.fn() };
-      this.selectActiveSuggestion = jest.fn();
       this.open = jest.fn();
       this.close = jest.fn();
       this.setPlaceholder = jest.fn();
-    }
-    onClose() {}
-    selectSuggestion(value, evt) {
-      this.close();
-      this.onChooseSuggestion(value, evt);
     }
   },
   getAllTags: (cache) => {
