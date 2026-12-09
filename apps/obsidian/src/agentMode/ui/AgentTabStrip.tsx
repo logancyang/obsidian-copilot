@@ -1,9 +1,10 @@
 import { backendRegistry } from "@/agentMode/backends/registry";
-import { overflowDot, tabDot, type TabDot } from "@/agents/agentMode/tabDot";
+import { tabDot } from "@/agents/agentMode/tabDot";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import { AgentIdentityCard } from "@/agents/ui/AgentIdentityCard";
 import { TruncatedText } from "@/components/TruncatedText";
+import { AttentionDot } from "@/components/ui/AttentionDot";
 import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,25 +31,9 @@ interface Props {
 
 const NO_AGENTS: readonly CustomAgent[] = Object.freeze([]);
 
-const DOT_CLASS: Record<TabDot, string> = {
-  waiting: "tw-bg-[var(--color-orange)]",
-  done: "tw-bg-[var(--color-green)]",
-  error: "tw-bg-red",
-};
-
-interface CornerChatDotProps {
-  dot: TabDot;
-}
-
-export function CornerChatDot({ dot }: CornerChatDotProps): React.ReactElement {
+export function CornerChatDot(): React.ReactElement {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "tw-absolute tw-right-1 tw-top-1 tw-size-1.5 tw-rounded-full tw-ring-1 tw-ring-[var(--background-primary)]",
-        DOT_CLASS[dot]
-      )}
-    />
+    <AttentionDot className="tw-absolute tw-right-1 tw-top-1 tw-ring-1 tw-ring-[var(--background-primary)]" />
   );
 }
 
@@ -86,11 +71,13 @@ function useSessionDisplay(session: AgentSession, agents: readonly CustomAgent[]
   };
 }
 
-function overflowDotOf(sessions: readonly AgentSession[]) {
-  return overflowDot(sessions.map((session) => tabDot(session)));
+// A dotted chat moved into the "…" menu would go unseen, so the menu's button carries a dot while any of them has one.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/948
+function overflowDotOf(sessions: readonly AgentSession[]): boolean {
+  return sessions.some((session) => tabDot(session));
 }
 
-export function useMostUrgentDot(sessions: readonly AgentSession[]): TabDot | null {
+export function useAnyChatDot(sessions: readonly AgentSession[]): boolean {
   const [, setTick] = React.useState(0);
   const dot = overflowDotOf(sessions);
   const dotRef = React.useRef(dot);
@@ -392,7 +379,7 @@ interface BrandIconProps {
   faceSrc?: string;
   faceSize?: "xs" | "s";
   status: AgentSessionStatus;
-  dot: TabDot | null;
+  dot: boolean;
   onCloseOnHover?: () => void;
 }
 
@@ -453,12 +440,10 @@ const BrandIcon: React.FC<BrandIconProps> = ({
         </Button>
       )}
       {dot && (
-        <span
-          aria-hidden
+        <AttentionDot
           className={cn(
-            "tw-absolute -tw-right-0.5 -tw-top-0.5 tw-size-1.5 tw-rounded-full tw-ring-1 tw-ring-[var(--background-primary)]",
-            onCloseOnHover && "group-hover:tw-hidden",
-            DOT_CLASS[dot]
+            "tw-absolute -tw-right-0.5 -tw-top-0.5 tw-ring-1 tw-ring-[var(--background-primary)]",
+            onCloseOnHover && "group-hover:tw-hidden"
           )}
         />
       )}
@@ -482,7 +467,7 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
   onClose,
 }) => {
   const [open, setOpen] = React.useState(false);
-  const dot = useMostUrgentDot(sessions);
+  const dot = useAnyChatDot(sessions);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
@@ -493,7 +478,7 @@ const OverflowMenu: React.FC<OverflowMenuProps> = ({
           aria-label={`Show ${sessions.length} more chat${sessions.length === 1 ? "" : "s"}`}
         >
           <MoreHorizontal className="tw-size-4" />
-          {dot && <CornerChatDot dot={dot} />}
+          {dot && <CornerChatDot />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="tw-w-64">

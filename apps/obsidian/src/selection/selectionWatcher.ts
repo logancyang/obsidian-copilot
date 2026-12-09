@@ -53,9 +53,20 @@ function watchEveryDocument(plugin: Plugin, watchDocument: (doc: Document) => vo
   // On an app restart Copilot can finish starting before the workspace exists, so the windows are read once it loads.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1080
   const { workspace } = plugin.app;
+  let unloaded = false;
+  plugin.register(() => {
+    unloaded = true;
+  });
   workspace.onLayoutReady(() => {
+    // A start that failed before the layout loaded already unloaded the plugin, which would keep these listeners forever.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1120
+    if (unloaded) return;
     const openDocs = new Set([workspace.rootSplit.doc]);
-    workspace.iterateAllLeaves((leaf) => openDocs.add(leaf.getContainer().doc));
+    // A truthy return stops the scan of a split, which skipped every popout after the first.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1120
+    workspace.iterateAllLeaves((leaf) => {
+      openDocs.add(leaf.getContainer().doc);
+    });
     openDocs.forEach(watchDocument);
     plugin.registerEvent(workspace.on("window-open", (win) => watchDocument(win.doc)));
   });
