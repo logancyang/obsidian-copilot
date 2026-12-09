@@ -138,9 +138,9 @@ export const StopTaskButton: React.FC<{
           <Square className="tw-size-3 tw-fill-current" />
         </Button>
       </TooltipTrigger>
-      {disabled ? (
-        <TooltipContent side="left">{STOP_UNAVAILABLE_UNTIL_STARTED}</TooltipContent>
-      ) : null}
+      <TooltipContent side="left">
+        {disabled ? STOP_UNAVAILABLE_UNTIL_STARTED : label}
+      </TooltipContent>
     </Tooltip>
   );
 };

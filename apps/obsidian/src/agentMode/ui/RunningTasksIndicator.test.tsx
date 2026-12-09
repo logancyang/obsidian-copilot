@@ -15,6 +15,7 @@ import React from "react";
 const ISSUE_749 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/749";
 const ISSUE_748 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/748";
 const ISSUE_948 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/948";
+const ISSUE_1123 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1123";
 const OUTPUT = "/tmp/tasks/task-2.output";
 
 function renderIndicator(
@@ -146,6 +147,14 @@ describe("RunningTasksIndicator", () => {
     expect(onStopTask).toHaveBeenCalledTimes(1);
     expect(onStopTask).toHaveBeenCalledWith("task-2");
     expect(onOpenTask).not.toHaveBeenCalled();
+  });
+
+  it(`names an enabled stop control in its hover tooltip, since its trigger hides Obsidian's aria-label tooltip (${ISSUE_1123})`, async () => {
+    renderIndicator({ defaultOpen: true, onStopTask: jest.fn(), tasks: [makeTask()] });
+
+    fireEvent.focus(screen.getByRole("button", { name: "Stop task" }));
+
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Stop task");
   });
 
   it(`shows a launched task's stop control disabled with the reason until the agent names the task, then enables the same control in place (${ISSUE_749})`, async () => {
