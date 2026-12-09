@@ -304,17 +304,7 @@ export class AgentSetupApi {
       }
     }
 
-    const added: Array<{ wireId: string; configuredModelId: string }> = [];
-    for (const info of infos) {
-      const current = matches.get(info);
-      if (!current) {
-        const configuredModelId = await this.#models.add({ providerId, info });
-        if (!autoEnrollFilter || autoEnrollFilter.has(info.id)) {
-          await this.#backends.enableModel(agentType, configuredModelId);
-        }
-        added.push({ wireId: info.id, configuredModelId });
-        continue;
-      }
+    for (const [info, current] of matches) {
       if (
         current.info.id !== info.id ||
         current.info.displayName !== info.displayName ||
@@ -324,6 +314,16 @@ export class AgentSetupApi {
           info: { id: info.id, displayName: info.displayName, description: info.description },
         });
       }
+    }
+
+    const added: Array<{ wireId: string; configuredModelId: string }> = [];
+    for (const info of infos) {
+      if (matches.has(info)) continue;
+      const configuredModelId = await this.#models.add({ providerId, info });
+      if (!autoEnrollFilter || autoEnrollFilter.has(info.id)) {
+        await this.#backends.enableModel(agentType, configuredModelId);
+      }
+      added.push({ wireId: info.id, configuredModelId });
     }
 
     const removed: Array<{ wireId: string; configuredModelId: string }> = [];

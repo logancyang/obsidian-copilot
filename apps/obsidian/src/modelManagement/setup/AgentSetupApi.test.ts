@@ -436,6 +436,30 @@ describe("AgentSetupApi", () => {
       expect(h.enabledFor("claude")).toEqual([fable52]);
     });
 
+    it("keeps the saved model's entry and adds the new model switched off when an alias moves to a newer model listed first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        apiKey: null,
+        wireModelIds: ["fable"],
+        fallbackDisplayNames: { fable: "Fable 5.2" },
+      });
+      const fable52 = h.configuredModelId(reg.providerId, "fable");
+
+      const result = await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["fable", "claude-fable-5-2"],
+        fallbackDisplayNames: { fable: "Fable 5.3", "claude-fable-5-2": "Fable 5.2" },
+      });
+
+      const fable53 = h.configuredModelId(reg.providerId, "fable");
+      expect(h.configuredModelId(reg.providerId, "claude-fable-5-2")).toBe(fable52);
+      expect(result).toEqual({ added: [fable53], removed: [] });
+      expect(h.enabledFor("claude")).toEqual([fable52]);
+    });
+
     it("matches models by id when their names are not unique, so same-named models keep their own entries", async () => {
       const h = makeHarness();
       const reg = await h.api.registerAgentProvider({
