@@ -5,6 +5,7 @@ jest.mock("obsidian", () => {
   return {
     ...actual,
     editorInfoField: StateField.define<unknown>({ create: () => null, update: (value) => value }),
+    FileView: class FileView {},
     MarkdownView: class MarkdownView {},
   };
 });
@@ -28,7 +29,7 @@ import {
   type StateField,
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, MarkdownView, type App, type Plugin } from "obsidian";
+import { editorInfoField, FileView, MarkdownView, type App, type Plugin } from "obsidian";
 import { installDOMRect } from "@/selection/testing/domRect";
 
 const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/597";
@@ -40,6 +41,7 @@ const ISSUE_1100 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1102";
 const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
 const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1120";
+const ISSUE_1126 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1126";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -75,11 +77,31 @@ function readingNote(text: string, popoutDocs: Document[] = []) {
   const preview = document.createElement("div");
   preview.textContent = text;
   document.body.append(preview);
-  const view = { file: research, getMode: () => "preview", previewMode: { containerEl: preview } };
+  const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
+    file: research,
+    getMode: () => "preview",
+    previewMode: { containerEl: preview },
+  });
   const app = {
     workspace: { ...mainWindowWorkspace(popoutDocs), getActiveViewOfType: () => view },
   } as unknown as App;
   return { preview, app };
+}
+
+function openFileView(text: string, viewType: string) {
+  const page = document.createElement("div");
+  page.textContent = text;
+  document.body.append(page);
+  const view = Object.assign(Object.create(FileView.prototype) as FileView, {
+    file: { path: "Papers/Attention.pdf", basename: "Attention" },
+    containerEl: page,
+    contentEl: page,
+    getViewType: () => viewType,
+  });
+  const app = {
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => view },
+  } as unknown as App;
+  return { page, app };
 }
 
 function drawingSource(shapes: string) {
@@ -142,13 +164,13 @@ function editingNote(text: string, ranges: SelectionRange[], { source = false } 
   });
   jest.spyOn(cm, "coordsAtPos").mockReturnValue(CARET);
   cm.focus();
-  const view = {
+  const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
     file: research,
     containerEl,
     editor: { cm },
     getMode: () => "source",
     getState: () => ({ mode: "source", source }),
-  };
+  });
   const app = {
     workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => view },
   } as unknown as App;
@@ -660,13 +682,36 @@ describe("selectionWatcher", () => {
       unload();
     });
 
-    it(`offers nothing in a Canvas card's text, which belongs to no Markdown view (${ISSUE_1100})`, () => {
-      const card = document.createElement("div");
-      card.textContent = "First idea";
-      document.body.append(card);
-      const app = {
-        workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => null },
-      } as unknown as App;
+    it(`offers text selected in a PDF without source lines or Quick Ask, under the PDF's path (${ISSUE_1126})`, () => {
+      const { page, app } = openFileView("Attention is all you need", "pdf");
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      selectText(page.firstChild!, 9);
+      page.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quotes: [
+            expect.objectContaining({
+              content: "Attention",
+              quoted: true,
+              noteTitle: "Attention",
+              notePath: "Papers/Attention.pdf",
+              startLine: 0,
+              endLine: 0,
+            }),
+          ],
+          quickAskEditor: null,
+        })
+      );
+      expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);
+      unload();
+    });
+
+    it(`offers nothing in a Canvas card's text, which belongs to neither a Markdown view nor a PDF (${ISSUE_1100})`, () => {
+      const { page: card, app } = openFileView("First idea", "canvas");
       const { plugin, unload } = fakePlugin(app);
       const onSelect = jest.fn<void, [NoteSelection]>();
 
