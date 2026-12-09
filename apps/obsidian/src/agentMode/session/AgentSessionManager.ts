@@ -97,7 +97,7 @@ import type {
 import type { BackendStartServices } from "./descriptor";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
-export const IDLE_SESSION_SHUTDOWN_MS = 15 * 60_000;
+export const IDLE_SESSION_SHUTDOWN_MS = 60 * 60_000;
 export const MAX_LOADED_SESSIONS = 5;
 
 function sessionRefFromFrontmatter(

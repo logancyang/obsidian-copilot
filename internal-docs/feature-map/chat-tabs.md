@@ -31,7 +31,7 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 - Overflow dot: with enough tabs that the chat above sits in `Show N more chats`, the button shows the same dot until you open that chat.
 - Close untouched: close the past chat's tab without sending anything. The tab goes away; its row in Recent chats stays but no longer offers `Shut down`.
 - Close worked-in: send a message in a tab, wait for the reply, close the tab. Its row still offers `Shut down`, and opening it brings back the same conversation.
-- Idle stop: close a worked-in tab as above and wait 15 minutes. Its row no longer offers `Shut down`; opening it resumes the conversation after a short start.
+- Idle stop: close a worked-in tab as above and wait an hour. Its row no longer offers `Shut down`; opening it resumes the conversation after a short start.
 - Title: in a new Claude chat, send `Help me plan a week in Iceland with two kids`. The tab shows the message, then a few seconds after the reply a short title such as "Iceland family trip plan". A Codex chat does the same. Rename the tab and send another message: the tab keeps your name.
 - Rename: right-click a tab, choose Rename, type a name, press Enter. The tab shows the new name.
 - Overflow: with three or more tabs, narrow the pane. `Show N more chats` lists the tabs that no longer fit.
@@ -45,4 +45,4 @@ Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command
 - Closing Copilot Chat stops the agent of every untouched chat in a background tab, so those tabs are gone when Copilot Chat opens again.
 - A tab shows its teammate's face with every license, and with none; when the teammate's folder is deleted, the tab shows its agent's icon.
 - Every running agent costs memory, a few hundred MB each for Claude. Tabs do not come back after Obsidian restarts.
-- A chat without a tab, left running after its tab closed or opened while Copilot Chat was closed, stops its agent after 15 minutes unused, unless it is responding, waiting on the user, has an unread result or holds unsent text. Once more than five chats have a running agent, the tab-less chat unused longest stops first. A chat in a tab never stops this way.
+- A chat without a tab, left running after its tab closed or opened while Copilot Chat was closed, stops its agent after an hour unused, unless it is responding, waiting on the user, has an unread result or holds unsent text. Once more than five chats have a running agent, the tab-less chat unused longest stops first. A chat in a tab never stops this way.
