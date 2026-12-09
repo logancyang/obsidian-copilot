@@ -650,6 +650,9 @@ export class AgentSessionManager {
   }
 
   async markRead(chatId: string): Promise<void> {
+    // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+    if (this.getWaitingChatIds().has(chatId)) return;
     for (const [internalId, session] of this.sessions) {
       if (this.recentChatIdsForSession(internalId, session).includes(chatId)) {
         session.clearNeedsAttention();
@@ -1803,6 +1806,9 @@ export class AgentSessionManager {
     session: AgentSession,
     sessionId = session.getBackendSessionId()
   ): void {
+    // A chat whose agent waits on the user stays unread until the request is answered, so a glance does not hide that the agent is stuck.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+    if (session.getStatus() === "awaiting_permission") return;
     session.clearNeedsAttention();
     const index = this.opts.sessionIndex;
     if (!sessionId || !index) return;
@@ -2881,7 +2887,11 @@ export class AgentSessionManager {
       onStatusChanged: (next) => {
         const wasRunning = prev === "running";
         const isRunning = next === "running";
+        // Allow, deny and Stop each resume the waiting turn; a turn that fails while waiting keeps the chat unread.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+        const answered = prev === "awaiting_permission" && isRunning;
         prev = next;
+        if (answered) this.endWait(session);
         void this.flushDeferredBackendRestartIfReady(session.backendId);
         // Only a turn that actually ran can newly demand attention.
         // https://github.com/logancyang/obsidian-copilot/issues/2987
@@ -2895,6 +2905,16 @@ export class AgentSessionManager {
       },
     });
     this.getSessionState(session.internalId).attentionUnsub = unsubscribe;
+  }
+
+  private endWait(session: AgentSession): void {
+    session.clearNeedsAttention();
+    const index = this.opts.sessionIndex;
+    const sessionId = session.getBackendSessionId();
+    if (!index || !sessionId) return;
+    void index.endWait(session.backendId, sessionId).then((ended) => {
+      if (ended) this.markHistoryChanged();
+    });
   }
 
   private recordTurnEnd(session: AgentSession): void {

@@ -908,6 +908,7 @@ function makeIndexStorage() {
 }
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
 function buildIndexedManager(storage = makeIndexStorage()) {
@@ -923,6 +924,17 @@ async function finishBackgroundReply(
   const sessions = await createActiveAndBackgroundSessions(mgr);
   getSessionTestHandle(sessions.background).setMessages([{ message: "The budget is $8k." }], true);
   endTurn(sessions.background, endStatus);
+  await jest.advanceTimersByTimeAsync(2000);
+  return sessions;
+}
+
+async function leaveBackgroundWaiting(
+  mgr: AgentSessionManager
+): Promise<{ active: AgentSession; background: AgentSession }> {
+  const sessions = await createActiveAndBackgroundSessions(mgr);
+  getSessionTestHandle(sessions.background).setPendingPermissionCount(1);
+  getSessionTestHandle(sessions.background).setMessages([{ message: "I'll run it." }], true);
+  endTurn(sessions.background, "awaiting_permission");
   await jest.advanceTimersByTimeAsync(2000);
   return sessions;
 }
@@ -1630,6 +1642,34 @@ describe("AgentSessionManager", () => {
         expect(session.getNeedsAttention()).toBe(false);
       });
 
+      it(`clears a waiting chat's unread state once the user answers, denies or stops, which each resume its turn, and drops the request from its saved summary (${ISSUE_1063})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await leaveBackgroundWaiting(mgr);
+        mgr.setActiveSession(background.internalId);
+        const handle = getSessionTestHandle(background);
+        const saved = untilHistoryChanged(mgr);
+
+        handle.setPendingPermissionCount(0);
+        handle.setStatus("running");
+        await saved;
+
+        expect(background.getNeedsAttention()).toBe(false);
+        const entry = await index.getEntry(background.backendId, background.getBackendSessionId()!);
+        expect(entry?.unread).toBeUndefined();
+        expect(entry?.reply).toBeUndefined();
+      });
+
+      it(`keeps a waiting chat unread when its turn fails before the user answers (${ISSUE_1063})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await leaveBackgroundWaiting(mgr);
+
+        getSessionTestHandle(background).setStatus("error");
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(background.getNeedsAttention()).toBe(true);
+        expect(await savedUnread(index, background)).toBe(true);
+      });
+
       it.each([
         ["no Agent Chat is open", "none"],
         ["a modal outside the chat has focus", "outside"],
@@ -2284,6 +2324,18 @@ describe("AgentSessionManager", () => {
         await cleared;
 
         expect(await savedUnread(index, background)).toBeUndefined();
+      });
+
+      it(`keeps a chat waiting on the user unread after the user opens it and leaves (${ISSUE_1063})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { active, background } = await leaveBackgroundWaiting(mgr);
+
+        mgr.setActiveSession(background.internalId);
+        mgr.setActiveSession(active.internalId);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(background.getNeedsAttention()).toBe(true);
+        expect(await savedUnread(index, background)).toBe(true);
       });
 
       it(`saves a reply as read when the user opens its chat while the reply is still being saved (${ISSUE_1059})`, async () => {
@@ -3938,6 +3990,16 @@ describe("AgentSessionManager", () => {
         await manager.markRead("chats/agent__launch.md");
 
         expect((await index.getEntry("opencode", "s1"))?.unread).toBeUndefined();
+      });
+
+      it(`leaves a chat waiting on the user unread (${ISSUE_1063})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await leaveBackgroundWaiting(mgr);
+
+        await mgr.markRead(nativeIdOf(background));
+
+        expect(background.getNeedsAttention()).toBe(true);
+        expect(await savedUnread(index, background)).toBe(true);
       });
     });
 
