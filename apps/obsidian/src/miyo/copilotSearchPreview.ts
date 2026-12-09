@@ -49,7 +49,9 @@ export async function renderCopilotSearchPreview(
     cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
     text: `${file.path} · Modified ${DateTime.fromMillis(file.stat.mtime).toRelative()}`,
   });
-  const body = pane.createDiv({ cls: "markdown-rendered" });
+  const body = pane.createDiv({
+    cls: "markdown-preview-view markdown-rendered tw-h-auto tw-overflow-visible tw-p-0",
+  });
   const component = new Component();
   component.load();
   signal.addEventListener("abort", () => {

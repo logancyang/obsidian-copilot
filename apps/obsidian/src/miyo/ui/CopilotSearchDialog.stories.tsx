@@ -85,7 +85,9 @@ function mountSamplePreview(pane: HTMLElement): () => void {
     cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
     text: "Meetings/Meeting with Kowalczyk.md · Modified 3 days ago",
   });
-  const body = pane.createDiv({ cls: "markdown-rendered" });
+  const body = pane.createDiv({
+    cls: "markdown-preview-view markdown-rendered tw-h-auto tw-overflow-visible tw-p-0",
+  });
   body.createEl("h1", { text: "Meeting with Kowalczyk" });
   body.createEl("p", { text: "Call with Anna Kowalczyk (Baltic Freight) and her ops lead." });
   body.createEl("p", {

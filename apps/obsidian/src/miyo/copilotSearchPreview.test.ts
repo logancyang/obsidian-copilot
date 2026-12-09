@@ -98,6 +98,16 @@ describe("copilotSearchPreview", () => {
       ]);
     });
 
+    it("renders the note in Obsidian's reading-view container, so the theme's text font and reading-view styles apply", async () => {
+      const pane = document.createElement("div");
+
+      await preview(appReading(), pane, result("Projects/Warehouse expansion research.md")).done;
+
+      const body = jest.mocked(renderMarkdown).mock.calls[0][2];
+      expect(body.classList).toContain("markdown-preview-view");
+      expect(body.classList).toContain("markdown-rendered");
+    });
+
     it("shows a PDF, canvas or image through Obsidian's own embed of the file, without reading it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
       const app = appReading();
 
