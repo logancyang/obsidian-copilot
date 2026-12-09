@@ -38,7 +38,7 @@ function findPassage(root: HTMLElement, snippet: string): Range | null {
   return range;
 }
 
-export async function renderNoteSearchPreview(
+export async function renderCopilotSearchPreview(
   app: App,
   pane: HTMLElement,
   { file, snippet }: NoteMatch,

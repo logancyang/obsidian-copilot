@@ -98,8 +98,8 @@ jest.mock("@/agentMode/agentModelDiscovery", () => ({ wireAgentModelDiscovery: j
 jest.mock("@/editor/noteQuoteHighlights", () => ({ watchNoteQuoteHighlights: jest.fn() }));
 jest.mock("@/commands/contextMenu", () => ({ registerContextMenu: jest.fn() }));
 jest.mock("@/connectors/connectionManager");
-jest.mock("@/miyo/openMiyoNoteSearch", () => ({
-  openMiyoNoteSearch: jest.fn().mockResolvedValue(undefined),
+jest.mock("@/miyo/openCopilotSearch", () => ({
+  openCopilotSearch: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("@/connectors/custom/customConnectors");
 
@@ -156,7 +156,7 @@ import { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { START_AGENT_CHAT_COMMAND_ID } from "@/agents/startAgentChatCommand";
 import { ConnectorTools } from "@/connectors/connectorTools";
 import { CustomConnectors } from "@/connectors/custom/customConnectors";
-import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
+import { openCopilotSearch } from "@/miyo/openCopilotSearch";
 
 function createPluginUnderTest(calls: string[]) {
   const plugin = Object.create(CopilotPlugin.prototype) as CopilotPlugin;
@@ -266,7 +266,7 @@ describe("main", () => {
 
         await plugin.openCopilotSearch();
 
-        expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient);
+        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient);
       });
     });
 

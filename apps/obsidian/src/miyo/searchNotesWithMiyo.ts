@@ -105,7 +105,7 @@ export function recentlyEditedFiles(files: readonly TFile[]): readonly NoteMatch
     .map((file) => ({ file, miyoScore: null, snippet: null }));
 }
 
-export function createNoteSearch(
+export function createCopilotSearch(
   app: App,
   // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
   // The index is built once per dialog so typing stays responsive in a 10,000-file vault.

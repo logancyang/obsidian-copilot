@@ -1,14 +1,14 @@
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import type { Meta, StoryObj } from "@/lib/story";
 import {
-  NoteSearchDialog,
-  type NoteSearchDialogProps,
-  type NoteSearchRow,
-  NoteSearchSetupDialog,
-} from "@/miyo/ui/NoteSearchDialog";
+  CopilotSearchDialog,
+  type CopilotSearchDialogProps,
+  type CopilotSearchRow,
+  CopilotSearchSetupDialog,
+} from "@/miyo/ui/CopilotSearchDialog";
 import React from "react";
 
-const ROWS: readonly NoteSearchRow[] = [
+const ROWS: readonly CopilotSearchRow[] = [
   {
     id: "Meetings/Meeting with Kowalczyk.md",
     name: "Meeting with Kowalczyk",
@@ -47,7 +47,7 @@ const ROWS: readonly NoteSearchRow[] = [
   { id: "Inbox.md", name: "Inbox", badge: null, folder: "", score: null },
 ];
 
-const RECENT_ROWS: readonly NoteSearchRow[] = [
+const RECENT_ROWS: readonly CopilotSearchRow[] = [
   { id: "Inbox.md", name: "Inbox", badge: null, folder: "", score: null },
   {
     id: "Meetings/Meeting with Kowalczyk.md",
@@ -101,10 +101,10 @@ function mountSamplePreview(pane: HTMLElement): () => void {
   };
 }
 
-function SizedDialog(props: NoteSearchDialogProps) {
+function SizedDialog(props: CopilotSearchDialogProps) {
   return (
     <div className="tw-h-[36rem]">
-      <NoteSearchDialog {...props} />
+      <CopilotSearchDialog {...props} />
     </div>
   );
 }
@@ -130,20 +130,20 @@ const meta = {
   parameters: {
     gallery: { host: "modal", layout: "fullscreen", modalClass: "copilot-modal-full-bleed" },
   },
-} satisfies Meta<NoteSearchDialogProps>;
+} satisfies Meta<CopilotSearchDialogProps>;
 export default meta;
 
-export const Results: StoryObj<NoteSearchDialogProps> = {};
+export const Results: StoryObj<CopilotSearchDialogProps> = {};
 
-export const Loading: StoryObj<NoteSearchDialogProps> = {
+export const Loading: StoryObj<CopilotSearchDialogProps> = {
   args: { query: "kowalczyk freight contract renewal", loading: true },
 };
 
-export const RecentlyEdited: StoryObj<NoteSearchDialogProps> = {
+export const RecentlyEdited: StoryObj<CopilotSearchDialogProps> = {
   args: { query: "", rows: RECENT_ROWS, heading: "Recently edited" },
 };
 
-export const RecentlyEditedWhileFirstQueryLoads: StoryObj<NoteSearchDialogProps> = {
+export const RecentlyEditedWhileFirstQueryLoads: StoryObj<CopilotSearchDialogProps> = {
   args: {
     query: "kowalczyk",
     rows: RECENT_ROWS,
@@ -152,18 +152,18 @@ export const RecentlyEditedWhileFirstQueryLoads: StoryObj<NoteSearchDialogProps>
   },
 };
 
-export const Prompt: StoryObj<NoteSearchDialogProps> = {
+export const Prompt: StoryObj<CopilotSearchDialogProps> = {
   args: { query: "", rows: [], mountPreview: null },
 };
 
-export const NoMatches: StoryObj<NoteSearchDialogProps> = {
+export const NoMatches: StoryObj<CopilotSearchDialogProps> = {
   args: { query: "zzqx", rows: [], mountPreview: null, emptyText: "No matching notes." },
 };
 
 function SizedSetupDialog({ remote }: { remote: boolean }) {
   return (
     <div className="tw-h-[36rem]">
-      <NoteSearchSetupDialog
+      <CopilotSearchSetupDialog
         placeholder="Search notes by meaning..."
         remote={remote}
         miyoDownloadUrl={createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog")}
@@ -173,10 +173,10 @@ function SizedSetupDialog({ remote }: { remote: boolean }) {
   );
 }
 
-export const MiyoNotSetUp: StoryObj<NoteSearchDialogProps> = {
+export const MiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
   render: () => <SizedSetupDialog remote={false} />,
 };
 
-export const MiyoNotSetUpOnMobile: StoryObj<NoteSearchDialogProps> = {
+export const MiyoNotSetUpOnMobile: StoryObj<CopilotSearchDialogProps> = {
   render: () => <SizedSetupDialog remote />,
 };
