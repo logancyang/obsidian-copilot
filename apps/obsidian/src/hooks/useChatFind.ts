@@ -68,11 +68,18 @@ export function findTextRanges(root: Element, query: string): Range[] {
 
 const USER_SCROLL_EVENTS = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
 
-function scrollToRange(range: Range): void {
+function scrollToRange(range: Range, row: HTMLElement): void {
   const rect = range.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+  // A wide table or code block in a message scrolls sideways on its own, so the match centers across it and down the transcript. https://github.com/logancyang/obsidian-copilot/issues/4867
   const textEl = range.startContainer.parentElement;
-  const scroller = textEl && getScrollableParent(textEl);
-  if (!scroller || (rect.width === 0 && rect.height === 0)) return;
+  const inner = textEl && getScrollableParent(textEl);
+  if (inner && row.contains(inner)) {
+    const box = inner.getBoundingClientRect();
+    inner.scrollLeft += rect.left + rect.width / 2 - (box.left + box.width / 2);
+  }
+  const scroller = getScrollableParent(row);
+  if (!scroller) return;
   const view = scroller.getBoundingClientRect();
   scroller.scrollTop += rect.top + rect.height / 2 - (view.top + view.height / 2);
 }
@@ -99,10 +106,10 @@ function useFindHighlights(
     const current = layer(CURRENT_FIND_HIGHLIGHT, 1);
     // Older messages keep rendering and resizing after a jump and push the match away, so the view follows it until the user scrolls. https://github.com/logancyang/obsidian-copilot/issues/4867
     let following = true;
-    let currentRange: Range | undefined;
+    let currentMatch: { range: Range; row: HTMLElement } | undefined;
     const stopFollowing = () => (following = false);
     const follow = () => {
-      if (following && currentRange) scrollToRange(currentRange);
+      if (following && currentMatch) scrollToRange(currentMatch.range, currentMatch.row);
     };
     const resizes = new ResizeObserver(follow);
     let drawn: [Highlight, Range][] = [];
@@ -110,14 +117,14 @@ function useFindHighlights(
     const draw = () => {
       clear();
       drawn = [];
-      currentRange = undefined;
+      currentMatch = undefined;
       for (const row of scopeEl.querySelectorAll<HTMLElement>(MESSAGE_SELECTOR)) {
         resizes.observe(row);
         const ranges = findTextRanges(row, query);
         const at =
           row.dataset.messageId === targetId ? Math.min(targetOccurrence, ranges.length - 1) : -1;
         ranges.forEach((range, i) => drawn.push([i === at ? current : all, range]));
-        if (at >= 0) currentRange = ranges[at];
+        if (at >= 0) currentMatch = { range: ranges[at], row };
       }
       drawn.forEach(([highlight, range]) => highlight.add(range));
       follow();
