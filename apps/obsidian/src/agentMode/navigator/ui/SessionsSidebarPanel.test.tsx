@@ -8,9 +8,9 @@ import {
 } from "@/agentMode/navigator/ui/testing/sessionsSidebarFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { AppContext } from "@/context";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { App, Notice } from "obsidian";
-import React from "react";
+import React, { useState } from "react";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -60,15 +60,41 @@ function baseProps(
     onProjectDeleted: jest.fn(),
     onClose: jest.fn(),
     onViewArchived: jest.fn(),
+    resolveImageSrc: (image: string) => image,
+    onMarkRead: jest.fn(),
+    activityOn: false,
+    onToggleActivity: jest.fn(),
+    activityFilter: "all",
+    onActivityFilterChange: jest.fn(),
     ...overrides,
   };
+}
+
+function PanelWithActivityState(props: React.ComponentProps<typeof SessionsSidebarPanel>) {
+  const [activityOn, setActivityOn] = useState(props.activityOn);
+  const [activityFilter, setActivityFilter] = useState(props.activityFilter);
+  return (
+    <SessionsSidebarPanel
+      {...props}
+      activityOn={activityOn}
+      onToggleActivity={() => {
+        props.onToggleActivity();
+        setActivityOn((on) => !on);
+      }}
+      activityFilter={activityFilter}
+      onActivityFilterChange={(filter) => {
+        props.onActivityFilterChange(filter);
+        setActivityFilter(filter);
+      }}
+    />
+  );
 }
 
 function renderPanel(overrides: Partial<React.ComponentProps<typeof SessionsSidebarPanel>> = {}) {
   const props = baseProps(overrides);
   render(
     <AppContext.Provider value={new App()}>
-      <SessionsSidebarPanel {...props} />
+      <PanelWithActivityState {...props} />
     </AppContext.Provider>
   );
   return props;
@@ -584,6 +610,197 @@ describe("SessionsSidebarPanel", () => {
       });
     });
 
+    describe("activity", () => {
+      const ACTIVITY = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1062";
+      const TITLES = ["Alpha notes", "Bravo plan", "Charlie draft", "Delta review"];
+      const items = [
+        sidebarChat("chats/alpha.md", "Alpha notes", 50, { lastReplyAt: 3_000, unread: true }),
+        sidebarChat("chats/bravo.md", "Bravo plan", 40, {
+          lastReplyAt: 1_000,
+          pinnedAt: 4,
+          projectId: "p1",
+        }),
+        sidebarChat("chats/charlie.md", "Charlie draft", 30, {
+          lastReplyAt: 2_000,
+          unread: true,
+          reply: { kind: "waiting", text: "Bash: echo hi", images: [] },
+        }),
+        sidebarChat("chats/delta.md", "Delta review", 20, { lastReplyAt: 4_000 }),
+      ];
+      const bell = () => screen.getByRole("button", { name: /activity/ });
+      const cards = () =>
+        screen
+          .getAllByRole("button")
+          .filter((button) => button.parentElement?.hasAttribute("data-recent-chat-card"));
+      const cardTitles = () =>
+        cards().map((card) => TITLES.find((title) => card.textContent!.includes(title)));
+      const card = (title: string) => cards().find((each) => each.textContent!.includes(title))!;
+      const cardActions = (title: string) => within(card(title).parentElement!);
+
+      it(`starts with the bell off and the groups shown, and counts the unread chats beside it for ${ACTIVITY}`, () => {
+        renderPanel({ items, projects: projects(1) });
+
+        expect(bell().getAttribute("aria-pressed")).toBe("false");
+        expect(bell().textContent).toBe("2");
+        expect(bell().getAttribute("aria-label")).toBe("Show activity, 2 unread");
+        expect(section("Pinned")).toBeTruthy();
+        expect(cards()).toEqual([]);
+      });
+
+      it(`shows no count beside the bell when no chat is unread for ${ACTIVITY}`, () => {
+        renderPanel({ items: items.map((item) => ({ ...item, unread: undefined })) });
+
+        expect(bell().textContent).toBe("");
+        expect(bell().getAttribute("aria-label")).toBe("Show activity");
+      });
+
+      it(`replaces Pinned, Projects and Recents with every chat as a card, newest reply first, and keeps the count while pressed for ${ACTIVITY}`, () => {
+        renderPanel({ items, projects: projects(1) });
+
+        fireEvent.click(bell());
+
+        expect(bell().getAttribute("aria-pressed")).toBe("true");
+        expect(bell().getAttribute("aria-label")).toBe("Hide activity, 2 unread");
+        expect(screen.queryByRole("region")).toBeNull();
+        expect(cardTitles()).toEqual([
+          "Delta review",
+          "Alpha notes",
+          "Charlie draft",
+          "Bravo plan",
+        ]);
+        expect(within(card("Bravo plan")).getByText("Project 1")).toBeTruthy();
+      });
+
+      it(`asks to toggle Activity from the bell, and restores the groups when it is pressed again, for ${ACTIVITY}`, () => {
+        const { onToggleActivity } = renderPanel({ items, projects: projects(1) });
+
+        fireEvent.click(bell());
+        fireEvent.click(bell());
+
+        expect(onToggleActivity).toHaveBeenCalledTimes(2);
+        expect(section("Recents")).toBeTruthy();
+        expect(cards()).toEqual([]);
+      });
+
+      it(`marks only unread cards as unread, highlights the open chat's card, and opens a card's chat by its history id for ${ACTIVITY}`, () => {
+        const { onOpenChat } = renderPanel({ items, activeChatIds: new Set(["chats/delta.md"]) });
+        fireEvent.click(bell());
+
+        expect(cards().map((each) => !!within(each).queryByText("Unread result"))).toEqual([
+          false,
+          true,
+          true,
+          false,
+        ]);
+        expect(card("Delta review").getAttribute("aria-current")).toBe("true");
+        fireEvent.click(card("Alpha notes"));
+        expect(onOpenChat).toHaveBeenCalledWith("chats/alpha.md");
+      });
+
+      it("shows each card's status with the same icon as its chat's row, and the time on a read idle card, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1122", () => {
+        renderPanel({
+          items,
+          waitingChatIds: new Set(["chats/charlie.md"]),
+          runningChatIds: new Set(["chats/delta.md"]),
+        });
+        fireEvent.click(bell());
+
+        expect(within(card("Alpha notes")).getByText("Unread result")).toBeTruthy();
+        expect(within(card("Charlie draft")).getByText("Waiting for permission")).toBeTruthy();
+        expect(within(card("Delta review")).getByText("Responding")).toBeTruthy();
+        expect(
+          within(card("Bravo plan")).queryByText(/Unread result|Waiting|Responding/)
+        ).toBeNull();
+      });
+
+      it(`offers Mark as read only on an unread card that is not waiting on the user, and Archive on every card, for ${ACTIVITY}`, () => {
+        const actions = inertChatActions({ onSetChatArchived: jest.fn(async () => {}) });
+        const { onMarkRead, onOpenChat } = renderPanel({
+          items,
+          actions,
+          waitingChatIds: new Set(["chats/charlie.md"]),
+        });
+        fireEvent.click(bell());
+
+        expect(
+          cardActions("Delta review").queryByRole("button", { name: "Mark as read" })
+        ).toBeNull();
+        expect(
+          cardActions("Charlie draft").queryByRole("button", { name: "Mark as read" })
+        ).toBeNull();
+        fireEvent.click(cardActions("Alpha notes").getByRole("button", { name: "Mark as read" }));
+        fireEvent.click(cardActions("Bravo plan").getByRole("button", { name: "Archive chat" }));
+
+        expect(onMarkRead).toHaveBeenCalledWith("chats/alpha.md");
+        expect(actions.onSetChatArchived).toHaveBeenCalledWith("chats/bravo.md", true);
+        expect(onOpenChat).not.toHaveBeenCalled();
+      });
+
+      it(`lists only unread chats and the open chat under Unread, and every chat again under All, in the Filter activity switch, for ${ACTIVITY}`, () => {
+        const { onActivityFilterChange } = renderPanel({
+          items,
+          activeChatIds: new Set(["chats/bravo.md"]),
+        });
+        fireEvent.click(bell());
+
+        expect(screen.getByRole("radiogroup", { name: "Filter activity" })).toBeTruthy();
+        fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
+        expect(onActivityFilterChange).toHaveBeenCalledWith("unread");
+        expect(cardTitles()).toEqual(["Alpha notes", "Charlie draft", "Bravo plan"]);
+
+        fireEvent.click(screen.getByRole("radio", { name: "All" }));
+        expect(cardTitles()).toEqual([
+          "Delta review",
+          "Alpha notes",
+          "Charlie draft",
+          "Bravo plan",
+        ]);
+      });
+
+      it(`moves focus to the All / Unread switch when the last focused card leaves Unread, so a keyboard user keeps their place, for ${ACTIVITY}`, () => {
+        const panel = (listed: ChatHistoryItem[]) => (
+          <AppContext.Provider value={new App()}>
+            <PanelWithActivityState {...baseProps({ items: listed })} />
+          </AppContext.Provider>
+        );
+        const { rerender } = render(panel([items[0], items[3]]));
+        fireEvent.click(bell());
+        fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
+        cardActions("Alpha notes").getByRole("button", { name: "Mark as read" }).focus();
+
+        rerender(panel([{ ...items[0], unread: undefined }, items[3]]));
+
+        expect(screen.getByText("No unread chats")).toBeTruthy();
+        expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Unread" }));
+      });
+
+      it(`says so when there is nothing to list under All or Unread for ${ACTIVITY}`, () => {
+        renderPanel({ items: [] });
+        fireEvent.click(bell());
+        expect(screen.getByText("No chats yet")).toBeTruthy();
+
+        cleanup();
+        renderPanel({ items: [items[3]] });
+        fireEvent.click(bell());
+        fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
+
+        expect(screen.getByText("No unread chats")).toBeTruthy();
+      });
+
+      it(`lists matching chats as rows while searching, and hides the All / Unread switch, for ${ACTIVITY}`, () => {
+        renderPanel({ items });
+        fireEvent.click(bell());
+        fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
+        fireEvent.change(screen.getByPlaceholderText("Search chats..."), {
+          target: { value: "Bravo" },
+        });
+
+        expect(cards()).toEqual([]);
+        expect(screen.getByRole("button", { name: /^Bravo plan/ })).toBeTruthy();
+        expect(screen.queryByRole("radiogroup")).toBeNull();
+      });
+    });
+
     describe("new project", () => {
       const plusButton = () =>
         within(section("Projects")).getByRole("button", { name: "New project" });
@@ -704,7 +921,7 @@ describe("SessionsSidebarPanel", () => {
     });
 
     describe("header", () => {
-      it("right-aligns New chat, then search, options and Close Copilot Navigator on one row, with no Copilot title, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+      it("right-aligns New chat, then the activity bell, search, options and Close Copilot Navigator on one row, with no Copilot title, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103 and https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", () => {
         renderPanel();
 
         const headerRow = screen.getByRole("button", { name: "New chat" }).parentElement!;
@@ -715,7 +932,13 @@ describe("SessionsSidebarPanel", () => {
           within(headerRow)
             .getAllByRole("button")
             .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-        ).toEqual(["New chat", "Search chats", "Sidebar options", "Close Copilot Navigator"]);
+        ).toEqual([
+          "New chat",
+          "Show activity",
+          "Search chats",
+          "Sidebar options",
+          "Close Copilot Navigator",
+        ]);
         expect(screen.queryByRole("heading", { name: "Copilot" })).toBeNull();
       });
 
