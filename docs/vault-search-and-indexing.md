@@ -80,7 +80,7 @@ The scope is a retrieval preference, not a security boundary. Keep Miyo's regist
 
 ### Copilot search
 
-Run **Open Copilot search** from the command palette and type what the note is about. Copilot search uses Miyo to find notes in this vault by meaning, not only by their names, and lists them most relevant first. Files whose names contain at least half the words you typed also appear. A word can have one wrong, missing, extra or swapped letter, or two in a word of 8 letters or more; words of 3 letters or fewer must match exactly. Files hidden by Obsidian's **Excluded files** setting are not listed. Press **Enter** to open a note, or **Cmd/Ctrl+Enter** to open it in a new tab. The command appears while Miyo is connected.
+Run **Open Copilot search** from the command palette and type what the note is about. Copilot search uses Miyo to find notes in this vault by meaning, not only by their names, and lists them most relevant first. Files whose names contain at least half the words you typed also appear. A word can have one wrong, missing, extra or swapped letter, or two in a word of 8 letters or more; words of 3 letters or fewer must match exactly. Files hidden by Obsidian's **Excluded files** setting are not listed. Each result shows the file's name and folder. Files other than Markdown notes, such as PDFs and canvases, show their type next to the name. Notes Miyo found also show a line from the note. Press **Enter** to open a note, or **Cmd/Ctrl+Enter** to open it in a new tab. The command appears while Miyo is connected.
 
 Copilot search is a preview for Supporters. Without Supporter access, the command opens a dialog with **Already a Supporter? Enter your license key** and **See plans**.
 
