@@ -440,6 +440,14 @@ export class AgentChatPersistenceManager {
     if (!file) return;
     // Recent Chats reloads as soon as the rename resolves, and showed the old title while
     // Obsidian was still re-reading the note. https://github.com/logancyang/obsidian-copilot/issues/3555
+    await this.patchAndAwaitCache(file, { topic }, (frontmatter) => frontmatter?.topic === topic);
+  }
+
+  private async patchAndAwaitCache(
+    file: TFile,
+    updates: Record<string, string | number | null>,
+    isCached: (frontmatter: Record<string, unknown> | undefined) => boolean
+  ): Promise<void> {
     const { metadataCache } = this.app;
     let markReread!: () => void;
     const reread = new Promise<void>((resolve) => (markReread = resolve));
@@ -447,8 +455,8 @@ export class AgentChatPersistenceManager {
       if (changed.path === file.path) markReread();
     });
     try {
-      await patchFrontmatter(this.app, fileId, { topic });
-      if (metadataCache.getFileCache(file)?.frontmatter?.topic !== topic) await reread;
+      await patchFrontmatter(this.app, file.path, updates);
+      if (!isCached(metadataCache.getFileCache(file)?.frontmatter)) await reread;
     } finally {
       metadataCache.offref(ref);
     }
@@ -475,10 +483,20 @@ export class AgentChatPersistenceManager {
   ): Promise<void> {
     // A row whose note was moved or deleted must fail a pin or archive instead of showing a flag that was never written.
     // https://github.com/logancyang/obsidian-copilot/issues/3195
-    if (!(this.app.vault.getAbstractFileByPath(fileId) instanceof TFile)) {
+    const file = this.app.vault.getAbstractFileByPath(fileId);
+    if (!(file instanceof TFile)) {
       throw new Error(`Chat note not found: ${fileId}`);
     }
-    await patchFrontmatter(this.app, fileId, updates);
+    // Chat history reads the flag from Obsidian's cache when it has one, so the Navigator dot reloading right after an
+    // archive would still count the chat until Obsidian re-reads the note.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+    await this.patchAndAwaitCache(
+      file,
+      updates,
+      (frontmatter) =>
+        !frontmatter ||
+        Object.entries(updates).every(([key, value]) => frontmatter[key] === (value ?? undefined))
+    );
   }
 
   async deleteFile(fileId: string): Promise<void> {
