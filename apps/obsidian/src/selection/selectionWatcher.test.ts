@@ -39,6 +39,7 @@ const ISSUE_1086 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1100 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1100";
 const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1102";
 const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
+const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1120";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -47,8 +48,11 @@ function mainWindowWorkspace(popoutDocs: Document[] = []) {
     on: jest.fn(),
     onLayoutReady: (callback: () => void) => callback(),
     rootSplit: { doc: document },
-    iterateAllLeaves: (visit: (leaf: unknown) => void) =>
-      [document, ...popoutDocs].forEach((doc) => visit({ getContainer: () => ({ doc }) })),
+    // Like Obsidian, a truthy return stops the scan of that leaf's split. https://github.com/Brevilabs/obsidian-copilot-private/issues/1120
+    iterateAllLeaves: (visit: (leaf: unknown) => unknown) =>
+      [[document], popoutDocs].forEach((split) =>
+        split.some((doc) => visit({ getContainer: () => ({ doc }) }))
+      ),
   };
 }
 
@@ -337,6 +341,45 @@ describe("selectionWatcher", () => {
         expect.objectContaining({ content: "box2 ellipse" }),
       ]);
       unload();
+    });
+
+    it(`reads clicks in every popout already open when the layout loads, not only the first (${ISSUE_1120})`, () => {
+      const popouts = ["Popout 1", "Popout 2"].map((title) =>
+        document.implementation.createHTMLDocument(title)
+      );
+      const { app, loadLayout } = workspaceBeforeLayout(popouts);
+      const { plugin, unload } = fakePlugin(app);
+      let source = drawingSource("box1 rectangle");
+
+      watchSelections(plugin, [() => source]);
+      loadLayout();
+      for (const [index, popout] of popouts.entries()) {
+        source = drawingSource(`box${index + 1} in ${popout.title}`);
+        popout.dispatchEvent(new Event("pointerup"));
+        jest.advanceTimersByTime(500);
+        expect(getSelectedTextContexts()).toEqual([
+          expect.objectContaining({ content: `box${index + 1} in ${popout.title}` }),
+        ]);
+      }
+      unload();
+    });
+
+    it(`attaches no listeners when the plugin unloads before the layout loads, as after a failed start (${ISSUE_1120})`, () => {
+      const popout = document.implementation.createHTMLDocument("Popout");
+      const { app, loadLayout } = workspaceBeforeLayout([popout]);
+      const { plugin, unload } = fakePlugin(app);
+      const source = jest.fn(() => drawingSource("box1 rectangle"));
+
+      watchSelections(plugin, [source]);
+      unload();
+      loadLayout();
+      document.dispatchEvent(new Event("pointerup"));
+      popout.dispatchEvent(new Event("keyup"));
+      jest.advanceTimersByTime(500);
+
+      expect(source).not.toHaveBeenCalled();
+      expect(getSelectedTextContexts()).toEqual([]);
+      expect(app.workspace.on).not.toHaveBeenCalled();
     });
 
     it("ignores clicks and key presses while no input source has a selection to read", () => {
