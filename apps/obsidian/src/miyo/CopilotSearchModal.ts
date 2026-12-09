@@ -1,21 +1,25 @@
 import { FULL_BLEED_MODAL_CLASS } from "@/components/modals/ReactModal";
 import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
-import { type AiScoreTone, NoteSearchDialog, type NoteSearchRow } from "@/miyo/ui/NoteSearchDialog";
-import { renderNoteSearchPreview } from "@/miyo/noteSearchPreview";
+import {
+  type AiScoreTone,
+  CopilotSearchDialog,
+  type CopilotSearchRow,
+} from "@/miyo/ui/CopilotSearchDialog";
+import { renderCopilotSearchPreview } from "@/miyo/copilotSearchPreview";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { createPluginRoot } from "@/utils/react/createPluginRoot";
 import { type App, Keymap, Modal, Platform, type TFile } from "obsidian";
 import { createElement } from "react";
 import type { Root } from "react-dom/client";
 
-export const MIYO_NOTE_SEARCH_PLACEHOLDER = "Search notes by meaning...";
-export const MIYO_NOTE_SEARCH_PROMPT = "Type what the note is about.";
-export const MIYO_NOTE_SEARCH_NO_MATCHES = "No matching notes.";
-export const MIYO_NOTE_SEARCH_NOT_REGISTERED =
+export const COPILOT_SEARCH_PLACEHOLDER = "Search notes by meaning...";
+export const COPILOT_SEARCH_PROMPT = "Type what the note is about.";
+export const COPILOT_SEARCH_NO_MATCHES = "No matching notes.";
+export const COPILOT_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
-export const MIYO_NOTE_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
-export const MIYO_NOTE_SEARCH_RECENTS_LABEL = "Recently edited";
+export const COPILOT_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
+export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
 
@@ -40,7 +44,7 @@ function aiScoreTone(percent: number): AiScoreTone {
   return "weak";
 }
 
-function toRow({ file, aiScore }: NoteMatch): NoteSearchRow {
+function toRow({ file, aiScore }: NoteMatch): CopilotSearchRow {
   const percent = aiScore === undefined ? null : Math.round(aiScore * 100);
   return {
     id: file.path,
@@ -55,15 +59,15 @@ function toRow({ file, aiScore }: NoteMatch): NoteSearchRow {
   };
 }
 
-export class MiyoNoteSearchModal extends Modal {
+export class CopilotSearchModal extends Modal {
   private query = "";
   private wantedQuery = "";
   private running: Promise<void> | null = null;
   private shownQuery: string | null = null;
   private rows: readonly NoteMatch[];
-  private rowViews: readonly NoteSearchRow[];
-  private emptyText = MIYO_NOTE_SEARCH_PROMPT;
-  private heading: string | null = MIYO_NOTE_SEARCH_RECENTS_LABEL;
+  private rowViews: readonly CopilotSearchRow[];
+  private emptyText = COPILOT_SEARCH_PROMPT;
+  private heading: string | null = COPILOT_SEARCH_RECENTS_LABEL;
   private activeIndex = 0;
   private previewed: NoteMatch | null = null;
   private mountPreview: ((pane: HTMLElement) => () => void) | null = null;
@@ -115,7 +119,7 @@ export class MiyoNoteSearchModal extends Modal {
     this.shownQuery = null;
     this.dropPendingWork();
     if (!wanted) {
-      this.show(this.recentFiles, MIYO_NOTE_SEARCH_PROMPT, MIYO_NOTE_SEARCH_RECENTS_LABEL);
+      this.show(this.recentFiles, COPILOT_SEARCH_PROMPT, COPILOT_SEARCH_RECENTS_LABEL);
       return Promise.resolve();
     }
     // A keystroke that returned to the query Miyo was still answering cancelled that query's pause and left its list loading, so the pause restarts with every keystroke.
@@ -137,9 +141,9 @@ export class MiyoNoteSearchModal extends Modal {
   private render(): void {
     this.updatePreview(this.rows[this.activeIndex] ?? null);
     this.root?.render(
-      createElement(NoteSearchDialog, {
+      createElement(CopilotSearchDialog, {
         query: this.query,
-        placeholder: MIYO_NOTE_SEARCH_PLACEHOLDER,
+        placeholder: COPILOT_SEARCH_PLACEHOLDER,
         rows: this.rowViews,
         heading: this.heading,
         activeIndex: this.activeIndex,
@@ -161,7 +165,7 @@ export class MiyoNoteSearchModal extends Modal {
     this.mountPreview = row
       ? (pane) => {
           const rendering = new AbortController();
-          renderNoteSearchPreview(this.app, pane, row, rendering.signal).catch((error) =>
+          renderCopilotSearchPreview(this.app, pane, row, rendering.signal).catch((error) =>
             logError(`Could not preview ${row.file.path}`, error)
           );
           return () => rendering.abort();
@@ -217,17 +221,17 @@ export class MiyoNoteSearchModal extends Modal {
           const rows = await this.rankNotes(query);
           if (query !== this.wantedQuery) continue;
           this.shownQuery = query;
-          return this.show(rows, MIYO_NOTE_SEARCH_NO_MATCHES);
+          return this.show(rows, COPILOT_SEARCH_NO_MATCHES);
         } catch (error) {
-          logError("Miyo note search failed", error);
+          logError("Copilot search failed", error);
           if (query !== this.wantedQuery) continue;
           // Only a vault-scoped 404 says Miyo lacks this vault; anything else is an unreachable or failing Miyo.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
           return this.show(
             EMPTY_MIYO_NOTE_MATCHES,
             error instanceof MiyoRequestError && error.status === 404
-              ? MIYO_NOTE_SEARCH_NOT_REGISTERED
-              : MIYO_NOTE_SEARCH_UNAVAILABLE
+              ? COPILOT_SEARCH_NOT_REGISTERED
+              : COPILOT_SEARCH_UNAVAILABLE
           );
         }
       }

@@ -1,14 +1,14 @@
 import { AppContext } from "@/context";
 import { verifyEntitlement, type EntitlementFeature } from "@/entitlement";
-import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
+import { CopilotSearchModal } from "@/miyo/CopilotSearchModal";
 import { AiBooster } from "@/miyo/searchBoost/reranker";
-import { createNoteSearch, recentlyEditedFiles } from "@/miyo/searchNotesWithMiyo";
+import { createCopilotSearch, recentlyEditedFiles } from "@/miyo/searchNotesWithMiyo";
 import {
-  MIYO_NOTE_SEARCH_UPSELL_TITLE,
-  MiyoNoteSearchSetupModal,
-  MiyoNoteSearchUpsellModal,
-  openMiyoNoteSearch,
-} from "@/miyo/openMiyoNoteSearch";
+  COPILOT_SEARCH_UPSELL_TITLE,
+  CopilotSearchSetupModal,
+  CopilotSearchUpsellModal,
+  openCopilotSearch,
+} from "@/miyo/openCopilotSearch";
 import { indexSearchableFiles } from "@/miyo/searchNotesWithMiyo";
 import { verifyCachedEntitlement } from "@/plusUtils";
 import { setSettings } from "@/settings/model";
@@ -32,11 +32,11 @@ jest.mock("@/LLMProviders/brevilabsClient", () => ({
 }));
 
 const mockSearchableFiles = { files: [], matchFileNames: jest.fn() };
-const mockNoteSearch = jest.fn();
+const mockCopilotSearch = jest.fn();
 const mockRecentFiles = [{ file: { path: "Inbox.md" }, miyoScore: null, snippet: null }];
 jest.mock("@/miyo/searchNotesWithMiyo", () => ({
   indexSearchableFiles: jest.fn(() => mockSearchableFiles),
-  createNoteSearch: jest.fn(() => mockNoteSearch),
+  createCopilotSearch: jest.fn(() => mockCopilotSearch),
   recentlyEditedFiles: jest.fn(() => mockRecentFiles),
 }));
 
@@ -46,9 +46,9 @@ jest.mock("@/miyo/searchBoost/reranker", () => ({
 }));
 
 const mockOpenSearch = jest.fn();
-jest.mock("@/miyo/MiyoNoteSearchModal", () => ({
-  MIYO_NOTE_SEARCH_PLACEHOLDER: "Search notes by meaning...",
-  MiyoNoteSearchModal: jest.fn(() => ({ open: mockOpenSearch })),
+jest.mock("@/miyo/CopilotSearchModal", () => ({
+  COPILOT_SEARCH_PLACEHOLDER: "Search notes by meaning...",
+  CopilotSearchModal: jest.fn(() => ({ open: mockOpenSearch })),
 }));
 
 jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
@@ -105,17 +105,17 @@ async function signIn(features: EntitlementFeature[] | null): Promise<void> {
   await verifyCachedEntitlement();
 }
 
-describe("openMiyoNoteSearch", () => {
+describe("openCopilotSearch", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     openedModals.length = 0;
     mockValidateLicenseKey.mockResolvedValue({ isValid: undefined });
   });
 
-  describe("MiyoNoteSearchUpsellModal", () => {
+  describe("CopilotSearchUpsellModal", () => {
     describe("renderContent()", () => {
       it("pitches Copilot search under the Supporter preview title with plan and license key actions", () => {
-        const modal = new MiyoNoteSearchUpsellModal(app);
+        const modal = new CopilotSearchUpsellModal(app);
 
         render(
           <AppContext.Provider value={app}>{modal["renderContent"](jest.fn())}</AppContext.Provider>
@@ -131,10 +131,10 @@ describe("openMiyoNoteSearch", () => {
     });
   });
 
-  describe("MiyoNoteSearchSetupModal", () => {
+  describe("CopilotSearchSetupModal", () => {
     describe("renderContent()", () => {
-      function renderSetup(): MiyoNoteSearchSetupModal {
-        const modal = new MiyoNoteSearchSetupModal(app);
+      function renderSetup(): CopilotSearchSetupModal {
+        const modal = new CopilotSearchSetupModal(app);
         render(
           <AppContext.Provider value={app}>
             {modal["renderContent"](modal.close)}
@@ -181,18 +181,18 @@ describe("openMiyoNoteSearch", () => {
     });
   });
 
-  describe("openMiyoNoteSearch()", () => {
+  describe("openCopilotSearch()", () => {
     it("opens the search dialog for a Supporter, with AI boost and the recently edited files sharing the search's file index, and counts the use in the license check", async () => {
       await signIn(["miyo_note_search"]);
 
-      await openMiyoNoteSearch(app, rerankClient);
+      await openCopilotSearch(app, rerankClient);
 
-      expect(createNoteSearch).toHaveBeenCalledWith(app, mockSearchableFiles);
+      expect(createCopilotSearch).toHaveBeenCalledWith(app, mockSearchableFiles);
       expect(AiBooster).toHaveBeenCalledWith(app, mockSearchableFiles, rerankClient);
       expect(recentlyEditedFiles).toHaveBeenCalledWith(mockSearchableFiles.files);
-      expect(MiyoNoteSearchModal).toHaveBeenCalledWith(
+      expect(CopilotSearchModal).toHaveBeenCalledWith(
         app,
-        mockNoteSearch,
+        mockCopilotSearch,
         mockBooster,
         mockRecentFiles
       );
@@ -215,12 +215,12 @@ describe("openMiyoNoteSearch", () => {
         await signIn(features);
         setSettings({ enableMiyo });
 
-        await openMiyoNoteSearch(app, rerankClient);
+        await openCopilotSearch(app, rerankClient);
 
         expect(openedModals).toEqual([
-          expect.objectContaining({ title: MIYO_NOTE_SEARCH_UPSELL_TITLE }),
+          expect.objectContaining({ title: COPILOT_SEARCH_UPSELL_TITLE }),
         ]);
-        expect(MiyoNoteSearchModal).not.toHaveBeenCalled();
+        expect(CopilotSearchModal).not.toHaveBeenCalled();
       }
     );
 
@@ -236,11 +236,11 @@ describe("openMiyoNoteSearch", () => {
         await signIn(["miyo_note_search"]);
         setSettings(settings);
 
-        await openMiyoNoteSearch(app, rerankClient);
+        await openCopilotSearch(app, rerankClient);
 
-        expect(openedModals).toEqual([expect.any(MiyoNoteSearchSetupModal)]);
+        expect(openedModals).toEqual([expect.any(CopilotSearchSetupModal)]);
         expect(indexSearchableFiles).not.toHaveBeenCalled();
-        expect(MiyoNoteSearchModal).not.toHaveBeenCalled();
+        expect(CopilotSearchModal).not.toHaveBeenCalled();
       }
     );
   });

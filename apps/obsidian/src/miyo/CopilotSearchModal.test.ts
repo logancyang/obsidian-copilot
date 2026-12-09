@@ -2,22 +2,22 @@ import { logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import {
   AI_BOOST_SETTLE_MS,
-  MIYO_NOTE_SEARCH_NO_MATCHES,
-  MIYO_NOTE_SEARCH_NOT_REGISTERED,
-  MIYO_NOTE_SEARCH_PROMPT,
-  MIYO_NOTE_SEARCH_RECENTS_LABEL,
-  MIYO_NOTE_SEARCH_UNAVAILABLE,
-  MiyoNoteSearchModal,
+  COPILOT_SEARCH_NO_MATCHES,
+  COPILOT_SEARCH_NOT_REGISTERED,
+  COPILOT_SEARCH_PROMPT,
+  COPILOT_SEARCH_RECENTS_LABEL,
+  COPILOT_SEARCH_UNAVAILABLE,
+  CopilotSearchModal,
   type NoteBooster,
-} from "@/miyo/MiyoNoteSearchModal";
+} from "@/miyo/CopilotSearchModal";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { act, fireEvent, within } from "@testing-library/react";
 import { type App, type Modifier, TFile } from "obsidian";
 
 jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn() }));
 
-jest.mock("@/miyo/noteSearchPreview", () => ({
-  renderNoteSearchPreview: jest.fn(
+jest.mock("@/miyo/copilotSearchPreview", () => ({
+  renderCopilotSearchPreview: jest.fn(
     async (_app: unknown, pane: HTMLElement, { file }: NoteMatch, signal: AbortSignal) => {
       const shown = pane.createEl("output", { text: file.path });
       signal.addEventListener("abort", () => shown.remove());
@@ -79,22 +79,22 @@ function openModal(
   booster: NoteBooster = idleBooster(),
   app: App = appWithLeaf().app,
   recentFiles: readonly NoteMatch[] = EMPTY_MIYO_NOTE_MATCHES
-): MiyoNoteSearchModal {
-  const modal = new MiyoNoteSearchModal(app, search, booster, recentFiles);
+): CopilotSearchModal {
+  const modal = new CopilotSearchModal(app, search, booster, recentFiles);
   document.body.append(modal.containerEl);
   act(() => {
-    MiyoNoteSearchModal.prototype.onOpen.call(modal);
+    CopilotSearchModal.prototype.onOpen.call(modal);
   });
   return modal;
 }
 
-function closeModal(modal: MiyoNoteSearchModal): void {
+function closeModal(modal: CopilotSearchModal): void {
   act(() => {
-    MiyoNoteSearchModal.prototype.onClose.call(modal);
+    CopilotSearchModal.prototype.onClose.call(modal);
   });
 }
 
-function type(modal: MiyoNoteSearchModal, query: string): Promise<void> {
+function type(modal: CopilotSearchModal, query: string): Promise<void> {
   let pending!: Promise<void>;
   act(() => {
     pending = modal.search(query);
@@ -102,7 +102,7 @@ function type(modal: MiyoNoteSearchModal, query: string): Promise<void> {
   return pending;
 }
 
-async function typeAndWait(modal: MiyoNoteSearchModal, query: string): Promise<void> {
+async function typeAndWait(modal: CopilotSearchModal, query: string): Promise<void> {
   const pending = type(modal, query);
   await act(() => pending);
 }
@@ -113,50 +113,50 @@ async function settle(ms = AI_BOOST_SETTLE_MS): Promise<void> {
 
 const HUMAN_KEYSTROKE_GAP_MS = 150;
 
-async function searchAndWait(modal: MiyoNoteSearchModal, query: string): Promise<void> {
+async function searchAndWait(modal: CopilotSearchModal, query: string): Promise<void> {
   const typed = type(modal, query);
   await settle();
   await act(() => typed);
 }
 
-function dialog(modal: MiyoNoteSearchModal) {
+function dialog(modal: CopilotSearchModal) {
   return within(modal.contentEl);
 }
 
-function shown(modal: MiyoNoteSearchModal): string[] {
+function shown(modal: CopilotSearchModal): string[] {
   return dialog(modal)
     .queryAllByRole("option")
     .map((option) => option.textContent ?? "");
 }
 
-function emptyText(modal: MiyoNoteSearchModal): string | null {
+function emptyText(modal: CopilotSearchModal): string | null {
   return dialog(modal).queryAllByRole("option").length > 0
     ? null
     : (dialog(modal).getByRole("listbox").textContent ?? "");
 }
 
-function isBusy(modal: MiyoNoteSearchModal): boolean {
+function isBusy(modal: CopilotSearchModal): boolean {
   return dialog(modal).getByRole("listbox").getAttribute("aria-busy") === "true";
 }
 
-function isDimmed(modal: MiyoNoteSearchModal): boolean {
+function isDimmed(modal: CopilotSearchModal): boolean {
   return dialog(modal).getByRole("listbox").classList.contains("tw-opacity-60");
 }
 
-function hasSpinner(modal: MiyoNoteSearchModal): boolean {
+function hasSpinner(modal: CopilotSearchModal): boolean {
   return modal.contentEl.querySelector(".tw-animate-spin") !== null;
 }
 
-function listName(modal: MiyoNoteSearchModal): string {
+function listName(modal: CopilotSearchModal): string {
   const labelId = dialog(modal).getByRole("listbox").getAttribute("aria-labelledby") ?? "";
   return document.getElementById(labelId)?.textContent ?? "";
 }
 
-function previewed(modal: MiyoNoteSearchModal): string | null {
+function previewed(modal: CopilotSearchModal): string | null {
   return dialog(modal).queryByRole("status")?.textContent ?? null;
 }
 
-function press(modal: MiyoNoteSearchModal, key: string, modifiers: Modifier[] = []): void {
+function press(modal: CopilotSearchModal, key: string, modifiers: Modifier[] = []): void {
   const registered = jest
     .mocked(modal.scope.register)
     .mock.calls.find(
@@ -195,7 +195,7 @@ async function scoreShown(aiScore: number): Promise<{ text: string; tone: string
   return { text: score.textContent ?? "", tone: tone?.[1] ?? "none" };
 }
 
-describe("MiyoNoteSearchModal", () => {
+describe("CopilotSearchModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
@@ -206,7 +206,7 @@ describe("MiyoNoteSearchModal", () => {
     document.body.replaceChildren();
   });
 
-  describe("MiyoNoteSearchModal", () => {
+  describe("CopilotSearchModal", () => {
     describe("constructor()", () => {
       it("moves the highlight and the preview down and up with the arrow keys, wrapping at either end", () => {
         const { modal } = openWithRecentFiles([match("A.md"), match("B.md"), match("C.md")]);
@@ -281,7 +281,7 @@ describe("MiyoNoteSearchModal", () => {
 
         expect(dialog(modal).getByRole<HTMLInputElement>("combobox").value).toBe("");
         expect(shown(modal)).toEqual(["Inbox", "Q3 invoicesPDFDocs", "Kowalczyk CRMCRM"]);
-        expect(listName(modal)).toBe(MIYO_NOTE_SEARCH_RECENTS_LABEL);
+        expect(listName(modal)).toBe(COPILOT_SEARCH_RECENTS_LABEL);
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe("Inbox");
         expect(previewed(modal)).toBe("Inbox.md");
         expect(isDimmed(modal)).toBe(false);
@@ -291,7 +291,7 @@ describe("MiyoNoteSearchModal", () => {
       it("shows the prompt and no preview when the vault has no file to list", () => {
         const modal = openModal(jest.fn());
 
-        expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
+        expect(emptyText(modal)).toBe(COPILOT_SEARCH_PROMPT);
         expect(previewed(modal)).toBeNull();
       });
 
@@ -492,7 +492,7 @@ describe("MiyoNoteSearchModal", () => {
         await settle(1);
         await act(() => typed);
 
-        expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_NO_MATCHES);
+        expect(emptyText(modal)).toBe(COPILOT_SEARCH_NO_MATCHES);
         expect(booster.rerank).not.toHaveBeenCalled();
       });
 
@@ -595,8 +595,8 @@ describe("MiyoNoteSearchModal", () => {
       });
 
       it.each([
-        [new MiyoRequestError(404, "Folder not registered"), MIYO_NOTE_SEARCH_NOT_REGISTERED],
-        [new Error("connection refused"), MIYO_NOTE_SEARCH_UNAVAILABLE],
+        [new MiyoRequestError(404, "Folder not registered"), COPILOT_SEARCH_NOT_REGISTERED],
+        [new Error("connection refused"), COPILOT_SEARCH_UNAVAILABLE],
       ])(
         "explains a failed search instead of reporting no matches (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)",
         async (error, message) => {

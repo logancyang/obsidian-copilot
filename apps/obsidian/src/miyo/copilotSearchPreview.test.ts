@@ -1,4 +1,4 @@
-import { renderNoteSearchPreview } from "@/miyo/noteSearchPreview";
+import { renderCopilotSearchPreview } from "@/miyo/copilotSearchPreview";
 import type { NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { renderMarkdown } from "@/utils/renderMarkdown";
 import { type App, Component, TFile } from "obsidian";
@@ -59,11 +59,11 @@ function deferredText() {
 
 function preview(app: App, pane: HTMLElement, match: NoteMatch) {
   const rendering = new AbortController();
-  const done = renderNoteSearchPreview(app, pane, match, rendering.signal);
+  const done = renderCopilotSearchPreview(app, pane, match, rendering.signal);
   return { done, abort: () => rendering.abort() };
 }
 
-describe("noteSearchPreview", () => {
+describe("copilotSearchPreview", () => {
   const { getBoundingClientRect } = Range.prototype;
   beforeAll(() => {
     Range.prototype.getBoundingClientRect = paragraphTop;
@@ -76,7 +76,7 @@ describe("noteSearchPreview", () => {
     jest.mocked(renderMarkdown).mockImplementation(renderAsParagraphs);
   });
 
-  describe("renderNoteSearchPreview()", () => {
+  describe("renderCopilotSearchPreview()", () => {
     it("renders a Markdown note the way Obsidian renders it, from the note's own path with its Dataview queries, under a loaded component, below the note's path and age", async () => {
       const load = jest.spyOn(Component.prototype, "load");
       const pane = document.createElement("div");

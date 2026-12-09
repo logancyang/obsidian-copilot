@@ -1,13 +1,13 @@
 import {
-  NoteSearchDialog,
-  type NoteSearchDialogProps,
-  type NoteSearchRow,
-  NoteSearchSetupDialog,
-} from "@/miyo/ui/NoteSearchDialog";
+  CopilotSearchDialog,
+  type CopilotSearchDialogProps,
+  type CopilotSearchRow,
+  CopilotSearchSetupDialog,
+} from "@/miyo/ui/CopilotSearchDialog";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 
-const ROWS: readonly NoteSearchRow[] = [
+const ROWS: readonly CopilotSearchRow[] = [
   {
     id: "Meetings/Meeting with Kowalczyk.md",
     name: "Meeting with Kowalczyk",
@@ -25,8 +25,8 @@ const ROWS: readonly NoteSearchRow[] = [
   { id: "Inbox.md", name: "Inbox", badge: null, folder: "", score: null },
 ];
 
-function renderDialog(overrides: Partial<NoteSearchDialogProps> = {}) {
-  const props: NoteSearchDialogProps = {
+function renderDialog(overrides: Partial<CopilotSearchDialogProps> = {}) {
+  const props: CopilotSearchDialogProps = {
     query: "kowalczyk",
     placeholder: "Search notes by meaning...",
     rows: ROWS,
@@ -42,11 +42,11 @@ function renderDialog(overrides: Partial<NoteSearchDialogProps> = {}) {
     onChoose: jest.fn(),
     ...overrides,
   };
-  const view = render(<NoteSearchDialog {...props} />);
+  const view = render(<CopilotSearchDialog {...props} />);
   return {
     ...props,
-    rerender: (changes: Partial<NoteSearchDialogProps>) =>
-      view.rerender(<NoteSearchDialog {...props} {...changes} />),
+    rerender: (changes: Partial<CopilotSearchDialogProps>) =>
+      view.rerender(<CopilotSearchDialog {...props} {...changes} />),
   };
 }
 
@@ -58,12 +58,12 @@ function rowLines(option: HTMLElement): string[][] {
   );
 }
 
-describe("NoteSearchDialog", () => {
+describe("CopilotSearchDialog", () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = jest.fn();
   });
 
-  describe("NoteSearchDialog()", () => {
+  describe("CopilotSearchDialog()", () => {
     it("shows each result as its name, a type badge for files that are not Markdown notes and the AI score, over its folder, with no snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", () => {
       renderDialog();
 
@@ -259,13 +259,13 @@ describe("NoteSearchDialog", () => {
     });
   });
 
-  describe("NoteSearchSetupDialog()", () => {
+  describe("CopilotSearchSetupDialog()", () => {
     const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1113";
 
     function renderSetup(remote: boolean) {
       const onSetUp = jest.fn();
       render(
-        <NoteSearchSetupDialog
+        <CopilotSearchSetupDialog
           placeholder="Search notes by meaning..."
           remote={remote}
           miyoDownloadUrl="https://www.miyo.md/?utm_medium=miyo_note_search_dialog"

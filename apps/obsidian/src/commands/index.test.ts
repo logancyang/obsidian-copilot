@@ -282,7 +282,7 @@ describe("commands", () => {
       }
     );
 
-    it("registers Open Copilot search under the original command id, also while Miyo is not connected, so existing hotkeys still open note search and it can open on the Miyo setup guidance (https://github.com/Brevilabs/obsidian-copilot-private/issues/1113)", () => {
+    it("registers Open Copilot search under open-copilot-search, also while Miyo is not connected, so it can open on the Miyo setup guidance (https://github.com/Brevilabs/obsidian-copilot-private/issues/1113)", () => {
       const commands: Command[] = [];
       const plugin = {
         addCommand: jest.fn((command: Command) => commands.push(command)),
@@ -290,11 +290,11 @@ describe("commands", () => {
       } as unknown as CopilotPlugin;
 
       registerCommands(plugin, jest.fn());
-      const command = commands.find(({ id }) => id === COMMAND_IDS.SEARCH_NOTES_WITH_MIYO);
+      const command = commands.find(({ id }) => id === COMMAND_IDS.OPEN_COPILOT_SEARCH);
       command?.callback?.();
 
       expect(command).toMatchObject({
-        id: "search-notes-with-miyo",
+        id: "open-copilot-search",
         name: "Open Copilot search",
         icon: "search",
       });

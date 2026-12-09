@@ -237,7 +237,7 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
 
   // Registered without Miyo too, so the dialog can guide the user to set Miyo up.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-  addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () => plugin.openCopilotSearch());
+  addCommand(plugin, COMMAND_IDS.OPEN_COPILOT_SEARCH, () => plugin.openCopilotSearch());
 
   addCommand(plugin, COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION, async () => {
     await plugin.loadCopilotChatHistory();

@@ -5,7 +5,7 @@ import React, { useEffect, useId, useRef } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
 
-export interface NoteSearchRow {
+export interface CopilotSearchRow {
   readonly id: string;
   readonly name: string;
   readonly badge: string | null;
@@ -13,10 +13,10 @@ export interface NoteSearchRow {
   readonly score: { readonly percent: number; readonly tone: AiScoreTone } | null;
 }
 
-export interface NoteSearchDialogProps {
+export interface CopilotSearchDialogProps {
   query: string;
   placeholder: string;
-  rows: readonly NoteSearchRow[];
+  rows: readonly CopilotSearchRow[];
   heading: string | null;
   activeIndex: number;
   loading: boolean;
@@ -66,7 +66,7 @@ function KeyHint({ keys, action }: { keys: string; action: string }) {
   );
 }
 
-export function NoteSearchDialog({
+export function CopilotSearchDialog({
   query,
   placeholder,
   rows,
@@ -80,7 +80,7 @@ export function NoteSearchDialog({
   onClear,
   onHighlight,
   onChoose,
-}: NoteSearchDialogProps) {
+}: CopilotSearchDialogProps) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -235,19 +235,19 @@ export function NoteSearchDialog({
   );
 }
 
-export interface NoteSearchSetupDialogProps {
+export interface CopilotSearchSetupDialogProps {
   placeholder: string;
   remote: boolean;
   miyoDownloadUrl: string;
   onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
-export function NoteSearchSetupDialog({
+export function CopilotSearchSetupDialog({
   placeholder,
   remote,
   miyoDownloadUrl,
   onSetUp,
-}: NoteSearchSetupDialogProps) {
+}: CopilotSearchSetupDialogProps) {
   const id = useId();
   // Mobile can't discover a Miyo running on the device, so there it connects only to a Miyo server's address.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113

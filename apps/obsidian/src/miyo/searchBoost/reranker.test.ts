@@ -160,7 +160,7 @@ describe("reranker", () => {
 
         expect(filesWith("@/LLMProviders/brevilabsClient")).toEqual([]);
         expect(filesWith("this.client.rerank(")).toEqual([path.join("searchBoost", "reranker.ts")]);
-        expect(filesWith("new AiBooster(")).toEqual(["openMiyoNoteSearch.ts"]);
+        expect(filesWith("new AiBooster(")).toEqual(["openCopilotSearch.ts"]);
       });
     });
 
