@@ -282,11 +282,7 @@ describe("commands", () => {
       }
     );
 
-    it("registers Open Copilot search under the original command id so existing hotkeys still open note search for this app", () => {
-      jest.mocked(getSettings).mockReturnValue({
-        enableMiyo: true,
-        miyoServerUrl: "http://miyo.local",
-      } as ReturnType<typeof getSettings>);
+    it("registers Open Copilot search under the original command id, also while Miyo is not connected, so existing hotkeys still open note search and it can open on the Miyo setup guidance (https://github.com/Brevilabs/obsidian-copilot-private/issues/1113)", () => {
       const commands: Command[] = [];
       const plugin = {
         addCommand: jest.fn((command: Command) => commands.push(command)),
@@ -302,6 +298,7 @@ describe("commands", () => {
         name: "Open Copilot search",
         icon: "search",
       });
+      expect(commands.map(({ id }) => id)).not.toContain(COMMAND_IDS.REFRESH_MIYO_INDEX);
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
     });
   });

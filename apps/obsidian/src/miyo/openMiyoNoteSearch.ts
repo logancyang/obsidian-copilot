@@ -1,6 +1,7 @@
-import { ReactModal } from "@/components/modals/ReactModal";
+import { FullBleedReactModal, ReactModal } from "@/components/modals/ReactModal";
 import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpsell";
-import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
+import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
+import { MIYO_NOTE_SEARCH_PLACEHOLDER, MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
 import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
 import { AiBooster, type RerankClient } from "@/miyo/searchBoost/reranker";
 import {
@@ -8,9 +9,11 @@ import {
   indexSearchableFiles,
   recentlyEditedFiles,
 } from "@/miyo/searchNotesWithMiyo";
+import { NoteSearchSetupDialog } from "@/miyo/ui/NoteSearchDialog";
 import { ensureEntitlement, hasVerifiedFeature } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
-import { type App, Notice } from "obsidian";
+import { openCopilotSettings } from "@/settings/openSettings";
+import { type App, Platform } from "obsidian";
 import { createElement, type ReactElement } from "react";
 
 export const MIYO_NOTE_SEARCH_UPSELL_TITLE = "Copilot search is a preview for Supporters";
@@ -37,6 +40,26 @@ export class MiyoNoteSearchUpsellModal extends ReactModal {
   }
 }
 
+export class MiyoNoteSearchSetupModal extends FullBleedReactModal {
+  constructor(app: App) {
+    super(app);
+    this.modalEl.addClass("copilot-search-dialog");
+  }
+
+  protected renderContent(close: () => void): ReactElement {
+    return createElement(NoteSearchSetupDialog, {
+      placeholder: MIYO_NOTE_SEARCH_PLACEHOLDER,
+      remote: Platform.isMobile,
+      miyoDownloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
+      onSetUp: (event) => {
+        const ownerWindow = event.currentTarget.win;
+        close();
+        openCopilotSettings(this.app, ownerWindow, "miyo");
+      },
+    });
+  }
+}
+
 export async function openMiyoNoteSearch(app: App, rerankClient: RerankClient): Promise<void> {
   // Note search is a Supporter preview; the command stays in the palette and explains the preview instead.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
@@ -47,10 +70,10 @@ export async function openMiyoNoteSearch(app: App, rerankClient: RerankClient): 
     new MiyoNoteSearchUpsellModal(app).open();
     return;
   }
-  // Miyo can be disconnected after load, or unreachable on mobile without a remote URL; an empty dialog would look like a search with no matches.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+  // Copilot search finds notes through Miyo, so without it the dialog guides the user to set Miyo up instead of searching.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
   if (!shouldUseMiyo(getSettings())) {
-    new Notice("Connect Miyo in Copilot settings to search notes.");
+    new MiyoNoteSearchSetupModal(app).open();
     return;
   }
   const files = indexSearchableFiles(app);

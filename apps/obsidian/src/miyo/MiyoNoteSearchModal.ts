@@ -9,6 +9,7 @@ import { type App, Keymap, Modal, Platform, type TFile } from "obsidian";
 import { createElement } from "react";
 import type { Root } from "react-dom/client";
 
+export const MIYO_NOTE_SEARCH_PLACEHOLDER = "Search notes by meaning...";
 export const MIYO_NOTE_SEARCH_PROMPT = "Type what the note is about.";
 export const MIYO_NOTE_SEARCH_NO_MATCHES = "No matching notes.";
 export const MIYO_NOTE_SEARCH_NOT_REGISTERED =
@@ -138,7 +139,7 @@ export class MiyoNoteSearchModal extends Modal {
     this.root?.render(
       createElement(NoteSearchDialog, {
         query: this.query,
-        placeholder: "Search notes by meaning...",
+        placeholder: MIYO_NOTE_SEARCH_PLACEHOLDER,
         rows: this.rowViews,
         heading: this.heading,
         activeIndex: this.activeIndex,

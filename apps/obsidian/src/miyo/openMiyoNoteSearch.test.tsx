@@ -5,14 +5,19 @@ import { AiBooster } from "@/miyo/searchBoost/reranker";
 import { createNoteSearch, recentlyEditedFiles } from "@/miyo/searchNotesWithMiyo";
 import {
   MIYO_NOTE_SEARCH_UPSELL_TITLE,
+  MiyoNoteSearchSetupModal,
   MiyoNoteSearchUpsellModal,
   openMiyoNoteSearch,
 } from "@/miyo/openMiyoNoteSearch";
+import { indexSearchableFiles } from "@/miyo/searchNotesWithMiyo";
 import { verifyCachedEntitlement } from "@/plusUtils";
 import { setSettings } from "@/settings/model";
-import { render, screen } from "@testing-library/react";
-import { type App, Notice } from "obsidian";
+import { openCopilotSettings } from "@/settings/openSettings";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { type App, Platform } from "obsidian";
 import React from "react";
+
+const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1113";
 
 jest.mock("@/entitlement");
 
@@ -42,21 +47,38 @@ jest.mock("@/miyo/searchBoost/reranker", () => ({
 
 const mockOpenSearch = jest.fn();
 jest.mock("@/miyo/MiyoNoteSearchModal", () => ({
+  MIYO_NOTE_SEARCH_PLACEHOLDER: "Search notes by meaning...",
   MiyoNoteSearchModal: jest.fn(() => ({ open: mockOpenSearch })),
 }));
 
+jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
+
 const openedModals: Array<{ title?: string }> = [];
-jest.mock("@/components/modals/ReactModal", () => ({
-  ReactModal: class {
+jest.mock("@/components/modals/ReactModal", () => {
+  class ReactModal {
+    modalClasses: string[] = [];
+    modalEl = { addClass: (...classes: string[]) => this.modalClasses.push(...classes) };
+    close = jest.fn();
     constructor(
       public app: unknown,
-      public title?: string
-    ) {}
+      public title?: string,
+      modalClass?: string
+    ) {
+      if (modalClass) this.modalClasses.push(modalClass);
+    }
     open(): void {
       openedModals.push(this);
     }
-  },
-}));
+  }
+  return {
+    ReactModal,
+    FullBleedReactModal: class extends ReactModal {
+      constructor(app: unknown, title?: string) {
+        super(app, title, "copilot-modal-full-bleed");
+      }
+    },
+  };
+});
 
 const app = {} as App;
 const rerankClient = { rerank: jest.fn() };
@@ -109,6 +131,56 @@ describe("openMiyoNoteSearch", () => {
     });
   });
 
+  describe("MiyoNoteSearchSetupModal", () => {
+    describe("renderContent()", () => {
+      function renderSetup(): MiyoNoteSearchSetupModal {
+        const modal = new MiyoNoteSearchSetupModal(app);
+        render(
+          <AppContext.Provider value={app}>
+            {modal["renderContent"](modal.close)}
+          </AppContext.Provider>
+        );
+        return modal;
+      }
+
+      it(`opens in the Copilot search dialog's frame on guidance that Copilot search needs Miyo, with Download Miyo tracked as the Copilot search dialog (${SETUP_ISSUE})`, () => {
+        const modal = renderSetup();
+
+        expect(modal).toMatchObject({
+          modalClasses: ["copilot-modal-full-bleed", "copilot-search-dialog"],
+        });
+        expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
+        expect(
+          screen.getByText(/^Download Miyo, then connect it in Copilot settings/)
+        ).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Download Miyo" }).getAttribute("href")).toBe(
+          "https://www.miyo.md/?utm_source=obsidian_copilot&utm_medium=miyo_note_search_dialog"
+        );
+      });
+
+      it(`closes the dialog and opens Copilot's Miyo settings from Set up in Copilot (${SETUP_ISSUE})`, () => {
+        const modal = renderSetup();
+
+        fireEvent.click(screen.getByRole("button", { name: "Set up in Copilot" }));
+
+        expect(modal.close).toHaveBeenCalledTimes(1);
+        expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "miyo");
+      });
+
+      it(`asks for a remote Miyo server on mobile, where Miyo can't run on the device (${SETUP_ISSUE})`, () => {
+        const wasMobile = Platform.isMobile;
+        Platform.isMobile = true;
+        try {
+          renderSetup();
+        } finally {
+          Platform.isMobile = wasMobile;
+        }
+
+        expect(screen.getByText(/^On mobile, connect to Miyo on a remote server/)).toBeTruthy();
+      });
+    });
+  });
+
   describe("openMiyoNoteSearch()", () => {
     it("opens the search dialog for a Supporter, with AI boost and the recently edited files sharing the search's file index, and counts the use in the license check", async () => {
       await signIn(["miyo_note_search"]);
@@ -130,12 +202,18 @@ describe("openMiyoNoteSearch", () => {
     });
 
     it.each([
-      { who: "a Plus user without the preview", features: ["multi_agent"] as EntitlementFeature[] },
-      { who: "a free user", features: null },
+      {
+        who: "a Plus user without the preview",
+        features: ["multi_agent"] as EntitlementFeature[],
+        enableMiyo: true,
+      },
+      { who: "a free user", features: null, enableMiyo: true },
+      { who: "a free user without Miyo connected", features: null, enableMiyo: false },
     ])(
       "shows the Supporter preview upsell instead of searching for $who (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)",
-      async ({ features }) => {
+      async ({ features, enableMiyo }) => {
         await signIn(features);
+        setSettings({ enableMiyo });
 
         await openMiyoNoteSearch(app, rerankClient);
 
@@ -146,14 +224,24 @@ describe("openMiyoNoteSearch", () => {
       }
     );
 
-    it("tells a Supporter to connect Miyo instead of opening an empty search dialog after Miyo is disconnected (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
-      await signIn(["miyo_note_search"]);
-      setSettings({ enableMiyo: false });
+    it.each([
+      { state: "Miyo is not connected", settings: { enableMiyo: false } },
+      {
+        state: "a remote Miyo has no server address",
+        settings: { miyoConnectionMode: "remote" as const, miyoServerUrl: "" },
+      },
+    ])(
+      `opens the Copilot search dialog on Miyo setup guidance, without indexing files, when $state (${SETUP_ISSUE})`,
+      async ({ settings }) => {
+        await signIn(["miyo_note_search"]);
+        setSettings(settings);
 
-      await openMiyoNoteSearch(app, rerankClient);
+        await openMiyoNoteSearch(app, rerankClient);
 
-      expect(Notice).toHaveBeenCalledWith("Connect Miyo in Copilot settings to search notes.");
-      expect(MiyoNoteSearchModal).not.toHaveBeenCalled();
-    });
+        expect(openedModals).toEqual([expect.any(MiyoNoteSearchSetupModal)]);
+        expect(indexSearchableFiles).not.toHaveBeenCalled();
+        expect(MiyoNoteSearchModal).not.toHaveBeenCalled();
+      }
+    );
   });
 });
