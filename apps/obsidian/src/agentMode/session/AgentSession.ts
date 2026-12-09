@@ -633,6 +633,10 @@ export class AgentSession implements ChatStateHost, ChatView {
     return "idle";
   }
 
+  getLastTurnError(): string | null {
+    return this.turns.getLastTurnError();
+  }
+
   getNeedsAttention(): boolean {
     return this.needsAttention;
   }

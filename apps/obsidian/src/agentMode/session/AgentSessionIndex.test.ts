@@ -13,6 +13,12 @@ jest.mock("@/logger", () => ({
 const INDEX_PATH = "config/plugins/copilot/agent-chat-index.json";
 const ISSUE_977 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/977";
 const ISSUE_980 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/980";
+const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const FINISHED_REPLY = Object.freeze({
+  kind: "reply" as const,
+  text: "The launch budget is $8k, with the video under two minutes.",
+  images: Object.freeze(["Attachments/budget.png"]),
+});
 
 function makeStorage(initial?: Record<string, string>): AgentSessionIndexStorage & {
   files: Map<string, string>;
@@ -96,6 +102,95 @@ describe("AgentSessionIndex", () => {
         baseModelId: "opus",
         effort: "high",
       });
+    });
+
+    it(`keeps a chat's last reply and unread state when the chat is recorded again, and takes a newer summary of that reply when given one (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+
+      await index.recordSession(entry({ title: "Launch budget", lastAccessedAtMs: 9_000 }));
+
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        title: "Launch budget",
+        lastReplyAtMs: 7_000,
+        unread: true,
+        reply: FINISHED_REPLY,
+      });
+
+      const completed = { ...FINISHED_REPLY, text: `${FINISHED_REPLY.text} It covers the video.` };
+      await index.recordSession(entry({ lastAccessedAtMs: 9_500, reply: completed }));
+
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        unread: true,
+        reply: completed,
+      });
+    });
+  });
+
+  describe("recordReply()", () => {
+    it(`saves when the reply landed, whether it is unread, and its summary, all kept after a reload (${ISSUE_1059})`, async () => {
+      const storage = makeStorage();
+      const first = new AgentSessionIndex(storage, INDEX_PATH);
+      await first.recordSession(entry());
+
+      await first.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+      await first.flush();
+
+      const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
+      expect(await reloaded.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        unread: true,
+        reply: FINISHED_REPLY,
+      });
+    });
+
+    it(`replaces the previous reply and keeps a read chat read (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+      const failed = { kind: "failed" as const, text: "Rate limit reached", images: [] };
+
+      await index.recordReply("opencode", "s1", failed, false, 8_000);
+
+      const saved = await index.getEntry("opencode", "s1");
+      expect(saved).toMatchObject({ lastReplyAtMs: 8_000, reply: failed });
+      expect(saved?.unread).toBeUndefined();
+    });
+
+    it(`records nothing for a chat the index does not list (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+
+      await index.recordReply("opencode", "missing", FINISHED_REPLY, true, 7_000);
+
+      expect(await index.getEntries()).toEqual([]);
+    });
+  });
+
+  describe("markRead()", () => {
+    it(`clears an unread chat, keeps its reply, and reports that it was unread (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+
+      const cleared = await index.markRead("opencode", "s1");
+
+      expect(cleared).toBe(true);
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        reply: FINISHED_REPLY,
+      });
+      expect((await index.getEntry("opencode", "s1"))?.unread).toBeUndefined();
+    });
+
+    it(`reports false for a chat that is already read or not listed (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, false, 7_000);
+
+      expect(await index.markRead("opencode", "s1")).toBe(false);
+      expect(await index.markRead("opencode", "missing")).toBe(false);
     });
   });
 
@@ -382,6 +477,45 @@ describe("AgentSessionIndex", () => {
   });
 
   describe("getEntries()", () => {
+    it(`lists a chat from an index file without reply fields as read with no reply summary (${ISSUE_1059})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({ version: 1, entries: [entry()] }),
+      });
+
+      const [loaded] = await new AgentSessionIndex(storage, INDEX_PATH).getEntries();
+
+      expect(loaded.unread).toBeUndefined();
+      expect(loaded.lastReplyAtMs).toBeUndefined();
+      expect(loaded.reply).toBeUndefined();
+    });
+
+    it(`drops a malformed reply summary and keeps the chat (${ISSUE_1059})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({
+          version: 1,
+          entries: [
+            { ...entry({ sessionId: "bad-kind" }), reply: { kind: "shouted", text: "hi" } },
+            { ...entry({ sessionId: "bad-text" }), reply: { kind: "reply", text: 4 } },
+            {
+              ...entry({ sessionId: "bad-images" }),
+              lastReplyAtMs: "soon",
+              unread: "yes",
+              reply: { kind: "reply", text: "Done.", images: ["a.png", 3] },
+            },
+          ],
+        }),
+      });
+      const index = new AgentSessionIndex(storage, INDEX_PATH);
+
+      expect((await index.getEntry("opencode", "bad-kind"))?.reply).toBeUndefined();
+      expect((await index.getEntry("opencode", "bad-text"))?.reply).toBeUndefined();
+      expect(await index.getEntry("opencode", "bad-images")).toMatchObject({
+        reply: { kind: "reply", text: "Done.", images: ["a.png"] },
+      });
+      expect((await index.getEntry("opencode", "bad-images"))?.unread).toBeUndefined();
+      expect((await index.getEntry("opencode", "bad-images"))?.lastReplyAtMs).toBeUndefined();
+    });
+
     it("starts empty when the index file is corrupt", async () => {
       const corrupt = new AgentSessionIndex(
         makeStorage({ [INDEX_PATH]: "not json {" }),
