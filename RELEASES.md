@@ -1,12 +1,12 @@
 # Release Notes
 
-# v4.1.2 - Quote your notes in chat, Copilot search, Activity view
+# v4.1.2 - Comments on notes, Copilot search, Activity view
 
 Talking to an agent about part of a note used to mean copying the text and pasting it into the message box. Now you select the passage, choose **Add to chat**, and write your comment right on it. The passage stays highlighted in your note, so you can see what you added and click it to change your comment.
 
 Supporters also get three previews that help you find things faster. **Copilot search** finds a note by what it is about, without waiting on a chat. **Copilot Navigator** now opens right inside the chat, and the new **Activity** view shows which chats need you. Claude and Codex chats also get short titles written by the agent.
 
-## 💬 Quote your notes in chat
+## 💬 Comments on notes
 
 Select any passage in a note and choose **Add to chat** on the toolbar with the Copilot logo. Add a comment to say what you want the agent to do with it, or leave it blank. Add as many passages as you need and send them together. Each comment stays next to its passage, so the agent knows exactly which part you mean.
 
