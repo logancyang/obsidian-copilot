@@ -14,6 +14,7 @@ export const MIYO_NOTE_SEARCH_NO_MATCHES = "No matching notes.";
 export const MIYO_NOTE_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
 export const MIYO_NOTE_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
+export const MIYO_NOTE_SEARCH_RECENTS_LABEL = "Recently edited";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
 
@@ -58,22 +59,27 @@ export class MiyoNoteSearchModal extends Modal {
   private wantedQuery = "";
   private running: Promise<void> | null = null;
   private shownQuery: string | null = null;
-  private rows: readonly NoteMatch[] = EMPTY_MIYO_NOTE_MATCHES;
-  private rowViews: readonly NoteSearchRow[] = [];
+  private rows: readonly NoteMatch[];
+  private rowViews: readonly NoteSearchRow[];
   private emptyText = MIYO_NOTE_SEARCH_PROMPT;
+  private heading: string | null = MIYO_NOTE_SEARCH_RECENTS_LABEL;
   private activeIndex = 0;
   private previewed: NoteMatch | null = null;
   private mountPreview: ((pane: HTMLElement) => () => void) | null = null;
   private root: Root | null = null;
-  private endSettle: () => void = ignore;
+  private settleTimer: number | undefined;
+  private settled: Promise<void> = Promise.resolve();
   private wake: () => void = ignore;
 
   constructor(
     app: App,
     private readonly searchNotes: SearchNotes,
-    private readonly booster: NoteBooster
+    private readonly booster: NoteBooster,
+    private readonly recentFiles: readonly NoteMatch[]
   ) {
     super(app);
+    this.rows = recentFiles;
+    this.rowViews = recentFiles.map(toRow);
     this.modalEl.addClass(FULL_BLEED_MODAL_CLASS, "copilot-search-dialog");
     this.scope.register([], "ArrowDown", () => this.moveHighlight(1));
     this.scope.register([], "ArrowUp", () => this.moveHighlight(-1));
@@ -108,9 +114,14 @@ export class MiyoNoteSearchModal extends Modal {
     this.shownQuery = null;
     this.dropPendingWork();
     if (!wanted) {
-      this.show(EMPTY_MIYO_NOTE_MATCHES, MIYO_NOTE_SEARCH_PROMPT);
+      this.show(this.recentFiles, MIYO_NOTE_SEARCH_PROMPT, MIYO_NOTE_SEARCH_RECENTS_LABEL);
       return Promise.resolve();
     }
+    // A keystroke that returned to the query Miyo was still answering cancelled that query's pause and left its list loading, so the pause restarts with every keystroke.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
+    this.settled = new Promise((done) => {
+      this.settleTimer = window.setTimeout(done, AI_BOOST_SETTLE_MS);
+    });
     // Rows render whichever search settles last, so one search runs at a time and every caller waits for the newest query's results.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     this.running ??= this.searchNewestQuery();
@@ -129,6 +140,7 @@ export class MiyoNoteSearchModal extends Modal {
         query: this.query,
         placeholder: "Search notes by meaning...",
         rows: this.rowViews,
+        heading: this.heading,
         activeIndex: this.activeIndex,
         loading: this.loading,
         emptyText: this.emptyText,
@@ -186,10 +198,11 @@ export class MiyoNoteSearchModal extends Modal {
       .catch((error) => logError(`Could not open ${row.file.path}`, error));
   }
 
-  private show(rows: readonly NoteMatch[], emptyText: string): void {
+  private show(rows: readonly NoteMatch[], emptyText: string, heading: string | null = null): void {
     this.rows = rows;
     this.rowViews = rows.map(toRow);
     this.emptyText = emptyText;
+    this.heading = heading;
     this.activeIndex = 0;
     this.render();
   }
@@ -225,21 +238,12 @@ export class MiyoNoteSearchModal extends Modal {
 
   private async rankNotes(query: string): Promise<readonly NoteMatch[]> {
     const startedAt = Date.now();
-    // An empty list or a query this short gives AI boost nothing useful to rank, so it shows as soon as Miyo answers.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    const settled =
-      query.length < AI_BOOST_MIN_QUERY_LENGTH
-        ? null
-        : new Promise<void>((done) => {
-            this.endSettle = done;
-            window.setTimeout(done, AI_BOOST_SETTLE_MS);
-          });
     const matches = await this.searchNotes(query);
-    if (!settled || matches.length === 0 || query !== this.wantedQuery) return matches;
+    if (query !== this.wantedQuery) return matches;
     const miyoLatencyMs = Date.now() - startedAt;
-    // Showing Miyo's order and then re-sorting it moved rows under the user, so the list waits for AI boost and changes once per query.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    await this.untilQueryChanges(settled);
+    // Showing Miyo's order and then re-sorting it moved rows under the user, and a short query's list showing at once made the first query's list change twice, so every query's list waits for the typing to settle.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
+    await this.untilQueryChanges(this.settled);
     if (query !== this.wantedQuery) return matches;
     // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
@@ -248,6 +252,9 @@ export class MiyoNoteSearchModal extends Modal {
       results: matches.length,
       latencyMs: miyoLatencyMs,
     });
+    // An empty list or a query this short gives AI boost nothing useful to rank, so it shows in Miyo's order.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+    if (matches.length === 0 || query.length < AI_BOOST_MIN_QUERY_LENGTH) return matches;
     return (await this.untilQueryChanges(this.booster.rerank(query, matches))) ?? matches;
   }
 
@@ -261,9 +268,7 @@ export class MiyoNoteSearchModal extends Modal {
   }
 
   private dropPendingWork(): void {
-    // A query typed back to its earlier text before Miyo answers resumes that search, which would otherwise wait forever on a cancelled settle.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    this.endSettle();
+    window.clearTimeout(this.settleTimer);
     this.wake();
     // A boost waiting for the call in flight would still send its query after a newer query or a closed dialog.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516

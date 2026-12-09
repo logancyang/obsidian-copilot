@@ -5,11 +5,12 @@ import {
   MIYO_NOTE_SEARCH_NO_MATCHES,
   MIYO_NOTE_SEARCH_NOT_REGISTERED,
   MIYO_NOTE_SEARCH_PROMPT,
+  MIYO_NOTE_SEARCH_RECENTS_LABEL,
   MIYO_NOTE_SEARCH_UNAVAILABLE,
   MiyoNoteSearchModal,
   type NoteBooster,
 } from "@/miyo/MiyoNoteSearchModal";
-import type { NoteMatch } from "@/miyo/searchNotesWithMiyo";
+import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { act, fireEvent, within } from "@testing-library/react";
 import { type App, type Modifier, TFile } from "obsidian";
 
@@ -76,9 +77,10 @@ function appWithLeaf() {
 function openModal(
   search: (query: string) => Promise<readonly NoteMatch[]>,
   booster: NoteBooster = idleBooster(),
-  app: App = appWithLeaf().app
+  app: App = appWithLeaf().app,
+  recentFiles: readonly NoteMatch[] = EMPTY_MIYO_NOTE_MATCHES
 ): MiyoNoteSearchModal {
-  const modal = new MiyoNoteSearchModal(app, search, booster);
+  const modal = new MiyoNoteSearchModal(app, search, booster, recentFiles);
   document.body.append(modal.containerEl);
   act(() => {
     MiyoNoteSearchModal.prototype.onOpen.call(modal);
@@ -109,6 +111,14 @@ async function settle(ms = AI_BOOST_SETTLE_MS): Promise<void> {
   await act(() => jest.advanceTimersByTimeAsync(ms));
 }
 
+const HUMAN_KEYSTROKE_GAP_MS = 150;
+
+async function searchAndWait(modal: MiyoNoteSearchModal, query: string): Promise<void> {
+  const typed = type(modal, query);
+  await settle();
+  await act(() => typed);
+}
+
 function dialog(modal: MiyoNoteSearchModal) {
   return within(modal.contentEl);
 }
@@ -129,6 +139,19 @@ function isBusy(modal: MiyoNoteSearchModal): boolean {
   return dialog(modal).getByRole("listbox").getAttribute("aria-busy") === "true";
 }
 
+function isDimmed(modal: MiyoNoteSearchModal): boolean {
+  return dialog(modal).getByRole("listbox").classList.contains("tw-opacity-60");
+}
+
+function hasSpinner(modal: MiyoNoteSearchModal): boolean {
+  return modal.contentEl.querySelector(".tw-animate-spin") !== null;
+}
+
+function listName(modal: MiyoNoteSearchModal): string {
+  const labelId = dialog(modal).getByRole("listbox").getAttribute("aria-labelledby") ?? "";
+  return document.getElementById(labelId)?.textContent ?? "";
+}
+
 function previewed(modal: MiyoNoteSearchModal): string | null {
   return dialog(modal).queryByRole("status")?.textContent ?? null;
 }
@@ -146,11 +169,11 @@ function press(modal: MiyoNoteSearchModal, key: string, modifiers: Modifier[] = 
   });
 }
 
-async function openWithRows(rows: readonly NoteMatch[], app?: App) {
+function openWithRecentFiles(rows: readonly NoteMatch[], app?: App) {
   const booster = idleBooster();
-  const modal = openModal(jest.fn().mockResolvedValue(rows), booster, app);
-  await typeAndWait(modal, "no");
-  return { modal, booster };
+  const search = jest.fn().mockReturnValue(deferred().promise);
+  const modal = openModal(search, booster, app, rows);
+  return { modal, booster, search };
 }
 
 async function scoreShown(aiScore: number): Promise<{ text: string; tone: string }> {
@@ -185,8 +208,8 @@ describe("MiyoNoteSearchModal", () => {
 
   describe("MiyoNoteSearchModal", () => {
     describe("constructor()", () => {
-      it("moves the highlight and the preview down and up with the arrow keys, wrapping at either end", async () => {
-        const { modal } = await openWithRows([match("A.md"), match("B.md"), match("C.md")]);
+      it("moves the highlight and the preview down and up with the arrow keys, wrapping at either end", () => {
+        const { modal } = openWithRecentFiles([match("A.md"), match("B.md"), match("C.md")]);
 
         press(modal, "ArrowDown");
         expect(previewed(modal)).toBe("B.md");
@@ -198,10 +221,10 @@ describe("MiyoNoteSearchModal", () => {
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toContain("C");
       });
 
-      it("opens the highlighted row in the current tab on Enter, closes the dialog and reports the opened file to AI boost's logs", async () => {
+      it("opens the highlighted row in the current tab on Enter, closes the dialog and reports the opened file to AI boost's logs", () => {
         const { app, getLeaf, openFile } = appWithLeaf();
         const rows = [match("A.md"), match("B.md")];
-        const { modal, booster } = await openWithRows(rows, app);
+        const { modal, booster } = openWithRecentFiles(rows, app);
 
         press(modal, "ArrowDown");
         press(modal, "Enter");
@@ -212,10 +235,10 @@ describe("MiyoNoteSearchModal", () => {
         expect(booster.logOpened).toHaveBeenCalledWith(rows[1].file);
       });
 
-      it("opens the highlighted row in a new tab on Cmd or Ctrl+Enter", async () => {
+      it("opens the highlighted row in a new tab on Cmd or Ctrl+Enter", () => {
         const { app, getLeaf, openFile } = appWithLeaf();
         const rows = [match("A.md")];
-        const { modal } = await openWithRows(rows, app);
+        const { modal } = openWithRecentFiles(rows, app);
 
         press(modal, "Enter", ["Mod"]);
 
@@ -223,17 +246,9 @@ describe("MiyoNoteSearchModal", () => {
         expect(openFile).toHaveBeenCalledWith(rows[0].file);
       });
 
-      it("ignores Enter and Cmd+Enter while the typed query's list is loading, so a row of the previous query's list never opens (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      it("ignores Enter and Cmd+Enter while the typed query's list is loading, so a row of the previous query's list never opens (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", () => {
         const { app, openFile } = appWithLeaf();
-        const modal = openModal(
-          jest
-            .fn()
-            .mockResolvedValueOnce([match("Previous.md")])
-            .mockReturnValue(deferred().promise),
-          idleBooster(),
-          app
-        );
-        await typeAndWait(modal, "pr");
+        const { modal } = openWithRecentFiles([match("Previous.md")], app);
         void type(modal, "stoic");
 
         press(modal, "Enter");
@@ -257,10 +272,25 @@ describe("MiyoNoteSearchModal", () => {
     });
 
     describe("onOpen()", () => {
-      it("shows the search box with the prompt and no preview before anything is typed", () => {
-        const modal = openModal(jest.fn());
+      it("shows the recently edited files under a Recently edited label before anything is typed, with the first one highlighted and previewed and nothing sent to Miyo (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", () => {
+        const { modal, search } = openWithRecentFiles([
+          match("Inbox.md"),
+          match("Docs/Q3 invoices.pdf"),
+          match("CRM/Kowalczyk CRM.md"),
+        ]);
 
         expect(dialog(modal).getByRole<HTMLInputElement>("combobox").value).toBe("");
+        expect(shown(modal)).toEqual(["Inbox", "Q3 invoicesPDFDocs", "Kowalczyk CRMCRM"]);
+        expect(listName(modal)).toBe(MIYO_NOTE_SEARCH_RECENTS_LABEL);
+        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe("Inbox");
+        expect(previewed(modal)).toBe("Inbox.md");
+        expect(isDimmed(modal)).toBe(false);
+        expect(search).not.toHaveBeenCalled();
+      });
+
+      it("shows the prompt and no preview when the vault has no file to list", () => {
+        const modal = openModal(jest.fn());
+
         expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
         expect(previewed(modal)).toBeNull();
       });
@@ -278,8 +308,8 @@ describe("MiyoNoteSearchModal", () => {
         expect(dialog(modal).getByRole<HTMLInputElement>("combobox").value).toBe("st");
       });
 
-      it("moves the highlight and the preview to the row under the pointer", async () => {
-        const { modal } = await openWithRows([match("A.md"), match("B.md")]);
+      it("moves the highlight and the preview to the row under the pointer", () => {
+        const { modal } = openWithRecentFiles([match("A.md"), match("B.md")]);
 
         act(() => {
           fireEvent.mouseMove(dialog(modal).getAllByRole("option")[1]);
@@ -288,15 +318,10 @@ describe("MiyoNoteSearchModal", () => {
         expect(previewed(modal)).toBe("B.md");
       });
 
-      it("opens a clicked row, in a new tab with Cmd or Ctrl, even while the list is loading", async () => {
+      it("opens a clicked row, in a new tab with Cmd or Ctrl, even while the list is loading", () => {
         const { app, getLeaf, openFile } = appWithLeaf();
         const rows = [match("A.md"), match("B.md")];
-        const modal = openModal(
-          jest.fn().mockResolvedValueOnce(rows).mockReturnValue(deferred().promise),
-          idleBooster(),
-          app
-        );
-        await typeAndWait(modal, "ab");
+        const { modal } = openWithRecentFiles(rows, app);
         void type(modal, "stoic");
 
         act(() => {
@@ -308,9 +333,8 @@ describe("MiyoNoteSearchModal", () => {
         expect(openFile).toHaveBeenCalledWith(rows[1].file);
       });
 
-      it("clears the box, shows the prompt and cancels pending work when the clear button is clicked during loading (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
-        const booster = idleBooster();
-        const modal = openModal(() => deferred().promise, booster);
+      it("clears the box, brings back the recent files undimmed and cancels pending work when the clear button is clicked during loading (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", async () => {
+        const { modal, booster } = openWithRecentFiles([match("Inbox.md")]);
         void type(modal, "stoic");
 
         act(() => {
@@ -319,7 +343,8 @@ describe("MiyoNoteSearchModal", () => {
         await settle();
 
         expect(dialog(modal).getByRole<HTMLInputElement>("combobox").value).toBe("");
-        expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
+        expect(shown(modal)).toEqual(["Inbox"]);
+        expect(isDimmed(modal)).toBe(false);
         expect(isBusy(modal)).toBe(false);
         expect(booster.cancel).toHaveBeenCalled();
         expect(booster.rerank).not.toHaveBeenCalled();
@@ -344,11 +369,17 @@ describe("MiyoNoteSearchModal", () => {
       });
 
       it("shows each result as its name, a type badge for files that are not Markdown notes, then its folder, and no snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", async () => {
-        const { modal } = await openWithRows([
-          match("Reading/Philosophy/Stoicism.md", "…the obstacle is the way"),
-          match("CRM/Kowalczyk org chart.canvas"),
-          match("Inbox.md", "…today's tasks"),
-        ]);
+        const modal = openModal(
+          jest
+            .fn()
+            .mockResolvedValue([
+              match("Reading/Philosophy/Stoicism.md", "…the obstacle is the way"),
+              match("CRM/Kowalczyk org chart.canvas"),
+              match("Inbox.md", "…today's tasks"),
+            ])
+        );
+
+        await searchAndWait(modal, "notes");
 
         expect(shown(modal)).toEqual([
           "StoicismReading/Philosophy",
@@ -379,21 +410,87 @@ describe("MiyoNoteSearchModal", () => {
         await expect(scoreShown(0.594)).resolves.toEqual({ text: "59%", tone: "weak" });
       });
 
-      it("prompts for a query without calling Miyo while the search box is empty", async () => {
-        const search = jest.fn();
-        const modal = openModal(search);
+      it("keeps the recent files undimmed without calling Miyo when only spaces are typed", async () => {
+        const { modal, search } = openWithRecentFiles([match("Inbox.md")]);
 
         await typeAndWait(modal, "   ");
 
-        expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
+        expect(shown(modal)).toEqual(["Inbox"]);
+        expect(isDimmed(modal)).toBe(false);
         expect(search).not.toHaveBeenCalled();
       });
 
-      it("says no notes matched at once, with no AI boost, when Miyo finds nothing", async () => {
+      it(`keeps the recent files dimmed with the spinner while a 1 or 2 character query loads, then shows its results without AI boost once ${AI_BOOST_SETTLE_MS} ms pass with no newer keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)`, async () => {
+        const search = jest.fn().mockResolvedValue([match("AI research.md"), match("Sailing.md")]);
         const booster = idleBooster();
-        const modal = openModal(jest.fn().mockResolvedValue([]), booster);
+        const modal = openModal(search, booster, undefined, [match("Inbox.md")]);
 
-        await typeAndWait(modal, "query");
+        const typed = type(modal, "ai");
+        await settle(AI_BOOST_SETTLE_MS - 1);
+        expect(search).toHaveBeenCalledWith("ai");
+        expect(shown(modal)).toEqual(["Inbox"]);
+        expect(isDimmed(modal)).toBe(true);
+        expect(hasSpinner(modal)).toBe(true);
+        await settle(1);
+        await act(() => typed);
+
+        expect(shown(modal)).toEqual(["AI research", "Sailing"]);
+        expect(isBusy(modal)).toBe(false);
+        expect(booster.rerank).not.toHaveBeenCalled();
+      });
+
+      it("keeps the recent files dimmed while a first query is typed at human speed, from its first letter on, then replaces them once with that query's boosted list (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", async () => {
+        const miyo = [match("CRM/Kowalczyk CRM.md"), match("Meetings/Meeting with Kowalczyk.md")];
+        const booster = boosterAnswering(
+          Promise.resolve([
+            { ...miyo[1], aiScore: 0.91 },
+            { ...miyo[0], aiScore: 0.84 },
+          ])
+        );
+        const modal = openModal(jest.fn().mockResolvedValue(miyo), booster, undefined, [
+          match("Inbox.md"),
+          match("Weekly review.md"),
+        ]);
+        const lists: string[][] = [shown(modal)];
+        const dimmedWhileRecent: boolean[] = [];
+        const record = () => {
+          const rows = shown(modal);
+          if (rows.join() !== lists[lists.length - 1].join()) lists.push(rows);
+          if (rows[0] === "Inbox") dimmedWhileRecent.push(isDimmed(modal));
+        };
+
+        const typing: Array<Promise<void>> = [];
+        for (let length = 1; length <= "kowalczyk".length; length++) {
+          typing.push(type(modal, "kowalczyk".slice(0, length)));
+          record();
+          await settle(HUMAN_KEYSTROKE_GAP_MS);
+          record();
+        }
+        await settle();
+        await act(() => Promise.all(typing));
+        record();
+
+        expect(lists).toEqual([
+          ["Inbox", "Weekly review"],
+          ["Meeting with Kowalczyk91%Meetings", "Kowalczyk CRM84%CRM"],
+        ]);
+        expect(dimmedWhileRecent).not.toContain(false);
+        expect(isDimmed(modal)).toBe(false);
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
+        expect(booster.rerank).toHaveBeenCalledWith("kowalczyk", miyo);
+      });
+
+      it("says no notes matched only once the typing settles, with no AI boost, when Miyo finds nothing (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", async () => {
+        const booster = idleBooster();
+        const modal = openModal(jest.fn().mockResolvedValue([]), booster, undefined, [
+          match("Inbox.md"),
+        ]);
+
+        const typed = type(modal, "query");
+        await settle(AI_BOOST_SETTLE_MS - 1);
+        expect(shown(modal)).toEqual(["Inbox"]);
+        await settle(1);
+        await act(() => typed);
 
         expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_NO_MATCHES);
         expect(booster.rerank).not.toHaveBeenCalled();
@@ -429,16 +526,37 @@ describe("MiyoNoteSearchModal", () => {
         expect(search).toHaveBeenCalledTimes(2);
       });
 
-      it("shows the prompt instead of stale notes when the box is cleared during a search (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+      it(`shows a query's list ${AI_BOOST_SETTLE_MS} ms after a keystroke that returns to the query Miyo is still answering, instead of loading until the next keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)`, async () => {
+        const miyo = deferred();
+        const modal = openModal(jest.fn().mockReturnValue(miyo.promise));
+
+        const typing = [type(modal, "ai"), type(modal, "aim"), type(modal, "ai")];
+        miyo.resolve([match("AI research.md")]);
+        await settle(AI_BOOST_SETTLE_MS - 1);
+        expect(isBusy(modal)).toBe(true);
+        await settle(1);
+
+        expect(shown(modal)).toEqual(["AI research"]);
+        expect(isBusy(modal)).toBe(false);
+        await act(() => Promise.all(typing));
+      });
+
+      it("shows the recent files instead of stale notes when the box is cleared during a search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", async () => {
         const first = deferred();
-        const modal = openModal(jest.fn().mockReturnValue(first.promise));
+        const modal = openModal(
+          jest.fn().mockReturnValue(first.promise),
+          idleBooster(),
+          undefined,
+          [match("Inbox.md")]
+        );
 
         const typed = type(modal, "stoic");
         await typeAndWait(modal, "");
         first.resolve([match("Stale.md")]);
         await act(() => typed);
 
-        expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
+        expect(shown(modal)).toEqual(["Inbox"]);
+        expect(isDimmed(modal)).toBe(false);
       });
 
       it("searches the newest query instead of showing an older query's failure (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
@@ -459,16 +577,21 @@ describe("MiyoNoteSearchModal", () => {
         expect(shown(modal)).toEqual(["Stoicism"]);
       });
 
-      it("shows the prompt instead of an error when the box is cleared during a failing search (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+      it("shows the recent files instead of an error when the box is cleared during a failing search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", async () => {
         const first = deferred();
-        const modal = openModal(jest.fn().mockReturnValue(first.promise));
+        const modal = openModal(
+          jest.fn().mockReturnValue(first.promise),
+          idleBooster(),
+          undefined,
+          [match("Inbox.md")]
+        );
 
         const typed = type(modal, "stoic");
         await typeAndWait(modal, "");
         first.reject(new Error("timed out"));
         await act(() => typed);
 
-        expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
+        expect(shown(modal)).toEqual(["Inbox"]);
       });
 
       it.each([
@@ -509,7 +632,7 @@ describe("MiyoNoteSearchModal", () => {
         const booster = boosterAnswering(Promise.resolve(boosted));
         const search = jest.fn().mockResolvedValueOnce([match("Previous.md")]);
         const modal = openModal(search.mockResolvedValueOnce(miyo), booster);
-        await typeAndWait(modal, "me");
+        await searchAndWait(modal, "me");
 
         void type(modal, " meeting ");
         await settle(AI_BOOST_SETTLE_MS - 1);
@@ -523,7 +646,7 @@ describe("MiyoNoteSearchModal", () => {
         expect(isBusy(modal)).toBe(false);
       });
 
-      it(`asks AI boost ${AI_BOOST_SETTLE_MS} ms after the search started, not ${AI_BOOST_SETTLE_MS} ms after Miyo answered, so Miyo's time does not add to the wait (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
+      it(`asks AI boost ${AI_BOOST_SETTLE_MS} ms after the last keystroke, not ${AI_BOOST_SETTLE_MS} ms after Miyo answered, so Miyo's time does not add to the wait (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)`, async () => {
         const miyo = deferred();
         const booster = idleBooster();
         const modal = openModal(() => miyo.promise, booster);
@@ -550,18 +673,6 @@ describe("MiyoNoteSearchModal", () => {
         expect(isBusy(modal)).toBe(false);
       });
 
-      it("shows a query shorter than 3 characters as soon as Miyo answers, with no AI boost", async () => {
-        const booster = idleBooster();
-        const modal = openModal(jest.fn().mockResolvedValue([match("AB testing.md")]), booster);
-
-        await typeAndWait(modal, "ab");
-
-        expect(shown(modal)).toEqual(["AB testing"]);
-        expect(jest.getTimerCount()).toBe(0);
-        expect(booster.rerank).not.toHaveBeenCalled();
-        expect(isBusy(modal)).toBe(false);
-      });
-
       it("searches a query typed while AI boost runs without waiting for the older ranking, and never shows it (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
         const stale = deferredRanking();
         const newer = [match("Newer.md")];
@@ -585,10 +696,10 @@ describe("MiyoNoteSearchModal", () => {
         expect(booster.rerank).toHaveBeenLastCalledWith("newer", newer);
       });
 
-      it("shows the prompt, clears the busy mark and asks AI boost nothing when the box is cleared while a search runs (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      it("shows the recent files, clears the busy mark and asks AI boost nothing when the box is cleared while a search runs (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", async () => {
         const search = deferred();
         const booster = idleBooster();
-        const modal = openModal(() => search.promise, booster);
+        const modal = openModal(() => search.promise, booster, undefined, [match("Inbox.md")]);
         const typed = type(modal, "stoic");
         expect(isBusy(modal)).toBe(true);
 
@@ -600,7 +711,7 @@ describe("MiyoNoteSearchModal", () => {
         await settle();
 
         expect(booster.rerank).not.toHaveBeenCalled();
-        expect(emptyText(modal)).toBe(MIYO_NOTE_SEARCH_PROMPT);
+        expect(shown(modal)).toEqual(["Inbox"]);
       });
 
       it("logs Miyo's result count and latency once the typing settles, not for every keystroke, so the log keeps room for other diagnostics (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
@@ -640,29 +751,16 @@ describe("MiyoNoteSearchModal", () => {
           .mockResolvedValueOnce([match("A.md"), match("B.md")])
           .mockResolvedValueOnce([match("C.md"), match("D.md")]);
         const modal = openModal(search);
-        await typeAndWait(modal, "ab");
-        const scrollIntoView = jest.mocked(Element.prototype.scrollIntoView);
-        scrollIntoView.mockClear();
+        await searchAndWait(modal, "ab");
+        const scroller = dialog(modal).getByRole("listbox").parentElement as HTMLElement;
+        scroller.scrollTop = 48;
 
         await typeAndWait(modal, "ab ");
-        expect(scrollIntoView).not.toHaveBeenCalled();
-        await typeAndWait(modal, "cd");
+        expect(scroller.scrollTop).toBe(48);
+        await searchAndWait(modal, "cd");
 
         expect(shown(modal)).toEqual(["C", "D"]);
-        expect(scrollIntoView.mock.contexts).toEqual([dialog(modal).getAllByRole("option")[0]]);
-      });
-
-      it("shows the list and clears the busy mark when the query returns to its earlier text before Miyo answers (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
-        const miyo = deferred();
-        const boosted = [{ ...match("Meeting notes.md"), aiScore: 0.84 }];
-        const modal = openModal(() => miyo.promise, boosterAnswering(Promise.resolve(boosted)));
-
-        for (const query of ["meeting", "meetings", "meeting"]) void type(modal, query);
-        miyo.resolve([match("Meeting notes.md")]);
-        await settle();
-
-        expect(shown(modal)).toEqual(["Meeting notes84%"]);
-        expect(isBusy(modal)).toBe(false);
+        expect(scroller.scrollTop).toBe(0);
       });
 
       it("keeps loading the same query when only a space was added while it loads (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
@@ -682,7 +780,7 @@ describe("MiyoNoteSearchModal", () => {
 
     describe("onClose()", () => {
       it("removes the dialog's content", async () => {
-        const { modal } = await openWithRows([match("A.md")]);
+        const { modal } = openWithRecentFiles([match("A.md")]);
 
         closeModal(modal);
 

@@ -3,7 +3,11 @@ import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpse
 import { MiyoNoteSearchModal } from "@/miyo/MiyoNoteSearchModal";
 import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
 import { AiBooster, type RerankClient } from "@/miyo/searchBoost/reranker";
-import { createNoteSearch, indexSearchableFiles } from "@/miyo/searchNotesWithMiyo";
+import {
+  createNoteSearch,
+  indexSearchableFiles,
+  recentlyEditedFiles,
+} from "@/miyo/searchNotesWithMiyo";
 import { ensureEntitlement, hasVerifiedFeature } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { type App, Notice } from "obsidian";
@@ -53,6 +57,7 @@ export async function openMiyoNoteSearch(app: App, rerankClient: RerankClient): 
   new MiyoNoteSearchModal(
     app,
     createNoteSearch(app, files),
-    new AiBooster(app, files, rerankClient)
+    new AiBooster(app, files, rerankClient),
+    recentlyEditedFiles(files.files)
   ).open();
 }

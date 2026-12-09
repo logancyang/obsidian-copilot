@@ -45,6 +45,39 @@ const ROWS: readonly NoteSearchRow[] = [
   { id: "Inbox.md", name: "Inbox", badge: null, folder: "", score: null },
 ];
 
+const RECENT_ROWS: readonly NoteSearchRow[] = [
+  { id: "Inbox.md", name: "Inbox", badge: null, folder: "", score: null },
+  {
+    id: "Meetings/Meeting with Kowalczyk.md",
+    name: "Meeting with Kowalczyk",
+    badge: null,
+    folder: "Meetings",
+    score: null,
+  },
+  { id: "Weekly review.md", name: "Weekly review", badge: null, folder: "", score: null },
+  {
+    id: "Docs/Finance/Q3 freight invoices.pdf",
+    name: "Q3 freight invoices",
+    badge: "PDF",
+    folder: "Docs/Finance",
+    score: null,
+  },
+  {
+    id: "People/Kowalczyk CRM.md",
+    name: "Kowalczyk CRM",
+    badge: null,
+    folder: "People",
+    score: null,
+  },
+  {
+    id: "Journal/2026-12-05.md",
+    name: "2026-12-05",
+    badge: null,
+    folder: "Journal",
+    score: null,
+  },
+];
+
 function mountSamplePreview(pane: HTMLElement): () => void {
   const header = pane.createDiv({
     cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
@@ -81,6 +114,7 @@ const meta = {
     query: "kowalczyk freight contract",
     placeholder: "Search notes by meaning...",
     rows: ROWS,
+    heading: null,
     activeIndex: 0,
     loading: false,
     emptyText: "Type what the note is about.",
@@ -101,6 +135,19 @@ export const Results: StoryObj<NoteSearchDialogProps> = {};
 
 export const Loading: StoryObj<NoteSearchDialogProps> = {
   args: { query: "kowalczyk freight contract renewal", loading: true },
+};
+
+export const RecentlyEdited: StoryObj<NoteSearchDialogProps> = {
+  args: { query: "", rows: RECENT_ROWS, heading: "Recently edited" },
+};
+
+export const RecentlyEditedWhileFirstQueryLoads: StoryObj<NoteSearchDialogProps> = {
+  args: {
+    query: "kowalczyk",
+    rows: RECENT_ROWS,
+    heading: "Recently edited",
+    loading: true,
+  },
 };
 
 export const Prompt: StoryObj<NoteSearchDialogProps> = {

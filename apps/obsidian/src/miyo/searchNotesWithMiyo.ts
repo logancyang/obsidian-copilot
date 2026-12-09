@@ -93,6 +93,18 @@ export function indexSearchableFiles(app: App): SearchableFiles {
   };
 }
 
+// The dialog shows about ten rows, so two screens of recent files cover a day's work; anything older is quicker to find by typing.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
+export const RECENTLY_EDITED_FILE_LIMIT = 20;
+
+export function recentlyEditedFiles(files: readonly TFile[]): readonly NoteMatch[] {
+  if (files.length === 0) return EMPTY_MIYO_NOTE_MATCHES;
+  return [...files]
+    .sort((a, b) => b.stat.mtime - a.stat.mtime)
+    .slice(0, RECENTLY_EDITED_FILE_LIMIT)
+    .map((file) => ({ file, miyoScore: null, snippet: null }));
+}
+
 export function createNoteSearch(
   app: App,
   // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
