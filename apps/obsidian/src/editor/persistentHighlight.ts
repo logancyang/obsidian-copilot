@@ -6,7 +6,6 @@ import {
   type Extension,
 } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
-import type { StyleSpec } from "style-mod";
 
 export interface PersistentHighlightRange {
   id?: string;
@@ -46,7 +45,7 @@ function isRemoved(changes: ChangeDesc, range: PersistentHighlightRange): boolea
 }
 
 export interface PersistentHighlightOptions {
-  style?: StyleSpec;
+  style?: Record<string, string>;
   dropReplacedRanges?: boolean;
 }
 
