@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@/lib/utils";
+import { AttentionDot } from "@/components/ui/AttentionDot";
 
 interface ChatIconWithAttentionProps {
   icon: React.ComponentType<{ className?: string }>;
@@ -17,14 +17,15 @@ export const ChatIconWithAttention: React.FC<ChatIconWithAttentionProps> = ({
   <span className="tw-relative tw-inline-flex tw-shrink-0 tw-items-center tw-justify-center">
     <Icon className={iconClassName} />
     {isSessionLive && <span className="tw-sr-only">Running</span>}
-    {(needsAttention || isSessionLive) && (
-      <span
-        aria-hidden="true"
-        className={cn(
-          "tw-absolute -tw-bottom-0.5 -tw-right-0.5 tw-size-1.5 tw-rounded-full tw-ring-1 tw-ring-[var(--background-primary)]",
-          needsAttention ? "tw-bg-interactive-accent" : "tw-bg-current tw-text-loading"
-        )}
-      />
+    {needsAttention ? (
+      <AttentionDot className="tw-absolute -tw-bottom-0.5 -tw-right-0.5 tw-ring-1 tw-ring-[var(--background-primary)]" />
+    ) : (
+      isSessionLive && (
+        <span
+          aria-hidden="true"
+          className="tw-absolute -tw-bottom-0.5 -tw-right-0.5 tw-size-1.5 tw-rounded-full tw-bg-current tw-text-loading tw-ring-1 tw-ring-[var(--background-primary)]"
+        />
+      )
     )}
   </span>
 );
