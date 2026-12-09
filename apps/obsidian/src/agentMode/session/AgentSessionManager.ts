@@ -2831,7 +2831,6 @@ export class AgentSessionManager {
         tasksRunning = !tasksRunning;
         this.notify();
       },
-      onNeedsAttentionChanged: () => this.trackIdleSessions(),
       // A dropped connection ends an idle chat's subagents with no reply to wait for and no status change. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
       onDisconnected: () => void this.flushDeferredBackendRestartIfReady(session.backendId),
       onPromptSent: () => {

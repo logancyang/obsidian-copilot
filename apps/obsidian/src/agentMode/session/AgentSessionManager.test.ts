@@ -2404,23 +2404,35 @@ describe("AgentSessionManager", () => {
     });
 
     describe("setTabStripShown()", () => {
-      it("keeps every chat held in the shown tab strip loaded past the idle timeout until its tab closes for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
-        jest.useFakeTimers();
-        const mgr = buildManager();
-        mgr.setTabStripShown(true);
-        const tab = await createWorkedSession(mgr);
-        await createWorkedSession(mgr);
+      it.each([
+        [
+          "its tab closes",
+          (mgr: AgentSessionManager, tab: AgentSession) => mgr.detachSessionFromTab(tab.internalId),
+        ],
+        [
+          "the tab strip is no longer shown",
+          (mgr: AgentSessionManager) => mgr.setTabStripShown(false),
+        ],
+      ])(
+        "keeps a chat held in the shown tab strip loaded past the idle timeout until %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121",
+        async (_label, release) => {
+          jest.useFakeTimers();
+          const mgr = buildManager();
+          mgr.setTabStripShown(true);
+          const tab = await createWorkedSession(mgr);
+          await createWorkedSession(mgr);
 
-        await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
-        expect(closedSessions()).toEqual([]);
+          await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
+          expect(closedSessions()).toEqual([]);
 
-        mgr.detachSessionFromTab(tab.internalId);
-        const closed = untilClosed(mgr, tab);
-        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
-        await closed;
+          release(mgr, tab);
+          const closed = untilClosed(mgr, tab);
+          await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
+          await closed;
 
-        expect(closedSessions()).toEqual([tab]);
-      });
+          expect(closedSessions()).toEqual([tab]);
+        }
+      );
 
       it.each([
         ["a new chat", (_s: AgentSession) => {}],
