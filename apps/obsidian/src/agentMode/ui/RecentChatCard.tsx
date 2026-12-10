@@ -14,6 +14,7 @@ import {
 import { SessionStatusIcon, type SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
@@ -278,14 +279,15 @@ export function ChatFace({
         {/* In a chat's top bar the face opens the teammate's profile, and its card drops under the bar.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
         {onOpenProfile ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost2"
+            size="icon"
             onClick={onOpenProfile}
-            className="-tw-ml-[5px] -tw-mr-0.5 tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-full tw-bg-transparent tw-p-0 tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+            className="-tw-ml-[5px] -tw-mr-0.5 tw-shrink-0 tw-rounded-full tw-p-0 tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
           >
             {face("tw-size-[22px]")}
             <span className="tw-sr-only">{teammate?.name ?? "Copilot"}</span>
-          </button>
+          </Button>
         ) : (
           <span className="tw-flex">{face("tw-size-7")}</span>
         )}
