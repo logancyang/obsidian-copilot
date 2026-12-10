@@ -10,7 +10,11 @@ import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/C
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
-import { splitQuietChats, type QuietChatSplit } from "@/agentMode/ui/home/homeChatGroups";
+import {
+  groupHomeChats,
+  splitQuietChats,
+  type QuietChatSplit,
+} from "@/agentMode/ui/home/homeChatGroups";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -251,6 +255,15 @@ function CopilotHomeInternal({
     [...history.chatHistoryItems, ...archivedByHand].find((item) => chatIds.includes(item.id))
       ?.title ??
     "";
+  const openChatIdsKey = chatIds.join("\n");
+  const otherChats = useMemo(() => {
+    const openChat = new Set(openChatIdsKey.split("\n"));
+    return chatHistoryItems.filter((item) => !openChat.has(item.id));
+  }, [chatHistoryItems, openChatIdsKey]);
+  const needYouCount = useMemo(
+    () => groupHomeChats(otherChats, chatData.live).needYou.length,
+    [otherChats, chatData.live]
+  );
   const chatTeammateSlug = activeSession?.agentSlug;
   const openTeammate = profile.lockedRoster?.onOpen ?? profile.open;
   const { closeSession } = history;
@@ -306,6 +319,23 @@ function CopilotHomeInternal({
                 teammate={chatTeammateSlug ? teammateBySlug.get(chatTeammateSlug) : undefined}
                 onBack={() => void startNewChat()}
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
+                needYouCount={needYouCount}
+                chats={(closeList) =>
+                  otherChats.length > 0 ? (
+                    <CopilotHomeChats
+                      {...chatData}
+                      items={otherChats}
+                      getTeammate={getTeammate}
+                      projectNamesById={projectNamesById}
+                      onOpen={(id) => {
+                        closeList();
+                        openListedChat(id);
+                      }}
+                      onFocusLost={focusInput}
+                      overChat
+                    />
+                  ) : null
+                }
               />
             )
           }

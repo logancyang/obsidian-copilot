@@ -1,24 +1,64 @@
 import { CopilotChatBar, type CopilotChatBarProps } from "@/agentMode/ui/home/CopilotChatBar";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const MAYA = { name: "Maya", faceSrc: "app://faces/maya", title: "Research partner" };
 
+const pickedChats: string[] = [];
+function listOfOneChat(closeList: () => void): React.ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        pickedChats.push("Launch plan");
+        closeList();
+      }}
+    >
+      Launch plan
+    </button>
+  );
+}
+
+class FakeResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
 function renderBar(props: Partial<CopilotChatBarProps> = {}) {
   const onBack = jest.fn();
   const onOpenProfile = jest.fn();
-  const view = render(
+  const element = (next: Partial<CopilotChatBarProps>) => (
     <CopilotChatBar
       title="Pricing page copy"
       backendId="claude"
       teammate={MAYA}
       onBack={onBack}
       onOpenProfile={onOpenProfile}
+      needYouCount={0}
+      chats={listOfOneChat}
       {...props}
+      {...next}
     />
   );
-  return { ...view, onBack, onOpenProfile };
+  const view = render(element({}));
+  return {
+    ...view,
+    onBack,
+    onOpenProfile,
+    rerender: (next: Partial<CopilotChatBarProps>) => view.rerender(element(next)),
+  };
+}
+
+function chatsButton(): HTMLElement {
+  return screen.getByRole("button", { name: /^Chats/ });
+}
+
+async function openChats(): Promise<void> {
+  chatsButton().focus();
+  fireEvent.click(chatsButton());
+  await screen.findByRole("dialog");
 }
 
 function bar(): HTMLElement {
@@ -26,6 +66,15 @@ function bar(): HTMLElement {
 }
 
 describe("CopilotChatBar", () => {
+  beforeEach(() => {
+    (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+  });
+
   describe("CopilotChatBar()", () => {
     it(`starts with Back, then the teammate's face without the name, then the chat's title (${ISSUE})`, () => {
       renderBar();
@@ -59,9 +108,7 @@ describe("CopilotChatBar", () => {
     it(`shows a Copilot chat's agent icon in place of a face, which opens nothing (${ISSUE})`, () => {
       const { onOpenProfile } = renderBar({ teammate: undefined });
 
-      expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Back"]);
+      expect(screen.queryByRole("button", { name: "Copilot" })).toBeNull();
       fireEvent.click(bar().children[1]);
       expect(bar().children[1].tagName.toLowerCase()).toBe("svg");
       expect(onOpenProfile).not.toHaveBeenCalled();
@@ -77,6 +124,114 @@ describe("CopilotChatBar", () => {
       for (const child of children.filter((child) => child !== title)) {
         expect(child.className).toMatch(/tw-shrink-0/);
       }
+      expect(children.at(-1)).toBe(chatsButton());
+    });
+
+    it(`ends the bar with Chats and a count of the other chats that need the user, read as "2 need you", and no count at zero (${ISSUE})`, () => {
+      const { rerender } = renderBar({ needYouCount: 2 });
+      expect(chatsButton().textContent).toBe("Chats2 need you");
+
+      rerender({ needYouCount: 1 });
+      expect(chatsButton().textContent).toBe("Chats1 needs you");
+
+      rerender({ needYouCount: 0 });
+      expect(chatsButton().textContent).toBe("Chats");
+    });
+
+    it(`opens the list of the other chats from Chats with the focus left on Chats, so Tab goes on into the list (${ISSUE})`, async () => {
+      renderBar();
+
+      await openChats();
+
+      expect(chatsButton().getAttribute("aria-expanded")).toBe("true");
+      const chat = screen.getByRole("button", { name: "Launch plan" });
+      expect(document.activeElement).toBe(chatsButton());
+      expect(
+        chatsButton().compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it(`says No other chats when the open chat is the only one (${ISSUE})`, async () => {
+      renderBar({ chats: () => null });
+
+      await openChats();
+
+      expect(screen.getByText("No other chats")).toBeTruthy();
+    });
+
+    it(`closes the list when a chat in it is chosen, without taking the focus back to Chats from the chosen chat's input (${ISSUE})`, async () => {
+      jest.useFakeTimers();
+      pickedChats.length = 0;
+      renderBar();
+      await openChats();
+      const chat = screen.getByRole("button", { name: "Launch plan" });
+      chat.focus();
+
+      fireEvent.click(chat);
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(pickedChats).toEqual(["Launch plan"]);
+      expect(screen.queryByRole("button", { name: "Launch plan" })).toBeNull();
+      expect(chatsButton().getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).not.toBe(chatsButton());
+    });
+
+    it(`closes the list on Escape and puts the focus back on Chats (${ISSUE})`, async () => {
+      renderBar();
+      await openChats();
+      const chat = screen.getByRole("button", { name: "Launch plan" });
+      chat.focus();
+
+      fireEvent.keyDown(chat, { key: "Escape" });
+
+      expect(screen.queryByRole("button", { name: "Launch plan" })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(chatsButton()));
+    });
+
+    it(`closes the list on a click outside it and leaves the focus where the user clicked (${ISSUE})`, async () => {
+      jest.useFakeTimers();
+      renderBar();
+      const input = document.body.appendChild(document.createElement("textarea"));
+      await openChats();
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(input);
+      input.focus();
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(screen.queryByRole("button", { name: "Launch plan" })).toBeNull();
+      expect(document.activeElement).toBe(input);
+      input.remove();
+    });
+
+    it(`keeps the list open when the cursor moves without a click, as when a click on Chats makes Copilot Chat the active pane (${ISSUE})`, async () => {
+      renderBar();
+      const input = document.body.appendChild(document.createElement("textarea"));
+      await openChats();
+
+      input.focus();
+
+      expect(screen.getByRole("button", { name: "Launch plan" })).toBeTruthy();
+      input.remove();
+    });
+
+    it(`keeps the list open under a dialog opened from one of its chats, so the dialog's clicks and Escape return to that chat (${ISSUE})`, async () => {
+      jest.useFakeTimers();
+      renderBar();
+      const dialog = document.body.appendChild(document.createElement("div"));
+      dialog.className = "modal-container";
+      const cancel = dialog.appendChild(document.createElement("button"));
+      await openChats();
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(cancel);
+      fireEvent.keyDown(cancel, { key: "Escape" });
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(screen.getByRole("button", { name: "Launch plan" })).toBeTruthy();
+      dialog.remove();
+      fireEvent.keyDown(chatsButton(), { key: "Escape" });
+      act(() => jest.runOnlyPendingTimers());
     });
   });
 });

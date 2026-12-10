@@ -7,7 +7,7 @@ import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
 
 const mockFocusInput = jest.fn();
@@ -136,7 +136,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
     getHistoryRevision: () => 0,
     getOpenChatIds: () => NO_IDS,
     getRunningChatIds: () => mockRunning,
-    getWaitingChatIds: () => NO_IDS,
+    getWaitingChatIds: () => mockWaiting,
     getAttentionChatIds: () => NO_IDS,
     shutDownChats: mockShutDownChats,
   } as unknown as AgentSessionManager;
@@ -175,6 +175,7 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 
 const NO_IDS: ReadonlySet<string> = new Set();
 let mockRunning = NO_IDS;
+let mockWaiting = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
@@ -218,6 +219,7 @@ describe("CopilotHome", () => {
     mockArchivedProjects = [];
     HISTORY.historyLoaded = true;
     mockRunning = NO_IDS;
+    mockWaiting = NO_IDS;
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
     jest.useFakeTimers({ now: NOW });
@@ -561,7 +563,7 @@ describe("CopilotHome", () => {
       ];
       renderHome(true);
       const barTitle = () =>
-        screen.getByRole("button", { name: "Back" }).parentElement!.textContent;
+        screen.getByRole("button", { name: "Back" }).parentElement!.children[2].textContent;
       expect(barTitle()).toBe("Tighten the pricing page");
 
       CHAT.label = "Annual plan first";
@@ -611,6 +613,76 @@ describe("CopilotHome", () => {
       expect(HISTORY.closeSession).toHaveBeenCalledWith("chats/pricing.md");
     });
 
+    const chatsButton = () => screen.getByRole("button", { name: /^Chats/ });
+    const openChats = async () => {
+      fireEvent.click(chatsButton());
+      return within(await screen.findByRole("dialog"));
+    };
+    const closeChats = () => {
+      fireEvent.keyDown(chatsButton(), { key: "Escape" });
+      act(() => jest.runOnlyPendingTimers());
+    };
+    function listOtherChats(): void {
+      CHAT.chatIds = ["chats/pricing.md"];
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/pricing.md", title: "Pricing page copy", needsAttention: true }),
+        listedChat({ id: "chats/launch.md", title: "Launch plan", unread: true }),
+        listedChat({ id: "chats/budget.md", title: "Q3 budget" }),
+        listedChat({ id: "chats/notes.md", title: "Meeting notes" }),
+        { ...repliedChat("chats/quiet.md", "Old roadmap", NOW - 72 * HOUR), unread: true },
+        repliedChat("chats/answering.md", "Old pricing", NOW - 72 * HOUR),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Hand archived", unread: true }),
+      ];
+      mockWaiting = new Set(["chats/budget.md"]);
+      mockRunning = new Set(["chats/answering.md"]);
+    }
+
+    it(`counts on Chats the other chats that need the user, never the open chat even when its last turn failed, nor a chat archived by hand or for its age (${ISSUE_1136})`, () => {
+      listOtherChats();
+      renderHome(true);
+
+      expect(chatsButton().textContent).toBe("Chats2 need you");
+    });
+
+    it(`lists under Chats the other chats in the home's groups, without the open chat, archived chats or Archived, and keeps a chat answering a message listed whatever its age (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      renderHome(true);
+
+      const list = await openChats();
+
+      expect(list.getByText("2 need you")).toBeTruthy();
+      const titles = list
+        .getAllByRole("button")
+        .map((button) => button.textContent ?? "")
+        .filter((text) => /Launch plan|Q3 budget|Meeting notes|Old pricing/.test(text));
+      expect(titles).toHaveLength(4);
+      expect(list.queryByText("Pricing page copy")).toBeNull();
+      expect(list.queryByText("Old roadmap")).toBeNull();
+      expect(list.queryByText("Hand archived")).toBeNull();
+      expect(list.queryByRole("button", { name: "Archived" })).toBeNull();
+      closeChats();
+    });
+
+    it(`opens the chat chosen under Chats and closes the list (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      renderHome(true);
+
+      fireEvent.click((await openChats()).getByRole("button", { name: /Launch plan/ }));
+
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/launch.md");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it(`shows no count on Chats and says No other chats when the open chat is the only listed one (${ISSUE_1136})`, async () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/pricing.md", title: "Pricing" })];
+      renderHome(true);
+
+      expect(chatsButton().textContent).toBe("Chats");
+      expect((await openChats()).getByText("No other chats")).toBeTruthy();
+      closeChats();
+    });
     it("floats the release update over the home, input included, and never over a chat", () => {
       const { rerender } = renderHome(false);
       expect(screen.getByRole("region", { name: "Release update" })).toBeTruthy();
