@@ -1,5 +1,9 @@
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
-import { CopilotHomeFrame, type CopilotHomeFrameProps } from "@/agentMode/ui/home/CopilotHomeFrame";
+import {
+  CopilotHomeFrame,
+  CopilotHomeGreeting,
+  type CopilotHomeFrameProps,
+} from "@/agentMode/ui/home/CopilotHomeFrame";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
@@ -39,7 +43,7 @@ function FrameStory({ draft, chat, ...frame }: FrameStoryProps) {
     <TooltipProvider>
       <div className="tw-size-full">
         <CopilotHomeFrame {...frame} showTopLine={!chat}>
-          {chat ? <ChatFixture /> : <div className="tw-min-h-0 tw-flex-1" />}
+          {chat ? <ChatFixture /> : <CopilotHomeGreeting />}
           {chat && <AgentChatControls onNewChat={() => undefined} />}
           <div className="tw-mx-2 tw-mb-2">
             <ComposerFixture draft={draft} />
@@ -57,7 +61,6 @@ const meta = {
     showTopLine: true,
     draft: null,
     chat: false,
-    onOpenCopilotSearch: () => undefined,
     onOpenSettings: () => undefined,
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
