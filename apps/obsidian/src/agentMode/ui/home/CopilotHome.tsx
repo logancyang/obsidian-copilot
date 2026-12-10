@@ -3,13 +3,12 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
-import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { ChatInputProvider } from "@/context/ChatInputContext";
-import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
@@ -59,7 +58,7 @@ type CopilotHomeProps = Pick<
 > & { features: CopilotHomeFeatures };
 
 const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
-const EMPTY_HOME = <div className="tw-min-h-0 tw-flex-1" />;
+const GREETING = <CopilotHomeGreeting />;
 
 function CopilotHomeInternal({
   backend,
@@ -95,7 +94,6 @@ function CopilotHomeInternal({
     <CopilotHomeFrame
       showTopLine={isLanding}
       rootRef={setRootEl}
-      onOpenCopilotSearch={safeAsyncHandler(() => plugin.openCopilotSearch())}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
     >
       {profile.cover(
@@ -120,7 +118,7 @@ function CopilotHomeInternal({
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
-          startScreen={EMPTY_HOME}
+          startScreen={GREETING}
         />
       )}
     </CopilotHomeFrame>

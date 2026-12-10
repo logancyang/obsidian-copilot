@@ -8,7 +8,7 @@ import React from "react";
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
-    {props.startScreen !== undefined && <div data-testid="start-screen-content" />}
+    {props.startScreen}
   </div>
 ));
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
@@ -42,7 +42,6 @@ function renderHome(hasMessages: boolean, projectId = "global") {
   } as unknown as AgentSessionManager;
   const plugin = {
     manifest: { version: "4.1.2" },
-    openCopilotSearch: jest.fn(async () => {}),
     openCopilotSettings: jest.fn(),
   };
   const props = {
@@ -77,23 +76,21 @@ describe("CopilotHome", () => {
   });
 
   describe("CopilotHome()", () => {
-    it("puts Copilot, Find notes with Copilot search and Copilot settings on the home's top line, with no chat tabs", () => {
+    it("ends the home's top row with Copilot settings, with no Copilot name and no chat tabs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       const { plugin } = renderHome(false);
 
-      expect(screen.getByText("Copilot")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      expect(screen.queryByText("Copilot")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
-      expect(plugin.openCopilotSearch).toHaveBeenCalled();
       expect(plugin.openCopilotSettings).toHaveBeenCalledWith(window);
       expect(screen.queryByRole("tab")).toBeNull();
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
-    it("hands the chat view the home's content in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+    it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(false);
 
-      expect(screen.getByTestId("start-screen-content")).toBeTruthy();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(chatViewProps().renderStartScreen).toBeUndefined();
     });
 
