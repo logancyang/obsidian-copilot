@@ -79,6 +79,11 @@ function openCard(): HTMLElement {
   return screen.getByRole("button", { name: /Q4 reading list/ });
 }
 
+function description(element: HTMLElement): string | null | undefined {
+  const id = element.getAttribute("aria-describedby");
+  return id ? element.ownerDocument.getElementById(id)?.textContent : null;
+}
+
 function headerLine(): HTMLElement {
   return openCard().children[1].firstElementChild as HTMLElement;
 }
@@ -93,21 +98,22 @@ describe("RecentChatCard", () => {
   beforeEach(() => installRadixMenuPolyfills());
 
   describe("RecentChatCard()", () => {
-    it(`leads with the chat's title and shows a teammate chat's face, naming the teammate only in the card that pointing at the face opens (${ISSUE_1134})`, async () => {
+    it(`leads with the chat's title and shows a teammate chat's face, naming the teammate only in the card that pointing at the face opens and in the chat button's description for keyboard and screen reader users (${ISSUE_1134})`, async () => {
       const { container } = renderCard({
         teammate: { name: "Maya", faceSrc: "app://faces/maya", title: "Research partner" },
       });
 
       expect(headerLine().textContent?.startsWith("Q4 reading list")).toBe(true);
       expect(container.querySelector("img[src='app://faces/maya']")).not.toBeNull();
-      expect(screen.queryByText("Maya")).toBeNull();
+      expect(openCard().textContent).not.toContain("Maya");
+      expect(description(openCard())).toBe("Maya");
 
       fireEvent.focus(container.querySelector("img[src='app://faces/maya']")!.parentElement!);
       const identity = await screen.findByRole("tooltip");
       expect(identity.textContent).toBe("MayaResearch partner");
     });
 
-    it(`shows the chat's agent icon as the face of a Copilot chat, and names Copilot in its identity card (${ISSUE_1134})`, async () => {
+    it(`shows the chat's agent icon as the face of a Copilot chat, and names Copilot in its identity card and the chat button's description (${ISSUE_1134})`, async () => {
       const CodexIcon = chatBackendIcon({ backendId: "codex" });
       const expectedIcon = render(<CodexIcon className="tw-size-4" />).container.innerHTML;
 
@@ -116,6 +122,7 @@ describe("RecentChatCard", () => {
       const face = container.querySelector("button span[aria-hidden='true']")!;
       expect(face.innerHTML).toBe(expectedIcon);
       expect(container.querySelector("img")).toBeNull();
+      expect(description(openCard())).toBe("Copilot");
       fireEvent.focus(face.parentElement!);
       expect((await screen.findByRole("tooltip")).textContent).toBe("Copilot");
     });
@@ -192,7 +199,7 @@ describe("RecentChatCard", () => {
 
       expect(screen.getByText("Ran into a problem:")).toBeTruthy();
       expect(screen.getByText("Request timed out after 45 s.")).toBeTruthy();
-      expect(screen.queryByText(/Maya/)).toBeNull();
+      expect(openCard().textContent).not.toContain("Maya");
     });
     it("shows up to three reply images, then a +N tile counting the rest", () => {
       const images = ["a.png", "b.png", "c.png", "d.png", "https://example.com/e.png"];

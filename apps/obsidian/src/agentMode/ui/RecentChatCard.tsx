@@ -293,6 +293,7 @@ export const RecentChatCard = memo(function RecentChatCard({
   // A reply image deleted from the vault since the reply would render as a broken tile, so it is left out of the strip and the +N count.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
   const imageSrcs = (item.reply?.images ?? []).flatMap((image) => resolveImageSrc(image) ?? []);
+  const teammateNameId = useId();
   const openMenu = () => {
     selection.handleContextMenu(item.id);
     setMenuOpen(true);
@@ -327,6 +328,7 @@ export const RecentChatCard = memo(function RecentChatCard({
       <button
         ref={openRef}
         type="button"
+        aria-describedby={teammateNameId}
         onClick={(event) => {
           if (!selection.handleClick(item.id, event)) onOpen(item.id);
         }}
@@ -441,6 +443,11 @@ export const RecentChatCard = memo(function RecentChatCard({
           }}
         />
       </div>
+      {/* The face is the card's only sign of who the chat is with, and it cannot take the keyboard inside the chat's button.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+      <span id={teammateNameId} hidden>
+        {teammate?.name ?? "Copilot"}
+      </span>
       {item.changedFiles && <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />}
     </div>
   );
