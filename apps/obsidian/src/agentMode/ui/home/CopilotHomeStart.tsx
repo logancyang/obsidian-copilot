@@ -35,7 +35,12 @@ export function CopilotHomeStart({
         )}
       >
         {greeting && !short && (
-          <div className="tw-mb-3.5 tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal">
+          <div
+            className={cn(
+              "tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal",
+              list ? "tw-pb-2.5 tw-pt-[18px]" : "tw-pb-3.5"
+            )}
+          >
             {HOME_GREETING}
           </div>
         )}

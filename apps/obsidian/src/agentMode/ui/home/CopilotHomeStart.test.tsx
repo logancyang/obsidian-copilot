@@ -56,9 +56,17 @@ describe("CopilotHomeStart", () => {
       renderStart(true);
 
       const greeting = screen.getByText("What can I do for you?");
-      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]", "tw-mb-3.5"]) {
+      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]", "tw-pb-3.5"]) {
         expect(greeting.classList.contains(name)).toBe(true);
       }
+    });
+
+    it(`sets the greeting 18px under the top line and 10px above the row of faces once chats are listed, as the design board does (${ISSUE_1134})`, () => {
+      renderStart(true, <ul aria-label="Chats" />);
+
+      const greeting = screen.getByText("What can I do for you?");
+      expect(greeting.classList.contains("tw-pt-[18px]")).toBe(true);
+      expect(greeting.classList.contains("tw-pb-2.5")).toBe(true);
     });
 
     it(`shows only the row of faces, with no greeting, when not asked to (${ISSUE})`, () => {
