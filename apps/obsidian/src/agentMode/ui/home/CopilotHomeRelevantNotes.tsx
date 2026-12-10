@@ -40,7 +40,7 @@ export function RelevantNotesListButton({
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close the list at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onFocusOutside={(event) => event.preventDefault()}
-        className="tw-flex tw-h-[min(400px,var(--radix-popover-content-available-height))] tw-w-[var(--radix-popover-trigger-width)] tw-flex-col tw-overflow-hidden tw-rounded-lg tw-p-0 tw-pb-1 tw-shadow-[shadow:var(--menu-shadow)]"
+        className="tw-flex tw-h-[min(400px,var(--radix-popover-content-available-height))] tw-w-[var(--radix-popover-trigger-width)] tw-flex-col tw-overflow-hidden tw-rounded-[8px] tw-p-0 tw-pb-1 tw-shadow-[shadow:var(--menu-shadow)]"
       >
         <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
         <div className="tw-my-1 tw-h-px tw-shrink-0 tw-bg-[var(--background-modifier-border)]" />
@@ -50,7 +50,7 @@ export function RelevantNotesListButton({
             setOpen(false);
             onOpenPane();
           }}
-          className="tw-flex tw-h-8 tw-w-full tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-none tw-bg-transparent tw-px-2 tw-text-ui-small tw-font-normal tw-text-muted tw-shadow-none hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+          className="clickable-icon tw-flex tw-h-8 tw-w-full tw-shrink-0 tw-items-center tw-justify-start tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&_svg]:tw-opacity-100"
         >
           <Link className="tw-size-3.5 tw-shrink-0" />
           Open in separate pane
