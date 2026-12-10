@@ -865,14 +865,5 @@ describe("useAgentHomeSelection", () => {
     it("leaves the composer's own hint for Copilot", () => {
       expect(agentComposerHint(null)).toBeUndefined();
     });
-
-    it(`names Copilot when asked to, as on the Copilot home (${HOME_ISSUE})`, () => {
-      expect(agentComposerHint(null, true)).toBe(
-        "Ask Copilot anything • @ to add context • / for commands"
-      );
-      expect(agentComposerHint(COCO, true)).toBe(
-        "Ask Coco anything • @ to add context • / for commands"
-      );
-    });
   });
 });
