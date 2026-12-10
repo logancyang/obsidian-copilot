@@ -125,22 +125,36 @@ function fakeHistory(): AgentHistoryControls {
   } as unknown as AgentHistoryControls;
 }
 
-let reachListEnd: () => void = () => {};
 const RealIntersectionObserver = window.IntersectionObserver;
+let observed: { target: Element; callback: IntersectionObserverCallback }[] = [];
 
 function fakeIntersectionObserver(callback: IntersectionObserverCallback) {
-  const observer = { observe: jest.fn(), disconnect: jest.fn() };
-  reachListEnd = () =>
-    callback(
-      [{ isIntersecting: true } as IntersectionObserverEntry],
-      observer as unknown as IntersectionObserver
+  return {
+    observe: (target: Element) => observed.push({ target, callback }),
+    disconnect: () => {
+      observed = observed.filter((entry) => entry.callback !== callback);
+    },
+  };
+}
+
+function setInView(target: Element, isIntersecting: boolean) {
+  for (const entry of observed.filter((entry) => entry.target === target)) {
+    entry.callback(
+      [{ isIntersecting } as IntersectionObserverEntry],
+      {} as unknown as IntersectionObserver
     );
-  return observer;
+  }
+}
+
+function reachListEnd() {
+  const sentinel = document.querySelector("[data-recent-chat-list] [aria-hidden='true'].tw-h-1");
+  if (sentinel) setInView(sentinel, true);
 }
 
 describe("CopilotHomeChats", () => {
   beforeEach(() => {
     installRadixMenuPolyfills();
+    observed = [];
     window.IntersectionObserver = jest.fn(
       fakeIntersectionObserver
     ) as unknown as typeof IntersectionObserver;
@@ -199,19 +213,28 @@ describe("CopilotHomeChats", () => {
       expect(regularShown()).toBe(60);
     });
 
-    it(`puts each step of 50 regular chats in its own block that the browser skips while it is out of view, so a list thousands of chats long loads its next step and scrolls without a stall (${ISSUE_1134})`, () => {
+    it(`keeps only the height of a step of 50 regular chats that is far out of view, unless it holds the keyboard, and lists its chats again as it nears the view, so thousands of loaded chats scroll without a stall (${ISSUE_1134})`, () => {
       const items = Array.from({ length: 120 }, (_, i) => chat(`read ${i}`));
       const { container } = renderList({ items });
-      const steps = () =>
-        Array.from(container.querySelectorAll("[class*='content-visibility:auto']"), (step) =>
-          cardTitles(step as HTMLElement)
-        );
-      expect(steps().map((titles) => titles.length)).toEqual([50]);
-
       act(() => reachListEnd());
+      const steps = () =>
+        Array.from(
+          container.querySelector("[data-recent-chat-card]")!.parentElement!.parentElement!.children
+        ).filter((step) => !step.hasAttribute("aria-hidden"));
+      expect(steps().map((step) => cardTitles(step as HTMLElement).length)).toEqual([50, 50]);
+      const first = steps()[0];
 
-      expect(steps().map((titles) => titles.length)).toEqual([50, 50]);
-      expect(steps()[1][0]).toBe("read 50");
+      act(() => setInView(first, false));
+      expect(cardTitles(first as HTMLElement)).toEqual([]);
+      expect((first as HTMLElement).style.height).toBe("0px");
+      expect(cardTitles(steps()[1] as HTMLElement)).toHaveLength(50);
+
+      act(() => setInView(first, true));
+      expect(cardTitles(first as HTMLElement)[0]).toBe("read 0");
+
+      (first.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
+      act(() => setInView(first, false));
+      expect(cardTitles(first as HTMLElement)).toHaveLength(50);
     });
 
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {

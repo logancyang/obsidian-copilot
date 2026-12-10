@@ -141,12 +141,22 @@ function AppProvider({ children }: { children: React.ReactNode }) {
   return <AppContext.Provider value={APP}>{children}</AppContext.Provider>;
 }
 
+const RealIntersectionObserver = window.IntersectionObserver;
+
 describe("CopilotHome", () => {
   beforeEach(() => {
+    window.IntersectionObserver = jest.fn(() => ({
+      observe: jest.fn(),
+      disconnect: jest.fn(),
+    })) as unknown as typeof IntersectionObserver;
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
     HISTORY.chatHistoryItems = [];
     HISTORY.historyLoaded = true;
+  });
+
+  afterEach(() => {
+    window.IntersectionObserver = RealIntersectionObserver;
   });
 
   describe("CopilotHome()", () => {
