@@ -4,6 +4,7 @@ import {
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -120,6 +121,13 @@ function CopilotHomeInternal({
       showTopLine={isLanding}
       rootRef={setRootEl}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
+      relevantNotes={
+        <CopilotHomeRelevantNotes
+          app={plugin.app}
+          onOpenPane={() => void plugin.activateRelevantNotesView()}
+          onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
+        />
+      }
     >
       {profile.cover(
         <AgentChatView

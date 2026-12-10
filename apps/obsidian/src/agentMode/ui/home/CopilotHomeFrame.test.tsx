@@ -26,6 +26,24 @@ describe("CopilotHomeFrame", () => {
       expect(screen.getByTestId("chat")).toBeTruthy();
     });
 
+    it("puts Relevant notes in the top row just before Copilot settings (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
+      render(
+        <CopilotHomeFrame
+          showTopLine
+          onOpenSettings={() => {}}
+          relevantNotes={<button type="button">Relevant notes</button>}
+        >
+          <div data-testid="chat" />
+        </CopilotHomeFrame>
+      );
+
+      expect(
+        screen
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      ).toEqual(["Relevant notes", "Copilot settings"]);
+    });
+
     it("opens Copilot settings in the top row's window", () => {
       const { onOpenSettings } = renderFrame(true);
 

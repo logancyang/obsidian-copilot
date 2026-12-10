@@ -51,6 +51,15 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: () => HISTORY,
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+const mockRelevantNotes = jest.fn(
+  (_props: { app: unknown; onOpenPane: () => void; onAddToChat: (note: unknown) => void }) => (
+    <button type="button">Relevant notes</button>
+  )
+);
+jest.mock("@/agentMode/ui/home/CopilotHomeRelevantNotes", () => ({
+  CopilotHomeRelevantNotes: (props: Parameters<typeof mockRelevantNotes>[0]) =>
+    mockRelevantNotes(props),
+}));
 
 function renderHome(hasMessages: boolean, projectId = "global") {
   const manager = {
@@ -58,8 +67,11 @@ function renderHome(hasMessages: boolean, projectId = "global") {
     getActiveProjectId: () => projectId,
   } as unknown as AgentSessionManager;
   const plugin = {
+    app: { name: "app" },
     manifest: { version: "4.1.2" },
     openCopilotSettings: jest.fn(),
+    activateRelevantNotesView: jest.fn(() => Promise.resolve(null)),
+    addNoteToActiveChat: jest.fn(() => Promise.resolve()),
   };
   const props = {
     backend: {} as AgentChatViewProps["backend"],
@@ -105,6 +117,24 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
+    it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane and adding notes to the chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
+      const { plugin } = renderHome(false);
+      const note = { path: "Launch/Pricing page.md" };
+
+      expect(
+        screen
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      ).toEqual(expect.arrayContaining(["Relevant notes", "Copilot settings"]));
+      const props = mockRelevantNotes.mock.lastCall?.[0];
+      props?.onOpenPane();
+      props?.onAddToChat(note);
+
+      expect(props?.app).toBe(plugin.app);
+      expect(plugin.activateRelevantNotesView).toHaveBeenCalledTimes(1);
+      expect(plugin.addNoteToActiveChat).toHaveBeenCalledWith(note);
+    });
+
     it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(false);
 
@@ -135,6 +165,7 @@ describe("CopilotHome", () => {
     it("shows only the chat, without the home's top line, once the chat has messages, and the top line again when New chat returns to the home", () => {
       const { rerender } = renderHome(true);
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Relevant notes" })).toBeNull();
       const chatView = screen.getByTestId("chat-view");
 
       rerender(false);
