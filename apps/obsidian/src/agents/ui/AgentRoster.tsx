@@ -50,11 +50,64 @@ export interface LockedRoster {
 
 // A cell is wide enough for a four-character Chinese name, and the fit calculation must count the widths the classes draw.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-const CELL_PX = 50;
 const CELL_WIDTH_CLASS = "tw-w-[50px]";
-const GAP_PX = 6;
-const DIVIDER_PX = 1;
-const ROW_GAP_CLASS = "tw-gap-1.5";
+
+type RosterTile = "hero" | "crew" | "greeting";
+
+interface TileSpec {
+  cellPx: number;
+  gapPx: number;
+  dividerPx: number;
+  rowGap: string;
+  cell: string;
+  circle: string;
+}
+
+// Obsidian draws buttons as squircles, so the round face and the home's tiles ask for plain round corners.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+const ROUND_CORNERS = "[corner-shape:round]";
+
+const HOME_BUTTON_CLASS = cn(
+  "clickable-icon tw-text-muted tw-opacity-100 tw-shadow-none hover:tw-bg-modifier-hover hover:tw-text-normal [&_svg]:tw-opacity-100",
+  ROUND_CORNERS
+);
+
+const HOME_CELL_CLASS = cn(
+  HOME_BUTTON_CLASS,
+  "tw-relative tw-flex tw-h-auto tw-shrink-0 tw-flex-col tw-items-center tw-justify-start tw-rounded-[10px] tw-px-0 tw-text-ui-smaller tw-font-normal tw-leading-[1.4]"
+);
+
+// The Copilot home's row takes its tile sizes from the design board, while today's layout keeps its own.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+const TILES: Record<RosterTile, TileSpec> = {
+  hero: {
+    cellPx: 50,
+    gapPx: 6,
+    dividerPx: 1,
+    rowGap: "tw-gap-1.5",
+    cell: cn(
+      "clickable-icon tw-flex tw-h-auto tw-shrink-0 tw-flex-col tw-items-center tw-gap-1 tw-rounded-md tw-bg-transparent tw-px-0 tw-pb-0.5 tw-pt-1 tw-opacity-100 tw-shadow-none",
+      CELL_WIDTH_CLASS
+    ),
+    circle: "tw-size-[42px]",
+  },
+  crew: {
+    cellPx: 58,
+    gapPx: 2,
+    dividerPx: 9,
+    rowGap: "tw-gap-0.5",
+    cell: cn(HOME_CELL_CLASS, "tw-w-[58px] tw-gap-[5px] tw-pb-[5px] tw-pt-1.5"),
+    circle: "tw-size-9",
+  },
+  greeting: {
+    cellPx: 68,
+    gapPx: 2,
+    dividerPx: 9,
+    rowGap: "tw-gap-0.5",
+    cell: cn(HOME_CELL_CLASS, "tw-w-[68px] tw-gap-[7px] tw-pb-[7px] tw-pt-2"),
+    circle: "tw-size-10",
+  },
+};
 
 const COPILOT_NAME = "Copilot";
 const COPILOT_TITLE = "Starts fresh every chat.";
@@ -62,7 +115,8 @@ const ROSTER_QUESTION = "Who do you want to talk to?";
 
 const CIRCLE_CLASS =
   "tw-flex tw-shrink-0 tw-items-center tw-justify-center tw-rounded-full tw-border tw-border-solid tw-border-border tw-bg-primary";
-const ROW_CIRCLE_CLASS = cn(CIRCLE_CLASS, "tw-size-[42px]");
+const HOME_COPILOT_CLASS =
+  "tw-flex tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[10px] tw-bg-[color-mix(in_srgb,var(--text-normal)_7%,transparent)] tw-text-normal";
 // In a window up to 640px tall the picked face shrinks so the row and the chat input stay in view, even on a project home.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
 const SHORT_WINDOW_PICKED_FACE_CLASS = "[@media(max-height:640px)]:tw-size-16";
@@ -145,10 +199,11 @@ export function AgentRoster({
   }
 
   // The Copilot home says who is picked by the row alone, with the picked teammate's title under it, and has no line for a lock.
+  // Its row reaches 6px from the pane's edges, as on the design board, inside the 12px the chat view keeps.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   if (layout === "row") {
     return (
-      <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center">
+      <div className="-tw-mx-1.5 tw-flex tw-min-w-0 tw-flex-col tw-items-center tw-pb-1.5">
         {row}
         <span id={labelId} hidden>
           {ROSTER_QUESTION}
@@ -230,7 +285,10 @@ function PickedTitle({ agent, onOpen }: PickedTitleProps) {
     <button
       type="button"
       onClick={onOpen}
-      className="clickable-icon tw-mt-1 tw-flex tw-h-6 tw-max-w-full tw-items-center tw-gap-1 tw-rounded-md tw-px-1.5 tw-py-0 tw-text-ui-small tw-text-muted tw-opacity-100 hover:tw-text-normal"
+      className={cn(
+        HOME_BUTTON_CLASS,
+        "tw-h-6 tw-max-w-full tw-gap-1 tw-rounded-[6px] tw-px-1.5 tw-py-0 tw-text-ui-small tw-font-normal"
+      )}
     >
       <span className="tw-min-w-0 tw-truncate" title={title}>
         {title}
@@ -247,10 +305,6 @@ interface ProfileFaceButtonProps {
 
 const GEAR_BRIGHTER_ON_HOVER_OR_FOCUS =
   "[:hover>&]:tw-text-normal [:focus-visible>&]:tw-text-normal";
-
-// Obsidian draws buttons as squircles, so the round face asks for a round focus ring.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-const ROUND_CORNERS = "[corner-shape:round]";
 
 function ProfileFaceButton({ agent, onOpen }: ProfileFaceButtonProps) {
   return (
@@ -326,6 +380,8 @@ function FaceRow({
 
   // Copilot and the new-agent button never move into the menu, and the selected agent always stays in the row.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+  const tile: RosterTile = layout === "hero" ? "hero" : agents.length === 0 ? "greeting" : "crew";
+  const { cellPx, gapPx, dividerPx } = TILES[tile];
   const fixedCells = (withCopilot ? 1 : 0) + (newAgent ? 1 : 0);
   // Copilot counts as pinned, so a divider sits before the first unpinned agent, or before More once they all move there.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1041
@@ -334,95 +390,103 @@ function FaceRow({
   const pinnedLead = withCopilot || agents.some((agent) => agent.pinnedAt !== null);
   const hasUnpinned = pinnedLead && agents.some((agent) => agent.pinnedAt === null);
   const visibleIndices = computeVisibleTabIndices({
-    widths: agents.map(() => CELL_PX),
+    widths: agents.map(() => cellPx),
     selectedIndex: selected ? agents.indexOf(selected) : -1,
-    available: width - fixedCells * (CELL_PX + GAP_PX) - (hasUnpinned ? DIVIDER_PX + GAP_PX : 0),
-    gap: GAP_PX,
-    overflowWidth: CELL_PX,
+    available: width - fixedCells * (cellPx + gapPx) - (hasUnpinned ? dividerPx + gapPx : 0),
+    gap: gapPx,
+    overflowWidth: cellPx,
   });
   const overflow = agents.filter((_, index) => !visibleIndices.includes(index));
   const firstUnpinned = hasUnpinned
     ? visibleIndices.find((index) => agents[index].pinnedAt === null)
     : undefined;
-  const filled = layout === "row";
-
   return (
     <div
       ref={rowRef}
       role="group"
       aria-labelledby={labelledBy}
-      className={cn(!filled && "tw-mt-3", "tw-flex tw-w-full tw-justify-center", ROW_GAP_CLASS)}
+      className={cn(
+        tile === "hero" && "tw-mt-3",
+        "tw-flex tw-w-full tw-justify-center",
+        TILES[tile].rowGap
+      )}
     >
       {withCopilot && (
         <RosterCell
           label={COPILOT_NAME}
           selected={!selected}
-          filled={filled}
+          tile={tile}
           onClick={() => onSelect(null)}
         >
           <span
             className={cn(
-              ROW_CIRCLE_CLASS,
+              tile === "hero" ? CIRCLE_CLASS : HOME_COPILOT_CLASS,
+              TILES[tile].circle,
               "tw-text-normal",
-              !selected && !filled && ROSTER_SELECTED_FACE_CLASS
+              !selected && tile === "hero" && ROSTER_SELECTED_FACE_CLASS
             )}
           >
-            <CopilotBrandIcon className="tw-size-6" />
+            <CopilotBrandIcon className={tile === "hero" ? "tw-size-6" : "tw-size-5"} />
           </span>
         </RosterCell>
       )}
       {visibleIndices.map((index) => (
         <React.Fragment key={agents[index].slug}>
-          {index === firstUnpinned && <PinnedDivider />}
+          {index === firstUnpinned && <PinnedDivider tile={tile} />}
           <AgentCell
             agent={agents[index]}
             selected={agents[index] === selected}
             lock={lockOf(agents[index].slug)}
-            filled={filled}
+            tile={tile}
             onSelect={onChoose}
             onTogglePin={onTogglePin}
             onOpenProfile={onOpenProfile}
           />
         </React.Fragment>
       ))}
-      {firstUnpinned === undefined && hasUnpinned && <PinnedDivider />}
+      {firstUnpinned === undefined && hasUnpinned && <PinnedDivider tile={tile} />}
       {overflow.length > 0 && (
-        <MoreAgentsMenu agents={overflow} lockOf={lockOf} onSelect={onChoose} />
+        <MoreAgentsMenu agents={overflow} lockOf={lockOf} onSelect={onChoose} tile={tile} />
       )}
-      {newAgent && <NewAgentButton {...newAgent} />}
+      {newAgent && <NewAgentButton {...newAgent} tile={tile} />}
     </div>
   );
 }
 
-function PinnedDivider() {
-  return <Separator orientation="vertical" className="tw-mt-2.5 tw-h-[30px]" />;
+function PinnedDivider({ tile }: { tile: RosterTile }) {
+  return (
+    <Separator
+      orientation="vertical"
+      className={tile === "hero" ? "tw-mt-2.5 tw-h-[30px]" : "tw-mx-1 tw-mt-3 tw-h-6"}
+    />
+  );
 }
 
 interface RosterCellProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   selected?: boolean;
-  filled?: boolean;
+  tile?: RosterTile;
 }
 
 const RosterCell = React.forwardRef<HTMLButtonElement, RosterCellProps>(
-  ({ label, selected, filled, children, className, ...props }, ref) => (
+  ({ label, selected, tile = "hero", children, className, ...props }, ref) => (
     <button
       ref={ref}
       type="button"
       aria-pressed={selected}
       {...props}
       className={cn(
-        "clickable-icon tw-flex tw-h-auto tw-shrink-0 tw-flex-col tw-items-center tw-gap-1 tw-rounded-md tw-bg-transparent tw-px-0 tw-pb-0.5 tw-pt-1 tw-opacity-100 tw-shadow-none",
-        CELL_WIDTH_CLASS,
-        selected && filled && "tw-bg-modifier-hover",
+        TILES[tile].cell,
+        selected && tile !== "hero" && "tw-bg-modifier-hover tw-text-normal",
         className
       )}
     >
       {children}
       <span
         className={cn(
-          "tw-max-w-full tw-truncate tw-text-ui-smaller",
-          selected ? "tw-font-semibold tw-text-normal" : "tw-text-muted"
+          "tw-max-w-full tw-truncate",
+          tile === "hero" &&
+            cn("tw-text-ui-smaller", selected ? "tw-font-semibold tw-text-normal" : "tw-text-muted")
         )}
       >
         {label}
@@ -436,7 +500,7 @@ interface AgentCellProps {
   agent: RosterAgent;
   selected: boolean;
   lock: AgentLock | undefined;
-  filled: boolean;
+  tile: RosterTile;
   onSelect: (slug: string) => void;
   onTogglePin: (agent: RosterAgent) => void;
   onOpenProfile?: (slug: string) => void;
@@ -446,7 +510,7 @@ function AgentCell({
   agent,
   selected,
   lock,
-  filled,
+  tile,
   onSelect,
   onTogglePin,
   onOpenProfile,
@@ -462,7 +526,7 @@ function AgentCell({
               label={agent.name}
               aria-label={lock ? `${agent.name} · ${LOCK_LABEL[lock]}` : undefined}
               selected={lock ? undefined : selected}
-              filled={filled}
+              tile={tile}
               onClick={() => onSelect(agent.slug)}
               // A click or Enter picks the face; only a right-click opens its Pin and Edit profile menu.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1041
@@ -483,8 +547,8 @@ function AgentCell({
             >
               <AgentFace
                 src={agent.faceSrc}
-                size="roster"
-                selected={selected && !filled}
+                size={tile === "hero" ? "roster" : "l"}
+                selected={selected && tile === "hero"}
                 locked={!!lock}
               />
             </RosterCell>
@@ -515,14 +579,21 @@ interface MoreAgentsMenuProps {
   agents: readonly RosterAgent[];
   lockOf: (slug: string) => AgentLock | undefined;
   onSelect: (slug: string) => void;
+  tile: RosterTile;
 }
 
-function MoreAgentsMenu({ agents, lockOf, onSelect }: MoreAgentsMenuProps) {
+function MoreAgentsMenu({ agents, lockOf, onSelect, tile }: MoreAgentsMenuProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <RosterCell label="More" aria-label={`Show ${agents.length} more teammates`}>
-          <span className={cn(ROW_CIRCLE_CLASS, "tw-text-ui-small tw-font-semibold tw-text-muted")}>
+        <RosterCell label="More" aria-label={`Show ${agents.length} more teammates`} tile={tile}>
+          <span
+            className={cn(
+              CIRCLE_CLASS,
+              TILES[tile].circle,
+              "tw-text-ui-small tw-font-semibold tw-text-muted"
+            )}
+          >
             +{agents.length}
           </span>
         </RosterCell>
@@ -694,23 +765,31 @@ export function NewAgentButton({
   onClick,
   emphasized,
   locked,
-}: NewAgentButtonProps): React.ReactElement {
+  tile = "hero",
+}: NewAgentButtonProps & { tile?: RosterTile }): React.ReactElement {
   return (
     <RosterCell
       label="New"
       aria-label={locked ? "New teammate · Supporter preview" : "New teammate"}
       onClick={onClick}
+      tile={tile}
     >
       <span
         className={cn(
-          ROW_CIRCLE_CLASS,
-          "tw-relative tw-border-[1.5px] tw-border-dashed tw-bg-transparent",
-          emphasized
-            ? "tw-border-[color:var(--text-muted)] tw-text-normal"
-            : "tw-border-border tw-text-muted"
+          CIRCLE_CLASS,
+          TILES[tile].circle,
+          "tw-relative tw-border-dashed tw-bg-transparent",
+          tile !== "hero"
+            ? "tw-border-[color:var(--text-faint)]"
+            : cn(
+                "tw-border-[1.5px]",
+                emphasized
+                  ? "tw-border-[color:var(--text-muted)] tw-text-normal"
+                  : "tw-border-border tw-text-muted"
+              )
         )}
       >
-        <Plus className="tw-size-5" />
+        <Plus className={tile === "hero" ? "tw-size-5" : "tw-size-3.5"} />
         {locked && <LockBadge />}
       </span>
     </RosterCell>

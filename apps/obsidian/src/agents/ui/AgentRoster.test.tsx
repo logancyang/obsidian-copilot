@@ -750,9 +750,82 @@ describe("AgentRoster", () => {
       const maya = screen.getByRole("button", { name: "Maya", pressed: true });
       expect(maya.className).toContain("tw-bg-modifier-hover");
       expect(maya.querySelector("img")?.className).not.toContain("tw-outline");
-      expect(screen.getByRole("button", { name: "Coco", pressed: false }).className).not.toContain(
-        "tw-bg-modifier-hover"
-      );
+      expect(
+        screen
+          .getByRole("button", { name: "Coco", pressed: false })
+          .classList.contains("tw-bg-modifier-hover")
+      ).toBe(false);
+    });
+
+    it(`on the row layout draws the design board's tiles: 58px cells 2px apart with 10px corners, 36px faces, names in regular 12px type even when picked, and the hover fill on hover (${HOME_ISSUE})`, () => {
+      renderRoster({ layout: "row", selectedSlug: "maya", newAgent: NEW_AGENT });
+
+      const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
+      expect(row.classList.contains("tw-gap-0.5")).toBe(true);
+      const maya = screen.getByRole("button", { name: "Maya", pressed: true });
+      const coco = screen.getByRole("button", { name: "Coco", pressed: false });
+      for (const cell of [maya, coco]) {
+        expect(cell.classList.contains("tw-w-[58px]")).toBe(true);
+        expect(cell.classList.contains("tw-rounded-[10px]")).toBe(true);
+        expect(cell.classList.contains("tw-pt-1.5")).toBe(true);
+        expect(cell.classList.contains("tw-pb-[5px]")).toBe(true);
+        expect(cell.classList.contains("tw-gap-[5px]")).toBe(true);
+        expect(cell.classList.contains("tw-text-ui-smaller")).toBe(true);
+        expect(cell.classList.contains("tw-font-normal")).toBe(true);
+        expect(cell.classList.contains("hover:tw-bg-modifier-hover")).toBe(true);
+        expect(cell.querySelector("img")?.classList.contains("tw-size-9")).toBe(true);
+        expect(cell.lastElementChild?.className).not.toContain("tw-font-semibold");
+      }
+      const seat = screen.getByRole("button", { name: "New teammate" }).firstElementChild;
+      expect(seat?.classList.contains("tw-size-9")).toBe(true);
+      expect(seat?.classList.contains("tw-border-dashed")).toBe(true);
+      expect(seat?.classList.contains("tw-border-[color:var(--text-faint)]")).toBe(true);
+    });
+
+    it(`on the row layout fits four teammates, +N More and New in the 363px row of a 375px pane, and two in the 288px row of a 300px pane, as 58px cells 2px apart allow (${HOME_ISSUE})`, () => {
+      const { unmount } = renderRoster({
+        layout: "row",
+        agents: TWELVE,
+        selectedSlug: "coco",
+        width: 363,
+        newAgent: NEW_AGENT,
+      });
+      expect(rowNames()).toEqual([
+        "Coco",
+        "Maya",
+        "Leo",
+        "Nora",
+        "Show 8 more teammates",
+        "New teammate",
+      ]);
+      unmount();
+
+      renderRoster({
+        layout: "row",
+        agents: TWELVE,
+        selectedSlug: "coco",
+        width: 288,
+        newAgent: NEW_AGENT,
+      });
+      expect(rowNames()).toEqual(["Coco", "Maya", "Show 10 more teammates", "New teammate"]);
+    });
+
+    it(`on the row layout sits the picked teammate's title right under the row as a 24px button with 6px corners in muted 13px type that fills on hover (${HOME_ISSUE})`, () => {
+      renderRoster({ layout: "row", selectedSlug: "maya", onOpenProfile: jest.fn() });
+
+      const title = screen.getByRole("button", { name: "Product critic. Pushes back on plans" });
+      for (const name of [
+        "tw-h-6",
+        "tw-rounded-[6px]",
+        "tw-px-1.5",
+        "tw-gap-1",
+        "tw-text-ui-small",
+        "tw-text-muted",
+        "hover:tw-bg-modifier-hover",
+      ]) {
+        expect(title.classList.contains(name)).toBe(true);
+      }
+      expect(title.classList.contains("tw-mt-1")).toBe(false);
     });
 
     it(`on the row layout opens the picked teammate's profile from its title under the row (${HOME_ISSUE})`, () => {
@@ -778,6 +851,26 @@ describe("AgentRoster", () => {
       const copilot = screen.getByRole("button", { name: "Copilot", pressed: true });
       expect(copilot.className).toContain("tw-bg-modifier-hover");
       expect(copilot.firstElementChild?.className).not.toContain("tw-outline");
+    });
+
+    it(`on the row layout draws the design board's larger tiles while there are no teammates: 68px cells and Copilot as a 40px rounded square tinted with the text color (${HOME_ISSUE})`, () => {
+      renderRoster({ layout: "row", agents: [], newAgent: NEW_AGENT, emptyHero: null });
+
+      const copilot = screen.getByRole("button", { name: "Copilot", pressed: true });
+      expect(copilot.classList.contains("tw-w-[68px]")).toBe(true);
+      expect(copilot.classList.contains("tw-pt-2")).toBe(true);
+      expect(copilot.classList.contains("tw-gap-[7px]")).toBe(true);
+      const tileFace = copilot.firstElementChild;
+      expect(tileFace?.classList.contains("tw-size-10")).toBe(true);
+      expect(tileFace?.classList.contains("tw-rounded-[10px]")).toBe(true);
+      expect(
+        tileFace?.classList.contains("tw-bg-[color-mix(in_srgb,var(--text-normal)_7%,transparent)]")
+      ).toBe(true);
+      expect(
+        screen
+          .getByRole("button", { name: "New teammate" })
+          .firstElementChild?.classList.contains("tw-size-10")
+      ).toBe(true);
     });
 
     it(`on the row layout fits one more teammate in place of Copilot before moving the rest into +N More (${HOME_ISSUE})`, () => {

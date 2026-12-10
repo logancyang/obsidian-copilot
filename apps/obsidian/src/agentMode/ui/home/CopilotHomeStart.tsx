@@ -25,7 +25,7 @@ export function CopilotHomeStart({
     >
       <div className={cn("tw-flex tw-w-full tw-flex-col", greeting && "tw-my-auto")}>
         {greeting && !short && (
-          <div className="tw-mb-2 tw-text-center tw-text-ui-medium tw-font-semibold tw-text-normal">
+          <div className="tw-mb-3.5 tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal">
             {HOME_GREETING}
           </div>
         )}
