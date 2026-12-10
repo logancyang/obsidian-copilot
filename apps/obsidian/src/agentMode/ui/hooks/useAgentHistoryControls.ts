@@ -30,6 +30,7 @@ export interface AgentHistoryControls {
   getChatBookmarkState: (id: string) => Promise<ChatBookmarkState>;
   setChatBookmarked: (id: string, title: string, bookmarked: boolean) => Promise<void>;
   setActiveChatBookmarked: (bookmarked: boolean) => Promise<void>;
+  closeSession: (id: string) => Promise<void>;
 }
 
 function keepOrEmpty(items: ChatHistoryItem[]): ChatHistoryItem[] {
@@ -403,6 +404,20 @@ export function useAgentHistoryControls(
     [manager, plugin, runWithNotice, setChatBookmarked]
   );
 
+  const closeSession = useCallback(
+    async (id: string) => {
+      try {
+        await manager.closeChatSession(id);
+      } catch (error) {
+        logError("[AgentMode] close chat session failed", error);
+        new Notice(
+          `Could not shut down chat: ${error instanceof Error ? error.message : "Try again."}`
+        );
+      }
+    },
+    [manager]
+  );
+
   return {
     chatHistoryItems: visibleChatHistoryItems,
     archivedChatItems,
@@ -420,5 +435,6 @@ export function useAgentHistoryControls(
     getChatBookmarkState,
     setChatBookmarked,
     setActiveChatBookmarked,
+    closeSession,
   };
 }
