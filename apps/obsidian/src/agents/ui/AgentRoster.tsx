@@ -545,6 +545,12 @@ const ROW_FACE_MENU_CLASS = "tw-w-[170px] tw-shadow-[shadow:var(--menu-shadow)]"
 const ROW_FACE_MENU_ITEM_CLASS =
   "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
 
+// A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close the menu at once.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+function keepRowMenuOpenOnFocusMove(tile: RosterTile) {
+  return tile === "hero" ? undefined : (event: Event) => event.preventDefault();
+}
+
 interface AgentCellProps {
   agent: RosterAgent;
   selected: boolean;
@@ -643,6 +649,7 @@ function AgentCell({
         align={atPointer ? "start" : "center"}
         alignOffset={atPointer?.x}
         sideOffset={atPointer?.y}
+        onFocusOutside={keepRowMenuOpenOnFocusMove(tile)}
         className={cn(tile !== "hero" && ROW_FACE_MENU_CLASS)}
       >
         <DropdownMenuItem onSelect={() => onTogglePin(agent)} className={itemClass}>
@@ -692,7 +699,11 @@ function MoreAgentsMenu({ agents, lockOf, onSelect, tile }: MoreAgentsMenuProps)
           </span>
         </RosterCell>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className={AGENT_MENU_CLASS}>
+      <DropdownMenuContent
+        align="center"
+        onFocusOutside={keepRowMenuOpenOnFocusMove(tile)}
+        className={AGENT_MENU_CLASS}
+      >
         {agents.map((agent) => (
           <AgentMenuItem
             key={agent.slug}

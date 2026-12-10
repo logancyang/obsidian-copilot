@@ -7,7 +7,7 @@ import {
   type RosterAgent,
 } from "@/agents/ui/AgentRoster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React, { useState } from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/588";
@@ -1090,6 +1090,32 @@ describe("AgentRoster", () => {
       fireEvent.keyDown(maya, { key: "F10", shiftKey: true });
 
       expect(screen.getByRole("menu").getAttribute("data-align")).toBe("center");
+    });
+
+    it(`on the row layout keeps a face's menu and the More menu open when the chat input takes the focus as Copilot Chat becomes the active pane (${DEFAULT_ISSUE})`, () => {
+      renderRoster({
+        agents: TWELVE,
+        layout: "row",
+        selectedSlug: "coco",
+        onOpenProfile: jest.fn(),
+      });
+      const input = document.body.appendChild(document.createElement("input"));
+
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Coco" }));
+      act(() => input.focus());
+      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+        "Pin",
+        "Edit profile",
+      ]);
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      fireEvent.pointerDown(screen.getByRole("button", { name: /^Show \d+ more teammates$/ }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      act(() => input.focus());
+
+      expect(screen.getByRole("menu")).toBeTruthy();
+      input.remove();
     });
 
     it(`offers Set as default between Pin and Edit profile on every face but the default teammate's, in a menu with Obsidian's menu shadow, and sets the chosen teammate as the default (${DEFAULT_ISSUE})`, () => {
