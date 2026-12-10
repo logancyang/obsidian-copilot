@@ -95,7 +95,6 @@ type CopilotHomeProps = Pick<
 
 const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
-const KEEP_CHAT_ON_BOOKMARK_REMOVAL = Object.freeze({ keepChatOnBookmarkRemoval: true });
 
 // A chat that turns quiet for the auto-archive duration while the home is open leaves the list; the clock moves only
 // when one does, or the duration changes, and is rechecked each minute because a timer set for that moment runs late
@@ -155,12 +154,7 @@ function CopilotHomeInternal({
   const project = useProject(projectId);
   // The home lists every chat of every project, whichever project the next message goes to.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const history = useAgentHistoryControls(
-    manager,
-    plugin,
-    EVERY_CHAT_SCOPE,
-    KEEP_CHAT_ON_BOOKMARK_REMOVAL
-  );
+  const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const archivedProjects = useArchivedProjects();
