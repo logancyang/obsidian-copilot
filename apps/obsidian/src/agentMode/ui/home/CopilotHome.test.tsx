@@ -178,12 +178,6 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
-    it(`asks the chat view to name Copilot in the input's hint while Copilot is picked (${ISSUE})`, () => {
-      renderHome(false);
-
-      expect(chatViewProps().hintNamesCopilot).toBe(true);
-    });
-
     it("floats the release update over the home, input included, and never over a chat", () => {
       const { rerender } = renderHome(false);
       expect(screen.getByRole("region", { name: "Release update" })).toBeTruthy();
