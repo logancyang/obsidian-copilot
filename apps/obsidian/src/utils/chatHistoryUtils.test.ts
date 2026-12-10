@@ -159,36 +159,62 @@ describe("chatHistoryUtils", () => {
   describe("stampLastAccessedAt()", () => {
     const QUIET_ARCHIVE_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
-    it(`moves the note's last-active time to the open and keeps the old one as the chat's reply time when the note has none (${QUIET_ARCHIVE_ISSUE})`, () => {
-      const frontmatter: Record<string, unknown> = { epoch: 1_000, lastAccessedAt: 5_000 };
+    it(`moves an agent chat note's last-active time to the open and keeps the old one as the chat's reply time when the note has none (${QUIET_ARCHIVE_ISSUE})`, () => {
+      const frontmatter: Record<string, unknown> = {
+        mode: "agent",
+        epoch: 1_000,
+        lastAccessedAt: 5_000,
+      };
 
       const stamped = stampLastAccessedAt(frontmatter, 9_000, 1_000);
 
       expect(stamped).toBe(9_000);
-      expect(frontmatter).toEqual({ epoch: 1_000, lastAccessedAt: 9_000, lastReplyAt: 5_000 });
+      expect(frontmatter).toEqual({
+        mode: "agent",
+        epoch: 1_000,
+        lastAccessedAt: 9_000,
+        lastReplyAt: 5_000,
+      });
     });
 
     it(`keeps the chat's creation time as its reply time when the note has no last-active time either (${QUIET_ARCHIVE_ISSUE})`, () => {
-      const frontmatter: Record<string, unknown> = { epoch: 1_000 };
+      const frontmatter: Record<string, unknown> = { mode: "agent", epoch: 1_000 };
 
       stampLastAccessedAt(frontmatter, 9_000, 1_000);
 
-      expect(frontmatter).toEqual({ epoch: 1_000, lastAccessedAt: 9_000, lastReplyAt: 1_000 });
+      expect(frontmatter).toEqual({
+        mode: "agent",
+        epoch: 1_000,
+        lastAccessedAt: 9_000,
+        lastReplyAt: 1_000,
+      });
     });
 
     it("keeps the reply time a note already has", () => {
-      const frontmatter: Record<string, unknown> = { lastAccessedAt: 5_000, lastReplyAt: 7_000 };
+      const frontmatter: Record<string, unknown> = {
+        mode: "agent",
+        lastAccessedAt: 5_000,
+        lastReplyAt: 7_000,
+      };
 
       stampLastAccessedAt(frontmatter, 9_000, 1_000);
 
-      expect(frontmatter).toEqual({ lastAccessedAt: 9_000, lastReplyAt: 7_000 });
+      expect(frontmatter).toEqual({ mode: "agent", lastAccessedAt: 9_000, lastReplyAt: 7_000 });
+    });
+
+    it(`moves only the last-active time of a chat note the new home never lists, such as a non-agent chat (${QUIET_ARCHIVE_ISSUE})`, () => {
+      const frontmatter: Record<string, unknown> = { epoch: 1_000, lastAccessedAt: 5_000 };
+
+      stampLastAccessedAt(frontmatter, 9_000, 1_000);
+
+      expect(frontmatter).toEqual({ epoch: 1_000, lastAccessedAt: 9_000 });
     });
 
     it("leaves the note unchanged and returns its time when that time is not older than the open", () => {
-      const frontmatter: Record<string, unknown> = { lastAccessedAt: 9_500 };
+      const frontmatter: Record<string, unknown> = { mode: "agent", lastAccessedAt: 9_500 };
 
       expect(stampLastAccessedAt(frontmatter, 9_000, 1_000)).toBe(9_500);
-      expect(frontmatter).toEqual({ lastAccessedAt: 9_500 });
+      expect(frontmatter).toEqual({ mode: "agent", lastAccessedAt: 9_500 });
     });
   });
 

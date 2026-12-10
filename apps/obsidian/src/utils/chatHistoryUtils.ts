@@ -1,4 +1,5 @@
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { AGENT_CHAT_MODE } from "@/constants";
 import { sanitizeVaultPathSegment } from "@/projects/projectPaths";
 import { getCachedProjectRecords } from "@/projects/state";
 import type { RecentUsageManager } from "@/utils/recentUsageManager";
@@ -129,8 +130,8 @@ export function extractChatLastAccessedAtMs(app: App, file: TFile): number | nul
   return null;
 }
 
-// Opening a chat moves its last-active time, which stands in for the reply time of a chat whose note has none, so the
-// note keeps the old time as its reply time first. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+// Opening a chat moves its last-active time, which stands in for the reply time of an agent chat whose note has none, so
+// the note keeps the old time as its reply time first. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
 export function stampLastAccessedAt(
   frontmatter: Record<string, unknown>,
   atMs: number,
@@ -140,7 +141,7 @@ export function stampLastAccessedAt(
   const existingAtMs = Number.isFinite(existingValue) && existingValue > 0 ? existingValue : 0;
   const stampedAtMs = Math.max(existingAtMs, atMs);
   if (stampedAtMs === existingAtMs) return stampedAtMs;
-  frontmatter.lastReplyAt ??= existingAtMs || createdAtMs;
+  if (frontmatter.mode === AGENT_CHAT_MODE) frontmatter.lastReplyAt ??= existingAtMs || createdAtMs;
   frontmatter.lastAccessedAt = stampedAtMs;
   return stampedAtMs;
 }
