@@ -367,6 +367,29 @@ describe("RecentChatCard", () => {
       expect(headerLine().className).toContain("group-hover:tw-pr-[54px]");
     });
 
+    it(`keeps Mark as read, Archive chat and More actions in the tab order while the card is at rest, so Shift+Tab from the next card reaches them, and shows them only while the card is pointed at or focused (${ISSUE_1134})`, () => {
+      renderCard();
+      const buttons = screen.getByRole("button", { name: "Archive chat" }).parentElement!;
+      const classes = buttons.className.split(" ");
+
+      expect(classes).not.toContain("tw-hidden");
+      expect(classes).toEqual(
+        expect.arrayContaining([
+          "tw-opacity-0",
+          "tw-pointer-events-none",
+          "group-focus-within:tw-opacity-100",
+          "group-focus-within:tw-pointer-events-auto",
+          "group-hover:tw-opacity-100",
+          "group-hover:tw-pointer-events-auto",
+        ])
+      );
+      expect(
+        within(buttons)
+          .getAllByRole("button")
+          .map((button) => button.tabIndex)
+      ).toEqual([0, 0, 0]);
+    });
+
     it(`opens the menu with every chat action on right-click, keeping the header's room for the buttons while it is open (${ISSUE_1134})`, () => {
       const handleContextMenu = jest.fn();
       renderCard({

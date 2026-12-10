@@ -3,6 +3,7 @@ import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import type { ChatSelection } from "@/agentMode/ui/hooks/useChatSelection";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
+  HOME_ROW_ACTIONS_AT_REST_CLASS,
   HOME_ROW_BUTTON_CLASS,
   isPinned,
   RecentChatMenu,
@@ -396,8 +397,8 @@ export const RecentChatCard = memo(function RecentChatCard({
       </button>
       <div
         className={cn(
-          "tw-absolute tw-right-2 tw-top-2 tw-items-center tw-gap-1.5",
-          menuOpen ? "tw-flex" : "tw-hidden group-focus-within:tw-flex group-hover:tw-flex"
+          "tw-absolute tw-right-2 tw-top-2 tw-flex tw-items-center tw-gap-1.5",
+          !menuOpen && HOME_ROW_ACTIONS_AT_REST_CLASS
         )}
       >
         {onMarkRead && (

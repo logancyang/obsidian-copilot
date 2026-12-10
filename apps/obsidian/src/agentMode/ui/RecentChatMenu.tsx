@@ -97,6 +97,10 @@ interface RecentChatMenuProps {
 const HOME_MENU_CLASS = cn("tw-w-[200px]", COMPACT_MENU_CLASS);
 export const HOME_ROW_BUTTON_CLASS =
   "tw-rounded-sm tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal";
+// A row's buttons hide without leaving the tab order, so Shift+Tab from the next row reaches them as Tab does.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+export const HOME_ROW_ACTIONS_AT_REST_CLASS =
+  "tw-pointer-events-none tw-opacity-0 group-focus-within:tw-pointer-events-auto group-focus-within:tw-opacity-100 group-hover:tw-pointer-events-auto group-hover:tw-opacity-100";
 
 // A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close it.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
