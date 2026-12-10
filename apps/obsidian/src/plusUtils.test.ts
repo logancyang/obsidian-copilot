@@ -501,6 +501,23 @@ describe("plusUtils", () => {
       expect(hasVerifiedFeature("multi_agent")).toBe(false);
     });
 
+    it("keeps granting the features it knows when the token also carries names this version does not, such as navigator and navigation_v2, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", async () => {
+      await verifySessionFeatures([
+        "multi_agent",
+        "navigator",
+        "navigation_v2",
+        "connectors",
+        "custom_agents",
+        "miyo_note_search",
+      ]);
+      mockGetSettings.mockReturnValue(tokenBackedSettings());
+
+      expect(hasVerifiedFeature("connectors")).toBe(true);
+      expect(hasVerifiedFeature("custom_agents")).toBe(true);
+      expect(hasVerifiedFeature("miyo_note_search")).toBe(true);
+      expect(hasVerifiedFeature("self_host")).toBe(false);
+    });
+
     it("is false once the signed exp has passed", async () => {
       await verifySessionFeatures(["connectors"], PAST_EXP_SECONDS);
       mockGetSettings.mockReturnValue(tokenBackedSettings());
