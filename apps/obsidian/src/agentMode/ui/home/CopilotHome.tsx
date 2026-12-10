@@ -8,7 +8,13 @@ import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
+import {
+  CopilotHomeFilter,
+  useFilteredHome,
+  useHomeChatFilter,
+} from "@/agentMode/ui/home/CopilotHomeFilter";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import {
   groupHomeChats,
   splitQuietChats,
@@ -25,6 +31,7 @@ import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { subscribeToMinute } from "@/hooks/useDayLabels";
+import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { logWarn } from "@/logger";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -100,6 +107,9 @@ type CopilotHomeProps = Pick<
 > & { features: CopilotHomeFeatures };
 
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
+// Under this height, as in a sidebar split top and bottom, cards with previews would push the chats that need the user
+// out of view, so each chat takes one line. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+const SHORT_PANE_PX = 600;
 
 // A chat that turns quiet for the auto-archive duration while the home is open leaves the list; the clock moves only
 // when one does, or the duration changes, and is rechecked each minute because a timer set for that moment runs late
@@ -170,6 +180,7 @@ function CopilotHomeInternal({
 }: CopilotHomeProps) {
   const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const oneLine = useIsShorterThan(rootEl, SHORT_PANE_PX);
   const activeSession = manager.getActiveSession();
   const isLanding = !activeSession?.hasUserVisibleMessages();
   const chatLabel = useChatLabel(activeSession);
@@ -196,6 +207,14 @@ function CopilotHomeInternal({
   const archivedChatItems = useMemo(
     () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),
     [archivedByHand, aged]
+  );
+  const [chatFilter, setChatFilter] = useHomeChatFilter(isLanding);
+  const filtered = useFilteredHome(
+    chatFilter,
+    projectNamesById,
+    chatHistoryItems,
+    archivedChatItems,
+    archivedProjects
   );
   const archivedChatIds = useMemo(
     () => new Set(archivedChatItems.map((item) => item.id)),
@@ -303,6 +322,28 @@ function CopilotHomeInternal({
       showTopLine={isLanding}
       rootRef={setRootEl}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
+      filter={
+        <CopilotHomeFilter
+          filter={chatFilter}
+          onChange={setChatFilter}
+          teammates={teammates.agents}
+          projectNamesById={projectNamesById}
+          archivedProjects={archivedProjects}
+        />
+      }
+      relevantNotes={
+        <CopilotHomeRelevantNotes
+          app={plugin.app}
+          onOpenPane={() =>
+            void plugin.activateRelevantNotesView().then(() => {
+              // The pane can open as a tab over Copilot Chat, and the cursor must not go to an input nobody can see.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+              if (rootEl?.isShown()) focusInput();
+            })
+          }
+          onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
+        />
+      }
     >
       {profile.cover(
         <AgentChatView
@@ -352,6 +393,7 @@ function CopilotHomeInternal({
                       }}
                       onFocusLost={focusInput}
                       overChat
+                      oneLine={oneLine}
                     />
                   ) : null
                 }
@@ -366,25 +408,29 @@ function CopilotHomeInternal({
               {!history.historyLoaded ? (
                 <div className="tw-flex-1" />
               ) : chatHistoryItems.length > 0 || archivedChatItems.length > 0 ? (
+                // A filter that leaves nothing keeps History as the list's one row, as when every chat is archived.
+                // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
                 <CopilotHomeArchived
                   list={
-                    chatHistoryItems.length > 0 && (
+                    filtered.listed.length > 0 && (
                       <CopilotHomeChats
                         {...chatData}
-                        items={chatHistoryItems}
+                        items={filtered.listed}
                         getTeammate={getTeammate}
                         projectNamesById={projectNamesById}
                         onOpen={openListedChat}
                         onFocusLost={focusInput}
+                        oneLine={oneLine}
                       />
                     )
                   }
-                  chats={archivedChatItems}
-                  projects={archivedProjects}
+                  chats={filtered.archived}
+                  projects={filtered.projects}
                   getTeammate={getTeammate}
                   onOpen={openListedChat}
                   onUnarchive={unarchiveChat}
                   onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
+                  oneLine={oneLine}
                 />
               ) : (
                 <CopilotHomeGreeting />

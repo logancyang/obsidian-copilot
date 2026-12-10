@@ -29,6 +29,7 @@ jest.mock("@/components/modals/ConfirmModal", () => ({
 const MINUTE = 60_000;
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
 
 function chat(overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -365,6 +366,37 @@ describe("RecentChatCard", () => {
 
       rerender({ onMarkRead: undefined });
       expect(headerLine().className).toContain("group-hover:tw-pr-[54px]");
+    });
+
+    it(`draws a one-line row in a short pane: a 20px face, the title, the pin and the time on a 30px line with no project, reply, images or changed files, keeping the hover buttons and the room they take (${ISSUE_1140})`, () => {
+      renderCard({
+        oneLine: true,
+        status: "idle",
+        projectName: "Travel",
+        item: chat({
+          unread: undefined,
+          pinnedAt: 1,
+          reply: reply({ text: "Five themes came up.", images: ["a.png"] }),
+          changedFiles: [{ path: "Travel/Lisbon.md", status: "modified" }],
+        }),
+      });
+
+      expect(openCard().className).toEqual(expect.stringMatching(/tw-flex .*tw-h-\[30px\]/));
+      expect(openCard().querySelector(".tw-size-5")).not.toBeNull();
+      expect(within(headerLine()).getByText("Q4 reading list").className).toContain(
+        "tw-font-normal"
+      );
+      expect(screen.getByText("Pinned")).toBeTruthy();
+      expect(screen.getByText("5m")).toBeTruthy();
+      expect(headerLine().nextElementSibling).toBeNull();
+      expect(screen.queryByLabelText("Project: Travel")).toBeNull();
+      expect(screen.queryByText("Five themes came up.")).toBeNull();
+      expect(screen.queryByRole("img", { name: "Image from the reply" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Files changed" })).toBeNull();
+      expect(headerLine().className).toContain("group-hover:tw-pr-20");
+      expect(
+        screen.getByRole("button", { name: "Archive chat" }).parentElement!.className
+      ).toContain("tw-inset-y-0");
     });
 
     it(`keeps Mark as read, Archive chat and More actions in the tab order while the card is at rest, so Shift+Tab from the next card reaches them, and shows them only while the card is pointed at or focused (${ISSUE_1134})`, () => {

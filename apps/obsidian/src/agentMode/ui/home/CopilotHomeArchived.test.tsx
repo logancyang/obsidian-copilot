@@ -90,6 +90,22 @@ describe("CopilotHomeArchived", () => {
       expect(container.textContent).not.toMatch(/\d/);
     });
 
+    it(`draws History as a 30px row with a bare clock in a short pane, and opens it with the archived rows inset 8px so their faces keep the list's left edge (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
+      const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      expect(history().className).toContain("tw-p-2");
+      expect(history().firstElementChild!.className).toContain("tw-size-7");
+
+      rerender({ oneLine: true });
+      expect(history().className).toEqual(expect.stringMatching(/tw-h-\[30px\].*tw-py-0/));
+      expect(history().firstElementChild!.className).toContain("tw-size-5 tw-bg-transparent");
+
+      openHistory();
+      const row = screen.getByRole("button", { name: /Roadmap pushback notes/ });
+      expect(row.closest("[data-recent-chat-card]")!.parentElement!.className).toContain(
+        "tw-px-2 tw-pb-0.5"
+      );
+    });
+
     it(`opens in the list's place with a back row named History that has the keyboard, and the back row returns to the list with the keyboard on History (${ISSUE_1134})`, () => {
       renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
 

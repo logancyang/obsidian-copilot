@@ -16,7 +16,6 @@ The Copilot search window, opened over the workspace. On the [Copilot home](copi
 ## How to get to it
 
 - Run `Open Copilot search` from the command palette.
-- On the Copilot home, choose `Find notes with Copilot search` at the top.
 - In the chat header, choose `Find notes with Copilot search` (notes only).
 
 ## Driving it

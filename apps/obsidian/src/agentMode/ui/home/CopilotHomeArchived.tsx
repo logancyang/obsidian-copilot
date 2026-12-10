@@ -2,6 +2,8 @@ import { CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
   ChatAvatar,
+  ONE_LINE_FACE,
+  ONE_LINE_ROW_CLASS as ROW_CLASS,
   useFocusNeighborOnLeave,
   type RecentChatCardTeammate,
 } from "@/agentMode/ui/RecentChatCard";
@@ -27,13 +29,12 @@ export interface CopilotHomeArchivedProps {
   onOpen: (id: string) => void;
   onUnarchive: (id: string) => void;
   onUnarchiveProject: (id: string) => void;
+  oneLine?: boolean;
 }
 
 const SHOWN_PROJECTS = 2;
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
-const ROW_CLASS =
-  "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
 const SECTION_CLASS =
   "tw-px-3 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
 
@@ -100,13 +101,7 @@ function ArchivedChatRow({
           "tw-min-w-0 tw-flex-1 tw-text-normal hover:tw-text-normal"
         )}
       >
-        <ChatAvatar
-          item={item}
-          teammate={teammate}
-          className="tw-size-5"
-          tileClassName="tw-rounded-[6px]"
-          iconClassName="tw-size-3"
-        />
+        <ChatAvatar item={item} teammate={teammate} {...ONE_LINE_FACE} />
         <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-left" title={item.title}>
           {item.title}
         </span>
@@ -145,6 +140,7 @@ function ArchivedList({
   onUnarchive,
   onUnarchiveProject,
   onFocusLost,
+  oneLine,
 }: ArchivedListProps): React.ReactElement {
   const [allProjects, setAllProjects] = useState(false);
   const projectsRef = useRef<HTMLDivElement>(null);
@@ -159,6 +155,8 @@ function ArchivedList({
   const { displayCount, sentinelRef } = useIncrementalPaging(sortedChats.length, "");
   const shownProjects = allProjects ? sortedProjects : sortedProjects.slice(0, SHOWN_PROJECTS);
   const shownChats = sortedChats.slice(0, displayCount);
+  // A short pane keeps the archived rows' faces on the list's left edge. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+  const rowsClass = cn("tw-flex tw-flex-col tw-px-1 tw-pb-1", oneLine && "tw-px-2 tw-pb-0.5");
   useLayoutEffect(() => {
     if (!allProjects) return;
     const revealed = projectsRef.current?.querySelectorAll<HTMLElement>(
@@ -174,7 +172,7 @@ function ArchivedList({
       {projects.length > 0 && (
         <>
           <div className={SECTION_CLASS}>Projects</div>
-          <div ref={projectsRef} className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
+          <div ref={projectsRef} className={rowsClass}>
             {shownProjects.map((project) => (
               <ArchivedProjectRow
                 key={project.id}
@@ -200,7 +198,7 @@ function ArchivedList({
           {chats.length > 0 && <div className={SECTION_CLASS}>Chats</div>}
         </>
       )}
-      <div className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
+      <div className={rowsClass}>
         {shownChats.map((item) => (
           <ArchivedChatRow
             key={item.id}
@@ -222,9 +220,10 @@ function ArchivedList({
 interface HistoryRowProps {
   buttonRef: React.Ref<HTMLButtonElement>;
   onClick: () => void;
+  oneLine: boolean;
 }
 
-function HistoryRow({ buttonRef, onClick }: HistoryRowProps): React.ReactElement {
+function HistoryRow({ buttonRef, onClick, oneLine }: HistoryRowProps): React.ReactElement {
   return (
     <button
       ref={buttonRef}
@@ -232,10 +231,17 @@ function HistoryRow({ buttonRef, onClick }: HistoryRowProps): React.ReactElement
       onClick={onClick}
       className={cn(
         PLAIN_BUTTON_CLASS,
-        "tw-mx-2 tw-mb-1 tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-2.5 tw-rounded-[8px] tw-p-2 tw-text-ui-small tw-font-semibold tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal"
+        "tw-mx-2 tw-mb-1 tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-2.5 tw-rounded-[8px] tw-p-2 tw-text-ui-small tw-font-semibold tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal",
+        // A short pane draws History as one more 30px row. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+        oneLine && "tw-mb-0 tw-h-[30px] tw-py-0"
       )}
     >
-      <span className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover">
+      <span
+        className={cn(
+          "tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover",
+          oneLine && "tw-size-5 tw-bg-transparent"
+        )}
+      >
         <History aria-hidden="true" className="tw-size-3.5" />
       </span>
       <span className="tw-flex-1 tw-text-left">History</span>
@@ -244,7 +250,11 @@ function HistoryRow({ buttonRef, onClick }: HistoryRowProps): React.ReactElement
   );
 }
 
-export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedProps) {
+export function CopilotHomeArchived({
+  list,
+  oneLine = false,
+  ...archived
+}: CopilotHomeArchivedProps) {
   const [view, setView] = useState<"list" | "history" | "back">("list");
   const historyRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -264,7 +274,7 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
         )}
       >
         {list}
-        <HistoryRow buttonRef={historyRef} onClick={() => setView("history")} />
+        <HistoryRow buttonRef={historyRef} onClick={() => setView("history")} oneLine={oneLine} />
         {!list && <CopilotHomeGreeting />}
       </div>
       {view === "history" && (
@@ -294,7 +304,11 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
             data-recent-chat-list=""
             className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
           >
-            <ArchivedList {...archived} onFocusLost={() => backRef.current?.focus()} />
+            <ArchivedList
+              {...archived}
+              oneLine={oneLine}
+              onFocusLost={() => backRef.current?.focus()}
+            />
           </div>
         </div>
       )}
