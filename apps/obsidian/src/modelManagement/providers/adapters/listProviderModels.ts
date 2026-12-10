@@ -1,8 +1,9 @@
+import { OLLAMA_TEMPLATE_ID } from "@/modelManagement/catalog/builtinDefinitions";
 import type { ProviderType } from "@/modelManagement/types/catalog";
 import { listAnthropicModels } from "./listAnthropicModels";
 import { listGoogleModels } from "./listGoogleModels";
 import type { ListModelsResult } from "./listOpenAICompatibleModels";
-import { listOllamaModels, OLLAMA_TEMPLATE_ID } from "./listOllamaModels";
+import { listOllamaModels } from "./listOllamaModels";
 import { listOpenAICompatibleModels } from "./listOpenAICompatibleModels";
 
 export interface ListProviderModelsOptions {

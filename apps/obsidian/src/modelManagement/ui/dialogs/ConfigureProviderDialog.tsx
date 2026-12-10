@@ -143,16 +143,7 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
         ? provider.origin.catalogProviderId
         : undefined;
 
-  // A saved provider keeps its local template so model listing can still use that server's native API.
-  // https://github.com/logancyang/obsidian-copilot/issues/4710
-  const templateId: string | undefined =
-    state.mode === "new"
-      ? state.source.catalogProviderId
-        ? undefined
-        : state.source.id
-      : provider?.origin.kind === "byok"
-        ? provider.origin.templateId
-        : undefined;
+  const templateId = providerTemplateId(state, provider);
 
   const [catalogVersion, setCatalogVersion] = useState(0);
   useEffect(() => {
@@ -532,6 +523,18 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
     </div>
   );
 };
+
+// A saved provider keeps its local template so model listing can still use that server's native API.
+// https://github.com/logancyang/obsidian-copilot/issues/4710
+function providerTemplateId(
+  state: ConfigureState,
+  provider: Provider | undefined
+): string | undefined {
+  if (state.mode === "new") {
+    return state.source.catalogProviderId ? undefined : state.source.id;
+  }
+  return provider?.origin.kind === "byok" ? provider.origin.templateId : undefined;
+}
 
 const CONCLUSIVE_VERIFICATION_FAILURE_CODES: readonly string[] = [
   "invalid_api_key",

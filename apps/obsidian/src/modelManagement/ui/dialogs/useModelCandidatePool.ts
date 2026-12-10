@@ -11,7 +11,7 @@ export interface UseModelCandidatePoolArgs {
   mode: "new" | "edit";
   providerId: string | undefined;
   providerType: ProviderType | undefined;
-  templateId?: string;
+  templateId: string | undefined;
   effectiveBaseUrl: string;
   existingModels: readonly ConfiguredModel[];
   catalogMetadata: Record<string, ModelInfo>;
