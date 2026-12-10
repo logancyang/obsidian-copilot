@@ -103,6 +103,8 @@ import { useAgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { useChatProject } from "@/projects/chatProject";
+import { useNewChatProject } from "@/projects/newChatProject";
+import { ProjectPicker } from "@/projects/ui/ProjectPicker";
 import { useArchivedProjects, useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
@@ -153,6 +155,8 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useTeammates: useAgentHomeTeammates,
   useProfile: useAgentHomeProfile,
   TeammatePicker,
+  ProjectPicker,
+  useNewChatProject,
   ReleaseUpdate: AgentHomeReleaseUpdate,
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,

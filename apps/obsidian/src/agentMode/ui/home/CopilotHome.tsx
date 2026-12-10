@@ -68,6 +68,20 @@ export interface CopilotHomeFeatures {
     teammateTitle: (teammate: Teammate) => string;
     focusInput: () => void;
   }>;
+  ProjectPicker: React.ComponentType<{
+    projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    projectId: string;
+    onPick: (projectId: string | null) => void;
+    focusInput: () => void;
+  }>;
+  useNewChatProject: (
+    manager: Manager,
+    chat: { sessionId: string; chatInputId: string; isLanding: boolean }
+  ) => {
+    projectId: string;
+    pick: (projectId: string | null) => void;
+    projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+  };
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -159,6 +173,8 @@ function CopilotHomeInternal({
     useTeammates,
     useProfile,
     TeammatePicker,
+    ProjectPicker,
+    useNewChatProject,
     ReleaseUpdate,
     useProject,
     useProjectNames,
@@ -179,6 +195,7 @@ function CopilotHomeInternal({
   const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
+  const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });
   const archivedProjects = useArchivedProjects();
   const { onUnarchiveProject } = useMemo(
     () => createProjectArchiveActions(plugin.app, manager),
@@ -320,6 +337,7 @@ function CopilotHomeInternal({
           project={project.project}
           projectFolderPath={project.folderPath}
           projectMissing={false}
+          hintProjectName={isLanding ? projectNamesById[newChatProject.projectId] : undefined}
           controls={chatControls}
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
@@ -394,6 +412,12 @@ function CopilotHomeInternal({
                   openProfile={profile.open}
                   locked={profile.lockedRoster}
                   teammateTitle={teammateTitle}
+                  focusInput={focusInput}
+                />
+                <ProjectPicker
+                  projects={newChatProject.projects}
+                  projectId={newChatProject.projectId}
+                  onPick={newChatProject.pick}
                   focusInput={focusInput}
                 />
               </div>
