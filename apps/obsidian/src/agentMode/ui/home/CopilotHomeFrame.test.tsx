@@ -1,48 +1,58 @@
-import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+
 function renderFrame(showTopLine: boolean) {
-  const onOpenCopilotSearch = jest.fn();
   const onOpenSettings = jest.fn();
   render(
-    <CopilotHomeFrame
-      showTopLine={showTopLine}
-      onOpenCopilotSearch={onOpenCopilotSearch}
-      onOpenSettings={onOpenSettings}
-    >
+    <CopilotHomeFrame showTopLine={showTopLine} onOpenSettings={onOpenSettings}>
       <div data-testid="chat" />
     </CopilotHomeFrame>
   );
-  return { onOpenCopilotSearch, onOpenSettings };
+  return { onOpenSettings };
 }
 
 describe("CopilotHomeFrame", () => {
   describe("CopilotHomeFrame()", () => {
-    it("shows the top line, flush with the content below it, above the chat", () => {
+    it(`shows a top row that ends with Copilot settings above the chat, with no Copilot logo, name or note search (${ISSUE})`, () => {
       renderFrame(true);
 
-      expect(screen.getByText("Copilot")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
+      expect(
+        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
+      ).toEqual(["Copilot settings"]);
+      expect(screen.queryByText("Copilot")).toBeNull();
       expect(screen.getByTestId("chat")).toBeTruthy();
-      expect(document.querySelector(".tw-border-b")).toBeNull();
     });
 
-    it("opens Copilot search, and Copilot settings in the top line's window, from the top line", () => {
-      const { onOpenCopilotSearch, onOpenSettings } = renderFrame(true);
+    it("opens Copilot settings in the top row's window", () => {
+      const { onOpenSettings } = renderFrame(true);
 
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
-      expect(onOpenCopilotSearch).toHaveBeenCalledTimes(1);
       expect(onOpenSettings).toHaveBeenCalledWith(window);
     });
 
-    it("shows only the chat when the top line is off", () => {
+    it("shows only the chat when the top row is off", () => {
       renderFrame(false);
 
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
       expect(screen.getByTestId("chat")).toBeTruthy();
+    });
+  });
+
+  describe("CopilotHomeGreeting()", () => {
+    it(`asks What can I do for you? in 16px semibold type, centered in the room it is given (${ISSUE})`, () => {
+      render(<CopilotHomeGreeting />);
+
+      const greeting = screen.getByText("What can I do for you?");
+      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]"]) {
+        expect(greeting.classList.contains(name)).toBe(true);
+      }
+      for (const name of ["tw-flex-1", "tw-items-center", "tw-justify-center"]) {
+        expect(greeting.parentElement?.classList.contains(name)).toBe(true);
+      }
     });
   });
 });

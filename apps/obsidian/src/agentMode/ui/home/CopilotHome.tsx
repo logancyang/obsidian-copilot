@@ -10,7 +10,6 @@ import {
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { ChatInputProvider } from "@/context/ChatInputContext";
-import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
@@ -116,7 +115,6 @@ function CopilotHomeInternal({
     <CopilotHomeFrame
       showTopLine={isLanding}
       rootRef={setRootEl}
-      onOpenCopilotSearch={safeAsyncHandler(() => plugin.openCopilotSearch())}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
     >
       {profile.cover(
