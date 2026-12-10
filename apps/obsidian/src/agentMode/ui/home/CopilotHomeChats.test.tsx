@@ -134,10 +134,22 @@ function fakeHistory(): AgentHistoryControls {
 
 const RealIntersectionObserver = window.IntersectionObserver;
 let observed: { target: Element; callback: IntersectionObserverCallback }[] = [];
+let listEndStaysInView = false;
 
 function fakeIntersectionObserver(callback: IntersectionObserverCallback) {
   return {
-    observe: (target: Element) => observed.push({ target, callback }),
+    observe: (target: Element) => {
+      observed.push({ target, callback });
+      if (listEndStaysInView) {
+        callback(
+          [
+            { isIntersecting: false } as IntersectionObserverEntry,
+            { isIntersecting: true } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver
+        );
+      }
+    },
     disconnect: () => {
       observed = observed.filter((entry) => entry.callback !== callback);
     },
@@ -153,15 +165,26 @@ function setInView(target: Element, isIntersecting: boolean) {
   }
 }
 
+function regularSteps(): HTMLElement[] {
+  const card = document.querySelector("[data-recent-chat-list] > div [data-recent-chat-card]");
+  return Array.from(card?.parentElement?.parentElement?.children ?? []) as HTMLElement[];
+}
+
 function reachListEnd() {
-  const sentinel = document.querySelector("[data-recent-chat-list] [aria-hidden='true'].tw-h-1");
-  if (sentinel) setInView(sentinel, true);
+  const last = regularSteps().at(-1);
+  if (last) setInView(last, true);
+}
+
+function jumpToListEnd() {
+  listEndStaysInView = true;
+  reachListEnd();
 }
 
 describe("CopilotHomeChats", () => {
   beforeEach(() => {
     installRadixMenuPolyfills();
     observed = [];
+    listEndStaysInView = false;
     window.IntersectionObserver = jest.fn(
       fakeIntersectionObserver
     ) as unknown as typeof IntersectionObserver;
@@ -241,28 +264,84 @@ describe("CopilotHomeChats", () => {
       expect(regularShown()).toBe(60);
     });
 
+    it(`loads every next step of regular chats while the end of the list stays in view, as after the user jumps to the end (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 133 }, (_, i) => chat(`read ${i}`));
+      const { container } = renderList({ items });
+
+      act(() => jumpToListEnd());
+
+      expect(cardTitles(container)).toHaveLength(133);
+    });
+
     it(`keeps only the height of a step of 50 regular chats that is far out of view, unless it holds the keyboard, and lists its chats again as it nears the view, so thousands of loaded chats scroll without a stall (${ISSUE_1134})`, () => {
       const items = Array.from({ length: 120 }, (_, i) => chat(`read ${i}`));
-      const { container } = renderList({ items });
+      renderList({ items });
       act(() => reachListEnd());
-      const steps = () =>
-        Array.from(
-          container.querySelector("[data-recent-chat-card]")!.parentElement!.parentElement!.children
-        ).filter((step) => !step.hasAttribute("aria-hidden"));
-      expect(steps().map((step) => cardTitles(step as HTMLElement).length)).toEqual([50, 50]);
-      const first = steps()[0];
+      expect(regularSteps().map((step) => cardTitles(step).length)).toEqual([50, 50]);
+      const first = regularSteps()[0];
 
       act(() => setInView(first, false));
-      expect(cardTitles(first as HTMLElement)).toEqual([]);
-      expect((first as HTMLElement).style.height).toBe("0px");
-      expect(cardTitles(steps()[1] as HTMLElement)).toHaveLength(50);
+      expect(cardTitles(first)).toEqual([]);
+      expect(first.style.height).toBe("0px");
+      expect(cardTitles(regularSteps()[1])).toHaveLength(50);
 
       act(() => setInView(first, true));
-      expect(cardTitles(first as HTMLElement)[0]).toBe("read 0");
+      expect(cardTitles(first)[0]).toBe("read 0");
 
       (first.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
       act(() => setInView(first, false));
-      expect(cardTitles(first as HTMLElement)).toHaveLength(50);
+      expect(cardTitles(first)).toHaveLength(50);
+    });
+
+    it(`keeps a step far out of view listed while the step beside it holds the keyboard or one of its cards has its menu open, so Tab, Shift+Tab and the menu still reach it after the user scrolls away (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 150 }, (_, i) => chat(`read ${i}`));
+      renderList({ items });
+      act(() => reachListEnd());
+      act(() => reachListEnd());
+      const [first, second, third] = regularSteps();
+
+      (second.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
+      act(() => setInView(first, false));
+      act(() => setInView(third, false));
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(cardTitles(third)).toHaveLength(50);
+
+      act(() => (document.activeElement as HTMLElement).blur());
+      fireEvent.contextMenu(screen.getByRole("button", { name: /^read 0/ }));
+      act(() => setInView(first, false));
+      act(() => setInView(third, false));
+      expect(screen.getByRole("menu")).toBeTruthy();
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(cardTitles(third)).toEqual([]);
+    });
+
+    it(`puts the keyboard on the next chat when the focused chat leaves from the end of a step and the next chat moves up into that step (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 60 }, (_, i) =>
+        chat(`read ${i}`, { lastMessageAt: NOW - i * HOUR })
+      );
+      const { rerender } = renderList({ items });
+      act(() => reachListEnd());
+      screen.getByRole("button", { name: /^read 49/ }).focus();
+
+      rerender(
+        <AppContext.Provider value={new App()}>
+          <CopilotHomeChats
+            items={items.filter((item) => item.title !== "read 49")}
+            live={NO_LIVE}
+            openChatIds={NONE}
+            getTeammate={() => undefined}
+            projectNamesById={{}}
+            actions={inertChatActions()}
+            resolveImageSrc={() => undefined}
+            onOpen={jest.fn()}
+            onOpenFile={jest.fn()}
+            onMarkRead={jest.fn()}
+            onFocusLost={jest.fn()}
+          />
+        </AppContext.Provider>
+      );
+
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^read 50/ }));
     });
 
     it(`lists one-line rows in a short pane, the needs-you group still first and set apart, with no gap between rows and no space under the group (${ISSUE_1140})`, () => {

@@ -50,7 +50,15 @@ function renderArchived(props: Partial<CopilotHomeArchivedProps> = {}) {
 }
 
 function history(): HTMLElement {
-  return screen.getByRole("button", { name: "History" });
+  return screen.getAllByRole("button", { name: "History" })[0];
+}
+
+function backRow(): HTMLElement {
+  return screen.getAllByRole("button", { name: "History" })[1];
+}
+
+function unseen(element: HTMLElement): boolean {
+  return element.closest(".tw-invisible") !== null;
 }
 
 function openHistory(): void {
@@ -58,7 +66,7 @@ function openHistory(): void {
 }
 
 function archivedView(): HTMLElement {
-  return history().nextElementSibling as HTMLElement;
+  return backRow().nextElementSibling as HTMLElement;
 }
 
 function buttonNames(): string[] {
@@ -103,18 +111,37 @@ describe("CopilotHomeArchived", () => {
 
       openHistory();
 
-      expect(screen.queryByRole("button", { name: "Regular chat" })).toBeNull();
-      expect(screen.getByText("Roadmap pushback notes")).toBeTruthy();
-      expect(document.activeElement).toBe(history());
-      expect(
-        history().nextElementSibling!.contains(screen.getByText("Roadmap pushback notes"))
-      ).toBe(true);
+      expect(unseen(screen.getByRole("button", { name: "Regular chat" }))).toBe(true);
+      expect(unseen(history())).toBe(true);
+      expect(document.activeElement).toBe(backRow());
+      expect(archivedView().contains(screen.getByText("Roadmap pushback notes"))).toBe(true);
 
-      fireEvent.click(history());
+      fireEvent.click(backRow());
 
-      expect(screen.getByRole("button", { name: "Regular chat" })).toBeTruthy();
+      expect(unseen(screen.getByRole("button", { name: "Regular chat" }))).toBe(false);
       expect(screen.queryByText("Roadmap pushback notes")).toBeNull();
       expect(document.activeElement).toBe(history());
+    });
+
+    it(`keeps the list laid out and unseen under History, so going back finds it scrolled where the user left it (${ISSUE_1134})`, () => {
+      renderArchived({
+        list: <div data-testid="list">Regular chat</div>,
+        chats: [archivedChat("Roadmap pushback notes", 48)],
+      });
+      const list = screen.getByTestId("list");
+      list.scrollTop = 900;
+
+      openHistory();
+
+      expect(list.isConnected).toBe(true);
+      expect(unseen(list)).toBe(true);
+      expect(unseen(screen.getByText("Roadmap pushback notes"))).toBe(false);
+
+      fireEvent.keyDown(screen.getByText("Roadmap pushback notes"), { key: "Escape" });
+
+      expect(screen.getByTestId("list")).toBe(list);
+      expect(list.scrollTop).toBe(900);
+      expect(unseen(list)).toBe(false);
     });
 
     it(`returns to the list on Escape from anywhere in History and puts the keyboard on the History row (${ISSUE_1134})`, () => {
@@ -259,7 +286,7 @@ describe("CopilotHomeArchived", () => {
 
       rerender({ chats: [] });
 
-      expect(document.activeElement).toBe(history());
+      expect(document.activeElement).toBe(backRow());
       expect(within(archivedView()).getByText("Nothing archived")).toBeTruthy();
     });
 
@@ -273,7 +300,7 @@ describe("CopilotHomeArchived", () => {
       openHistory();
 
       expect(screen.getByText("Roadmap pushback notes")).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(unseen(screen.getByText("What can I do for you?"))).toBe(true);
     });
 
     it(`renders the first 50 archived chats and holds the rest for scrolling (${ISSUE_1134})`, () => {

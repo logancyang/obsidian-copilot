@@ -50,6 +50,7 @@ export interface AgentProfileProps {
   onNewChat: (agent: CustomAgent) => void;
   setupProblem?: AgentSetupProblem;
   onSetUp: (backendId: BackendId) => void;
+  archivedPlace?: string;
 }
 
 export function agentDeleteNotice(
@@ -83,6 +84,7 @@ export function AgentProfile({
   onNewChat,
   setupProblem,
   onSetUp,
+  archivedPlace,
 }: AgentProfileProps) {
   const facts = useAgentProfileFacts(app, manager, agent);
   const agents = useCustomAgents(store);
@@ -102,6 +104,7 @@ export function AgentProfile({
         memoryRules: facts.memory?.rules ?? null,
         chatCount: chats.length,
         workingIn: hiddenChats?.workingIn(slug) ?? null,
+        archivedPlace,
       },
       () => void deleteAgent()
     ).open();
@@ -204,6 +207,7 @@ export interface AgentHomeProfileOptions {
   isLanding: boolean;
   teammates: AgentHomeTeammates;
   history: Pick<AgentHistoryControls, "chatHistoryItems" | "archivedChatItems" | "loadChat">;
+  archivedPlace?: string;
 }
 
 export interface AgentHomeProfile extends AgentProfileRoute {
@@ -223,6 +227,7 @@ export function useAgentHomeProfile({
   isLanding,
   teammates,
   history,
+  archivedPlace,
 }: AgentHomeProfileOptions): AgentHomeProfile {
   const app = useApp();
   const { agents, select, needsSetup, gate, getModels } = teammates;
@@ -281,6 +286,7 @@ export function useAgentHomeProfile({
       onNewChat={startChat}
       setupProblem={gate === "full" ? needsSetup.get(route.agent.slug) : undefined}
       onSetUp={(backendId) => backendRegistry[backendId].openInstallUI(app, manifest)}
+      archivedPlace={archivedPlace}
     />
   );
   const lockedRoster =
