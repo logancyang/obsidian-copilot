@@ -409,7 +409,7 @@ export function CopilotSearchDialog({
             aria-busy={loading}
             className={cn(
               "tw-flex tw-flex-col tw-gap-0.5 tw-transition-opacity",
-              groups && "tw-text-ui-small",
+              groups && "tw-text-ui-small tw-leading-[1.4]",
               // On the new home the chats and actions above the notes are already the typed query's, so only the notes group shows that it waits.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
               loading && !groups && "tw-opacity-60"
