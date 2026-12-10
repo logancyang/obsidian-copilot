@@ -1,4 +1,4 @@
-import { MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
+import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { cn } from "@/lib/utils";
 import { CircleX, File, LoaderCircle, Search } from "lucide-react";
 import React, { useEffect, useId, useRef } from "react";
@@ -27,7 +27,23 @@ export interface CopilotSearchEntry {
 export type CopilotSearchGroupContent =
   | { readonly entries: readonly CopilotSearchEntry[] }
   | { readonly notes: readonly CopilotSearchRow[] }
-  | { readonly message: string };
+  | { readonly message: string }
+  | { readonly loading: true }
+  | { readonly miyoSetup: MiyoSetup };
+
+export interface MiyoSetup {
+  readonly remote: boolean;
+  readonly downloadUrl: string;
+  readonly onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}
+
+// Mobile can't discover a Miyo running on the device, so there it connects only to a Miyo server's address.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
+function miyoSetupDescription(remote: boolean): string {
+  return remote
+    ? "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
+    : "Download Miyo, then connect it in Copilot settings to search notes by meaning.";
+}
 
 export interface CopilotSearchGroup {
   readonly heading: string;
@@ -170,6 +186,8 @@ function EntryRowText({ entry }: { entry: CopilotSearchEntry }) {
 }
 
 const ROW_LINE_CLASS = "tw-items-center tw-gap-2.5 tw-rounded-[6px] tw-py-[7px]";
+const PLACEHOLDER_CLASS = "tw-block tw-rounded-[5px] tw-bg-modifier-hover";
+const PLACEHOLDER_WIDTHS = ["tw-w-[150px]", "tw-w-[110px]", "tw-w-[130px]"];
 
 interface SearchGroupsProps {
   id: string;
@@ -191,6 +209,7 @@ function SearchGroups({ id, groups, activeIndex, onHighlight, onChoose }: Search
         key={heading}
         role="group"
         aria-labelledby={`${id}-group-${groupIndex}`}
+        aria-busy={"loading" in content}
         className="tw-flex tw-flex-col tw-gap-0.5"
       >
         <div id={`${id}-group-${groupIndex}`} className={HEADING_CLASS}>
@@ -220,6 +239,27 @@ function SearchGroups({ id, groups, activeIndex, onHighlight, onChoose }: Search
           ))}
         {"message" in content && (
           <div className="tw-px-3 tw-pb-2 tw-pt-1.5 tw-text-muted">{content.message}</div>
+        )}
+        {"loading" in content &&
+          PLACEHOLDER_WIDTHS.map((width) => (
+            <div key={width} className={cn("tw-flex tw-px-3", ROW_LINE_CLASS)}>
+              <span className={cn(PLACEHOLDER_CLASS, "tw-size-5 tw-shrink-0")} />
+              <span className="tw-flex tw-flex-col tw-gap-1.5">
+                <span className={cn(PLACEHOLDER_CLASS, "tw-h-2.5", width)} />
+                <span className={cn(PLACEHOLDER_CLASS, "tw-h-2 tw-w-16")} />
+              </span>
+            </div>
+          ))}
+        {"miyoSetup" in content && (
+          <div className="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-2 tw-pt-1.5 tw-leading-normal tw-text-muted">
+            <span>{miyoSetupDescription(content.miyoSetup.remote)}</span>
+            <span className="tw-flex tw-flex-wrap tw-gap-1.5">
+              <MiyoSetupButtons
+                downloadUrl={content.miyoSetup.downloadUrl}
+                onSetUp={content.miyoSetup.onSetUp}
+              />
+            </span>
+          </div>
         )}
       </div>
     );
@@ -366,7 +406,9 @@ export function CopilotSearchDialog({
             className={cn(
               "tw-flex tw-flex-col tw-gap-0.5 tw-transition-opacity",
               groups && "tw-text-ui-small",
-              loading && "tw-opacity-60"
+              // On the new home the chats and actions above the notes are already the typed query's, so only the notes group shows that it waits.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+              loading && !groups && "tw-opacity-60"
             )}
           >
             {groups ? (
@@ -427,11 +469,6 @@ export function CopilotSearchSetupDialog({
   onSetUp,
 }: CopilotSearchSetupDialogProps) {
   const id = useId();
-  // Mobile can't discover a Miyo running on the device, so there it connects only to a Miyo server's address.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-  const description = remote
-    ? "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
-    : "Download Miyo, then connect it in Copilot settings to search notes by meaning.";
   return (
     <div className="tw-flex tw-h-full tw-flex-col">
       <SearchBar>
@@ -449,7 +486,7 @@ export function CopilotSearchSetupDialog({
       <div className="tw-flex tw-flex-1 tw-items-center tw-justify-center tw-p-4">
         <MiyoSetupGuidance
           title="Copilot search needs Miyo"
-          description={description}
+          description={miyoSetupDescription(remote)}
           downloadUrl={miyoDownloadUrl}
           onSetUp={onSetUp}
         />

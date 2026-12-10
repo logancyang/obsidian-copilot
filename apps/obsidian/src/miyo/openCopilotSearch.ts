@@ -74,13 +74,20 @@ export async function openCopilotSearch(
   const unlocked = await ensureEntitlement(app, "miyo_note_search", () =>
     hasVerifiedFeature("miyo_note_search")
   );
+  const miyoSetUp = shouldUseMiyo(getSettings());
+  // On the new home the window also finds chats and actions, so it opens with the Notes group left out or holding Miyo's setup instead of being replaced.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  if (home && (!unlocked || !miyoSetUp)) {
+    new CopilotSearchModal(app, unlocked ? "set-up-miyo" : "hidden", home).open();
+    return;
+  }
   if (!unlocked) {
     new CopilotSearchUpsellModal(app).open();
     return;
   }
   // Copilot search finds notes through Miyo, so without it the dialog guides the user to set Miyo up instead of searching.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-  if (!shouldUseMiyo(getSettings())) {
+  if (!miyoSetUp) {
     new CopilotSearchSetupModal(app).open();
     return;
   }

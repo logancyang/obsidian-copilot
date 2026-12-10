@@ -21,7 +21,7 @@ With a Supporter license, Copilot Chat opens on the Copilot home in place of the
 
 - Layout: type a message without sending it, enter a Supporter license in Copilot settings and choose `Apply`. Copilot Chat switches to the Copilot home with the typed text still in the input. Remove the license and choose `Apply`: the start screen with chat tabs comes back, text still there.
 - Startup: with a Supporter license stored, reload Obsidian. Copilot Chat shows the Copilot home from its first paint, never the start screen.
-- Top line: choose `Find notes with Copilot search`, then `Copilot settings`. Copilot search opens, then Copilot settings on the Basic tab.
+- Top line: choose `Find notes with Copilot search`, then `Copilot settings`. [Copilot search](copilot-search.md) opens with chats, actions and notes, then Copilot settings on the Basic tab.
 - Input: with a teammate selected, the input's hint names it.
 - First message: send a message from the home. The chat shows the message and its reply, the input stays in place and keeps the cursor.
 - New chat: in a chat, choose `New chat`. The home shows again with an empty input and the cursor in it.

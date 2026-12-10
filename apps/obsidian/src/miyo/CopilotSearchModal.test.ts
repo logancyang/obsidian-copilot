@@ -10,14 +10,17 @@ import {
   COPILOT_SEARCH_UNAVAILABLE,
   CopilotSearchModal,
   type CopilotSearchHome,
+  type MissingNotes,
   type NoteBooster,
 } from "@/miyo/CopilotSearchModal";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
+import { openCopilotSettings } from "@/settings/openSettings";
 import { act, fireEvent, within } from "@testing-library/react";
 import { type App, type Modifier, TFile } from "obsidian";
 
 jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn() }));
+jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
 
 jest.mock("@/miyo/copilotSearchPreview", () => ({
   renderCopilotSearchPreview: jest.fn(
@@ -168,6 +171,7 @@ function press(modal: CopilotSearchModal, key: string, modifiers: Modifier[] = [
     );
   if (!registered) throw new Error(`No ${modifiers.join("+")} ${key} handler`);
   const evt = new KeyboardEvent("keydown", { key, metaKey: modifiers.includes("Mod") });
+  Object.defineProperty(evt, "target", { value: dialog(modal).getByRole("combobox") });
   act(() => {
     expect(registered[2](evt, { modifiers: modifiers.join(","), key, vkey: key })).toBe(false);
   });
@@ -243,6 +247,20 @@ function openOnHome(
   home: CopilotSearchHome = homeWith()
 ): CopilotSearchModal {
   return openModal(search, idleBooster(), appWithLeaf().app, recentFiles, home);
+}
+
+function openOnHomeWithout(notes: MissingNotes): CopilotSearchModal {
+  const modal = new CopilotSearchModal(appWithLeaf().app, notes, homeWith());
+  document.body.append(modal.containerEl);
+  act(() => {
+    CopilotSearchModal.prototype.onOpen.call(modal);
+  });
+  return modal;
+}
+
+function placeholderRows(modal: CopilotSearchModal): number {
+  const loading = dialog(modal).queryByRole("group", { busy: true });
+  return loading ? [...loading.children].filter((row) => row.textContent === "").length : 0;
 }
 
 function groups(modal: CopilotSearchModal): string[][] {
@@ -346,6 +364,30 @@ describe("CopilotSearchModal", () => {
         expect(ACTIONS[0].run).not.toHaveBeenCalled();
       });
 
+      it(`on the new home, runs the highlighted chat on Enter while the notes are still loading, since chats and actions are already this query's (${HOME_ISSUE})`, () => {
+        const modal = openOnHome(jest.fn().mockReturnValue(deferred().promise));
+        void type(modal, "pricing");
+
+        press(modal, "Enter");
+
+        expect(modal.close).toHaveBeenCalled();
+        expect(CHATS[2].run).toHaveBeenCalled();
+      });
+
+      it(`leaves Enter to a focused button or link, so Tab then Enter works the Miyo setup buttons instead of running the highlighted row (${HOME_ISSUE})`, () => {
+        const modal = openOnHomeWithout("set-up-miyo");
+        const setUp = dialog(modal).getByRole("button", { name: "Set up in Copilot" });
+        const enter = jest
+          .mocked(modal.scope.register)
+          .mock.calls.find(([mods, key]) => key === "Enter" && (mods ?? []).length === 0)?.[2];
+        const evt = new KeyboardEvent("keydown", { key: "Enter" });
+        Object.defineProperty(evt, "target", { value: setUp });
+
+        expect(enter?.(evt, { modifiers: "", key: "Enter", vkey: "Enter" })).toBe(true);
+        expect(ACTIONS[0].run).not.toHaveBeenCalled();
+        expect(modal.close).not.toHaveBeenCalled();
+      });
+
       it("does nothing on Enter or the arrow keys when there is no row", () => {
         const { app, openFile } = appWithLeaf();
         const modal = openModal(jest.fn(), idleBooster(), app);
@@ -411,6 +453,31 @@ describe("CopilotSearchModal", () => {
         const modal = openOnHome(jest.fn(), EMPTY_MIYO_NOTE_MATCHES, homeWith([]));
 
         expect(groups(modal).map(([heading]) => heading)).toEqual(["Actions"]);
+      });
+
+      it(`on the new home without Miyo set up in Copilot, lists the chats and actions and puts Miyo's setup words, Download Miyo and Set up in Copilot under Notes (${HOME_ISSUE})`, async () => {
+        const modal = openOnHomeWithout("set-up-miyo");
+        await typeAndWait(modal, "launch");
+
+        expect(groups(modal)).toEqual([
+          ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
+          ["Actions", "New chat: launch"],
+          [
+            "Notes",
+            "Download Miyo, then connect it in Copilot settings to search notes by meaning.Download MiyoSet up in Copilot",
+          ],
+        ]);
+        expect(dialog(modal).getByRole("link", { name: "Download Miyo" })).toBeTruthy();
+        fireEvent.click(dialog(modal).getByRole("button", { name: "Set up in Copilot" }));
+        expect(modal.close).toHaveBeenCalled();
+        expect(openCopilotSettings).toHaveBeenCalledWith(modal.app, expect.anything(), "miyo");
+      });
+
+      it(`on the new home for a license without Copilot search, lists the chats and actions with no Notes group (${HOME_ISSUE})`, async () => {
+        const modal = openOnHomeWithout("hidden");
+        await typeAndWait(modal, "launch");
+
+        expect(groups(modal).map(([heading]) => heading)).toEqual(["Chats", "Actions"]);
       });
 
       it("shows the prompt and no preview when the vault has no file to list", () => {
@@ -516,6 +583,103 @@ describe("CopilotSearchModal", () => {
           "Pricing page copy"
         );
       });
+
+      it(`on the new home, shows three grey placeholder rows under Notes and the spinner while the notes load, with chats and actions not dimmed and the previous query's notes out of the arrow keys' reach (${HOME_ISSUE})`, () => {
+        const modal = openOnHome(jest.fn().mockReturnValue(deferred().promise), [match("Old.md")]);
+
+        void type(modal, "launch");
+
+        expect(groups(modal)[2][0]).toBe("Notes");
+        expect(placeholderRows(modal)).toBe(3);
+        expect(shown(modal)).not.toContain("Old");
+        expect(hasSpinner(modal)).toBe(true);
+        expect(isDimmed(modal)).toBe(false);
+        press(modal, "ArrowUp");
+        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
+          "New chat: launch"
+        );
+        expect(previewed(modal)).toBeNull();
+      });
+
+      it(`on the new home, puts the notes in place of the placeholders in one step, leaving the rows above and the highlight where they were (${HOME_ISSUE})`, async () => {
+        const miyo = deferred();
+        const modal = openOnHome(jest.fn().mockReturnValue(miyo.promise));
+        const typed = type(modal, "launch");
+        press(modal, "ArrowDown");
+        const above = groups(modal).slice(0, 2);
+
+        miyo.resolve([match("Launch plan.md"), match("Shot list.md")]);
+        await settle();
+        await act(() => typed);
+
+        expect(groups(modal)).toEqual([...above, ["Notes", "Launch plan", "Shot list"]]);
+        expect(placeholderRows(modal)).toBe(0);
+        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
+          "Launch email draftArchived"
+        );
+      });
+
+      it(`on the new home, drops an older query's notes when a newer query is typed, so only the newest query's notes land (${HOME_ISSUE})`, async () => {
+        const older = deferred();
+        const newer = deferred();
+        const search = jest
+          .fn()
+          .mockReturnValueOnce(older.promise)
+          .mockReturnValueOnce(newer.promise);
+        const modal = openOnHome(search);
+        const first = type(modal, "lau");
+        const second = type(modal, "launch");
+
+        expect(placeholderRows(modal)).toBe(3);
+        older.resolve([match("Laundry.md")]);
+        newer.resolve([match("Launch plan.md")]);
+        await settle();
+        await act(() => Promise.all([first, second]));
+
+        expect(groups(modal)[2]).toEqual(["Notes", "Launch plan"]);
+      });
+
+      it(`on the new home, says no chats and no notes match and highlights New chat with the typed words, which Enter starts (${HOME_ISSUE})`, async () => {
+        const home = homeWith();
+        const modal = openOnHome(jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES), [], home);
+
+        await searchAndWait(modal, "zebra crossing");
+
+        expect(groups(modal)).toEqual([
+          ["Chats", "No chats match."],
+          ["Actions", "New chat: zebra crossing"],
+          ["Notes", "No matching notes."],
+        ]);
+        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
+          "New chat: zebra crossing"
+        );
+      });
+
+      it.each([
+        {
+          state: "Miyo does not know this vault",
+          error: new MiyoRequestError(404, "Not found"),
+          message: COPILOT_SEARCH_NOT_REGISTERED,
+        },
+        {
+          state: "Miyo cannot be reached",
+          error: new Error("offline"),
+          message: COPILOT_SEARCH_UNAVAILABLE,
+        },
+      ])(
+        `on the new home, says what is wrong under Notes and keeps the chats and actions when $state (${HOME_ISSUE})`,
+        async ({ error, message }) => {
+          const modal = openOnHome(jest.fn().mockRejectedValue(error));
+
+          await searchAndWait(modal, "launch");
+
+          expect(groups(modal)).toEqual([
+            ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
+            ["Actions", "New chat: launch"],
+            ["Notes", message],
+          ]);
+        }
+      );
 
       it("shows Miyo's notes for the typed query with the first one highlighted and previewed", async () => {
         const search = jest.fn().mockResolvedValue([match("Stoicism.md"), match("Seneca.md")]);

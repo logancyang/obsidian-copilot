@@ -355,3 +355,58 @@ export const NewHomeNothingTyped: StoryObj<CopilotSearchDialogProps> = {
 export const NewHomeNotesArrived: StoryObj<CopilotSearchDialogProps> = {
   args: { ...HOME_ARGS, query: "launch", groups: NOTES_ARRIVED, previewEntry: LAUNCH_CHATS[0] },
 };
+
+export const NewHomeNotesOnTheirWay: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...HOME_ARGS,
+    query: "launch",
+    loading: true,
+    groups: [
+      { heading: "Chats", content: { entries: LAUNCH_CHATS } },
+      { heading: "Actions", content: { entries: LAUNCH_ACTIONS } },
+      { heading: "Notes", content: { loading: true } },
+    ],
+    previewEntry: LAUNCH_CHATS[0],
+  },
+};
+
+export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...HOME_ARGS,
+    query: "launch",
+    groups: [
+      { heading: "Chats", content: { entries: LAUNCH_CHATS } },
+      { heading: "Actions", content: { entries: LAUNCH_ACTIONS } },
+      {
+        heading: "Notes",
+        content: {
+          miyoSetup: {
+            remote: false,
+            downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
+            onSetUp: () => undefined,
+          },
+        },
+      },
+    ],
+    previewEntry: LAUNCH_CHATS[0],
+  },
+};
+
+const NEW_CHAT_ZEBRA = actionEntry(
+  "New chat: zebra crossing",
+  <MessageSquarePlus className="tw-size-4" />,
+  "Starts a chat and sends “zebra crossing”."
+);
+
+export const NewHomeNothingMatches: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...HOME_ARGS,
+    query: "zebra crossing",
+    groups: [
+      { heading: "Chats", content: { message: "No chats match." } },
+      { heading: "Actions", content: { entries: [NEW_CHAT_ZEBRA] } },
+      { heading: "Notes", content: { message: "No matching notes." } },
+    ],
+    previewEntry: NEW_CHAT_ZEBRA,
+  },
+};
