@@ -20,6 +20,7 @@ const COMPACT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/iss
 const HEADING_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/978";
 const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
+const ARCHIVED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 
 function agent(name: string, title = `${name}'s job`): RosterAgent {
   return {
@@ -1024,6 +1025,31 @@ describe("AgentRoster", () => {
           .getByRole("button", { name: "New teammate" })
           .firstElementChild?.classList.contains("tw-size-10")
       ).toBe(true);
+    });
+
+    it(`on the large row layout draws the 68px tiles with 40px faces for teammates too, with 6px above the row and 16px down to the picked teammate's title, as the home does once every chat is archived (${ARCHIVED_ISSUE})`, () => {
+      renderRoster({
+        layout: "large-row",
+        selectedSlug: "maya",
+        newAgent: NEW_AGENT,
+        onOpenProfile: jest.fn(),
+      });
+
+      const maya = screen.getByRole("button", { name: "Maya", pressed: true });
+      expect(maya.classList.contains("tw-w-[68px]")).toBe(true);
+      expect(maya.querySelector("img")?.classList.contains("tw-size-10")).toBe(true);
+      expect(
+        screen
+          .getByRole("button", { name: "New teammate" })
+          .firstElementChild?.classList.contains("tw-size-10")
+      ).toBe(true);
+      const area = screen.getByRole("group").parentElement;
+      expect(area?.classList.contains("tw-pt-1.5")).toBe(true);
+      expect(area?.classList.contains("tw-gap-4")).toBe(true);
+      expect(area?.classList.contains("tw-pb-1.5")).toBe(false);
+      expect(
+        screen.getByRole("button", { name: "Product critic. Pushes back on plans" })
+      ).toBeTruthy();
     });
 
     it(`on the row layout fits one more teammate in place of Copilot before moving the rest into +N More (${HOME_ISSUE})`, () => {

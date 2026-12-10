@@ -2,13 +2,14 @@ import { cn } from "@/lib/utils";
 import { Lock } from "lucide-react";
 import React from "react";
 
-export type AgentFaceSize = "xs" | "s" | "m" | "l" | "roster" | "xl" | "xxl";
+export type AgentFaceSize = "xs" | "s" | "m" | "l" | "tile" | "roster" | "xl" | "xxl";
 
 const FACE_SIZE_CLASS: Record<AgentFaceSize, string> = {
   xs: "tw-size-4",
   s: "tw-size-5",
   m: "tw-size-7",
   l: "tw-size-9",
+  tile: "tw-size-10",
   roster: "tw-size-[42px]",
   xl: "tw-size-16",
   xxl: "tw-size-[88px]",

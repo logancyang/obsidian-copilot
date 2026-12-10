@@ -2,6 +2,7 @@ import { agentTitle } from "@/agents/agentTitle";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import {
   AgentFace,
+  type AgentFaceSize,
   FACE_BADGE_CLASS,
   LOCKED_FACE_CLASS,
   LockBadge,
@@ -55,7 +56,7 @@ export interface AgentRosterProps {
   defaultTeammate?: DefaultTeammateControl;
 }
 
-export type AgentRosterLayout = "hero" | "row";
+export type AgentRosterLayout = "hero" | "row" | "large-row";
 
 export interface DefaultTeammateControl {
   slug: string | null;
@@ -80,6 +81,7 @@ interface TileSpec {
   rowGap: string;
   cell: string;
   circle: string;
+  face: AgentFaceSize;
 }
 
 // Obsidian draws buttons as squircles, so the round face and the home's tiles ask for plain round corners.
@@ -109,6 +111,7 @@ const TILES: Record<RosterTile, TileSpec> = {
       CELL_WIDTH_CLASS
     ),
     circle: "tw-size-[42px]",
+    face: "roster",
   },
   crew: {
     cellPx: 58,
@@ -117,6 +120,7 @@ const TILES: Record<RosterTile, TileSpec> = {
     rowGap: "tw-gap-0.5",
     cell: cn(HOME_CELL_CLASS, "tw-w-[58px] tw-gap-[5px] tw-pb-[5px] tw-pt-1.5"),
     circle: "tw-size-9",
+    face: "l",
   },
   greeting: {
     cellPx: 68,
@@ -125,6 +129,7 @@ const TILES: Record<RosterTile, TileSpec> = {
     rowGap: "tw-gap-0.5",
     cell: cn(HOME_CELL_CLASS, "tw-w-[68px] tw-gap-[7px] tw-pb-[7px] tw-pt-2"),
     circle: "tw-size-10",
+    face: "tile",
   },
 };
 
@@ -214,7 +219,7 @@ export function AgentRoster({
       <div
         className={cn(
           "tw-flex tw-min-w-0 tw-flex-col tw-items-center",
-          layout === "row" && "tw-pb-2"
+          layout !== "hero" && "tw-pb-2"
         )}
       >
         <div className="tw-min-w-0 tw-max-w-full">{emptyHero}</div>
@@ -228,9 +233,14 @@ export function AgentRoster({
 
   // The Copilot home says who is picked by the row alone, with the picked teammate's title under it, and has no line for a lock.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
-  if (layout === "row") {
+  if (layout !== "hero") {
     return (
-      <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center tw-px-1.5 tw-pb-1.5">
+      <div
+        className={cn(
+          "tw-flex tw-min-w-0 tw-flex-col tw-items-center tw-px-1.5",
+          layout === "large-row" ? "tw-gap-4 tw-pt-1.5" : "tw-pb-1.5"
+        )}
+      >
         {row}
         <span id={labelId} hidden>
           {ROSTER_QUESTION}
@@ -409,7 +419,12 @@ function FaceRow({
 
   // Copilot and the new-agent button never move into the menu, and the selected agent always stays in the row.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-  const tile: RosterTile = layout === "hero" ? "hero" : agents.length === 0 ? "greeting" : "crew";
+  const tile: RosterTile =
+    layout === "hero"
+      ? "hero"
+      : agents.length === 0 || layout === "large-row"
+        ? "greeting"
+        : "crew";
   const { cellPx, gapPx, dividerPx } = TILES[tile];
   const fixedCells = (withCopilot ? 1 : 0) + (newAgent ? 1 : 0);
   // Copilot counts as pinned, so a divider sits before the first unpinned agent, or before More once they all move there.
@@ -618,7 +633,7 @@ function AgentCell({
       >
         <AgentFace
           src={agent.faceSrc}
-          size={tile === "hero" ? "roster" : "l"}
+          size={TILES[tile].face}
           selected={selected && tile === "hero"}
           locked={!!lock}
         />

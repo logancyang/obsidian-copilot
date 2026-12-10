@@ -226,6 +226,7 @@ describe("CopilotHome", () => {
         store: undefined,
         openProfile: mockOpenProfile,
         locked: LOCKED_ROSTER,
+        large: false,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -331,11 +332,13 @@ describe("CopilotHome", () => {
       expect(mockSetProjectArchived).toHaveBeenCalledWith("spring", false);
     });
 
-    it(`keeps Archived folded below the row of faces when every chat is archived, with no other chat listed (${ISSUE_1134})`, () => {
+    it(`keeps Archived folded below the large row of faces when every chat is archived, with no other chat listed (${ISSUE_1134})`, () => {
       HISTORY.archivedChatItems = [
         listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
       ];
       renderHome(false);
+
+      expect(mockFaces).toHaveBeenLastCalledWith(expect.objectContaining({ large: true }));
 
       expect(screen.getByRole("button", { name: "Archived" }).getAttribute("aria-expanded")).toBe(
         "false"

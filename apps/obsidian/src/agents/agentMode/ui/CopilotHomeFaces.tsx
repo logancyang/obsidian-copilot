@@ -8,6 +8,7 @@ export interface CopilotHomeFacesProps {
   store: Parameters<typeof toggleAgentPin>[0] | undefined;
   openProfile: (slug: string) => void;
   locked: Pick<LockedRoster, "onOpen"> | undefined;
+  large?: boolean;
 }
 
 export function CopilotHomeFaces({
@@ -15,10 +16,11 @@ export function CopilotHomeFaces({
   store,
   openProfile,
   locked,
+  large,
 }: CopilotHomeFacesProps): React.ReactElement {
   return (
     <AgentRoster
-      layout="row"
+      layout={large ? "large-row" : "row"}
       agents={teammates.agents}
       selectedSlug={teammates.selected?.slug ?? null}
       onSelect={(slug) => void teammates.select(slug)}

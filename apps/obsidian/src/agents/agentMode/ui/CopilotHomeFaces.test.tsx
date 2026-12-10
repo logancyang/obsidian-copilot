@@ -4,11 +4,12 @@ import { COCO, MAYA } from "@/agents/ui/testing/rosterFixtures";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getSettings, resetSettings } from "@/settings/model";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
+const ARCHIVED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 
 function teammates(overrides: Partial<AgentHomeTeammates> = {}): AgentHomeTeammates {
   return {
@@ -62,6 +63,16 @@ describe("CopilotHomeFaces", () => {
       fireEvent.click(screen.getByRole("button", { name: "Product critic. Pushes back on plans" }));
 
       expect(openProfile).toHaveBeenCalledWith(MAYA.slug);
+    });
+
+    it(`draws the 58px tiles, and the 68px tiles when the home asks for the large row as it does once every chat is archived (${ARCHIVED_ISSUE})`, () => {
+      const tileOf = () => screen.getByRole("button", { name: "Maya", pressed: true });
+      renderFaces();
+      expect(tileOf().classList.contains("tw-w-[58px]")).toBe(true);
+      cleanup();
+
+      renderFaces({ large: true });
+      expect(tileOf().classList.contains("tw-w-[68px]")).toBe(true);
     });
 
     it(`picks a clicked teammate for the next chat (${ISSUE})`, () => {
