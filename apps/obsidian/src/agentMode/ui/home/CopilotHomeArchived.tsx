@@ -35,7 +35,7 @@ const PLAIN_BUTTON_CLASS =
 const ROW_CLASS =
   "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
 const SECTION_CLASS =
-  "tw-px-4 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
+  "tw-px-3 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
 
 interface ArchivedProjectRowProps {
   project: ArchivedProject;
@@ -167,14 +167,14 @@ function ArchivedList({
     revealed?.[SHOWN_PROJECTS]?.focus();
   }, [allProjects]);
   if (projects.length === 0 && chats.length === 0) {
-    return <div className="tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-muted">Nothing archived</div>;
+    return <div className="tw-px-3 tw-py-2 tw-text-ui-smaller tw-text-muted">Nothing archived</div>;
   }
   return (
     <>
       {projects.length > 0 && (
         <>
           <div className={SECTION_CLASS}>Projects</div>
-          <div ref={projectsRef} className="tw-flex tw-flex-col tw-px-2 tw-pb-1">
+          <div ref={projectsRef} className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
             {shownProjects.map((project) => (
               <ArchivedProjectRow
                 key={project.id}
@@ -200,7 +200,7 @@ function ArchivedList({
           {chats.length > 0 && <div className={SECTION_CLASS}>Chats</div>}
         </>
       )}
-      <div className="tw-flex tw-flex-col tw-px-2 tw-pb-1">
+      <div className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
         {shownChats.map((item) => (
           <ArchivedChatRow
             key={item.id}
