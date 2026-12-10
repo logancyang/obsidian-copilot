@@ -20,6 +20,13 @@ function keepOpenUnderDialog(event: Event): void {
   }
 }
 
+// With the cursor in the chat's input, the same Escape would also stop the chat's running reply.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+function closeListOnEscape(event: KeyboardEvent): void {
+  keepOpenUnderDialog(event);
+  if (!event.defaultPrevented) event.stopPropagation();
+}
+
 const LIST_INSET = 8;
 
 // The list ends 8px above the chat's input box, so a long list never covers what the user types; a locked teammate's chat has no input box and keeps 8px from the pane's bottom.
@@ -152,7 +159,7 @@ export function CopilotChatBar({
               }}
               onFocusOutside={keepOpenOnFocusMove}
               onPointerDownOutside={keepOpenUnderDialog}
-              onEscapeKeyDown={keepOpenUnderDialog}
+              onEscapeKeyDown={closeListOnEscape}
               className="tw-z-popover tw-flex tw-max-h-[var(--radix-popover-content-available-height)] tw-w-[calc(var(--radix-popover-trigger-width)-16px)] tw-flex-col tw-overflow-hidden tw-rounded-md tw-bg-primary tw-text-normal tw-shadow-[shadow:var(--menu-shadow)] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
             >
               {list ?? (

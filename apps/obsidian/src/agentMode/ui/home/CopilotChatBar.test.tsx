@@ -272,12 +272,29 @@ describe("CopilotChatBar", () => {
       input.remove();
     });
 
+    it(`closes only the list on Escape with the cursor in the chat's input, so the input's own Escape, which stops a running reply, does not run (${ISSUE})`, async () => {
+      renderBar();
+      const input = document.body.appendChild(document.createElement("textarea"));
+      const inputEscape = jest.fn();
+      input.addEventListener("keydown", inputEscape);
+      await openChats();
+      input.focus();
+
+      fireEvent.keyDown(input, { key: "Escape" });
+
+      expect(screen.queryByRole("button", { name: "Launch plan" })).toBeNull();
+      expect(inputEscape).not.toHaveBeenCalled();
+      input.remove();
+    });
+
     it(`keeps the list open under a dialog opened from one of its chats, so the dialog's clicks and Escape return to that chat (${ISSUE})`, async () => {
       jest.useFakeTimers();
       renderBar();
       const dialog = document.body.appendChild(document.createElement("div"));
       dialog.className = "modal-container";
       const cancel = dialog.appendChild(document.createElement("button"));
+      const dialogEscape = jest.fn();
+      cancel.addEventListener("keydown", dialogEscape);
       await openChats();
       act(() => jest.runOnlyPendingTimers());
 
@@ -286,6 +303,7 @@ describe("CopilotChatBar", () => {
       act(() => jest.runOnlyPendingTimers());
 
       expect(screen.getByRole("button", { name: "Launch plan" })).toBeTruthy();
+      expect(dialogEscape).toHaveBeenCalled();
       dialog.remove();
       fireEvent.keyDown(chatsButton(), { key: "Escape" });
       act(() => jest.runOnlyPendingTimers());
