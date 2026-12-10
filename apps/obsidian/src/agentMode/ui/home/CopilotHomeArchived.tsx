@@ -1,3 +1,4 @@
+import { CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
   ChatAvatar,
@@ -9,7 +10,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { ArchiveRestore, ChevronRight, Folder } from "lucide-react";
+import { ArchiveRestore, ChevronLeft, ChevronRight, Folder, History } from "lucide-react";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export interface ArchivedProject {
@@ -19,7 +20,7 @@ export interface ArchivedProject {
 }
 
 export interface CopilotHomeArchivedProps {
-  list: React.ReactNode;
+  list: React.ReactElement | false;
   chats: readonly ChatHistoryItem[];
   projects: readonly ArchivedProject[];
   getTeammate: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
@@ -29,8 +30,6 @@ export interface CopilotHomeArchivedProps {
 }
 
 const SHOWN_PROJECTS = 2;
-const INERT = Object.freeze({ inert: "" }) as React.HTMLAttributes<HTMLDivElement>;
-const NOT_INERT: React.HTMLAttributes<HTMLDivElement> = Object.freeze({});
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
 const ROW_CLASS =
@@ -220,76 +219,74 @@ function ArchivedList({
   );
 }
 
-export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedProps) {
-  const [open, setOpen] = useState(false);
-  const [everOpened, setEverOpened] = useState(false);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    if (next) setEverOpened(true);
-  };
+interface HistoryRowProps {
+  autoFocus: boolean;
+  onClick: () => void;
+}
+
+function HistoryRow({ autoFocus, onClick }: HistoryRowProps): React.ReactElement {
   return (
-    <div
+    <button
+      type="button"
+      autoFocus={autoFocus}
+      onClick={onClick}
       className={cn(
-        "tw-relative tw-flex tw-flex-col tw-overflow-hidden",
-        list
-          ? "tw-min-h-[120px] tw-flex-1"
-          : "tw-shrink-0 tw-basis-8 tw-transition-[flex] tw-duration-300 tw-ease-out motion-reduce:tw-transition-none",
-        !list && (open ? "tw-grow" : "tw-grow-0")
+        PLAIN_BUTTON_CLASS,
+        "tw-mx-2 tw-mb-1 tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-2.5 tw-rounded-lg tw-p-2 tw-text-ui-small tw-font-semibold tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal"
       )}
     >
-      {list && (
-        <div
-          className="tw-mb-8 tw-flex tw-min-h-0 tw-flex-1 tw-flex-col"
-          {...(open ? INERT : NOT_INERT)}
-        >
-          {list}
-        </div>
-      )}
-      {/* Folded, the view rests below the list with only its Archived row in sight, so opening and folding move it by
-          transform alone, over a list that keeps its scroll. A sidebar's surface is Obsidian's secondary background.
-          https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-      <div
+      <span className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover">
+        <History aria-hidden="true" className="tw-size-3.5" />
+      </span>
+      <span className="tw-flex-1 tw-text-left">History</span>
+      <ChevronRight aria-hidden="true" className="tw-size-3.5 tw-shrink-0" />
+    </button>
+  );
+}
+
+export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedProps) {
+  const [view, setView] = useState<"list" | "history" | "back">("list");
+  const backRef = useRef<HTMLButtonElement>(null);
+  if (view !== "history") {
+    return (
+      <div key="list" className="tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col">
+        {list}
+        {/* Coming back from History puts the keyboard on the row that opened it.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+        <HistoryRow autoFocus={view === "back"} onClick={() => setView("history")} />
+        {!list && <CopilotHomeGreeting />}
+      </div>
+    );
+  }
+  return (
+    <div
+      key="history"
+      className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        setView("back");
+      }}
+    >
+      <button
+        ref={backRef}
+        type="button"
+        autoFocus
+        onClick={() => setView("back")}
         className={cn(
-          "tw-absolute tw-inset-0 tw-flex tw-flex-col tw-bg-primary tw-transition-transform tw-duration-300 tw-ease-out motion-reduce:tw-transition-none [.mod-sidedock_&]:tw-bg-secondary",
-          open || !list ? "tw-translate-y-0" : "tw-translate-y-[calc(100%-2rem)]"
+          PLAIN_BUTTON_CLASS,
+          "tw-mx-0.5 tw-flex tw-h-8 tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-1 tw-rounded-[6px] tw-px-2.5 tw-py-0 tw-text-ui-small tw-font-semibold tw-text-normal hover:tw-bg-modifier-hover"
         )}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !open) return;
-          event.preventDefault();
-          event.stopPropagation();
-          toggle(false);
-          toggleRef.current?.focus();
-        }}
       >
-        <button
-          ref={toggleRef}
-          type="button"
-          aria-expanded={open}
-          onClick={() => toggle(!open)}
-          className={cn(
-            PLAIN_BUTTON_CLASS,
-            "tw-flex tw-h-8 tw-w-full tw-shrink-0 tw-items-center tw-justify-start tw-gap-1.5 tw-rounded-none tw-border-0 tw-border-t tw-border-solid tw-border-t-[color:color-mix(in_srgb,var(--background-modifier-border)_80%,transparent)] tw-px-4 tw-py-0 tw-text-ui-smaller tw-font-semibold tw-text-muted hover:tw-text-normal"
-          )}
-        >
-          <ChevronRight
-            aria-hidden="true"
-            className={cn(
-              "tw-size-3.5 tw-shrink-0 tw-transition-transform tw-duration-300 tw-ease-out motion-reduce:tw-transition-none",
-              open && "tw-rotate-90"
-            )}
-          />
-          Archived
-        </button>
-        <div
-          data-recent-chat-list=""
-          className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
-          {...(open ? NOT_INERT : INERT)}
-        >
-          {everOpened && (
-            <ArchivedList {...archived} onFocusLost={() => toggleRef.current?.focus()} />
-          )}
-        </div>
+        <ChevronLeft aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-muted" />
+        History
+      </button>
+      <div
+        data-recent-chat-list=""
+        className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
+      >
+        <ArchivedList {...archived} onFocusLost={() => backRef.current?.focus()} />
       </div>
     </div>
   );

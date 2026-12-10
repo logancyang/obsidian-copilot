@@ -1,7 +1,6 @@
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -12,7 +11,6 @@ import React, { useEffect, useRef } from "react";
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const NONE: ReadonlySet<string> = new Set();
-const NO_LIVE = { waiting: NONE, running: NONE, attention: NONE };
 
 function face(name: string, skin: string, shirt: string, backdrop: string) {
   const svg =
@@ -58,6 +56,25 @@ const REGULAR = [
   }),
 ];
 
+const NEED_YOU = [
+  chat("Lisbon itinerary", 4 * MINUTE, {
+    agent: "maya",
+    unread: true,
+    reply: { kind: "waiting", text: "Edit Travel/Lisbon.md", images: [] },
+  }),
+  chat("Q4 reading list", 12 * MINUTE, {
+    unread: true,
+    reply: { kind: "reply", text: "I grouped the 14 papers into four themes.", images: [] },
+  }),
+];
+
+const MANY = Array.from({ length: 14 }, (_, index) =>
+  chat(`Weekly notes ${index + 1}`, (index + 4) * 60 * MINUTE, {
+    agent: index % 2 ? "coco" : "maya",
+    reply: { kind: "reply", text: "The summary is in the note.", images: [] },
+  })
+);
+
 const ARCHIVED_CHATS = [
   archived("Roadmap pushback notes", 2 * DAY, "maya"),
   archived("Pricing FAQ draft", 3 * DAY, "coco"),
@@ -78,31 +95,40 @@ const ARCHIVED_PROJECTS: ArchivedProject[] = [
 function ComposerFixture() {
   return (
     <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-      <div className="tw-truncate tw-text-muted">Ask Maya anything • @ to add context</div>
+      <div className="tw-truncate tw-text-muted">
+        Ask Maya anything • @ to add context • / for commands
+      </div>
       <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
     </div>
   );
 }
 
-function FacesFixture() {
+function TeammateLineFixture() {
   return (
-    <div className="tw-flex tw-justify-center tw-gap-2 tw-px-1.5 tw-pb-1.5">
-      {["Coco", "Maya", "New"].map((name) => (
-        <span key={name} className="tw-size-10 tw-rounded-full tw-bg-modifier-hover" />
-      ))}
+    <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1 tw-text-ui-small tw-font-semibold">
+      <img src={TEAMMATES.maya.faceSrc} alt="" className="tw-size-5 tw-rounded-full" />
+      Maya
     </div>
   );
 }
 
 interface ArchivedStoryProps {
   regular: readonly ChatHistoryItem[];
+  waiting: readonly string[];
   chats: readonly ChatHistoryItem[];
   projects: readonly ArchivedProject[];
   clicks: readonly string[];
   focusTitle?: string;
 }
 
-function ArchivedStory({ regular, chats, projects, clicks, focusTitle }: ArchivedStoryProps) {
+function ArchivedStory({
+  regular,
+  waiting,
+  chats,
+  projects,
+  clicks,
+  focusTitle,
+}: ArchivedStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -134,40 +160,33 @@ function ArchivedStory({ regular, chats, projects, clicks, focusTitle }: Archive
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenCopilotSearch={() => {}} onOpenSettings={() => {}}>
-          <CopilotHomeStart
-            greeting={false}
-            noChatsListed={regular.length === 0}
+        <CopilotHomeFrame showTopLine onOpenSettings={() => {}}>
+          <CopilotHomeArchived
             list={
-              <CopilotHomeArchived
-                list={
-                  regular.length > 0 && (
-                    <CopilotHomeChats
-                      items={regular}
-                      live={NO_LIVE}
-                      openChatIds={NONE}
-                      getTeammate={getTeammate}
-                      projectNamesById={{}}
-                      actions={inertChatActions()}
-                      resolveImageSrc={() => undefined}
-                      onOpen={() => {}}
-                      onOpenFile={() => {}}
-                      onMarkRead={() => {}}
-                      onFocusLost={() => {}}
-                    />
-                  )
-                }
-                chats={chats}
-                projects={projects}
-                getTeammate={getTeammate}
-                onOpen={() => {}}
-                onUnarchive={() => {}}
-                onUnarchiveProject={() => {}}
-              />
+              regular.length > 0 && (
+                <CopilotHomeChats
+                  items={regular}
+                  live={{ waiting: new Set(waiting), running: NONE, attention: NONE }}
+                  openChatIds={NONE}
+                  getTeammate={getTeammate}
+                  projectNamesById={{}}
+                  actions={inertChatActions()}
+                  resolveImageSrc={() => undefined}
+                  onOpen={() => {}}
+                  onOpenFile={() => {}}
+                  onMarkRead={() => {}}
+                  onFocusLost={() => {}}
+                />
+              )
             }
-          >
-            <FacesFixture />
-          </CopilotHomeStart>
+            chats={chats}
+            projects={projects}
+            getTeammate={getTeammate}
+            onOpen={() => {}}
+            onUnarchive={() => {}}
+            onUnarchiveProject={() => {}}
+          />
+          <TeammateLineFixture />
           <ComposerFixture />
         </CopilotHomeFrame>
       </div>
@@ -176,27 +195,39 @@ function ArchivedStory({ regular, chats, projects, clicks, focusTitle }: Archive
 }
 
 const meta = {
-  title: "Agent Mode/Copilot Home/Archived",
+  title: "Agent Mode/Copilot Home/History",
   component: ArchivedStory,
-  args: { regular: REGULAR, chats: ARCHIVED_CHATS, projects: [], clicks: [] },
+  args: { regular: REGULAR, waiting: [], chats: ARCHIVED_CHATS, projects: [], clicks: [] },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<ArchivedStoryProps>;
 export default meta;
 
 type Story = StoryObj<ArchivedStoryProps>;
 
-export const FoldedUnderTheList: Story = {};
+export const NothingNeedsYou: Story = {};
+
+export const TwoNeedYou: Story = {
+  args: { regular: [...NEED_YOU, ...REGULAR], waiting: [NEED_YOU[0].id] },
+};
+
+export const MoreChatsThanFit: Story = {
+  args: { regular: [...NEED_YOU, ...REGULAR, ...MANY], waiting: [NEED_YOU[0].id] },
+};
 
 export const OpenedWithThreeArchivedProjects: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["Archived"] },
+  args: { projects: ARCHIVED_PROJECTS, clicks: ["History"] },
 };
 
 export const OpenedWithEveryProjectShown: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["Archived", "Show more"] },
+  args: { projects: ARCHIVED_PROJECTS, clicks: ["History", "Show more"] },
+};
+
+export const OpenedWithoutArchivedProjects: Story = {
+  args: { clicks: ["History"] },
 };
 
 export const ChatRowWithItsButtonShown: Story = {
-  args: { clicks: ["Archived"], focusTitle: "Interview guide for churned users" },
+  args: { clicks: ["History"], focusTitle: "Interview guide for churned users" },
 };
 
 export const EveryChatArchived: Story = {
@@ -204,9 +235,5 @@ export const EveryChatArchived: Story = {
 };
 
 export const EveryChatArchivedOpened: Story = {
-  args: { regular: [], clicks: ["Archived"] },
-};
-
-export const OpenedWithoutArchivedProjects: Story = {
-  args: { clicks: ["Archived"] },
+  args: { regular: [], clicks: ["History"] },
 };

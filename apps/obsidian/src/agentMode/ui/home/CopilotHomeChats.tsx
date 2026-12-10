@@ -27,6 +27,7 @@ import React, {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 
@@ -42,6 +43,45 @@ export interface CopilotHomeChatsProps {
   onOpenFile: (path: string) => void;
   onMarkRead: (id: string) => void;
   onFocusLost: () => void;
+}
+
+const STEP = 50;
+
+interface HomeChatStepProps {
+  items: readonly ChatHistoryItem[];
+  renderCard: (item: ChatHistoryItem) => React.ReactElement;
+}
+
+// Thousands of loaded cards make each scroll and each new step stall, so a step far out of view keeps only its height
+// until it nears the view again. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+function HomeChatStep({ items, renderCard }: HomeChatStepProps): React.ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  const [restHeight, setRestHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const step = ref.current;
+    if (!step) return;
+    const Observer = step.ownerDocument.defaultView?.IntersectionObserver ?? IntersectionObserver;
+    const observer = new Observer(
+      ([entry]) => {
+        if (entry?.isIntersecting) setRestHeight(null);
+        else if (!step.contains(step.ownerDocument.activeElement)) {
+          setRestHeight(step.offsetHeight);
+        }
+      },
+      { root: step.closest("[data-recent-chat-list]"), rootMargin: "100% 0px" }
+    );
+    observer.observe(step);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="tw-flex tw-flex-col tw-gap-0.5"
+      style={restHeight === null ? undefined : { height: restHeight }}
+    >
+      {restHeight === null && items.map(renderCard)}
+    </div>
+  );
 }
 
 export function CopilotHomeChats({
@@ -60,9 +100,14 @@ export function CopilotHomeChats({
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
-  const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "");
+  const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "", STEP);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
+  const { onSetChatArchived } = actions;
+  const archive = useCallback(
+    (id: string) => void onSetChatArchived(id, true),
+    [onSetChatArchived]
+  );
   const lastFocusRef = useRef<{ id: string; index: number; doc: Document } | null>(null);
   // A confirm dialog takes the keyboard from the card and hands it to the page body when it closes, before the chats it
   // removed leave. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -70,11 +115,12 @@ export function CopilotHomeChats({
     const last = lastFocusRef.current;
     if (!last || last.doc.activeElement !== last.doc.body) return;
     if (listed.some((item) => item.id === last.id)) return;
-    const cards = listRef.current?.querySelectorAll<HTMLElement>(
-      "[data-recent-chat-card] > button"
-    );
-    const card = cards?.[Math.min(last.index, cards.length - 1)];
-    if (card) card.focus();
+    const next = listed[Math.min(last.index, listed.length - 1)];
+    const card = Array.from(
+      listRef.current?.querySelectorAll<HTMLElement>("[data-recent-chat-card]") ?? []
+    ).find((card) => card.dataset.recentChatCard === next?.id);
+    const open = card?.querySelector<HTMLElement>(":scope > button");
+    if (open) open.focus();
     else onFocusLost();
   }, [listed, onFocusLost]);
   const onFocusLostRef = useRef(onFocusLost);
@@ -103,7 +149,7 @@ export function CopilotHomeChats({
       // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
       onMarkRead={item.unread && !live.waiting.has(item.id) ? onMarkRead : undefined}
-      onArchive={(id) => void actions.onSetChatArchived(id, true)}
+      onArchive={archive}
       onFocusLost={onFocusLost}
       actions={actions}
       isNoteBacked={!isNativeChatId(item.id)}
@@ -116,17 +162,13 @@ export function CopilotHomeChats({
       <div
         ref={listRef}
         data-recent-chat-list=""
-        className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
+        className="tw-flex tw-min-h-0 tw-flex-initial tw-flex-col tw-overflow-y-auto"
         onKeyDown={selection.handleKeyDown}
         onFocus={(event) => {
-          const card = event.target.closest("[data-recent-chat-card]");
-          if (!card) return;
-          const index = Array.from(
-            event.currentTarget.querySelectorAll("[data-recent-chat-card]")
-          ).indexOf(card);
-          const item = listed[index];
-          if (item) {
-            lastFocusRef.current = { id: item.id, index, doc: event.target.ownerDocument };
+          const card = event.target.closest<HTMLElement>("[data-recent-chat-card]");
+          const index = listed.findIndex((item) => item.id === card?.dataset.recentChatCard);
+          if (index !== -1) {
+            lastFocusRef.current = { id: listed[index].id, index, doc: event.target.ownerDocument };
           }
         }}
       >
@@ -146,7 +188,13 @@ export function CopilotHomeChats({
         )}
         {regular.length > 0 && (
           <div className="tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1">
-            {shownRegular.map(renderCard)}
+            {Array.from({ length: Math.ceil(shownRegular.length / STEP) }, (_, step) => (
+              <HomeChatStep
+                key={step}
+                items={shownRegular.slice(step * STEP, (step + 1) * STEP)}
+                renderCard={renderCard}
+              />
+            ))}
             {shownRegular.length < regular.length && (
               <div ref={sentinelRef} className="tw-h-1" aria-hidden="true" />
             )}

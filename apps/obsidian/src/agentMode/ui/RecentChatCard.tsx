@@ -346,7 +346,7 @@ export const RecentChatCard = memo(function RecentChatCard({
   return (
     <div
       ref={rootRef}
-      data-recent-chat-card=""
+      data-recent-chat-card={item.id}
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
         menuOpen && "tw-bg-modifier-hover",
