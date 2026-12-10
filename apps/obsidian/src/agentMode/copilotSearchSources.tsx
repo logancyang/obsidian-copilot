@@ -6,7 +6,7 @@ import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { listBackendDescriptors } from "@/agentMode/backends/registry";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { isChatArchived, matchChatTitles } from "@/agentMode/ui/chatSearch";
+import { isChatArchived } from "@/agentMode/ui/chatSearch";
 import type { ProjectConfig } from "@/aiParams";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ReactModal } from "@/components/modals/ReactModal";
@@ -103,7 +103,7 @@ export async function createCopilotSearchHome(
   teammates: CustomAgentStore
 ): Promise<CopilotSearchHome> {
   const chats = [...(await manager.getChatHistoryItems())].sort(
-    (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime()
+    (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
   );
   const teammateBySlug = new Map(teammates.getAgents().map((agent) => [agent.slug, agent]));
   const projects = getCachedProjectRecords()
@@ -224,11 +224,16 @@ export async function createCopilotSearchHome(
       }
     );
 
+  const current = chats.filter((chat) => !isChatArchived(chat));
+  const archived = chats.filter(isChatArchived);
+  const matching = (query: string) =>
+    [...current, ...archived].filter(({ title }) => includes(title, query));
+
   return {
     chats: (query) =>
       (query
-        ? matchChatTitles(chats, query).slice(0, MATCHING_CHATS_SHOWN)
-        : chats.filter((chat) => !isChatArchived(chat)).slice(0, RECENT_CHATS_SHOWN)
+        ? matching(query).slice(0, MATCHING_CHATS_SHOWN)
+        : current.slice(0, RECENT_CHATS_SHOWN)
       ).map(chatEntry),
     actions: (query) =>
       query

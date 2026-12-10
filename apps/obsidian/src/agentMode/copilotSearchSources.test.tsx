@@ -187,6 +187,15 @@ describe("copilotSearchSources", () => {
       expect(matches.map(({ tags }) => tags)).toEqual([[], ["Fall launch"], ["Archived"]]);
     });
 
+    it(`lists matching archived chats after every other matching chat, however recent, and orders chats active at the same moment the same way every time (${ISSUE})`, async () => {
+      const justArchived = chat("Zebra email", MINUTE, { archivedAt: NOW });
+      const sameMomentB = chat("Zebra plan B", DAY);
+      const sameMomentA = chat("Zebra plan A", DAY);
+      const home = await setUp([justArchived, sameMomentB, sameMomentA]).load();
+
+      expect(titles(home.chats("zebra"))).toEqual(["Zebra plan A", "Zebra plan B", "Zebra email"]);
+    });
+
     it(`lists at most the 20 most recent matching chats, so a one-letter query never renders thousands of rows (${ISSUE})`, async () => {
       const many = Array.from({ length: 30 }, (_, i) => chat(`Note ${i}`, i * MINUTE));
       const home = await setUp(many).load();
