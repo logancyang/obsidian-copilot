@@ -68,6 +68,11 @@ const mockUseNewChatProject = jest.fn(
     projects: [FALL_LAUNCH],
   })
 );
+const mockChatProject = jest.fn(
+  (_props: React.ComponentProps<CopilotHomeFeatures["ChatProject"]>) => (
+    <button type="button">Chat project</button>
+  )
+);
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
@@ -87,6 +92,7 @@ const FEATURES: CopilotHomeFeatures = {
   TeammatePicker: (props) => mockTeammatePicker(props),
   ProjectPicker: (props) => mockProjectPicker(props),
   useNewChatProject: (...args) => mockUseNewChatProject(...args),
+  ChatProject: (props) => mockChatProject(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   teammateTitle: (teammate) => teammate.title,
   useProject: (projectId) =>
@@ -379,6 +385,29 @@ describe("CopilotHome", () => {
       mockNewChatProjectId = "fall-launch";
       renderHome(true, "fall-launch");
       expect(chatViewProps().hintProjectName).toBeUndefined();
+    });
+
+    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project or the home (${ISSUE_1137})`, () => {
+      const messages = [{ id: "m1" }] as unknown as Parameters<
+        NonNullable<AgentChatViewProps["projectControl"]>
+      >[0];
+      renderHome(true, "fall-launch");
+
+      render(<>{chatViewProps().projectControl?.(messages)}</>);
+
+      expect(mockChatProject).toHaveBeenLastCalledWith({
+        project: FALL_LAUNCH,
+        messages,
+        container: expect.anything() as HTMLElement,
+      });
+      cleanup();
+
+      renderHome(true);
+      expect(chatViewProps().projectControl).toBeUndefined();
+      cleanup();
+
+      renderHome(false, "fall-launch");
+      expect(chatViewProps().projectControl).toBeUndefined();
     });
 
     it(`lists the same chats with any project or No project picked for the next chat (${ISSUE_1137})`, () => {

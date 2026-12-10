@@ -8,13 +8,13 @@ import React, { useRef, useState } from "react";
 
 // A click on Chats while another pane is active also moves the cursor into Copilot Chat's input, which would close the list.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-function keepOpenOnFocusMove(event: Event): void {
+export function keepOpenOnFocusMove(event: Event): void {
   event.preventDefault();
 }
 
 // Rename and Delete open from a chat in the list as Obsidian dialogs outside it, and must return to that chat when cancelled.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-function keepOpenUnderDialog(event: Event): void {
+export function keepOpenUnderDialog(event: Event): void {
   if (event.target instanceof Element && event.target.closest(".modal-container")) {
     event.preventDefault();
   }
@@ -22,7 +22,7 @@ function keepOpenUnderDialog(event: Event): void {
 
 // With the cursor in the chat's input, the same Escape would also stop the chat's running reply.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-function closeListOnEscape(event: KeyboardEvent): void {
+export function closeListOnEscape(event: KeyboardEvent): void {
   keepOpenUnderDialog(event);
   if (!event.defaultPrevented) event.stopPropagation();
 }

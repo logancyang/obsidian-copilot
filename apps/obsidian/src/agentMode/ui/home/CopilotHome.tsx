@@ -3,7 +3,7 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
-import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { EVERY_CHAT_SCOPE, type AgentChatMessage } from "@/agentMode/session/types";
 import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
@@ -82,6 +82,11 @@ export interface CopilotHomeFeatures {
     pick: (projectId: string | null) => void;
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
   };
+  ChatProject: React.ComponentType<{
+    project: NonNullable<AgentChatViewProps["project"]>;
+    messages: readonly AgentChatMessage[];
+    container: HTMLElement | null;
+  }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -175,6 +180,7 @@ function CopilotHomeInternal({
     TeammatePicker,
     ProjectPicker,
     useNewChatProject,
+    ChatProject,
     ReleaseUpdate,
     useProject,
     useProjectNames,
@@ -196,6 +202,7 @@ function CopilotHomeInternal({
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });
+  const chatProject = isLanding ? undefined : project.project;
   const archivedProjects = useArchivedProjects();
   const { onUnarchiveProject } = useMemo(
     () => createProjectArchiveActions(plugin.app, manager),
@@ -338,6 +345,12 @@ function CopilotHomeInternal({
           projectFolderPath={project.folderPath}
           projectMissing={false}
           hintProjectName={isLanding ? projectNamesById[newChatProject.projectId] : undefined}
+          projectControl={
+            chatProject &&
+            ((messages) => (
+              <ChatProject project={chatProject} messages={messages} container={rootEl} />
+            ))
+          }
           controls={chatControls}
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
