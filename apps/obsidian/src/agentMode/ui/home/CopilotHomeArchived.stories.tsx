@@ -203,6 +203,10 @@ export const EveryChatArchived: Story = {
   args: { regular: [] },
 };
 
+export const EveryChatArchivedOpened: Story = {
+  args: { regular: [], clicks: ["Archived"] },
+};
+
 export const OpenedWithoutArchivedProjects: Story = {
   args: { clicks: ["Archived"] },
 };

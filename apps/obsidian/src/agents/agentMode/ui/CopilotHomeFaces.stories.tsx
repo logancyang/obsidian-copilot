@@ -22,6 +22,7 @@ interface HomeFacesStoryProps {
   defaultSlug: string | null;
   needsSetup: readonly string[];
   open: "none" | "face-menu" | "more-menu" | "face-focus";
+  large?: boolean;
 }
 
 const CLAUDE_NOT_SET_UP = { kind: "coding_agent", backendId: "claude" } as const;
@@ -104,6 +105,7 @@ function HomeFacesStory(props: HomeFacesStoryProps) {
               store={undefined}
               openProfile={() => {}}
               locked={undefined}
+              large={props.large}
             />
           </CopilotHomeStart>
           <div className="tw-p-2">
@@ -129,6 +131,10 @@ export const NewUserWithoutTeammates: Story = {};
 
 export const WithTeammates: Story = {
   args: { agents: [COCO, MAYA], selected: MAYA },
+};
+
+export const LargeRowWhenEveryChatIsArchived: Story = {
+  args: { agents: [COCO, MAYA], selected: MAYA, large: true },
 };
 
 export const FiveTeammates: Story = {
