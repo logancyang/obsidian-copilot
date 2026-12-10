@@ -1,4 +1,4 @@
-import { useBookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
+import { bookmarkedChatIds, useBookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { chatBookmark, makeBookmarksApp } from "@/utils/testing/fakeBookmarks";
@@ -14,6 +14,14 @@ function chat(id: string): ChatHistoryItem {
 const ITEMS = [chat("chats/plan.md"), chat("chats/budget.md")];
 
 describe("useBookmarkedChatIds", () => {
+  describe("bookmarkedChatIds()", () => {
+    it(`returns the chats bookmarked in Obsidian's Bookmarks right now, for a reader that does not follow changes such as Copilot search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)`, () => {
+      const { app } = makeBookmarksApp([chatBookmark(1_000)], EPOCHS);
+
+      expect(bookmarkedChatIds(app, ITEMS)).toEqual(new Set(["chats/plan.md"]));
+    });
+  });
+
   describe("useBookmarkedChatIds()", () => {
     it(`returns the listed chats whose chat link is in Obsidian's Bookmarks, inside a bookmark group too (${ISSUE_1135})`, () => {
       const { app } = makeBookmarksApp(

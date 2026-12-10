@@ -4,11 +4,12 @@ import {
   CopilotHomeGreeting,
   type CopilotHomeFrameProps,
 } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
 
-interface FrameStoryProps extends Omit<CopilotHomeFrameProps, "children"> {
+interface FrameStoryProps extends Omit<CopilotHomeFrameProps, "children" | "search"> {
   draft: string | null;
   chat: boolean;
 }
@@ -42,7 +43,11 @@ function FrameStory({ draft, chat, ...frame }: FrameStoryProps) {
   return (
     <TooltipProvider>
       <div className="tw-size-full">
-        <CopilotHomeFrame {...frame} showTopLine={!chat}>
+        <CopilotHomeFrame
+          {...frame}
+          showTopLine={!chat}
+          search={<CopilotHomeSearchField onOpen={() => undefined} />}
+        >
           {chat ? <ChatFixture /> : <CopilotHomeGreeting />}
           {chat && <AgentChatControls onNewChat={() => undefined} />}
           <div className="tw-mx-2 tw-mb-2">

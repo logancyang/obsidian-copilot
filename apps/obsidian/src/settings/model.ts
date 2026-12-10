@@ -462,9 +462,15 @@ export function useSettingsValue(): Readonly<CopilotSettings> {
 
 // With Auto-archive chats off the new home ages no chat, so the duration it ages by is endless.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-export function useAutoArchiveMs(): number {
-  const { autoArchiveChats, autoArchiveHours } = useSettingsValue().agentMode;
+export function autoArchiveMs({
+  autoArchiveChats,
+  autoArchiveHours,
+}: Pick<CopilotSettings["agentMode"], "autoArchiveChats" | "autoArchiveHours">): number {
   return autoArchiveChats ? autoArchiveHours * 60 * 60 * 1000 : Infinity;
+}
+
+export function useAutoArchiveMs(): number {
+  return autoArchiveMs(useSettingsValue().agentMode);
 }
 
 export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {

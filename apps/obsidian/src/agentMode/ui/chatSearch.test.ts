@@ -11,11 +11,17 @@ function chat(title: string, extra: Partial<ChatHistoryItem> = {}): ChatHistoryI
   };
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 describe("chatSearch", () => {
   describe("isChatArchived()", () => {
     it("says a chat the user archived is archived and any other chat is not", () => {
-      expect(isChatArchived(chat("Old", { archivedAt: 1_700_000_000_000 }))).toBe(true);
-      expect(isChatArchived(chat("Current"))).toBe(false);
+      expect(isChatArchived(chat("Old", { archivedAt: 1_700_000_000_000 }), NONE)).toBe(true);
+      expect(isChatArchived(chat("Current"), NONE)).toBe(false);
+    });
+
+    it("says a chat the new home archived for its age is archived, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", () => {
+      expect(isChatArchived(chat("Quiet"), new Set(["Chats/Quiet.md"]))).toBe(true);
     });
   });
 });

@@ -16,6 +16,7 @@ import {
   settingsAtom,
   settingsStore,
   toVisibleCopilotFolder,
+  autoArchiveMs,
   useAutoArchiveMs,
   validateCopilotFolder,
   CopilotSettings,
@@ -1196,6 +1197,15 @@ describe("model", () => {
       expect(Object.isFrozen(fromMissing)).toBe(true);
       expect(normalizeMiyoFolderNames("Research")).toBe(fromMissing);
       expect(normalizeMiyoFolderNames(["", "a/b"])).toBe(fromMissing);
+    });
+  });
+
+  describe("autoArchiveMs()", () => {
+    it("reads the auto-archive duration from saved settings, Infinity with Auto-archive chats off, for readers outside React such as Copilot search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", () => {
+      expect(autoArchiveMs({ autoArchiveChats: true, autoArchiveHours: 48 })).toBe(
+        48 * 60 * 60 * 1000
+      );
+      expect(autoArchiveMs({ autoArchiveChats: false, autoArchiveHours: 48 })).toBe(Infinity);
     });
   });
 

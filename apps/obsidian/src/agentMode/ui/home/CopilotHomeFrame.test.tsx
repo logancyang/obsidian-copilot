@@ -26,6 +26,24 @@ describe("CopilotHomeFrame", () => {
       expect(screen.getByTestId("chat")).toBeTruthy();
     });
 
+    it("starts the top row with the search it is given, before Copilot settings, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", () => {
+      render(
+        <CopilotHomeFrame
+          showTopLine
+          onOpenSettings={jest.fn()}
+          search={<button type="button">Search chats, notes, actions</button>}
+        >
+          <div />
+        </CopilotHomeFrame>
+      );
+
+      expect(
+        screen
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      ).toEqual(["Search chats, notes, actions", "Copilot settings"]);
+    });
+
     it("opens Copilot settings in the top row's window", () => {
       const { onOpenSettings } = renderFrame(true);
 

@@ -9,6 +9,7 @@ import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import {
   groupHomeChats,
   splitQuietChats,
@@ -301,6 +302,9 @@ function CopilotHomeInternal({
       showTopLine={isLanding}
       rootRef={setRootEl}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
+      search={
+        <CopilotHomeSearchField onOpen={safeAsyncHandler(() => plugin.openCopilotSearch())} />
+      }
     >
       {profile.cover(
         <AgentChatView

@@ -153,6 +153,7 @@ function renderHome(
     app,
     manifest: { version: "4.1.2" },
     openCopilotSettings: jest.fn(),
+    openCopilotSearch: jest.fn(async () => {}),
   };
   const props = {
     backend: {} as AgentChatViewProps["backend"],
@@ -188,6 +189,7 @@ let mockWaiting = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
+const ISSUE_1142 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const HOUR = 60 * 60_000;
 
@@ -260,6 +262,16 @@ describe("CopilotHome", () => {
       expect(plugin.openCopilotSettings).toHaveBeenCalledWith(window);
       expect(screen.queryByRole("tab")).toBeNull();
       expect(screen.queryByRole("tablist")).toBeNull();
+    });
+
+    it(`starts the home's top row with the search field, which opens Copilot search, and leaves it out of a chat (${ISSUE_1142})`, () => {
+      const { plugin, rerender } = renderHome(false);
+
+      fireEvent.click(screen.getByRole("button", { name: "Search chats, notes, actions" }));
+      expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
+
+      rerender(true);
+      expect(screen.queryByRole("button", { name: "Search chats, notes, actions" })).toBeNull();
     });
 
     it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
