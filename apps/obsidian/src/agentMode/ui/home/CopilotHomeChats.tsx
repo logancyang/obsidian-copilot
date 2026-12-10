@@ -119,7 +119,7 @@ export function CopilotHomeChats({
       <div
         ref={listRef}
         data-recent-chat-list=""
-        className="tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col tw-overflow-y-auto"
+        className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
         onKeyDown={selection.handleKeyDown}
         onFocus={(event) => {
           const card = event.target.closest("[data-recent-chat-card]");

@@ -54,13 +54,28 @@ const FEATURES: CopilotHomeFeatures = {
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
+  useArchivedProjects: () => mockArchivedProjects,
   teammateTitle: () => "Research partner",
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
-const HISTORY: { chatHistoryItems: ChatHistoryItem[]; loadChatHistory: jest.Mock } = {
+const HISTORY: {
+  chatHistoryItems: ChatHistoryItem[];
+  archivedChatItems: ChatHistoryItem[];
+  loadChatHistory: jest.Mock;
+  setChatArchived: jest.Mock;
+} = {
   chatHistoryItems: [],
+  archivedChatItems: [],
   loadChatHistory: jest.fn(async () => {}),
+  setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
 };
+let mockArchivedProjects: Array<{ id: string; name: string; archivedAt?: number }> = [];
+const mockSetProjectArchived = jest.fn(async (_id: string, _archived: boolean) => {});
+jest.mock("@/projects/ProjectFileManager", () => ({
+  ProjectFileManager: {
+    getInstance: () => ({ setProjectArchived: mockSetProjectArchived }),
+  },
+}));
 const mockUseHistory = jest.fn((..._args: unknown[]) => HISTORY);
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: (...args: unknown[]) => mockUseHistory(...args),
@@ -138,6 +153,8 @@ describe("CopilotHome", () => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
     HISTORY.chatHistoryItems = [];
+    HISTORY.archivedChatItems = [];
+    mockArchivedProjects = [];
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   });
@@ -261,9 +278,68 @@ describe("CopilotHome", () => {
       expect(mockOpenChat).toHaveBeenCalledWith("chats/old.md");
     });
 
-    it(`shows no chat list on a home with no chats, only the row of faces and the input (${ISSUE_1134})`, () => {
+    it(`shows no chat list and no Archived row on a home with no chats, even with an archived project, only the row of faces and the input (${ISSUE_1134})`, () => {
+      mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
       renderHome(false);
 
+      expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Archived" })).toBeNull();
+      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
+    });
+
+    it(`puts Archived, folded, at the foot of the list and opens it to every archived project and chat, whichever teammate and project are picked (${ISSUE_1134})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      HISTORY.archivedChatItems = [
+        listedChat({
+          id: "chats/old.md",
+          title: "Old trip notes",
+          projectId: "archived",
+          archivedAt: 1,
+        }),
+        listedChat({ id: "chats/coco.md", title: "Tagline options", agent: "coco", archivedAt: 1 }),
+      ];
+      mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
+      renderHome(false, "fall-launch");
+      const archived = screen.getByRole("button", { name: "Archived" });
+      expect(archived.getAttribute("aria-expanded")).toBe("false");
+
+      fireEvent.click(archived);
+
+      expect(screen.getByText("Spring campaign")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Old trip notes/ })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: /Tagline options/ }));
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
+    });
+
+    it(`unarchives a chat or a project from Archived, so the chat returns to the list and the project to the projects (${ISSUE_1134})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
+      ];
+      mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
+      renderHome(false);
+      fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+
+      const [projectUnarchive, chatUnarchive] = screen.getAllByRole("button", {
+        name: "Unarchive",
+      });
+      fireEvent.click(chatUnarchive);
+      fireEvent.click(projectUnarchive);
+
+      expect(HISTORY.setChatArchived).toHaveBeenCalledWith("chats/old.md", false);
+      expect(mockSetProjectArchived).toHaveBeenCalledWith("spring", false);
+    });
+
+    it(`keeps Archived folded below the row of faces when every chat is archived, with no other chat listed (${ISSUE_1134})`, () => {
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
+      ];
+      renderHome(false);
+
+      expect(screen.getByRole("button", { name: "Archived" }).getAttribute("aria-expanded")).toBe(
+        "false"
+      );
       expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
       expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
     });

@@ -10,12 +10,14 @@ export const GREETING_ROOM_PX = 160;
 export interface CopilotHomeStartProps {
   greeting: boolean;
   list?: React.ReactNode;
+  noChatsListed?: boolean;
   children: React.ReactNode;
 }
 
 export function CopilotHomeStart({
   greeting,
   list,
+  noChatsListed,
   children,
 }: CopilotHomeStartProps): React.ReactElement {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
@@ -28,6 +30,9 @@ export function CopilotHomeStart({
         list ? "tw-pb-1" : "tw-pb-2"
       )}
     >
+      {/* With every chat archived, the row of faces and the picked teammate's description take the room above Archived.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+      {list && noChatsListed && <div className="tw-flex-[1_1_0]" />}
       <div
         className={cn(
           "tw-flex tw-w-full tw-shrink-0 tw-flex-col",

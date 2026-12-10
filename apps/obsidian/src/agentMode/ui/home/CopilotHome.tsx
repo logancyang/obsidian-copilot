@@ -4,6 +4,8 @@ import {
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
+import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
@@ -62,6 +64,7 @@ export interface CopilotHomeFeatures {
     folderPath: string | undefined;
   };
   useProjectNames: () => Readonly<Record<string, string>>;
+  useArchivedProjects: () => readonly ArchivedProject[];
   teammateTitle: (teammate: Teammate) => string;
 }
 
@@ -102,6 +105,7 @@ function CopilotHomeInternal({
     ReleaseUpdate,
     useProject,
     useProjectNames,
+    useArchivedProjects,
     teammateTitle,
   },
 }: CopilotHomeProps) {
@@ -114,6 +118,16 @@ function CopilotHomeInternal({
   const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
+  const archivedProjects = useArchivedProjects();
+  const { onUnarchiveProject } = useMemo(
+    () => createProjectArchiveActions(plugin.app, manager),
+    [plugin.app, manager]
+  );
+  const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
+  const unarchiveChat = useCallback(
+    (id: string) => safeAsyncHandler(setChatArchived)(id, false),
+    [setChatArchived]
+  );
   const { focusInput } = useChatInput();
   const teammates = useTeammates(
     manager,
@@ -177,15 +191,28 @@ function CopilotHomeInternal({
           startScreen={
             <CopilotHomeStart
               greeting={teammates.agents.length === 0}
+              noChatsListed={chatHistoryItems.length === 0}
               list={
-                history.chatHistoryItems.length > 0 && (
-                  <CopilotHomeChats
-                    {...chatData}
-                    items={history.chatHistoryItems}
+                (chatHistoryItems.length > 0 || archivedChatItems.length > 0) && (
+                  <CopilotHomeArchived
+                    list={
+                      chatHistoryItems.length > 0 && (
+                        <CopilotHomeChats
+                          {...chatData}
+                          items={chatHistoryItems}
+                          getTeammate={getTeammate}
+                          projectNamesById={projectNamesById}
+                          onOpen={openListedChat}
+                          onFocusLost={focusInput}
+                        />
+                      )
+                    }
+                    chats={archivedChatItems}
+                    projects={archivedProjects}
                     getTeammate={getTeammate}
-                    projectNamesById={projectNamesById}
                     onOpen={openListedChat}
-                    onFocusLost={focusInput}
+                    onUnarchive={unarchiveChat}
+                    onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
                   />
                 )
               }

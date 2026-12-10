@@ -54,6 +54,27 @@ function neighborCard(card: Element): Element | undefined {
   return cards[index + 1] ?? cards[index - 1];
 }
 
+// A keyboard user who clears or archives a card keeps their place: focus moves to the next card, else the previous,
+// else the list's own fallback, instead of dropping to the page body.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+export function useFocusNeighborOnLeave(
+  onFocusLost: (() => void) | undefined
+): React.RefObject<HTMLDivElement> {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onFocusLostRef = useRef(onFocusLost);
+  onFocusLostRef.current = onFocusLost;
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return () => {
+      if (!root?.contains(root.ownerDocument.activeElement)) return;
+      const neighborOpen = neighborCard(root)?.querySelector<HTMLElement>(":scope > button");
+      if (neighborOpen) neighborOpen.focus();
+      else onFocusLostRef.current?.();
+    };
+  }, []);
+  return rootRef;
+}
+
 function statusLabel(kind: ChatReply["kind"]): string | undefined {
   switch (kind) {
     case "waiting":
@@ -199,29 +220,53 @@ interface ChatFaceProps {
   teammate: RecentChatCardTeammate | undefined;
 }
 
+interface ChatAvatarProps extends ChatFaceProps {
+  className: string;
+  tileClassName: string;
+  iconClassName: string;
+}
+
+export function ChatAvatar({
+  item,
+  teammate,
+  className,
+  tileClassName,
+  iconClassName,
+}: ChatAvatarProps): React.ReactElement {
+  const AgentIcon = chatBackendIcon(item);
+  return teammate ? (
+    <img
+      src={teammate.faceSrc}
+      alt=""
+      draggable={false}
+      className={cn("tw-shrink-0 tw-rounded-full tw-bg-primary tw-object-cover", className)}
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "tw-flex tw-shrink-0 tw-items-center tw-justify-center tw-bg-modifier-hover",
+        className,
+        tileClassName
+      )}
+    >
+      <AgentIcon className={iconClassName} />
+    </span>
+  );
+}
+
 // The card names no one in its text, so pointing at the face shows who the chat is with.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
 function ChatFace({ item, teammate }: ChatFaceProps): React.ReactElement {
-  const AgentIcon = chatBackendIcon(item);
-  const face = (className: string) =>
-    teammate ? (
-      <img
-        src={teammate.faceSrc}
-        alt=""
-        draggable={false}
-        className={cn("tw-shrink-0 tw-rounded-full tw-bg-primary tw-object-cover", className)}
-      />
-    ) : (
-      <span
-        aria-hidden="true"
-        className={cn(
-          "tw-flex tw-shrink-0 tw-items-center tw-justify-center tw-rounded-md tw-bg-modifier-hover",
-          className
-        )}
-      >
-        <AgentIcon className="tw-size-4" />
-      </span>
-    );
+  const face = (className: string) => (
+    <ChatAvatar
+      item={item}
+      teammate={teammate}
+      className={className}
+      tileClassName="tw-rounded-md"
+      iconClassName="tw-size-4"
+    />
+  );
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -264,24 +309,10 @@ export const RecentChatCard = memo(function RecentChatCard({
   isSessionOpen,
   selection,
 }: RecentChatCardProps): React.ReactElement {
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useFocusNeighborOnLeave(onFocusLost);
   const openRef = useRef<HTMLButtonElement>(null);
-  const onFocusLostRef = useRef(onFocusLost);
-  onFocusLostRef.current = onFocusLost;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuFromCardKeyRef = useRef(false);
-  // A keyboard user who clears or archives a card keeps their place: focus moves to the next card, else the previous,
-  // else the list's own fallback, instead of dropping to the page body.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    return () => {
-      if (!root?.contains(root.ownerDocument.activeElement)) return;
-      const neighborOpen = neighborCard(root)?.querySelector<HTMLElement>(":scope > button");
-      if (neighborOpen) neighborOpen.focus();
-      else onFocusLostRef.current?.();
-    };
-  }, []);
   const unread = !!item.unread;
   // A read card stays listed, so it dims instead of moving, and its title keeps its weight so nothing shifts.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060

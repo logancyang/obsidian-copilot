@@ -17,9 +17,9 @@ class FakeResizeObserver {
 
 let height = 400;
 
-function renderStart(greeting: boolean, list?: React.ReactNode) {
+function renderStart(greeting: boolean, list?: React.ReactNode, noChatsListed?: boolean) {
   return render(
-    <CopilotHomeStart greeting={greeting} list={list}>
+    <CopilotHomeStart greeting={greeting} list={list} noChatsListed={noChatsListed}>
       <div role="group" aria-label="Row of faces" />
     </CopilotHomeStart>
   );
@@ -88,6 +88,23 @@ describe("CopilotHomeStart", () => {
       expect(screen.getByText("What can I do for you?").parentElement!.className).not.toContain(
         "tw-my-auto"
       );
+    });
+
+    it(`gives the room above Archived to the row of faces, centred, when every chat is archived, and starts the faces at the top when chats are listed (${ISSUE_1134})`, () => {
+      const { container, unmount } = renderStart(
+        false,
+        <div role="group" aria-label="Archived" />,
+        true
+      );
+      const faces = screen.getByRole("group", { name: "Row of faces" }).parentElement!;
+      expect(faces.previousElementSibling?.className).toBe("tw-flex-[1_1_0]");
+      expect(container.querySelectorAll(".tw-flex-\\[1_1_0\\]")).toHaveLength(1);
+      unmount();
+
+      renderStart(false, <div role="group" aria-label="Archived" />, false);
+      expect(
+        screen.getByRole("group", { name: "Row of faces" }).parentElement!.previousElementSibling
+      ).toBeNull();
     });
 
     it(`centers the greeting and the row of faces when there is no chat list (${ISSUE})`, () => {
