@@ -8,7 +8,13 @@ import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
+import {
+  CopilotHomeFilter,
+  useFilteredHome,
+  useHomeChatFilter,
+} from "@/agentMode/ui/home/CopilotHomeFilter";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import {
   groupHomeChats,
   splitQuietChats,
@@ -202,6 +208,14 @@ function CopilotHomeInternal({
     () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),
     [archivedByHand, aged]
   );
+  const [chatFilter, setChatFilter] = useHomeChatFilter(isLanding);
+  const filtered = useFilteredHome(
+    chatFilter,
+    projectNamesById,
+    chatHistoryItems,
+    archivedChatItems,
+    archivedProjects
+  );
   const archivedChatIds = useMemo(
     () => new Set(archivedChatItems.map((item) => item.id)),
     [archivedChatItems]
@@ -308,6 +322,28 @@ function CopilotHomeInternal({
       showTopLine={isLanding}
       rootRef={setRootEl}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
+      filter={
+        <CopilotHomeFilter
+          filter={chatFilter}
+          onChange={setChatFilter}
+          teammates={teammates.agents}
+          projectNamesById={projectNamesById}
+          archivedProjects={archivedProjects}
+        />
+      }
+      relevantNotes={
+        <CopilotHomeRelevantNotes
+          app={plugin.app}
+          onOpenPane={() =>
+            void plugin.activateRelevantNotesView().then(() => {
+              // The pane can open as a tab over Copilot Chat, and the cursor must not go to an input nobody can see.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+              if (rootEl?.isShown()) focusInput();
+            })
+          }
+          onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
+        />
+      }
     >
       {profile.cover(
         <AgentChatView
@@ -372,12 +408,14 @@ function CopilotHomeInternal({
               {!history.historyLoaded ? (
                 <div className="tw-flex-1" />
               ) : chatHistoryItems.length > 0 || archivedChatItems.length > 0 ? (
+                // A filter that leaves nothing keeps History as the list's one row, as when every chat is archived.
+                // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
                 <CopilotHomeArchived
                   list={
-                    chatHistoryItems.length > 0 && (
+                    filtered.listed.length > 0 && (
                       <CopilotHomeChats
                         {...chatData}
-                        items={chatHistoryItems}
+                        items={filtered.listed}
                         getTeammate={getTeammate}
                         projectNamesById={projectNamesById}
                         onOpen={openListedChat}
@@ -386,8 +424,8 @@ function CopilotHomeInternal({
                       />
                     )
                   }
-                  chats={archivedChatItems}
-                  projects={archivedProjects}
+                  chats={filtered.archived}
+                  projects={filtered.projects}
                   getTeammate={getTeammate}
                   onOpen={openListedChat}
                   onUnarchive={unarchiveChat}

@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
+import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -163,7 +164,7 @@ function ArchivedStory({
   return (
     <TooltipProvider>
       <div ref={ref} className={cn("tw-w-full", halfHeight ? "tw-h-[315px]" : "tw-h-full")}>
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}}>
+        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
           {regular.length === 0 && chats.length === 0 ? (
             <CopilotHomeGreeting />
           ) : (

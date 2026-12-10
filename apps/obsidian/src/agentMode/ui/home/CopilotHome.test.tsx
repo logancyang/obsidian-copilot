@@ -7,6 +7,7 @@ import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
+import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { chatBookmark, makeBookmarksApp } from "@/utils/testing/fakeBookmarks";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
@@ -115,6 +116,15 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: (...args: unknown[]) => mockUseHistory(...args),
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+const mockRelevantNotes = jest.fn(
+  (_props: { app: unknown; onOpenPane: () => void; onAddToChat: (note: unknown) => void }) => (
+    <button type="button">Relevant notes</button>
+  )
+);
+jest.mock("@/agentMode/ui/home/CopilotHomeRelevantNotes", () => ({
+  CopilotHomeRelevantNotes: (props: Parameters<typeof mockRelevantNotes>[0]) =>
+    mockRelevantNotes(props),
+}));
 
 const CHAT = {
   label: "Pricing page copy" as string | null,
@@ -159,6 +169,8 @@ function renderHome(
     app,
     manifest: { version: "4.1.2" },
     openCopilotSettings: jest.fn(),
+    activateRelevantNotesView: jest.fn(() => Promise.resolve(null)),
+    addNoteToActiveChat: jest.fn(() => Promise.resolve()),
   };
   const props = {
     backend: {} as AgentChatViewProps["backend"],
@@ -238,6 +250,8 @@ function resizePane(height: number) {
 }
 
 describe("CopilotHome", () => {
+  beforeAll(() => installRadixMenuPolyfills());
+
   beforeEach(() => {
     paneHeight = 800;
     resizeObservers = [];
@@ -256,6 +270,10 @@ describe("CopilotHome", () => {
     })) as unknown as typeof IntersectionObserver;
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    Object.defineProperty(HTMLElement.prototype, "isShown", {
+      value: () => true,
+      configurable: true,
+    });
     mockLockedRoster = LOCKED_ROSTER;
     CHAT.label = "Pricing page copy";
     CHAT.agentSlug = null;
@@ -289,6 +307,45 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
+    it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane and adding notes to the chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
+      const { plugin } = renderHome(false);
+      const note = { path: "Launch/Pricing page.md" };
+
+      expect(
+        screen
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      ).toEqual(expect.arrayContaining(["Relevant notes", "Copilot settings"]));
+      const props = mockRelevantNotes.mock.lastCall?.[0];
+      props?.onOpenPane();
+      props?.onAddToChat(note);
+
+      expect(props?.app).toBe(plugin.app);
+      expect(plugin.activateRelevantNotesView).toHaveBeenCalledTimes(1);
+      expect(plugin.addNoteToActiveChat).toHaveBeenCalledWith(note);
+    });
+
+    it.each([
+      ["puts the cursor in the home's input while the home stays in view", true, 1],
+      ["leaves the cursor alone when the pane opens as a tab over Copilot Chat", false, 0],
+    ])(
+      "after Open in separate pane, %s (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)",
+      async (_behavior, shown, focusCalls) => {
+        const isShown = jest.fn(() => shown);
+        Object.defineProperty(HTMLElement.prototype, "isShown", {
+          value: isShown,
+          configurable: true,
+        });
+        const { plugin } = renderHome(false);
+
+        mockRelevantNotes.mock.lastCall?.[0].onOpenPane();
+        await plugin.activateRelevantNotesView.mock.results[0].value;
+
+        expect(isShown).toHaveBeenCalled();
+        expect(mockFocusInput).toHaveBeenCalledTimes(focusCalls);
+      }
+    );
+
     it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(false);
 
@@ -320,6 +377,7 @@ describe("CopilotHome", () => {
     it("shows only the chat, without the home's top line, once the chat has messages, and the top line again when New chat returns to the home", () => {
       const { rerender } = renderHome(true);
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Relevant notes" })).toBeNull();
       const chatView = screen.getByTestId("chat-view");
 
       rerender(false);
@@ -902,6 +960,112 @@ describe("CopilotHome", () => {
       expect(list.getByText("Reading list")).toBeTruthy();
       expect(list.queryByText("Old budget")).toBeNull();
       closeChats();
+    });
+
+    const COCO_AND_MAYA = {
+      selected: { slug: "maya", name: "Maya" },
+      agents: [
+        { slug: "coco", name: "Coco", faceSrc: "app://coco" },
+        { slug: "maya", name: "Maya", faceSrc: "app://maya" },
+      ],
+    } as unknown as AgentChatViewProps["teammates"];
+    function listTwoTeammatesChats(): void {
+      mockTeammates = COCO_AND_MAYA;
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/cut.md", title: "What to cut", agent: "maya", unread: true }),
+        listedChat({ id: "chats/draft.md", title: "Draft the announcement", agent: "coco" }),
+        listedChat({ id: "chats/roadmap.md", title: "Q1 roadmap", agent: "maya" }),
+        listedChat({ id: "chats/pricing-copy.md", title: "Pricing copy", agent: "coco" }),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({
+          id: "chats/old-maya.md",
+          title: "Old interview",
+          agent: "maya",
+          archivedAt: 1,
+        }),
+        listedChat({ id: "chats/old-coco.md", title: "Old tagline", agent: "coco", archivedAt: 1 }),
+      ];
+      mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
+      mockWaiting = new Set(["chats/draft.md"]);
+    }
+    function pickFilter(name: string): void {
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Filter chats" }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      fireEvent.click(screen.getByRole("menuitemradio", { name }));
+    }
+    const ISSUE_1138 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1138";
+    const listedTitles = () =>
+      ["What to cut", "Draft the announcement", "Q1 roadmap", "Pricing copy"].filter(
+        (title) => screen.queryByRole("button", { name: new RegExp(title) }) !== null
+      );
+    const filterIsBlue = () =>
+      screen
+        .getByRole("button", { name: "Filter chats" })
+        .className.includes("tw-text-[color:var(--color-blue)]");
+
+    it(`narrows the chats that need the user, the other chats and History to the filtered teammate (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+      expect(screen.getByText("2 need you")).toBeTruthy();
+
+      pickFilter("Maya");
+
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(screen.getByText("1 needs you")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      expect(screen.getByRole("button", { name: /Old interview/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Old tagline/ })).toBeNull();
+      expect(screen.queryByText("Spring campaign")).toBeNull();
+    });
+
+    it(`keeps the filter when another teammate is picked above the input, and leaves the picked teammate and the next message's project alone (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      const { rerender } = renderHome(false, "fall-launch");
+
+      pickFilter("Coco");
+
+      expect(chatViewProps().teammates).toBe(COCO_AND_MAYA);
+      expect(chatViewProps().project).toBe(FALL_LAUNCH);
+      expect(mockTeammatePicker.mock.lastCall?.[0].teammates.selected?.slug).toBe("maya");
+      mockTeammates = { ...COCO_AND_MAYA, selected: COCO_AND_MAYA.agents[0] };
+      rerender(false);
+      expect(listedTitles()).toEqual(["Draft the announcement", "Pricing copy"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`keeps History as the one row with the greeting below it when the filter leaves no chat to list (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+
+      pickFilter("Fall launch");
+
+      expect(listedTitles()).toEqual([]);
+      expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`clears the filter once the user leaves the home for a chat, whose Chats list is never narrowed (${ISSUE_1138})`, async () => {
+      listTwoTeammatesChats();
+      CHAT.chatIds = ["chats/other.md"];
+      const { rerender } = renderHome(false);
+      pickFilter("Maya");
+
+      rerender(true);
+      expect((await openChats()).getByRole("button", { name: /Pricing copy/ })).toBeTruthy();
+      closeChats();
+
+      rerender(false);
+      expect(listedTitles()).toEqual([
+        "What to cut",
+        "Draft the announcement",
+        "Q1 roadmap",
+        "Pricing copy",
+      ]);
+      expect(filterIsBlue()).toBe(false);
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
