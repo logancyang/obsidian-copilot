@@ -12,6 +12,7 @@ export interface AgentDeleteFormProps {
   memoryRules: number | null;
   chatCount: number;
   workingIn?: string | null;
+  archivedPlace?: string;
   onDelete: () => void;
   onCancel: () => void;
 }
@@ -23,6 +24,7 @@ export function AgentDeleteForm({
   memoryRules,
   chatCount,
   workingIn,
+  archivedPlace = "View archived",
   onDelete,
   onCancel,
 }: AgentDeleteFormProps): React.ReactElement {
@@ -62,7 +64,7 @@ export function AgentDeleteForm({
       {chatCount > 0 && (
         <p className="tw-m-0 tw-px-1 tw-text-ui-small tw-text-muted">
           {countOf(chatCount, "chat")} with {name} will be archived, not deleted. You can find{" "}
-          {chatCount === 1 ? "it" : "them"} under View archived.
+          {chatCount === 1 ? "it" : "them"} under {archivedPlace}.
         </p>
       )}
       <p className="tw-m-0 tw-px-1 tw-text-ui-small tw-text-muted">
