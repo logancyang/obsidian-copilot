@@ -124,7 +124,7 @@ function CopilotHomeInternal({
       relevantNotes={
         <CopilotHomeRelevantNotes
           app={plugin.app}
-          onOpenPane={() => void plugin.activateRelevantNotesView()}
+          onOpenPane={() => void plugin.activateRelevantNotesView().then(() => focusInput())}
           onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
         />
       }

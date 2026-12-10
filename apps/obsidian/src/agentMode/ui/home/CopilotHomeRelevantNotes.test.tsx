@@ -91,6 +91,19 @@ describe("CopilotHomeRelevantNotes", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
+    it(`leaves focus where Open in separate pane's caller puts it, not on the button the pane is about to hide (${ISSUE})`, () => {
+      jest.useFakeTimers();
+      const { button, onOpenPane } = renderListButton();
+      const settings = screen.getByRole("button", { name: "Copilot settings" });
+      onOpenPane.mockImplementation(() => settings.focus());
+      fireEvent.click(button);
+
+      fireEvent.click(screen.getByRole("button", { name: "Open in separate pane" }));
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(document.activeElement).toBe(settings);
+    });
+
     it("closes the list on Escape and puts focus back on the button", () => {
       jest.useFakeTimers();
       const { button } = renderListButton();

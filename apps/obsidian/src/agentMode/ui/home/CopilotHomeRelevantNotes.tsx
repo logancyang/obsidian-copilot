@@ -4,7 +4,7 @@ import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link, Waypoints } from "lucide-react";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 export interface RelevantNotesListButtonProps {
   onOpenPane: () => void;
@@ -17,8 +17,15 @@ export function RelevantNotesListButton({
 }: RelevantNotesListButtonProps): React.ReactElement {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+  const handedOff = useRef(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) handedOff.current = false;
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="ghost2"
@@ -40,6 +47,11 @@ export function RelevantNotesListButton({
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close the list at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onFocusOutside={(event) => event.preventDefault()}
+        // Open in separate pane hides this button, so focus goes where the caller puts it rather than to a button that is about to go.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+        onCloseAutoFocus={(event) => {
+          if (handedOff.current) event.preventDefault();
+        }}
         className="tw-flex tw-h-[min(400px,var(--radix-popover-content-available-height))] tw-w-[var(--radix-popover-trigger-width)] tw-flex-col tw-overflow-hidden tw-rounded-[8px] tw-p-0 tw-pb-1 tw-shadow-[shadow:var(--menu-shadow)]"
       >
         <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
@@ -47,6 +59,7 @@ export function RelevantNotesListButton({
         <button
           type="button"
           onClick={() => {
+            handedOff.current = true;
             setOpen(false);
             onOpenPane();
           }}
