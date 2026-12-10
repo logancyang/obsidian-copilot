@@ -95,6 +95,7 @@ import { useAgentHomeProfile } from "@/agents/agentMode/ui/AgentProfile";
 import { useAgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
+import { useChatProject } from "@/projects/chatProject";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
@@ -144,6 +145,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useTeammates: useAgentHomeTeammates,
   useProfile: useAgentHomeProfile,
   ReleaseUpdate: AgentHomeReleaseUpdate,
+  useProject: useChatProject,
 };
 
 export function applyCopilotDefaultModel(configuredModelId: string): BackendId[] {
