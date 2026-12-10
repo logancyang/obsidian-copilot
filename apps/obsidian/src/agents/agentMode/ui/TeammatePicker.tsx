@@ -1,7 +1,7 @@
 import { toggleAgentPin } from "@/agents/agentMode/ui/AgentProfile";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import type { RosterAgent } from "@/agents/ui/AgentRoster";
-import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
+import { saveDefaultTeammate, type AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import {
   DropdownMenu,
@@ -23,6 +23,7 @@ import {
   PinOff,
   Plus,
   SquarePen,
+  UserCheck,
 } from "lucide-react";
 import React, { useRef } from "react";
 
@@ -132,6 +133,7 @@ export function TeammatePicker({
             agent={agent}
             title={teammateTitle(agent)}
             picked={agent.slug === selected?.slug}
+            isDefault={agent.slug === teammates.defaultSlug}
             lock={lockOf(agent.slug)}
             onChoose={choose}
             onTogglePin={() => {
@@ -173,6 +175,7 @@ interface TeammateRowProps {
   agent: RosterAgent;
   title: string;
   picked: boolean;
+  isDefault: boolean;
   lock: TeammateLock | undefined;
   onChoose: (slug: string) => void;
   onTogglePin: () => void;
@@ -186,6 +189,7 @@ function TeammateRow({
   agent,
   title,
   picked,
+  isDefault,
   lock,
   onChoose,
   onTogglePin,
@@ -242,6 +246,15 @@ function TeammateRow({
               {agent.pinnedAt === null ? <Pin /> : <PinOff />}
               {agent.pinnedAt === null ? "Pin" : "Unpin"}
             </DropdownMenuItem>
+            {!isDefault && (
+              <DropdownMenuItem
+                onSelect={() => saveDefaultTeammate(agent.slug)}
+                className={ACTIONS_MENU_ITEM_CLASS}
+              >
+                <UserCheck />
+                Set as default
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={onEditProfile} className={ACTIONS_MENU_ITEM_CLASS}>
               <SquarePen />
               Edit profile

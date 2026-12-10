@@ -6,6 +6,12 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
+
+const mockSaveDefaultTeammate = jest.fn<void, [string | null]>();
+jest.mock("@/agents/ui/useAgentHomeSelection", () => ({
+  saveDefaultTeammate: (slug: string | null) => mockSaveDefaultTeammate(slug),
+}));
 
 const CLAUDE_NOT_SET_UP = { kind: "coding_agent", backendId: "claude" } as const;
 
@@ -15,7 +21,7 @@ function teammates(overrides: Partial<AgentHomeTeammates> = {}): AgentHomeTeamma
     selected: MAYA,
     select: jest.fn(() => Promise.resolve()),
     switching: false,
-    defaultSlug: null,
+    defaultSlug: "maya",
     needsSetup: new Map(),
     gate: "full",
     newAgent: { onClick: jest.fn() },
@@ -132,7 +138,7 @@ describe("TeammatePicker", () => {
       expect(home.newAgent?.onClick).toHaveBeenCalled();
     });
 
-    it(`offers Pin and Edit profile under each row's More actions (${ISSUE})`, () => {
+    it(`offers Pin, Set as default and Edit profile under each row's More actions (${ISSUE})`, () => {
       const { store, openProfile } = renderPicker();
       openMenu("Maya");
 
@@ -141,7 +147,7 @@ describe("TeammatePicker", () => {
         within(actions)
           .getAllByRole("menuitem")
           .map((item) => item.textContent)
-      ).toEqual(["Pin", "Edit profile"]);
+      ).toEqual(["Pin", "Set as default", "Edit profile"]);
       fireEvent.click(within(actions).getByRole("menuitem", { name: "Pin" }));
       expect(store?.updateAgent).toHaveBeenCalledWith("coco", {
         pinnedAt: expect.any(Number) as number,
@@ -152,6 +158,22 @@ describe("TeammatePicker", () => {
         within(openMoreActions("Coco")).getByRole("menuitem", { name: "Edit profile" })
       );
       expect(openProfile).toHaveBeenCalledWith("coco");
+    });
+
+    it(`makes a teammate the default from its More actions, and leaves Set as default out of the default teammate's own (${DEFAULT_ISSUE})`, () => {
+      renderPicker();
+      openMenu("Maya");
+
+      expect(
+        within(openMoreActions("Maya")).queryByRole("menuitem", { name: "Set as default" })
+      ).toBeNull();
+      fireEvent.keyDown(screen.getAllByRole("menu").at(-1) as HTMLElement, { key: "Escape" });
+      openMenu("Maya");
+      fireEvent.click(
+        within(openMoreActions("Coco")).getByRole("menuitem", { name: "Set as default" })
+      );
+
+      expect(mockSaveDefaultTeammate).toHaveBeenCalledWith("coco");
     });
 
     it(`offers Unpin for a pinned teammate (${ISSUE})`, () => {
