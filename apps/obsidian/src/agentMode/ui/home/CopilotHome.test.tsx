@@ -98,7 +98,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
     getOpenChatIds: () => NO_IDS,
-    getRunningChatIds: () => NO_IDS,
+    getRunningChatIds: () => mockRunning,
     getWaitingChatIds: () => NO_IDS,
     getAttentionChatIds: () => NO_IDS,
     shutDownChats: mockShutDownChats,
@@ -137,6 +137,7 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
+let mockRunning = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const NOW = Date.parse("2026-12-01T12:00:00Z");
@@ -175,6 +176,7 @@ describe("CopilotHome", () => {
     HISTORY.archivedChatItems = [];
     mockArchivedProjects = [];
     HISTORY.historyLoaded = true;
+    mockRunning = NO_IDS;
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
     jest.useFakeTimers({ now: NOW });
@@ -458,6 +460,16 @@ describe("CopilotHome", () => {
       expect(mockShutDownChats).toHaveBeenLastCalledWith(
         new Set(["chats/hand.md", "chats/quiet.md"])
       );
+    });
+
+    it(`keeps a chat with a 72-hour-old reply listed, and its agent running, while it answers a message just sent in it (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR)];
+      mockRunning = new Set(["chats/quiet.md"]);
+
+      renderHome(false);
+
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
     });
 
     it(`tells the chat view which chats are archived, so a chat archived for its age says so inside it (${ISSUE_1135})`, () => {
