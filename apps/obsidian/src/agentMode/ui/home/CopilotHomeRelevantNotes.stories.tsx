@@ -86,9 +86,11 @@ function ComposerFixture() {
 
 function RelevantNotesStory({ status, notes, open }: RelevantNotesStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
   useEffect(() => {
-    if (open)
-      ref.current?.querySelector<HTMLButtonElement>("[aria-label='Relevant notes']")?.click();
+    if (!open || opened.current) return;
+    opened.current = true;
+    ref.current?.querySelector<HTMLButtonElement>("[aria-label='Relevant notes']")?.click();
   }, [open]);
   return (
     <div ref={ref} className="tw-size-full">
