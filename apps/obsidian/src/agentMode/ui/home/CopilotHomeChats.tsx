@@ -60,7 +60,7 @@ export function CopilotHomeChats({
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
-  const { displayCount, sentinelRef } = useIncrementalPaging(listed.length, "");
+  const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "");
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
   const lastFocusRef = useRef<{ id: string; title: string; index: number; doc: Document } | null>(
@@ -92,7 +92,7 @@ export function CopilotHomeChats({
     []
   );
   if (listed.length === 0) return null;
-  const shownRegular = regular.slice(0, Math.max(0, displayCount - needYou.length));
+  const shownRegular = regular.slice(0, displayCount);
   const renderCard = (item: ChatHistoryItem) => (
     <RecentChatCard
       key={item.id}

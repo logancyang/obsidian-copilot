@@ -161,6 +161,34 @@ describe("CopilotHomeChats", () => {
       expect(cardTitles(container)).toEqual(["running", "read"]);
     });
 
+    it(`lists every chat that needs the user and pages the other chats 50 at a time as the list reaches its end, however many chats need the user (${ISSUE_1134})`, () => {
+      const originalObserver = window.IntersectionObserver;
+      let reachEnd: () => void = () => {};
+      window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
+        const observer = { observe: jest.fn(), disconnect: jest.fn() };
+        reachEnd = () =>
+          callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            observer as unknown as IntersectionObserver
+          );
+        return observer;
+      }) as unknown as typeof IntersectionObserver;
+      const items = [
+        ...Array.from({ length: 120 }, (_, i) => chat(`unread ${i}`, { unread: true })),
+        ...Array.from({ length: 60 }, (_, i) => chat(`read ${i}`)),
+      ];
+      const regularShown = () =>
+        cardTitles(container).filter((title) => title.startsWith("read")).length;
+
+      const { container } = renderList({ items });
+      expect(cardTitles(screen.getByRole("region", { name: "120 need you" }))).toHaveLength(120);
+      expect(regularShown()).toBe(50);
+
+      act(() => reachEnd());
+      expect(regularShown()).toBe(60);
+      window.IntersectionObserver = originalObserver;
+    });
+
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
       const { container } = renderList({ items: [chat("gone", { archivedAt: NOW })] });
 
