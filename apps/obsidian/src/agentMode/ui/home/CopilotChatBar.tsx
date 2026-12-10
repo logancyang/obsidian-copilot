@@ -43,6 +43,7 @@ export function CopilotChatBar({
   const [chatsOpen, setChatsOpen] = useState(false);
   const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
   const chatPickedRef = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const list = chatsOpen
     ? chats(() => {
         chatPickedRef.current = true;
@@ -76,6 +77,7 @@ export function CopilotChatBar({
             </span>
             <PopoverPrimitive.Trigger asChild>
               <Button
+                ref={triggerRef}
                 variant="ghost2"
                 className="tw-h-6 tw-w-auto tw-shrink-0 tw-gap-1.5 tw-rounded-[6px] tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-2 tw-py-0 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
               >
@@ -107,6 +109,15 @@ export function CopilotChatBar({
               onCloseAutoFocus={(event) => {
                 if (chatPickedRef.current) event.preventDefault();
                 chatPickedRef.current = false;
+              }}
+              // Radix loops focus inside the list, so Shift+Tab on its first chat would wrap to its last one instead of going back to Chats.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+              onKeyDown={(event) => {
+                const first = event.currentTarget.querySelector("button");
+                if (event.key === "Tab" && event.shiftKey && event.target === first) {
+                  event.preventDefault();
+                  triggerRef.current?.focus();
+                }
               }}
               onFocusOutside={keepOpenOnFocusMove}
               onPointerDownOutside={keepOpenUnderDialog}

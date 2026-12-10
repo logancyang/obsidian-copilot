@@ -151,6 +151,25 @@ describe("CopilotChatBar", () => {
       ).toBeTruthy();
     });
 
+    it(`goes back from the list's first chat to Chats on Shift+Tab rather than around to its last chat, so Shift+Tab leaves the list as Tab entered it (${ISSUE})`, async () => {
+      renderBar({
+        chats: () => (
+          <>
+            <button type="button">Launch plan</button>
+            <button type="button">Weekly review</button>
+          </>
+        ),
+      });
+      await openChats();
+      const first = screen.getByRole("button", { name: "Launch plan" });
+      first.focus();
+
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+
+      expect(document.activeElement).toBe(chatsButton());
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
     it(`says No other chats when the open chat is the only one (${ISSUE})`, async () => {
       renderBar({ chats: () => null });
 
