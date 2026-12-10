@@ -59,6 +59,7 @@ import { replayPersistedMode } from "./replayPersistedMode";
 import { applyModeSpec } from "./modeApply";
 import { modelCatalogSignature } from "./translateBackendState";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "./scope";
+import { EVERY_CHAT_SCOPE } from "./types";
 import { OrphanedProjectError, pickScopeNeighbor, resolveScopeCwd } from "./sessionScope";
 import {
   getCachedProjectRecordById,
@@ -458,7 +459,7 @@ export class AgentSessionManager {
       );
     }
 
-    if (scope && scope !== GLOBAL_SCOPE) {
+    if (scope && scope !== GLOBAL_SCOPE && scope !== EVERY_CHAT_SCOPE) {
       const resolved = await Promise.all(
         files.map(async (file, i) => {
           const projectId =
@@ -476,10 +477,11 @@ export class AgentSessionManager {
       return merged.length === 0 ? EMPTY_HISTORY_ITEMS : merged;
     }
 
-    if (!index) return this.hideArchivedProjectChats(markdownEntries.map((e) => e.item));
-
-    const nativeEntries = await index.getEntries();
-    return this.hideArchivedProjectChats(mergeChatHistoryItems(markdownEntries, nativeEntries));
+    const merged = index
+      ? mergeChatHistoryItems(markdownEntries, await index.getEntries())
+      : markdownEntries.map((e) => e.item);
+    // The new home lists archived projects' chats like any other: https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+    return scope === EVERY_CHAT_SCOPE ? merged : this.hideArchivedProjectChats(merged);
   }
 
   // The global view drops every chat of an archived project; the project's own view still lists them.
@@ -2703,6 +2705,7 @@ export class AgentSessionManager {
       titleSource,
       createdAtMs: messages[0]?.timestamp?.epoch ?? now,
       lastAccessedAtMs: now,
+      lastMessageAtMs: messages.at(-1)?.timestamp?.epoch,
       projectId: session.projectId === GLOBAL_SCOPE ? undefined : session.projectId,
       model: session.getState()?.model?.current,
       teammate: session.agentSlug ?? undefined,
@@ -2972,8 +2975,10 @@ export class AgentSessionManager {
   }
 
   private summarizeReply(session: AgentSession): ChatReply {
-    return summarizeTurnEnd(session, (linkpath) =>
-      this.app.metadataCache.getFirstLinkpathDest(linkpath, "")
+    return summarizeTurnEnd(
+      session,
+      (linkpath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, ""),
+      getVaultBase(this.app)
     );
   }
 

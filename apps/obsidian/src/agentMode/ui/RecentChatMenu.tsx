@@ -6,6 +6,8 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { Button } from "@/components/ui/button";
 import {
+  COMPACT_MENU_CLASS,
+  COMPACT_MENU_ITEM_CLASS,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -25,6 +27,7 @@ import {
   Pin,
   PinOff,
   Power,
+  SquarePen,
   Trash2,
 } from "lucide-react";
 import React, { forwardRef, useCallback, useState } from "react";
@@ -58,13 +61,13 @@ interface RowActionButtonProps extends React.ComponentPropsWithoutRef<typeof But
 }
 
 export const RowActionButton = forwardRef<HTMLButtonElement, RowActionButtonProps>(
-  function RowActionButton({ label, onClick, ...props }, ref) {
+  function RowActionButton({ label, onClick, className, ...props }, ref) {
     return (
       <Button
         ref={ref}
         size="sm"
         variant="ghost"
-        className="tw-size-5 tw-p-0"
+        className={cn("tw-size-5 tw-p-0", className)}
         aria-label={label}
         {...props}
         onClick={(event) => {
@@ -84,6 +87,20 @@ interface RecentChatMenuProps {
   onOpenChange: (open: boolean) => void;
   actions: RecentChatActions;
   selectedItems?: readonly ChatHistoryItem[];
+  home?: boolean;
+  onCloseAutoFocus?: (event: Event) => void;
+}
+
+// The new home's menu follows its design board: Obsidian's menu shadow, compact rows and an inset divider.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+const HOME_MENU_CLASS = cn("tw-w-[200px]", COMPACT_MENU_CLASS);
+export const HOME_ROW_BUTTON_CLASS =
+  "tw-rounded-sm tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal";
+
+// A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close it.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+function keepOpenOnFocusMove(event: Event): void {
+  event.preventDefault();
 }
 
 function agentOf(item: ChatHistoryItem) {
@@ -92,12 +109,14 @@ function agentOf(item: ChatHistoryItem) {
 
 interface SelectedChatsMenuItemsProps {
   items: readonly ChatHistoryItem[];
+  itemClass: string | undefined;
   onDeleteChats: (ids: readonly string[]) => Promise<void>;
   onArchiveChats: (ids: readonly string[]) => Promise<void>;
 }
 
 function SelectedChatsMenuItems({
   items,
+  itemClass,
   onDeleteChats,
   onArchiveChats,
 }: SelectedChatsMenuItemsProps): React.ReactElement {
@@ -107,6 +126,7 @@ function SelectedChatsMenuItems({
   return (
     <>
       <DropdownMenuItem
+        className={itemClass}
         onSelect={() =>
           new ConfirmModal(
             app,
@@ -122,7 +142,7 @@ function SelectedChatsMenuItems({
         Archive {count}
       </DropdownMenuItem>
       <DropdownMenuItem
-        className="tw-text-error focus:tw-text-error"
+        className={cn(itemClass, "tw-text-error focus:tw-text-error")}
         onSelect={() =>
           new ConfirmModal(
             app,
@@ -148,6 +168,8 @@ export function RecentChatMenu({
   open,
   onOpenChange,
   selectedItems,
+  home = false,
+  onCloseAutoFocus,
   actions: {
     onUpdateTitle,
     onCopyChatLink,
@@ -164,6 +186,7 @@ export function RecentChatMenu({
 }: RecentChatMenuProps): React.ReactElement {
   const app = useApp();
   const pinned = isPinned(item);
+  const itemClass = home ? COMPACT_MENU_ITEM_CLASS : undefined;
   const readBookmarkState = useCallback(
     () => getChatBookmarkState(item.id),
     [getChatBookmarkState, item.id]
@@ -176,8 +199,12 @@ export function RecentChatMenu({
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
       <DropdownMenuTrigger asChild>
-        <RowActionButton label="More actions" ref={trackRowBody}>
-          <MoreHorizontal className="tw-size-4" />
+        <RowActionButton
+          label="More actions"
+          ref={trackRowBody}
+          className={home ? HOME_ROW_BUTTON_CLASS : undefined}
+        >
+          <MoreHorizontal className={home ? "tw-size-3.5" : "tw-size-4"} />
         </RowActionButton>
       </DropdownMenuTrigger>
       {/* The menu renders in the row's own window, and React events bubble out of the portal to the row, which would open the chat.
@@ -188,6 +215,11 @@ export function RecentChatMenu({
         <DropdownMenuContent
           align="end"
           container={rowBody}
+          className={home ? HOME_MENU_CLASS : undefined}
+          sideOffset={home ? 9 : undefined}
+          alignOffset={home ? -2 : undefined}
+          onFocusOutside={home ? keepOpenOnFocusMove : undefined}
+          onCloseAutoFocus={onCloseAutoFocus}
           onClick={(event) => event.stopPropagation()}
         >
           {/* A row inside a multi-chat selection offers only what applies to every selected chat at once.
@@ -195,56 +227,69 @@ export function RecentChatMenu({
           {selectedItems && selectedItems.length > 1 ? (
             <SelectedChatsMenuItems
               items={selectedItems}
+              itemClass={itemClass}
               onDeleteChats={onDeleteChats}
               onArchiveChats={onArchiveChats}
             />
           ) : (
             <>
               <DropdownMenuItem
+                className={itemClass}
                 onSelect={() => safeAsyncHandler(onSetChatPinned)(item.id, !pinned)}
               >
                 {pinned ? <PinOff /> : <Pin />}
                 {pinned ? "Unpin chat" : "Pin chat"}
               </DropdownMenuItem>
               {isNoteBacked && (
-                <DropdownMenuItem onSelect={() => onOpenSourceFile(item.id)}>
+                <DropdownMenuItem className={itemClass} onSelect={() => onOpenSourceFile(item.id)}>
                   <FileText />
                   Open chat note
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
+                className={itemClass}
                 onSelect={() =>
                   new RenameChatModal(app, item.title, (title) =>
                     onUpdateTitle(item.id, title)
                   ).open()
                 }
               >
-                <Pencil />
+                {home ? <SquarePen /> : <Pencil />}
                 Rename
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => safeAsyncHandler(onCopyChatLink)(item.id)}>
+              <DropdownMenuItem
+                className={itemClass}
+                onSelect={() => safeAsyncHandler(onCopyChatLink)(item.id)}
+              >
                 <Link />
                 Copy chat link
               </DropdownMenuItem>
               <ChatBookmarkMenuItem
+                className={itemClass}
                 getBookmarkState={readBookmarkState}
                 onSetBookmarked={(bookmarked) =>
                   safeAsyncHandler(onSetChatBookmarked)(item.id, item.title, bookmarked)
                 }
               />
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => safeAsyncHandler(onSetChatArchived)(item.id, true)}>
+              <DropdownMenuSeparator className={cn(home && "tw-mx-1.5")} />
+              <DropdownMenuItem
+                className={itemClass}
+                onSelect={() => safeAsyncHandler(onSetChatArchived)(item.id, true)}
+              >
                 <Archive />
                 Archive chat
               </DropdownMenuItem>
               {isSessionOpen && onCloseSession && (
-                <DropdownMenuItem onSelect={() => safeAsyncHandler(onCloseSession)(item.id)}>
+                <DropdownMenuItem
+                  className={itemClass}
+                  onSelect={() => safeAsyncHandler(onCloseSession)(item.id)}
+                >
                   <Power />
                   Shut down
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
-                className="tw-text-error focus:tw-text-error"
+                className={cn(itemClass, "tw-text-error focus:tw-text-error")}
                 onSelect={() =>
                   new ConfirmModal(
                     app,

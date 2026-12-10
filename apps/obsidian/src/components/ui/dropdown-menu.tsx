@@ -6,6 +6,10 @@ import { cn } from "@/lib/utils";
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 
+export const COMPACT_MENU_CLASS = "tw-shadow-[shadow:var(--menu-shadow)]";
+export const COMPACT_MENU_ITEM_CLASS =
+  "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
+
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
 const DropdownMenuContent = React.forwardRef<

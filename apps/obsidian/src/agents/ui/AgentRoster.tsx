@@ -9,6 +9,8 @@ import {
 } from "@/agents/ui/AgentFace";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import {
+  COMPACT_MENU_CLASS,
+  COMPACT_MENU_ITEM_CLASS,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -542,9 +544,7 @@ RosterCell.displayName = "RosterCell";
 
 // The Copilot home's face menu follows its board: 170px wide with Obsidian's menu shadow, 32px rows in muted 13px text, 15px icons centered in 20px, and the board's square pen for Edit profile.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
-const ROW_FACE_MENU_CLASS = "tw-w-[170px] tw-shadow-[shadow:var(--menu-shadow)]";
-const ROW_FACE_MENU_ITEM_CLASS =
-  "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
+const ROW_FACE_MENU_CLASS = cn("tw-w-[170px]", COMPACT_MENU_CLASS);
 
 // A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close the menu at once.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
@@ -576,7 +576,7 @@ function AgentCell({
   const title = agentTitle(agent);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
-  const itemClass = cn(tile !== "hero" && ROW_FACE_MENU_ITEM_CLASS);
+  const itemClass = cn(tile !== "hero" && COMPACT_MENU_ITEM_CLASS);
   const openMenu = (at: { x: number; y: number } | null = null) => {
     // A license-locked teammate's files can't change, so it has nothing to pin.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/950
