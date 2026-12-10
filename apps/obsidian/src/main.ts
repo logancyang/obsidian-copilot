@@ -82,6 +82,7 @@ import {
   resetPersistenceState,
 } from "@/services/settingsPersistence";
 import { watchMiyoFolderName } from "@/miyo/miyoUtils";
+import type { CopilotSearchHome } from "@/miyo/CopilotSearchModal";
 import { openCopilotSearch } from "@/miyo/openCopilotSearch";
 import { clearRecordedPromptPayload } from "@/LLMProviders/chainRunner/utils/promptPayloadRecorder";
 import {
@@ -199,6 +200,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private noteQuotes?: NoteQuotes;
   openNoteQuoteAtPassage?: (quoteId: string) => boolean;
   private agentModelDiscoveryUnsubscriber?: () => void;
+  private loadCopilotSearchHome?: () => Promise<CopilotSearchHome>;
   modelManagement!: ModelManagementApi;
   selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
   private ribbonIconEl?: HTMLElement;
@@ -482,6 +484,11 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.agentSessionManager = agentSessionManager;
       this.skills = SkillManager.getInstance();
       this.register(runCustomAgentStoreWhileEnabled(customAgents));
+      const teammates = customAgents;
+      this.loadCopilotSearchHome = async () => {
+        const { createCopilotSearchHome } = await import("@/agentMode/copilotSearchSources");
+        return createCopilotSearchHome(this, agentSessionManager, teammates);
+      };
       this.register(
         registerStartAgentChatCommand(this, customAgents, async (agent) => {
           await this.activateAgentView();
@@ -1050,8 +1057,9 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     openCopilotSettings(this.app, ownerWindow, "basic");
   }
 
-  openCopilotSearch(): Promise<void> {
-    return openCopilotSearch(this.app, this.brevilabsClient);
+  async openCopilotSearch(): Promise<void> {
+    const home = this.homeLayout.isNewHome() ? await this.loadCopilotSearchHome?.() : undefined;
+    return openCopilotSearch(this.app, this.brevilabsClient, home ?? null);
   }
 
   async activateRelevantNotesView(): Promise<WorkspaceLeaf | null> {

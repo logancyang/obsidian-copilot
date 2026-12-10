@@ -1,6 +1,8 @@
 import {
   CopilotSearchDialog,
   type CopilotSearchDialogProps,
+  type CopilotSearchEntry,
+  type CopilotSearchGroup,
   type CopilotSearchRow,
   CopilotSearchSetupDialog,
 } from "@/miyo/ui/CopilotSearchDialog";
@@ -57,6 +59,34 @@ function rowLines(option: HTMLElement): string[][] {
       : [...line.children].map((part) => part.textContent ?? "")
   );
 }
+
+const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
+
+const CHAT: CopilotSearchEntry = {
+  id: "Chats/launch.md",
+  icon: <span data-testid="maya-face" />,
+  title: "Launch email draft",
+  tags: ["Fall launch", "Archived"],
+  time: "3d",
+  meta: "Maya · 3 days ago",
+  body: "Here is a tighter draft of the launch email.",
+  run: jest.fn(),
+};
+const NEW_CHAT: CopilotSearchEntry = {
+  id: "new-chat:launch",
+  icon: null,
+  title: "New chat: launch",
+  tags: [],
+  time: null,
+  meta: "Action",
+  body: "Starts a chat and sends “launch”.",
+  run: jest.fn(),
+};
+const GROUPS: readonly CopilotSearchGroup[] = [
+  { heading: "Chats", content: { entries: [CHAT] } },
+  { heading: "Actions", content: { entries: [NEW_CHAT] } },
+  { heading: "Notes", content: { notes: ROWS.slice(0, 2) } },
+];
 
 describe("CopilotSearchDialog", () => {
   beforeEach(() => {
@@ -247,6 +277,56 @@ describe("CopilotSearchDialog", () => {
       renderDialog({ query: "", rows: [] });
 
       expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+    });
+
+    it(`shows each group under its heading and numbers the options across groups in list order, so the highlight and the pointer reach every row (${HOME_ISSUE})`, () => {
+      const { onHighlight } = renderDialog({ groups: GROUPS, activeIndex: 2 });
+
+      const groups = screen.getAllByRole("group");
+      expect(groups.map((group) => group.firstElementChild?.textContent)).toEqual([
+        "Chats",
+        "Actions",
+        "Notes",
+      ]);
+      expect(screen.getByRole("group", { name: "Notes" })).toBe(groups[2]);
+      const options = screen.getAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual([
+        "Launch email draftFall launchArchived3d",
+        "New chat: launch",
+        "Meeting with Kowalczyk86%Meetings",
+        "Q3 freight invoicesPDF66%Docs",
+      ]);
+      expect(screen.getByRole("option", { selected: true })).toBe(options[2]);
+      fireEvent.mouseMove(options[3]);
+      expect(onHighlight).toHaveBeenCalledWith(3);
+    });
+
+    it(`shows a chat or action as its icon, its title, then its tags and its time at the end of the row (${HOME_ISSUE})`, () => {
+      renderDialog({ groups: GROUPS });
+
+      const chat = screen.getAllByRole("option")[0];
+      expect(within(chat).getByTestId("maya-face")).toBeTruthy();
+      expect(within(chat).getByText("Fall launch").className).toContain("tw-border");
+      expect(within(chat).getByText("3d").className).toContain("tw-ml-auto");
+    });
+
+    it(`shows a group with nothing to list as one line under its heading (${HOME_ISSUE})`, () => {
+      renderDialog({
+        groups: [{ heading: "Chats", content: { message: "No chats match." } }],
+      });
+
+      expect(screen.getByRole("group", { name: "Chats" }).textContent).toBe("ChatsNo chats match.");
+      expect(screen.queryAllByRole("option")).toHaveLength(0);
+    });
+
+    it(`previews the highlighted chat or action beside the list as its title, a line saying what it is, and its text (${HOME_ISSUE})`, () => {
+      renderDialog({ groups: GROUPS, previewEntry: CHAT });
+
+      const preview = screen.getByRole("listbox").parentElement?.nextElementSibling;
+      expect(preview?.textContent).toBe(
+        "Launch email draftMaya · 3 days agoHere is a tighter draft of the launch email."
+      );
+      expect(within(preview as HTMLElement).getByTestId("maya-face")).toBeTruthy();
     });
 
     it("lists the keys for navigating, opening, opening in a new tab with the given modifier key, and dismissing", () => {

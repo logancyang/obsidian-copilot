@@ -4,6 +4,8 @@ import { MiyoRequestError } from "@/miyo/MiyoClient";
 import {
   type AiScoreTone,
   CopilotSearchDialog,
+  type CopilotSearchEntry,
+  type CopilotSearchGroup,
   type CopilotSearchRow,
 } from "@/miyo/ui/CopilotSearchDialog";
 import { renderCopilotSearchPreview } from "@/miyo/copilotSearchPreview";
@@ -14,12 +16,14 @@ import { createElement } from "react";
 import type { Root } from "react-dom/client";
 
 export const COPILOT_SEARCH_PLACEHOLDER = "Search notes by meaning...";
+export const COPILOT_SEARCH_HOME_PLACEHOLDER = "Search chats, notes and actions...";
 export const COPILOT_SEARCH_PROMPT = "Type what the note is about.";
 export const COPILOT_SEARCH_NO_MATCHES = "No matching notes.";
 export const COPILOT_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
 export const COPILOT_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
 export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
+export const COPILOT_SEARCH_NO_CHATS = "No chats match.";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
 
@@ -31,7 +35,20 @@ export interface NoteBooster {
   logOpened(file: TFile): void;
 }
 
+export interface NoteSearch {
+  readonly search: SearchNotes;
+  readonly booster: NoteBooster;
+  readonly recentFiles: readonly NoteMatch[];
+}
+
+export interface CopilotSearchHome {
+  chats(query: string): readonly CopilotSearchEntry[];
+  actions(query: string): readonly CopilotSearchEntry[];
+}
+
 function ignore(): void {}
+
+const EMPTY_ENTRIES: readonly CopilotSearchEntry[] = Object.freeze([]);
 
 // In the eval sending 1,000 characters of each note, rows at 78%+ were the searched file 74% (personal vault) / 83% (test vault) of the time; 60–77% marks possible matches.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
@@ -75,14 +92,24 @@ export class CopilotSearchModal extends Modal {
   private settleTimer: number | undefined;
   private settled: Promise<void> = Promise.resolve();
   private wake: () => void = ignore;
+  private chats = EMPTY_ENTRIES;
+  private actions = EMPTY_ENTRIES;
+  private entries = EMPTY_ENTRIES;
+
+  private readonly searchNotes: SearchNotes;
+  private readonly booster: NoteBooster;
+  private readonly recentFiles: readonly NoteMatch[];
 
   constructor(
     app: App,
-    private readonly searchNotes: SearchNotes,
-    private readonly booster: NoteBooster,
-    private readonly recentFiles: readonly NoteMatch[]
+    { search, booster, recentFiles }: NoteSearch,
+    private readonly home: CopilotSearchHome | null = null
   ) {
     super(app);
+    this.searchNotes = search;
+    this.booster = booster;
+    this.recentFiles = recentFiles;
+    this.showEntries("");
     this.rows = recentFiles;
     this.rowViews = recentFiles.map(toRow);
     this.modalEl.addClass(FULL_BLEED_MODAL_CLASS, "copilot-search-dialog");
@@ -118,6 +145,7 @@ export class CopilotSearchModal extends Modal {
     this.wantedQuery = wanted;
     this.shownQuery = null;
     this.dropPendingWork();
+    this.showEntries(wanted);
     if (!wanted) {
       this.show(this.recentFiles, COPILOT_SEARCH_PROMPT, COPILOT_SEARCH_RECENTS_LABEL);
       return Promise.resolve();
@@ -138,12 +166,41 @@ export class CopilotSearchModal extends Modal {
     return this.running !== null && this.wantedQuery !== "";
   }
 
+  private showEntries(query: string): void {
+    if (!this.home) return;
+    this.chats = this.home.chats(query);
+    this.actions = this.home.actions(query);
+    this.entries = query ? [...this.chats, ...this.actions] : [...this.actions, ...this.chats];
+    this.activeIndex = 0;
+  }
+
+  private groups(): readonly CopilotSearchGroup[] | undefined {
+    if (!this.home) return undefined;
+    const typed = this.wantedQuery !== "";
+    const actions: CopilotSearchGroup = { heading: "Actions", content: { entries: this.actions } };
+    const chats: CopilotSearchGroup | null =
+      this.chats.length > 0
+        ? { heading: typed ? "Chats" : "Recent chats", content: { entries: this.chats } }
+        : typed
+          ? { heading: "Chats", content: { message: COPILOT_SEARCH_NO_CHATS } }
+          : null;
+    const notes: CopilotSearchGroup | null =
+      this.rowViews.length > 0
+        ? { heading: this.heading ?? "Notes", content: { notes: this.rowViews } }
+        : typed
+          ? { heading: "Notes", content: { message: this.emptyText } }
+          : null;
+    const groups = typed ? [chats, actions, notes] : [actions, chats, notes];
+    return groups.filter((group): group is CopilotSearchGroup => group !== null);
+  }
+
   private render(): void {
-    this.updatePreview(this.rows[this.activeIndex] ?? null);
+    const entry = this.entries[this.activeIndex] ?? null;
+    this.updatePreview(entry ? null : (this.rows[this.activeIndex - this.entries.length] ?? null));
     this.root?.render(
       createElement(CopilotSearchDialog, {
         query: this.query,
-        placeholder: COPILOT_SEARCH_PLACEHOLDER,
+        placeholder: this.home ? COPILOT_SEARCH_HOME_PLACEHOLDER : COPILOT_SEARCH_PLACEHOLDER,
         rows: this.rowViews,
         heading: this.heading,
         activeIndex: this.activeIndex,
@@ -155,6 +212,8 @@ export class CopilotSearchModal extends Modal {
         onClear: () => void this.search(""),
         onHighlight: (index) => this.highlight(index),
         onChoose: (index, event) => this.choose(index, event.nativeEvent),
+        groups: this.groups(),
+        previewEntry: entry,
       })
     );
   }
@@ -179,9 +238,8 @@ export class CopilotSearchModal extends Modal {
   }
 
   private moveHighlight(step: number): false {
-    if (this.rows.length > 0) {
-      this.highlight((this.activeIndex + step + this.rows.length) % this.rows.length);
-    }
+    const count = this.entries.length + this.rows.length;
+    if (count > 0) this.highlight((this.activeIndex + step + count) % count);
     return false;
   }
 
@@ -193,7 +251,13 @@ export class CopilotSearchModal extends Modal {
   }
 
   private choose(index: number, evt: MouseEvent | KeyboardEvent): void {
-    const row = this.rows[index];
+    const entry = this.entries[index];
+    if (entry) {
+      this.close();
+      entry.run(this.containerEl.win);
+      return;
+    }
+    const row = this.rows[index - this.entries.length];
     if (!row) return;
     this.close();
     this.booster.logOpened(row.file);
