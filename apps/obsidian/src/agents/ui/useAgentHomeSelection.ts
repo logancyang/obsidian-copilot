@@ -180,7 +180,10 @@ export function useAgentHomeSelection(
     void select(keptSlug);
   }, [switching, keptSlug, agentSlug, gaveUp, select, chatInputId]);
   const pickDefault = useCallback((): Promise<void> => {
-    if (!isLanding || homePick === agentSlug) return Promise.resolve();
+    // A pick still starting would move the new chat off the default after the request is in its input, so the default is picked again behind it.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+    const stays = homePick === agentSlug && starting.current?.chatInputId !== chatInputId;
+    if (!isLanding || stays) return Promise.resolve();
     homePicked.current.set(chatInputId, homePick);
     return select(homePick);
   }, [isLanding, homePick, agentSlug, chatInputId, select]);

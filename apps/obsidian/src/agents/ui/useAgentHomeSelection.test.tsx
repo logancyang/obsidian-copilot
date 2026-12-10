@@ -839,6 +839,41 @@ describe("useAgentHomeSelection", () => {
       expect(result.current.selected).toBe(COCO);
     });
 
+    it(`picks the default teammate when asked while the user's pick of another teammate is still starting, so the new chat ends on the default (${DEFAULT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const chat = { current: NEW_CHAT };
+      let mayaStarts = () => {};
+      const mayaStarted = new Promise<void>((resolve) => (mayaStarts = resolve));
+      let landed = Promise.resolve();
+      const switchAgent = jest.fn((picked: CustomAgent | null) => {
+        landed = landed.then(async () => {
+          if (picked === MAYA) await mayaStarted;
+          chat.current = { ...chat.current, agentSlug: picked?.slug ?? null };
+        });
+        return landed;
+      });
+      const { result } = renderHook(() =>
+        useAgentHomeSelection(
+          fakeAgentStore([COCO, MAYA]).store,
+          chat.current,
+          switchAgent,
+          ALL_RUN_HERE,
+          true
+        )
+      );
+      await act(() => landed);
+
+      act(() => void result.current.select("maya"));
+      let pickedDefault = Promise.resolve();
+      act(() => void (pickedDefault = result.current.pickDefault()));
+      mayaStarts();
+      await act(() => pickedDefault);
+      await act(() => landed);
+
+      expect(switchAgent.mock.calls).toEqual([[COCO], [MAYA], [COCO]]);
+      expect(chat.current.agentSlug).toBe("coco");
+    });
+
     it(`picks another teammate while the default needs setup, keeps the default saved, and moves to the default once it can chat (${DEFAULT_ISSUE})`, async () => {
       saveDefault("coco");
       const { result, rerender, started } = renderLandingSelection([COCO, MAYA], new Set(["coco"]));
