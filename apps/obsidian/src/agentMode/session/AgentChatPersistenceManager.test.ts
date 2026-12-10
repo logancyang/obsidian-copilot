@@ -743,6 +743,24 @@ describe("AgentChatPersistenceManager", () => {
     });
   });
 
+  describe("setKeptFrom()", () => {
+    it(`writes the time a chat stays listed from to its note's frontmatter and changes nothing else in the note (${QUIET_ARCHIVE_ISSUE})`, async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      const before = app.files.get(saved!.path)!.contents!;
+
+      await manager.setKeptFrom(saved!.path, 1_760_100_000_000);
+
+      const after = app.files.get(saved!.path)!.contents!;
+      expect(after.replace("keptFrom: 1760100000000\n", "")).toBe(before);
+    });
+
+    it(`rejects a note that was moved or deleted (${QUIET_ARCHIVE_ISSUE})`, async () => {
+      await expect(
+        manager.setKeptFrom("test-folder/agent__gone.md", 1_760_100_000_000)
+      ).rejects.toThrow("test-folder/agent__gone.md");
+    });
+  });
+
   describe("setArchivedAt()", () => {
     it("archives a chat by writing the archive time to its note's frontmatter", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");

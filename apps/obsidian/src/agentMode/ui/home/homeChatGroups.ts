@@ -35,20 +35,21 @@ export function chatLastMessageAt(item: ChatHistoryItem): number {
   return Math.max(item.lastMessageAt ?? 0, item.lastReplyAt ?? 0, item.createdAt.getTime());
 }
 
-// A chat quiet for 48 hours since its last message, or since Unarchive or unpinning kept it, is listed under Archived;
-// only a pinned chat stays, and a responding one, whose new message time is saved only after the user may have left it.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+// A chat quiet for 48 hours since its last message, or since Unarchive, unpinning or removing its bookmark kept it, is
+// listed under Archived; only a pinned or bookmarked chat stays, and a responding one, whose new message time is saved
+// only after the user may have left it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
 export function splitQuietChats(
   items: readonly ChatHistoryItem[],
   nowMs: number,
-  responding: ReadonlySet<string>
+  responding: ReadonlySet<string>,
+  bookmarked: ReadonlySet<string>
 ): QuietChatSplit {
   const listed: ChatHistoryItem[] = [];
   const aged: ChatHistoryItem[] = [];
   let agesNextAt = Infinity;
   for (const item of items) {
     const agesAt =
-      isPinned(item) || responding.has(item.id)
+      isPinned(item) || responding.has(item.id) || bookmarked.has(item.id)
         ? Infinity
         : Math.max(chatLastMessageAt(item), item.keptFrom ?? 0) + QUIET_MS;
     if (agesAt <= nowMs) {

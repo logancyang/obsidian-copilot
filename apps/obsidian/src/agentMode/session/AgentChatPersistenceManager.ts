@@ -472,6 +472,10 @@ export class AgentChatPersistenceManager {
     await this.patchExistingNote(fileId, { archivedAt, ...(keptFrom ? { keptFrom } : {}) });
   }
 
+  async setKeptFrom(fileId: string, keptFrom: number): Promise<void> {
+    await this.patchExistingNote(fileId, { keptFrom });
+  }
+
   async setAgent(fileId: string, backendId: BackendId, model?: ModelSelection): Promise<void> {
     await patchFrontmatter(this.app, fileId, {
       backendId,
