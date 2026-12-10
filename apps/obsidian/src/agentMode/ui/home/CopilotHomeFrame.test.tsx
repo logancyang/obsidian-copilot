@@ -54,5 +54,14 @@ describe("CopilotHomeFrame", () => {
         expect(greeting.parentElement?.classList.contains(name)).toBe(true);
       }
     });
+
+    it(`shows the greeting only when its room is at least one line tall, so a short pane never shows it cut off (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
+      render(<CopilotHomeGreeting />);
+
+      const greeting = screen.getByText("What can I do for you?");
+      expect(greeting.parentElement?.classList.contains("[container-type:size]")).toBe(true);
+      expect(greeting.classList.contains("tw-invisible")).toBe(true);
+      expect(greeting.classList.contains("[@container(min-height:1.4em)]:tw-visible")).toBe(true);
+    });
   });
 });

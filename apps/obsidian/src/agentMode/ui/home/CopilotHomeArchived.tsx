@@ -2,6 +2,8 @@ import { CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
   ChatAvatar,
+  ONE_LINE_FACE,
+  ONE_LINE_ROW_CLASS as ROW_CLASS,
   useFocusNeighborOnLeave,
   type RecentChatCardTeammate,
 } from "@/agentMode/ui/RecentChatCard";
@@ -27,13 +29,12 @@ export interface CopilotHomeArchivedProps {
   onOpen: (id: string) => void;
   onUnarchive: (id: string) => void;
   onUnarchiveProject: (id: string) => void;
+  oneLine?: boolean;
 }
 
 const SHOWN_PROJECTS = 2;
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
-const ROW_CLASS =
-  "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
 const SECTION_CLASS =
   "tw-px-3 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
 
@@ -100,13 +101,7 @@ function ArchivedChatRow({
           "tw-min-w-0 tw-flex-1 tw-text-normal hover:tw-text-normal"
         )}
       >
-        <ChatAvatar
-          item={item}
-          teammate={teammate}
-          className="tw-size-5"
-          tileClassName="tw-rounded-[6px]"
-          iconClassName="tw-size-3"
-        />
+        <ChatAvatar item={item} teammate={teammate} {...ONE_LINE_FACE} />
         <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-left" title={item.title}>
           {item.title}
         </span>
@@ -133,7 +128,7 @@ function ArchivedChatRow({
   );
 }
 
-interface ArchivedListProps extends Omit<CopilotHomeArchivedProps, "list"> {
+interface ArchivedListProps extends Omit<CopilotHomeArchivedProps, "list" | "oneLine"> {
   onFocusLost: () => void;
 }
 
@@ -222,9 +217,10 @@ function ArchivedList({
 interface HistoryRowProps {
   autoFocus: boolean;
   onClick: () => void;
+  oneLine: boolean;
 }
 
-function HistoryRow({ autoFocus, onClick }: HistoryRowProps): React.ReactElement {
+function HistoryRow({ autoFocus, onClick, oneLine }: HistoryRowProps): React.ReactElement {
   return (
     <button
       type="button"
@@ -232,10 +228,17 @@ function HistoryRow({ autoFocus, onClick }: HistoryRowProps): React.ReactElement
       onClick={onClick}
       className={cn(
         PLAIN_BUTTON_CLASS,
-        "tw-mx-2 tw-mb-1 tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-2.5 tw-rounded-[8px] tw-p-2 tw-text-ui-small tw-font-semibold tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal"
+        "tw-mx-2 tw-mb-1 tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-2.5 tw-rounded-[8px] tw-p-2 tw-text-ui-small tw-font-semibold tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal",
+        // A short pane draws History as one more 30px row. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+        oneLine && "tw-mb-0 tw-h-[30px] tw-py-0"
       )}
     >
-      <span className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover">
+      <span
+        className={cn(
+          "tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover",
+          oneLine && "tw-size-5 tw-bg-transparent"
+        )}
+      >
         <History aria-hidden="true" className="tw-size-3.5" />
       </span>
       <span className="tw-flex-1 tw-text-left">History</span>
@@ -244,7 +247,11 @@ function HistoryRow({ autoFocus, onClick }: HistoryRowProps): React.ReactElement
   );
 }
 
-export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedProps) {
+export function CopilotHomeArchived({
+  list,
+  oneLine = false,
+  ...archived
+}: CopilotHomeArchivedProps) {
   const [view, setView] = useState<"list" | "history" | "back">("list");
   const backRef = useRef<HTMLButtonElement>(null);
   if (view !== "history") {
@@ -253,7 +260,11 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
         {list}
         {/* Coming back from History puts the keyboard on the row that opened it.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-        <HistoryRow autoFocus={view === "back"} onClick={() => setView("history")} />
+        <HistoryRow
+          autoFocus={view === "back"}
+          onClick={() => setView("history")}
+          oneLine={oneLine}
+        />
         {!list && <CopilotHomeGreeting />}
       </div>
     );

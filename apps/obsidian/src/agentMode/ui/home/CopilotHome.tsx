@@ -25,6 +25,7 @@ import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { subscribeToMinute } from "@/hooks/useDayLabels";
+import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { logWarn } from "@/logger";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -99,6 +100,9 @@ type CopilotHomeProps = Pick<
 > & { features: CopilotHomeFeatures };
 
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
+// Under this height, as in a sidebar split top and bottom, cards with previews would push the chats that need the user
+// out of view, so each chat takes one line. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+const SHORT_PANE_PX = 600;
 
 // A chat that turns quiet for the auto-archive duration while the home is open leaves the list; the clock moves only
 // when one does, or the duration changes, and is rechecked each minute because a timer set for that moment runs late
@@ -169,6 +173,7 @@ function CopilotHomeInternal({
 }: CopilotHomeProps) {
   const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const oneLine = useIsShorterThan(rootEl, SHORT_PANE_PX);
   const activeSession = manager.getActiveSession();
   const isLanding = !activeSession?.hasUserVisibleMessages();
   const chatLabel = useChatLabel(activeSession);
@@ -350,6 +355,7 @@ function CopilotHomeInternal({
                       }}
                       onFocusLost={focusInput}
                       overChat
+                      oneLine={oneLine}
                     />
                   ) : null
                 }
@@ -374,6 +380,7 @@ function CopilotHomeInternal({
                         projectNamesById={projectNamesById}
                         onOpen={openListedChat}
                         onFocusLost={focusInput}
+                        oneLine={oneLine}
                       />
                     )
                   }
@@ -383,6 +390,7 @@ function CopilotHomeInternal({
                   onOpen={openListedChat}
                   onUnarchive={unarchiveChat}
                   onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
+                  oneLine={oneLine}
                 />
               ) : (
                 <CopilotHomeGreeting />

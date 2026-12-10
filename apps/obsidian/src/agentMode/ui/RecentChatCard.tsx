@@ -42,10 +42,19 @@ export interface RecentChatCardProps {
   isNoteBacked: boolean;
   isSessionOpen: boolean;
   selection: ChatSelection<ChatHistoryItem>;
+  oneLine?: boolean;
 }
 
 const SHOWN_IMAGES = 3;
 const SHOWN_FILES = 2;
+export const ONE_LINE_ROW_PX = 30;
+export const ONE_LINE_ROW_CLASS =
+  "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
+export const ONE_LINE_FACE = {
+  className: "tw-size-5",
+  tileClassName: "tw-rounded-[6px]",
+  iconClassName: "tw-size-3",
+} as const;
 
 // The home lists its cards in two groups, so the next card can sit in the other group.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -264,7 +273,12 @@ export function ChatFace({
   teammate,
   onOpenProfile,
   chatTitle,
-}: ChatFaceProps & { onOpenProfile?: () => void; chatTitle?: string }): React.ReactElement {
+  oneLine = false,
+}: ChatFaceProps & {
+  onOpenProfile?: () => void;
+  chatTitle?: string;
+  oneLine?: boolean;
+}): React.ReactElement {
   const face = (className: string) => (
     <ChatAvatar
       item={item}
@@ -290,7 +304,13 @@ export function ChatFace({
             <span className="tw-sr-only">{teammate?.name ?? "Copilot"}</span>
           </Button>
         ) : (
-          <span className="tw-flex">{face("tw-size-7")}</span>
+          <span className="tw-flex">
+            {oneLine ? (
+              <ChatAvatar item={item} teammate={teammate} {...ONE_LINE_FACE} />
+            ) : (
+              face("tw-size-7")
+            )}
+          </span>
         )}
       </TooltipTrigger>
       <TooltipContent
@@ -334,6 +354,7 @@ export const RecentChatCard = memo(function RecentChatCard({
   isNoteBacked,
   isSessionOpen,
   selection,
+  oneLine = false,
 }: RecentChatCardProps): React.ReactElement {
   const rootRef = useFocusNeighborOnLeave(onFocusLost);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -374,6 +395,7 @@ export const RecentChatCard = memo(function RecentChatCard({
       data-recent-chat-card={item.id}
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
+        oneLine && "tw-rounded-[6px]",
         menuOpen && "tw-bg-modifier-hover",
         selected && SELECTED_CHAT_ROW_CLASS
       )}
@@ -400,11 +422,14 @@ export const RecentChatCard = memo(function RecentChatCard({
         className={cn(
           "clickable-icon tw-col-span-2 tw-grid tw-h-auto tw-w-full tw-grid-cols-subgrid tw-items-start tw-whitespace-normal",
           "tw-rounded-md tw-bg-transparent tw-p-2 tw-text-left !tw-shadow-none hover:tw-bg-transparent",
-          "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+          "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
+          // A short pane lists each chat on one line, spaced like an archived row in the full pane.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+          oneLine && cn(ONE_LINE_ROW_CLASS, "tw-py-0")
         )}
       >
-        <ChatFace item={item} teammate={teammate} />
-        <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
+        <ChatFace item={item} teammate={teammate} oneLine={oneLine} />
+        <span className={cn("tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5", oneLine && "tw-flex-1")}>
           <span className={cn("tw-flex tw-min-w-0 tw-items-center tw-gap-1.5", roomForActions)}>
             {/* A project badge with no room beside the title wraps onto the clipped second line, so the title keeps the room.
                 https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
@@ -413,6 +438,7 @@ export const RecentChatCard = memo(function RecentChatCard({
                 <span
                   className={cn(
                     "tw-min-w-0 tw-truncate tw-text-ui-small tw-font-semibold tw-leading-5",
+                    oneLine && "tw-font-normal",
                     dimmed ? "tw-text-muted" : "tw-text-normal"
                   )}
                   title={item.title}
@@ -426,7 +452,7 @@ export const RecentChatCard = memo(function RecentChatCard({
                   </span>
                 )}
               </span>
-              {projectName && (
+              {projectName && !oneLine && (
                 <span className="tw-flex tw-min-w-0 tw-max-w-24 tw-flex-none tw-rounded-md tw-bg-[var(--recent-chat-badge,var(--background-modifier-border))] tw-px-1.5 tw-text-ui-smaller tw-leading-[1.4] tw-text-muted">
                   <span className="tw-truncate" aria-label={`Project: ${projectName}`}>
                     {projectName}
@@ -447,13 +473,14 @@ export const RecentChatCard = memo(function RecentChatCard({
               )}
             </span>
           </span>
-          {reply && <ReplyLine reply={reply} dimmed={dimmed} />}
-          <ReplyImages srcs={imageSrcs} />
+          {!oneLine && reply && <ReplyLine reply={reply} dimmed={dimmed} />}
+          {!oneLine && <ReplyImages srcs={imageSrcs} />}
         </span>
       </button>
       <div
         className={cn(
           "tw-absolute tw-right-2 tw-top-2 tw-flex tw-items-center tw-gap-1.5",
+          oneLine && "tw-inset-y-0",
           !menuOpen && HOME_ROW_ACTIONS_AT_REST_CLASS
         )}
       >
@@ -509,7 +536,9 @@ export const RecentChatCard = memo(function RecentChatCard({
       <span id={teammateNameId} hidden>
         {teammate?.name ?? "Copilot"}
       </span>
-      {item.changedFiles && <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />}
+      {item.changedFiles && !oneLine && (
+        <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />
+      )}
     </div>
   );
 });

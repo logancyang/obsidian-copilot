@@ -15,6 +15,7 @@ import { App } from "obsidian";
 import React from "react";
 
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
 const NONE: ReadonlySet<string> = new Set();
 const NO_LIVE = { waiting: NONE, running: NONE, attention: NONE };
 const HOUR = 3_600_000;
@@ -33,7 +34,7 @@ function chat(id: string, overrides: Partial<ChatHistoryItem> = {}): ChatHistory
 function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
   const onOpen = jest.fn();
   const onMarkRead = jest.fn();
-  const view = render(
+  const list = (next: Partial<CopilotHomeChatsProps>) => (
     <AppContext.Provider value={new App()}>
       <CopilotHomeChats
         items={[]}
@@ -47,11 +48,17 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
         onOpenFile={jest.fn()}
         onMarkRead={onMarkRead}
         onFocusLost={jest.fn()}
-        {...props}
+        {...next}
       />
     </AppContext.Provider>
   );
-  return { ...view, onOpen, onMarkRead };
+  const view = render(list(props));
+  return {
+    ...view,
+    onOpen,
+    onMarkRead,
+    relayout: (oneLine: boolean) => view.rerender(list({ ...props, oneLine })),
+  };
 }
 
 function cardTitles(container: HTMLElement): string[] {
@@ -256,6 +263,45 @@ describe("CopilotHomeChats", () => {
       (first.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
       act(() => setInView(first, false));
       expect(cardTitles(first as HTMLElement)).toHaveLength(50);
+    });
+
+    it(`lists one-line rows in a short pane, the needs-you group still first and set apart, with no gap between rows and no space under the group (${ISSUE_1140})`, () => {
+      const { container } = renderList({
+        items: [chat("unread", { unread: true }), chat("read")],
+        oneLine: true,
+      });
+      const group = screen.getByRole("region", { name: "1 needs you" });
+      const regular = container.querySelector("[data-recent-chat-list] > div")!;
+
+      expect(cardTitles(container)).toEqual(["unread", "read"]);
+      expect(group.className).toEqual(
+        expect.stringMatching(/tw-bg-modifier-hover.*tw-mb-0 tw-py-0/)
+      );
+      expect(group.lastElementChild!.className).toContain("tw-gap-0 tw-pb-0.5");
+      expect(regular.className).toContain("tw-gap-0 tw-pb-0.5 tw-pt-0");
+      expect(regular.firstElementChild!.className).toContain("tw-gap-0");
+      expect(
+        Array.from(container.querySelectorAll("[data-recent-chat-card] > button")).map((row) =>
+          row.className.includes("tw-h-[30px]")
+        )
+      ).toEqual([true, true]);
+    });
+
+    it(`gives a step far out of view the height of its 30px rows once the pane turns short, and its measured card height again once the pane is tall, so the list keeps its length as the layout switches (${ISSUE_1140})`, () => {
+      const items = Array.from({ length: 120 }, (_, i) => chat(`read ${i}`));
+      const { container, relayout } = renderList({ items });
+      act(() => reachListEnd());
+      const first = container.querySelector("[data-recent-chat-card]")!
+        .parentElement as HTMLElement;
+      Object.defineProperty(first, "offsetHeight", { value: 3700, configurable: true });
+      act(() => setInView(first, false));
+      expect(first.style.height).toBe("3700px");
+
+      relayout(true);
+      expect(first.style.height).toBe("1500px");
+
+      relayout(false);
+      expect(first.style.height).toBe("3700px");
     });
 
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {

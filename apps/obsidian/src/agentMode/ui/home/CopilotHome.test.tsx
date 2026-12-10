@@ -222,8 +222,27 @@ function reachListEnd() {
   }
 }
 
+const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
+let paneHeight = 800;
+let resizeObservers: Array<() => void> = [];
+
+function resizePane(height: number) {
+  paneHeight = height;
+  act(() => resizeObservers.forEach((callback) => callback()));
+}
+
 describe("CopilotHome", () => {
   beforeEach(() => {
+    paneHeight = 800;
+    resizeObservers = [];
+    (window as { ResizeObserver?: unknown }).ResizeObserver = jest.fn((callback: () => void) => ({
+      observe: () => resizeObservers.push(callback),
+      disconnect: jest.fn(),
+    }));
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get: () => paneHeight,
+    });
     observed = [];
     window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => ({
       observe: (target: Element) => observed.push({ target, callback }),
@@ -248,6 +267,8 @@ describe("CopilotHome", () => {
   afterEach(() => {
     jest.useRealTimers();
     window.IntersectionObserver = RealIntersectionObserver;
+    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+    delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
   });
 
   describe("CopilotHome()", () => {
@@ -443,6 +464,31 @@ describe("CopilotHome", () => {
       expect(mockSetProjectArchived).toHaveBeenCalledWith("spring", false);
       fireEvent.click(screen.getByRole("button", { name: /Tagline options/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
+    });
+
+    it(`lists each chat on one line with no preview and draws History as a 30px row once the pane is shorter than 600px, as in a sidebar split top and bottom, and goes back to cards once it is 600px or taller (${ISSUE_1140})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          id: "chats/launch.md",
+          title: "Launch plan",
+          reply: { kind: "reply", text: "Three dates moved.", images: [] },
+        }),
+      ];
+      renderHome(false);
+      const historyRow = () => screen.getByRole("button", { name: "History" });
+      expect(screen.getByText("Three dates moved.")).toBeTruthy();
+      expect(historyRow().className).toContain("tw-p-2");
+
+      resizePane(599);
+      expect(screen.queryByText("Three dates moved.")).toBeNull();
+      expect(screen.getByRole("button", { name: /Launch plan/ }).className).toContain(
+        "tw-h-[30px]"
+      );
+      expect(historyRow().className).toContain("tw-h-[30px]");
+
+      resizePane(600);
+      expect(screen.getByText("Three dates moved.")).toBeTruthy();
+      expect(historyRow().className).not.toContain("tw-h-[30px]");
     });
 
     it(`shows History as the one row under the top row, with the greeting below it, when every chat is archived (${ISSUE_1134})`, () => {
@@ -780,6 +826,17 @@ describe("CopilotHome", () => {
       expect(list.queryByText("Old roadmap")).toBeNull();
       expect(list.queryByText("Hand archived")).toBeNull();
       expect(list.queryByRole("button", { name: "Archived" })).toBeNull();
+      closeChats();
+    });
+
+    it(`lists the other chats under Chats on one line too in a pane shorter than 600px (${ISSUE_1140})`, async () => {
+      listOtherChats();
+      paneHeight = 400;
+      renderHome(true);
+
+      const list = await openChats();
+
+      expect(list.getByRole("button", { name: /Launch plan/ }).className).toContain("tw-h-[30px]");
       closeChats();
     });
 
