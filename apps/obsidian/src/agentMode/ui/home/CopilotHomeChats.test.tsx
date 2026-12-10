@@ -304,6 +304,38 @@ describe("CopilotHomeChats", () => {
       expect(first.style.height).toBe("3700px");
     });
 
+    it(`keeps the chat at the top of the view, or the chat holding the keyboard, at the same place as the pane crosses the short-pane height either way, since the browser does not hold a list whose rows change height in place (${ISSUE_1140})`, () => {
+      const items = Array.from({ length: 10 }, (_, i) => chat(`read ${i}`));
+      const { container, relayout } = renderList({ items });
+      const list = container.querySelector<HTMLElement>("[data-recent-chat-list]")!;
+      const row = (title: string) =>
+        screen.getByRole("button", { name: new RegExp(`^${title}`) }).parentElement!;
+      const place = (element: Element, top: () => number) =>
+        jest
+          .spyOn(element, "getBoundingClientRect")
+          .mockImplementation(() => ({ top: top(), bottom: top() + 30 }) as DOMRect);
+      const short = () => row("read 4").firstElementChild!.className.includes("tw-h-[30px]");
+      jest
+        .spyOn(list, "getBoundingClientRect")
+        .mockReturnValue({ top: 100, bottom: 400 } as DOMRect);
+      let scrollTop = 0;
+      Object.defineProperty(list, "scrollTop", {
+        get: () => scrollTop,
+        set: (value: number) => (scrollTop = value),
+      });
+      place(row("read 3"), () => 60);
+      place(row("read 4"), () => (short() ? 250 : 120));
+      place(row("read 6"), () => (short() ? 160 : 300));
+      list.scrollTop = 500;
+
+      relayout(true);
+      expect(list.scrollTop).toBe(630);
+
+      row("read 6").querySelector("button")!.focus();
+      relayout(false);
+      expect(list.scrollTop).toBe(630 + 140);
+    });
+
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
       const { container } = renderList({ items: [chat("gone", { archivedAt: NOW })] });
 

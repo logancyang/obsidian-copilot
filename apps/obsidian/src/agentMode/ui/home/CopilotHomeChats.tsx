@@ -99,6 +99,53 @@ function HomeChatStep({ items, renderCard, oneLine }: HomeChatStepProps): React.
   );
 }
 
+interface ListPlace {
+  id: string;
+  offset: number;
+}
+
+function placeInList(list: HTMLElement): ListPlace | null {
+  const { top, bottom } = list.getBoundingClientRect();
+  const cards = Array.from(list.querySelectorAll<HTMLElement>("[data-recent-chat-card]"));
+  const focused = cards.find((card) => card.contains(card.ownerDocument.activeElement));
+  const focusedRect = focused?.getBoundingClientRect();
+  const anchor =
+    focusedRect && focusedRect.top < bottom && focusedRect.bottom > top
+      ? focused
+      : cards.find((card) => card.getBoundingClientRect().top >= top);
+  return anchor
+    ? { id: anchor.dataset.recentChatCard ?? "", offset: anchor.getBoundingClientRect().top - top }
+    : null;
+}
+
+// Rows that change height turn off the browser's scroll anchoring, so as the pane crosses the short-pane height the
+// list draws the old layout once more to note the chat in view, then puts that chat back in its place.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+function useLayoutKeepingPlace(
+  listRef: React.RefObject<HTMLDivElement>,
+  oneLine: boolean
+): boolean {
+  const [shown, setShown] = useState(oneLine);
+  const placeRef = useRef<ListPlace | null>(null);
+  useLayoutEffect(() => {
+    if (oneLine === shown) return;
+    placeRef.current = listRef.current && placeInList(listRef.current);
+    setShown(oneLine);
+  }, [listRef, oneLine, shown]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const place = placeRef.current;
+    placeRef.current = null;
+    const card = Array.from(
+      list?.querySelectorAll<HTMLElement>("[data-recent-chat-card]") ?? []
+    ).find((card) => card.dataset.recentChatCard === place?.id);
+    if (!list || !place || !card) return;
+    list.scrollTop +=
+      card.getBoundingClientRect().top - list.getBoundingClientRect().top - place.offset;
+  }, [listRef, shown]);
+  return shown;
+}
+
 export function CopilotHomeChats({
   items,
   live,
@@ -112,7 +159,7 @@ export function CopilotHomeChats({
   onMarkRead,
   onFocusLost,
   overChat = false,
-  oneLine = false,
+  oneLine: paneIsShort = false,
 }: CopilotHomeChatsProps): React.ReactElement | null {
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
@@ -120,6 +167,7 @@ export function CopilotHomeChats({
   const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "", STEP);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
+  const oneLine = useLayoutKeepingPlace(listRef, paneIsShort);
   const { onSetChatArchived } = actions;
   const archive = useCallback(
     (id: string) => void onSetChatArchived(id, true),
