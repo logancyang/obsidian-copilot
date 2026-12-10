@@ -2,17 +2,29 @@ import { buildChatFileChanges, countChatFileChanges } from "@/agentMode/session/
 import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types";
 import { FileChangeCounts } from "@/agentMode/ui/FileChangeSummary";
 import {
+  closeListOnEscape,
+  keepOpenOnFocusMove,
+  keepOpenUnderDialog,
+} from "@/agentMode/ui/home/CopilotChatBar";
+import {
   FileDetailRow,
   ProjectFilesSection,
   ProjectFilesView,
+  ProjectListInChatContext,
 } from "@/projects/ui/ProjectFilesView";
 import { ProjectConfig } from "@/aiParams";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useApp } from "@/context";
 import { logError } from "@/logger";
+import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
+import { Folder, Link, Settings } from "lucide-react";
 import { openFileInTab, type OpenPane } from "@/utils/openVaultPath";
 import { App, TFile } from "obsidian";
 import { ProjectMenu } from "@/projects/ui/ProjectMenu";
 import React, { memo, useId, useMemo, useRef, useState } from "react";
+
+const CHAT_PROJECT_ROW_CLASS =
+  "clickable-icon tw-flex tw-h-8 tw-w-full tw-items-center tw-justify-start tw-gap-2 tw-rounded-none tw-px-3 tw-py-0 tw-text-ui-small tw-font-normal tw-text-normal tw-opacity-100 tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5 [&>svg]:tw-text-muted";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
   created: "new",
@@ -68,6 +80,7 @@ interface ProjectInfoContentProps {
   projectId: string;
   messages: readonly AgentChatMessage[];
   onClose: () => void;
+  canLink?: boolean;
 }
 
 function ProjectInfoContent({
@@ -75,6 +88,7 @@ function ProjectInfoContent({
   projectId,
   messages,
   onClose,
+  canLink,
 }: ProjectInfoContentProps): React.ReactElement {
   const changes = useMemo(() => buildChatFileChanges(messages), [messages]);
   const openChangedFile = (path: string, pane: OpenPane): void => {
@@ -87,7 +101,7 @@ function ProjectInfoContent({
   };
   return (
     <ProjectInfoPanel changes={changes} onOpenFile={openChangedFile}>
-      <ProjectFilesView projectId={projectId} />
+      <ProjectFilesView projectId={projectId} canLink={canLink} />
     </ProjectInfoPanel>
   );
 }
@@ -167,3 +181,137 @@ export const ProjectInfoPopover = memo(
 );
 
 ProjectInfoPopover.displayName = "ProjectInfoPopover";
+
+interface PopoverPlacement {
+  width: number;
+  alignOffset: number;
+}
+
+export interface ChatProjectMenuProps {
+  projectName: string;
+  changedFileCount: number;
+  container: HTMLElement | null;
+  onOpenSettings: () => void;
+  onRevealFolder: () => void;
+  children: (close: () => void) => React.ReactNode;
+}
+
+export function ChatProjectMenu({
+  projectName,
+  changedFileCount,
+  container,
+  onOpenSettings,
+  onRevealFolder,
+  children,
+}: ChatProjectMenuProps): React.ReactElement {
+  const [placement, setPlacement] = useState<PopoverPlacement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const close = () => setPlacement(null);
+  const setOpen = (open: boolean) => {
+    const button = buttonRef.current?.getBoundingClientRect();
+    const pane = container?.getBoundingClientRect();
+    if (!open || !button || !pane) return close();
+    // The list spans the pane 8 px in from each side, as wide as the input, whatever the button's width.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+    setPlacement({ width: pane.width - 16, alignOffset: pane.left + 8 - button.left });
+  };
+  const runAndClose = (run: () => void) => () => {
+    close();
+    run();
+  };
+  return (
+    <Popover open={placement !== null} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          ref={buttonRef}
+          type="button"
+          className="clickable-icon -tw-ml-1.5 tw-flex tw-h-[26px] tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-rounded-[6px] tw-py-0 tw-pl-1.5 tw-pr-2 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
+        >
+          <Folder className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+          <span className="tw-min-w-0 tw-truncate tw-text-normal">{projectName}</span>
+          {changedFileCount > 0 && (
+            <span className="tw-shrink-0 tw-font-normal tw-text-muted">
+              {changedFileCount} changed
+            </span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        alignOffset={placement?.alignOffset}
+        aria-labelledby={titleId}
+        container={container}
+        collisionBoundary={container}
+        collisionPadding={8}
+        style={placement ? { width: placement.width } : undefined}
+        className="tw-max-h-[var(--radix-popover-content-available-height)] tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-px-0 tw-py-1 tw-shadow-[shadow:var(--menu-shadow)]"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onFocusOutside={keepOpenOnFocusMove}
+        onPointerDownOutside={keepOpenUnderDialog}
+        onEscapeKeyDown={closeListOnEscape}
+      >
+        <span id={titleId} className="tw-sr-only">
+          Project info for {projectName}
+        </span>
+        <ProjectListInChatContext.Provider value>
+          {children(close)}
+        </ProjectListInChatContext.Provider>
+        <div className="tw-mx-1.5 tw-my-1 tw-h-px tw-bg-[var(--background-modifier-border)]" />
+        <button
+          type="button"
+          className={CHAT_PROJECT_ROW_CLASS}
+          onClick={runAndClose(onOpenSettings)}
+        >
+          <Settings />
+          Project settings
+        </button>
+        <button
+          type="button"
+          className={CHAT_PROJECT_ROW_CLASS}
+          onClick={runAndClose(onRevealFolder)}
+        >
+          <Link />
+          Reveal in vault
+        </button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export interface ChatProjectButtonProps {
+  project: ProjectConfig;
+  messages: readonly AgentChatMessage[];
+  container: HTMLElement | null;
+}
+
+export function ChatProjectButton({
+  project,
+  messages,
+  container,
+}: ChatProjectButtonProps): React.ReactElement {
+  const app = useApp();
+  const changedFileCount = useMemo(() => countChatFileChanges(messages), [messages]);
+  const actions = projectRowActions({ app, project });
+  return (
+    <ChatProjectMenu
+      projectName={project.name}
+      changedFileCount={changedFileCount}
+      container={container}
+      onOpenSettings={actions.edit}
+      onRevealFolder={actions.reveal}
+    >
+      {(close) => (
+        <ProjectInfoContent
+          app={app}
+          projectId={project.id}
+          messages={messages}
+          onClose={close}
+          canLink
+        />
+      )}
+    </ChatProjectMenu>
+  );
+}

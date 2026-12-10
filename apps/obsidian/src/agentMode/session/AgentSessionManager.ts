@@ -178,6 +178,7 @@ export interface ArchivedChat {
 export interface ReplaceSessionOptions {
   seedSelection?: ModelSelection;
   agentSlug?: string | null;
+  projectId?: ProjectScopeId;
 }
 
 export interface UnlistedSessionInput {
@@ -1913,10 +1914,13 @@ export class AgentSessionManager {
       : null;
     const persistence = this.opts.persistenceManager;
     const loaded = note instanceof TFile && persistence ? await persistence.loadFile(note) : null;
+    // A new chat moved to the project picked on the home keeps the agent and model it has when the move runs, since a teammate picked a moment earlier may still be switching it.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+    const moving = options.projectId === undefined ? undefined : replaced;
     const created = await this.createSession(
-      backendId,
-      replaced?.projectId ?? this.activeProjectId,
-      options.seedSelection,
+      moving?.backendId ?? backendId,
+      options.projectId ?? replaced?.projectId ?? this.activeProjectId,
+      moving?.getState()?.model?.current ?? options.seedSelection,
       replaced?.chatInputId,
       (options.agentSlug === undefined ? replaced?.agentSlug : options.agentSlug) ?? undefined
     );
@@ -1931,6 +1935,7 @@ export class AgentSessionManager {
       this.restoreFromNote(created, false, note, loaded);
       if (loaded.label) created.setLabel(loaded.label);
     }
+    if (options.projectId !== undefined) this.setActiveSession(created.internalId);
     this.moveIntoTabSlot(created.internalId, oldIdx);
     void this.closeSession(oldId).catch((e) =>
       logWarn(`[AgentMode] closeSession during replaceSessionInPlace failed`, e)
