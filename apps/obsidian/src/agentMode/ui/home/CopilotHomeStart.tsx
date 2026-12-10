@@ -9,11 +9,13 @@ export const GREETING_ROOM_PX = 160;
 
 export interface CopilotHomeStartProps {
   greeting: boolean;
+  list?: React.ReactNode;
   children: React.ReactNode;
 }
 
 export function CopilotHomeStart({
   greeting,
+  list,
   children,
 }: CopilotHomeStartProps): React.ReactElement {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
@@ -21,9 +23,17 @@ export function CopilotHomeStart({
   return (
     <div
       ref={setRootEl}
-      className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-pb-2"
+      className={cn(
+        "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto",
+        list ? "tw-pb-1" : "tw-pb-2"
+      )}
     >
-      <div className={cn("tw-flex tw-w-full tw-flex-col", greeting && "tw-my-auto")}>
+      <div
+        className={cn(
+          "tw-flex tw-w-full tw-shrink-0 tw-flex-col",
+          greeting && !list && "tw-my-auto"
+        )}
+      >
         {greeting && !short && (
           <div className="tw-mb-3.5 tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal">
             {HOME_GREETING}
@@ -31,6 +41,7 @@ export function CopilotHomeStart({
         )}
         {children}
       </div>
+      {list}
     </div>
   );
 }

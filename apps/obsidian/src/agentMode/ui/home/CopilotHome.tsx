@@ -3,19 +3,24 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import { ChatInputProvider } from "@/context/ChatInputContext";
+import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import React, { useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
 type Teammates = AgentChatViewProps["teammates"];
+type Teammate = Teammates["agents"][number];
 
 // The chat UI never imports a feature, so the app hands the new home its teammates and the release update:
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -39,6 +44,7 @@ export interface CopilotHomeFeatures {
     history: AgentHistoryControls;
   }) => {
     open: (slug: string) => void;
+    openChat: (id: string) => Promise<void>;
     cover: (chat: React.ReactNode) => React.ReactNode;
     lockedRoster: LockedTeammates | undefined;
   };
@@ -55,6 +61,8 @@ export interface CopilotHomeFeatures {
     project: AgentChatViewProps["project"];
     folderPath: string | undefined;
   };
+  useProjectNames: () => Readonly<Record<string, string>>;
+  teammateTitle: (teammate: Teammate) => string;
 }
 
 interface LockedTeammates {
@@ -87,13 +95,26 @@ function CopilotHomeInternal({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
-  features: { useTeammates, useProfile, Faces, ReleaseUpdate, useProject },
+  features: {
+    useTeammates,
+    useProfile,
+    Faces,
+    ReleaseUpdate,
+    useProject,
+    useProjectNames,
+    teammateTitle,
+  },
 }: CopilotHomeProps) {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
   const projectId = manager.getActiveProjectId();
   const project = useProject(projectId);
-  const history = useAgentHistoryControls(manager, plugin, projectId);
+  // The home lists every chat of every project, whichever project the next message goes to.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
+  const chatData = useHomeChatData(manager, plugin, history);
+  const projectNamesById = useProjectNames();
+  const { focusInput } = useChatInput();
   const teammates = useTeammates(
     manager,
     customAgents,
@@ -111,6 +132,17 @@ function CopilotHomeInternal({
     teammates,
     history,
   });
+  const { openChat } = profile;
+  const openListedChat = useCallback((id: string) => void openChat(id), [openChat]);
+  const getTeammate = useMemo(() => {
+    const bySlug = new Map<string, RecentChatCardTeammate>(
+      teammates.agents.map((agent) => [
+        agent.slug,
+        { name: agent.name, faceSrc: agent.faceSrc, title: teammateTitle(agent) },
+      ])
+    );
+    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
+  }, [teammates.agents, teammateTitle]);
 
   return (
     <CopilotHomeFrame
@@ -143,7 +175,21 @@ function CopilotHomeInternal({
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           hintNamesCopilot
           startScreen={
-            <CopilotHomeStart greeting={teammates.agents.length === 0}>
+            <CopilotHomeStart
+              greeting={teammates.agents.length === 0}
+              list={
+                history.chatHistoryItems.length > 0 && (
+                  <CopilotHomeChats
+                    {...chatData}
+                    items={history.chatHistoryItems}
+                    getTeammate={getTeammate}
+                    projectNamesById={projectNamesById}
+                    onOpen={openListedChat}
+                    onFocusLost={focusInput}
+                  />
+                )
+              }
+            >
               <Faces
                 teammates={teammates}
                 store={customAgents}

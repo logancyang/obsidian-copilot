@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 
 const observers: Array<() => void> = [];
 
@@ -16,9 +17,9 @@ class FakeResizeObserver {
 
 let height = 400;
 
-function renderStart(greeting: boolean) {
+function renderStart(greeting: boolean, list?: React.ReactNode) {
   return render(
-    <CopilotHomeStart greeting={greeting}>
+    <CopilotHomeStart greeting={greeting} list={list}>
       <div role="group" aria-label="Row of faces" />
     </CopilotHomeStart>
   );
@@ -76,6 +77,25 @@ describe("CopilotHomeStart", () => {
 
       resizeTo(GREETING_ROOM_PX);
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
+    });
+
+    it(`lists the chats below the row of faces and keeps the greeting at the top instead of centering it (${ISSUE_1134})`, () => {
+      renderStart(true, <ul aria-label="Chats" />);
+
+      const row = screen.getByRole("group", { name: "Row of faces" });
+      const list = screen.getByRole("list", { name: "Chats" });
+      expect(row.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByText("What can I do for you?").parentElement!.className).not.toContain(
+        "tw-my-auto"
+      );
+    });
+
+    it(`centers the greeting and the row of faces when there is no chat list (${ISSUE})`, () => {
+      renderStart(true);
+
+      expect(screen.getByText("What can I do for you?").parentElement!.className).toContain(
+        "tw-my-auto"
+      );
     });
   });
 });
