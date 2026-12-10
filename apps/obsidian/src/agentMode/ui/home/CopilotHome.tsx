@@ -185,30 +185,36 @@ function CopilotHomeInternal({
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           hintNamesCopilot
+          // Until the chats are known the home cannot tell its layout, so it keeps the input in place and draws none.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
           startScreen={
-            <CopilotHomeStart
-              greeting={teammates.agents.length === 0}
-              list={
-                history.chatHistoryItems.length > 0 && (
-                  <CopilotHomeChats
-                    {...chatData}
-                    items={history.chatHistoryItems}
-                    getTeammate={getTeammate}
-                    projectNamesById={projectNamesById}
-                    onOpen={openListedChat}
-                    onFocusLost={focusInput}
-                  />
-                )
-              }
-            >
-              <Faces
-                teammates={teammates}
-                store={customAgents}
-                openProfile={profile.open}
-                locked={profile.lockedRoster}
-                chatsListed={history.chatHistoryItems.length > 0}
-              />
-            </CopilotHomeStart>
+            history.historyLoaded ? (
+              <CopilotHomeStart
+                greeting={teammates.agents.length === 0}
+                list={
+                  history.chatHistoryItems.length > 0 && (
+                    <CopilotHomeChats
+                      {...chatData}
+                      items={history.chatHistoryItems}
+                      getTeammate={getTeammate}
+                      projectNamesById={projectNamesById}
+                      onOpen={openListedChat}
+                      onFocusLost={focusInput}
+                    />
+                  )
+                }
+              >
+                <Faces
+                  teammates={teammates}
+                  store={customAgents}
+                  openProfile={profile.open}
+                  locked={profile.lockedRoster}
+                  chatsListed={history.chatHistoryItems.length > 0}
+                />
+              </CopilotHomeStart>
+            ) : (
+              <div className="tw-flex-1" />
+            )
           }
         />
       )}

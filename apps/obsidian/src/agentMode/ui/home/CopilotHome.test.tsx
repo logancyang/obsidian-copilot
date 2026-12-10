@@ -64,8 +64,13 @@ const FEATURES: CopilotHomeFeatures = {
   teammateTitle: () => "Research partner",
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
-const HISTORY: { chatHistoryItems: ChatHistoryItem[]; loadChatHistory: jest.Mock } = {
+const HISTORY: {
+  chatHistoryItems: ChatHistoryItem[];
+  historyLoaded: boolean;
+  loadChatHistory: jest.Mock;
+} = {
   chatHistoryItems: [],
+  historyLoaded: true,
   loadChatHistory: jest.fn(async () => {}),
 };
 const mockUseHistory = jest.fn((..._args: unknown[]) => HISTORY);
@@ -146,6 +151,7 @@ describe("CopilotHome", () => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
     HISTORY.chatHistoryItems = [];
+    HISTORY.historyLoaded = true;
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   });
@@ -283,6 +289,20 @@ describe("CopilotHome", () => {
       expect(mockFocusInput).not.toHaveBeenCalled();
       showChat("launch-session");
       expect(mockFocusInput).toHaveBeenCalledTimes(1);
+    });
+
+    it(`draws nothing between the top line and the input until the chats are known, so neither a user with chats nor a new user sees the home change shape as it starts (${ISSUE_1134})`, () => {
+      HISTORY.historyLoaded = false;
+      const { rerender } = renderHome(false);
+      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.queryByRole("group", { name: "Row of faces" })).toBeNull();
+
+      HISTORY.historyLoaded = true;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      rerender(false);
+      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
     });
 
     it(`shows no chat list on a home with no chats, only the row of faces and the input (${ISSUE_1134})`, () => {
