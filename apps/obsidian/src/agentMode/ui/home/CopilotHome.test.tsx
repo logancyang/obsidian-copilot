@@ -71,12 +71,14 @@ const HISTORY: {
   historyLoaded: boolean;
   loadChatHistory: jest.Mock;
   setChatArchived: jest.Mock;
+  setActiveChatArchived: jest.Mock;
 } = {
   chatHistoryItems: [],
   archivedChatItems: [],
   historyLoaded: true,
   loadChatHistory: jest.fn(async () => {}),
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
+  setActiveChatArchived: jest.fn(async (_archived: boolean) => {}),
 };
 let mockArchivedProjects: Array<{ id: string; name: string; archivedAt?: number }> = [];
 const mockSetProjectArchived = jest.fn(async (_id: string, _archived: boolean) => {});
@@ -214,7 +216,7 @@ describe("CopilotHome", () => {
 
       expect(chatViewProps()).toMatchObject({
         teammates: NO_TEAMMATES,
-        history: HISTORY,
+        history: { ...HISTORY, setActiveChatArchived: expect.any(Function) },
         openProfile: mockOpenProfile,
         controls: {},
       });
@@ -470,6 +472,18 @@ describe("CopilotHome", () => {
 
       expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
       expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it(`puts the cursor in the open chat's input after Unarchive inside it, whose button goes away with the banner, and leaves it after Archive chat (${ISSUE_1135})`, async () => {
+      renderHome(true);
+      const { setActiveChatArchived } = chatViewProps().history!;
+
+      await act(() => setActiveChatArchived(true));
+      expect(mockFocusInput).not.toHaveBeenCalled();
+      await act(() => setActiveChatArchived(false));
+
+      expect(HISTORY.setActiveChatArchived.mock.calls).toEqual([[true], [false]]);
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     it(`tells the chat view which chats are archived, so a chat archived for its age says so inside it (${ISSUE_1135})`, () => {

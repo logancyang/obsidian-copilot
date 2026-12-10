@@ -175,6 +175,16 @@ function CopilotHomeInternal({
     [setChatArchived]
   );
   const { focusInput } = useChatInput();
+  const { setActiveChatArchived } = history;
+  // Unarchive inside a chat removes the banner whose button had focus, which would drop the keyboard to the page.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  const setOpenChatArchived = useCallback(
+    async (archived: boolean) => {
+      await setActiveChatArchived(archived);
+      if (!archived) focusInput();
+    },
+    [setActiveChatArchived, focusInput]
+  );
   const teammates = useTeammates(
     manager,
     customAgents,
@@ -232,7 +242,7 @@ function CopilotHomeInternal({
           onSaveChat={onSaveChat}
           updateUserMessageHistory={updateUserMessageHistory}
           container={rootEl}
-          history={history}
+          history={{ ...history, setActiveChatArchived: setOpenChatArchived }}
           teammates={teammates}
           openProfile={profile.open}
           project={project.project}
