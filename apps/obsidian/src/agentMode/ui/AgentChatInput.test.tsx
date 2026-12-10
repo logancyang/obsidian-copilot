@@ -369,6 +369,19 @@ describe("AgentChatInput", () => {
       );
     });
 
+    it("spaces the composer with the class it is given, and keeps that spacing while it is disabled", () => {
+      const backend = { takeWithdrawnPrompts: () => [] } as unknown as AgentChatBackend;
+      const { container, rerender } = renderInput(backend, makeDraft(), {
+        className: "tw-mx-2 tw-mb-2",
+      });
+      expect(container.firstElementChild?.className).toBe("tw-mx-2 tw-mb-2");
+
+      rerender(inputNode(backend, makeDraft(), { className: "tw-mx-2 tw-mb-2", disabled: true }));
+      expect(container.firstElementChild?.className).toBe(
+        "tw-mx-2 tw-mb-2 tw-pointer-events-none tw-opacity-50"
+      );
+    });
+
     it("sends text-only commands that expand to empty without an image-read error https://github.com/logancyang/obsidian-copilot/issues/2850", async () => {
       jest.mocked(expandCustomCommandPrefix).mockResolvedValueOnce({ text: "" });
       jest.mocked(Notice).mockClear();

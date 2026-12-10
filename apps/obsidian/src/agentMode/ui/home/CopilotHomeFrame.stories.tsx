@@ -41,7 +41,7 @@ function FrameStory({ draft, chat, ...frame }: FrameStoryProps) {
         <CopilotHomeFrame {...frame} showTopLine={!chat}>
           {chat ? <ChatFixture /> : <div className="tw-min-h-0 tw-flex-1" />}
           {chat && <AgentChatControls onNewChat={() => undefined} />}
-          <div className="tw-p-2">
+          <div className="tw-mx-2 tw-mb-2">
             <ComposerFixture draft={draft} />
           </div>
         </CopilotHomeFrame>

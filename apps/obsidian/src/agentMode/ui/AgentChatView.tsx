@@ -89,6 +89,7 @@ export interface AgentChatViewProps {
   projectMissing: boolean;
   controls: AgentChatViewControls;
   dropOverlayOnInputOnly: boolean;
+  composerClassName?: string;
   aboveChat?: React.ReactNode;
   renderStartScreen?: (input: React.ReactNode) => React.ReactNode;
   startScreen?: React.ReactNode;
@@ -113,6 +114,7 @@ export function AgentChatView({
   projectMissing,
   controls,
   dropOverlayOnInputOnly,
+  composerClassName,
   aboveChat,
   renderStartScreen,
   startScreen,
@@ -316,6 +318,7 @@ export function AgentChatView({
           hasChatMovedFrom={hasChatMovedFrom}
           placeholder={agentComposerHint(selected)}
           onSelectedTextClick={openQuoteFromBadge}
+          className={composerClassName}
         />
       </OpenQuoteIdContext.Provider>
     </ChatAgentsContext.Provider>
