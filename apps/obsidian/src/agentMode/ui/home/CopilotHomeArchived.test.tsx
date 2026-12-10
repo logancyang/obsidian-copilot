@@ -233,6 +233,7 @@ describe("CopilotHomeArchived", () => {
       expect(toggle().getAttribute("aria-expanded")).toBe("false");
       expect(root.classList.contains("tw-basis-8")).toBe(true);
       expect(root.classList.contains("tw-grow-0")).toBe(true);
+      expect(root.classList.contains("tw-transition-[flex]")).toBe(true);
       expect(toggle().parentElement!.classList.contains("tw-translate-y-0")).toBe(true);
 
       fireEvent.click(toggle());

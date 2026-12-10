@@ -231,7 +231,7 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
         "tw-relative tw-flex tw-flex-col tw-overflow-hidden",
         list
           ? "tw-min-h-[120px] tw-flex-1"
-          : "tw-shrink-0 tw-basis-8 tw-transition-[grow] tw-duration-300 tw-ease-out motion-reduce:tw-transition-none",
+          : "tw-shrink-0 tw-basis-8 tw-transition-[flex] tw-duration-300 tw-ease-out motion-reduce:tw-transition-none",
         !list && (open ? "tw-grow" : "tw-grow-0")
       )}
     >
