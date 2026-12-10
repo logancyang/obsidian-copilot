@@ -74,9 +74,15 @@ function HomeFacesStory(props: HomeFacesStoryProps) {
         target.focus({ focusVisible: true } as FocusOptions);
         return true;
       }
+      const face = (target.querySelector("img") ?? target).getBoundingClientRect();
       target.dispatchEvent(
         opens === "face-menu"
-          ? new MouseEvent("contextmenu", { bubbles: true, button: 2 })
+          ? new MouseEvent("contextmenu", {
+              bubbles: true,
+              button: 2,
+              clientX: face.left + face.width / 2,
+              clientY: face.top + face.height / 2,
+            })
           : new PointerEvent("pointerdown", { bubbles: true, button: 0 })
       );
       return true;
