@@ -15,7 +15,6 @@ import type { RecentChatActions } from "@/agentMode/ui/RecentChatMenu";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AGENT_CHAT_MODE } from "@/constants";
-import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { logError } from "@/logger";
 import { debounce } from "@/utils/debounce";
 import { isNativeChatId } from "@/utils/nativeChatId";
@@ -58,22 +57,30 @@ function holdsUser(step: Element | null): boolean {
 interface HomeChatStepProps {
   items: readonly ChatHistoryItem[];
   renderCard: (item: ChatHistoryItem) => React.ReactElement;
+  onNearView: (() => void) | undefined;
 }
 
 // Thousands of loaded cards make each scroll and each new step stall, so a step far out of view keeps only its height
 // until it nears the view again. A step stays while it or a step beside it holds the keyboard or an open menu, so Tab
-// and Shift+Tab from a card the user scrolled away from still reach the next card.
+// and Shift+Tab from a card the user scrolled away from still reach the next card. The last step loads the next one
+// while it is near the view, which a jump to the end can reach without ever leaving it.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-function HomeChatStep({ items, renderCard }: HomeChatStepProps): React.ReactElement {
+function HomeChatStep({ items, renderCard, onNearView }: HomeChatStepProps): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const [restHeight, setRestHeight] = useState<number | null>(null);
+  const [nearView, setNearView] = useState(false);
+  useEffect(() => {
+    if (nearView) onNearView?.();
+  }, [nearView, onNearView]);
   useEffect(() => {
     const step = ref.current;
     if (!step) return;
     const Observer = step.ownerDocument.defaultView?.IntersectionObserver ?? IntersectionObserver;
     const observer = new Observer(
-      ([entry]) => {
-        if (entry?.isIntersecting) setRestHeight(null);
+      (entries) => {
+        const near = !!entries.at(-1)?.isIntersecting;
+        setNearView(near);
+        if (near) setRestHeight(null);
         else if (![step, step.previousElementSibling, step.nextElementSibling].some(holdsUser)) {
           setRestHeight(step.offsetHeight);
         }
@@ -110,7 +117,8 @@ export function CopilotHomeChats({
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
-  const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "", STEP);
+  const [shownCount, setShownCount] = useState(STEP);
+  const showNextStep = useCallback(() => setShownCount((count) => count + STEP), []);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
   const { onSetChatArchived } = actions;
@@ -145,7 +153,8 @@ export function CopilotHomeChats({
     []
   );
   if (listed.length === 0) return null;
-  const shownRegular = regular.slice(0, displayCount);
+  const shownRegular = regular.slice(0, shownCount);
+  const stepCount = Math.ceil(shownRegular.length / STEP);
   const renderCard = (item: ChatHistoryItem) => (
     <RecentChatCard
       key={item.id}
@@ -198,16 +207,18 @@ export function CopilotHomeChats({
         )}
         {regular.length > 0 && (
           <div className="tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1">
-            {Array.from({ length: Math.ceil(shownRegular.length / STEP) }, (_, step) => (
+            {Array.from({ length: stepCount }, (_, step) => (
               <HomeChatStep
                 key={step}
                 items={shownRegular.slice(step * STEP, (step + 1) * STEP)}
                 renderCard={renderCard}
+                onNearView={
+                  step === stepCount - 1 && shownRegular.length < regular.length
+                    ? showNextStep
+                    : undefined
+                }
               />
             ))}
-            {shownRegular.length < regular.length && (
-              <div ref={sentinelRef} className="tw-h-1" aria-hidden="true" />
-            )}
           </div>
         )}
       </div>
