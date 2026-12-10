@@ -5,6 +5,7 @@ import {
 } from "@/agentMode/ui/AgentChatView";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
+import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
@@ -16,12 +17,13 @@ import {
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
+import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { subscribeToMinute } from "@/hooks/useDayLabels";
 import { logWarn } from "@/logger";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
@@ -91,7 +93,6 @@ type CopilotHomeProps = Pick<
   | "updateUserMessageHistory"
 > & { features: CopilotHomeFeatures };
 
-const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
 
 // A chat that turns 48 hours quiet while the home is open leaves the list; the clock moves only when one does, and is
@@ -109,6 +110,21 @@ function useQuietChats(items: readonly ChatHistoryItem[]): QuietChatSplit {
     [agesNextAt]
   );
   return quiet;
+}
+
+function useChatLabel(session: ReturnType<Manager["getActiveSession"]>): string | null {
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      session
+        ? session.subscribe({
+            onMessagesChanged: () => {},
+            onStatusChanged: () => {},
+            onLabelChanged: onChange,
+          })
+        : () => {},
+    [session]
+  );
+  return useSyncExternalStore(subscribe, () => session?.getLabel() ?? null);
 }
 
 function CopilotHomeInternal({
@@ -133,7 +149,9 @@ function CopilotHomeInternal({
   },
 }: CopilotHomeProps) {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
-  const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
+  const activeSession = manager.getActiveSession();
+  const isLanding = !activeSession?.hasUserVisibleMessages();
+  const chatLabel = useChatLabel(activeSession);
   const projectId = manager.getActiveProjectId();
   const project = useProject(projectId);
   // The home lists every chat of every project, whichever project the next message goes to.
@@ -197,15 +215,43 @@ function CopilotHomeInternal({
     },
     [focusOpenedChat, openChat]
   );
-  const getTeammate = useMemo(() => {
-    const bySlug = new Map<string, RecentChatCardTeammate>(
-      teammates.agents.map((agent) => [
-        agent.slug,
-        { name: agent.name, faceSrc: agent.faceSrc, title: teammateTitle(agent) },
-      ])
-    );
-    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
-  }, [teammates.agents, teammateTitle]);
+  const teammateBySlug = useMemo(
+    () =>
+      new Map<string, RecentChatCardTeammate>(
+        teammates.agents.map((agent) => [
+          agent.slug,
+          { name: agent.name, faceSrc: agent.faceSrc, title: teammateTitle(agent) },
+        ])
+      ),
+    [teammates.agents, teammateTitle]
+  );
+  const getTeammate = useCallback(
+    (item: ChatHistoryItem) => (item.agent ? teammateBySlug.get(item.agent) : undefined),
+    [teammateBySlug]
+  );
+  const chatIds = manager.getSessionChatIds(sessionId);
+  const chatTitle =
+    chatLabel ??
+    [...history.chatHistoryItems, ...archivedByHand].find((item) => chatIds.includes(item.id))
+      ?.title ??
+    "";
+  const chatTeammateSlug = activeSession?.agentSlug;
+  const openTeammate = profile.lockedRoster?.onOpen ?? profile.open;
+  const { closeSession } = history;
+  const [chatId] = chatIds;
+  const chatControls = useMemo<AgentChatViewControls>(
+    () => ({
+      onRenameChat: () =>
+        new RenameChatModal(
+          plugin.app,
+          chatTitle,
+          async (title) => manager.renameSession(sessionId, title),
+          focusInput
+        ).open(),
+      onShutDownChat: () => void closeSession(chatId),
+    }),
+    [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
+  );
 
   return (
     <CopilotHomeFrame
@@ -232,10 +278,21 @@ function CopilotHomeInternal({
           project={project.project}
           projectFolderPath={project.folderPath}
           projectMissing={false}
-          controls={NO_HISTORY_CONTROLS}
+          controls={chatControls}
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
+          topBar={(startNewChat) =>
+            activeSession && (
+              <CopilotChatBar
+                title={chatTitle}
+                backendId={activeSession.backendId}
+                teammate={chatTeammateSlug ? teammateBySlug.get(chatTeammateSlug) : undefined}
+                onBack={() => void startNewChat()}
+                onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
+              />
+            )
+          }
           hintNamesCopilot
           archivedChatIds={archivedChatIds}
           // Until the chats are known the home cannot tell its layout, so it keeps the input in place and draws none.

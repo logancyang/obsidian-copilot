@@ -114,6 +114,37 @@ describe("AgentChatControls", () => {
       expect(onCopyChatLink).toHaveBeenCalledTimes(1);
     });
 
+    it("puts Rename first and Shut down after Archive chat in More actions when the new Copilot home asks for them, https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", () => {
+      const onRenameChat = jest.fn();
+      const onShutDownChat = jest.fn();
+      renderSessionControls({
+        onOpenChatNote: () => {},
+        onCopyChatLink: () => {},
+        onSetChatArchived: async () => {},
+        onRenameChat,
+        onShutDownChat,
+      });
+
+      const menu = openMoreActions();
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent)
+      ).toEqual(["Rename", "Open chat note", "Copy chat link", "Archive chat", "Shut down"]);
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename" }));
+      expect(onRenameChat).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(openMoreActions()).getByRole("menuitem", { name: "Shut down" }));
+      expect(onShutDownChat).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers neither Rename nor Shut down in More actions when they are not asked for, as in today's chat tabs", () => {
+      renderSessionControls();
+
+      const menu = openMoreActions();
+      expect(within(menu).queryByRole("menuitem", { name: "Rename" })).toBeNull();
+      expect(within(menu).queryByRole("menuitem", { name: "Shut down" })).toBeNull();
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/968 archives the open chat from the More actions menu", () => {
       const onSetChatArchived = jest.fn(async () => {});
       renderSessionControls({ onSetChatArchived });

@@ -27,6 +27,8 @@ import {
   Link,
   MessageCirclePlus,
   MoreHorizontal,
+  Power,
+  SquarePen,
 } from "lucide-react";
 import React, { useCallback, useState } from "react";
 
@@ -68,6 +70,8 @@ interface AgentChatControlsProps {
   chatArchived?: boolean;
   onSetChatArchived?: (archived: boolean) => Promise<void>;
   onReportError?: () => void;
+  onRenameChat?: () => void;
+  onShutDownChat?: () => void;
   usageMeter?: React.ReactNode;
   tasksIndicator?: React.ReactNode;
 }
@@ -91,6 +95,8 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
   chatArchived,
   onSetChatArchived,
   onReportError,
+  onRenameChat,
+  onShutDownChat,
   usageMeter,
   tasksIndicator,
 }) => {
@@ -179,6 +185,12 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" container={moreActionsBody}>
+              {onRenameChat && (
+                <DropdownMenuItem onSelect={onRenameChat}>
+                  <SquarePen />
+                  Rename
+                </DropdownMenuItem>
+              )}
               {onOpenChatNote && (
                 <DropdownMenuItem onSelect={() => void onOpenChatNote()}>
                   <FileText />
@@ -220,6 +232,12 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
                   <Archive />
                   Archive chat
                 </NeedsMessageMenuItem>
+              )}
+              {onShutDownChat && (
+                <DropdownMenuItem onSelect={onShutDownChat}>
+                  <Power />
+                  Shut down
+                </DropdownMenuItem>
               )}
               {/* A report from here names the chat's agent, model and session, so only a host with a chat offers it.
                   https://github.com/Brevilabs/obsidian-copilot-private/issues/672 */}

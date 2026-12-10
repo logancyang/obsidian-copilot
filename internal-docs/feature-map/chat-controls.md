@@ -13,6 +13,7 @@ The bar above the [chat input](chat-input.md) once a chat has a message, with `U
 - controls-more: `More actions` → `Open chat note` (once the chat is saved as a note), `Copy chat link`, `Add to bookmarks` / `Remove from bookmarks`, and `Archive chat` / `Unarchive chat`.
 - controls-archived-banner: an archived chat stays open with "This chat is archived." and `Unarchive` above the conversation, wherever it was archived from or opened. Sending a message in it, or a reply arriving in it, unarchives it.
 - controls-report: `More actions` → `Report an issue` opens [Report an issue](report-issue.md) with this chat's agent, model, and session filled in.
+- controls-copilot-home: in a chat on the [Copilot home](copilot-home.md) there is no `Chat history`; `More actions` starts with `Rename` and offers `Shut down` after `Archive chat`. `Shut down` goes back to the home and stops the chat's agent; the chat stays in the home's list.
 
 ## How to get to it
 

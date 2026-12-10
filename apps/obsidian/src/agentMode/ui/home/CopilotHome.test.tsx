@@ -11,8 +11,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import React, { useEffect } from "react";
 
 const mockFocusInput = jest.fn();
+const mockStartNewChat = jest.fn(async () => {});
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
+    {props.topBar?.(mockStartNewChat)}
     {props.aboveChat}
     {props.startScreen !== undefined && <div data-testid="start-screen-content" />}
     {props.startScreen}
@@ -38,6 +40,14 @@ const mockUseTeammates = jest.fn(
 const mockOpenProfile = jest.fn();
 const mockOpenChat = jest.fn(async (_id: string) => {});
 const LOCKED_ROSTER = { onOpen: jest.fn() };
+let mockLockedRoster: typeof LOCKED_ROSTER | undefined = LOCKED_ROSTER;
+const mockRenameModal = jest.fn();
+jest.mock("@/agentMode/ui/RenameChatModal", () => ({
+  RenameChatModal: jest.fn().mockImplementation((...args: unknown[]) => {
+    mockRenameModal(...args);
+    return { open: jest.fn() };
+  }),
+}));
 const mockFaces = jest.fn((_props: React.ComponentProps<CopilotHomeFeatures["Faces"]>) => (
   <div role="group" aria-label="Row of faces" />
 ));
@@ -52,7 +62,7 @@ const FEATURES: CopilotHomeFeatures = {
     open: mockOpenProfile,
     openChat: mockOpenChat,
     cover: (chat) => chat,
-    lockedRoster: LOCKED_ROSTER,
+    lockedRoster: mockLockedRoster,
   }),
   Faces: (props) => mockFaces(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
@@ -71,12 +81,14 @@ const HISTORY: {
   historyLoaded: boolean;
   loadChatHistory: jest.Mock;
   setChatArchived: jest.Mock;
+  closeSession: jest.Mock;
 } = {
   chatHistoryItems: [],
   archivedChatItems: [],
   historyLoaded: true,
   loadChatHistory: jest.fn(async () => {}),
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
+  closeSession: jest.fn(async (_id: string) => {}),
 };
 let mockArchivedProjects: Array<{ id: string; name: string; archivedAt?: number }> = [];
 const mockSetProjectArchived = jest.fn(async (_id: string, _archived: boolean) => {});
@@ -91,9 +103,32 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 
+const CHAT = {
+  label: "Pricing page copy" as string | null,
+  agentSlug: null as string | null,
+  chatIds: ["chats/pricing.md"],
+  onLabelChanged: () => {},
+};
+const mockRenameSession = jest.fn((_id: string, _label: string) => {});
+
 function renderHome(hasMessages: boolean, projectId = "global") {
+  const session = {
+    internalId: "session-1",
+    backendId: "claude",
+    get agentSlug() {
+      return CHAT.agentSlug;
+    },
+    hasUserVisibleMessages: () => hasMessages,
+    getLabel: () => CHAT.label,
+    subscribe: (listener: { onLabelChanged: () => void }) => {
+      CHAT.onLabelChanged = listener.onLabelChanged;
+      return () => {};
+    },
+  };
   const manager = {
-    getActiveSession: () => ({ hasUserVisibleMessages: () => hasMessages }),
+    getActiveSession: () => session,
+    renameSession: mockRenameSession,
+    getSessionChatIds: () => CHAT.chatIds,
     getActiveProjectId: () => projectId,
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
@@ -139,6 +174,7 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 const NO_IDS: ReadonlySet<string> = new Set();
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const HOUR = 60 * 60_000;
 
@@ -171,6 +207,9 @@ describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    mockLockedRoster = LOCKED_ROSTER;
+    CHAT.label = "Pricing page copy";
+    CHAT.agentSlug = null;
     HISTORY.chatHistoryItems = [];
     HISTORY.archivedChatItems = [];
     mockArchivedProjects = [];
@@ -214,8 +253,9 @@ describe("CopilotHome", () => {
         teammates: NO_TEAMMATES,
         history: HISTORY,
         openProfile: mockOpenProfile,
-        controls: {},
       });
+      expect(chatViewProps().controls).not.toHaveProperty("chatHistoryItems");
+      expect(chatViewProps().controls).not.toHaveProperty("onLoadChat");
     });
 
     it("hands the chat view the open chat's project and its folder, so a file attached in a project chat is kept with the project, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
@@ -477,6 +517,72 @@ describe("CopilotHome", () => {
       expect(screen.getByRole("button", { name: "Archived" }).getAttribute("aria-expanded")).toBe(
         "false"
       );
+    });
+
+    it(`gives a chat a top bar with Back and the chat's title, and Back goes to the home the way New chat does (${ISSUE_1136})`, () => {
+      renderHome(true);
+
+      expect(screen.getByText("Pricing page copy")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+      expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+    });
+
+    it(`shows the title the chat is renamed to, and the chat's listed title until the chat has one of its own (${ISSUE_1136})`, () => {
+      CHAT.label = null;
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/pricing.md", title: "Tighten the pricing page" }),
+      ];
+      renderHome(true);
+      const barTitle = () =>
+        screen.getByRole("button", { name: "Back" }).parentElement!.textContent;
+      expect(barTitle()).toBe("Tighten the pricing page");
+
+      CHAT.label = "Annual plan first";
+      act(() => CHAT.onLabelChanged());
+
+      expect(barTitle()).toBe("Annual plan first");
+    });
+
+    it(`opens the profile of the chat's teammate from its face, through the lock while teammates are locked (${ISSUE_1136})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      CHAT.agentSlug = "maya";
+      renderHome(true);
+
+      fireEvent.click(screen.getByRole("button", { name: "Maya" }));
+      expect(LOCKED_ROSTER.onOpen).toHaveBeenCalledWith("maya");
+
+      cleanup();
+      mockLockedRoster = undefined;
+      renderHome(true);
+      fireEvent.click(screen.getByRole("button", { name: "Maya" }));
+      expect(mockOpenProfile).toHaveBeenCalledWith("maya");
+    });
+
+    it(`renames the open chat from More actions and puts the cursor back in its input once the dialog closes (${ISSUE_1136})`, () => {
+      renderHome(true);
+
+      act(() => chatViewProps().controls?.onRenameChat?.());
+      const [, title, onRename, onClosed] = mockRenameModal.mock.lastCall as [
+        unknown,
+        string,
+        (title: string) => Promise<void>,
+        () => void,
+      ];
+      void onRename("Annual plan first");
+      onClosed();
+
+      expect(title).toBe("Pricing page copy");
+      expect(mockRenameSession).toHaveBeenCalledWith("session-1", "Annual plan first");
+      expect(mockFocusInput).toHaveBeenCalled();
+    });
+
+    it(`shuts down the open chat from More actions (${ISSUE_1136})`, () => {
+      renderHome(true);
+
+      chatViewProps().controls?.onShutDownChat?.();
+
+      expect(HISTORY.closeSession).toHaveBeenCalledWith("chats/pricing.md");
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
