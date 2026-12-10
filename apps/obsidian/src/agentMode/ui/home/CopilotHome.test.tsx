@@ -165,7 +165,7 @@ let observed: { target: Element; callback: IntersectionObserverCallback }[] = []
 
 function reachListEnd() {
   for (const { target, callback } of observed) {
-    if (target.getAttribute("aria-hidden") === "true") {
+    if (target === target.parentElement?.lastElementChild) {
       callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
     }
   }
