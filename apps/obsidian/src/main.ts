@@ -154,10 +154,12 @@ import {
 } from "@/services/startupMigration";
 import { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import {
+  extractChatDate,
   extractChatLastAccessedAtMs,
   extractChatTitle,
   fileToHistoryItem,
   filterChatHistoryFiles,
+  stampLastAccessedAt,
 } from "@/utils/chatHistoryUtils";
 import { RecentUsageManager } from "@/utils/recentUsageManager";
 import { listMarkdownFiles, readFrontmatterViaAdapter, trashFile } from "@/utils/vaultAdapterUtils";
@@ -1237,21 +1239,12 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       }
 
       let persistedAtMs = timestampToPersist;
+      const createdAtMs = extractChatDate(this.app, file).getTime();
 
       await this.app.fileManager.processFrontMatter(
         file,
         (frontmatter: Record<string, unknown>) => {
-          const existingValue = Number(frontmatter.lastAccessedAt);
-          const existingAtMs =
-            Number.isFinite(existingValue) && existingValue > 0 ? existingValue : 0;
-
-          persistedAtMs = Math.max(existingAtMs, timestampToPersist);
-
-          if (existingAtMs === persistedAtMs) {
-            return;
-          }
-
-          frontmatter.lastAccessedAt = persistedAtMs;
+          persistedAtMs = stampLastAccessedAt(frontmatter, timestampToPersist, createdAtMs);
         }
       );
 

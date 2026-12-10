@@ -165,11 +165,13 @@ export type DescriptorResolver = (id: BackendId) => BackendDescriptor | undefine
 export interface PinnedChat {
   id: string;
   pinnedAt?: number;
+  keptFrom?: number;
 }
 
 export interface ArchivedChat {
   id: string;
   archivedAt?: number;
+  keptFrom?: number;
 }
 
 export interface ReplaceSessionOptions {
@@ -291,6 +293,7 @@ export class AgentSessionManager {
       replacedSessionId?: string;
       carriedMessages?: number;
       repliedThisRun?: boolean;
+      lastReplyAtMs?: number;
     }
   >();
 
@@ -450,6 +453,12 @@ export class AgentSessionManager {
               sessionId: ref?.sessionId,
               pinnedAt: parseChatTimestamp(frontmatter?.pinnedAt),
               archivedAt: parseChatTimestamp(frontmatter?.archivedAt),
+              // A chat answered before its note kept a reply time ages from the note's last-active time; opening it
+              // writes that time as its reply time first. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+              lastReplyAt:
+                parseChatTimestamp(frontmatter?.lastReplyAt) ??
+                parseChatTimestamp(frontmatter?.lastAccessedAt),
+              keptFrom: parseChatTimestamp(frontmatter?.keptFrom),
               ...(liveAttentionPaths.has(item.id) ? { needsAttention: true } : {}),
             },
             backendId: ref?.backendId,
@@ -714,8 +723,11 @@ export class AgentSessionManager {
     // The pin lives in the chat's note, so a chat that has none is saved as one first.
     // https://github.com/logancyang/obsidian-copilot/issues/3195
     const path = await this.ensureChatNote(id);
-    await persistence.setPinnedAt(path, pinned ? pinnedAt : null);
-    return { id: path, pinnedAt: pinned ? pinnedAt : undefined };
+    // An unpinned chat stays listed for 48 hours however old its last reply is.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    const keptFrom = pinned ? undefined : Date.now();
+    await persistence.setPinnedAt(path, pinned ? pinnedAt : null, keptFrom);
+    return { id: path, pinnedAt: pinned ? pinnedAt : undefined, keptFrom };
   }
 
   async setChatArchived(id: string, archived: boolean): Promise<ArchivedChat> {
@@ -725,9 +737,12 @@ export class AgentSessionManager {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/805
     const path = await this.ensureChatNote(id);
     const archivedAt = archived ? Date.now() : null;
-    await persistence.setArchivedAt(path, archivedAt);
+    // An unarchived chat stays listed for 48 hours however old its last reply is.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    const keptFrom = archived ? undefined : Date.now();
+    await persistence.setArchivedAt(path, archivedAt, keptFrom);
     this.markHistoryChanged();
-    return { id: path, archivedAt: archivedAt ?? undefined };
+    return { id: path, archivedAt: archivedAt ?? undefined, keptFrom };
   }
 
   async ensureChatNote(id: string): Promise<string> {
@@ -2312,7 +2327,8 @@ export class AgentSessionManager {
       state.withholdsSessionId ? null : (loaded.sessionId ?? null),
       loaded.messages,
       loaded.usage ?? null,
-      session.getNoteChatStates()
+      session.getNoteChatStates(),
+      state.lastReplyAtMs
     );
   }
 
@@ -2783,7 +2799,14 @@ export class AgentSessionManager {
     const sessionId = state.withholdsSessionId ? null : session.getBackendSessionId();
     const usage = session.getSessionUsage();
     const chatStates = session.getNoteChatStates();
-    const signature = this.saveSignature(label, sessionId, messages, usage, chatStates);
+    const signature = this.saveSignature(
+      label,
+      sessionId,
+      messages,
+      usage,
+      chatStates,
+      state.lastReplyAtMs
+    );
     if (state.signature === signature) {
       return state.source ?? null;
     }
@@ -2798,6 +2821,7 @@ export class AgentSessionManager {
       carriedMessages: state.withholdsSessionId ? undefined : state.carriedMessages,
       agent: session.agentSlug,
       chatStates,
+      lastReplyAt: state.lastReplyAtMs,
     });
     if (result) {
       state.source = this.app.vault.getAbstractFileByPath(result.path) ?? result;
@@ -2817,7 +2841,8 @@ export class AgentSessionManager {
     sessionId: string | null,
     messages: readonly AgentChatMessage[],
     usage: SessionUsage | null,
-    chatStates: SavedChatStates
+    chatStates: SavedChatStates,
+    lastReplyAtMs: number | undefined
   ): string {
     const last = messages[messages.length - 1];
     // The note lists each reply's tools, so a tool call that adds no text still needs a save.
@@ -2832,7 +2857,7 @@ export class AgentSessionManager {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/941
     return `${label ?? ""}-${sessionId ?? ""}-${messages.length}-${
       last?.message ?? ""
-    }-${toolsSig}-${last?.memorySaves?.length ?? 0}-${mentionsSig}-${usage?.updatedAt ?? ""}-${JSON.stringify(chatStates)}`;
+    }-${toolsSig}-${last?.memorySaves?.length ?? 0}-${mentionsSig}-${usage?.updatedAt ?? ""}-${JSON.stringify(chatStates)}-${lastReplyAtMs ?? ""}`;
   }
 
   private async drainAutoSave(session: AgentSession): Promise<void> {
@@ -2925,12 +2950,17 @@ export class AgentSessionManager {
   }
 
   private recordTurnEnd(session: AgentSession): void {
+    const state = this.getSessionState(session.internalId);
+    const atMs = Date.now();
+    // Another device lists a chat by the reply time in its note, and the reply's text can be saved before its turn ends.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    state.lastReplyAtMs = atMs;
+    this.scheduleAutoSave(session);
     const index = this.opts.sessionIndex;
     if (!index) return;
     const reply = this.summarizeReply(session);
-    this.getSessionState(session.internalId).repliedThisRun = true;
+    state.repliedThisRun = true;
     const replyFiles = this.takeUnlistedFileChanges(session);
-    const atMs = Date.now();
     const record = async () => {
       // A first turn can end before its debounced index entry is written, and the reply needs that entry.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059

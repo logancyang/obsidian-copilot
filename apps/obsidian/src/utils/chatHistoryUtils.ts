@@ -129,6 +129,22 @@ export function extractChatLastAccessedAtMs(app: App, file: TFile): number | nul
   return null;
 }
 
+// Opening a chat moves its last-active time, which stands in for the reply time of a chat whose note has none, so the
+// note keeps the old time as its reply time first. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+export function stampLastAccessedAt(
+  frontmatter: Record<string, unknown>,
+  atMs: number,
+  createdAtMs: number
+): number {
+  const existingValue = Number(frontmatter.lastAccessedAt);
+  const existingAtMs = Number.isFinite(existingValue) && existingValue > 0 ? existingValue : 0;
+  const stampedAtMs = Math.max(existingAtMs, atMs);
+  if (stampedAtMs === existingAtMs) return stampedAtMs;
+  frontmatter.lastReplyAt ??= existingAtMs || createdAtMs;
+  frontmatter.lastAccessedAt = stampedAtMs;
+  return stampedAtMs;
+}
+
 export function parseChatTimestamp(raw: unknown): number | undefined {
   const value = typeof raw === "string" ? Number(raw) : raw;
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;

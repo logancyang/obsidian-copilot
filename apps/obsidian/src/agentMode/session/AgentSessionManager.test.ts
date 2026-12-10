@@ -927,6 +927,8 @@ interface FakeFrontmatter {
   projectId?: string;
   pinnedAt?: number;
   archivedAt?: number;
+  lastReplyAt?: number;
+  keptFrom?: number;
 }
 
 function makeIndexStorage() {
@@ -948,6 +950,7 @@ const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
+const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
 function buildIndexedManager(storage = makeIndexStorage()) {
@@ -6249,6 +6252,25 @@ describe("AgentSessionManager", () => {
     });
 
     describe("saveActiveSession()", () => {
+      it(`writes the time of the chat's last reply into its note, even when the reply's text was saved before its turn ended (${ISSUE_1135})`, async () => {
+        const { mgr, saveSession } = savedNoteFixture(true);
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        handle.setMessages([{ message: "Question" }, { message: "Answer" }]);
+        await mgr.saveActiveSession();
+        const repliedAt = 1_760_000_000_000;
+        jest.setSystemTime(repliedAt);
+
+        endTurn(session);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(saveSession).toHaveBeenLastCalledWith(
+          expect.anything(),
+          session.backendId,
+          expect.objectContaining({ lastReplyAt: repliedAt })
+        );
+      });
+
       it("persists the active chat's messages and returns the saved note path", async () => {
         const { mgr, saveSession } = savedNoteFixture();
         const session = await mgr.createSession();
@@ -6942,6 +6964,44 @@ describe("AgentSessionManager", () => {
         expect(titles.sort()).toEqual(["Global chat", "Shelved project chat"]);
       });
 
+      it(`lists the reply time and the time it stays listed from that a chat's note carries, as another device wrote them (${ISSUE_1135})`, async () => {
+        const { manager } = buildHistoryHarness({
+          files: {
+            "chats/agent__synced.md": {
+              epoch: 1_000,
+              backendId: "opencode",
+              lastAccessedAt: 9_000,
+              lastReplyAt: 5_000,
+              keptFrom: 6_000,
+            },
+          },
+        });
+
+        const [item] = await manager.getChatHistoryItems(EVERY_CHAT_SCOPE);
+
+        expect(item).toMatchObject({ lastReplyAt: 5_000, keptFrom: 6_000 });
+      });
+
+      it(`lists a chat whose note has no reply time, as 4.1.2 left it, by the note's last-active time, and one with neither by none (${ISSUE_1135})`, async () => {
+        const { manager } = buildHistoryHarness({
+          files: {
+            "chats/agent__opened.md": {
+              epoch: 1_000,
+              backendId: "opencode",
+              lastAccessedAt: 3_000,
+            },
+            "chats/agent__never-opened.md": { epoch: 1_000, backendId: "opencode" },
+          },
+        });
+
+        const items = await manager.getChatHistoryItems(EVERY_CHAT_SCOPE);
+
+        expect(items.map((item) => [item.id, item.lastReplyAt])).toEqual([
+          ["chats/agent__opened.md", 3_000],
+          ["chats/agent__never-opened.md", undefined],
+        ]);
+      });
+
       it(`lists the time of a chat's last message, sent or replied, and not when it was last opened (${ISSUE_1134})`, async () => {
         const { mgr } = buildIndexedManager();
         const { active, background } = await createActiveAndBackgroundSessions(mgr);
@@ -7580,7 +7640,11 @@ describe("AgentSessionManager", () => {
         const pinned = await manager.setChatPinned("chats/agent__a.md", true);
 
         expect(pinned).toEqual({ id: "chats/agent__a.md", pinnedAt: PINNED_AT });
-        expect(persistence.setPinnedAt).toHaveBeenCalledWith("chats/agent__a.md", PINNED_AT);
+        expect(persistence.setPinnedAt).toHaveBeenCalledWith(
+          "chats/agent__a.md",
+          PINNED_AT,
+          undefined
+        );
       });
 
       it("pins a saved chat at the given time instead of now for https://github.com/Brevilabs/obsidian-copilot-private/issues/811", async () => {
@@ -7592,18 +7656,23 @@ describe("AgentSessionManager", () => {
         const pinned = await manager.setChatPinned("chats/agent__a.md", true, 2_500);
 
         expect(pinned).toEqual({ id: "chats/agent__a.md", pinnedAt: 2_500 });
-        expect(persistence.setPinnedAt).toHaveBeenCalledWith("chats/agent__a.md", 2_500);
+        expect(persistence.setPinnedAt).toHaveBeenCalledWith("chats/agent__a.md", 2_500, undefined);
       });
 
-      it("unpins a saved chat by clearing the pin from its note", async () => {
+      it(`unpins a saved chat by clearing the pin from its note and keeping it listed from now, in the same write (${ISSUE_1135})`, async () => {
         const { manager, persistence } = buildHistoryHarness({
           files: { "chats/agent__a.md": { epoch: 1_000, backendId: "opencode", pinnedAt: 4_000 } },
         });
+        freezeNow();
 
         const unpinned = await manager.setChatPinned("chats/agent__a.md", false);
 
-        expect(unpinned).toEqual({ id: "chats/agent__a.md", pinnedAt: undefined });
-        expect(persistence.setPinnedAt).toHaveBeenCalledWith("chats/agent__a.md", null);
+        expect(unpinned).toEqual({
+          id: "chats/agent__a.md",
+          pinnedAt: undefined,
+          keptFrom: PINNED_AT,
+        });
+        expect(persistence.setPinnedAt).toHaveBeenCalledWith("chats/agent__a.md", null, PINNED_AT);
       });
 
       it("https://github.com/logancyang/obsidian-copilot/issues/3195 saves a live chat that has no note yet and pins the new note instead of the unsaved chat", async () => {
@@ -7619,7 +7688,7 @@ describe("AgentSessionManager", () => {
           session.backendId,
           expect.anything()
         );
-        expect(setPinnedAt).toHaveBeenCalledWith("chats/saved.md", PINNED_AT);
+        expect(setPinnedAt).toHaveBeenCalledWith("chats/saved.md", PINNED_AT, undefined);
         expect(pinned).toEqual({ id: "chats/saved.md", pinnedAt: PINNED_AT });
       });
 
@@ -7645,7 +7714,11 @@ describe("AgentSessionManager", () => {
           "opencode",
           expect.objectContaining({ sessionId: "closed" })
         );
-        expect(persistence.setPinnedAt).toHaveBeenCalledWith("chats/agent__saved.md", PINNED_AT);
+        expect(persistence.setPinnedAt).toHaveBeenCalledWith(
+          "chats/agent__saved.md",
+          PINNED_AT,
+          undefined
+        );
         expect(pinned).toEqual({ id: "chats/agent__saved.md", pinnedAt: PINNED_AT });
       });
 
@@ -7689,7 +7762,11 @@ describe("AgentSessionManager", () => {
         const archived = await manager.setChatArchived("chats/agent__a.md", true);
 
         expect(archived).toEqual({ id: "chats/agent__a.md", archivedAt: ARCHIVED_AT });
-        expect(persistence.setArchivedAt).toHaveBeenCalledWith("chats/agent__a.md", ARCHIVED_AT);
+        expect(persistence.setArchivedAt).toHaveBeenCalledWith(
+          "chats/agent__a.md",
+          ARCHIVED_AT,
+          undefined
+        );
       });
 
       it("marks chat history changed once the archive is written, so a list watching chat history reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
@@ -7703,7 +7780,7 @@ describe("AgentSessionManager", () => {
         expect(manager.getHistoryRevision()).toBe(before + 1);
       });
 
-      it("unarchives a saved chat by clearing the archive time from its note", async () => {
+      it(`unarchives a saved chat by clearing the archive time from its note and keeping it listed from now, in the same write (${ISSUE_1135})`, async () => {
         const { manager, persistence } = buildHistoryHarness({
           files: {
             "chats/agent__a.md": { epoch: 1_000, backendId: "opencode", archivedAt: 4_000 },
@@ -7712,8 +7789,16 @@ describe("AgentSessionManager", () => {
 
         const restored = await manager.setChatArchived("chats/agent__a.md", false);
 
-        expect(restored).toEqual({ id: "chats/agent__a.md", archivedAt: undefined });
-        expect(persistence.setArchivedAt).toHaveBeenCalledWith("chats/agent__a.md", null);
+        expect(restored).toEqual({
+          id: "chats/agent__a.md",
+          archivedAt: undefined,
+          keptFrom: ARCHIVED_AT,
+        });
+        expect(persistence.setArchivedAt).toHaveBeenCalledWith(
+          "chats/agent__a.md",
+          null,
+          ARCHIVED_AT
+        );
       });
 
       it("saves a live chat that has no note yet and archives the new note instead of the unsaved chat", async () => {
@@ -7728,7 +7813,7 @@ describe("AgentSessionManager", () => {
 
         const archived = await mgr.setChatArchived(nativeIdOf(session), true);
 
-        expect(setArchivedAt).toHaveBeenCalledWith("chats/saved.md", ARCHIVED_AT);
+        expect(setArchivedAt).toHaveBeenCalledWith("chats/saved.md", ARCHIVED_AT, undefined);
         expect(archived).toEqual({ id: "chats/saved.md", archivedAt: ARCHIVED_AT });
       });
     });

@@ -42,6 +42,7 @@ export interface AskedConversation {
 
 interface AgentSessionIndexFile {
   version: 1;
+  replyTimesCopied: true;
   entries: AgentSessionIndexEntry[];
   askedConversations: unknown[];
 }
@@ -419,6 +420,9 @@ export class AgentSessionIndex {
         const entry = sanitizeEntry(candidate);
         if (entry) this.entries.set(entryKey(entry.backendId, entry.sessionId), entry);
       }
+      // A chat last answered before reply times were kept ages from its last-active time once; a later open must not
+      // move it, so only an index no build has copied yet is copied. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+      if (raw.replyTimesCopied !== true) this.copyReplyTimes();
       const asked = Array.isArray(raw.askedConversations) ? raw.askedConversations : [];
       for (const candidate of asked) {
         const conversation = sanitizeAskedConversation(candidate);
@@ -432,6 +436,15 @@ export class AgentSessionIndex {
     } catch (e) {
       logWarn(`[AgentMode] failed to load agent session index at ${this.filePath}`, e);
     }
+  }
+
+  private copyReplyTimes(): void {
+    for (const [key, entry] of this.entries) {
+      if (entry.lastReplyAtMs === undefined) {
+        this.entries.set(key, { ...entry, lastReplyAtMs: entry.lastAccessedAtMs });
+      }
+    }
+    this.scheduleSave();
   }
 
   private scheduleSave(): void {
@@ -460,6 +473,7 @@ export class AgentSessionIndex {
     );
     const file: AgentSessionIndexFile = {
       version: 1,
+      replyTimesCopied: true,
       entries: Array.from(this.entries.values()),
       // The file names the asked teammate teammate, while the code still calls it agent.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1000

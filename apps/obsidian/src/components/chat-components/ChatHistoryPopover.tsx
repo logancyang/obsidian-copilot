@@ -40,6 +40,7 @@ export interface ChatHistoryItem {
   unread?: true;
   lastReplyAt?: number;
   lastMessageAt?: number;
+  keptFrom?: number;
   reply?: ChatReply;
   changedFiles?: readonly ChatChangedFile[];
 }
