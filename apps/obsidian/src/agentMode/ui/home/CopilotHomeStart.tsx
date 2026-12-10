@@ -21,11 +21,11 @@ export function CopilotHomeStart({
   return (
     <div
       ref={setRootEl}
-      className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-px-2 tw-pb-2"
+      className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-pb-2"
     >
       <div className={cn("tw-flex tw-w-full tw-flex-col", greeting && "tw-my-auto")}>
         {greeting && !short && (
-          <div className="tw-text-center tw-text-ui-medium tw-font-semibold tw-text-normal">
+          <div className="tw-mb-2 tw-text-center tw-text-ui-medium tw-font-semibold tw-text-normal">
             {HOME_GREETING}
           </div>
         )}

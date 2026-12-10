@@ -351,7 +351,7 @@ function FaceRow({
       ref={rowRef}
       role="group"
       aria-labelledby={labelledBy}
-      className={cn("tw-mt-3 tw-flex tw-w-full tw-justify-center", ROW_GAP_CLASS)}
+      className={cn(!filled && "tw-mt-3", "tw-flex tw-w-full tw-justify-center", ROW_GAP_CLASS)}
     >
       {withCopilot && (
         <RosterCell
