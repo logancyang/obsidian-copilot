@@ -36,12 +36,8 @@ export interface AgentHomeSelection {
   defaultSlug: string | null;
 }
 
-export function agentComposerHint(
-  agent: CustomAgent | null,
-  namesCopilot = false
-): string | undefined {
-  const name = agent?.name ?? (namesCopilot ? "Copilot" : undefined);
-  return name && `Ask ${name} anything • @ to add context • / for commands`;
+export function agentComposerHint(agent: CustomAgent | null): string | undefined {
+  return agent ? `Ask ${agent.name} anything • @ to add context • / for commands` : undefined;
 }
 
 // Faces read the agent list wherever they show, so a new face alone does not rebuild a new chat and drop the model picked for it.

@@ -242,7 +242,13 @@ function TeammateRow({
           >
             <MoreHorizontal className="tw-size-3.5" />
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="tw-w-[170px] tw-shadow-[shadow:var(--menu-shadow)]">
+          {/* The design lays the actions over their button: 33 px past its right edge and 9 px below its top.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1132 */}
+          <DropdownMenuSubContent
+            sideOffset={-55}
+            alignOffset={9}
+            className="tw-w-[170px] tw-shadow-[shadow:var(--menu-shadow)]"
+          >
             <DropdownMenuItem onSelect={onTogglePin} className={ACTIONS_MENU_ITEM_CLASS}>
               {agent.pinnedAt === null ? <Pin /> : <PinOff />}
               {agent.pinnedAt === null ? "Pin" : "Unpin"}
