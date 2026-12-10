@@ -473,11 +473,14 @@ describe("CopilotSearchModal", () => {
         expect(openCopilotSettings).toHaveBeenCalledWith(modal.app, expect.anything(), "miyo");
       });
 
-      it(`on the new home for a license without Copilot search, lists the chats and actions with no Notes group (${HOME_ISSUE})`, async () => {
+      it(`on the new home for a license without Copilot search, lists the chats and actions with no Notes group, and its search box promises no notes (${HOME_ISSUE})`, async () => {
         const modal = openOnHomeWithout("hidden");
         await typeAndWait(modal, "launch");
 
         expect(groups(modal).map(([heading]) => heading)).toEqual(["Chats", "Actions"]);
+        expect(dialog(modal).getByRole("combobox").getAttribute("placeholder")).toBe(
+          "Search chats and actions..."
+        );
       });
 
       it("shows the prompt and no preview when the vault has no file to list", () => {

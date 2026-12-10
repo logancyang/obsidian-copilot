@@ -19,6 +19,7 @@ import type { Root } from "react-dom/client";
 
 export const COPILOT_SEARCH_PLACEHOLDER = "Search notes by meaning...";
 export const COPILOT_SEARCH_HOME_PLACEHOLDER = "Search chats, notes and actions...";
+const COPILOT_SEARCH_HOME_NO_NOTES_PLACEHOLDER = "Search chats and actions...";
 export const COPILOT_SEARCH_PROMPT = "Type what the note is about.";
 export const COPILOT_SEARCH_NO_MATCHES = "No matching notes.";
 export const COPILOT_SEARCH_NOT_REGISTERED =
@@ -170,6 +171,15 @@ export class CopilotSearchModal extends Modal {
     return this.noteSearch?.recentFiles ?? EMPTY_MIYO_NOTE_MATCHES;
   }
 
+  private get placeholder(): string {
+    if (!this.home) return COPILOT_SEARCH_PLACEHOLDER;
+    // A license without Copilot search gets no Notes group, so the search box does not offer notes either.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    return this.missingNotes === "hidden"
+      ? COPILOT_SEARCH_HOME_NO_NOTES_PLACEHOLDER
+      : COPILOT_SEARCH_HOME_PLACEHOLDER;
+  }
+
   private get loading(): boolean {
     return this.running !== null && this.wantedQuery !== "";
   }
@@ -231,7 +241,7 @@ export class CopilotSearchModal extends Modal {
     this.root?.render(
       createElement(CopilotSearchDialog, {
         query: this.query,
-        placeholder: this.home ? COPILOT_SEARCH_HOME_PLACEHOLDER : COPILOT_SEARCH_PLACEHOLDER,
+        placeholder: this.placeholder,
         rows: this.rowViews,
         heading: this.heading,
         activeIndex: this.activeIndex,
