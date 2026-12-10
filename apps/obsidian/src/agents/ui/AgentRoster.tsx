@@ -202,7 +202,7 @@ export function AgentRoster({
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   if (layout === "row") {
     return (
-      <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center tw-pb-1.5">
+      <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center tw-px-1.5 tw-pb-1.5">
         {row}
         <span id={labelId} hidden>
           {ROSTER_QUESTION}

@@ -799,22 +799,32 @@ describe("AgentRoster", () => {
       expect(seat?.classList.contains("tw-border-[color:var(--text-faint)]")).toBe(true);
     });
 
-    it(`on the row layout fits three teammates, +N More and New in the 351px row of a 375px pane, and two in the 276px row of a 300px pane, as 58px cells 2px apart allow (${HOME_ISSUE})`, () => {
+    it(`on the row layout keeps 6px clear at each side and below the row, inside which the 363px row of a 375px pane fits four teammates, +N More and New, and the 288px row of a 300px pane fits two, as 58px cells 2px apart allow (${HOME_ISSUE})`, () => {
       const { unmount } = renderRoster({
         layout: "row",
         agents: TWELVE,
         selectedSlug: "coco",
-        width: 351,
+        width: 363,
         newAgent: NEW_AGENT,
       });
-      expect(rowNames()).toEqual(["Coco", "Maya", "Leo", "Show 9 more teammates", "New teammate"]);
+      const area = screen.getByRole("group").parentElement;
+      expect(area?.classList.contains("tw-px-1.5")).toBe(true);
+      expect(area?.classList.contains("tw-pb-1.5")).toBe(true);
+      expect(rowNames()).toEqual([
+        "Coco",
+        "Maya",
+        "Leo",
+        "Nora",
+        "Show 8 more teammates",
+        "New teammate",
+      ]);
       unmount();
 
       renderRoster({
         layout: "row",
         agents: TWELVE,
         selectedSlug: "coco",
-        width: 276,
+        width: 288,
         newAgent: NEW_AGENT,
       });
       expect(rowNames()).toEqual(["Coco", "Maya", "Show 10 more teammates", "New teammate"]);
