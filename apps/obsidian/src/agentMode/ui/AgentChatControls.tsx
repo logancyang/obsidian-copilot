@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -220,6 +221,9 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
                     Add to bookmarks
                   </NeedsMessageMenuItem>
                 ))}
+              {/* The new Copilot home's menu sets the chat's archive and shut-down actions apart, as its design draws.
+                  https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
+              {onShutDownChat && <DropdownMenuSeparator className="tw-mx-1.5" />}
               {onSetChatArchived ? (
                 <DropdownMenuItem
                   onSelect={() => safeAsyncHandler(onSetChatArchived)(!chatArchived)}
