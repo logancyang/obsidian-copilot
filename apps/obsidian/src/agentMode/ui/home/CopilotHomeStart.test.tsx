@@ -69,6 +69,14 @@ describe("CopilotHomeStart", () => {
       expect(greeting.classList.contains("tw-pb-2.5")).toBe(true);
     });
 
+    it(`keeps the greeting 14px above the row of faces, with no gap above it, when every chat is archived and only Archived is listed, as the design board does (${ISSUE_1134})`, () => {
+      renderStart(true, <div role="group" aria-label="Archived" />, true);
+
+      const greeting = screen.getByText("What can I do for you?");
+      expect(greeting.classList.contains("tw-pb-3.5")).toBe(true);
+      expect(greeting.classList.contains("tw-pt-[18px]")).toBe(false);
+    });
+
     it(`shows only the row of faces, with no greeting, when not asked to (${ISSUE})`, () => {
       renderStart(false);
 

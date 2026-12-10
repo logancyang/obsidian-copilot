@@ -90,7 +90,7 @@ function ArchivedChatRow({
     <div
       ref={rootRef}
       data-recent-chat-card=""
-      className="tw-group tw-flex tw-shrink-0 tw-items-center tw-rounded-[6px] focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover"
+      className="tw-group tw-relative tw-flex tw-shrink-0 tw-items-center tw-rounded-[6px] focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover"
     >
       <button
         type="button"
@@ -115,13 +115,16 @@ function ArchivedChatRow({
           {formatCompactRelativeTime(chatLastMessageAt(item))}
         </span>
       </button>
-      {/* The row's text gives the button its own width, so it never sits over the title.
+      {/* The row's text gives the button its own width, so it never sits over the title. At rest it leaves the flow
+          unseen but stays in the tab order, so Shift+Tab from the next row reaches it.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
       <RowActionButton
         label="Unarchive"
         className={cn(
           HOME_ROW_BUTTON_CLASS,
-          "tw-mr-2 tw-hidden tw-shrink-0 group-focus-within:tw-flex group-hover:tw-flex"
+          "tw-pointer-events-none tw-absolute tw-mr-2 tw-shrink-0 tw-opacity-0",
+          "group-focus-within:tw-pointer-events-auto group-focus-within:tw-static group-focus-within:tw-opacity-100",
+          "group-hover:tw-pointer-events-auto group-hover:tw-static group-hover:tw-opacity-100"
         )}
         onClick={() => onUnarchive(item.id)}
       >

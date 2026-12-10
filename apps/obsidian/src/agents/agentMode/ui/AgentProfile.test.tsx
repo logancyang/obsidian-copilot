@@ -38,6 +38,7 @@ jest.mock("@/agents/ui/AgentDeleteModal", () => ({
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/940";
 const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
+const ARCHIVED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 
 const setRequestUrlImpl = (
   obsidian as unknown as { __setRequestUrlImpl: (impl: jest.Mock) => void }
@@ -445,11 +446,13 @@ describe("AgentProfile", () => {
       gate = "full",
       needsSetup = new Map(),
       chatHistoryItems = [],
+      archivedChatItems = [],
     }: {
       isLanding?: boolean;
       gate?: AgentHomeTeammates["gate"];
       needsSetup?: AgentHomeTeammates["needsSetup"];
       chatHistoryItems?: ChatHistoryItem[];
+      archivedChatItems?: ChatHistoryItem[];
     } = {}) {
       await setCustomAgentsAccess("team");
       const vault = createFakeAgentVault();
@@ -494,7 +497,7 @@ describe("AgentProfile", () => {
                   sessionId: "session-1",
                   chatInputId: "input-1",
                   isLanding,
-                  history: { chatHistoryItems, loadChat },
+                  history: { chatHistoryItems, archivedChatItems, loadChat },
                 }}
               />
             </TooltipProvider>
@@ -550,6 +553,21 @@ describe("AgentProfile", () => {
       const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
       const { profile, loadChat } = await setupHome({
         chatHistoryItems: [chat],
+        needsSetup: new Map([["coco", { kind: "coding_agent", backendId: "claude" }]]),
+      });
+
+      await act(async () => {
+        await profile().openChat("a.md");
+      });
+
+      expect(loadChat).not.toHaveBeenCalled();
+      expect(profile().agent?.slug).toBe("coco");
+    });
+
+    it(`opens the teammate's profile instead of an archived chat whose coding agent must be set up first, as the new home's Archived view opens it (${ARCHIVED_ISSUE})`, async () => {
+      const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
+      const { profile, loadChat } = await setupHome({
+        archivedChatItems: [chat],
         needsSetup: new Map([["coco", { kind: "coding_agent", backendId: "claude" }]]),
       });
 

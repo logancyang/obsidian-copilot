@@ -203,7 +203,7 @@ export interface AgentHomeProfileOptions {
   chatInputId: string;
   isLanding: boolean;
   teammates: AgentHomeTeammates;
-  history: Pick<AgentHistoryControls, "chatHistoryItems" | "loadChat">;
+  history: Pick<AgentHistoryControls, "chatHistoryItems" | "archivedChatItems" | "loadChat">;
 }
 
 export interface AgentHomeProfile extends AgentProfileRoute {
@@ -235,15 +235,15 @@ export function useAgentHomeProfile({
     (slug: string) => void openLockedAgentProfile(app, () => open(slug)),
     [app, open]
   );
-  const { chatHistoryItems, loadChat } = history;
+  const { chatHistoryItems, archivedChatItems, loadChat } = history;
   const openChat = useCallback(
     async (id: string) => {
-      const chat = chatHistoryItems.find((item) => item.id === id);
+      const chat = [...chatHistoryItems, ...archivedChatItems].find((item) => item.id === id);
       const slug = chat && agentToSetUpBeforeChat(chat, needsSetup);
       if (slug) open(slug);
       else await loadChat(id);
     },
-    [chatHistoryItems, needsSetup, open, loadChat]
+    [chatHistoryItems, archivedChatItems, needsSetup, open, loadChat]
   );
   const leave = useCallback(() => {
     markProfileClosedByUser();
