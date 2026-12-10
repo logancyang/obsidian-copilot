@@ -542,6 +542,46 @@ describe("useAgentHomeSelection", () => {
       expect(jest.mocked(switchAgent).mock.calls).toEqual([[onSonnet], [onHighEffort]]);
     });
 
+    it(`names the teammate it is about to pick from the first render, so the home never shows no pick before the chat moves, while a teammate must stay picked (${HOME_ISSUE})`, () => {
+      rememberLastAgent("maya");
+      const { store } = fakeAgentStore([COCO, MAYA]);
+      const switchAgent = jest.fn(() => new Promise<void>(() => {}));
+      const shown: (string | null)[] = [];
+
+      renderHook(() => {
+        const selection = useAgentHomeSelection(store, NEW_CHAT, switchAgent, ALL_RUN_HERE, true);
+        shown.push(selection.selected?.slug ?? null);
+        return selection;
+      });
+
+      expect(shown[0]).toBe("maya");
+      expect(shown).not.toContain(null);
+      expect(switchAgent.mock.calls).toEqual([[MAYA]]);
+    });
+
+    it(`tries Copilot once and stops when no teammate can chat and Copilot's chat cannot start either, while a teammate must stay picked (${HOME_ISSUE})`, async () => {
+      const { store } = fakeAgentStore([MAYA]);
+      const switchAgent = jest.fn(
+        (): Promise<void> =>
+          switchAgent.mock.calls.length === 1
+            ? Promise.reject(new Error("Claude isn't set up."))
+            : new Promise(() => {})
+      );
+      const { result } = renderTeammatePickedSelection(
+        store,
+        { ...NEW_CHAT, agentSlug: "maya" },
+        switchAgent,
+        new Set(["maya"])
+      );
+
+      await act(() => result.current.select(null));
+
+      expect(switchAgent.mock.calls).toEqual([[null]]);
+      expect(Notice).toHaveBeenCalledWith(
+        "Couldn't start a chat with Copilot. Claude isn't set up."
+      );
+    });
+
     it(`picks the last chat's teammate for a new chat while a teammate must stay picked, as on the Copilot home (${HOME_ISSUE})`, () => {
       rememberLastAgent("maya");
       const { store } = fakeAgentStore([COCO, MAYA]);
@@ -624,19 +664,20 @@ describe("useAgentHomeSelection", () => {
       expect(switchAgent).toHaveBeenLastCalledWith(null);
     });
 
-    it(`picks the next teammate, without trying the same one again, when the picked one's chat cannot start while a teammate must stay picked (${HOME_ISSUE})`, async () => {
+    it(`picks the next teammate, without trying the same one again or Copilot in between, when the picked one's chat cannot start while a teammate must stay picked (${HOME_ISSUE})`, async () => {
       const { store } = fakeAgentStore([COCO, MAYA]);
-      let backOnCopilot!: Promise<void>;
-      const switchAgent = jest.fn((picked: CustomAgent | null) => {
-        if (picked === COCO) return Promise.reject(new Error("Codex isn't set up."));
-        if (picked === null) return (backOnCopilot = Promise.resolve());
-        return new Promise<void>(() => {});
-      });
+      const switchAgent = jest.fn((picked: CustomAgent | null) =>
+        picked === COCO
+          ? Promise.reject(new Error("Codex isn't set up."))
+          : picked === null
+            ? Promise.resolve()
+            : new Promise<void>(() => {})
+      );
       const { result } = renderTeammatePickedSelection(store, NEW_CHAT, switchAgent);
 
-      await act(() => result.current.select("coco").then(() => backOnCopilot));
+      await act(() => result.current.select("coco"));
 
-      expect(switchAgent.mock.calls).toEqual([[COCO], [null], [MAYA]]);
+      expect(switchAgent.mock.calls).toEqual([[COCO], [MAYA]]);
       expect(result.current.selected).toBe(MAYA);
     });
 

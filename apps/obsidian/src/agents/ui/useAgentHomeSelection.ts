@@ -70,9 +70,11 @@ export function useAgentHomeSelection(
   const latestRequest = useRef<object | null>(null);
   const builtFrom = useRef(new Map<string, { slug: string; agent: string }>());
   const starting = useRef<{ chatInputId: string; agent: string | null; done: Promise<void> }>();
-  // A teammate whose chat could not start is never picked again for that new chat, so the home cannot retry it forever.
+  // A teammate whose chat could not start, or Copilot when its chat could not, is never picked again for that new chat, so the home cannot retry it forever.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   const failedAgents = useRef(new Set<string>());
+  const hasFailed = (slug: string | null) =>
+    failedAgents.current.has(`${chatInputId}\n${slug ?? ""}`);
 
   const select = useCallback(
     (slug: string | null) => {
@@ -97,10 +99,14 @@ export function useAgentHomeSelection(
             new Notice(
               `Couldn't start a chat with ${agent?.name ?? "Copilot"}. ${err2String(error)}`
             );
+            failedAgents.current.add(`${chatInputId}\n${agent?.slug ?? ""}`);
             // A picked agent whose chat cannot start here, as on a Codex or OpenCode that refuses custom agents, leaves the new chat on Copilot.
             // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-            if (agent) failedAgents.current.add(`${chatInputId}\n${agent.slug}`);
-            if (agent && latestRequest.current === request) return switchTo(null);
+            // While a teammate must stay picked, the home moves on to the next teammate instead.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+            if (agent && !keepTeammatePicked && latestRequest.current === request) {
+              return switchTo(null);
+            }
           })
           .finally(() => {
             if (starting.current?.done === done) starting.current = undefined;
@@ -111,36 +117,28 @@ export function useAgentHomeSelection(
       };
       return switchTo(picked);
     },
-    [store, chatInputId, switchAgent]
+    [store, chatInputId, switchAgent, keepTeammatePicked]
   );
 
   const switching = pending?.chatInputId === chatInputId;
 
   // Once a teammate exists the home has no Copilot to pick, so a new chat stays on the last chat's teammate, or else the first in the row that can chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  const canChat = (slug: string | null): slug is string =>
+    gate === "full" &&
+    slug !== null &&
+    agents.some((agent) => agent.slug === slug) &&
+    !needsSetup.has(slug) &&
+    !hasFailed(slug);
+  const keptSlug =
+    !keepTeammatePicked || !isLanding || gate === "pending" || canChat(agentSlug)
+      ? agentSlug
+      : ([lastAgent, ...agents.map((agent) => agent.slug)].find(canChat) ?? null);
+  const gaveUp = keptSlug === null && hasFailed(null);
   useEffect(() => {
-    if (!keepTeammatePicked || !isLanding || gate === "pending" || switching) return;
-    const canPick = (slug: string | null): slug is string =>
-      gate === "full" &&
-      slug !== null &&
-      agents.some((agent) => agent.slug === slug) &&
-      !needsSetup.has(slug) &&
-      !failedAgents.current.has(`${chatInputId}\n${slug}`);
-    if (canPick(agentSlug)) return;
-    const next = [lastAgent, ...agents.map((agent) => agent.slug)].find(canPick) ?? null;
-    if (next !== agentSlug) void select(next);
-  }, [
-    keepTeammatePicked,
-    gate,
-    isLanding,
-    switching,
-    chatInputId,
-    agentSlug,
-    lastAgent,
-    agents,
-    needsSetup,
-    select,
-  ]);
+    if (switching || keptSlug === agentSlug || gaveUp) return;
+    void select(keptSlug);
+  }, [switching, keptSlug, agentSlug, gaveUp, select]);
 
   // A new Copilot chat opens on the agent of the last chat started; until the store lists that agent, it stays on Copilot.
   // A new chat started with an agent, as by the start-a-chat command, keeps that agent.
@@ -205,7 +203,7 @@ export function useAgentHomeSelection(
 
   // A message sent while a picked agent's chat is still starting stays on the chat that received it, so the bar names that chat's agent.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/938
-  const shownSlug = isLanding && pending?.chatInputId === chatInputId ? pending.slug : agentSlug;
+  const shownSlug = isLanding && switching ? pending.slug : keptSlug;
   const selected = agents.find((agent) => agent.slug === shownSlug) ?? null;
   return { agents, selected, select, switching };
 }
