@@ -80,11 +80,11 @@ const ROUTE = chat("route", 60 * 26, {
   reply: { kind: "reply", text: "Here's the walking route for day two.", images: [] },
 });
 
-function ComposerFixture() {
+function ComposerFixture({ teammates }: { teammates: boolean }) {
   return (
     <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
       <div className="tw-truncate tw-text-muted">
-        Ask anything • @ to add context • / for commands
+        {teammates ? "Ask Maya anything" : "Ask anything"} • @ to add context • / for commands
       </div>
       <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
     </div>
@@ -151,7 +151,7 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
         <CopilotHomeFrame showTopLine onOpenSettings={() => {}}>
           {items.length > 0 ? <CopilotHomeChats {...props} /> : <CopilotHomeGreeting />}
           <TeammateLineFixture teammates={teammates} />
-          <ComposerFixture />
+          <ComposerFixture teammates={teammates} />
         </CopilotHomeFrame>
       </div>
     </TooltipProvider>
