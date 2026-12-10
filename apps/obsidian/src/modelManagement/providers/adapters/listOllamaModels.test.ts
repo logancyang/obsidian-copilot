@@ -109,28 +109,6 @@ describe("listOllamaModels", () => {
       });
     });
 
-    it("https://github.com/logancyang/obsidian-copilot/issues/4710 keeps a context window /v1/models already reports and asks /api/show only for the rest", async () => {
-      mockSafeFetch.mockImplementation(async (url) =>
-        url.endsWith("/v1/models")
-          ? fakeResponse(200, {
-              data: [{ id: "reported", context_length: 32768 }, { id: "unreported" }],
-            })
-          : fakeResponse(200, { parameters: "num_ctx 16384" })
-      );
-
-      const result = await listOllamaModels("http://localhost:11434/v1");
-
-      expect(result).toEqual({
-        ok: true,
-        modelIds: ["reported", "unreported"],
-        contextWindows: { reported: 32768, unreported: 16384 },
-      });
-      const shown = mockSafeFetch.mock.calls
-        .filter(([url]) => url.endsWith("/api/show"))
-        .map(([, init]) => JSON.parse(init?.body as string) as unknown);
-      expect(shown).toEqual([{ model: "unreported" }]);
-    });
-
     it("https://github.com/logancyang/obsidian-copilot/issues/4710 still returns the model list without a context window when /api/show fails", async () => {
       mockSafeFetch.mockImplementation(async (url, init) => {
         if (url.endsWith("/v1/models")) {

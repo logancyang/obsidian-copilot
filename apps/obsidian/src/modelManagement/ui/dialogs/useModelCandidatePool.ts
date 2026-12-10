@@ -88,8 +88,11 @@ export function useModelCandidatePool({
         } satisfies ModelInfo);
       // A model without a known context window takes the one its endpoint reports, so OpenCode
       // does not fall back to its 200k default. https://github.com/logancyang/obsidian-copilot/issues/3840
+      // Outside the catalog the endpoint is the only source, so a changed limit replaces the saved one.
+      // https://github.com/logancyang/obsidian-copilot/issues/4710
       const context = fetchedContextWindows[id];
-      return context && !info.limits?.context
+      const keepsCatalogWindow = !!catalogMetadata[id] && !!info.limits?.context;
+      return context && !keepsCatalogWindow
         ? { ...info, limits: { ...info.limits, context } }
         : info;
     },

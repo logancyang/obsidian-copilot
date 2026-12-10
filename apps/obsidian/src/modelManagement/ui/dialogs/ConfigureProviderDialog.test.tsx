@@ -94,6 +94,12 @@ jest.mock("@/modelManagement/state/atoms", () => {
         info: { id: "work-model", displayName: "Work model" },
         configuredAt: 0,
       },
+      {
+        configuredModelId: "cm-ollama",
+        providerId: "p-ollama",
+        info: { id: "bonsai:dev", displayName: "bonsai:dev", limits: { context: 90112 } },
+        configuredAt: 0,
+      },
     ]),
   };
 });
@@ -630,6 +636,46 @@ describe("ConfigureProviderDialog", () => {
       expect(mockBulkSet).toHaveBeenCalledWith("p-custom", [
         { id: "work-model", displayName: "Work model", limits: { context: 262144 } },
       ]);
+    });
+
+    it("replaces the saved context window of a model outside the catalog with the one its endpoint now reports when the provider is saved again (https://github.com/logancyang/obsidian-copilot/issues/4710)", async () => {
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["bonsai:dev"],
+        contextWindows: { "bonsai:dev": 131072 },
+      });
+      const onClose = jest.fn();
+      render(
+        <ConfigureProviderForm state={{ mode: "edit", providerId: "p-ollama" }} onClose={onClose} />
+      );
+      await waitFor(() =>
+        expect(within(screen.getByTestId("model-row-bonsai:dev")).getByText(/131/)).toBeTruthy()
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(mockBulkSet).toHaveBeenCalledWith("p-ollama", [
+        { id: "bonsai:dev", displayName: "bonsai:dev", limits: { context: 131072 } },
+      ]);
+    });
+
+    it("keeps a catalog model's context window over the one its endpoint reports when the provider is saved again (https://github.com/logancyang/obsidian-copilot/issues/4710)", async () => {
+      mockGetProvider.mockReturnValue(anthropicCatalogMetadata);
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["claude-sonnet", "claude-haiku"],
+        contextWindows: { "claude-sonnet": 100000 },
+      });
+      const onClose = jest.fn();
+      render(
+        <ConfigureProviderForm state={{ mode: "edit", providerId: "p1" }} onClose={onClose} />
+      );
+      await waitFor(() => expect(screen.getByTestId("model-row-claude-haiku")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      const saved = mockBulkSet.mock.calls[0][1] as Array<{ id: string; limits?: unknown }>;
+      expect(saved.find((m) => m.id === "claude-sonnet")?.limits).toEqual({ context: 200000 });
     });
 
     it("does not save a context window reported by the previous Base URL after the Base URL changes (https://github.com/logancyang/obsidian-copilot/issues/3840)", async () => {

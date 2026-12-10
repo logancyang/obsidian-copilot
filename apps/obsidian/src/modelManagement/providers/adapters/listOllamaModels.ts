@@ -25,10 +25,9 @@ export async function listOllamaModels(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.apiKey) headers["Authorization"] = `Bearer ${opts.apiKey}`;
 
-  const contextWindows: Record<string, number> = { ...listed.contextWindows };
-  const unknownIds = listed.modelIds.filter((id) => contextWindows[id] === undefined);
+  const contextWindows: Record<string, number> = {};
   await Promise.all(
-    unknownIds.map(async (id) => {
+    listed.modelIds.map(async (id) => {
       const context = await fetchContextWindow(serverRoot, id, headers, opts.timeoutMs);
       if (context !== undefined) contextWindows[id] = context;
     })

@@ -98,7 +98,7 @@ context window from Ollama: the `num_ctx` set in the model's Modelfile, or
 otherwise the longest context the model supports. OpenCode then sizes the
 conversation to that limit instead of a generic default. Edit and save the
 provider to pick up a limit you changed in Ollama. An Ollama server added
-as a custom provider, or added before this change, keeps the default; remove it
+as a custom provider keeps the default; remove it
 and add it again with the **Ollama** choice to use each model's own limit.
 
 Start the local server before testing the provider. For another compatible
