@@ -1,6 +1,10 @@
 import { buildTurnFileChange } from "@/agentMode/session/turnFileChanges";
 import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types";
-import { ProjectInfoPanel, ProjectInfoPopover } from "@/projects/ui/ProjectInfoPopover";
+import {
+  ChatProjectButton,
+  ProjectInfoPanel,
+  ProjectInfoPopover,
+} from "@/projects/ui/ProjectInfoPopover";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import type { ProjectConfig } from "@/aiParams";
 import { AppContext } from "@/context";
@@ -10,6 +14,16 @@ import { App, EventRef, TAbstractFile, TFile, TFolder } from "obsidian";
 import React from "react";
 
 const PROJECT_FOLDER = "copilot/projects/Q4 Launch";
+const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
+const mockRowActions = {
+  edit: jest.fn(),
+  reveal: jest.fn(),
+  archive: jest.fn(),
+  remove: jest.fn(),
+};
+jest.mock("@/projects/ui/AgentProjectRowActions", () => ({
+  projectRowActions: () => mockRowActions,
+}));
 
 const PROJECT: ProjectConfig = {
   id: "q4",
@@ -325,6 +339,87 @@ describe("ProjectInfoPopover", () => {
           .getAllByRole("button")
           .map((row) => row.textContent)
       ).toEqual(["outputs", "brief.md"]);
+    });
+  });
+  describe("ChatProjectButton()", () => {
+    function renderButton(app: App, messages: AgentChatMessage[]) {
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      render(
+        <AppContext.Provider value={app}>
+          <ChatProjectButton project={PROJECT} messages={messages} container={container} />
+        </AppContext.Provider>
+      );
+    }
+
+    function openList(name: RegExp): void {
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
+
+    it(`names the chat's project with how many files the chat changed (${ISSUE_1137})`, () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+
+      expect(screen.getByRole("button", { name: "Q4 Launch 1 changed" })).toBeTruthy();
+    });
+
+    it(`keeps the list open under a dialog opened from it, as Link context's pickers, and while focus moves to the chat's input, and closes it on a click elsewhere or Escape (${ISSUE_1137})`, async () => {
+      jest.useFakeTimers();
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("reply")]);
+      const dialog = document.body.appendChild(document.createElement("div"));
+      dialog.className = "modal-container";
+      const picker = dialog.appendChild(document.createElement("input"));
+      const elsewhere = document.body.appendChild(document.createElement("button"));
+      openList(/Q4 Launch/);
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(picker);
+      act(() => picker.focus());
+      fireEvent.keyDown(picker, { key: "Escape" });
+      act(() => elsewhere.focus());
+      expect(screen.getByRole("dialog", { name: "Project info for Q4 Launch" })).toBeTruthy();
+
+      dialog.remove();
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      openList(/Q4 Launch/);
+      act(() => jest.runOnlyPendingTimers());
+      fireEvent.pointerDown(elsewhere);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      elsewhere.remove();
+      jest.useRealTimers();
+    });
+
+    it(`names only the project while the chat has changed no file (${ISSUE_1137})`, () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("reply")]);
+
+      expect(screen.getByRole("button", { name: "Q4 Launch" })).toBeTruthy();
+    });
+
+    it(`opens the files the chat changed, the project folder and Linked with Link context beside it, then Project settings and Reveal in vault, with no Open project (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+
+      openList(/Q4 Launch/);
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+
+      expect(sectionTitles()).toEqual(["Changed in this chat", "Project folder", "Linked"]);
+      expect(changedRows()[0]).toMatch(/^brief\.md/);
+      expect(
+        within(screen.getByRole("region", { name: "Linked" })).getByRole("button", {
+          name: "Link context",
+        })
+      ).toBeTruthy();
+      expect(within(list).queryByText("Open project")).toBeNull();
+      fireEvent.click(within(list).getByRole("button", { name: "Project settings" }));
+      expect(mockRowActions.edit).toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      openList(/Q4 Launch/);
+      fireEvent.click(await screen.findByRole("button", { name: "Reveal in vault" }));
+      expect(mockRowActions.reveal).toHaveBeenCalled();
     });
   });
 });

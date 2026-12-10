@@ -951,6 +951,7 @@ const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
 function buildIndexedManager(storage = makeIndexStorage()) {
@@ -2871,6 +2872,44 @@ describe("AgentSessionManager", () => {
         expect(copilot.agentSlug).toBeNull();
         expect(copilot.chatInputId).toBe(chat.chatInputId);
         expect(mgr.getActiveSession()).toBe(copilot);
+      });
+
+      it(`moves a new chat to the project picked on the home, keeping its input, agent, teammate and model, and shows it there (${ISSUE_1137})`, async () => {
+        seedProjects("fall-launch");
+        const mgr = buildManager({ otherDescriptors: [buildDescriptor({ id: "claude" })] });
+        const chat = await mgr.createSession("claude", GLOBAL_SCOPE, undefined, undefined, "coco");
+        const model = { baseModelId: "sonnet", effort: "high" };
+        Object.assign(chat, { getState: () => ({ model: { current: model } }) });
+
+        const moved = await mgr.replaceSessionInPlace(chat.internalId, undefined, {
+          projectId: "fall-launch",
+        });
+        await flushBackgroundClose();
+
+        expect(moved.projectId).toBe("fall-launch");
+        expect(moved.backendId).toBe("claude");
+        expect(moved.agentSlug).toBe("coco");
+        expect(moved.chatInputId).toBe(chat.chatInputId);
+        expect(sessionCreateSpy).toHaveBeenLastCalledWith(
+          expect.objectContaining({ defaultModelSelection: model })
+        );
+        expect(mgr.getActiveSession()).toBe(moved);
+        expect(mgr.getActiveProjectId()).toBe("fall-launch");
+        expect(mgr.getSessions()).toEqual([moved]);
+      });
+
+      it(`leaves the new chat in its project when the move to the picked project fails (${ISSUE_1137})`, async () => {
+        seedProjects("fall-launch");
+        const mgr = buildManager();
+        const chat = await mgr.createSession();
+        jest.spyOn(mgr, "createSession").mockRejectedValueOnce(new Error("could not start"));
+
+        await expect(
+          mgr.replaceSessionInPlace(chat.internalId, undefined, { projectId: "fall-launch" })
+        ).rejects.toThrow("could not start");
+
+        expect(mgr.getActiveSession()).toBe(chat);
+        expect(mgr.getActiveProjectId()).toBe(GLOBAL_SCOPE);
       });
 
       it("preserves the leftmost slot when replacing the first tab", async () => {
