@@ -59,7 +59,7 @@ The box at the bottom of the chat where the user writes and sends a message: mod
 ## Gotchas
 
 - Picking another agent's model in `Model · effort` replaces the chat in the tab with a new chat on that agent, and that agent becomes the default for new chats. Other agents' models are listed only until a message is sent. A chat opened with `Continue from here in a new chat` lists them too until its first message; switching it keeps its messages, title and single chat note, and reopening it from Recent chats before that message opens it on the agent and model picked.
-- A chat reopened from Recent chats or [Copilot Navigator](copilot-navigator.md), after `Shut down` or an Obsidian restart, comes back on the model and effort of its last reply, not the agent's `Default model`.
+- A chat reopened from Recent chats, after `Shut down` or an Obsidian restart, comes back on the model and effort of its last reply, not the agent's `Default model`.
 - While the agent works, Escape in the chat input stops the reply even when a draft is typed.
 - Note quotes are highlighted only in editing view, never in reading view.
 - Only suggestions skip Copilot's own files: a note link typed in full, a dropped file, and the `Active Note` row still attach one.

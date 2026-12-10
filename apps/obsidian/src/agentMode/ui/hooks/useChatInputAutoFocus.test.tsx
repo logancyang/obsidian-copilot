@@ -69,24 +69,6 @@ describe("useChatInputAutoFocus", () => {
     expect(focus).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves the composer unfocused while suspended, so a panel over it such as the Copilot Navigator keeps the keyboard, and focuses again once resumed, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
-    const focus = jest.fn();
-    const eventTarget = new ChatViewEventTarget();
-    eventTarget.queueVisible();
-
-    const { rerender } = renderHook(({ suspended }) => useChatInputAutoFocus({ suspended }), {
-      wrapper: makeWrapper(focus, eventTarget),
-      initialProps: { suspended: true },
-    });
-    act(() => eventTarget.queueVisible());
-    expect(focus).not.toHaveBeenCalled();
-
-    rerender({ suspended: false });
-    expect(focus).not.toHaveBeenCalled();
-    act(() => eventTarget.queueVisible());
-    expect(focus).toHaveBeenCalledTimes(1);
-  });
-
   it("stops focusing after unmount", () => {
     const focus = jest.fn();
     const eventTarget = new ChatViewEventTarget();

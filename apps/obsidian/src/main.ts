@@ -1039,11 +1039,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     return openCopilotSearch(this.app, this.brevilabsClient);
   }
 
-  async openCopilotNavigator(): Promise<void> {
-    const view = (await this.activateAgentView())?.view;
-    if (this.isCopilotAgentView(view)) view.eventTarget.queueOpenNavigator();
-  }
-
   async activateRelevantNotesView(): Promise<WorkspaceLeaf | null> {
     return this.openOrRevealView(RELEVANT_NOTES_VIEWTYPE);
   }

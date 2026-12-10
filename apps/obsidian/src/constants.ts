@@ -360,7 +360,6 @@ export const COMMAND_IDS = {
   NEW_AGENT_CHAT: "new-agent-chat",
   OPEN_COPILOT_CHAT_WINDOW: "chat-open-window",
   OPEN_AGENT_CHAT_WINDOW: "agent-chat-open-window",
-  OPEN_AGENT_SESSIONS_SIDEBAR: "agent-sessions-sidebar-open",
   OPEN_RELEVANT_NOTES_VIEW: "open-relevant-notes-view",
   TOGGLE_COPILOT_CHAT_WINDOW: "chat-toggle-window",
   TOGGLE_AGENT_CHAT_WINDOW: "agent-chat-toggle-window",
@@ -390,7 +389,6 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   [COMMAND_IDS.NEW_AGENT_CHAT]: "New Copilot Chat",
   [COMMAND_IDS.OPEN_COPILOT_CHAT_WINDOW]: "Open Copilot Quick Chat window",
   [COMMAND_IDS.OPEN_AGENT_CHAT_WINDOW]: "Open Copilot Chat window",
-  [COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR]: "Open Copilot Navigator",
   [COMMAND_IDS.OPEN_RELEVANT_NOTES_VIEW]: "Open Relevant Notes",
   [COMMAND_IDS.TOGGLE_COPILOT_CHAT_WINDOW]: "Toggle Copilot Quick Chat window",
   [COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW]: "Toggle Copilot Chat window",
@@ -414,7 +412,6 @@ export const COMMAND_ICONS: Partial<Record<CommandId, string>> = {
   [COMMAND_IDS.NEW_AGENT_CHAT]: COPILOT_AGENT_ICON_ID,
   [COMMAND_IDS.OPEN_COPILOT_CHAT_WINDOW]: "message-square",
   [COMMAND_IDS.OPEN_AGENT_CHAT_WINDOW]: COPILOT_AGENT_ICON_ID,
-  [COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR]: "panel-left",
   [COMMAND_IDS.OPEN_RELEVANT_NOTES_VIEW]: "files",
   [COMMAND_IDS.TOGGLE_COPILOT_CHAT_WINDOW]: "message-square",
   [COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW]: COPILOT_AGENT_ICON_ID,
@@ -567,7 +564,6 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
 
 export const EVENT_NAMES = {
   CHAT_IS_VISIBLE: "chat-is-visible",
-  OPEN_NAVIGATOR: "open-navigator",
   ACTIVE_LEAF_CHANGE: "active-leaf-change",
   ABORT_STREAM: "abort-stream",
   INSERT_TEXT_TO_CHAT: "insert-text-to-chat",

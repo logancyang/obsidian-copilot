@@ -487,8 +487,8 @@ export class AgentChatPersistenceManager {
     if (!(file instanceof TFile)) {
       throw new Error(`Chat note not found: ${fileId}`);
     }
-    // Chat history reads the flag from Obsidian's cache when it has one, so the Navigator dot reloading right after an
-    // archive would still count the chat until Obsidian re-reads the note.
+    // Chat history reads the flag from Obsidian's cache when it has one, so a chat list reloading right after an
+    // archive would still show the chat until Obsidian re-reads the note.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
     await this.patchAndAwaitCache(
       file,

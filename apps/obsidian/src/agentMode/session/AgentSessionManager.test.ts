@@ -4209,7 +4209,7 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([conversation, landing]);
       });
 
-      it("asks for the hourly release check when the Navigator starts a fresh global chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/837", async () => {
+      it("asks for the hourly release check when a fresh global chat starts for https://github.com/Brevilabs/obsidian-copilot-private/issues/837", async () => {
         const mgr = buildManager();
         const conversation = await mgr.createSession();
         getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
@@ -7648,7 +7648,7 @@ describe("AgentSessionManager", () => {
         expect(persistence.setArchivedAt).toHaveBeenCalledWith("chats/agent__a.md", ARCHIVED_AT);
       });
 
-      it("marks chat history changed once the archive is written, so the Navigator dot reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
+      it("marks chat history changed once the archive is written, so a list watching chat history reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
         const { manager } = buildHistoryHarness({
           files: { "chats/agent__a.md": { epoch: 1_000, backendId: "opencode" } },
         });
