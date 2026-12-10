@@ -539,9 +539,9 @@ const RosterCell = React.forwardRef<HTMLButtonElement, RosterCellProps>(
 );
 RosterCell.displayName = "RosterCell";
 
-// The Copilot home's face menu follows its board: 170px wide with the theme's menu shadow, 32px rows in muted 13px text, 15px icons centered in 20px.
+// The Copilot home's face menu follows its board: 170px wide with Obsidian's menu shadow, 32px rows in muted 13px text, 15px icons centered in 20px.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
-const ROW_FACE_MENU_CLASS = "tw-w-[170px] tw-shadow-[shadow:var(--shadow-s)]";
+const ROW_FACE_MENU_CLASS = "tw-w-[170px] tw-shadow-[shadow:var(--menu-shadow)]";
 const ROW_FACE_MENU_ITEM_CLASS =
   "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
 

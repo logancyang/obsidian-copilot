@@ -1093,7 +1093,7 @@ describe("AgentRoster", () => {
         "Pin",
         "Edit profile",
       ]);
-      expect(screen.getByRole("menu").className).toContain("tw-shadow-[shadow:var(--shadow-s)]");
+      expect(screen.getByRole("menu").className).toContain("tw-shadow-[shadow:var(--menu-shadow)]");
       expect(screen.getByRole("menu").className).not.toContain("tw-shadow-md");
       fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
       fireEvent.contextMenu(screen.getByRole("button", { name: "Maya" }));
