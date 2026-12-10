@@ -118,6 +118,7 @@ export function TeammatePicker({
         side="top"
         align="start"
         sideOffset={16}
+        collisionPadding={8}
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close the menu at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
         onFocusOutside={(event) => event.preventDefault()}
@@ -180,7 +181,7 @@ interface TeammateRowProps {
 }
 
 const ACTIONS_MENU_ITEM_CLASS =
-  "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
+  "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
 
 function TeammateRow({
   agent,

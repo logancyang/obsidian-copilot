@@ -147,7 +147,7 @@ function CopilotHomeInternal({
           startScreen={
             <>
               <CopilotHomeGreeting />
-              <div className="tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
+              <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
                 <TeammatePicker
                   teammates={teammates}
                   store={customAgents}
