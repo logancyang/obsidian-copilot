@@ -92,6 +92,10 @@ jest.mock("@/agentMode/ui/hooks/useComposerFocusAfterLandingSend", () => ({
 jest.mock("@/agentMode/ui/hooks/useComposerFocusAfterTaskView", () => ({
   useComposerFocusAfterTaskView: () => () => {},
 }));
+const mockFocusAfterNewChat = jest.fn();
+jest.mock("@/agentMode/ui/hooks/useComposerFocusAfterNewChat", () => ({
+  useComposerFocusAfterNewChat: () => mockFocusAfterNewChat,
+}));
 jest.mock("@/agentMode/ui/useAgentModelPicker", () => ({ useAgentModelPicker: () => null }));
 jest.mock("@/agentMode/ui/useAgentModePicker", () => ({ useAgentModePicker: () => null }));
 jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
@@ -240,6 +244,15 @@ describe("AgentChatView", () => {
       onNewChat();
 
       expect(manager.startNewChatInPlace).toHaveBeenCalledWith("session-1", "claude");
+    });
+
+    it("puts the cursor in the input of the chat New chat starts, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderView(true);
+      const { onNewChat } = mockControlsProps.mock.lastCall?.[0] as { onNewChat: () => void };
+
+      onNewChat();
+
+      expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
     });
 
     it("shows the layout's content above the chat", () => {

@@ -16,7 +16,7 @@ With a Supporter license, Copilot Chat opens on the Copilot home in place of the
 - copilot-home-needs-setup: a teammate whose model can't run on this device shows greyed with a small lock, named "<name> · Needs setup" to a screen reader, in the row and in `+N More`. Choosing it opens its profile, which says why; it is never the picked teammate, even when it was the last chat's teammate. No line under the row explains the lock.
 - copilot-home-input: the chat input sits at the bottom of the pane, where it sits in a chat. Its hint names the picked teammate: "Ask Coco anything • @ to add context • / for commands"; with Copilot picked, "Ask Copilot anything • @ to add context • / for commands".
 - copilot-home-first-message: sending the first message turns the home into the chat; the input stays where it is and keeps the cursor. The chat shows its messages, the [chat controls](chat-controls.md) and the input, without the top line and the row of faces. The chat is with the teammate picked when it was sent.
-- copilot-home-new-chat: `New chat` in the chat controls goes back to the home. The chat left behind keeps running and shuts down after an hour unused.
+- copilot-home-new-chat: `New chat` in the chat controls goes back to the home, with the cursor in the input. The chat left behind keeps running and shuts down after an hour unused.
 - copilot-home-release-update: when a newer Copilot is out, the `Copilot <version> is ready` card rises from the bottom of the home and may cover the input. It never shows in a chat.
 - copilot-home-select-agent: when the agent can't start, `Select your agent` shows, as it does without a Supporter license.
 
@@ -38,7 +38,7 @@ With a Supporter license, Copilot Chat opens on the Copilot home in place of the
 - Needs setup: give a teammate a model this device can't run and make it the last chat's teammate, then open the home and reload Copilot. It shows greyed with a lock and another teammate is picked. Choose its face: the profile opens with the reason.
 - Input: the hint names the picked teammate, or Copilot when Copilot is picked.
 - First message: pick a face and send a message from the home. The chat is with that teammate and shows the message and its reply; the input stays in place and keeps the cursor.
-- New chat: in a chat, choose `New chat`. The home shows again with an empty input.
+- New chat: in a chat, choose `New chat`. The home shows again with an empty input and the cursor in it.
 - Release update: with a newer Copilot out, open the home. The card covers the bottom of the pane; `Dismiss release update` removes it.
 - Select your agent: with no agent set up, open Copilot Chat. `Select your agent` shows.
 

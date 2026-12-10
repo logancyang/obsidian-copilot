@@ -10,7 +10,6 @@ export interface AgentChatHeaderProps {
   onLeaveBreadcrumb?: () => void;
   onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
-  divider?: boolean;
 }
 
 export function AgentChatHeader({
@@ -18,7 +17,6 @@ export function AgentChatHeader({
   onLeaveBreadcrumb,
   onOpenCopilotSearch,
   onOpenSettings,
-  divider = true,
 }: AgentChatHeaderProps): React.ReactElement {
   const brandName = (
     <span
@@ -33,12 +31,7 @@ export function AgentChatHeader({
     </span>
   );
   return (
-    <div
-      className={cn(
-        "tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-border-0 tw-border-solid tw-border-border tw-p-2 tw-@container/chat-header",
-        divider && "tw-border-b"
-      )}
-    >
+    <div className="tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-p-2 tw-@container/chat-header">
       {onLeaveBreadcrumb ? (
         <Button
           variant="ghost2"
