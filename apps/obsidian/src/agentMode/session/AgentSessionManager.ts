@@ -574,10 +574,10 @@ export class AgentSessionManager {
   }
 
   setTabStrip(tabStrip: TabStrip): void {
-    if (tabStrip === this.tabStrip) return;
+    if (tabStrip === this.tabStrip || this.disposed) return;
     this.tabStrip = tabStrip;
-    if (tabStrip === "shown" || this.disposed) return;
-    for (const id of Array.from(this.sessions.keys())) this.closeSessionIfLeft(id);
+    if (tabStrip !== "shown")
+      for (const id of Array.from(this.sessions.keys())) this.closeSessionIfLeft(id);
     this.trackIdleSessions();
   }
 
