@@ -805,7 +805,7 @@ describe("AgentSessionIndex", () => {
       expect(JSON.parse(storage.files.get(INDEX_PATH)!).entries).toHaveLength(500);
     });
 
-    it(`saves the copy under the version 4.1.2 reads, and copies again into an index that 4.1.2 rewrote (${ISSUE_1135})`, async () => {
+    it(`saves the copy under the version 4.1.2 reads, and copies again into an index that 4.1.2 rewrote, only into chats that still have no reply time (${ISSUE_1135})`, async () => {
       const storage = makeStorage({
         [INDEX_PATH]: JSON.stringify({ version: 1, entries: [entry({ lastAccessedAtMs: 2_000 })] }),
       });
@@ -820,7 +820,7 @@ describe("AgentSessionIndex", () => {
         JSON.stringify({
           version: 1,
           entries: [
-            ...written.entries,
+            { ...written.entries[0], lastAccessedAtMs: 9_000 },
             entry({ sessionId: "opened-on-4.1.2", lastAccessedAtMs: 5_000 }),
           ],
           askedConversations: [],

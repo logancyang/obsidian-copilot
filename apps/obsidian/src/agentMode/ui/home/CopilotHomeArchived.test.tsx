@@ -198,7 +198,7 @@ describe("CopilotHomeArchived", () => {
         .closest("[data-recent-chat-card]") as HTMLElement;
       const unarchive = within(row).getByRole("button", { name: "Unarchive" });
       expect(unarchive.parentElement).toBe(row);
-      expect(unarchive.className).toMatch(/group-hover:tw-flex/);
+      expect(unarchive.className).toMatch(/group-hover:tw-static/);
       unarchive.focus();
       fireEvent.click(unarchive);
       expect(onUnarchive).toHaveBeenCalledWith(first.id);
@@ -208,6 +208,30 @@ describe("CopilotHomeArchived", () => {
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: /Pricing FAQ draft/ })
       );
+    });
+
+    it(`keeps an archived chat row's Unarchive in the tab order while the row is at rest, out of the row's flow and unseen, so Shift+Tab from the next row reaches it, and puts it beside the title while the row is pointed at or focused (${ISSUE_1134})`, () => {
+      renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      fireEvent.click(toggle());
+
+      const unarchive = within(archivedView()).getByRole("button", { name: "Unarchive" });
+      const classes = unarchive.className.split(" ");
+
+      expect(classes).not.toContain("tw-hidden");
+      expect(classes).toEqual(
+        expect.arrayContaining([
+          "tw-absolute",
+          "tw-opacity-0",
+          "tw-pointer-events-none",
+          "group-focus-within:tw-static",
+          "group-focus-within:tw-opacity-100",
+          "group-focus-within:tw-pointer-events-auto",
+          "group-hover:tw-static",
+          "group-hover:tw-opacity-100",
+          "group-hover:tw-pointer-events-auto",
+        ])
+      );
+      expect(unarchive.tabIndex).toBe(0);
     });
 
     it(`puts the keyboard back on Archived once the last archived row leaves, and says Nothing archived (${ISSUE_1134})`, () => {

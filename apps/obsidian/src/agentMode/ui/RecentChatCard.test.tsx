@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppContext } from "@/context";
 import { App } from "obsidian";
 import type { ChatReply } from "@/agentMode/session/types";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 
 const mockDialogCloses: Array<() => void> = [];
 jest.mock("@/agentMode/ui/RenameChatModal", () => ({
@@ -366,6 +367,29 @@ describe("RecentChatCard", () => {
       expect(headerLine().className).toContain("group-hover:tw-pr-[54px]");
     });
 
+    it(`keeps Mark as read, Archive chat and More actions in the tab order while the card is at rest, so Shift+Tab from the next card reaches them, and shows them only while the card is pointed at or focused (${ISSUE_1134})`, () => {
+      renderCard();
+      const buttons = screen.getByRole("button", { name: "Archive chat" }).parentElement!;
+      const classes = buttons.className.split(" ");
+
+      expect(classes).not.toContain("tw-hidden");
+      expect(classes).toEqual(
+        expect.arrayContaining([
+          "tw-opacity-0",
+          "tw-pointer-events-none",
+          "group-focus-within:tw-opacity-100",
+          "group-focus-within:tw-pointer-events-auto",
+          "group-hover:tw-opacity-100",
+          "group-hover:tw-pointer-events-auto",
+        ])
+      );
+      expect(
+        within(buttons)
+          .getAllByRole("button")
+          .map((button) => button.tabIndex)
+      ).toEqual([0, 0, 0]);
+    });
+
     it(`opens the menu with every chat action on right-click, keeping the header's room for the buttons while it is open (${ISSUE_1134})`, () => {
       const handleContextMenu = jest.fn();
       renderCard({
@@ -469,6 +493,18 @@ describe("RecentChatCard", () => {
 
       expect(menuEntries()).toEqual(["Archive 2 chats", "Delete 2 chats"]);
       expect(openCard().parentElement!.className).toContain("tw-ring-1");
+    });
+
+    it(`asks to archive the selected chats under the name the new home gives archived chats, Archived (${ISSUE_1134})`, () => {
+      const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
+      renderCard({ selection: fixedSelection(selected) });
+      fireEvent.contextMenu(openCard());
+
+      fireEvent.click(screen.getByRole("menuitem", { name: "Archive 2 chats" }));
+
+      expect(jest.mocked(ConfirmModal).mock.lastCall?.[2]).toBe(
+        "Archive 2 chats? You can find them under Archived."
+      );
     });
 
     it("keeps focus on the card when Mark as read leaves it listed without the Mark as read button (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {

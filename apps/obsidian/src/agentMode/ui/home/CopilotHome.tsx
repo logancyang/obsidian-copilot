@@ -98,9 +98,12 @@ const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
 // A chat that turns 48 hours quiet while the home is open leaves the list; the clock moves only when one does, and is
 // rechecked each minute because a timer set for that moment runs late after the computer sleeps.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-function useQuietChats(items: readonly ChatHistoryItem[]): QuietChatSplit {
+function useQuietChats(
+  items: readonly ChatHistoryItem[],
+  responding: ReadonlySet<string>
+): QuietChatSplit {
   const [now, setNow] = useState(() => Date.now());
-  const quiet = useMemo(() => splitQuietChats(items, now), [items, now]);
+  const quiet = useMemo(() => splitQuietChats(items, now, responding), [items, now, responding]);
   const { agesNextAt } = quiet;
   useEffect(
     () =>
@@ -165,7 +168,10 @@ function CopilotHomeInternal({
     [plugin.app, manager]
   );
   const { archivedChatItems: archivedByHand, setChatArchived } = history;
-  const { listed: chatHistoryItems, aged } = useQuietChats(history.chatHistoryItems);
+  const { listed: chatHistoryItems, aged } = useQuietChats(
+    history.chatHistoryItems,
+    chatData.live.running
+  );
   const archivedChatItems = useMemo(
     () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),
     [archivedByHand, aged]
@@ -187,6 +193,16 @@ function CopilotHomeInternal({
     [setChatArchived]
   );
   const { focusInput } = useChatInput();
+  const { setActiveChatArchived } = history;
+  // Unarchive inside a chat removes the banner whose button had focus, which would drop the keyboard to the page.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  const setOpenChatArchived = useCallback(
+    async (archived: boolean) => {
+      await setActiveChatArchived(archived);
+      if (!archived) focusInput();
+    },
+    [setActiveChatArchived, focusInput]
+  );
   const teammates = useTeammates(
     manager,
     customAgents,
@@ -272,7 +288,7 @@ function CopilotHomeInternal({
           onSaveChat={onSaveChat}
           updateUserMessageHistory={updateUserMessageHistory}
           container={rootEl}
-          history={history}
+          history={{ ...history, setActiveChatArchived: setOpenChatArchived }}
           teammates={teammates}
           openProfile={profile.open}
           project={project.project}

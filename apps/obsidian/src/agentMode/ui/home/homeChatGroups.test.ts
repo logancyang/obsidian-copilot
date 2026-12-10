@@ -12,6 +12,7 @@ const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const NOW = Date.UTC(2026, 11, 10, 12, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const NOT_RESPONDING: ReadonlySet<string> = new Set();
 
 function chat(id: string, overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -76,21 +77,27 @@ describe("homeChatGroups", () => {
       const repliedAt = NOW - 48 * HOUR;
       const items = [chat("a", { lastReplyAt: repliedAt })];
 
-      expect(ids(splitQuietChats(items, NOW - MINUTE).listed)).toEqual(["a"]);
-      expect(ids(splitQuietChats(items, NOW).aged)).toEqual(["a"]);
-      expect(splitQuietChats(items, NOW).listed).toEqual([]);
+      expect(ids(splitQuietChats(items, NOW - MINUTE, NOT_RESPONDING).listed)).toEqual(["a"]);
+      expect(ids(splitQuietChats(items, NOW, NOT_RESPONDING).aged)).toEqual(["a"]);
+      expect(splitQuietChats(items, NOW, NOT_RESPONDING).listed).toEqual([]);
     });
 
     it(`archives a chat whose last reply is 48 hours old however recently it was opened, so opening an aged chat leaves it archived (${ISSUE_1135})`, () => {
       const opened = chat("a", { lastReplyAt: NOW - 72 * HOUR, lastAccessedAt: new Date(NOW) });
 
-      expect(ids(splitQuietChats([opened], NOW).aged)).toEqual(["a"]);
+      expect(ids(splitQuietChats([opened], NOW, NOT_RESPONDING).aged)).toEqual(["a"]);
     });
 
     it(`ages a chat from a message sent after its last reply, so a new message returns an aged chat to the list (${ISSUE_1135})`, () => {
       const answered = chat("a", { lastReplyAt: NOW - 72 * HOUR, lastMessageAt: NOW - MINUTE });
 
-      expect(ids(splitQuietChats([answered], NOW).listed)).toEqual(["a"]);
+      expect(ids(splitQuietChats([answered], NOW, NOT_RESPONDING).listed)).toEqual(["a"]);
+    });
+
+    it(`keeps a responding chat listed however old its last reply is, as one answering a message just sent in it (${ISSUE_1135})`, () => {
+      const answering = chat("a", { lastReplyAt: NOW - 72 * HOUR });
+
+      expect(ids(splitQuietChats([answering], NOW, new Set(["a"])).listed)).toEqual(["a"]);
     });
 
     it(`archives an unread chat, a failed chat and a chat waiting on an approval once their last reply is 48 hours old (${ISSUE_1135})`, () => {
@@ -109,7 +116,11 @@ describe("homeChatGroups", () => {
         }),
       ];
 
-      expect(ids(splitQuietChats(items, NOW).aged)).toEqual(["unread", "failed", "waiting"]);
+      expect(ids(splitQuietChats(items, NOW, NOT_RESPONDING).aged)).toEqual([
+        "unread",
+        "failed",
+        "waiting",
+      ]);
     });
 
     it(`keeps a pinned chat listed however old its last reply is (${ISSUE_1135})`, () => {
@@ -118,22 +129,24 @@ describe("homeChatGroups", () => {
         pinnedAt: NOW - 29 * 24 * HOUR,
       });
 
-      expect(ids(splitQuietChats([pinned], NOW).listed)).toEqual(["a"]);
+      expect(ids(splitQuietChats([pinned], NOW, NOT_RESPONDING).listed)).toEqual(["a"]);
     });
 
     it(`keeps a chat with a week-old reply listed for 48 hours from the time it is kept from, as Unarchive or unpinning sets it, then archives it with its reply time unchanged (${ISSUE_1135})`, () => {
       const weekOld = NOW - 7 * 24 * HOUR;
       const kept = chat("a", { lastReplyAt: weekOld, keptFrom: NOW });
 
-      expect(ids(splitQuietChats([kept], NOW + 48 * HOUR - MINUTE).listed)).toEqual(["a"]);
-      const [aged] = splitQuietChats([kept], NOW + 48 * HOUR).aged;
+      expect(ids(splitQuietChats([kept], NOW + 48 * HOUR - MINUTE, NOT_RESPONDING).listed)).toEqual(
+        ["a"]
+      );
+      const [aged] = splitQuietChats([kept], NOW + 48 * HOUR, NOT_RESPONDING).aged;
       expect(aged?.lastReplyAt).toBe(weekOld);
     });
 
     it(`ages a chat with no reply time from its creation (${ISSUE_1135})`, () => {
       const created = chat("a", { createdAt: new Date(NOW - 48 * HOUR) });
 
-      expect(ids(splitQuietChats([created], NOW).aged)).toEqual(["a"]);
+      expect(ids(splitQuietChats([created], NOW, NOT_RESPONDING).aged)).toEqual(["a"]);
     });
 
     it(`reports when the next listed chat ages out, and never for a home with only pinned or aged chats (${ISSUE_1135})`, () => {
@@ -143,8 +156,8 @@ describe("homeChatGroups", () => {
         chat("pinned", { lastReplyAt: NOW - 72 * HOUR, pinnedAt: NOW }),
       ];
 
-      expect(splitQuietChats(items, NOW).agesNextAt).toBe(NOW + HOUR);
-      expect(splitQuietChats([items[2]], NOW).agesNextAt).toBe(Infinity);
+      expect(splitQuietChats(items, NOW, NOT_RESPONDING).agesNextAt).toBe(NOW + HOUR);
+      expect(splitQuietChats([items[2]], NOW, NOT_RESPONDING).agesNextAt).toBe(Infinity);
     });
   });
 

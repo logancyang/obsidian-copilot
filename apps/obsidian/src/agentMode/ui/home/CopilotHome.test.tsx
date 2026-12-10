@@ -82,6 +82,7 @@ const HISTORY: {
   loadChatHistory: jest.Mock;
   setChatArchived: jest.Mock;
   closeSession: jest.Mock;
+  setActiveChatArchived: jest.Mock;
 } = {
   chatHistoryItems: [],
   archivedChatItems: [],
@@ -89,6 +90,7 @@ const HISTORY: {
   loadChatHistory: jest.fn(async () => {}),
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
   closeSession: jest.fn(async (_id: string) => {}),
+  setActiveChatArchived: jest.fn(async (_archived: boolean) => {}),
 };
 let mockArchivedProjects: Array<{ id: string; name: string; archivedAt?: number }> = [];
 const mockSetProjectArchived = jest.fn(async (_id: string, _archived: boolean) => {});
@@ -133,7 +135,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
     getOpenChatIds: () => NO_IDS,
-    getRunningChatIds: () => NO_IDS,
+    getRunningChatIds: () => mockRunning,
     getWaitingChatIds: () => NO_IDS,
     getAttentionChatIds: () => NO_IDS,
     shutDownChats: mockShutDownChats,
@@ -172,6 +174,7 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
+let mockRunning = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
@@ -214,6 +217,7 @@ describe("CopilotHome", () => {
     HISTORY.archivedChatItems = [];
     mockArchivedProjects = [];
     HISTORY.historyLoaded = true;
+    mockRunning = NO_IDS;
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
     jest.useFakeTimers({ now: NOW });
@@ -251,7 +255,7 @@ describe("CopilotHome", () => {
 
       expect(chatViewProps()).toMatchObject({
         teammates: NO_TEAMMATES,
-        history: HISTORY,
+        history: { ...HISTORY, setActiveChatArchived: expect.any(Function) },
         openProfile: mockOpenProfile,
       });
       expect(chatViewProps().controls).not.toHaveProperty("chatHistoryItems");
@@ -498,6 +502,28 @@ describe("CopilotHome", () => {
       expect(mockShutDownChats).toHaveBeenLastCalledWith(
         new Set(["chats/hand.md", "chats/quiet.md"])
       );
+    });
+
+    it(`keeps a chat with a 72-hour-old reply listed, and its agent running, while it answers a message just sent in it (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR)];
+      mockRunning = new Set(["chats/quiet.md"]);
+
+      renderHome(false);
+
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it(`puts the cursor in the open chat's input after Unarchive inside it, whose button goes away with the banner, and leaves it after Archive chat (${ISSUE_1135})`, async () => {
+      renderHome(true);
+      const { setActiveChatArchived } = chatViewProps().history!;
+
+      await act(() => setActiveChatArchived(true));
+      expect(mockFocusInput).not.toHaveBeenCalled();
+      await act(() => setActiveChatArchived(false));
+
+      expect(HISTORY.setActiveChatArchived.mock.calls).toEqual([[true], [false]]);
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     it(`tells the chat view which chats are archived, so a chat archived for its age says so inside it (${ISSUE_1135})`, () => {
