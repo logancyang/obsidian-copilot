@@ -989,7 +989,7 @@ describe("GlobalRecentChatsSection", () => {
       expect(onDeleteChats).toHaveBeenCalledWith(["chats/B.md", "chats/D.md"]);
     });
 
-    it(`${ISSUE} archives every selected chat after the user confirms in the Archive chats dialog`, async () => {
+    it(`${ISSUE} archives every selected chat after the user confirms in the Archive chats dialog, which points to View archived`, async () => {
       const onArchiveChats = jest.fn(noop);
       renderSection({ items: fourChats(), onArchiveChats });
 
@@ -999,6 +999,11 @@ describe("GlobalRecentChatsSection", () => {
       act(() => chooseMenuItem(screen.getByRole("menu"), "Archive 2 chats"));
       const dialog = lastModal();
       expect(dialog.titleEl.textContent).toBe("Archive 2 chats");
+      expect(
+        within(dialog.contentEl).getByText(
+          "Archive 2 chats? You can find them under View archived."
+        )
+      ).toBeTruthy();
       await act(async () => {
         fireEvent.click(within(dialog.contentEl).getByRole("button", { name: "Archive" }));
       });
