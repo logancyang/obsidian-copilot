@@ -3,19 +3,18 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
-import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
+import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import { ChatInputProvider } from "@/context/ChatInputContext";
-import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
+import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import React, { useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
 type Teammates = AgentChatViewProps["teammates"];
+type Teammate = Teammates["agents"][number];
 
 // The chat UI never imports a feature, so the app hands the new home its teammates and the release update:
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -42,11 +41,13 @@ export interface CopilotHomeFeatures {
     cover: (chat: React.ReactNode) => React.ReactNode;
     lockedRoster: LockedTeammates | undefined;
   };
-  Faces: React.ComponentType<{
+  TeammatePicker: React.ComponentType<{
     teammates: Teammates;
     store: CustomAgents;
     openProfile: (slug: string) => void;
     locked: LockedTeammates | undefined;
+    teammateTitle: (teammate: Teammate) => string;
+    focusInput: () => void;
   }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
@@ -55,6 +56,7 @@ export interface CopilotHomeFeatures {
     project: AgentChatViewProps["project"];
     folderPath: string | undefined;
   };
+  teammateTitle: (teammate: Teammate) => string;
 }
 
 interface LockedTeammates {
@@ -87,8 +89,9 @@ function CopilotHomeInternal({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
-  features: { useTeammates, useProfile, Faces, ReleaseUpdate, useProject },
+  features: { useTeammates, useProfile, TeammatePicker, ReleaseUpdate, useProject, teammateTitle },
 }: CopilotHomeProps) {
+  const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
   const projectId = manager.getActiveProjectId();
@@ -116,7 +119,6 @@ function CopilotHomeInternal({
     <CopilotHomeFrame
       showTopLine={isLanding}
       rootRef={setRootEl}
-      onOpenCopilotSearch={safeAsyncHandler(() => plugin.openCopilotSearch())}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
     >
       {profile.cover(
@@ -143,14 +145,19 @@ function CopilotHomeInternal({
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           hintNamesCopilot
           startScreen={
-            <CopilotHomeStart greeting={teammates.agents.length === 0}>
-              <Faces
-                teammates={teammates}
-                store={customAgents}
-                openProfile={profile.open}
-                locked={profile.lockedRoster}
-              />
-            </CopilotHomeStart>
+            <>
+              <CopilotHomeGreeting />
+              <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
+                <TeammatePicker
+                  teammates={teammates}
+                  store={customAgents}
+                  openProfile={profile.open}
+                  locked={profile.lockedRoster}
+                  teammateTitle={teammateTitle}
+                  focusInput={focusInput}
+                />
+              </div>
+            </>
           }
         />
       )}

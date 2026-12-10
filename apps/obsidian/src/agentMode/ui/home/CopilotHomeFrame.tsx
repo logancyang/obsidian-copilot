@@ -1,12 +1,10 @@
+import { HOME_GREETING } from "@/agentMode/ui/AgentHomeHeading";
 import { Button } from "@/components/ui/button";
-import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
-import { CopilotSearchIcon } from "@/components/ui/CopilotSearchIcon";
 import { Settings } from "lucide-react";
 import React from "react";
 
 export interface CopilotHomeFrameProps {
   showTopLine: boolean;
-  onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
   rootRef?: React.Ref<HTMLDivElement>;
   children: React.ReactNode;
@@ -17,7 +15,6 @@ const TOP_LINE_BUTTON =
 
 export function CopilotHomeFrame({
   showTopLine,
-  onOpenCopilotSearch,
   onOpenSettings,
   rootRef,
   children,
@@ -25,21 +22,7 @@ export function CopilotHomeFrame({
   return (
     <div ref={rootRef} className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
       {showTopLine && (
-        <div className="tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-0.5 tw-pl-2 tw-pr-1.5">
-          <span className="tw-flex tw-items-center tw-gap-1.5 tw-pl-0.5 tw-pr-1.5 tw-text-ui-small tw-font-semibold tw-text-normal">
-            <CopilotBrandIcon className="tw-size-4" />
-            Copilot
-          </span>
-          <div className="tw-flex-1" />
-          <Button
-            variant="ghost2"
-            size="icon"
-            aria-label="Find notes with Copilot search"
-            className={TOP_LINE_BUTTON}
-            onClick={onOpenCopilotSearch}
-          >
-            <CopilotSearchIcon className="tw-size-4" />
-          </Button>
+        <div className="tw-mb-1 tw-ml-2 tw-mr-1.5 tw-mt-1.5 tw-flex tw-h-8 tw-shrink-0 tw-items-center tw-justify-end tw-gap-0.5">
           <Button
             variant="ghost2"
             size="icon"
@@ -52,6 +35,16 @@ export function CopilotHomeFrame({
         </div>
       )}
       <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
+    </div>
+  );
+}
+
+export function CopilotHomeGreeting(): React.ReactElement {
+  return (
+    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center tw-justify-center tw-overflow-hidden tw-px-5 tw-py-3.5">
+      <div className="tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal">
+        {HOME_GREETING}
+      </div>
     </div>
   );
 }

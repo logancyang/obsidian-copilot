@@ -8,7 +8,6 @@ import React from "react";
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
-    {props.startScreen !== undefined && <div data-testid="start-screen-content" />}
     {props.startScreen}
   </div>
 ));
@@ -26,9 +25,11 @@ const mockUseTeammates = jest.fn(
 );
 const mockOpenProfile = jest.fn();
 const LOCKED_ROSTER = { onOpen: jest.fn() };
-const mockFaces = jest.fn((_props: React.ComponentProps<CopilotHomeFeatures["Faces"]>) => (
-  <div role="group" aria-label="Row of faces" />
-));
+const mockTeammatePicker = jest.fn(
+  (_props: React.ComponentProps<CopilotHomeFeatures["TeammatePicker"]>) => (
+    <button type="button">Maya</button>
+  )
+);
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
@@ -37,8 +38,9 @@ const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
   useTeammates: (...args) => mockUseTeammates(...args),
   useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat, lockedRoster: LOCKED_ROSTER }),
-  Faces: (props) => mockFaces(props),
+  TeammatePicker: (props) => mockTeammatePicker(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
+  teammateTitle: (teammate) => teammate.title,
   useProject: (projectId) =>
     projectId === "fall-launch"
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
@@ -57,7 +59,6 @@ function renderHome(hasMessages: boolean, projectId = "global") {
   } as unknown as AgentSessionManager;
   const plugin = {
     manifest: { version: "4.1.2" },
-    openCopilotSearch: jest.fn(async () => {}),
     openCopilotSettings: jest.fn(),
   };
   const props = {
@@ -86,42 +87,28 @@ function chatViewProps(): Partial<AgentChatViewProps> {
   return mockChatView.mock.lastCall?.[0] ?? {};
 }
 
-class FakeResizeObserver {
-  observe(): void {}
-  disconnect(): void {}
-}
-
 describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
-    (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
-    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
-  });
-
-  afterEach(() => {
-    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
-    jest.restoreAllMocks();
   });
 
   describe("CopilotHome()", () => {
-    it("puts Copilot, Find notes with Copilot search and Copilot settings on the home's top line, with no chat tabs", () => {
+    it("ends the home's top row with Copilot settings, with no Copilot name and no chat tabs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       const { plugin } = renderHome(false);
 
-      expect(screen.getByText("Copilot")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      expect(screen.queryByText("Copilot")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
-      expect(plugin.openCopilotSearch).toHaveBeenCalled();
       expect(plugin.openCopilotSettings).toHaveBeenCalledWith(window);
       expect(screen.queryByRole("tab")).toBeNull();
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
-    it("hands the chat view the home's content in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+    it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(false);
 
-      expect(screen.getByTestId("start-screen-content")).toBeTruthy();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(chatViewProps().renderStartScreen).toBeUndefined();
     });
 
@@ -156,16 +143,22 @@ describe("CopilotHome", () => {
       expect(screen.getByTestId("chat-view")).toBe(chatView);
     });
 
-    it(`shows the row of faces on the home with the picked teammate, the profile and the lock, and keeps a teammate picked (${ISSUE})`, () => {
+    it(`puts the teammate button, with the picked teammate, the profile and the lock, below the greeting on the line above the input, and keeps a teammate picked (${ISSUE})`, () => {
       mockTeammates = WITH_TEAMMATES;
       renderHome(false);
 
-      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
-      expect(mockFaces).toHaveBeenLastCalledWith({
+      const greeting = screen.getByText("What can I do for you?");
+      const button = screen.getByRole("button", { name: "Maya" });
+      expect(
+        greeting.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(mockTeammatePicker).toHaveBeenLastCalledWith({
         teammates: WITH_TEAMMATES,
         store: undefined,
         openProfile: mockOpenProfile,
         locked: LOCKED_ROSTER,
+        teammateTitle: FEATURES.teammateTitle,
+        focusInput: expect.any(Function) as () => void,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -175,14 +168,14 @@ describe("CopilotHome", () => {
       );
     });
 
-    it(`greets a user with no teammates above the row of faces, and nobody once a teammate exists (${ISSUE})`, () => {
+    it(`greets with What can I do for you? with or without teammates (${ISSUE})`, () => {
       renderHome(false);
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       cleanup();
 
       mockTeammates = WITH_TEAMMATES;
       renderHome(false);
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
     it(`asks the chat view to name Copilot in the input's hint while Copilot is picked (${ISSUE})`, () => {
