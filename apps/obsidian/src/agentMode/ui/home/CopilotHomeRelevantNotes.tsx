@@ -47,6 +47,9 @@ export function RelevantNotesListButton({
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close the list at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onFocusOutside={(event) => event.preventDefault()}
+        // The cursor can sit in the chat input while the list is open, and Esc there must only close the list.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+        onEscapeKeyDown={(event) => event.stopPropagation()}
         // Open in separate pane hides this button, so focus goes where the caller puts it rather than to a button that is about to go.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onCloseAutoFocus={(event) => {

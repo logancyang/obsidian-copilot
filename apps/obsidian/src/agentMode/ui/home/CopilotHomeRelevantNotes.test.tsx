@@ -116,6 +116,22 @@ describe("CopilotHomeRelevantNotes", () => {
       expect(document.activeElement).toBe(button);
     });
 
+    it(`closes the list on Escape without the key reaching the chat input that a click left the cursor in (${ISSUE})`, () => {
+      jest.useFakeTimers();
+      const onInputKeyDown = jest.fn();
+      render(<input aria-label="Chat input" onKeyDown={onInputKeyDown} />);
+      const { button } = renderListButton();
+      fireEvent.click(button);
+      const input = screen.getByRole("textbox", { name: "Chat input" });
+      act(() => input.focus());
+
+      fireEvent.keyDown(input, { key: "Escape" });
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(onInputKeyDown).not.toHaveBeenCalled();
+    });
+
     it("closes the list on a click outside it", () => {
       jest.useFakeTimers();
       const { button } = renderListButton();
