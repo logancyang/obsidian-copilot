@@ -4084,40 +4084,6 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("getActiveChatIds()", () => {
-      it("holds the native id of the active session and none of the other sessions for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager();
-        const first = await createWorkedSession(mgr);
-        const second = await createWorkedSession(mgr);
-
-        expect(mgr.getActiveChatIds()).toEqual(new Set([nativeIdOf(second)]));
-
-        mgr.setActiveSession(first.internalId);
-
-        expect(mgr.getActiveChatIds()).toEqual(new Set([nativeIdOf(first)]));
-      });
-
-      it("holds both the saved note path and the native id once the active chat is saved for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager({
-          persistence: { saveSession: jest.fn(async () => ({ path: "chats/agent__saved.md" })) },
-        });
-        const chat = await mgr.createSession();
-        getSessionTestHandle(chat).setMessages([{ message: "hi" }]);
-        await mgr.saveActiveSession();
-
-        expect(mgr.getActiveChatIds()).toEqual(
-          new Set(["chats/agent__saved.md", nativeIdOf(chat)])
-        );
-      });
-
-      it("is empty when no session is active and returns the same set while membership is unchanged", async () => {
-        const mgr = buildManager();
-        const empty = mgr.getActiveChatIds();
-        expect(empty.size).toBe(0);
-        expect(mgr.getActiveChatIds()).toBe(empty);
-      });
-    });
-
     describe("getHistoryRevision()", () => {
       const NOTE = "chats/agent__a.md";
       const noteHarness = () =>

@@ -674,10 +674,6 @@ export class AgentSessionManager {
     this.notify();
   }
 
-  getActiveChatIds(): ReadonlySet<string> {
-    return this.chatIdsWhere((session) => session.internalId === this.activeSessionId);
-  }
-
   private chatIdsWhere(include: (session: AgentSession) => boolean): ReadonlySet<string> {
     const ids = new Set<string>();
     for (const [internalId, session] of this.sessions) {
