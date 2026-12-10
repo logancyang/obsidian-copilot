@@ -170,6 +170,11 @@ export async function deleteAgentAndArchiveChats({
     logError(`[Custom agents] Trashing ${slug}'s folder failed`, error);
     return NOTHING_DELETED;
   }
+  // The home saves the next default once none is saved, and only after the store stops listing the deleted teammate.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+  if (getSettings().agentMode.defaultTeammate === slug) {
+    setSettings((cur) => ({ agentMode: { ...cur.agentMode, defaultTeammate: undefined } }));
+  }
   let archivedChats = 0;
   for (const chat of await listAgentChatsToArchive(manager, slug)) {
     // An open chat would keep replying as an agent that no longer exists, so it closes first; one its coding agent can't close is archived all the same.

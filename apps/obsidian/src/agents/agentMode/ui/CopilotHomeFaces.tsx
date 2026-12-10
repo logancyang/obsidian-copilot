@@ -1,6 +1,6 @@
 import { toggleAgentPin } from "@/agents/agentMode/ui/AgentProfile";
 import { AgentRoster, type LockedRoster } from "@/agents/ui/AgentRoster";
-import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
+import { saveDefaultTeammate, type AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import React from "react";
 
 export interface CopilotHomeFacesProps {
@@ -28,6 +28,7 @@ export function CopilotHomeFaces({
         if (store) void toggleAgentPin(store, agent);
       }}
       needsSetup={teammates.needsSetup}
+      defaultTeammate={{ slug: teammates.defaultSlug, onSet: saveDefaultTeammate }}
       locked={locked && { onOpen: locked.onOpen, note: null }}
       emptyHero={null}
     />

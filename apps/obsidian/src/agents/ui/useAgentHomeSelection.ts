@@ -17,7 +17,7 @@ import { useApp } from "@/context";
 import { useChatInput } from "@/context/ChatInputContext";
 import { logError } from "@/logger";
 import { err2String } from "@/errorFormat";
-import { getSettings, setSettings, useSettingsValue } from "@/settings/model";
+import { getSettings, setSettings, useSettingsValue, type CopilotSettings } from "@/settings/model";
 import { Notice } from "obsidian";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -33,6 +33,7 @@ export interface AgentHomeSelection {
   selected: CustomAgent | null;
   select: (slug: string | null) => Promise<void>;
   switching: boolean;
+  defaultSlug: string | null;
 }
 
 export function agentComposerHint(
@@ -49,6 +50,25 @@ function builtFromKey(agent: CustomAgent): string {
   return JSON.stringify({ ...agent, faceSrc: undefined });
 }
 
+export function defaultTeammate(
+  {
+    defaultTeammate: saved,
+    lastTeammate,
+  }: Pick<CopilotSettings["agentMode"], "defaultTeammate" | "lastTeammate">,
+  agents: readonly Pick<CustomAgent, "slug">[]
+): string | null {
+  return (
+    [saved, lastTeammate, agents[0]?.slug].find((slug) =>
+      agents.some((agent) => agent.slug === slug)
+    ) ?? null
+  );
+}
+
+export function saveDefaultTeammate(slug: string | null): void {
+  if ((getSettings().agentMode.defaultTeammate ?? null) === slug) return;
+  setSettings((cur) => ({ agentMode: { ...cur.agentMode, defaultTeammate: slug ?? undefined } }));
+}
+
 function rememberLastAgent(slug: string | null): void {
   if ((getSettings().agentMode.lastTeammate ?? null) === slug) return;
   setSettings((cur) => ({ agentMode: { ...cur.agentMode, lastTeammate: slug ?? undefined } }));
@@ -60,10 +80,11 @@ export function useAgentHomeSelection(
   switchAgent: (agent: CustomAgent | null) => Promise<void>,
   needsSetup: Pick<ReadonlySet<string>, "has">,
   keepTeammatePicked = false
-): AgentHomeSelection {
+): AgentHomeSelection & { pickDefault: () => Promise<void> } {
   const gate = useCustomAgentsGate();
   const agents = useCustomAgents(store);
-  const lastAgent = useSettingsValue().agentMode.lastTeammate ?? null;
+  const agentMode = useSettingsValue().agentMode;
+  const lastAgent = agentMode.lastTeammate ?? null;
   const [pending, setPending] = useState<{ chatInputId: string; slug: string | null } | null>(null);
   const chosenChatInputIds = useRef(new Set<string>());
   const droppedAgents = useRef(new Set<string>());
@@ -122,7 +143,7 @@ export function useAgentHomeSelection(
 
   const switching = pending?.chatInputId === chatInputId;
 
-  // Once a teammate can chat the home has no Copilot to pick, so a new chat stays on the last chat's teammate, or else the first in the row that can chat.
+  // Once a teammate can chat the home has no Copilot to pick, so a new chat stays on a teammate that can chat, the default first and then the row's order.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   const canChat = (slug: string | null): slug is string =>
     gate === "full" &&
@@ -130,15 +151,32 @@ export function useAgentHomeSelection(
     agents.some((agent) => agent.slug === slug) &&
     !needsSetup.has(slug) &&
     !hasFailed(slug);
+  // The home picks the default teammate each time it shows a new chat; a vault without one saved gets it once, so later changes to the row cannot move it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+  const defaultSlug =
+    keepTeammatePicked && gate === "full" ? defaultTeammate(agentMode, agents) : null;
+  const savedDefault = agentMode.defaultTeammate;
+  useEffect(() => {
+    if (savedDefault === undefined && defaultSlug !== null) saveDefaultTeammate(defaultSlug);
+  }, [savedDefault, defaultSlug]);
+  const homePick = [defaultSlug, ...agents.map((agent) => agent.slug)].find(canChat) ?? null;
+  // A teammate the user picks stays on that new chat, while one the home picked moves when the default changes or can chat again.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+  const homePicked = useRef(new Map<string, string | null>());
+  const keepsOwnPick = canChat(agentSlug) && homePicked.current.get(chatInputId) !== agentSlug;
   const keptSlug =
-    !keepTeammatePicked || !isLanding || gate === "pending" || canChat(agentSlug)
-      ? agentSlug
-      : ([lastAgent, ...agents.map((agent) => agent.slug)].find(canChat) ?? null);
+    !keepTeammatePicked || !isLanding || gate === "pending" || keepsOwnPick ? agentSlug : homePick;
   const gaveUp = keptSlug === null && hasFailed(null);
   useEffect(() => {
     if (switching || keptSlug === agentSlug || gaveUp) return;
+    homePicked.current.set(chatInputId, keptSlug);
     void select(keptSlug);
-  }, [switching, keptSlug, agentSlug, gaveUp, select]);
+  }, [switching, keptSlug, agentSlug, gaveUp, select, chatInputId]);
+  const pickDefault = useCallback((): Promise<void> => {
+    if (!isLanding || homePick === agentSlug) return Promise.resolve();
+    homePicked.current.set(chatInputId, homePick);
+    return select(homePick);
+  }, [isLanding, homePick, agentSlug, chatInputId, select]);
 
   // A new Copilot chat opens on the agent of the last chat started; until the store lists that agent, it stays on Copilot.
   // A new chat started with an agent, as by the start-a-chat command, keeps that agent.
@@ -205,7 +243,7 @@ export function useAgentHomeSelection(
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/938
   const shownSlug = isLanding && switching ? pending.slug : keptSlug;
   const selected = agents.find((agent) => agent.slug === shownSlug) ?? null;
-  return { agents, selected, select, switching };
+  return { agents, selected, select, switching, defaultSlug, pickDefault };
 }
 
 export interface AgentHomeTeammates extends AgentHomeSelection {
@@ -237,7 +275,7 @@ export function useAgentHomeTeammates(
     [manager]
   );
   const needsSetup = useAgentSetupProblems(useCustomAgents(store));
-  const selection = useAgentHomeSelection(
+  const { pickDefault, ...selection } = useAgentHomeSelection(
     store,
     { ...chat, agentSlug: manager.getSession(chat.sessionId)?.agentSlug ?? null },
     switchLandingAgent,
@@ -267,13 +305,21 @@ export function useAgentHomeTeammates(
           focusInput();
           insertTextWithPills(message);
         };
-        // While a teammate must stay picked there is no Copilot chat to start, so the request goes to the picked teammate.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
-        if (keepTeammatePicked) ask();
-        else void select(null).then(ask);
+        // While a teammate must stay picked there is no Copilot chat to start, so the request goes to the default teammate.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+        void (keepTeammatePicked ? pickDefault() : select(null)).then(ask);
       },
     }).open();
-  }, [app, store, getModels, select, focusInput, insertTextWithPills, keepTeammatePicked]);
+  }, [
+    app,
+    store,
+    getModels,
+    select,
+    pickDefault,
+    focusInput,
+    insertTextWithPills,
+    keepTeammatePicked,
+  ]);
   const newAgent = useNewAgentAction(gate, {
     emphasized: selection.agents.length === 0,
     onCreate: openCreateDialog,

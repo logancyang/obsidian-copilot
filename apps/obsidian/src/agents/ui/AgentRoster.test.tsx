@@ -19,6 +19,7 @@ const PIN_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const COMPACT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1078";
 const HEADING_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/978";
 const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
 
 function agent(name: string, title = `${name}'s job`): RosterAgent {
   return {
@@ -50,6 +51,7 @@ interface RenderOptions {
   emptyHero?: React.ReactNode;
   compact?: boolean;
   layout?: AgentRosterLayout;
+  defaultTeammate?: React.ComponentProps<typeof AgentRoster>["defaultTeammate"];
 }
 
 function renderRoster({
@@ -63,6 +65,7 @@ function renderRoster({
   emptyHero = <h2>What are you working on?</h2>,
   compact,
   layout,
+  defaultTeammate,
 }: RenderOptions = {}) {
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   const onSelect = jest.fn();
@@ -81,6 +84,7 @@ function renderRoster({
         locked={locked}
         needsSetup={needsSetup}
         layout={layout}
+        defaultTeammate={defaultTeammate}
       />
     </TooltipProvider>
   );
@@ -831,6 +835,53 @@ describe("AgentRoster", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Pin" }));
 
       expect(onTogglePin).toHaveBeenCalledWith(MAYA);
+    });
+
+    it(`offers Set as default between Pin and Edit profile on every face but the default teammate's, and sets the chosen teammate as the default (${DEFAULT_ISSUE})`, () => {
+      const onSet = jest.fn();
+      renderRoster({
+        layout: "row",
+        selectedSlug: "coco",
+        onOpenProfile: jest.fn(),
+        defaultTeammate: { slug: "coco", onSet },
+      });
+
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Coco" }));
+      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+        "Pin",
+        "Edit profile",
+      ]);
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Maya" }));
+      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+        "Pin",
+        "Set as default",
+        "Edit profile",
+      ]);
+      fireEvent.click(screen.getByRole("menuitem", { name: "Set as default" }));
+
+      expect(onSet).toHaveBeenCalledWith("maya");
+    });
+
+    it(`opens a face's menu from the keyboard, where Enter on Set as default sets the teammate as the default and closes the menu (${DEFAULT_ISSUE})`, () => {
+      const onSet = jest.fn();
+      renderRoster({
+        layout: "row",
+        selectedSlug: "coco",
+        onOpenProfile: jest.fn(),
+        defaultTeammate: { slug: "coco", onSet },
+      });
+      const maya = screen.getByRole("button", { name: "Maya" });
+
+      maya.focus();
+      fireEvent.keyDown(maya, { key: "ArrowDown" });
+      expect(document.activeElement?.textContent).toBe("Pin");
+      const setAsDefault = screen.getByRole("menuitem", { name: "Set as default" });
+      setAsDefault.focus();
+      fireEvent.keyDown(setAsDefault, { key: "Enter" });
+
+      expect(onSet).toHaveBeenCalledWith("maya");
+      expect(screen.queryByRole("menu")).toBeNull();
     });
 
     it(`on the row layout greys a teammate that cannot chat, with its lock, opens its profile when clicked, and adds no line under the row (${HOME_ISSUE})`, () => {

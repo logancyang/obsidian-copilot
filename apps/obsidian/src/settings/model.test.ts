@@ -191,6 +191,26 @@ describe("model", () => {
       expect(dropped.agentMode).not.toHaveProperty("lastTeammate");
     });
 
+    it("keeps the default teammate, adds none to settings saved before defaults, and drops a value that is not a name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1141)", () => {
+      const base = { byok: {}, activeBackend: "opencode", backends: {} };
+      const kept = sanitizeSettings({
+        ...DEFAULT_SETTINGS,
+        agentMode: { ...base, defaultTeammate: "maya" },
+      } as unknown as CopilotSettings);
+      const before = sanitizeSettings({
+        ...DEFAULT_SETTINGS,
+        agentMode: { ...base, lastTeammate: "coco" },
+      } as unknown as CopilotSettings);
+      const dropped = sanitizeSettings({
+        ...DEFAULT_SETTINGS,
+        agentMode: { ...base, defaultTeammate: 7 },
+      } as unknown as CopilotSettings);
+
+      expect(kept.agentMode.defaultTeammate).toBe("maya");
+      expect(before.agentMode).not.toHaveProperty("defaultTeammate");
+      expect(dropped.agentMode).not.toHaveProperty("defaultTeammate");
+    });
+
     it("keeps a dismissed first-teammate banner dismissed and adds nothing for a user who never dismissed it (https://github.com/Brevilabs/obsidian-copilot-private/issues/939)", () => {
       const base = { byok: {}, activeBackend: "opencode", backends: {} };
       const dismissed = sanitizeSettings({

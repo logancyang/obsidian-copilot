@@ -3,10 +3,12 @@ import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { COCO, MAYA } from "@/agents/ui/testing/rosterFixtures";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { getSettings, resetSettings } from "@/settings/model";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
 
 function teammates(overrides: Partial<AgentHomeTeammates> = {}): AgentHomeTeammates {
   return {
@@ -14,6 +16,7 @@ function teammates(overrides: Partial<AgentHomeTeammates> = {}): AgentHomeTeamma
     selected: MAYA,
     select: jest.fn(() => Promise.resolve()),
     switching: false,
+    defaultSlug: COCO.slug,
     needsSetup: new Map(),
     gate: "full",
     newAgent: { onClick: jest.fn() },
@@ -79,6 +82,18 @@ describe("CopilotHomeFaces", () => {
       const [slug, change] = jest.mocked(store!.updateAgent).mock.calls[0];
       expect(slug).toBe(COCO.slug);
       expect(change.pinnedAt).toBeGreaterThan(0);
+    });
+
+    it(`sets another teammate as the default from its right-click menu, saved in Copilot's settings, and offers no Set as default on the default's own face (${DEFAULT_ISSUE})`, () => {
+      resetSettings();
+      renderFaces();
+
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Maya" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Set as default" }));
+
+      expect(getSettings().agentMode.defaultTeammate).toBe(MAYA.slug);
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Coco" }));
+      expect(screen.queryByRole("menuitem", { name: "Set as default" })).toBeNull();
     });
 
     it(`shows Copilot picked beside New while there are no teammates (${ISSUE})`, () => {

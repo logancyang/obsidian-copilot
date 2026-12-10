@@ -19,7 +19,17 @@ import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ChevronDown, ChevronRight, Lock, Pencil, Pin, PinOff, Plus, Settings } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Lock,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Settings,
+  UserCheck,
+} from "lucide-react";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 
 export type RosterAgent = Pick<
@@ -39,9 +49,15 @@ export interface AgentRosterProps {
   needsSetup?: Pick<ReadonlySet<string>, "has">;
   compact?: boolean;
   layout?: AgentRosterLayout;
+  defaultTeammate?: DefaultTeammateControl;
 }
 
 export type AgentRosterLayout = "hero" | "row";
+
+export interface DefaultTeammateControl {
+  slug: string | null;
+  onSet: (slug: string) => void;
+}
 
 export interface LockedRoster {
   onOpen: (slug: string) => void;
@@ -79,6 +95,7 @@ export function AgentRoster({
   needsSetup,
   compact,
   layout = "hero",
+  defaultTeammate,
 }: AgentRosterProps): React.ReactElement {
   const labelId = useId();
   if (agents.length === 0 && !newAgent) return <>{emptyHero}</>;
@@ -124,6 +141,7 @@ export function AgentRoster({
       newAgent={newAgent}
       labelledBy={labelId}
       layout={layout}
+      defaultTeammate={defaultTeammate}
       // The row layout shows Copilot only while no teammate is picked: with no teammates, or none that can chat.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
       withCopilot={layout === "hero" || !selected}
@@ -295,6 +313,7 @@ interface FaceRowProps {
   labelledBy: string;
   layout: AgentRosterLayout;
   withCopilot: boolean;
+  defaultTeammate: DefaultTeammateControl | undefined;
 }
 
 function FaceRow({
@@ -309,6 +328,7 @@ function FaceRow({
   labelledBy,
   layout,
   withCopilot,
+  defaultTeammate,
 }: FaceRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -382,6 +402,7 @@ function FaceRow({
             onSelect={onChoose}
             onTogglePin={onTogglePin}
             onOpenProfile={onOpenProfile}
+            defaultTeammate={defaultTeammate}
           />
         </React.Fragment>
       ))}
@@ -432,6 +453,12 @@ const RosterCell = React.forwardRef<HTMLButtonElement, RosterCellProps>(
 );
 RosterCell.displayName = "RosterCell";
 
+// The Copilot home's face menu follows its board: 170px wide, 32px rows in muted 13px text, 15px icons centered in 20px.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+const ROW_FACE_MENU_CLASS = "tw-w-[170px]";
+const ROW_FACE_MENU_ITEM_CLASS =
+  "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
+
 interface AgentCellProps {
   agent: RosterAgent;
   selected: boolean;
@@ -440,6 +467,7 @@ interface AgentCellProps {
   onSelect: (slug: string) => void;
   onTogglePin: (agent: RosterAgent) => void;
   onOpenProfile?: (slug: string) => void;
+  defaultTeammate: DefaultTeammateControl | undefined;
 }
 
 function AgentCell({
@@ -450,9 +478,11 @@ function AgentCell({
   onSelect,
   onTogglePin,
   onOpenProfile,
+  defaultTeammate,
 }: AgentCellProps) {
   const title = agentTitle(agent);
   const [menuOpen, setMenuOpen] = useState(false);
+  const itemClass = cn(filled && ROW_FACE_MENU_ITEM_CLASS);
   return (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
       <Tooltip open={menuOpen ? false : undefined}>
@@ -495,13 +525,22 @@ function AgentCell({
           {title && <div className="tw-text-muted">{title}</div>}
         </TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="center">
-        <DropdownMenuItem onSelect={() => onTogglePin(agent)}>
+      <DropdownMenuContent align="center" className={cn(filled && ROW_FACE_MENU_CLASS)}>
+        <DropdownMenuItem onSelect={() => onTogglePin(agent)} className={itemClass}>
           {agent.pinnedAt === null ? <Pin /> : <PinOff />}
           {agent.pinnedAt === null ? "Pin" : "Unpin"}
         </DropdownMenuItem>
+        {defaultTeammate && defaultTeammate.slug !== agent.slug && (
+          <DropdownMenuItem
+            onSelect={() => defaultTeammate.onSet(agent.slug)}
+            className={itemClass}
+          >
+            <UserCheck />
+            Set as default
+          </DropdownMenuItem>
+        )}
         {onOpenProfile && (
-          <DropdownMenuItem onSelect={() => onOpenProfile(agent.slug)}>
+          <DropdownMenuItem onSelect={() => onOpenProfile(agent.slug)} className={itemClass}>
             <Pencil />
             Edit profile
           </DropdownMenuItem>

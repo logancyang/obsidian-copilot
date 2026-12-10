@@ -19,18 +19,25 @@ type Teammate = NonNullable<AgentHomeTeammates["selected"]>;
 interface HomeFacesStoryProps {
   agents: readonly Teammate[];
   selected: Teammate | null;
+  defaultSlug: string | null;
   needsSetup: readonly string[];
   open: "none" | "face-menu" | "more-menu";
 }
 
 const CLAUDE_NOT_SET_UP = { kind: "coding_agent", backendId: "claude" } as const;
 
-function homeTeammates({ agents, selected, needsSetup }: HomeFacesStoryProps): AgentHomeTeammates {
+function homeTeammates({
+  agents,
+  selected,
+  defaultSlug,
+  needsSetup,
+}: HomeFacesStoryProps): AgentHomeTeammates {
   return {
     agents,
     selected,
     select: () => Promise.resolve(),
     switching: false,
+    defaultSlug,
     needsSetup: new Map(needsSetup.map((slug) => [slug, CLAUDE_NOT_SET_UP])),
     gate: "full",
     newAgent: { emphasized: agents.length === 0, onClick: () => {} },
@@ -101,7 +108,7 @@ function HomeFacesStory(props: HomeFacesStoryProps) {
 const meta = {
   title: "Copilot Teammates/Copilot Home Faces",
   component: HomeFacesStory,
-  args: { agents: [], selected: null, needsSetup: [], open: "none" },
+  args: { agents: [], selected: null, defaultSlug: null, needsSetup: [], open: "none" },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<HomeFacesStoryProps>;
 export default meta;
@@ -127,7 +134,11 @@ export const MoreMenuOpen: Story = {
 };
 
 export const FaceMenuOnRightClick: Story = {
-  args: { agents: [COCO, MAYA], selected: MAYA, open: "face-menu" },
+  args: { agents: [COCO, MAYA], selected: MAYA, defaultSlug: MAYA.slug, open: "face-menu" },
+};
+
+export const FaceMenuOnDefaultTeammate: Story = {
+  args: { agents: [COCO, MAYA], selected: COCO, defaultSlug: COCO.slug, open: "face-menu" },
 };
 
 export const TeammateThatCannotChat: Story = {

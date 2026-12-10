@@ -32,6 +32,7 @@ const STOP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
 const RECALL_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/959";
 const ENTRIES_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/991";
+const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
 const READY: InstallState = { kind: "ready", source: "managed" };
 const ABSENT: InstallState = { kind: "absent" };
 
@@ -454,6 +455,25 @@ describe("agentChats", () => {
       await remove();
 
       expect(getSettings().agentMode.lastTeammate).toBeUndefined();
+    });
+
+    it(`clears the saved default once the default teammate is deleted, so the home saves the teammate that takes its place (${DEFAULT_ISSUE})`, async () => {
+      const { remove, store } = await setup();
+      setSettings({ agentMode: { ...getSettings().agentMode, defaultTeammate: "coco" } });
+
+      await remove();
+
+      expect(store.getAgents().map((agent) => agent.slug)).not.toContain("coco");
+      expect(getSettings().agentMode.defaultTeammate).toBeUndefined();
+    });
+
+    it(`keeps the default teammate when another teammate is deleted (${DEFAULT_ISSUE})`, async () => {
+      const { remove } = await setup();
+      setSettings({ agentMode: { ...getSettings().agentMode, defaultTeammate: "maya" } });
+
+      await remove();
+
+      expect(getSettings().agentMode.defaultTeammate).toBe("maya");
     });
 
     it(`still deletes the agent when one of its chats can't be archived, and counts only the chats it archived (${ISSUE})`, async () => {
