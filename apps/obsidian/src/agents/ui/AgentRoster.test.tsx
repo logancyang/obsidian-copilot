@@ -837,7 +837,7 @@ describe("AgentRoster", () => {
       expect(onTogglePin).toHaveBeenCalledWith(MAYA);
     });
 
-    it(`offers Set as default between Pin and Edit profile on every face but the default teammate's, and sets the chosen teammate as the default (${DEFAULT_ISSUE})`, () => {
+    it(`offers Set as default between Pin and Edit profile on every face but the default teammate's, in a menu with the theme's menu shadow, and sets the chosen teammate as the default (${DEFAULT_ISSUE})`, () => {
       const onSet = jest.fn();
       renderRoster({
         layout: "row",
@@ -851,6 +851,8 @@ describe("AgentRoster", () => {
         "Pin",
         "Edit profile",
       ]);
+      expect(screen.getByRole("menu").className).toContain("tw-shadow-[shadow:var(--shadow-s)]");
+      expect(screen.getByRole("menu").className).not.toContain("tw-shadow-md");
       fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
       fireEvent.contextMenu(screen.getByRole("button", { name: "Maya" }));
       expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([

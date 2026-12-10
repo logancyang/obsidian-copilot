@@ -5,6 +5,7 @@ const customTwMerge = extendTailwindMerge({
   prefix: "tw-",
   extend: {
     classGroups: {
+      shadow: ["shadow-[shadow:var(--shadow-s)]"],
       "text-color": ["text-muted", "text-success", "text-warning", "text-error", "text-accent"],
       "font-size": [
         "text-smallest",
