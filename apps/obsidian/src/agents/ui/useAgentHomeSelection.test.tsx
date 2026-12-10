@@ -530,6 +530,18 @@ describe("useAgentHomeSelection", () => {
       expect(jest.mocked(switchAgent).mock.calls).toEqual([[MAYA]]);
     });
 
+    it(`starts the new chat again when its agent changes a second time while the rebuild for the first change is still starting (${PROFILE_ISSUE})`, () => {
+      const { store, publish } = fakeAgentStore([COCO, MAYA]);
+      const { switchAgent } = renderSelection(store, { ...NEW_CHAT, agentSlug: "coco" });
+
+      const onSonnet = { ...COCO, model: { baseModelId: "sonnet", effort: null } } as CustomAgent;
+      const onHighEffort = { ...onSonnet, model: { baseModelId: "sonnet", effort: "high" } };
+      publish([onSonnet, MAYA]);
+      publish([onHighEffort, MAYA]);
+
+      expect(jest.mocked(switchAgent).mock.calls).toEqual([[onSonnet], [onHighEffort]]);
+    });
+
     it(`picks the last chat's teammate for a new chat while a teammate must stay picked, as on the Copilot home (${HOME_ISSUE})`, () => {
       rememberLastAgent("maya");
       const { store } = fakeAgentStore([COCO, MAYA]);

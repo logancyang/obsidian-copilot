@@ -69,17 +69,21 @@ export function useAgentHomeSelection(
   const droppedAgents = useRef(new Set<string>());
   const latestRequest = useRef<object | null>(null);
   const builtFrom = useRef(new Map<string, { slug: string; agent: string }>());
-  const starting = useRef<{ chatInputId: string; slug: string | null; done: Promise<void> }>();
+  const starting = useRef<{ chatInputId: string; agent: string | null; done: Promise<void> }>();
   // A teammate whose chat could not start is never picked again for that new chat, so the home cannot retry it forever.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   const failedAgents = useRef(new Set<string>());
 
   const select = useCallback(
     (slug: string | null) => {
+      // An agent created a moment ago is in the store before this hook re-renders with it.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
+      const picked = store?.getAgents().find((candidate) => candidate.slug === slug) ?? null;
       // The home picks a teammate as soon as one exists, so the pick made by the new-teammate dialog may already be starting.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
       const current = starting.current;
-      if (current?.chatInputId === chatInputId && current.slug === slug) return current.done;
+      const pickedKey = picked && builtFromKey(picked);
+      if (current?.chatInputId === chatInputId && current.agent === pickedKey) return current.done;
       chosenChatInputIds.current.add(chatInputId);
       const switchTo = (agent: CustomAgent | null): Promise<void> => {
         const request = { chatInputId, slug: agent?.slug ?? null };
@@ -102,12 +106,10 @@ export function useAgentHomeSelection(
             if (starting.current?.done === done) starting.current = undefined;
             setPending((current) => (current === request ? null : current));
           });
-        starting.current = { ...request, done };
+        starting.current = { chatInputId, agent: agent && builtFromKey(agent), done };
         return done;
       };
-      // An agent created a moment ago is in the store before this hook re-renders with it.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
-      return switchTo(store?.getAgents().find((candidate) => candidate.slug === slug) ?? null);
+      return switchTo(picked);
     },
     [store, chatInputId, switchAgent]
   );
