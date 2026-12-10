@@ -1141,6 +1141,9 @@ describe("AgentRoster", () => {
         "Set as default",
         "Edit profile",
       ]);
+      expect(
+        screen.getByRole("menuitem", { name: "Edit profile" }).querySelector("svg")?.classList
+      ).toContain("lucide-square-pen");
       fireEvent.click(screen.getByRole("menuitem", { name: "Set as default" }));
 
       expect(onSet).toHaveBeenCalledWith("maya");

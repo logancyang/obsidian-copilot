@@ -28,6 +28,7 @@ import {
   PinOff,
   Plus,
   Settings,
+  SquarePen,
   UserCheck,
 } from "lucide-react";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
@@ -539,7 +540,7 @@ const RosterCell = React.forwardRef<HTMLButtonElement, RosterCellProps>(
 );
 RosterCell.displayName = "RosterCell";
 
-// The Copilot home's face menu follows its board: 170px wide with Obsidian's menu shadow, 32px rows in muted 13px text, 15px icons centered in 20px.
+// The Copilot home's face menu follows its board: 170px wide with Obsidian's menu shadow, 32px rows in muted 13px text, 15px icons centered in 20px, and the board's square pen for Edit profile.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
 const ROW_FACE_MENU_CLASS = "tw-w-[170px] tw-shadow-[shadow:var(--menu-shadow)]";
 const ROW_FACE_MENU_ITEM_CLASS =
@@ -667,7 +668,7 @@ function AgentCell({
         )}
         {onOpenProfile && (
           <DropdownMenuItem onSelect={() => onOpenProfile(agent.slug)} className={itemClass}>
-            <Pencil />
+            {tile === "hero" ? <Pencil /> : <SquarePen />}
             Edit profile
           </DropdownMenuItem>
         )}
