@@ -9,15 +9,15 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { AppContext } from "@/context";
 import type CopilotPlugin from "@/main";
 import { resetSettings } from "@/settings/model";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Notice, type App } from "obsidian";
 import React from "react";
 
 jest.mock("@/entitlement");
 
-const mockInputProps = jest.fn((_props: { disabled?: boolean }) => {});
+const mockInputProps = jest.fn((_props: { disabled?: boolean; placeholder?: string }) => {});
 jest.mock("@/agentMode/ui/AgentChatInput", () => ({
-  AgentChatInput: (props: { disabled?: boolean }) => {
+  AgentChatInput: (props: { disabled?: boolean; placeholder?: string }) => {
     mockInputProps(props);
     return <div data-testid="chat-input" />;
   },
@@ -297,6 +297,21 @@ describe("AgentChatView", () => {
       expect(screen.getByTestId("chat-messages")).not.toBeNull();
       expect(screen.getByTestId("chat-controls")).not.toBeNull();
       expect(screen.getByTestId("chat-input")).toBe(input);
+    });
+
+    it("names Copilot in the input's hint while no teammate is picked only when the layout asks for it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderView(false, { hintNamesCopilot: true });
+      expect(mockInputProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          placeholder: "Ask Copilot anything • @ to add context • / for commands",
+        })
+      );
+      cleanup();
+
+      renderView(false);
+      expect(mockInputProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ placeholder: undefined })
+      );
     });
 
     it("places the file-drop overlay over the whole chat by default", () => {

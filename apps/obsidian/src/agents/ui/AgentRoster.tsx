@@ -19,7 +19,7 @@ import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ChevronDown, Lock, Pencil, Pin, PinOff, Plus, Settings } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock, Pencil, Pin, PinOff, Plus, Settings } from "lucide-react";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 
 export type RosterAgent = Pick<
@@ -38,7 +38,10 @@ export interface AgentRosterProps {
   locked?: LockedRoster;
   needsSetup?: Pick<ReadonlySet<string>, "has">;
   compact?: boolean;
+  layout?: AgentRosterLayout;
 }
+
+export type AgentRosterLayout = "hero" | "row";
 
 export interface LockedRoster {
   onOpen: (slug: string) => void;
@@ -75,6 +78,7 @@ export function AgentRoster({
   locked,
   needsSetup,
   compact,
+  layout = "hero",
 }: AgentRosterProps): React.ReactElement {
   const labelId = useId();
   if (agents.length === 0 && !newAgent) return <>{emptyHero}</>;
@@ -119,6 +123,8 @@ export function AgentRoster({
       onOpenProfile={onOpenProfile}
       newAgent={newAgent}
       labelledBy={labelId}
+      layout={layout}
+      withCopilot={layout === "hero" || agents.length === 0}
     />
   );
 
@@ -132,6 +138,22 @@ export function AgentRoster({
         <span id={labelId} hidden>
           {ROSTER_QUESTION}
         </span>
+      </div>
+    );
+  }
+
+  // The Copilot home says who is picked by the row alone, with the picked teammate's title under it, and has no line for a lock.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  if (layout === "row") {
+    return (
+      <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center">
+        {row}
+        <span id={labelId} hidden>
+          {ROSTER_QUESTION}
+        </span>
+        {selected && onOpenProfile && (
+          <PickedTitle agent={selected} onOpen={() => onOpenProfile(selected.slug)} />
+        )}
       </div>
     );
   }
@@ -194,6 +216,28 @@ function PickedAgent({ agent, onOpenProfile }: PickedAgentProps) {
   );
 }
 
+interface PickedTitleProps {
+  agent: RosterAgent;
+  onOpen: () => void;
+}
+
+function PickedTitle({ agent, onOpen }: PickedTitleProps) {
+  const title = agentTitle(agent);
+  if (!title) return null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="clickable-icon tw-mt-1 tw-flex tw-h-6 tw-max-w-full tw-items-center tw-gap-1 tw-rounded-md tw-px-1.5 tw-py-0 tw-text-ui-small tw-text-muted tw-opacity-100 hover:tw-text-normal"
+    >
+      <span className="tw-min-w-0 tw-truncate" title={title}>
+        {title}
+      </span>
+      <ChevronRight className="tw-size-3 tw-shrink-0" />
+    </button>
+  );
+}
+
 interface ProfileFaceButtonProps {
   agent: RosterAgent;
   onOpen: () => void;
@@ -247,6 +291,8 @@ interface FaceRowProps {
   onOpenProfile?: (slug: string) => void;
   newAgent?: NewAgentButtonProps;
   labelledBy: string;
+  layout: AgentRosterLayout;
+  withCopilot: boolean;
 }
 
 function FaceRow({
@@ -259,6 +305,8 @@ function FaceRow({
   onOpenProfile,
   newAgent,
   labelledBy,
+  layout,
+  withCopilot,
 }: FaceRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -276,10 +324,13 @@ function FaceRow({
 
   // Copilot and the new-agent button never move into the menu, and the selected agent always stays in the row.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-  const fixedCells = newAgent ? 2 : 1;
+  const fixedCells = (withCopilot ? 1 : 0) + (newAgent ? 1 : 0);
   // Copilot counts as pinned, so a divider sits before the first unpinned agent, or before More once they all move there.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1041
-  const hasUnpinned = agents.some((agent) => agent.pinnedAt === null);
+  // Without Copilot in the row, a divider shows only when a pinned teammate sits before it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  const pinnedLead = withCopilot || agents.some((agent) => agent.pinnedAt !== null);
+  const hasUnpinned = pinnedLead && agents.some((agent) => agent.pinnedAt === null);
   const visibleIndices = computeVisibleTabIndices({
     widths: agents.map(() => CELL_PX),
     selectedIndex: selected ? agents.indexOf(selected) : -1,
@@ -288,7 +339,10 @@ function FaceRow({
     overflowWidth: CELL_PX,
   });
   const overflow = agents.filter((_, index) => !visibleIndices.includes(index));
-  const firstUnpinned = visibleIndices.find((index) => agents[index].pinnedAt === null);
+  const firstUnpinned = hasUnpinned
+    ? visibleIndices.find((index) => agents[index].pinnedAt === null)
+    : undefined;
+  const filled = layout === "row";
 
   return (
     <div
@@ -297,17 +351,24 @@ function FaceRow({
       aria-labelledby={labelledBy}
       className={cn("tw-mt-3 tw-flex tw-w-full tw-justify-center", ROW_GAP_CLASS)}
     >
-      <RosterCell label={COPILOT_NAME} selected={!selected} onClick={() => onSelect(null)}>
-        <span
-          className={cn(
-            ROW_CIRCLE_CLASS,
-            "tw-text-normal",
-            !selected && ROSTER_SELECTED_FACE_CLASS
-          )}
+      {withCopilot && (
+        <RosterCell
+          label={COPILOT_NAME}
+          selected={!selected}
+          filled={filled}
+          onClick={() => onSelect(null)}
         >
-          <CopilotBrandIcon className="tw-size-6" />
-        </span>
-      </RosterCell>
+          <span
+            className={cn(
+              ROW_CIRCLE_CLASS,
+              "tw-text-normal",
+              !selected && !filled && ROSTER_SELECTED_FACE_CLASS
+            )}
+          >
+            <CopilotBrandIcon className="tw-size-6" />
+          </span>
+        </RosterCell>
+      )}
       {visibleIndices.map((index) => (
         <React.Fragment key={agents[index].slug}>
           {index === firstUnpinned && <PinnedDivider />}
@@ -315,6 +376,7 @@ function FaceRow({
             agent={agents[index]}
             selected={agents[index] === selected}
             lock={lockOf(agents[index].slug)}
+            filled={filled}
             onSelect={onChoose}
             onTogglePin={onTogglePin}
             onOpenProfile={onOpenProfile}
@@ -337,10 +399,11 @@ function PinnedDivider() {
 interface RosterCellProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   selected?: boolean;
+  filled?: boolean;
 }
 
 const RosterCell = React.forwardRef<HTMLButtonElement, RosterCellProps>(
-  ({ label, selected, children, className, ...props }, ref) => (
+  ({ label, selected, filled, children, className, ...props }, ref) => (
     <button
       ref={ref}
       type="button"
@@ -349,6 +412,7 @@ const RosterCell = React.forwardRef<HTMLButtonElement, RosterCellProps>(
       className={cn(
         "clickable-icon tw-flex tw-h-auto tw-shrink-0 tw-flex-col tw-items-center tw-gap-1 tw-rounded-md tw-bg-transparent tw-px-0 tw-pb-0.5 tw-pt-1 tw-opacity-100 tw-shadow-none",
         CELL_WIDTH_CLASS,
+        selected && filled && "tw-bg-modifier-hover",
         className
       )}
     >
@@ -370,6 +434,7 @@ interface AgentCellProps {
   agent: RosterAgent;
   selected: boolean;
   lock: AgentLock | undefined;
+  filled: boolean;
   onSelect: (slug: string) => void;
   onTogglePin: (agent: RosterAgent) => void;
   onOpenProfile?: (slug: string) => void;
@@ -379,6 +444,7 @@ function AgentCell({
   agent,
   selected,
   lock,
+  filled,
   onSelect,
   onTogglePin,
   onOpenProfile,
@@ -394,6 +460,7 @@ function AgentCell({
               label={agent.name}
               aria-label={lock ? `${agent.name} · ${LOCK_LABEL[lock]}` : undefined}
               selected={lock ? undefined : selected}
+              filled={filled}
               onClick={() => onSelect(agent.slug)}
               // A click or Enter picks the face; only a right-click opens its Pin and Edit profile menu.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1041
@@ -412,7 +479,12 @@ function AgentCell({
                 if (lock !== "license") setMenuOpen(true);
               }}
             >
-              <AgentFace src={agent.faceSrc} size="roster" selected={selected} locked={!!lock} />
+              <AgentFace
+                src={agent.faceSrc}
+                size="roster"
+                selected={selected && !filled}
+                locked={!!lock}
+              />
             </RosterCell>
           </DropdownMenuTrigger>
         </TooltipTrigger>

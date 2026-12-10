@@ -35,8 +35,12 @@ export interface AgentHomeSelection {
   switching: boolean;
 }
 
-export function agentComposerHint(agent: CustomAgent | null): string | undefined {
-  return agent ? `Ask ${agent.name} anything • @ to add context • / for commands` : undefined;
+export function agentComposerHint(
+  agent: CustomAgent | null,
+  namesCopilot = false
+): string | undefined {
+  const name = agent?.name ?? (namesCopilot ? "Copilot" : undefined);
+  return name && `Ask ${name} anything • @ to add context • / for commands`;
 }
 
 // Faces read the agent list wherever they show, so a new face alone does not rebuild a new chat and drop the model picked for it.
@@ -54,7 +58,8 @@ export function useAgentHomeSelection(
   store: CustomAgentStore | undefined,
   { sessionId, chatInputId, agentSlug, isLanding }: AgentHomeChat,
   switchAgent: (agent: CustomAgent | null) => Promise<void>,
-  needsSetup: Pick<ReadonlySet<string>, "has">
+  needsSetup: Pick<ReadonlySet<string>, "has">,
+  keepTeammatePicked = false
 ): AgentHomeSelection {
   const gate = useCustomAgentsGate();
   const agents = useCustomAgents(store);
@@ -64,9 +69,17 @@ export function useAgentHomeSelection(
   const droppedAgents = useRef(new Set<string>());
   const latestRequest = useRef<object | null>(null);
   const builtFrom = useRef(new Map<string, { slug: string; agent: string }>());
+  const starting = useRef<{ chatInputId: string; slug: string | null; done: Promise<void> }>();
+  // A teammate whose chat could not start is never picked again for that new chat, so the home cannot retry it forever.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  const failedAgents = useRef(new Set<string>());
 
   const select = useCallback(
     (slug: string | null) => {
+      // The home picks a teammate as soon as one exists, so the pick made by the new-teammate dialog may already be starting.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+      const current = starting.current;
+      if (current?.chatInputId === chatInputId && current.slug === slug) return current.done;
       chosenChatInputIds.current.add(chatInputId);
       const switchTo = (agent: CustomAgent | null): Promise<void> => {
         const request = { chatInputId, slug: agent?.slug ?? null };
@@ -74,7 +87,7 @@ export function useAgentHomeSelection(
         if (agent)
           builtFrom.current.set(chatInputId, { slug: agent.slug, agent: builtFromKey(agent) });
         setPending(request);
-        return switchAgent(agent)
+        const done = switchAgent(agent)
           .catch((error: unknown) => {
             logError("[CustomAgents] switching the new chat's agent failed", error);
             new Notice(
@@ -82,9 +95,15 @@ export function useAgentHomeSelection(
             );
             // A picked agent whose chat cannot start here, as on a Codex or OpenCode that refuses custom agents, leaves the new chat on Copilot.
             // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+            if (agent) failedAgents.current.add(`${chatInputId}\n${agent.slug}`);
             if (agent && latestRequest.current === request) return switchTo(null);
           })
-          .finally(() => setPending((current) => (current === request ? null : current)));
+          .finally(() => {
+            if (starting.current?.done === done) starting.current = undefined;
+            setPending((current) => (current === request ? null : current));
+          });
+        starting.current = { ...request, done };
+        return done;
       };
       // An agent created a moment ago is in the store before this hook re-renders with it.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
@@ -93,12 +112,40 @@ export function useAgentHomeSelection(
     [store, chatInputId, switchAgent]
   );
 
+  const switching = pending?.chatInputId === chatInputId;
+
+  // Once a teammate exists the home has no Copilot to pick, so a new chat stays on the last chat's teammate, or else the first in the row that can chat.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  useEffect(() => {
+    if (!keepTeammatePicked || !isLanding || gate === "pending" || switching) return;
+    const canPick = (slug: string | null): slug is string =>
+      gate === "full" &&
+      slug !== null &&
+      agents.some((agent) => agent.slug === slug) &&
+      !needsSetup.has(slug) &&
+      !failedAgents.current.has(`${chatInputId}\n${slug}`);
+    if (canPick(agentSlug)) return;
+    const next = [lastAgent, ...agents.map((agent) => agent.slug)].find(canPick) ?? null;
+    if (next !== agentSlug) void select(next);
+  }, [
+    keepTeammatePicked,
+    gate,
+    isLanding,
+    switching,
+    chatInputId,
+    agentSlug,
+    lastAgent,
+    agents,
+    needsSetup,
+    select,
+  ]);
+
   // A new Copilot chat opens on the agent of the last chat started; until the store lists that agent, it stays on Copilot.
   // A new chat started with an agent, as by the start-a-chat command, keeps that agent.
   // A new chat whose agent's folder is deleted before its first message goes back to Copilot.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
   useEffect(() => {
-    if (!isLanding) return;
+    if (keepTeammatePicked || !isLanding) return;
     // A new chat that started on an agent before the license check locked custom agents goes back to Copilot.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/950
     // A new chat on an agent whose model stopped running on this device goes back to Copilot the same way.
@@ -121,7 +168,17 @@ export function useAgentHomeSelection(
     if (agentSlug === null && lastAgent !== null && !needsSetup.has(lastAgent)) {
       void select(lastAgent);
     }
-  }, [gate, isLanding, chatInputId, agentSlug, lastAgent, agents, needsSetup, select]);
+  }, [
+    keepTeammatePicked,
+    gate,
+    isLanding,
+    chatInputId,
+    agentSlug,
+    lastAgent,
+    agents,
+    needsSetup,
+    select,
+  ]);
 
   // A new chat reads its agent when it is built, so an agent changed before the first message, as from its profile, rebuilds the chat to start as the agent now is.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
@@ -148,7 +205,7 @@ export function useAgentHomeSelection(
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/938
   const shownSlug = isLanding && pending?.chatInputId === chatInputId ? pending.slug : agentSlug;
   const selected = agents.find((agent) => agent.slug === shownSlug) ?? null;
-  return { agents, selected, select, switching: pending?.chatInputId === chatInputId };
+  return { agents, selected, select, switching };
 }
 
 export interface AgentHomeTeammates extends AgentHomeSelection {
@@ -162,7 +219,8 @@ export interface AgentHomeTeammates extends AgentHomeSelection {
 export function useAgentHomeTeammates(
   manager: AgentSessionManager,
   store: CustomAgentStore | undefined,
-  chat: Omit<AgentHomeChat, "agentSlug">
+  chat: Omit<AgentHomeChat, "agentSlug">,
+  { keepTeammatePicked = false }: { keepTeammatePicked?: boolean } = {}
 ): AgentHomeTeammates {
   const app = useApp();
   const switchLandingAgent = useCallback(
@@ -183,7 +241,8 @@ export function useAgentHomeTeammates(
     store,
     { ...chat, agentSlug: manager.getSession(chat.sessionId)?.agentSlug ?? null },
     switchLandingAgent,
-    needsSetup
+    needsSetup,
+    keepTeammatePicked
   );
   const gate = useCustomAgentsGate();
   const { focusInput, insertTextWithPills } = useChatInput();

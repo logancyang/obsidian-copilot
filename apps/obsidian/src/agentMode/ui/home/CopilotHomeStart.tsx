@@ -1,0 +1,36 @@
+import { HOME_GREETING } from "@/agentMode/ui/AgentHomeHeading";
+import { useIsShorterThan } from "@/hooks/useIsShorterThan";
+import { cn } from "@/lib/utils";
+import React, { useState } from "react";
+
+// The greeting is the first thing to give way, once the home is too short to hold it above the row of faces.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+export const GREETING_ROOM_PX = 160;
+
+export interface CopilotHomeStartProps {
+  greeting: boolean;
+  children: React.ReactNode;
+}
+
+export function CopilotHomeStart({
+  greeting,
+  children,
+}: CopilotHomeStartProps): React.ReactElement {
+  const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const short = useIsShorterThan(rootEl, GREETING_ROOM_PX);
+  return (
+    <div
+      ref={setRootEl}
+      className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-px-2 tw-pb-2"
+    >
+      <div className={cn("tw-flex tw-w-full tw-flex-col", greeting && "tw-my-auto")}>
+        {greeting && !short && (
+          <div className="tw-text-center tw-text-ui-medium tw-font-semibold tw-text-normal">
+            {HOME_GREETING}
+          </div>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}

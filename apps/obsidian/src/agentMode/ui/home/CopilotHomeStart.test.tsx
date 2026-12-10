@@ -1,0 +1,72 @@
+import { CopilotHomeStart, GREETING_ROOM_PX } from "@/agentMode/ui/home/CopilotHomeStart";
+import { act, render, screen } from "@testing-library/react";
+import React from "react";
+
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+
+const observers: Array<() => void> = [];
+
+class FakeResizeObserver {
+  constructor(private callback: () => void) {
+    observers.push(() => this.callback());
+  }
+  observe(): void {}
+  disconnect(): void {}
+}
+
+let height = 400;
+
+function renderStart(greeting: boolean) {
+  return render(
+    <CopilotHomeStart greeting={greeting}>
+      <div role="group" aria-label="Row of faces" />
+    </CopilotHomeStart>
+  );
+}
+
+function resizeTo(next: number) {
+  height = next;
+  act(() => observers.forEach((notify) => notify()));
+}
+
+describe("CopilotHomeStart", () => {
+  beforeEach(() => {
+    observers.length = 0;
+    height = 400;
+    (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
+    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => height);
+  });
+
+  afterEach(() => {
+    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+    jest.restoreAllMocks();
+  });
+
+  describe("CopilotHomeStart()", () => {
+    it(`shows the greeting What can I do for you? above the row of faces when asked to and there is room (${ISSUE})`, () => {
+      renderStart(true);
+
+      const greeting = screen.getByText("What can I do for you?");
+      const row = screen.getByRole("group", { name: "Row of faces" });
+      expect(greeting.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it(`shows only the row of faces, with no greeting, when not asked to (${ISSUE})`, () => {
+      renderStart(false);
+
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
+    });
+
+    it(`drops the greeting first, keeping the row of faces, once the home is shorter than ${GREETING_ROOM_PX}px, and brings it back when it grows (${ISSUE})`, () => {
+      renderStart(true);
+
+      resizeTo(GREETING_ROOM_PX - 1);
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
+
+      resizeTo(GREETING_ROOM_PX);
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+    });
+  });
+});

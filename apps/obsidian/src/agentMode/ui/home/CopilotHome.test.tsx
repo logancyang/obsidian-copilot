@@ -2,26 +2,41 @@ import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
 import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type CopilotPlugin from "@/main";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
     {props.startScreen !== undefined && <div data-testid="start-screen-content" />}
+    {props.startScreen}
   </div>
 ));
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
   AgentChatView: (props: Partial<AgentChatViewProps>) => mockChatView(props),
 }));
-const TEAMMATES = { selected: null } as unknown as AgentChatViewProps["teammates"];
+const NO_TEAMMATES = { selected: null, agents: [] } as unknown as AgentChatViewProps["teammates"];
+const WITH_TEAMMATES = {
+  selected: { slug: "maya", name: "Maya" },
+  agents: [{ slug: "maya", name: "Maya" }],
+} as unknown as AgentChatViewProps["teammates"];
+let mockTeammates = NO_TEAMMATES;
+const mockUseTeammates = jest.fn(
+  (..._args: Parameters<CopilotHomeFeatures["useTeammates"]>) => mockTeammates
+);
 const mockOpenProfile = jest.fn();
+const LOCKED_ROSTER = { onOpen: jest.fn() };
+const mockFaces = jest.fn((_props: React.ComponentProps<CopilotHomeFeatures["Faces"]>) => (
+  <div role="group" aria-label="Row of faces" />
+));
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
-  useTeammates: () => TEAMMATES,
-  useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat }),
+  useTeammates: (...args) => mockUseTeammates(...args),
+  useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat, lockedRoster: LOCKED_ROSTER }),
+  Faces: (props) => mockFaces(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
 };
 const HISTORY = {};
@@ -66,9 +81,22 @@ function chatViewProps(): Partial<AgentChatViewProps> {
   return mockChatView.mock.lastCall?.[0] ?? {};
 }
 
+class FakeResizeObserver {
+  observe(): void {}
+  disconnect(): void {}
+}
+
 describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTeammates = NO_TEAMMATES;
+    (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
+    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+  });
+
+  afterEach(() => {
+    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+    jest.restoreAllMocks();
   });
 
   describe("CopilotHome()", () => {
@@ -96,7 +124,7 @@ describe("CopilotHome", () => {
       renderHome(true);
 
       expect(chatViewProps()).toMatchObject({
-        teammates: TEAMMATES,
+        teammates: NO_TEAMMATES,
         history: HISTORY,
         openProfile: mockOpenProfile,
         controls: {},
@@ -112,6 +140,41 @@ describe("CopilotHome", () => {
 
       expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
       expect(screen.getByTestId("chat-view")).toBe(chatView);
+    });
+
+    it(`shows the row of faces on the home with the picked teammate, the profile and the lock, and keeps a teammate picked (${ISSUE})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+
+      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
+      expect(mockFaces).toHaveBeenLastCalledWith({
+        teammates: WITH_TEAMMATES,
+        store: undefined,
+        openProfile: mockOpenProfile,
+        locked: LOCKED_ROSTER,
+      });
+      expect(mockUseTeammates).toHaveBeenLastCalledWith(
+        expect.anything(),
+        undefined,
+        { sessionId: "session-1", chatInputId: "input-1", isLanding: true },
+        { keepTeammatePicked: true }
+      );
+    });
+
+    it(`greets a user with no teammates above the row of faces, and nobody once a teammate exists (${ISSUE})`, () => {
+      renderHome(false);
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      cleanup();
+
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+    });
+
+    it(`asks the chat view to name Copilot in the input's hint while Copilot is picked (${ISSUE})`, () => {
+      renderHome(false);
+
+      expect(chatViewProps().hintNamesCopilot).toBe(true);
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {

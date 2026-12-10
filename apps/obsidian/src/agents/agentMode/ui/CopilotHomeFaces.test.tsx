@@ -1,0 +1,118 @@
+import { CopilotHomeFaces } from "@/agents/agentMode/ui/CopilotHomeFaces";
+import type { CustomAgentStore } from "@/agents/CustomAgentStore";
+import { COCO, MAYA } from "@/agents/ui/testing/rosterFixtures";
+import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+
+function teammates(overrides: Partial<AgentHomeTeammates> = {}): AgentHomeTeammates {
+  return {
+    agents: [COCO, MAYA],
+    selected: MAYA,
+    select: jest.fn(() => Promise.resolve()),
+    switching: false,
+    needsSetup: new Map(),
+    gate: "full",
+    newAgent: { onClick: jest.fn() },
+    openCreateDialog: jest.fn(),
+    getModels: jest.fn(),
+    ...overrides,
+  };
+}
+
+function renderFaces(
+  props: Partial<React.ComponentProps<typeof CopilotHomeFaces>> = {}
+): React.ComponentProps<typeof CopilotHomeFaces> {
+  jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(375);
+  const all = {
+    teammates: teammates(),
+    store: { updateAgent: jest.fn(() => Promise.resolve()) } as unknown as CustomAgentStore,
+    openProfile: jest.fn(),
+    locked: undefined,
+    ...props,
+  };
+  render(
+    <TooltipProvider>
+      <CopilotHomeFaces {...all} />
+    </TooltipProvider>
+  );
+  return all;
+}
+
+describe("CopilotHomeFaces", () => {
+  beforeAll(() => {
+    (window as unknown as { activeDocument: Document }).activeDocument = window.document;
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  describe("CopilotHomeFaces()", () => {
+    it(`shows the teammates' faces and New with no Copilot, the picked one pressed, and its title under the row opening its profile (${ISSUE})`, () => {
+      const { openProfile } = renderFaces();
+
+      expect(screen.queryByRole("button", { name: "Copilot" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Maya", pressed: true })).not.toBeNull();
+      expect(screen.getByRole("button", { name: "New teammate" })).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Product critic. Pushes back on plans" }));
+
+      expect(openProfile).toHaveBeenCalledWith(MAYA.slug);
+    });
+
+    it(`picks a clicked teammate for the next chat (${ISSUE})`, () => {
+      const { teammates: picked } = renderFaces();
+
+      const coco = screen.getByRole("button", { name: "Coco" });
+      fireEvent.click(coco);
+
+      expect(picked.select).toHaveBeenCalledWith(COCO.slug);
+    });
+
+    it(`pins a teammate from its right-click menu through the teammate store (${ISSUE})`, () => {
+      const { store } = renderFaces();
+
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Coco" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Pin" }));
+
+      const [slug, change] = jest.mocked(store!.updateAgent).mock.calls[0];
+      expect(slug).toBe(COCO.slug);
+      expect(change.pinnedAt).toBeGreaterThan(0);
+    });
+
+    it(`shows Copilot picked beside New while there are no teammates (${ISSUE})`, () => {
+      renderFaces({ teammates: teammates({ agents: [], selected: null }) });
+
+      expect(screen.getByRole("button", { name: "Copilot", pressed: true })).not.toBeNull();
+      expect(screen.getByRole("button", { name: "New teammate" })).not.toBeNull();
+    });
+
+    it(`opens a teammate's locked profile, and picks nothing, while the license locks teammates (${ISSUE})`, () => {
+      const onOpen = jest.fn();
+      const { teammates: picked } = renderFaces({
+        teammates: teammates({ gate: "locked", selected: null }),
+        locked: { onOpen },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Coco · Supporter preview" }));
+
+      expect(onOpen).toHaveBeenCalledWith(COCO.slug);
+      expect(picked.select).not.toHaveBeenCalled();
+    });
+
+    it(`opens the profile of a teammate that can't chat on this device instead of picking it (${ISSUE})`, () => {
+      const needsSetup = new Map([
+        [COCO.slug, { kind: "coding_agent" as const, backendId: "claude" as const }],
+      ]);
+      const { teammates: picked, openProfile } = renderFaces({
+        teammates: teammates({ needsSetup }),
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Coco · Needs setup" }));
+
+      expect(openProfile).toHaveBeenCalledWith(COCO.slug);
+      expect(picked.select).not.toHaveBeenCalled();
+    });
+  });
+});

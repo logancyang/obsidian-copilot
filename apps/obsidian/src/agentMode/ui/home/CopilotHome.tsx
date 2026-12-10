@@ -4,6 +4,7 @@ import {
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -23,7 +24,8 @@ export interface CopilotHomeFeatures {
   useTeammates: (
     manager: Manager,
     store: CustomAgents,
-    chat: { sessionId: string; chatInputId: string; isLanding: boolean }
+    chat: { sessionId: string; chatInputId: string; isLanding: boolean },
+    options: { keepTeammatePicked: boolean }
   ) => Teammates;
   useProfile: (options: {
     manager: Manager;
@@ -35,8 +37,22 @@ export interface CopilotHomeFeatures {
     isLanding: boolean;
     teammates: Teammates;
     history: AgentHistoryControls;
-  }) => { open: (slug: string) => void; cover: (chat: React.ReactNode) => React.ReactNode };
+  }) => {
+    open: (slug: string) => void;
+    cover: (chat: React.ReactNode) => React.ReactNode;
+    lockedRoster: LockedTeammates | undefined;
+  };
+  Faces: React.ComponentType<{
+    teammates: Teammates;
+    store: CustomAgents;
+    openProfile: (slug: string) => void;
+    locked: LockedTeammates | undefined;
+  }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
+}
+
+interface LockedTeammates {
+  onOpen: (slug: string) => void;
 }
 
 type CopilotHomeProps = Pick<
@@ -53,7 +69,7 @@ type CopilotHomeProps = Pick<
 > & { features: CopilotHomeFeatures };
 
 const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
-const EMPTY_HOME = <div className="tw-min-h-0 tw-flex-1" />;
+const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
 
 function CopilotHomeInternal({
   backend,
@@ -65,12 +81,17 @@ function CopilotHomeInternal({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
-  features: { useTeammates, useProfile, ReleaseUpdate },
+  features: { useTeammates, useProfile, Faces, ReleaseUpdate },
 }: CopilotHomeProps) {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
   const history = useAgentHistoryControls(manager, plugin, manager.getActiveProjectId());
-  const teammates = useTeammates(manager, customAgents, { sessionId, chatInputId, isLanding });
+  const teammates = useTeammates(
+    manager,
+    customAgents,
+    { sessionId, chatInputId, isLanding },
+    KEEP_TEAMMATE_PICKED
+  );
   const profile = useProfile({
     manager,
     store: customAgents,
@@ -111,7 +132,17 @@ function CopilotHomeInternal({
           controls={NO_HISTORY_CONTROLS}
           dropOverlayOnInputOnly={false}
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
-          startScreen={EMPTY_HOME}
+          hintNamesCopilot
+          startScreen={
+            <CopilotHomeStart greeting={teammates.agents.length === 0}>
+              <Faces
+                teammates={teammates}
+                store={customAgents}
+                openProfile={profile.open}
+                locked={profile.lockedRoster}
+              />
+            </CopilotHomeStart>
+          }
         />
       )}
     </CopilotHomeFrame>
