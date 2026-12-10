@@ -6,7 +6,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -89,7 +88,7 @@ export function useFilteredHome(
 }
 
 const HEADING_CLASS =
-  "tw-px-2 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-font-normal tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
+  "tw-px-2 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
 
 interface FilterRowProps {
   icon: React.ReactNode;
@@ -138,7 +137,7 @@ export function CopilotHomeFilter({
           className={cn(
             TOP_LINE_BUTTON,
             isFilterOn(filter) &&
-              "tw-bg-modifier-hover tw-text-[color:var(--color-blue)] hover:tw-text-[color:var(--color-blue)]"
+              "tw-bg-modifier-hover tw-text-[color:var(--color-blue)] hover:tw-text-[color:var(--color-blue)] focus-visible:tw-text-[color:var(--color-blue)]"
           )}
         >
           <ListFilter className="tw-size-4" />
@@ -159,7 +158,7 @@ export function CopilotHomeFilter({
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}
         {teammates.length > 0 && (
           <>
-            <DropdownMenuLabel className={HEADING_CLASS}>Teammate</DropdownMenuLabel>
+            <div className={HEADING_CLASS}>Teammate</div>
             <FilterRow
               icon={<Users />}
               label="Everyone"
@@ -184,7 +183,7 @@ export function CopilotHomeFilter({
             ))}
           </>
         )}
-        <DropdownMenuLabel className={HEADING_CLASS}>Project</DropdownMenuLabel>
+        <div className={HEADING_CLASS}>Project</div>
         <FilterRow
           icon={<Folders />}
           label="All projects"
