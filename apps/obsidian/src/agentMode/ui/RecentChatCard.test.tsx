@@ -404,6 +404,25 @@ describe("RecentChatCard", () => {
       }
     );
 
+    it(`leaves focus where the user clicked when a menu opened from the card's key closes on a click outside it (${ISSUE_1134})`, () => {
+      jest.useFakeTimers();
+      renderCard();
+      const input = document.createElement("textarea");
+      document.body.appendChild(input);
+      openCard().focus();
+      fireEvent.keyDown(openCard(), { key: "F10", shiftKey: true });
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(input);
+      input.focus();
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(input);
+      input.remove();
+      jest.useRealTimers();
+    });
+
     it(`shows Archive N chats and Delete N chats in the menu of a selected card when several chats are selected, and marks the card selected (${ISSUE_1134})`, () => {
       const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
       renderCard({ selection: fixedSelection(selected) });
