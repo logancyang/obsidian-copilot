@@ -38,6 +38,9 @@ const mockUseTeammates = jest.fn(
 const mockOpenProfile = jest.fn();
 const mockOpenChat = jest.fn(async (_id: string) => {});
 const LOCKED_ROSTER = { onOpen: jest.fn() };
+const mockProfileOptions = jest.fn(
+  (_options: Parameters<CopilotHomeFeatures["useProfile"]>[0]) => {}
+);
 const mockTeammatePicker = jest.fn(
   (_props: React.ComponentProps<CopilotHomeFeatures["TeammatePicker"]>) => (
     <button type="button">Maya</button>
@@ -50,12 +53,15 @@ const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewP
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
   useTeammates: (...args) => mockUseTeammates(...args),
-  useProfile: () => ({
-    open: mockOpenProfile,
-    openChat: mockOpenChat,
-    cover: (chat) => chat,
-    lockedRoster: LOCKED_ROSTER,
-  }),
+  useProfile: (options) => {
+    mockProfileOptions(options);
+    return {
+      open: mockOpenProfile,
+      openChat: mockOpenChat,
+      cover: (chat) => chat,
+      lockedRoster: LOCKED_ROSTER,
+    };
+  },
   TeammatePicker: (props) => mockTeammatePicker(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   teammateTitle: (teammate) => teammate.title,
@@ -178,7 +184,7 @@ let observed: { target: Element; callback: IntersectionObserverCallback }[] = []
 
 function reachListEnd() {
   for (const { target, callback } of observed) {
-    if (target.getAttribute("aria-hidden") === "true") {
+    if (target === target.parentElement?.lastElementChild) {
       callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
     }
   }
@@ -388,7 +394,9 @@ describe("CopilotHome", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "History" }));
 
-      expect(screen.queryByRole("button", { name: /Launch plan/ })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: /Launch plan/ }).closest(".tw-invisible")
+      ).not.toBeNull();
       expect(screen.getByText("Spring campaign")).toBeTruthy();
       const [projectUnarchive, chatUnarchive] = screen.getAllByRole("button", {
         name: "Unarchive",
@@ -399,6 +407,14 @@ describe("CopilotHome", () => {
       expect(mockSetProjectArchived).toHaveBeenCalledWith("spring", false);
       fireEvent.click(screen.getByRole("button", { name: /Tagline options/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
+    });
+
+    it(`tells a teammate's profile that the chats its delete archives are found under History (${ISSUE_1134})`, () => {
+      renderHome(false);
+
+      expect(mockProfileOptions).toHaveBeenCalledWith(
+        expect.objectContaining({ archivedPlace: "History" })
+      );
     });
 
     it(`shows History as the one row under the top row, with the greeting below it, when every chat is archived (${ISSUE_1134})`, () => {
