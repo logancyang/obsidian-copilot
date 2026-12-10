@@ -56,9 +56,17 @@ describe("CopilotHomeStart", () => {
       renderStart(true);
 
       const greeting = screen.getByText("What can I do for you?");
-      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]", "tw-mb-3.5"]) {
+      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]", "tw-pb-3.5"]) {
         expect(greeting.classList.contains(name)).toBe(true);
       }
+    });
+
+    it(`sets the greeting 18px under the top line and 10px above the row of faces once chats are listed, as the design board does (${ISSUE_1134})`, () => {
+      renderStart(true, <ul aria-label="Chats" />);
+
+      const greeting = screen.getByText("What can I do for you?");
+      expect(greeting.classList.contains("tw-pt-[18px]")).toBe(true);
+      expect(greeting.classList.contains("tw-pb-2.5")).toBe(true);
     });
 
     it(`shows only the row of faces, with no greeting, when not asked to (${ISSUE})`, () => {
@@ -77,6 +85,58 @@ describe("CopilotHomeStart", () => {
 
       resizeTo(GREETING_ROOM_PX);
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
+    });
+
+    it(`drops the greeting as soon as the listed chats would have to scroll under it, brings it back once they fit, and holds either way at the edge (${ISSUE})`, () => {
+      const greetingPx = 50;
+      let chatsPx = 300;
+      jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+        this: HTMLElement
+      ) {
+        if (this.getAttribute("aria-label") !== "Chats") return height;
+        return screen.queryByText("What can I do for you?") ? 300 : 300 + greetingPx;
+      });
+      jest.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+        this: HTMLElement
+      ) {
+        return this.textContent === "What can I do for you?" ? greetingPx : 0;
+      });
+      jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element
+      ) {
+        const lastChat = this.parentElement?.getAttribute("aria-label") === "Chats";
+        return { top: 0, bottom: lastChat ? chatsPx : 0 } as DOMRect;
+      });
+      const start = () => (
+        <CopilotHomeStart
+          greeting
+          list={
+            <div>
+              <ul aria-label="Chats" data-recent-chat-list="">
+                <li />
+              </ul>
+              <button type="button">Archived</button>
+            </div>
+          }
+        >
+          <div role="group" aria-label="Row of faces" />
+        </CopilotHomeStart>
+      );
+      const greetingShown = () => screen.queryByText("What can I do for you?") !== null;
+      const { rerender } = render(start());
+      expect(greetingShown()).toBe(true);
+
+      chatsPx = 301;
+      rerender(start());
+      expect(greetingShown()).toBe(false);
+      rerender(start());
+      expect(greetingShown()).toBe(false);
+
+      chatsPx = 300;
+      rerender(start());
+      expect(greetingShown()).toBe(true);
+      rerender(start());
+      expect(greetingShown()).toBe(true);
     });
 
     it(`lists the chats below the row of faces and keeps the greeting at the top instead of centering it (${ISSUE_1134})`, () => {

@@ -10,6 +10,21 @@ import { AppContext } from "@/context";
 import { App } from "obsidian";
 import type { ChatReply } from "@/agentMode/session/types";
 
+const mockDialogCloses: Array<() => void> = [];
+jest.mock("@/agentMode/ui/RenameChatModal", () => ({
+  RenameChatModal: jest.fn((_app, _title, _onRename, onClosed?: () => void) => {
+    if (onClosed) mockDialogCloses.push(onClosed);
+    return { open: jest.fn() };
+  }),
+}));
+jest.mock("@/components/modals/ConfirmModal", () => ({
+  ConfirmModal: jest.fn((...args: unknown[]) => {
+    const onCancel = args[6] as (() => void) | undefined;
+    if (onCancel) mockDialogCloses.push(onCancel);
+    return { open: jest.fn() };
+  }),
+}));
+
 const MINUTE = 60_000;
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
@@ -79,6 +94,11 @@ function openCard(): HTMLElement {
   return screen.getByRole("button", { name: /Q4 reading list/ });
 }
 
+function description(element: HTMLElement): string | null | undefined {
+  const id = element.getAttribute("aria-describedby");
+  return id ? element.ownerDocument.getElementById(id)?.textContent : null;
+}
+
 function headerLine(): HTMLElement {
   return openCard().children[1].firstElementChild as HTMLElement;
 }
@@ -93,21 +113,22 @@ describe("RecentChatCard", () => {
   beforeEach(() => installRadixMenuPolyfills());
 
   describe("RecentChatCard()", () => {
-    it(`leads with the chat's title and shows a teammate chat's face, naming the teammate only in the card that pointing at the face opens (${ISSUE_1134})`, async () => {
+    it(`leads with the chat's title and shows a teammate chat's face, naming the teammate only in the card that pointing at the face opens and in the chat button's description for keyboard and screen reader users (${ISSUE_1134})`, async () => {
       const { container } = renderCard({
         teammate: { name: "Maya", faceSrc: "app://faces/maya", title: "Research partner" },
       });
 
       expect(headerLine().textContent?.startsWith("Q4 reading list")).toBe(true);
       expect(container.querySelector("img[src='app://faces/maya']")).not.toBeNull();
-      expect(screen.queryByText("Maya")).toBeNull();
+      expect(openCard().textContent).not.toContain("Maya");
+      expect(description(openCard())).toBe("Maya");
 
       fireEvent.focus(container.querySelector("img[src='app://faces/maya']")!.parentElement!);
       const identity = await screen.findByRole("tooltip");
       expect(identity.textContent).toBe("MayaResearch partner");
     });
 
-    it(`shows the chat's agent icon as the face of a Copilot chat, and names Copilot in its identity card (${ISSUE_1134})`, async () => {
+    it(`shows the chat's agent icon as the face of a Copilot chat, and names Copilot in its identity card and the chat button's description (${ISSUE_1134})`, async () => {
       const CodexIcon = chatBackendIcon({ backendId: "codex" });
       const expectedIcon = render(<CodexIcon className="tw-size-4" />).container.innerHTML;
 
@@ -116,6 +137,7 @@ describe("RecentChatCard", () => {
       const face = container.querySelector("button span[aria-hidden='true']")!;
       expect(face.innerHTML).toBe(expectedIcon);
       expect(container.querySelector("img")).toBeNull();
+      expect(description(openCard())).toBe("Copilot");
       fireEvent.focus(face.parentElement!);
       expect((await screen.findByRole("tooltip")).textContent).toBe("Copilot");
     });
@@ -192,7 +214,7 @@ describe("RecentChatCard", () => {
 
       expect(screen.getByText("Ran into a problem:")).toBeTruthy();
       expect(screen.getByText("Request timed out after 45 s.")).toBeTruthy();
-      expect(screen.queryByText(/Maya/)).toBeNull();
+      expect(openCard().textContent).not.toContain("Maya");
     });
     it("shows up to three reply images, then a +N tile counting the rest", () => {
       const images = ["a.png", "b.png", "c.png", "d.png", "https://example.com/e.png"];
@@ -394,6 +416,48 @@ describe("RecentChatCard", () => {
         fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
         expect(screen.queryByRole("menu")).toBeNull();
         await waitFor(() => expect(document.activeElement).toBe(openCard()));
+      }
+    );
+
+    it(`leaves focus where the user clicked when a menu opened from the card's key closes on a click outside it (${ISSUE_1134})`, () => {
+      jest.useFakeTimers();
+      renderCard();
+      const input = document.createElement("textarea");
+      document.body.appendChild(input);
+      openCard().focus();
+      fireEvent.keyDown(openCard(), { key: "F10", shiftKey: true });
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(input);
+      input.focus();
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(input);
+      input.remove();
+      jest.useRealTimers();
+    });
+
+    it.each([
+      ["Rename", undefined],
+      ["Delete", undefined],
+      ["Archive 2 chats", 2],
+      ["Delete 2 chats", 2],
+    ])(
+      `returns focus to the card when the %s dialog chosen from its menu closes and the chat stays listed (${ISSUE_1134})`,
+      async (entry, selectedCount) => {
+        mockDialogCloses.length = 0;
+        const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
+        renderCard({ selection: fixedSelection(selectedCount ? selected : undefined) });
+        openCard().focus();
+        fireEvent.keyDown(openCard(), { key: "F10", shiftKey: true });
+
+        fireEvent.click(screen.getByRole("menuitem", { name: entry }));
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+        act(() => (document.activeElement as HTMLElement | null)?.blur());
+        mockDialogCloses.forEach((close) => close());
+
+        expect(document.activeElement).toBe(openCard());
       }
     );
 

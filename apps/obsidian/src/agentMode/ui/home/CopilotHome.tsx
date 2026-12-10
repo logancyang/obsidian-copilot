@@ -13,6 +13,7 @@ import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
+import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
@@ -56,6 +57,7 @@ export interface CopilotHomeFeatures {
     openProfile: (slug: string) => void;
     locked: LockedTeammates | undefined;
     large: boolean;
+    chatsListed: boolean;
   }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
@@ -149,7 +151,16 @@ function CopilotHomeInternal({
     history,
   });
   const { openChat } = profile;
-  const openListedChat = useCallback((id: string) => void openChat(id), [openChat]);
+  // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const focusOpenedChat = useComposerFocusAfterNewChat(sessionId);
+  const openListedChat = useCallback(
+    (id: string) => {
+      focusOpenedChat();
+      void openChat(id);
+    },
+    [focusOpenedChat, openChat]
+  );
   const getTeammate = useMemo(() => {
     const bySlug = new Map<string, RecentChatCardTeammate>(
       teammates.agents.map((agent) => [
@@ -190,43 +201,50 @@ function CopilotHomeInternal({
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           hintNamesCopilot
+          // Until the chats are known the home cannot tell its layout, so it keeps the input in place and draws none.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
           startScreen={
-            <CopilotHomeStart
-              greeting={teammates.agents.length === 0}
-              noChatsListed={chatHistoryItems.length === 0}
-              list={
-                (chatHistoryItems.length > 0 || archivedChatItems.length > 0) && (
-                  <CopilotHomeArchived
-                    list={
-                      chatHistoryItems.length > 0 && (
-                        <CopilotHomeChats
-                          {...chatData}
-                          items={chatHistoryItems}
-                          getTeammate={getTeammate}
-                          projectNamesById={projectNamesById}
-                          onOpen={openListedChat}
-                          onFocusLost={focusInput}
-                        />
-                      )
-                    }
-                    chats={archivedChatItems}
-                    projects={archivedProjects}
-                    getTeammate={getTeammate}
-                    onOpen={openListedChat}
-                    onUnarchive={unarchiveChat}
-                    onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
-                  />
-                )
-              }
-            >
-              <Faces
-                teammates={teammates}
-                store={customAgents}
-                openProfile={profile.open}
-                locked={profile.lockedRoster}
-                large={everyChatArchived}
-              />
-            </CopilotHomeStart>
+            history.historyLoaded ? (
+              <CopilotHomeStart
+                greeting={teammates.agents.length === 0}
+                noChatsListed={chatHistoryItems.length === 0}
+                list={
+                  (chatHistoryItems.length > 0 || archivedChatItems.length > 0) && (
+                    <CopilotHomeArchived
+                      list={
+                        chatHistoryItems.length > 0 && (
+                          <CopilotHomeChats
+                            {...chatData}
+                            items={chatHistoryItems}
+                            getTeammate={getTeammate}
+                            projectNamesById={projectNamesById}
+                            onOpen={openListedChat}
+                            onFocusLost={focusInput}
+                          />
+                        )
+                      }
+                      chats={archivedChatItems}
+                      projects={archivedProjects}
+                      getTeammate={getTeammate}
+                      onOpen={openListedChat}
+                      onUnarchive={unarchiveChat}
+                      onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
+                    />
+                  )
+                }
+              >
+                <Faces
+                  teammates={teammates}
+                  store={customAgents}
+                  openProfile={profile.open}
+                  locked={profile.lockedRoster}
+                  large={everyChatArchived}
+                  chatsListed={chatHistoryItems.length > 0}
+                />
+              </CopilotHomeStart>
+            ) : (
+              <div className="tw-flex-1" />
+            )
           }
         />
       )}

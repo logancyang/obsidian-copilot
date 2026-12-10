@@ -161,6 +161,34 @@ describe("CopilotHomeChats", () => {
       expect(cardTitles(container)).toEqual(["running", "read"]);
     });
 
+    it(`lists every chat that needs the user and pages the other chats 50 at a time as the list reaches its end, however many chats need the user (${ISSUE_1134})`, () => {
+      const originalObserver = window.IntersectionObserver;
+      let reachEnd: () => void = () => {};
+      window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
+        const observer = { observe: jest.fn(), disconnect: jest.fn() };
+        reachEnd = () =>
+          callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            observer as unknown as IntersectionObserver
+          );
+        return observer;
+      }) as unknown as typeof IntersectionObserver;
+      const items = [
+        ...Array.from({ length: 120 }, (_, i) => chat(`unread ${i}`, { unread: true })),
+        ...Array.from({ length: 60 }, (_, i) => chat(`read ${i}`)),
+      ];
+      const regularShown = () =>
+        cardTitles(container).filter((title) => title.startsWith("read")).length;
+
+      const { container } = renderList({ items });
+      expect(cardTitles(screen.getByRole("region", { name: "120 need you" }))).toHaveLength(120);
+      expect(regularShown()).toBe(50);
+
+      act(() => reachEnd());
+      expect(regularShown()).toBe(60);
+      window.IntersectionObserver = originalObserver;
+    });
+
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
       const { container } = renderList({ items: [chat("gone", { archivedAt: NOW })] });
 
@@ -213,7 +241,7 @@ describe("CopilotHomeChats", () => {
       expect(container.querySelectorAll(".tw-ring-1")).toHaveLength(0);
     });
 
-    it(`puts the keyboard back on the focused chat's card once a rename dialog that took the focus renames it, on the card now in its place when a confirm dialog's chats leave, or on the input once no chat is left, and leaves the focus alone while that chat is listed unchanged (${ISSUE_1134})`, () => {
+    it(`puts the keyboard on the card now in the focused card's place when a confirm dialog's chats leave, or on the input once no chat is left, and leaves the focus alone while that chat is listed (${ISSUE_1134})`, () => {
       const items = ["a", "b", "c", "d"].map((id, index) =>
         chat(id, { lastMessageAt: NOW - index * HOUR })
       );
@@ -241,11 +269,8 @@ describe("CopilotHomeChats", () => {
 
       card("a").focus();
       act(() => (document.activeElement as HTMLElement).blur());
-      relist([...items]);
-      expect(document.activeElement).toBe(document.body);
-
       relist([{ ...items[0], title: "a renamed" }, ...items.slice(1)]);
-      expect(document.activeElement).toBe(card("a renamed"));
+      expect(document.activeElement).toBe(document.body);
 
       card("b").focus();
       act(() => (document.activeElement as HTMLElement).blur());

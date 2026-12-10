@@ -54,6 +54,7 @@ export interface AgentRosterProps {
   compact?: boolean;
   layout?: AgentRosterLayout;
   defaultTeammate?: DefaultTeammateControl;
+  chatsListed?: boolean;
 }
 
 export type AgentRosterLayout = "hero" | "row" | "large-row";
@@ -158,6 +159,7 @@ export function AgentRoster({
   compact,
   layout = "hero",
   defaultTeammate,
+  chatsListed = false,
 }: AgentRosterProps): React.ReactElement {
   const labelId = useId();
   if (agents.length === 0 && !newAgent) return <>{emptyHero}</>;
@@ -204,6 +206,7 @@ export function AgentRoster({
       labelledBy={labelId}
       layout={layout}
       defaultTeammate={defaultTeammate}
+      chatsListed={chatsListed}
       // The row layout shows Copilot only while no teammate is picked: with no teammates, or none that can chat.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
       withCopilot={layout === "hero" || !selected}
@@ -219,7 +222,7 @@ export function AgentRoster({
       <div
         className={cn(
           "tw-flex tw-min-w-0 tw-flex-col tw-items-center",
-          layout !== "hero" && "tw-pb-2"
+          layout !== "hero" && (chatsListed ? "tw-px-1.5 tw-pb-1.5" : "tw-pb-2")
         )}
       >
         <div className="tw-min-w-0 tw-max-w-full">{emptyHero}</div>
@@ -387,6 +390,7 @@ interface FaceRowProps {
   layout: AgentRosterLayout;
   withCopilot: boolean;
   defaultTeammate: DefaultTeammateControl | undefined;
+  chatsListed: boolean;
 }
 
 function FaceRow({
@@ -402,6 +406,7 @@ function FaceRow({
   layout,
   withCopilot,
   defaultTeammate,
+  chatsListed,
 }: FaceRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -417,14 +422,16 @@ function FaceRow({
     return () => observer.disconnect();
   }, []);
 
-  // Copilot and the new-agent button never move into the menu, and the selected agent always stays in the row.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+  // The larger tiles fill an empty home; once chats are listed under the row it keeps the regular ones.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   const tile: RosterTile =
     layout === "hero"
       ? "hero"
-      : agents.length === 0 || layout === "large-row"
+      : (agents.length === 0 && !chatsListed) || layout === "large-row"
         ? "greeting"
         : "crew";
+  // Copilot and the new-agent button never move into the menu, and the selected agent always stays in the row.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
   const { cellPx, gapPx, dividerPx } = TILES[tile];
   const fixedCells = (withCopilot ? 1 : 0) + (newAgent ? 1 : 0);
   // Copilot counts as pinned, so a divider sits before the first unpinned agent, or before More once they all move there.

@@ -6,9 +6,11 @@ import { App } from "obsidian";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
+import { useChatInput } from "@/context/ChatInputContext";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import React, { useEffect } from "react";
 
+const mockFocusInput = jest.fn();
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
@@ -16,8 +18,13 @@ const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
     {props.startScreen}
   </div>
 ));
+function MockChatView(props: Partial<AgentChatViewProps>) {
+  const { registerFocusHandler } = useChatInput();
+  useEffect(() => registerFocusHandler(mockFocusInput), [registerFocusHandler]);
+  return mockChatView(props);
+}
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
-  AgentChatView: (props: Partial<AgentChatViewProps>) => mockChatView(props),
+  AgentChatView: (props: Partial<AgentChatViewProps>) => MockChatView(props),
 }));
 const NO_TEAMMATES = { selected: null, agents: [] } as unknown as AgentChatViewProps["teammates"];
 const WITH_TEAMMATES = {
@@ -61,11 +68,13 @@ const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const HISTORY: {
   chatHistoryItems: ChatHistoryItem[];
   archivedChatItems: ChatHistoryItem[];
+  historyLoaded: boolean;
   loadChatHistory: jest.Mock;
   setChatArchived: jest.Mock;
 } = {
   chatHistoryItems: [],
   archivedChatItems: [],
+  historyLoaded: true,
   loadChatHistory: jest.fn(async () => {}),
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
 };
@@ -118,6 +127,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
       hasMessages = next;
       rerender(<CopilotHome {...props} />);
     },
+    showChat: (sessionId: string) => rerender(<CopilotHome {...props} sessionId={sessionId} />),
   };
 }
 
@@ -155,6 +165,7 @@ describe("CopilotHome", () => {
     HISTORY.chatHistoryItems = [];
     HISTORY.archivedChatItems = [];
     mockArchivedProjects = [];
+    HISTORY.historyLoaded = true;
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   });
@@ -227,6 +238,7 @@ describe("CopilotHome", () => {
         openProfile: mockOpenProfile,
         locked: LOCKED_ROSTER,
         large: false,
+        chatsListed: false,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -252,7 +264,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().hintNamesCopilot).toBe(true);
     });
 
-    it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked (${ISSUE_1134})`, () => {
+    it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked, and tells the row of faces chats are listed (${ISSUE_1134})`, () => {
       mockTeammates = {
         ...WITH_TEAMMATES,
         agents: [{ slug: "maya", name: "Maya", faceSrc: "app://maya" }],
@@ -275,8 +287,37 @@ describe("CopilotHome", () => {
       expect(screen.getByRole("img", { hidden: true, name: "" }).getAttribute("src")).toBe(
         "app://maya"
       );
+      expect(mockFaces).toHaveBeenLastCalledWith(expect.objectContaining({ chatsListed: true }));
       fireEvent.click(screen.getByRole("button", { name: /Old trip notes/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/old.md");
+    });
+
+    it(`puts the keyboard in the input once a chat opened from the list shows, and leaves it alone when another chat shows on its own, as one restored at startup (${ISSUE_1134})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      const { showChat } = renderHome(false);
+
+      showChat("restored-session");
+      expect(mockFocusInput).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: /Launch plan/ }));
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/launch.md");
+      expect(mockFocusInput).not.toHaveBeenCalled();
+      showChat("launch-session");
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
+    });
+
+    it(`draws nothing between the top line and the input until the chats are known, so neither a user with chats nor a new user sees the home change shape as it starts (${ISSUE_1134})`, () => {
+      HISTORY.historyLoaded = false;
+      const { rerender } = renderHome(false);
+      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.queryByRole("group", { name: "Row of faces" })).toBeNull();
+
+      HISTORY.historyLoaded = true;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      rerender(false);
+      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
     });
 
     it(`shows no chat list and no Archived row on a home with no chats, even with an archived project, only the row of faces and the input (${ISSUE_1134})`, () => {

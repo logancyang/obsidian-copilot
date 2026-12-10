@@ -155,7 +155,7 @@ describe("chatReply", () => {
       });
     });
 
-    it(`names a file the agent asks to change by its path in the vault, and keeps a path outside the vault as the agent reported it (${ISSUE_1134})`, () => {
+    it(`names a file the agent asks to change by its path in the vault, with macOS or Windows paths, and keeps a path outside the vault as the agent reported it (${ISSUE_1134})`, () => {
       const asking = (path: string) =>
         session({
           getStatus: () => "awaiting_permission",
@@ -178,6 +178,13 @@ describe("chatReply", () => {
       expect(summarizeTurnEnd(asking("/tmp/scratch.md"), resolveImage, VAULT).text).toBe(
         "Write /tmp/scratch.md"
       );
+      expect(
+        summarizeTurnEnd(asking("C:\\Notes\\Launch\\Announcement.md"), resolveImage, "C:\\Notes")
+          .text
+      ).toBe("Write Launch/Announcement.md");
+      expect(
+        summarizeTurnEnd(asking("D:\\Scratch\\notes.md"), resolveImage, "C:\\Notes").text
+      ).toBe("Write D:\\Scratch\\notes.md");
     });
 
     it(`summarizes a turn waiting on a question, or on a plan, by what the agent asks (${ISSUE_1059})`, () => {
