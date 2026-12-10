@@ -217,6 +217,7 @@ describe("CopilotHome", () => {
         store: undefined,
         openProfile: mockOpenProfile,
         locked: LOCKED_ROSTER,
+        chatsListed: false,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -242,7 +243,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().hintNamesCopilot).toBe(true);
     });
 
-    it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked (${ISSUE_1134})`, () => {
+    it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked, and tells the row of faces chats are listed (${ISSUE_1134})`, () => {
       mockTeammates = {
         ...WITH_TEAMMATES,
         agents: [{ slug: "maya", name: "Maya", faceSrc: "app://maya" }],
@@ -265,6 +266,7 @@ describe("CopilotHome", () => {
       expect(screen.getByRole("img", { hidden: true, name: "" }).getAttribute("src")).toBe(
         "app://maya"
       );
+      expect(mockFaces).toHaveBeenLastCalledWith(expect.objectContaining({ chatsListed: true }));
       fireEvent.click(screen.getByRole("button", { name: /Old trip notes/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/old.md");
     });

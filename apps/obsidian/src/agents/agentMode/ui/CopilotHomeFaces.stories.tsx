@@ -22,6 +22,7 @@ interface HomeFacesStoryProps {
   defaultSlug: string | null;
   needsSetup: readonly string[];
   open: "none" | "face-menu" | "more-menu" | "face-focus";
+  chatsListed?: boolean;
 }
 
 const CLAUDE_NOT_SET_UP = { kind: "coding_agent", backendId: "claude" } as const;
@@ -98,12 +99,16 @@ function HomeFacesStory(props: HomeFacesStoryProps) {
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
         <CopilotHomeFrame showTopLine onOpenCopilotSearch={() => {}} onOpenSettings={() => {}}>
-          <CopilotHomeStart greeting={props.agents.length === 0}>
+          <CopilotHomeStart
+            greeting={props.agents.length === 0}
+            list={props.chatsListed && <div className="tw-flex-1" />}
+          >
             <CopilotHomeFaces
               teammates={homeTeammates(props)}
               store={undefined}
               openProfile={() => {}}
               locked={undefined}
+              chatsListed={!!props.chatsListed}
             />
           </CopilotHomeStart>
           <div className="tw-p-2">
@@ -126,6 +131,10 @@ export default meta;
 type Story = StoryObj<HomeFacesStoryProps>;
 
 export const NewUserWithoutTeammates: Story = {};
+
+export const NoTeammatesWithChatsListed: Story = {
+  args: { chatsListed: true },
+};
 
 export const WithTeammates: Story = {
   args: { agents: [COCO, MAYA], selected: MAYA },

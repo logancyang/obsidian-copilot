@@ -54,6 +54,7 @@ export interface CopilotHomeFeatures {
     store: CustomAgents;
     openProfile: (slug: string) => void;
     locked: LockedTeammates | undefined;
+    chatsListed: boolean;
   }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
@@ -205,6 +206,7 @@ function CopilotHomeInternal({
                 store={customAgents}
                 openProfile={profile.open}
                 locked={profile.lockedRoster}
+                chatsListed={history.chatHistoryItems.length > 0}
               />
             </CopilotHomeStart>
           }

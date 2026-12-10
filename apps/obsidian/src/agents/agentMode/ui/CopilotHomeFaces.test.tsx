@@ -4,7 +4,7 @@ import { COCO, MAYA } from "@/agents/ui/testing/rosterFixtures";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getSettings, resetSettings } from "@/settings/model";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
@@ -35,6 +35,7 @@ function renderFaces(
     store: { updateAgent: jest.fn(() => Promise.resolve()) } as unknown as CustomAgentStore,
     openProfile: jest.fn(),
     locked: undefined,
+    chatsListed: false,
     ...props,
   };
   render(
@@ -53,6 +54,16 @@ describe("CopilotHomeFaces", () => {
   afterEach(() => jest.restoreAllMocks());
 
   describe("CopilotHomeFaces()", () => {
+    it(`draws Copilot and New as the regular 58px tiles with no teammates once chats are listed, and as the larger 68px tiles on an empty home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)`, () => {
+      const solo = teammates({ agents: [], selected: null });
+      renderFaces({ teammates: solo, chatsListed: true });
+      expect(screen.getByRole("button", { name: "Copilot" }).className).toContain("tw-w-[58px]");
+      cleanup();
+
+      renderFaces({ teammates: solo, chatsListed: false });
+      expect(screen.getByRole("button", { name: "Copilot" }).className).toContain("tw-w-[68px]");
+    });
+
     it(`shows the teammates' faces and New with no Copilot, the picked one pressed, and its title under the row opening its profile (${ISSUE})`, () => {
       const { openProfile } = renderFaces();
 

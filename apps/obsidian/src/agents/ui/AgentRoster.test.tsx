@@ -52,6 +52,7 @@ interface RenderOptions {
   compact?: boolean;
   layout?: AgentRosterLayout;
   defaultTeammate?: React.ComponentProps<typeof AgentRoster>["defaultTeammate"];
+  chatsListed?: boolean;
 }
 
 function renderRoster({
@@ -66,6 +67,7 @@ function renderRoster({
   compact,
   layout,
   defaultTeammate,
+  chatsListed,
 }: RenderOptions = {}) {
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   const onSelect = jest.fn();
@@ -85,6 +87,7 @@ function renderRoster({
         needsSetup={needsSetup}
         layout={layout}
         defaultTeammate={defaultTeammate}
+        chatsListed={chatsListed}
       />
     </TooltipProvider>
   );
@@ -1024,6 +1027,23 @@ describe("AgentRoster", () => {
           .getByRole("button", { name: "New teammate" })
           .firstElementChild?.classList.contains("tw-size-10")
       ).toBe(true);
+    });
+
+    it(`on the row layout draws the regular 58px tiles, with 6px clear at each side and below the row, once chats are listed under it, even with no teammates (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)`, () => {
+      renderRoster({
+        layout: "row",
+        agents: [],
+        newAgent: NEW_AGENT,
+        emptyHero: null,
+        chatsListed: true,
+      });
+
+      const area = screen.getByRole("group").parentElement;
+      expect(area?.classList.contains("tw-px-1.5")).toBe(true);
+      expect(area?.classList.contains("tw-pb-1.5")).toBe(true);
+      const copilot = screen.getByRole("button", { name: "Copilot", pressed: true });
+      expect(copilot.classList.contains("tw-w-[58px]")).toBe(true);
+      expect(copilot.firstElementChild?.classList.contains("tw-size-9")).toBe(true);
     });
 
     it(`on the row layout fits one more teammate in place of Copilot before moving the rest into +N More (${HOME_ISSUE})`, () => {
