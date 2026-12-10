@@ -163,6 +163,13 @@ export function useAgentHomeSelection(
   // A teammate the user picks stays on that new chat, while one the home picked moves when the default changes or can chat again.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
   const homePicked = useRef(new Map<string, string | null>());
+  const pickOwn = useCallback(
+    (slug: string | null) => {
+      homePicked.current.delete(chatInputId);
+      return select(slug);
+    },
+    [chatInputId, select]
+  );
   const keepsOwnPick = canChat(agentSlug) && homePicked.current.get(chatInputId) !== agentSlug;
   const keptSlug =
     !keepTeammatePicked || !isLanding || gate === "pending" || keepsOwnPick ? agentSlug : homePick;
@@ -243,7 +250,7 @@ export function useAgentHomeSelection(
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/938
   const shownSlug = isLanding && switching ? pending.slug : keptSlug;
   const selected = agents.find((agent) => agent.slug === shownSlug) ?? null;
-  return { agents, selected, select, switching, defaultSlug, pickDefault };
+  return { agents, selected, select: pickOwn, switching, defaultSlug, pickDefault };
 }
 
 export interface AgentHomeTeammates extends AgentHomeSelection {

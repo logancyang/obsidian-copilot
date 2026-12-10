@@ -826,6 +826,19 @@ describe("useAgentHomeSelection", () => {
       expect(switchAgent.mock.calls).toEqual([[COCO], [MAYA], [LEO]]);
     });
 
+    it(`keeps a teammate the user picks again after picking another, though the home had picked it first, when the default changes (${DEFAULT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const { result, switchAgent, started } = renderLandingSelection([COCO, MAYA, LEO]);
+      await started();
+
+      await act(() => result.current.select("maya"));
+      await act(() => result.current.select("coco"));
+      act(() => saveDefault("leo"));
+
+      expect(switchAgent.mock.calls).toEqual([[COCO], [MAYA], [COCO]]);
+      expect(result.current.selected).toBe(COCO);
+    });
+
     it(`picks another teammate while the default needs setup, keeps the default saved, and moves to the default once it can chat (${DEFAULT_ISSUE})`, async () => {
       saveDefault("coco");
       const { result, rerender, started } = renderLandingSelection([COCO, MAYA], new Set(["coco"]));
