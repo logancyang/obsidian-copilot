@@ -97,13 +97,13 @@ import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
 import { trackTabStripShown } from "@/agentMode/ui/trackTabStripShown";
 import type { CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import { useAgentHomeProfile } from "@/agents/agentMode/ui/AgentProfile";
-import { CopilotHomeFaces } from "@/agents/agentMode/ui/CopilotHomeFaces";
+import { TeammatePicker } from "@/agents/agentMode/ui/TeammatePicker";
+import { agentTitle } from "@/agents/agentTitle";
 import { useAgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { useChatProject } from "@/projects/chatProject";
 import { useArchivedProjects, useProjectNamesById } from "@/projects/state";
-import { agentTitle } from "@/agents/agentTitle";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
@@ -152,7 +152,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentStoreContext.Provider,
   useTeammates: useAgentHomeTeammates,
   useProfile: useAgentHomeProfile,
-  Faces: CopilotHomeFaces,
+  TeammatePicker,
   ReleaseUpdate: AgentHomeReleaseUpdate,
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,

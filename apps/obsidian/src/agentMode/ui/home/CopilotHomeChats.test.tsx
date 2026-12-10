@@ -125,8 +125,44 @@ function fakeHistory(): AgentHistoryControls {
   } as unknown as AgentHistoryControls;
 }
 
+const RealIntersectionObserver = window.IntersectionObserver;
+let observed: { target: Element; callback: IntersectionObserverCallback }[] = [];
+
+function fakeIntersectionObserver(callback: IntersectionObserverCallback) {
+  return {
+    observe: (target: Element) => observed.push({ target, callback }),
+    disconnect: () => {
+      observed = observed.filter((entry) => entry.callback !== callback);
+    },
+  };
+}
+
+function setInView(target: Element, isIntersecting: boolean) {
+  for (const entry of observed.filter((entry) => entry.target === target)) {
+    entry.callback(
+      [{ isIntersecting } as IntersectionObserverEntry],
+      {} as unknown as IntersectionObserver
+    );
+  }
+}
+
+function reachListEnd() {
+  const sentinel = document.querySelector("[data-recent-chat-list] [aria-hidden='true'].tw-h-1");
+  if (sentinel) setInView(sentinel, true);
+}
+
 describe("CopilotHomeChats", () => {
-  beforeEach(() => installRadixMenuPolyfills());
+  beforeEach(() => {
+    installRadixMenuPolyfills();
+    observed = [];
+    window.IntersectionObserver = jest.fn(
+      fakeIntersectionObserver
+    ) as unknown as typeof IntersectionObserver;
+  });
+
+  afterEach(() => {
+    window.IntersectionObserver = RealIntersectionObserver;
+  });
 
   describe("CopilotHomeChats()", () => {
     it(`lists the chats that need the user first under a "2 need you" heading, then every other chat, each group newest first (${ISSUE_1134})`, () => {
@@ -183,17 +219,6 @@ describe("CopilotHomeChats", () => {
     });
 
     it(`lists every chat that needs the user and pages the other chats 50 at a time as the list reaches its end, however many chats need the user (${ISSUE_1134})`, () => {
-      const originalObserver = window.IntersectionObserver;
-      let reachEnd: () => void = () => {};
-      window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
-        const observer = { observe: jest.fn(), disconnect: jest.fn() };
-        reachEnd = () =>
-          callback(
-            [{ isIntersecting: true } as IntersectionObserverEntry],
-            observer as unknown as IntersectionObserver
-          );
-        return observer;
-      }) as unknown as typeof IntersectionObserver;
       const items = [
         ...Array.from({ length: 120 }, (_, i) => chat(`unread ${i}`, { unread: true })),
         ...Array.from({ length: 60 }, (_, i) => chat(`read ${i}`)),
@@ -205,9 +230,32 @@ describe("CopilotHomeChats", () => {
       expect(cardTitles(screen.getByRole("region", { name: "120 need you" }))).toHaveLength(120);
       expect(regularShown()).toBe(50);
 
-      act(() => reachEnd());
+      act(() => reachListEnd());
       expect(regularShown()).toBe(60);
-      window.IntersectionObserver = originalObserver;
+    });
+
+    it(`keeps only the height of a step of 50 regular chats that is far out of view, unless it holds the keyboard, and lists its chats again as it nears the view, so thousands of loaded chats scroll without a stall (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 120 }, (_, i) => chat(`read ${i}`));
+      const { container } = renderList({ items });
+      act(() => reachListEnd());
+      const steps = () =>
+        Array.from(
+          container.querySelector("[data-recent-chat-card]")!.parentElement!.parentElement!.children
+        ).filter((step) => !step.hasAttribute("aria-hidden"));
+      expect(steps().map((step) => cardTitles(step as HTMLElement).length)).toEqual([50, 50]);
+      const first = steps()[0];
+
+      act(() => setInView(first, false));
+      expect(cardTitles(first as HTMLElement)).toEqual([]);
+      expect((first as HTMLElement).style.height).toBe("0px");
+      expect(cardTitles(steps()[1] as HTMLElement)).toHaveLength(50);
+
+      act(() => setInView(first, true));
+      expect(cardTitles(first as HTMLElement)[0]).toBe("read 0");
+
+      (first.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
+      act(() => setInView(first, false));
+      expect(cardTitles(first as HTMLElement)).toHaveLength(50);
     });
 
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
