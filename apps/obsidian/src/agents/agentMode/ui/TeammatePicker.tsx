@@ -100,16 +100,24 @@ export function TeammatePicker({
       }}
     >
       <DropdownMenuTrigger asChild>
+        {/* A long teammate name gives way before it crowds the project button that shares the line.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1137 */}
         <button
           type="button"
-          className={cn(LINE_BUTTON_CLASS, "-tw-ml-1 tw-h-7 tw-gap-1.5 tw-rounded-[6px] tw-px-1.5")}
+          className={cn(
+            LINE_BUTTON_CLASS,
+            "-tw-ml-1 tw-h-7 tw-min-w-0 tw-max-w-[45%] tw-shrink tw-gap-1.5 tw-rounded-[6px] tw-px-1.5"
+          )}
         >
           {selected ? (
             <AgentFace src={selected.faceSrc} size="s" />
           ) : (
             <CopilotBrandIcon className="tw-size-5 tw-shrink-0 tw-text-normal" />
           )}
-          <span className="tw-whitespace-nowrap tw-font-semibold tw-text-normal">
+          <span
+            className="tw-min-w-0 tw-truncate tw-font-semibold tw-text-normal"
+            title={selected?.name ?? "Copilot"}
+          >
             {selected?.name ?? "Copilot"}
           </span>
           <ChevronDown className="tw-size-3 tw-shrink-0" />

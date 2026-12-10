@@ -58,9 +58,31 @@ const mockTeammatePicker = jest.fn(
     <button type="button">Maya</button>
   )
 );
+const mockProjectPicker = jest.fn(
+  (_props: React.ComponentProps<CopilotHomeFeatures["ProjectPicker"]>) => (
+    <button type="button">Project picker</button>
+  )
+);
+const mockPickProject = jest.fn();
+let mockNewChatProjectId = "global";
+const mockUseNewChatProject = jest.fn(
+  (..._args: Parameters<CopilotHomeFeatures["useNewChatProject"]>) => ({
+    projectId: mockNewChatProjectId,
+    pick: mockPickProject,
+    projects: [FALL_LAUNCH],
+  })
+);
+const mockChatProject = jest.fn(
+  (_props: React.ComponentProps<CopilotHomeFeatures["ChatProject"]>) => (
+    <button type="button">Chat project</button>
+  )
+);
+const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
-const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
+const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as NonNullable<
+  AgentChatViewProps["project"]
+>;
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
@@ -75,6 +97,9 @@ const FEATURES: CopilotHomeFeatures = {
     };
   },
   TeammatePicker: (props) => mockTeammatePicker(props),
+  ProjectPicker: (props) => mockProjectPicker(props),
+  useNewChatProject: (...args) => mockUseNewChatProject(...args),
+  ChatProject: (props) => mockChatProject(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   teammateTitle: (teammate) => teammate.title,
   useProject: (projectId) =>
@@ -240,6 +265,7 @@ describe("CopilotHome", () => {
     })) as unknown as typeof IntersectionObserver;
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    mockNewChatProjectId = "global";
     mockLockedRoster = LOCKED_ROSTER;
     CHAT.label = "Pricing page copy";
     CHAT.agentSlug = null;
@@ -333,6 +359,85 @@ describe("CopilotHome", () => {
         { sessionId: "session-1", chatInputId: "input-1", isLanding: true },
         { keepTeammatePicked: true }
       );
+    });
+
+    it(`puts the project picker at the right end of the line above the input, after the teammate button, naming the project the next chat starts in, which the input's hint names too (${ISSUE_1137})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      mockNewChatProjectId = "fall-launch";
+      renderHome(false);
+
+      const teammate = screen.getByRole("button", { name: "Maya" });
+      const project = screen.getByRole("button", { name: "Project picker" });
+      expect(teammate.parentElement).toBe(project.parentElement);
+      expect(
+        teammate.compareDocumentPosition(project) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(mockProjectPicker).toHaveBeenLastCalledWith({
+        projects: [FALL_LAUNCH],
+        projectId: "fall-launch",
+        onPick: mockPickProject,
+        focusInput: expect.any(Function) as () => void,
+      });
+      expect(mockUseNewChatProject).toHaveBeenLastCalledWith(expect.anything(), {
+        sessionId: "session-1",
+        chatInputId: "input-1",
+        isLanding: true,
+      });
+      expect(chatViewProps().hintProjectName).toBe("Fall launch");
+    });
+
+    it(`names no project in the input's hint with No project picked, nor inside a chat (${ISSUE_1137})`, () => {
+      renderHome(false);
+      expect(chatViewProps().hintProjectName).toBeUndefined();
+      cleanup();
+
+      mockNewChatProjectId = "fall-launch";
+      renderHome(true, "fall-launch");
+      expect(chatViewProps().hintProjectName).toBeUndefined();
+    });
+
+    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project or the home (${ISSUE_1137})`, () => {
+      const messages = [{ id: "m1" }] as unknown as Parameters<
+        NonNullable<AgentChatViewProps["projectControl"]>
+      >[0];
+      renderHome(true, "fall-launch");
+
+      render(<>{chatViewProps().projectControl?.(messages)}</>);
+
+      expect(mockChatProject).toHaveBeenLastCalledWith({
+        project: FALL_LAUNCH,
+        messages,
+        container: expect.anything() as HTMLElement,
+      });
+      cleanup();
+
+      renderHome(true);
+      expect(chatViewProps().projectControl).toBeUndefined();
+      cleanup();
+
+      renderHome(false, "fall-launch");
+      expect(chatViewProps().projectControl).toBeUndefined();
+    });
+
+    it(`lists the same chats with any project or No project picked for the next chat (${ISSUE_1137})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/launch.md", title: "Launch plan", projectId: "fall-launch" }),
+        listedChat({ id: "chats/reading.md", title: "Reading list" }),
+      ];
+      const listed = () =>
+        screen
+          .getAllByRole("button", { name: /Launch plan|Reading list/ })
+          .map((card) => card.textContent);
+      mockNewChatProjectId = "fall-launch";
+      renderHome(false, "fall-launch");
+      const inProject = listed();
+      cleanup();
+
+      mockNewChatProjectId = "global";
+      renderHome(false);
+
+      expect(listed()).toEqual(inProject);
+      expect(inProject).toHaveLength(2);
     });
 
     it(`greets with What can I do for you? with or without teammates (${ISSUE})`, () => {

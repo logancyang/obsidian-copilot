@@ -3,7 +3,7 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
-import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { EVERY_CHAT_SCOPE, type AgentChatMessage } from "@/agentMode/session/types";
 import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
@@ -73,6 +73,25 @@ export interface CopilotHomeFeatures {
     locked: LockedTeammates | undefined;
     teammateTitle: (teammate: Teammate) => string;
     focusInput: () => void;
+  }>;
+  ProjectPicker: React.ComponentType<{
+    projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    projectId: string;
+    onPick: (projectId: string | null) => void;
+    focusInput: () => void;
+  }>;
+  useNewChatProject: (
+    manager: Manager,
+    chat: { sessionId: string; chatInputId: string; isLanding: boolean }
+  ) => {
+    projectId: string;
+    pick: (projectId: string | null) => void;
+    projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+  };
+  ChatProject: React.ComponentType<{
+    project: NonNullable<AgentChatViewProps["project"]>;
+    messages: readonly AgentChatMessage[];
+    container: HTMLElement | null;
   }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
@@ -165,6 +184,9 @@ function CopilotHomeInternal({
     useTeammates,
     useProfile,
     TeammatePicker,
+    ProjectPicker,
+    useNewChatProject,
+    ChatProject,
     ReleaseUpdate,
     useProject,
     useProjectNames,
@@ -185,6 +207,8 @@ function CopilotHomeInternal({
   const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
+  const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });
+  const chatProject = isLanding ? undefined : project.project;
   const archivedProjects = useArchivedProjects();
   const { onUnarchiveProject } = useMemo(
     () => createProjectArchiveActions(plugin.app, manager),
@@ -344,6 +368,13 @@ function CopilotHomeInternal({
           project={project.project}
           projectFolderPath={project.folderPath}
           projectMissing={false}
+          hintProjectName={isLanding ? projectNamesById[newChatProject.projectId] : undefined}
+          projectControl={
+            chatProject &&
+            ((messages) => (
+              <ChatProject project={chatProject} messages={messages} container={rootEl} />
+            ))
+          }
           controls={chatControls}
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
@@ -420,6 +451,12 @@ function CopilotHomeInternal({
                   openProfile={profile.open}
                   locked={profile.lockedRoster}
                   teammateTitle={teammateTitle}
+                  focusInput={focusInput}
+                />
+                <ProjectPicker
+                  projects={newChatProject.projects}
+                  projectId={newChatProject.projectId}
+                  onPick={newChatProject.pick}
                   focusInput={focusInput}
                 />
               </div>

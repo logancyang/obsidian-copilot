@@ -1,4 +1,5 @@
 import { useChatRelevantNotesContext } from "@/agentMode/ui/hooks/useChatRelevantNotesContext";
+import type { AgentChatMessage } from "@/agentMode/session/types";
 import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
 import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
@@ -89,6 +90,8 @@ export interface AgentChatViewProps {
   project: ProjectConfig | undefined;
   projectFolderPath: string | undefined;
   projectMissing: boolean;
+  hintProjectName?: string;
+  projectControl?: (messages: readonly AgentChatMessage[]) => React.ReactNode;
   controls: AgentChatViewControls;
   dropOverlayOnInputOnly: boolean;
   composerClassName?: string;
@@ -119,6 +122,8 @@ export function AgentChatView({
   project,
   projectFolderPath,
   projectMissing,
+  hintProjectName,
+  projectControl,
   controls,
   dropOverlayOnInputOnly,
   composerClassName,
@@ -324,7 +329,7 @@ export function AgentChatView({
           disabled={projectMissing}
           projectFolderPath={projectFolderPath}
           hasChatMovedFrom={hasChatMovedFrom}
-          placeholder={agentComposerHint(selected)}
+          placeholder={agentComposerHint(selected, hintProjectName)}
           onSelectedTextClick={openQuoteFromBadge}
           className={composerClassName}
           boxRef={inputBoxRef}
@@ -538,14 +543,17 @@ export function AgentChatView({
                       onSaveAsNote={handleSaveAsNote}
                       usageMeter={<AgentContextMeter backend={backend} />}
                       tasksIndicator={
-                        <RunningTasksIndicator
-                          tasks={tasks}
-                          permissions={pendingToolPermissions}
-                          onOpenTask={handleOpenTask}
-                          onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
-                          container={container}
-                          runs={runningAgents}
-                        />
+                        <>
+                          {projectControl?.(messages)}
+                          <RunningTasksIndicator
+                            tasks={tasks}
+                            permissions={pendingToolPermissions}
+                            onOpenTask={handleOpenTask}
+                            onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
+                            container={container}
+                            runs={runningAgents}
+                          />
+                        </>
                       }
                     />
                   )}
