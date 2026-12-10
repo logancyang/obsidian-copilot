@@ -50,6 +50,11 @@ const HISTORY = {};
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: () => HISTORY,
 }));
+const mockFocusInput = jest.fn();
+jest.mock("@/context/ChatInputContext", () => ({
+  ChatInputProvider: ({ children }: { children: React.ReactNode }) => children,
+  useChatInput: () => ({ focusInput: mockFocusInput }),
+}));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const mockRelevantNotes = jest.fn(
   (_props: { app: unknown; onOpenPane: () => void; onAddToChat: (note: unknown) => void }) => (
@@ -103,6 +108,10 @@ describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    Object.defineProperty(HTMLElement.prototype, "isShown", {
+      value: () => true,
+      configurable: true,
+    });
   });
 
   describe("CopilotHome()", () => {
@@ -134,6 +143,27 @@ describe("CopilotHome", () => {
       expect(plugin.activateRelevantNotesView).toHaveBeenCalledTimes(1);
       expect(plugin.addNoteToActiveChat).toHaveBeenCalledWith(note);
     });
+
+    it.each([
+      ["puts the cursor in the home's input while the home stays in view", true, 1],
+      ["leaves the cursor alone when the pane opens as a tab over Copilot Chat", false, 0],
+    ])(
+      "after Open in separate pane, %s (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)",
+      async (_behavior, shown, focusCalls) => {
+        const isShown = jest.fn(() => shown);
+        Object.defineProperty(HTMLElement.prototype, "isShown", {
+          value: isShown,
+          configurable: true,
+        });
+        const { plugin } = renderHome(false);
+
+        mockRelevantNotes.mock.lastCall?.[0].onOpenPane();
+        await plugin.activateRelevantNotesView.mock.results[0].value;
+
+        expect(isShown).toHaveBeenCalled();
+        expect(mockFocusInput).toHaveBeenCalledTimes(focusCalls);
+      }
+    );
 
     it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(false);

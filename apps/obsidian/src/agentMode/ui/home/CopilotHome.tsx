@@ -124,7 +124,13 @@ function CopilotHomeInternal({
       relevantNotes={
         <CopilotHomeRelevantNotes
           app={plugin.app}
-          onOpenPane={() => void plugin.activateRelevantNotesView().then(() => focusInput())}
+          onOpenPane={() =>
+            void plugin.activateRelevantNotesView().then(() => {
+              // The pane can open as a tab over Copilot Chat, and the cursor must not go to an input nobody can see.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+              if (rootEl?.isShown()) focusInput();
+            })
+          }
           onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
         />
       }
