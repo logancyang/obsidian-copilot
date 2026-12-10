@@ -321,6 +321,10 @@ export function CopilotSearchDialog({
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
 
+  // On the new home the notes land under rows the user may be reading, so only a newly typed query brings the list back into place.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const shownList = groups ? query : rows;
+
   // A new list keeps the old list's scroll offset, so with the first row still highlighted it could sit out of view while Enter opens it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1109
   useEffect(() => {
@@ -330,7 +334,7 @@ export function CopilotSearchDialog({
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
     if (activeIndex === 0 && list?.parentElement) list.parentElement.scrollTop = 0;
     else list?.querySelector(`[id="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [activeId, activeIndex, rows, groups]);
+  }, [activeId, activeIndex, shownList]);
 
   useEffect(() => {
     const pane = previewRef.current;

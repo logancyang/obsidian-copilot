@@ -301,6 +301,26 @@ describe("CopilotSearchDialog", () => {
       expect(onHighlight).toHaveBeenCalledWith(3);
     });
 
+    it(`leaves the grouped list's scroll where the user put it when the notes land, and scrolls back to the top for a newly typed query (${HOME_ISSUE})`, () => {
+      const loading: readonly CopilotSearchGroup[] = [
+        ...GROUPS.slice(0, 2),
+        { heading: "Notes", content: { loading: true } },
+      ];
+      const { rerender } = renderDialog({ groups: loading, rows: [], activeIndex: 0 });
+      const scroller = screen.getByRole("listbox").parentElement as HTMLElement;
+      scroller.scrollTop = 48;
+      jest.mocked(Element.prototype.scrollIntoView).mockClear();
+
+      rerender({ groups: [...GROUPS], rows: ROWS.slice(0, 2), activeIndex: 0 });
+      expect(scroller.scrollTop).toBe(48);
+      rerender({ groups: [...GROUPS], rows: ROWS.slice(0, 2), activeIndex: 1 });
+      rerender({ groups: [...GROUPS], rows: ROWS.slice(0, 2), activeIndex: 1 });
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+
+      rerender({ query: "kowalczyk invoices", groups: loading, rows: [], activeIndex: 0 });
+      expect(scroller.scrollTop).toBe(0);
+    });
+
     it(`shows a chat or action as its icon, its title, then its tags and its time at the end of the row (${HOME_ISSUE})`, () => {
       renderDialog({ groups: GROUPS });
 
