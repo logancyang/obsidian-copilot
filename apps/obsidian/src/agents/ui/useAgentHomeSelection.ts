@@ -122,7 +122,7 @@ export function useAgentHomeSelection(
 
   const switching = pending?.chatInputId === chatInputId;
 
-  // Once a teammate exists the home has no Copilot to pick, so a new chat stays on the last chat's teammate, or else the first in the row that can chat.
+  // Once a teammate can chat the home has no Copilot to pick, so a new chat stays on the last chat's teammate, or else the first in the row that can chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   const canChat = (slug: string | null): slug is string =>
     gate === "full" &&
