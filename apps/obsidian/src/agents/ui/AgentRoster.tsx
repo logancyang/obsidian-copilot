@@ -68,7 +68,7 @@ interface TileSpec {
 const ROUND_CORNERS = "[corner-shape:round]";
 
 const HOME_BUTTON_CLASS = cn(
-  "clickable-icon tw-text-muted tw-opacity-100 tw-shadow-none hover:tw-bg-modifier-hover hover:tw-text-normal [&_svg]:tw-opacity-100",
+  "clickable-icon tw-text-muted tw-opacity-100 tw-shadow-none hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&_svg]:tw-opacity-100",
   ROUND_CORNERS
 );
 
@@ -469,30 +469,46 @@ interface RosterCellProps extends React.ButtonHTMLAttributes<HTMLButtonElement> 
 }
 
 const RosterCell = React.forwardRef<HTMLButtonElement, RosterCellProps>(
-  ({ label, selected, tile = "hero", children, className, ...props }, ref) => (
-    <button
-      ref={ref}
-      type="button"
-      aria-pressed={selected}
-      {...props}
-      className={cn(
-        TILES[tile].cell,
-        selected && tile !== "hero" && "tw-bg-modifier-hover tw-text-normal",
-        className
-      )}
-    >
-      {children}
-      <span
+  ({ label, selected, tile = "hero", children, className, "aria-label": name, ...props }, ref) => {
+    const nameId = useId();
+    // Obsidian shows an aria-label as a tooltip, which on the home's tiles covered the title under the row.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+    const hiddenName = tile !== "hero" && name;
+    return (
+      <button
+        ref={ref}
+        type="button"
+        aria-pressed={selected}
+        aria-label={hiddenName ? undefined : name}
+        aria-labelledby={hiddenName ? nameId : undefined}
+        {...props}
         className={cn(
-          "tw-max-w-full tw-truncate",
-          tile === "hero" &&
-            cn("tw-text-ui-smaller", selected ? "tw-font-semibold tw-text-normal" : "tw-text-muted")
+          TILES[tile].cell,
+          selected && tile !== "hero" && "tw-bg-modifier-hover tw-text-normal",
+          className
         )}
       >
-        {label}
-      </span>
-    </button>
-  )
+        {children}
+        <span
+          className={cn(
+            "tw-max-w-full tw-truncate",
+            tile === "hero" &&
+              cn(
+                "tw-text-ui-smaller",
+                selected ? "tw-font-semibold tw-text-normal" : "tw-text-muted"
+              )
+          )}
+        >
+          {label}
+        </span>
+        {hiddenName && (
+          <span id={nameId} hidden>
+            {name}
+          </span>
+        )}
+      </button>
+    );
+  }
 );
 RosterCell.displayName = "RosterCell";
 
@@ -517,48 +533,69 @@ function AgentCell({
 }: AgentCellProps) {
   const title = agentTitle(agent);
   const [menuOpen, setMenuOpen] = useState(false);
+  const openMenu = () => {
+    // A license-locked teammate's files can't change, so it has nothing to pin.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/950
+    if (lock !== "license") setMenuOpen(true);
+  };
+  const cell = (
+    <DropdownMenuTrigger asChild>
+      <RosterCell
+        label={agent.name}
+        aria-label={lock ? `${agent.name} · ${LOCK_LABEL[lock]}` : undefined}
+        selected={lock ? undefined : selected}
+        tile={tile}
+        onClick={() => onSelect(agent.slug)}
+        // A click, Enter or Space picks the face; a right-click opens its Pin and Edit profile menu.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1041
+        onPointerDown={(event) => {
+          if (event.button !== 2) event.preventDefault();
+        }}
+        onKeyDown={(event) => {
+          // macOS sends no context-menu event for a key, so the face opens its menu on Shift+F10 and the context-menu key.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+          if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+            event.preventDefault();
+            openMenu();
+            return;
+          }
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          onSelect(agent.slug);
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          openMenu();
+        }}
+      >
+        <AgentFace
+          src={agent.faceSrc}
+          size={tile === "hero" ? "roster" : "l"}
+          selected={selected && tile === "hero"}
+          locked={!!lock}
+        />
+      </RosterCell>
+    </DropdownMenuTrigger>
+  );
   return (
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
-      <Tooltip open={menuOpen ? false : undefined}>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <RosterCell
-              label={agent.name}
-              aria-label={lock ? `${agent.name} · ${LOCK_LABEL[lock]}` : undefined}
-              selected={lock ? undefined : selected}
-              tile={tile}
-              onClick={() => onSelect(agent.slug)}
-              // A click or Enter picks the face; only a right-click opens its Pin and Edit profile menu.
-              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1041
-              onPointerDown={(event) => {
-                if (event.button !== 2) event.preventDefault();
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                onSelect(agent.slug);
-              }}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                // A license-locked teammate's files can't change, so it has nothing to pin.
-                // https://github.com/Brevilabs/obsidian-copilot-private/issues/950
-                if (lock !== "license") setMenuOpen(true);
-              }}
-            >
-              <AgentFace
-                src={agent.faceSrc}
-                size={tile === "hero" ? "roster" : "l"}
-                selected={selected && tile === "hero"}
-                locked={!!lock}
-              />
-            </RosterCell>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="tw-max-w-64 tw-text-center">
-          <div className="tw-font-semibold">{agent.name}</div>
-          {title && <div className="tw-text-muted">{title}</div>}
-        </TooltipContent>
-      </Tooltip>
+    <DropdownMenu
+      open={menuOpen}
+      onOpenChange={(open) => (open ? openMenu() : setMenuOpen(false))}
+      modal={false}
+    >
+      {/* The home's faces show no tooltip: each face shows its name, and the picked one's title sits under the row.
+      https://github.com/Brevilabs/obsidian-copilot-private/issues/1132 */}
+      {tile === "hero" ? (
+        <Tooltip open={menuOpen ? false : undefined}>
+          <TooltipTrigger asChild>{cell}</TooltipTrigger>
+          <TooltipContent side="bottom" className="tw-max-w-64 tw-text-center">
+            <div className="tw-font-semibold">{agent.name}</div>
+            {title && <div className="tw-text-muted">{title}</div>}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        cell
+      )}
       <DropdownMenuContent align="center">
         <DropdownMenuItem onSelect={() => onTogglePin(agent)}>
           {agent.pinnedAt === null ? <Pin /> : <PinOff />}

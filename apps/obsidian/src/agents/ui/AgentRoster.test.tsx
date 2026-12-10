@@ -7,7 +7,7 @@ import {
   type RosterAgent,
 } from "@/agents/ui/AgentRoster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React, { useState } from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/588";
@@ -87,8 +87,16 @@ function renderRoster({
   return { onSelect, onTogglePin, unmount };
 }
 
-function StatefulRoster({ agents }: { agents: readonly RosterAgent[] }) {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+function StatefulRoster({
+  agents,
+  layout,
+  initialSlug = null,
+}: {
+  agents: readonly RosterAgent[];
+  layout?: AgentRosterLayout;
+  initialSlug?: string | null;
+}) {
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug);
   return (
     <TooltipProvider>
       <AgentRoster
@@ -97,6 +105,7 @@ function StatefulRoster({ agents }: { agents: readonly RosterAgent[] }) {
         onSelect={setSelectedSlug}
         onTogglePin={() => {}}
         emptyHero={null}
+        layout={layout}
       />
     </TooltipProvider>
   );
@@ -108,10 +117,20 @@ function pickedAgent() {
   return { name: nameElement.textContent, nameElement, block, text: block.textContent };
 }
 
+function nameOf(element: Element): string {
+  const labelledBy = element.getAttribute("aria-labelledby");
+  return (
+    element.getAttribute("aria-label") ??
+    (labelledBy ? document.getElementById(labelledBy)?.textContent : null) ??
+    element.textContent ??
+    ""
+  );
+}
+
 function rowNames(): string[] {
   return within(screen.getByRole("group", { name: "Who do you want to talk to?" }))
     .getAllByRole("button")
-    .map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "");
+    .map(nameOf);
 }
 
 function pinned(agentToPin: RosterAgent, pinnedAt: number): RosterAgent {
@@ -121,9 +140,7 @@ function pinned(agentToPin: RosterAgent, pinnedAt: number): RosterAgent {
 function rowLayout(): string[] {
   const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
   return Array.from(row.children).map((cell) =>
-    cell.getAttribute("data-orientation") === "vertical"
-      ? "|"
-      : (cell.getAttribute("aria-label") ?? cell.textContent ?? "")
+    cell.getAttribute("data-orientation") === "vertical" ? "|" : nameOf(cell)
   );
 }
 
@@ -828,6 +845,133 @@ describe("AgentRoster", () => {
       expect(title.classList.contains("tw-mt-1")).toBe(false);
     });
 
+    it(`on the row layout names New, +N More and a locked face to screen readers through a hidden label, with no aria-label or title that Obsidian would show as a tooltip (${HOME_ISSUE})`, () => {
+      renderRoster({
+        layout: "row",
+        agents: FIVE,
+        selectedSlug: "coco",
+        width: 300,
+        newAgent: NEW_AGENT,
+        needsSetup: new Set(["leo"]),
+      });
+
+      expect(rowNames()).toEqual([
+        "Coco",
+        "Maya",
+        "Leo · Needs setup",
+        "Show 2 more teammates",
+        "New teammate",
+      ]);
+      for (const name of ["Leo · Needs setup", "Show 2 more teammates", "New teammate"]) {
+        expect(screen.getByRole("button", { name })).not.toBeNull();
+      }
+      const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
+      for (const button of within(row).getAllByRole("button")) {
+        expect(button.hasAttribute("aria-label")).toBe(false);
+        expect(button.querySelector("[title]")).toBeNull();
+      }
+    });
+
+    it(`on the row layout shows no tooltip when a face is focused, hovered or locked, since each face shows its name and the picked one's title sits under the row (${HOME_ISSUE})`, () => {
+      renderRoster({ layout: "row", selectedSlug: "coco", needsSetup: new Set(["leo"]) });
+
+      for (const name of ["Maya", "Leo · Needs setup"]) {
+        const face = screen.getByRole("button", { name });
+        fireEvent.focus(face);
+        fireEvent.pointerMove(face, { pointerType: "mouse" });
+      }
+
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    });
+
+    it(`on the row layout rings a keyboard-focused face, New, +N More and the title under the row in the accent color inside its edge, with no fill of its own, so focus never looks picked (${HOME_ISSUE})`, () => {
+      renderRoster({
+        layout: "row",
+        agents: TWELVE,
+        selectedSlug: "coco",
+        width: 300,
+        newAgent: NEW_AGENT,
+        onOpenProfile: jest.fn(),
+      });
+
+      for (const name of [
+        "Coco",
+        "Maya",
+        "Show 9 more teammates",
+        "New teammate",
+        "Keeps the whole vault in view",
+      ]) {
+        const button = screen.getByRole("button", { name });
+        for (const focusClass of [
+          "focus-visible:tw-outline-none",
+          "focus-visible:tw-ring-2",
+          "focus-visible:tw-ring-inset",
+          "focus-visible:tw-ring-ring",
+        ]) {
+          expect(button.classList.contains(focusClass)).toBe(true);
+        }
+        expect(button.className).not.toMatch(/focus(-visible)?:tw-bg-/);
+      }
+    });
+
+    it(`on the row layout picks a face chosen with Enter or Space and keeps focus on it (${HOME_ISSUE})`, () => {
+      const { onSelect } = renderRoster({ layout: "row", selectedSlug: "coco" });
+      const maya = screen.getByRole("button", { name: "Maya" });
+      maya.focus();
+
+      fireEvent.keyDown(maya, { key: "Enter" });
+      fireEvent.keyDown(maya, { key: " " });
+
+      expect(onSelect.mock.calls).toEqual([["maya"], ["maya"]]);
+      expect(document.activeElement).toBe(maya);
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
+
+    it(`on the row layout returns focus to +N More once a teammate picked from it with the keyboard has moved into the row (${HOME_ISSUE})`, async () => {
+      jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+      render(<StatefulRoster agents={TWELVE} layout="row" initialSlug="coco" />);
+      const more = screen.getByRole("button", { name: "Show 8 more teammates" });
+      more.focus();
+
+      fireEvent.keyDown(more, { key: "Enter" });
+      const ada = screen.getByRole("menuitem", { name: /Ada/ });
+      ada.focus();
+      fireEvent.keyDown(ada, { key: "Enter" });
+
+      expect(screen.getByRole("button", { name: "Ada", pressed: true })).not.toBeNull();
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      expect(document.activeElement).toBe(more);
+    });
+
+    it(`on the row layout opens a face's Pin and Edit profile menu from the keyboard with the context-menu key, Shift+F10 or the down arrow, since macOS sends no context-menu event for a key (${HOME_ISSUE})`, () => {
+      const { unmount } = renderRoster({
+        layout: "row",
+        selectedSlug: "coco",
+        onOpenProfile: jest.fn(),
+      });
+      for (const key of [
+        { key: "ContextMenu" },
+        { key: "F10", shiftKey: true },
+        { key: "ArrowDown" },
+      ]) {
+        const maya = screen.getByRole("button", { name: "Maya" });
+        fireEvent.keyDown(maya, key);
+        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+          "Pin",
+          "Edit profile",
+        ]);
+        fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+        expect(screen.queryByRole("menu")).toBeNull();
+      }
+      unmount();
+
+      renderRoster({ layout: "row", locked: { onOpen: jest.fn(), note: null } });
+      fireEvent.keyDown(screen.getByRole("button", { name: "Maya · Supporter preview" }), {
+        key: "ContextMenu",
+      });
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
+
     it(`on the row layout opens the picked teammate's profile from its title under the row (${HOME_ISSUE})`, () => {
       const onOpenProfile = jest.fn();
       const { onSelect } = renderRoster({ layout: "row", selectedSlug: "maya", onOpenProfile });
@@ -942,7 +1086,8 @@ describe("AgentRoster", () => {
       expect(onOpenProfile).toHaveBeenCalledWith("leo");
       expect(onSelect).not.toHaveBeenCalled();
       const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
-      expect(row.parentElement?.textContent).not.toContain("Needs setup");
+      const underRow = Array.from(row.parentElement?.children ?? []).filter((el) => el !== row);
+      expect(underRow.map((el) => el.textContent).join("")).not.toContain("Needs setup");
     });
 
     it(`on the row layout says nothing under the row while teammates are locked by the license, keeps Copilot picked in the row, and opens a face's locked profile (${HOME_ISSUE})`, () => {
