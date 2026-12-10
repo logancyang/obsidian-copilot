@@ -49,6 +49,12 @@ export interface CopilotHomeFeatures {
     locked: LockedTeammates | undefined;
   }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
+  // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  useProject: (projectId: string) => {
+    project: AgentChatViewProps["project"];
+    folderPath: string | undefined;
+  };
 }
 
 interface LockedTeammates {
@@ -81,11 +87,13 @@ function CopilotHomeInternal({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
-  features: { useTeammates, useProfile, Faces, ReleaseUpdate },
+  features: { useTeammates, useProfile, Faces, ReleaseUpdate, useProject },
 }: CopilotHomeProps) {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
-  const history = useAgentHistoryControls(manager, plugin, manager.getActiveProjectId());
+  const projectId = manager.getActiveProjectId();
+  const project = useProject(projectId);
+  const history = useAgentHistoryControls(manager, plugin, projectId);
   const teammates = useTeammates(
     manager,
     customAgents,
@@ -126,8 +134,8 @@ function CopilotHomeInternal({
           history={history}
           teammates={teammates}
           openProfile={profile.open}
-          project={undefined}
-          projectFolderPath={undefined}
+          project={project.project}
+          projectFolderPath={project.folderPath}
           projectMissing={false}
           controls={NO_HISTORY_CONTROLS}
           dropOverlayOnInputOnly={false}

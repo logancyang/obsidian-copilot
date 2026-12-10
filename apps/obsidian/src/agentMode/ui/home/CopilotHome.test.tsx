@@ -31,6 +31,7 @@ const mockFaces = jest.fn((_props: React.ComponentProps<CopilotHomeFeatures["Fac
 ));
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
@@ -38,6 +39,10 @@ const FEATURES: CopilotHomeFeatures = {
   useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat, lockedRoster: LOCKED_ROSTER }),
   Faces: (props) => mockFaces(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
+  useProject: (projectId) =>
+    projectId === "fall-launch"
+      ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
+      : { project: undefined, folderPath: undefined },
 };
 const HISTORY = {};
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
@@ -45,10 +50,10 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 
-function renderHome(hasMessages: boolean) {
+function renderHome(hasMessages: boolean, projectId = "global") {
   const manager = {
     getActiveSession: () => ({ hasUserVisibleMessages: () => hasMessages }),
-    getActiveProjectId: () => "global",
+    getActiveProjectId: () => projectId,
   } as unknown as AgentSessionManager;
   const plugin = {
     manifest: { version: "4.1.2" },
@@ -128,6 +133,15 @@ describe("CopilotHome", () => {
         history: HISTORY,
         openProfile: mockOpenProfile,
         controls: {},
+      });
+    });
+
+    it("hands the chat view the open chat's project and its folder, so a file attached in a project chat is kept with the project, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderHome(true, "fall-launch");
+
+      expect(chatViewProps()).toMatchObject({
+        project: FALL_LAUNCH,
+        projectFolderPath: "copilot/projects/fall-launch",
       });
     });
 

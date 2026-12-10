@@ -2661,6 +2661,24 @@ describe("AgentSessionManager", () => {
         expect(closedSessions()).toEqual([tab]);
         expect(mgr.getActiveSession()).toBe(shown);
       });
+
+      it("shuts down a chat left on the new home once it sits idle there again after an hour back in today's tabs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        mgr.setTabStrip("none");
+        const left = await createWorkedSession(mgr);
+        await createWorkedSession(mgr);
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS / 2);
+
+        mgr.setTabStrip("shown");
+        await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
+        expect(closedSessions()).toEqual([]);
+
+        mgr.setTabStrip("none");
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
+
+        expect(closedSessions()).toEqual([left]);
+      });
     });
 
     describe("closeSession()", () => {

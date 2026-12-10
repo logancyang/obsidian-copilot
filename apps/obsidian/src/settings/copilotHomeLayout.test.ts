@@ -2,6 +2,7 @@ import { CopilotHomeLayout, NEW_HOME_SHOWN_STORAGE_KEY } from "@/settings/copilo
 import { resetSettings } from "@/settings/model";
 import {
   applyLicense,
+  refreshStoredLicense,
   removeLicense,
   setHomeLayoutAccess,
   verifyStoredToken,
@@ -75,6 +76,55 @@ describe("copilotHomeLayout", () => {
 
         expect(layout.isNewHome()).toBe(true);
         expect(storage.store.get(NEW_HOME_SHOWN_STORAGE_KEY)).toBe(true);
+      });
+
+      it.each([true, false])(
+        `keeps the layout this device showed last (new home: %s), and leaves it stored, while a stored license past its expiry cannot be refreshed for lack of network (${NO_FLASH_ISSUE})`,
+        async (lastShownNewHome) => {
+          await setHomeLayoutAccess("expired");
+          const storage = deviceStorage(lastShownNewHome);
+          const layout = new CopilotHomeLayout(storage);
+
+          await refreshStoredLicense("no network");
+
+          expect(layout.isNewHome()).toBe(lastShownNewHome);
+          expect(storage.store.get(NEW_HOME_SHOWN_STORAGE_KEY)).toBe(lastShownNewHome);
+        }
+      );
+
+      it(`keeps the new home on screen while a stored license past its expiry is renewed, then stays on it once the renewal carries navigation_v2 (${NO_FLASH_ISSUE})`, async () => {
+        await setHomeLayoutAccess("expired");
+        const storage = deviceStorage(true);
+        const layout = new CopilotHomeLayout(storage);
+        expect(layout.isNewHome()).toBe(true);
+
+        await refreshStoredLicense("renewed with navigation_v2");
+
+        expect(layout.isNewHome()).toBe(true);
+        expect(storage.store.get(NEW_HOME_SHOWN_STORAGE_KEY)).toBe(true);
+      });
+
+      it(`switches to today's layout, and remembers it, once the server refuses a stored license past its expiry (${NO_FLASH_ISSUE})`, async () => {
+        await setHomeLayoutAccess("expired");
+        const storage = deviceStorage(true);
+        const layout = new CopilotHomeLayout(storage);
+        expect(layout.isNewHome()).toBe(true);
+
+        await refreshStoredLicense("license refused");
+
+        expect(layout.isNewHome()).toBe(false);
+        expect(storage.store.get(NEW_HOME_SHOWN_STORAGE_KEY)).toBe(false);
+      });
+
+      it(`switches once a later refresh reaches the server after one failed for lack of network (${NO_FLASH_ISSUE})`, async () => {
+        await setHomeLayoutAccess("expired");
+        const layout = new CopilotHomeLayout(deviceStorage(true));
+        await refreshStoredLicense("no network");
+        expect(layout.isNewHome()).toBe(true);
+
+        await refreshStoredLicense("renewed without navigation_v2");
+
+        expect(layout.isNewHome()).toBe(false);
       });
 
       it("switches to the new home when a license with navigation_v2 is entered, and back when it is removed", async () => {
