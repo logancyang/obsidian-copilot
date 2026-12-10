@@ -1000,8 +1000,10 @@ describe("AgentRoster", () => {
       expect(copilot.firstElementChild?.className).not.toContain("tw-outline");
     });
 
-    it(`on the row layout draws the design board's larger tiles while there are no teammates: 68px cells and Copilot as a 40px rounded square tinted with the text color (${HOME_ISSUE})`, () => {
+    it(`on the row layout draws the design board's larger tiles while there are no teammates: 68px cells and Copilot as a 40px rounded square tinted with the text color, with 8px under the row (${HOME_ISSUE})`, () => {
       renderRoster({ layout: "row", agents: [], newAgent: NEW_AGENT, emptyHero: null });
+
+      expect(screen.getByRole("group").parentElement?.classList.contains("tw-pb-2")).toBe(true);
 
       const copilot = screen.getByRole("button", { name: "Copilot", pressed: true });
       expect(copilot.classList.contains("tw-w-[68px]")).toBe(true);

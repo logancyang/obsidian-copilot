@@ -187,8 +187,15 @@ export function AgentRoster({
   // With no agents yet, the home keeps its hero and offers "+" next to Copilot.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
   if (agents.length === 0) {
+    // The Copilot home keeps 8px under the row, so the greeting and the row center where the design board puts them.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
     return (
-      <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center">
+      <div
+        className={cn(
+          "tw-flex tw-min-w-0 tw-flex-col tw-items-center",
+          layout === "row" && "tw-pb-2"
+        )}
+      >
         <div className="tw-min-w-0 tw-max-w-full">{emptyHero}</div>
         {row}
         <span id={labelId} hidden>
