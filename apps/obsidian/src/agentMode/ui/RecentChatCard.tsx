@@ -442,6 +442,9 @@ export const RecentChatCard = memo(function RecentChatCard({
             const doc = openRef.current?.ownerDocument;
             if (doc?.activeElement === doc?.body) openRef.current?.focus();
           }}
+          // Obsidian's dialogs hand the keyboard to the page body when they close.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+          onDialogClose={() => openRef.current?.focus()}
         />
       </div>
       {/* The face is the card's only sign of who the chat is with, and it cannot take the keyboard inside the chat's button.

@@ -10,6 +10,21 @@ import { AppContext } from "@/context";
 import { App } from "obsidian";
 import type { ChatReply } from "@/agentMode/session/types";
 
+const mockDialogCloses: Array<() => void> = [];
+jest.mock("@/agentMode/ui/RenameChatModal", () => ({
+  RenameChatModal: jest.fn((_app, _title, _onRename, onClosed?: () => void) => {
+    if (onClosed) mockDialogCloses.push(onClosed);
+    return { open: jest.fn() };
+  }),
+}));
+jest.mock("@/components/modals/ConfirmModal", () => ({
+  ConfirmModal: jest.fn((...args: unknown[]) => {
+    const onCancel = args[6] as (() => void) | undefined;
+    if (onCancel) mockDialogCloses.push(onCancel);
+    return { open: jest.fn() };
+  }),
+}));
+
 const MINUTE = 60_000;
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
@@ -422,6 +437,29 @@ describe("RecentChatCard", () => {
       input.remove();
       jest.useRealTimers();
     });
+
+    it.each([
+      ["Rename", undefined],
+      ["Delete", undefined],
+      ["Archive 2 chats", 2],
+      ["Delete 2 chats", 2],
+    ])(
+      `returns focus to the card when the %s dialog chosen from its menu closes and the chat stays listed (${ISSUE_1134})`,
+      async (entry, selectedCount) => {
+        mockDialogCloses.length = 0;
+        const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
+        renderCard({ selection: fixedSelection(selectedCount ? selected : undefined) });
+        openCard().focus();
+        fireEvent.keyDown(openCard(), { key: "F10", shiftKey: true });
+
+        fireEvent.click(screen.getByRole("menuitem", { name: entry }));
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+        act(() => (document.activeElement as HTMLElement | null)?.blur());
+        mockDialogCloses.forEach((close) => close());
+
+        expect(document.activeElement).toBe(openCard());
+      }
+    );
 
     it(`shows Archive N chats and Delete N chats in the menu of a selected card when several chats are selected, and marks the card selected (${ISSUE_1134})`, () => {
       const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
