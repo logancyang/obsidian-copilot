@@ -1,6 +1,5 @@
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
+import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -92,24 +91,30 @@ function ComposerFixture() {
   );
 }
 
-function FacesFixture() {
+function TeammateLineFixture({ teammates }: { teammates: boolean }) {
   return (
-    <div className="tw-flex tw-justify-center tw-gap-2 tw-px-1.5 tw-pb-1.5">
-      {["Copilot", "Maya", "Leo"].map((name) => (
-        <span key={name} className="tw-size-10 tw-rounded-full tw-bg-modifier-hover" />
-      ))}
+    <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1 tw-text-ui-small tw-font-semibold">
+      {teammates ? (
+        <>
+          <img src={TEAMMATES.maya.faceSrc} alt="" className="tw-size-5 tw-rounded-full" />
+          Maya
+        </>
+      ) : (
+        <span className="tw-text-muted">Add a teammate</span>
+      )}
     </div>
   );
 }
 
 interface HomeStoryProps {
+  teammates: boolean;
   items: readonly ChatHistoryItem[];
   waiting: readonly string[];
   running: readonly string[];
   selectByClick: readonly string[];
 }
 
-function HomeStory({ items, waiting, running, selectByClick }: HomeStoryProps) {
+function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -143,13 +148,9 @@ function HomeStory({ items, waiting, running, selectByClick }: HomeStoryProps) {
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenCopilotSearch={() => {}} onOpenSettings={() => {}}>
-          <CopilotHomeStart
-            greeting={false}
-            list={items.length > 0 && <CopilotHomeChats {...props} />}
-          >
-            <FacesFixture />
-          </CopilotHomeStart>
+        <CopilotHomeFrame showTopLine onOpenSettings={() => {}}>
+          {items.length > 0 ? <CopilotHomeChats {...props} /> : <CopilotHomeGreeting />}
+          <TeammateLineFixture teammates={teammates} />
           <ComposerFixture />
         </CopilotHomeFrame>
       </div>
@@ -160,7 +161,7 @@ function HomeStory({ items, waiting, running, selectByClick }: HomeStoryProps) {
 const meta = {
   title: "Agent Mode/Copilot Home/Chat list",
   component: HomeStory,
-  args: { items: [], waiting: [], running: [], selectByClick: [] },
+  args: { teammates: true, items: [], waiting: [], running: [], selectByClick: [] },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<HomeStoryProps>;
 export default meta;
@@ -186,3 +187,7 @@ export const SeveralSelected: Story = {
 };
 
 export const NoChats: Story = {};
+
+export const NoChatsNoTeammates: Story = {
+  args: { teammates: false },
+};

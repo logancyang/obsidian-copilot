@@ -5,8 +5,7 @@ import {
 } from "@/agentMode/ui/AgentChatView";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
+import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -15,7 +14,6 @@ import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFo
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
-import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useMemo, useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
@@ -49,12 +47,13 @@ export interface CopilotHomeFeatures {
     cover: (chat: React.ReactNode) => React.ReactNode;
     lockedRoster: LockedTeammates | undefined;
   };
-  Faces: React.ComponentType<{
+  TeammatePicker: React.ComponentType<{
     teammates: Teammates;
     store: CustomAgents;
     openProfile: (slug: string) => void;
     locked: LockedTeammates | undefined;
-    chatsListed: boolean;
+    teammateTitle: (teammate: Teammate) => string;
+    focusInput: () => void;
   }>;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
@@ -100,13 +99,14 @@ function CopilotHomeInternal({
   features: {
     useTeammates,
     useProfile,
-    Faces,
+    TeammatePicker,
     ReleaseUpdate,
     useProject,
     useProjectNames,
     teammateTitle,
   },
 }: CopilotHomeProps) {
+  const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
   const projectId = manager.getActiveProjectId();
@@ -116,7 +116,6 @@ function CopilotHomeInternal({
   const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
-  const { focusInput } = useChatInput();
   const teammates = useTeammates(
     manager,
     customAgents,
@@ -159,7 +158,6 @@ function CopilotHomeInternal({
     <CopilotHomeFrame
       showTopLine={isLanding}
       rootRef={setRootEl}
-      onOpenCopilotSearch={safeAsyncHandler(() => plugin.openCopilotSearch())}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
     >
       {profile.cover(
@@ -185,36 +183,35 @@ function CopilotHomeInternal({
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           hintNamesCopilot
-          // Until the chats are known the home cannot tell its layout, so it keeps the input in place and draws none.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
           startScreen={
-            history.historyLoaded ? (
-              <CopilotHomeStart
-                greeting={teammates.agents.length === 0}
-                list={
-                  history.chatHistoryItems.length > 0 && (
-                    <CopilotHomeChats
-                      {...chatData}
-                      items={history.chatHistoryItems}
-                      getTeammate={getTeammate}
-                      projectNamesById={projectNamesById}
-                      onOpen={openListedChat}
-                      onFocusLost={focusInput}
-                    />
-                  )
-                }
-              >
-                <Faces
+            <>
+              {/* Until the chats are known the home cannot tell whether to greet or list, so it keeps the input in
+                  place and draws neither. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+              {!history.historyLoaded ? (
+                <div className="tw-flex-1" />
+              ) : history.chatHistoryItems.length > 0 ? (
+                <CopilotHomeChats
+                  {...chatData}
+                  items={history.chatHistoryItems}
+                  getTeammate={getTeammate}
+                  projectNamesById={projectNamesById}
+                  onOpen={openListedChat}
+                  onFocusLost={focusInput}
+                />
+              ) : (
+                <CopilotHomeGreeting />
+              )}
+              <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
+                <TeammatePicker
                   teammates={teammates}
                   store={customAgents}
                   openProfile={profile.open}
                   locked={profile.lockedRoster}
-                  chatsListed={history.chatHistoryItems.length > 0}
+                  teammateTitle={teammateTitle}
+                  focusInput={focusInput}
                 />
-              </CopilotHomeStart>
-            ) : (
-              <div className="tw-flex-1" />
-            )
+              </div>
+            </>
           }
         />
       )}
