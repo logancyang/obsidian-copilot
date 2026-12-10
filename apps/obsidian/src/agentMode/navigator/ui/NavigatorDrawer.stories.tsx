@@ -22,7 +22,12 @@ const items = [
 function DrawerInPane(): React.ReactElement {
   return (
     <div className="tw-relative tw-flex tw-h-[560px] tw-w-full tw-flex-col">
-      <AgentChatHeader onOpenSettings={noop} navigatorOpen onToggleNavigator={noop} />
+      <AgentChatHeader
+        onOpenCopilotSearch={noop}
+        onOpenSettings={noop}
+        navigatorOpen
+        onToggleNavigator={noop}
+      />
       <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-2 tw-p-3">
         <div className="tw-text-ui-small tw-text-muted">Summarize the Q3 interview notes</div>
         <div className="tw-text-sm">
@@ -54,6 +59,13 @@ function DrawerInPane(): React.ReactElement {
           onProjectDeleted={noop}
           onViewArchived={noop}
           onClose={noop}
+          resolveImageSrc={(image) => image}
+          onMarkRead={noop}
+          activityOn={false}
+          onToggleActivity={noop}
+          activityFilter="all"
+          onActivityFilterChange={noop}
+          onOpenFile={noop}
         />
       </NavigatorDrawerFrame>
     </div>

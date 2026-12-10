@@ -37,7 +37,7 @@ jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
 jest.mock("@/agentMode/navigator/ui/NavigatorDrawer", () => ({
   NavigatorDrawerHost: ({ children }: { children: (navigator: object) => React.ReactNode }) => (
     <div data-testid="navigator-host">
-      {children({ open: false, toggle: () => {}, replacesRecentChats: false })}
+      {children({ open: false, toggle: () => {}, enabled: false })}
     </div>
   ),
 }));

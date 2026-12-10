@@ -4,7 +4,7 @@ import type {
   QueuedAgentMessage,
 } from "@/agentMode/session/AgentInputDraftStore";
 import { useSettingsValue } from "@/settings/model";
-import type { ChatSelectedTextContext } from "@/types/message";
+import type { QuoteContext } from "@/types/message";
 import { TFile } from "obsidian";
 import React, { useCallback, useMemo, useSyncExternalStore } from "react";
 
@@ -17,7 +17,7 @@ export interface AgentInputDraftControls extends AgentInputDraft {
   setInput: React.Dispatch<React.SetStateAction<string>>;
   setContextNotes: React.Dispatch<React.SetStateAction<TFile[]>>;
   setContextFolders: React.Dispatch<React.SetStateAction<string[]>>;
-  setQuotes: React.Dispatch<React.SetStateAction<ChatSelectedTextContext[]>>;
+  setQuotes: React.Dispatch<React.SetStateAction<QuoteContext[]>>;
   setSelectedImages: React.Dispatch<React.SetStateAction<File[]>>;
   addImages: (files: File[]) => void;
   setIncludeActiveNote: (include: boolean) => void;
@@ -30,7 +30,7 @@ export interface AgentInputDraftControls extends AgentInputDraft {
 const EMPTY_IMAGES = Object.freeze([]) as unknown as File[];
 const EMPTY_CONTEXT_NOTES = Object.freeze([]) as unknown as TFile[];
 const EMPTY_CONTEXT_FOLDERS = Object.freeze([]) as unknown as string[];
-const EMPTY_QUOTES = Object.freeze([]) as unknown as ChatSelectedTextContext[];
+const EMPTY_QUOTES = Object.freeze([]) as unknown as QuoteContext[];
 const EMPTY_QUEUE = Object.freeze([]) as unknown as QueuedAgentMessage[];
 
 const applyState = <T>(value: React.SetStateAction<T>, previous: T): T =>
@@ -71,7 +71,7 @@ export function useAgentInputDrafts({
     [updateActive]
   );
 
-  const setQuotes = useCallback<React.Dispatch<React.SetStateAction<ChatSelectedTextContext[]>>>(
+  const setQuotes = useCallback<React.Dispatch<React.SetStateAction<QuoteContext[]>>>(
     (value) => updateActive((draft) => ({ ...draft, quotes: applyState(value, draft.quotes) })),
     [updateActive]
   );

@@ -137,12 +137,12 @@ function makeMockBackend(): MockBackend {
   };
 }
 
-function summarizingDescriptor(): BackendDescriptor {
-  return { summarizesSessionTitle: true } as unknown as BackendDescriptor;
+function listedSummariesDescriptor(): BackendDescriptor {
+  return { listsSummarizedSessionTitles: true } as unknown as BackendDescriptor;
 }
 
-function nonSummarizingDescriptor(): BackendDescriptor {
-  return { summarizesSessionTitle: false } as unknown as BackendDescriptor;
+function firstPromptTitleDescriptor(): BackendDescriptor {
+  return { listsSummarizedSessionTitles: false } as unknown as BackendDescriptor;
 }
 
 function makeWireOnlyDescriptor(): BackendDescriptor {
@@ -309,6 +309,7 @@ const ISSUE_747 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const ISSUE_749 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/749";
 const ISSUE_757 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/757";
 const ISSUE_943 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/943";
+const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 
 function recordPrompts(mock: MockBackend): PromptInput[] {
   const sent: PromptInput[] = [];
@@ -1849,7 +1850,7 @@ describe("AgentSession", () => {
 
       it(`https://github.com/Brevilabs/obsidian-copilot-private/issues/634 does not title a chat from its /compact message`, async () => {
         const mock = makeMockBackend();
-        const session = makeSession(mock, { getDescriptor: nonSummarizingDescriptor });
+        const session = makeSession(mock, { getDescriptor: firstPromptTitleDescriptor });
 
         await session.sendPrompt("/compact").turn;
         expect(session.getLabel()).toBeNull();
@@ -5702,6 +5703,21 @@ describe("AgentSession", () => {
           expect(session.getLabel()).toBe("Second");
         });
 
+        it("ignores a title pushed while a saved chat reopens, so the first prompt Codex replays as a title never names it (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", () => {
+          const mock = makeMockBackend();
+          const session = makeAwaitingResumeSession(mock, { backendId: "codex" });
+
+          mock.emitUpdate({
+            sessionUpdate: "session_info_update",
+            title: "<copilot-context>…</copilot-context> summarize this",
+          });
+          session.completeResume(null);
+          expect(session.getLabel()).toBeNull();
+
+          mock.emitUpdate({ sessionUpdate: "session_info_update", title: "Meeting summary" });
+          expect(session.getLabel()).toBe("Meeting summary");
+        });
+
         it("keeps the agent title when an update omits the title, such as an opencode compaction marker (https://github.com/Brevilabs/obsidian-copilot-private/issues/632)", () => {
           const mock = makeMockBackend();
           const session = makeSession(mock);
@@ -5798,11 +5814,14 @@ describe("AgentSession", () => {
         });
       });
 
-      describe("when the backend does not summarize titles", () => {
-        function makeTitleSession(backendId: "codex" | "claude" | "opencode", summarizes: boolean) {
+      describe("when the backend lists titles that are not agent summaries", () => {
+        function makeTitleSession(
+          backendId: "codex" | "claude" | "opencode",
+          listsSummaries: boolean
+        ) {
           return makeSession(makeMockBackend(), {
             backendId,
-            getDescriptor: summarizes ? summarizingDescriptor : nonSummarizingDescriptor,
+            getDescriptor: listsSummaries ? listedSummariesDescriptor : firstPromptTitleDescriptor,
           });
         }
 
@@ -5835,32 +5854,66 @@ describe("AgentSession", () => {
           expect(session.getLabelSource()).toBe("user");
         });
 
-        it("does not derive a label for a summarizing backend (opencode)", () => {
+        it("does not derive a label for a backend that lists summarized titles (opencode)", () => {
           const session = makeTitleSession("opencode", true);
           session.sendPrompt("This should not become the tab title");
           expect(session.getLabel()).toBeNull();
         });
 
-        it("ignores a backend-pushed session_info_update title for non-summarizing backends", () => {
+        it("keeps the first-prompt title through the raw prompt Codex sends as a stand-in while it replies, then takes the title it sends after the reply (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
           const mock = makeMockBackend();
           const session = makeSession(mock, {
             backendId: "codex",
-            getDescriptor: nonSummarizingDescriptor,
+            getDescriptor: firstPromptTitleDescriptor,
           });
-          session.sendPrompt("Original user prompt");
+
+          const { turn } = session.sendPrompt("Review my quarterly planning notes");
           mock.emitUpdate({
             sessionUpdate: "session_info_update",
-            title: "<copilot-context> leaked title",
+            title: "<copilot-context>…</copilot-context> Review my quarterly planning notes",
           });
-          expect(session.getLabel()).toBe("Original user prompt");
+          expect(session.getLabel()).toBe("Review my quarterly planning notes");
+
+          await turn;
+          mock.emitUpdate({
+            sessionUpdate: "session_info_update",
+            title: "Quarterly planning review",
+          });
+          expect(session.getLabel()).toBe("Quarterly planning review");
+          expect(session.getLabelSource()).toBe("agent");
         });
 
-        it("does not poll listSessions after a turn for non-summarizing backends", async () => {
+        it("takes the title Claude sends once its turn ends, while the reply is still settling its file changes (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
+          const mock = makeMockBackend();
+          const turns = controlTurns(mock);
+          const session = makeSession(mock, {
+            backendId: "claude",
+            getDescriptor: firstPromptTitleDescriptor,
+          });
+          session.sendPrompt("Review my quarterly planning notes");
+          await waitFor(() => expect(turns).toHaveLength(1));
+
+          mock.emitUpdate({
+            sessionUpdate: "turn_ended",
+            turnId: turns[0].input.promptId,
+            stopReason: "end_turn",
+          });
+          mock.emitUpdate({
+            sessionUpdate: "session_info_update",
+            title: "Quarterly planning review",
+          });
+
+          expect(session.isReplyRunning()).toBe(true);
+          expect(session.getLabel()).toBe("Quarterly planning review");
+          expect(session.getLabelSource()).toBe("agent");
+        });
+
+        it("does not poll listSessions after a turn for backends whose listed titles are not summaries", async () => {
           const mock = makeMockBackend();
           const session = makeSession(mock, {
             backendId: "codex",
             cwd: "/vault",
-            getDescriptor: nonSummarizingDescriptor,
+            getDescriptor: firstPromptTitleDescriptor,
           });
           await session.sendPrompt("hello").turn;
           await flushMicrotasks();
@@ -5924,6 +5977,37 @@ describe("AgentSession", () => {
 
         expect(session.getStatus()).toBe("running");
         expect(replyRunningSeen.at(-1)).toBe(false);
+      });
+    });
+
+    describe("whenReplyClosed()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1064 resolves once a stopped reply is closed, after the chat already went idle", async () => {
+        const mock = makeMockBackend();
+        const turns = controlTurns(mock);
+        const session = makeSession(mock);
+        const { turn } = session.sendPrompt("update the budget");
+        await waitFor(() => expect(turns).toHaveLength(1));
+
+        await session.cancel();
+        await turn;
+        expect(session.getStatus()).toBe("idle");
+        await session.whenReplyClosed();
+
+        expect(session.store.getDisplayMessages().at(-1)?.turnStopReason).toBe("cancelled");
+      });
+    });
+    describe("getLastTurnError()", () => {
+      it("returns the error a failed turn showed, and nothing once the next turn starts (https://github.com/Brevilabs/obsidian-copilot-private/issues/1059)", async () => {
+        const mock = makeMockBackend();
+        mock.prompt.mockRejectedValueOnce(new Error("Rate limit reached"));
+        const session = makeSession(mock);
+
+        await expect(session.sendPrompt("hi").turn).rejects.toThrow("Rate limit reached");
+        expect(session.getLastTurnError()).toContain("Rate limit reached");
+
+        const { turn } = session.sendPrompt("retry");
+        expect(session.getLastTurnError()).toBeNull();
+        await turn;
       });
     });
 
@@ -6024,6 +6108,60 @@ describe("AgentSession", () => {
         await turn;
 
         expect(statusChanges).toEqual(["running", "awaiting_permission", "running", "idle"]);
+      });
+
+      it.each([
+        [
+          "allows the request",
+          (s: AgentSession) => s.resolveToolPermission("tc-write", "allow_once"),
+        ],
+        [
+          "denies the request",
+          (s: AgentSession) => s.resolveToolPermission("tc-write", "reject_once"),
+        ],
+        ["stops the turn", (s: AgentSession) => void s.cancel()],
+      ])(
+        `goes from awaiting permission back to running when the user %s, so the chat stops waiting on the user (${ISSUE_1063})`,
+        async (_label, respond) => {
+          const mock = makeMockBackend();
+          const finishPrompt = holdPrompt(mock);
+          const session = makeSession(mock, { backendId: "claude" });
+          const statusChanges: string[] = [];
+          subscribeTo(session, { onStatusChanged: (status) => statusChanges.push(status) });
+          const { turn } = session.sendPrompt("edit a file");
+          const decision = session.handleToolPermission(writePermissionRequest());
+
+          respond(session);
+          await decision;
+
+          expect(statusChanges).toEqual(["running", "awaiting_permission", "running"]);
+          finishPrompt();
+          await turn;
+        }
+      );
+
+      it(`stays awaiting permission until the user answers the last of two pending requests (${ISSUE_1063})`, async () => {
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock, { backendId: "claude" });
+        const statusChanges: string[] = [];
+        subscribeTo(session, { onStatusChanged: (status) => statusChanges.push(status) });
+        const { turn } = session.sendPrompt("edit two files");
+        const first = session.handleToolPermission(writePermissionRequest());
+        const second = session.handleToolPermission({
+          ...writePermissionRequest(),
+          toolCall: { ...writePermissionRequest().toolCall, toolCallId: "tc-second" },
+        });
+
+        session.resolveToolPermission("tc-write", "allow_once");
+        await first;
+        expect(statusChanges).toEqual(["running", "awaiting_permission"]);
+
+        session.resolveToolPermission("tc-second", "allow_once");
+        await second;
+        expect(statusChanges).toEqual(["running", "awaiting_permission", "running"]);
+        finishPrompt();
+        await turn;
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/805 fires onPromptSent once for a message sent and once for a message queued while the agent works", () => {

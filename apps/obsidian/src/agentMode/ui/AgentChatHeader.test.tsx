@@ -3,9 +3,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1103";
+const SEARCH_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1110";
 
 function renderHeader(props: Partial<React.ComponentProps<typeof AgentChatHeader>> = {}) {
   const handlers = {
+    onOpenCopilotSearch: jest.fn(),
     onOpenSettings: jest.fn(),
     onToggleNavigator: jest.fn(),
   };
@@ -19,11 +21,32 @@ function buttonNames(): (string | null)[] {
 
 describe("AgentChatHeader", () => {
   describe("AgentChatHeader()", () => {
-    it(`names Copilot on the left and puts Copilot settings, then the Navigator, on the right (${ISSUE})`, () => {
+    it(`names Copilot on the left and puts Find notes with Copilot search, Copilot settings, then the Navigator on the right (${ISSUE})`, () => {
       renderHeader();
 
       expect(screen.getByText("Copilot")).toBeTruthy();
-      expect(buttonNames()).toEqual(["Copilot settings", "Copilot Navigator"]);
+      expect(buttonNames()).toEqual([
+        "Find notes with Copilot search",
+        "Copilot settings",
+        "Copilot Navigator",
+      ]);
+    });
+
+    it(`opens Copilot search from its button (${SEARCH_ISSUE})`, () => {
+      const { onOpenCopilotSearch } = renderHeader();
+
+      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+
+      expect(onOpenCopilotSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it(`hides Find notes with Copilot search inside a project when the header is narrower than 240 px, so the project name keeps its room (${SEARCH_ISSUE})`, () => {
+      renderHeader({ breadcrumb: <span>Research</span> });
+
+      const search = screen.getByRole("button", { name: "Find notes with Copilot search" });
+      expect(search.classList.contains("tw-hidden")).toBe(true);
+      expect(search.classList.contains("@[240px]/chat-header:tw-inline-flex")).toBe(true);
+      expect(search.classList.contains("tw-inline-flex")).toBe(false);
     });
 
     it(`opens Copilot settings for the window the button sits in (${ISSUE})`, () => {
@@ -48,16 +71,14 @@ describe("AgentChatHeader", () => {
       renderHeader();
 
       const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
-      expect(navigator.querySelector(".tw-rounded-full")).toBeNull();
+      expect(navigator.querySelector("[data-attention-dot]")).toBeNull();
     });
 
-    it(`puts the dot of the chat that most needs the user on the Navigator button, orange while one waits (${ISSUE})`, () => {
-      renderHeader({ navigatorDot: "waiting" });
+    it(`puts the attention dot on the Navigator button while a chat needs the user (${ISSUE})`, () => {
+      renderHeader({ navigatorDot: true });
 
       const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
-      const dot = navigator.querySelector(".tw-rounded-full");
-      expect(dot?.classList.contains("tw-bg-[var(--color-orange)]")).toBe(true);
-      expect(dot?.getAttribute("aria-hidden")).toBe("true");
+      expect(navigator.querySelector("[data-attention-dot]")).not.toBeNull();
     });
 
     it(`shows a breadcrumb after Copilot, and Copilot becomes the way back out of it, named by its text with no hover tooltip (${ISSUE})`, () => {

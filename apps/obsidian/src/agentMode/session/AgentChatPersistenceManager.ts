@@ -12,10 +12,11 @@ import { getSettings } from "@/settings/model";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import {
   FormattedDateTime,
-  isChatSelectedTextContext,
-  type ChatSelectedTextContext,
+  isQuoteContext,
   type MessageContext,
+  type QuoteContext,
 } from "@/types/message";
+import { basename } from "@/utils/pathUtils";
 import {
   ensureFolderExists,
   formatDateTime,
@@ -68,7 +69,13 @@ interface SavedMessageData {
   teammates?: string[];
   // A message made of quotes and comments says nothing without them, so they are saved unlike other selections.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1045
-  quotes?: { content: string; comment?: string }[];
+  quotes?: {
+    content: string;
+    comment?: string;
+    notePath?: string;
+    startLine?: number;
+    endLine?: number;
+  }[];
   // A custom agent's save lines come back with the chat only from its note; a build without custom agents ignores the key and shows the reply as ordinary text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/942
   memorySaves?: unknown;
@@ -120,9 +127,19 @@ function savedContext(context: MessageContext | undefined): SavedMessageData {
   if (context?.agents?.length) saved.teammates = context.agents;
   if (context?.webTabs?.length)
     saved.webTabs = context.webTabs.map(({ url, title }) => ({ url, title }));
-  const quotes = (context?.selectedTextContexts ?? []).filter(isChatSelectedTextContext);
+  const quotes = (context?.selectedTextContexts ?? []).filter(isQuoteContext);
   if (quotes.length > 0)
-    saved.quotes = quotes.map(({ content, comment }) => ({ content, comment }));
+    saved.quotes = quotes.map((quote) =>
+      quote.sourceType === "note"
+        ? {
+            content: quote.content,
+            comment: quote.comment,
+            notePath: quote.notePath,
+            startLine: quote.startLine,
+            endLine: quote.endLine,
+          }
+        : { content: quote.content, comment: quote.comment }
+    );
   return saved;
 }
 
@@ -141,17 +158,26 @@ function loadedContext(saved: SavedMessageData, app: App): MessageContext | unde
     (name) => typeof name === "string"
   );
   const quotes = (Array.isArray(saved.quotes) ? saved.quotes : []).flatMap(
-    (quote, index): ChatSelectedTextContext[] =>
-      typeof quote?.content === "string"
-        ? [
-            {
-              id: `saved-quote-${index}`,
-              sourceType: "chat",
-              content: quote.content,
-              ...(typeof quote.comment === "string" ? { comment: quote.comment } : {}),
-            },
-          ]
-        : []
+    (quote, index): QuoteContext[] => {
+      if (typeof quote?.content !== "string") return [];
+      const shared = {
+        id: `saved-quote-${index}`,
+        content: quote.content,
+        ...(typeof quote.comment === "string" ? { comment: quote.comment } : {}),
+      };
+      if (typeof quote.notePath !== "string") return [{ ...shared, sourceType: "chat" }];
+      return [
+        {
+          ...shared,
+          sourceType: "note",
+          quoted: true,
+          notePath: quote.notePath,
+          noteTitle: basename(quote.notePath).replace(/\.[^.]*$/, ""),
+          startLine: typeof quote.startLine === "number" ? quote.startLine : 0,
+          endLine: typeof quote.endLine === "number" ? quote.endLine : 0,
+        },
+      ];
+    }
   );
   if (
     notes.length === 0 &&
@@ -414,6 +440,14 @@ export class AgentChatPersistenceManager {
     if (!file) return;
     // Recent Chats reloads as soon as the rename resolves, and showed the old title while
     // Obsidian was still re-reading the note. https://github.com/logancyang/obsidian-copilot/issues/3555
+    await this.patchAndAwaitCache(file, { topic }, (frontmatter) => frontmatter?.topic === topic);
+  }
+
+  private async patchAndAwaitCache(
+    file: TFile,
+    updates: Record<string, string | number | null>,
+    isCached: (frontmatter: Record<string, unknown> | undefined) => boolean
+  ): Promise<void> {
     const { metadataCache } = this.app;
     let markReread!: () => void;
     const reread = new Promise<void>((resolve) => (markReread = resolve));
@@ -421,8 +455,8 @@ export class AgentChatPersistenceManager {
       if (changed.path === file.path) markReread();
     });
     try {
-      await patchFrontmatter(this.app, fileId, { topic });
-      if (metadataCache.getFileCache(file)?.frontmatter?.topic !== topic) await reread;
+      await patchFrontmatter(this.app, file.path, updates);
+      if (!isCached(metadataCache.getFileCache(file)?.frontmatter)) await reread;
     } finally {
       metadataCache.offref(ref);
     }
@@ -449,10 +483,20 @@ export class AgentChatPersistenceManager {
   ): Promise<void> {
     // A row whose note was moved or deleted must fail a pin or archive instead of showing a flag that was never written.
     // https://github.com/logancyang/obsidian-copilot/issues/3195
-    if (!(this.app.vault.getAbstractFileByPath(fileId) instanceof TFile)) {
+    const file = this.app.vault.getAbstractFileByPath(fileId);
+    if (!(file instanceof TFile)) {
       throw new Error(`Chat note not found: ${fileId}`);
     }
-    await patchFrontmatter(this.app, fileId, updates);
+    // Chat history reads the flag from Obsidian's cache when it has one, so the Navigator dot reloading right after an
+    // archive would still count the chat until Obsidian re-reads the note.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+    await this.patchAndAwaitCache(
+      file,
+      updates,
+      (frontmatter) =>
+        !frontmatter ||
+        Object.entries(updates).every(([key, value]) => frontmatter[key] === (value ?? undefined))
+    );
   }
 
   async deleteFile(fileId: string): Promise<void> {

@@ -15,19 +15,31 @@ import {
   type SelectionReport,
 } from "@/selection/selectionStore";
 import {
-  editorSelectionReport,
-  readingSelectionReport,
+  noteSelection,
+  watchNoteSelections,
   watchSelections,
+  type NoteSelection,
 } from "@/selection/selectionWatcher";
-import type { Extension, StateField } from "@codemirror/state";
+import {
+  EditorSelection,
+  EditorState,
+  type Extension,
+  type SelectionRange,
+  type StateField,
+} from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, type App, type MarkdownFileInfo, type Plugin } from "obsidian";
+import { editorInfoField, MarkdownView, type App, type Plugin } from "obsidian";
+import { installDOMRect } from "@/selection/testing/domRect";
 
 const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/597";
 const ISSUE_794 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/794";
 const ISSUE_1017 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1017";
 const ISSUE_1080 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1080";
 const ISSUE_1086 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1086";
+const ISSUE_1100 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1100";
+const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1102";
+const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
+const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1120";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -36,8 +48,11 @@ function mainWindowWorkspace(popoutDocs: Document[] = []) {
     on: jest.fn(),
     onLayoutReady: (callback: () => void) => callback(),
     rootSplit: { doc: document },
-    iterateAllLeaves: (visit: (leaf: unknown) => void) =>
-      [document, ...popoutDocs].forEach((doc) => visit({ getContainer: () => ({ doc }) })),
+    // Like Obsidian, a truthy return stops the scan of that leaf's split. https://github.com/Brevilabs/obsidian-copilot-private/issues/1120
+    iterateAllLeaves: (visit: (leaf: unknown) => unknown) =>
+      [[document], popoutDocs].forEach((split) =>
+        split.some((doc) => visit({ getContainer: () => ({ doc }) }))
+      ),
   };
 }
 
@@ -94,138 +109,90 @@ function selectText(node: Node, end: number): void {
   document.dispatchEvent(new Event("selectionchange"));
 }
 
+function fakePlugin(app: App) {
+  let extension: Extension | undefined;
+  const cleanups: Array<() => void> = [];
+  const plugin = {
+    app,
+    register: (cleanup: () => void) => cleanups.push(cleanup),
+    registerEditorExtension: (value: Extension) => {
+      extension = value;
+    },
+    registerDomEvent: (doc: Document, event: string, handler: EventListener) => {
+      doc.addEventListener(event, handler);
+      cleanups.push(() => doc.removeEventListener(event, handler));
+    },
+    registerEvent: jest.fn(),
+  } as unknown as Plugin;
+  return { plugin, extension: () => extension!, unload: () => cleanups.forEach((c) => c()) };
+}
+
+const CARET = { left: 40, right: 40, top: 100, bottom: 116 };
+
+function editingNote(text: string, ranges: SelectionRange[], { source = false } = {}) {
+  const containerEl = document.createElement("div");
+  document.body.append(containerEl);
+  const cm = new EditorView({
+    parent: containerEl,
+    state: EditorState.create({
+      doc: text,
+      selection: EditorSelection.create(ranges),
+      extensions: [EditorState.allowMultipleSelections.of(true)],
+    }),
+  });
+  jest.spyOn(cm, "coordsAtPos").mockReturnValue(CARET);
+  cm.focus();
+  const view = {
+    file: research,
+    containerEl,
+    editor: { cm },
+    getMode: () => "source",
+    getState: () => ({ mode: "source", source }),
+  };
+  const app = {
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => view },
+  } as unknown as App;
+  return { cm, view, app };
+}
+
 describe("selectionWatcher", () => {
   beforeEach(() => clearSelection());
   afterEach(() => {
+    jest.restoreAllMocks();
     document.getSelection()!.removeAllRanges();
     document.body.replaceChildren();
-  });
-
-  describe("editorSelectionReport()", () => {
-    it("reports the selected text with 1-based lines in order, whichever way it was dragged", () => {
-      const report = editorSelectionReport({
-        file: research,
-        editor: {
-          listSelections: () => [{ anchor: { line: 2, ch: 7 }, head: { line: 1, ch: 0 } }],
-          getSelection: () => "An excerpt from the note.",
-        },
-      } as unknown as MarkdownFileInfo);
-
-      expect(report).toMatchObject({
-        location: "Research.md",
-        key: "Research.md:2:7:1:0",
-        context: {
-          content: "An excerpt from the note.",
-          sourceType: "note",
-          notePath: "Research.md",
-          startLine: 2,
-          endLine: 3,
-        },
-      });
-    });
-
-    it("reports nothing selected in the note for a bare cursor", () => {
-      const report = editorSelectionReport({
-        file: research,
-        editor: {
-          listSelections: () => [{ anchor: { line: 0, ch: 4 }, head: { line: 0, ch: 4 } }],
-          getSelection: () => "",
-        },
-      } as unknown as MarkdownFileInfo);
-
-      expect(report).toEqual({
-        location: "Research.md",
-        context: null,
-      });
-    });
-  });
-
-  describe("readingSelectionReport()", () => {
-    it(`reports rendered note text without source lines (${ISSUE_597})`, () => {
-      const { preview, app } = readingNote("Excerpt from the note");
-      selectText(preview.firstChild!, 7);
-
-      expect(readingSelectionReport(app, document)).toMatchObject({
-        location: "Research.md",
-        key: "preview:Research.md:Excerpt",
-        context: { content: "Excerpt", startLine: 0, endLine: 0 },
-      });
-    });
-
-    it(`reports nothing for a selection outside the rendered note, such as in chat (${ISSUE_597})`, () => {
-      const { app } = readingNote("Excerpt from the note");
-      const chat = document.createElement("div");
-      chat.textContent = "Chat input";
-      document.body.append(chat);
-      selectText(chat.firstChild!, 4);
-
-      expect(readingSelectionReport(app, document)).toBeNull();
-    });
   });
 
   describe("watchSelections()", () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    function fakePlugin(app: App) {
-      let extension: Extension | undefined;
-      const cleanups: Array<() => void> = [];
-      const plugin = {
-        app,
-        register: (cleanup: () => void) => cleanups.push(cleanup),
-        registerEditorExtension: (value: Extension) => {
-          extension = value;
-        },
-        registerDomEvent: (doc: Document, event: string, handler: EventListener) => {
-          doc.addEventListener(event, handler);
-          cleanups.push(() => doc.removeEventListener(event, handler));
-        },
-        registerEvent: jest.fn(),
-      } as unknown as Plugin;
-      return { plugin, extension: () => extension!, unload: () => cleanups.forEach((c) => c()) };
-    }
-
-    it(`attaches Reading view text after the debounce even when chat takes the selection first, then clears it in the note (${ISSUE_597})`, () => {
+    it(`attaches nothing for text selected in reading view, which Add to chat adds instead (${ISSUE_1102})`, () => {
       const { preview, app } = readingNote("Excerpt from the note");
-      const chat = document.createElement("div");
-      chat.textContent = "Chat input";
-      document.body.append(chat);
       const { plugin, unload } = fakePlugin(app);
 
       watchSelections(plugin);
       selectText(preview.firstChild!, 7);
-      selectText(chat.firstChild!, 0);
-      expect(getSelectedTextContexts()).toEqual([]);
       jest.advanceTimersByTime(500);
-      expect(getSelectedTextContexts()).toEqual([
-        expect.objectContaining({ content: "Excerpt", notePath: "Research.md" }),
-      ]);
 
-      selectText(preview.firstChild!, 0);
-      jest.advanceTimersByTime(500);
       expect(getSelectedTextContexts()).toEqual([]);
       unload();
     });
 
-    it(`attaches and clears a note excerpt from the focused editor's own note after the debounce (${ISSUE_597})`, () => {
+    it(`attaches nothing for text selected in a note's editor, which Add to chat adds instead (${ISSUE_1102})`, () => {
       const { plugin, extension, unload } = fakePlugin({
         workspace: mainWindowWorkspace(),
       } as unknown as App);
-      watchSelections(plugin);
+      const source = jest.fn(() => null);
+      watchSelections(plugin, [source]);
       const noteInfo = {
         file: research,
         editor: {
-          listSelections: () => [
-            {
-              anchor: { line: 0, ch: cm.state.selection.main.anchor },
-              head: { line: 0, ch: cm.state.selection.main.head },
-            },
-          ],
-          getSelection: () =>
-            cm.state.sliceDoc(cm.state.selection.main.from, cm.state.selection.main.to),
+          listSelections: () => [{ anchor: { line: 0, ch: 0 }, head: { line: 0, ch: 7 } }],
+          getSelection: () => "Excerpt",
         },
-      } as unknown as MarkdownFileInfo;
-      const cm = new EditorView({
+      };
+      const noteEditor = new EditorView({
         doc: "Excerpt from the note",
         parent: document.body,
         extensions: [
@@ -234,18 +201,13 @@ describe("selectionWatcher", () => {
         ],
       });
 
-      cm.focus();
-      cm.dispatch({ selection: { anchor: 0, head: 3 } });
-      cm.dispatch({ selection: { anchor: 0, head: 7 } });
+      noteEditor.focus();
+      noteEditor.dispatch({ selection: { anchor: 0, head: 7 } });
       jest.advanceTimersByTime(500);
-      expect(getSelectedTextContexts()).toEqual([
-        expect.objectContaining({ content: "Excerpt", notePath: "Research.md" }),
-      ]);
 
-      cm.dispatch({ selection: { anchor: 7 } });
-      jest.advanceTimersByTime(500);
       expect(getSelectedTextContexts()).toEqual([]);
-      cm.destroy();
+      expect(source).not.toHaveBeenCalled();
+      noteEditor.destroy();
       unload();
     });
 
@@ -381,6 +343,45 @@ describe("selectionWatcher", () => {
       unload();
     });
 
+    it(`reads clicks in every popout already open when the layout loads, not only the first (${ISSUE_1120})`, () => {
+      const popouts = ["Popout 1", "Popout 2"].map((title) =>
+        document.implementation.createHTMLDocument(title)
+      );
+      const { app, loadLayout } = workspaceBeforeLayout(popouts);
+      const { plugin, unload } = fakePlugin(app);
+      let source = drawingSource("box1 rectangle");
+
+      watchSelections(plugin, [() => source]);
+      loadLayout();
+      for (const [index, popout] of popouts.entries()) {
+        source = drawingSource(`box${index + 1} in ${popout.title}`);
+        popout.dispatchEvent(new Event("pointerup"));
+        jest.advanceTimersByTime(500);
+        expect(getSelectedTextContexts()).toEqual([
+          expect.objectContaining({ content: `box${index + 1} in ${popout.title}` }),
+        ]);
+      }
+      unload();
+    });
+
+    it(`attaches no listeners when the plugin unloads before the layout loads, as after a failed start (${ISSUE_1120})`, () => {
+      const popout = document.implementation.createHTMLDocument("Popout");
+      const { app, loadLayout } = workspaceBeforeLayout([popout]);
+      const { plugin, unload } = fakePlugin(app);
+      const source = jest.fn(() => drawingSource("box1 rectangle"));
+
+      watchSelections(plugin, [source]);
+      unload();
+      loadLayout();
+      document.dispatchEvent(new Event("pointerup"));
+      popout.dispatchEvent(new Event("keyup"));
+      jest.advanceTimersByTime(500);
+
+      expect(source).not.toHaveBeenCalled();
+      expect(getSelectedTextContexts()).toEqual([]);
+      expect(app.workspace.on).not.toHaveBeenCalled();
+    });
+
     it("ignores clicks and key presses while no input source has a selection to read", () => {
       const { app } = readingNote("Unrelated");
       const { plugin, unload } = fakePlugin(app);
@@ -394,15 +395,321 @@ describe("selectionWatcher", () => {
     });
 
     it("drops a pending selection update when the plugin unloads", () => {
-      const { preview, app } = readingNote("Excerpt from the note");
+      const { app } = readingNote("Unrelated");
       const { plugin, unload } = fakePlugin(app);
 
-      watchSelections(plugin);
-      selectText(preview.firstChild!, 12);
+      watchSelections(plugin, [() => drawingSource("box1 rectangle")]);
+      document.dispatchEvent(new Event("pointerup"));
       unload();
       jest.advanceTimersByTime(500);
 
       expect(getSelectedTextContexts()).toEqual([]);
+    });
+  });
+
+  describe("noteSelection()", () => {
+    beforeAll(installDOMRect);
+
+    it(`reads the selection of the note editor holding the given element, as the right-click menu does (${ISSUE_1105})`, () => {
+      const { cm, view, app } = editingNote("Intro line\nSecond line", [
+        EditorSelection.range(11, 17),
+      ]);
+
+      const selection = noteSelection(app, cm.contentDOM);
+
+      expect(selection?.view).toBe(view);
+      expect(selection?.quotes).toEqual([
+        expect.objectContaining({
+          content: "Second",
+          notePath: "Research.md",
+          startLine: 2,
+          endLine: 2,
+        }),
+      ]);
+      cm.destroy();
+    });
+
+    it(`reads the selection of a note editor that lost focus, as to the command palette running Add note selection to chat (${ISSUE_1105})`, () => {
+      const { cm, app } = editingNote("Intro line\nSecond line", [EditorSelection.range(11, 17)]);
+      const palette = document.body.appendChild(document.createElement("input"));
+      palette.focus();
+
+      expect(cm.hasFocus).toBe(false);
+      expect(noteSelection(app, cm.contentDOM)?.quotes).toEqual([
+        expect.objectContaining({ content: "Second", startLine: 2, endLine: 2 }),
+      ]);
+      cm.destroy();
+    });
+
+    it(`reads nothing for an element outside the active note, such as a Canvas card's editor (${ISSUE_1105})`, () => {
+      const { cm, app } = editingNote("Intro line", [EditorSelection.range(0, 5)]);
+      const card = document.createElement("div");
+      document.body.append(card);
+
+      expect(noteSelection(app, card)?.quotes).toBeUndefined();
+      cm.destroy();
+    });
+  });
+
+  describe("watchNoteSelections()", () => {
+    beforeAll(() => {
+      installDOMRect();
+    });
+    const readingCaret = { left: 70, top: 20, width: 0, height: 16 };
+    beforeEach(() => {
+      Range.prototype.getClientRects = () => [readingCaret] as unknown as DOMRectList;
+    });
+    afterEach(() => {
+      delete (Range.prototype as Partial<Range>).getClientRects;
+    });
+
+    const LINES = "Intro line\nSecond line here\nThird line\nFourth line";
+
+    it(`offers one quote per range of a multi-cursor selection, in document order with 1-based lines, plus Quick Ask in live preview, once the mouse is released (${ISSUE_1100})`, () => {
+      const { cm, view, app } = editingNote(LINES, [
+        EditorSelection.range(28, 38),
+        EditorSelection.range(0, 5),
+      ]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      const [selection] = onSelect.mock.calls[0];
+      expect(selection.quotes).toEqual([
+        expect.objectContaining({
+          content: "Intro",
+          sourceType: "note",
+          quoted: true,
+          noteTitle: "Research",
+          notePath: "Research.md",
+          startLine: 1,
+          endLine: 1,
+        }),
+        expect.objectContaining({ content: "Third line", startLine: 3, endLine: 3 }),
+      ]);
+      expect(selection.quotes[0].id).not.toEqual(selection.quotes[1].id);
+      expect(selection.view).toBe(view);
+      expect(selection.quickAskEditor).toBe(cm);
+      expect(selection.anchor()).toMatchObject({ left: 40, top: 100, width: 0, height: 16 });
+      expect(cm.coordsAtPos).toHaveBeenCalledWith(cm.state.selection.main.head);
+      cm.destroy();
+      unload();
+    });
+
+    it(`reads the selection end's position each time it is asked, so what is placed there follows the passage when the note view resizes, as when Add to chat opens the sidebar (${ISSUE_1100})`, () => {
+      const { cm, app } = editingNote(LINES, [EditorSelection.range(0, 5)]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+      const [selection] = onSelect.mock.calls[0];
+
+      jest.mocked(cm.coordsAtPos).mockReturnValue({ left: 12, right: 12, top: 140, bottom: 156 });
+
+      expect(selection.anchor()).toMatchObject({ left: 12, top: 140, width: 0, height: 16 });
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers the selection without Quick Ask in source mode, where Quick Ask cannot run (${ISSUE_1100})`, () => {
+      const { cm, app } = editingNote(LINES, [EditorSelection.range(11, 17)], { source: true });
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quotes: [expect.objectContaining({ content: "Second", startLine: 2, endLine: 2 })],
+          quickAskEditor: null,
+        })
+      );
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers nothing when a right-click releases over the selection, leaving the editor's context menu alone (${ISSUE_1100})`, () => {
+      const { cm, app } = editingNote(LINES, [EditorSelection.range(0, 10)]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 2 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers nothing for a selection made with Shift+Arrow, so only mouse selections show the tooltip (${ISSUE_1100})`, () => {
+      const { cm, app } = editingNote(LINES, [EditorSelection.range(0, 10)]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(
+        new KeyboardEvent("keyup", { key: "ArrowRight", shiftKey: true, bubbles: true })
+      );
+      cm.contentDOM.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", bubbles: true }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers text selected in reading view without source lines or Quick Ask, placed at the selection's end (${ISSUE_1100})`, () => {
+      const { preview, app } = readingNote("Excerpt from the note");
+      Object.assign(app.workspace.getActiveViewOfType(MarkdownView)!, { containerEl: preview });
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      selectText(preview.firstChild!, 7);
+      preview.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quotes: [
+            expect.objectContaining({
+              content: "Excerpt",
+              quoted: true,
+              notePath: "Research.md",
+              startLine: 0,
+              endLine: 0,
+            }),
+          ],
+          quickAskEditor: null,
+        })
+      );
+      expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);
+      unload();
+    });
+
+    it(`offers nothing for a reading view selection that runs outside the rendered note, such as into chat (${ISSUE_597})`, () => {
+      const { preview, app } = readingNote("Excerpt from the note");
+      Object.assign(app.workspace.getActiveViewOfType(MarkdownView)!, { containerEl: preview });
+      const chat = document.createElement("div");
+      chat.textContent = "Chat input";
+      document.body.append(chat);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      const range = document.createRange();
+      range.setStart(preview.firstChild!, 0);
+      range.setEnd(chat.firstChild!, 4);
+      document.getSelection()!.addRange(range);
+      preview.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      unload();
+    });
+
+    it(`places the tooltip over the whole reading view selection when its end has no caret box, as after a triple-click ends it at a paragraph boundary (${ISSUE_1100})`, () => {
+      const { preview, app } = readingNote("Excerpt from the note");
+      Object.assign(app.workspace.getActiveViewOfType(MarkdownView)!, { containerEl: preview });
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      const paragraphBox = { left: 10, top: 20, width: 300, height: 48 };
+      Range.prototype.getClientRects = function (this: Range) {
+        return (this.collapsed ? [] : [paragraphBox]) as unknown as DOMRectList;
+      };
+      Range.prototype.getBoundingClientRect = () => paragraphBox as DOMRect;
+
+      watchNoteSelections(plugin, onSelect);
+      selectText(preview.firstChild!, 7);
+      preview.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect.mock.calls[0][0].anchor()).toBe(paragraphBox);
+      delete (Range.prototype as Partial<Range>).getBoundingClientRect;
+      unload();
+    });
+
+    it(`offers nothing for a bare cursor, a whitespace-only selection, or a release outside the note such as on the tooltip itself (${ISSUE_1100})`, () => {
+      const { cm, app } = editingNote("Intro   line", [EditorSelection.cursor(3)]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+      cm.dispatch({ selection: { anchor: 5, head: 8 } });
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+      cm.dispatch({ selection: { anchor: 0, head: 5 } });
+      document.body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers nothing when the mouse is released in a note whose editor does not have focus, unlike the palette command (${ISSUE_1105})`, () => {
+      const { cm, app } = editingNote("Intro line", [EditorSelection.range(0, 5)]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+
+      document.body.appendChild(document.createElement("button")).focus();
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers nothing in a Canvas card's text, which belongs to no Markdown view (${ISSUE_1100})`, () => {
+      const card = document.createElement("div");
+      card.textContent = "First idea";
+      document.body.append(card);
+      const app = {
+        workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => null },
+      } as unknown as App;
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      selectText(card.firstChild!, 5);
+      card.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      unload();
+    });
+
+    it(`collapses a multi-cursor editor selection to one cursor at the main selection's end when cleared (${ISSUE_1100})`, () => {
+      const { cm, app } = editingNote(LINES, [
+        EditorSelection.range(0, 5),
+        EditorSelection.range(28, 38),
+      ]);
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      onSelect.mock.calls[0][0].clear();
+
+      expect(cm.state.selection.ranges).toHaveLength(1);
+      expect(cm.state.selection.main.empty).toBe(true);
+      expect(cm.state.selection.main.head).toBe(5);
+      cm.destroy();
+      unload();
+    });
+
+    it(`drops the reading view selection when cleared (${ISSUE_1100})`, () => {
+      const { preview, app } = readingNote("Excerpt from the note");
+      Object.assign(app.workspace.getActiveViewOfType(MarkdownView)!, { containerEl: preview });
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+      selectText(preview.firstChild!, 7);
+      preview.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      onSelect.mock.calls[0][0].clear();
+
+      expect(document.getSelection()!.rangeCount).toBe(0);
+      unload();
     });
   });
 });

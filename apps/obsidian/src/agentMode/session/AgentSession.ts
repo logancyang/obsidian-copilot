@@ -633,6 +633,10 @@ export class AgentSession implements ChatStateHost, ChatView {
     return "idle";
   }
 
+  getLastTurnError(): string | null {
+    return this.turns.getLastTurnError();
+  }
+
   getNeedsAttention(): boolean {
     return this.needsAttention;
   }
@@ -697,8 +701,8 @@ export class AgentSession implements ChatStateHost, ChatView {
     else this.applyAgentLabel(label);
   }
 
-  private backendSummarizesTitle(): boolean {
-    return this.getDescriptor?.()?.summarizesSessionTitle ?? true;
+  private backendListsSummarizedTitles(): boolean {
+    return this.getDescriptor?.()?.listsSummarizedSessionTitles ?? true;
   }
 
   private applyAgentLabel(label: string | null | undefined): void {
@@ -797,7 +801,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     this.notifyPromptSent();
     this.turns.openReply();
 
-    if (this.label === null && !this.backendSummarizesTitle()) {
+    if (this.label === null && !this.backendListsSummarizedTitles()) {
       this.applyAgentLabel(deriveChatTitleFromMessages(this.store.getDisplayMessages()));
     }
 
@@ -1056,6 +1060,10 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   isReplyRunning(): boolean {
     return this.turns.isMainTurnRunning();
+  }
+
+  whenReplyClosed(): Promise<void> {
+    return this.turns.whenReplyClosed();
   }
 
   async releaseBackendSession(): Promise<void> {
@@ -1336,7 +1344,8 @@ export class AgentSession implements ChatStateHost, ChatView {
 
     if (update.sessionUpdate === "session_info_update") {
       // An update that omits `title` (opencode's compaction and retry markers) leaves the title alone; only an explicit null clears it. https://github.com/Brevilabs/obsidian-copilot-private/issues/632
-      if (update.title !== undefined && this.backendSummarizesTitle()) {
+      // Codex sends the raw first prompt, Copilot's context included, as a stand-in title during a turn and while a chat reopens; agent titles come once the turn ends, while the reply may still be settling. https://github.com/Brevilabs/obsidian-copilot-private/issues/30
+      if (update.title !== undefined && !this.historyReplay.isOpen() && !this.turns.isTurnOpen()) {
         this.applyAgentLabel(update.title);
       }
       return;
@@ -1847,7 +1856,7 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   private async pollSessionTitle(): Promise<void> {
     if (this.labelSource === "user") return;
-    if (!this.backendSummarizesTitle()) return;
+    if (!this.backendListsSummarizedTitles()) return;
     try {
       const resp = await this.backend.listSessions(this.cwd ? { cwd: this.cwd } : {});
       const entry = resp.sessions.find((s) => s.sessionId === this.backendSessionId);

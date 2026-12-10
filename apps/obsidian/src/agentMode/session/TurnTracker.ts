@@ -68,7 +68,7 @@ export class TurnTracker {
   private replyStartedAtMs = 0;
   private openTurnId: string | null = null;
   private sendController: AbortController | null = null;
-  private lastTurnFailed = false;
+  private lastTurnError: string | null = null;
   private pendingPrompts = new Map<string, PendingPrompt>();
   private queuedPrompts: readonly QueuedPrompt[] = EMPTY_QUEUED_PROMPTS;
   private withdrawnPrompts: readonly QueuedPrompt[] = EMPTY_QUEUED_PROMPTS;
@@ -83,6 +83,7 @@ export class TurnTracker {
   } | null = null;
   private showedActivityElsewhere = false;
   private turnFiles: FileCaptures = new Map();
+  private closingReply: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: TurnTrackerDeps) {}
 
@@ -102,8 +103,20 @@ export class TurnTracker {
     return this.sendController !== null || this.openTurnId !== null;
   }
 
+  isTurnOpen(): boolean {
+    return this.openTurnId !== null;
+  }
+
   hasLastTurnFailed(): boolean {
-    return this.lastTurnFailed;
+    return this.lastTurnError !== null;
+  }
+
+  getLastTurnError(): string | null {
+    return this.lastTurnError;
+  }
+
+  whenReplyClosed(): Promise<void> {
+    return this.closingReply;
   }
 
   isStopping(): boolean {
@@ -137,7 +150,7 @@ export class TurnTracker {
   startSend(): TurnSend {
     const controller = new AbortController();
     this.sendController = controller;
-    this.lastTurnFailed = false;
+    this.lastTurnError = null;
     this.deps.notifyStatus();
     return { signal: controller.signal, pushed: this.takeSendOrder().done };
   }
@@ -259,7 +272,7 @@ export class TurnTracker {
     this.currentMessageIds = new Set();
     // Stop gives the chat back even when closing the reply throws or its file capture never ends. https://github.com/logancyang/obsidian-copilot/issues/4081
     for (const prompt of stopped) prompt.settle({ stopReason: "cancelled" });
-    void this.finalizeReply("cancelled").catch(logReplyCloseFailure);
+    this.closingReply = this.finalizeReply("cancelled").catch(logReplyCloseFailure);
     this.settledStream = null;
   }
 
@@ -347,7 +360,10 @@ export class TurnTracker {
       this.deps.store.markCancelledByAgent(this.placeholderId);
     }
     // A turn whose reply fails to close still ends, or the chat stays running with nothing left to stop. https://github.com/logancyang/obsidian-copilot/issues/4081
-    void this.finalizeReply(end.stopReason, end.turnDiff).catch(logReplyCloseFailure).then(settle);
+    this.closingReply = this.finalizeReply(end.stopReason, end.turnDiff).catch(
+      logReplyCloseFailure
+    );
+    void this.closingReply.then(settle);
   }
 
   failReply(err: unknown): void {
@@ -361,7 +377,7 @@ export class TurnTracker {
     this.deps.store.markMessageError(placeholderId, errorText, Date.now() - this.replyStartedAtMs);
     this.placeholderId = null;
     this.currentMessageIds = new Set();
-    this.lastTurnFailed = true;
+    this.lastTurnError = errorText;
     this.deps.onTurnFailed(errorText, err);
     this.deps.notifyMessages();
   }

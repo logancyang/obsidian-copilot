@@ -67,7 +67,7 @@ export function NavigatorDrawerFrame({
   return (
     <div
       className={cn(
-        "tw-absolute tw-inset-0 tw-z-cover tw-overflow-hidden tw-@container/navigator",
+        "tw-absolute tw-inset-0 tw-z-cover tw-overflow-hidden",
         closing && "tw-pointer-events-none"
       )}
       onKeyDown={(event) => {
@@ -83,7 +83,7 @@ export function NavigatorDrawerFrame({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-flex-col tw-bg-secondary tw-outline-none tw-duration-200 @[672px]/navigator:tw-w-[448px] @[672px]/navigator:tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)]",
+          "tw-absolute tw-inset-y-0 tw-right-0 tw-flex tw-w-full tw-max-w-[448px] tw-flex-col tw-bg-secondary tw-shadow-[-12px_0_24px_-12px_rgba(0,0,0,0.35)] tw-outline-none tw-duration-200",
           closing
             ? "tw-ease-in tw-animate-out tw-slide-out-to-right-full tw-fill-mode-forwards"
             : "tw-ease-out tw-animate-in tw-slide-in-from-right-full"
@@ -169,7 +169,7 @@ export function NavigatorDrawer({
 }
 
 export interface NavigatorControls extends NavigatorDrawerState {
-  replacesRecentChats: boolean;
+  enabled: boolean;
 }
 
 export interface NavigatorDrawerHostProps extends Omit<SessionsSidebarProps, "onClose"> {
@@ -181,10 +181,10 @@ export function NavigatorDrawerHost({
   ...sidebarProps
 }: NavigatorDrawerHostProps): React.ReactElement {
   const navigator = useNavigatorDrawer();
-  const replacesRecentChats = useNavigatorReplacesRecentChats();
+  const enabled = useIsNavigatorEnabled() !== false;
   return (
     <div className="tw-relative tw-size-full tw-overflow-hidden">
-      {children({ ...navigator, replacesRecentChats })}
+      {children({ ...navigator, enabled })}
       <NavigatorDrawer
         open={navigator.open}
         onOpen={navigator.show}
@@ -193,10 +193,4 @@ export function NavigatorDrawerHost({
       />
     </div>
   );
-}
-
-export function useNavigatorReplacesRecentChats(): boolean {
-  // The Navigator lists every chat one click from the home, so a Recent chats tab beside it repeats the same list; a token still verifying counts as access, so a Supporter's Recent chats never flashes in and out.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
-  return useIsNavigatorEnabled() !== false;
 }

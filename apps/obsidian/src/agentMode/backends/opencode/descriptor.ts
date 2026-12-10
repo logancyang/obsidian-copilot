@@ -82,6 +82,8 @@ export function getOpencodeBinaryManager(
 
 export { detectOpencodeCliPath } from "./opencodeCliDetector";
 
+const OPENCODE_INITIAL_ENABLED_COUNT = 3;
+
 export const OpencodeBackendDescriptor: BackendDescriptor = {
   id: "opencode",
   displayName: "OpenCode",
@@ -95,9 +97,13 @@ export const OpencodeBackendDescriptor: BackendDescriptor = {
   restartOnManagedSkillsChange: true,
   restartOnProviderConfigChange: true,
   restartOnSystemPromptChange: true,
-  summarizesSessionTitle: true,
+  listsSummarizedSessionTitles: true,
   connectsCopilotMcpServerAtSpawn: true,
   wire: opencodeWire,
+
+  initialEnabledModels(models): string[] {
+    return models.slice(0, OPENCODE_INITIAL_ENABLED_COUNT).map((model) => model.baseModelId);
+  },
 
   getEnabledModelEntries(settings: CopilotSettings): EnabledModelEntry[] {
     return [...opencodeEnabledModelEntries(settings)];

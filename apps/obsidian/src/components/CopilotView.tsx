@@ -107,7 +107,7 @@ export default class CopilotView extends ItemView {
   private renderTree(): React.ReactNode {
     return (
       <EventTargetContext.Provider value={this.eventTarget}>
-        <Tooltip.Provider delayDuration={0}>
+        <Tooltip.Provider>
           <Chat
             chainManager={this.chainManager}
             updateUserMessageHistory={this.handleUpdateUserMessageHistory}

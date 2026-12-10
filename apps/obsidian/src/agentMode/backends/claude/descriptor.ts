@@ -30,7 +30,7 @@ import {
   buildBuiltinSkillEnv,
   sanitizeBuiltinSkillEnvOverrides,
 } from "@/agentMode/backends/shared/builtinSkillEnv";
-import { urlDestination } from "@/modelManagement";
+import { newestModelPerFamily, urlDestination } from "@/modelManagement";
 import type { Destination } from "@/types/destination";
 import type {
   ApprovedRule,
@@ -353,12 +353,13 @@ export const ClaudeBackendDescriptor: ClaudeDescriptor = {
   restartOnManagedSkillsChange: false,
   restartOnProviderConfigChange: false,
   restartOnSystemPromptChange: false,
-  summarizesSessionTitle: false,
+  listsSummarizedSessionTitles: false,
   midTurnDelivery: true,
   withdraw: true,
   stopTask: true,
   agentProductName: "Claude Code",
   wire: claudeWire,
+  initialEnabledModels: newestModelPerFamily,
   showModelDescriptions: true,
 
   dataDestination(settings: CopilotSettings, vaultBase: string | null): Destination {

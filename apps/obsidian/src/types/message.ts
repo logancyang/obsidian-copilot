@@ -18,6 +18,8 @@ export interface NoteSelectedTextContext extends BaseSelectedTextContext {
   notePath: string;
   startLine: number;
   endLine: number;
+  quoted?: true;
+  comment?: string;
 }
 
 export interface WebSelectedTextContext extends BaseSelectedTextContext {
@@ -34,7 +36,7 @@ export interface ChatQuoteAnchor {
   text: string;
 }
 
-export interface ChatSelectedTextContext extends BaseSelectedTextContext {
+export interface ChatReplyQuoteContext extends BaseSelectedTextContext {
   sourceType: "chat";
   comment?: string;
   anchor?: ChatQuoteAnchor;
@@ -43,15 +45,20 @@ export interface ChatSelectedTextContext extends BaseSelectedTextContext {
 export type SelectedTextContext =
   | NoteSelectedTextContext
   | WebSelectedTextContext
-  | ChatSelectedTextContext;
+  | ChatReplyQuoteContext;
+
+export type QuoteContext = ChatReplyQuoteContext | (NoteSelectedTextContext & { quoted: true });
+
+// A quoted note excerpt stays with its chat and comment, unlike the selection that follows the editor. https://github.com/Brevilabs/obsidian-copilot-private/issues/1099
+export function isQuoteContext(ctx: SelectedTextContext): ctx is QuoteContext {
+  return ctx.sourceType === "chat" || (ctx.sourceType === "note" && ctx.quoted === true);
+}
 
 export function isWebSelectedTextContext(ctx: SelectedTextContext): ctx is WebSelectedTextContext {
   return ctx.sourceType === "web";
 }
 
-export function isChatSelectedTextContext(
-  ctx: SelectedTextContext
-): ctx is ChatSelectedTextContext {
+export function isChatReplyQuoteContext(ctx: SelectedTextContext): ctx is ChatReplyQuoteContext {
   return ctx.sourceType === "chat";
 }
 

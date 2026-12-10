@@ -110,6 +110,43 @@ describe("chatHistoryMerge", () => {
       expect(merged.map((item) => item.agent)).toEqual(["coco", "maya", "leo"]);
     });
 
+    it("lists each chat's unread state, last reply time and reply summary from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1059)", () => {
+      const reply = { kind: "reply" as const, text: "The budget is $8k.", images: [] };
+      const replied = { lastReplyAtMs: 7_000, unread: true as const, reply };
+      const merged = mergeChatHistoryItems(
+        [
+          { item: mdItem({ id: "saved.md" }), backendId: "opencode", sessionId: "s1" },
+          { item: mdItem({ id: "never-replied.md" }), backendId: "opencode", sessionId: "s3" },
+        ],
+        [
+          nativeEntry({ sessionId: "s1", ...replied }),
+          nativeEntry({ sessionId: "s2", ...replied }),
+          nativeEntry({ sessionId: "s3" }),
+        ]
+      );
+
+      expect(
+        merged.map(({ id, unread, lastReplyAt, reply }) => ({ id, unread, lastReplyAt, reply }))
+      ).toEqual([
+        { id: "saved.md", unread: true, lastReplyAt: 7_000, reply },
+        { id: "never-replied.md", unread: undefined, lastReplyAt: undefined, reply: undefined },
+        { id: buildNativeChatId("opencode", "s2"), unread: true, lastReplyAt: 7_000, reply },
+      ]);
+    });
+
+    it("lists the files each unread chat changed from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1064)", () => {
+      const changedFiles = [{ path: "Budget.md", status: "modified" as const }];
+      const merged = mergeChatHistoryItems(
+        [{ item: mdItem({ id: "saved.md" }), backendId: "opencode", sessionId: "s1" }],
+        [
+          nativeEntry({ sessionId: "s1", unread: true, changedFiles }),
+          nativeEntry({ sessionId: "s2", unread: true, changedFiles }),
+        ]
+      );
+
+      expect(merged.map((item) => item.changedFiles)).toEqual([changedFiles, changedFiles]);
+    });
+
     it("fills missing markdown project ownership from its native twin", () => {
       const [merged] = mergeChatHistoryItems(
         [{ item: mdItem(), backendId: "opencode", sessionId: "s1" }],

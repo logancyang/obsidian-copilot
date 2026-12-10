@@ -23,12 +23,7 @@ export function DestinationIcon({ destination, note, className }: DestinationIco
       onPointerDown={(e) => e.stopPropagation()}
       className={cn("tw-flex tw-shrink-0 tw-items-center tw-text-muted", className)}
     >
-      <HelpTooltip
-        content={content}
-        side="top"
-        delayDuration={0}
-        contentClassName="tw-whitespace-pre-line"
-      >
+      <HelpTooltip content={content} side="top" contentClassName="tw-whitespace-pre-line">
         <Icon className="tw-size-3.5" />
       </HelpTooltip>
       <span className="tw-sr-only">Sends requests to: {content}</span>

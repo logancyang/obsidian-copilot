@@ -14,7 +14,7 @@ export function GalleryProviders({ children }: GalleryProvidersProps): React.Rea
   return (
     <AppContext.Provider value={app}>
       <EventTargetContext.Provider value={eventTarget}>
-        <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+        <TooltipProvider>{children}</TooltipProvider>
       </EventTargetContext.Provider>
     </AppContext.Provider>
   );

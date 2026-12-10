@@ -65,7 +65,27 @@ describe("agentEnabledModels", () => {
         "claude-sonnet-4-5",
       ]);
       expect(entries.every((e) => e.credentialState === "ok")).toBe(true);
-      expect(entries[0].name).toBe("claude-sonnet-4-5");
+      expect(entries.map((e) => e.name)).toContain("claude-sonnet-4-5");
+    });
+
+    it("lists enabled models by model line, newest first, whatever order they were switched on in", () => {
+      const named = (id: string, displayName: string): ConfiguredModel => ({
+        ...model(id, id),
+        info: { id, displayName },
+      });
+      const settings = settingsWith(
+        "codex",
+        ["old-sol", "astra", "new-sol"],
+        [
+          named("old-sol", "GPT-6-Sol"),
+          named("astra", "GPT-6.2-Astra"),
+          named("new-sol", "GPT-6.2-Sol"),
+        ]
+      );
+
+      const entries = agentOriginEnabledModelEntries(settings, "codex", bareDecode);
+
+      expect(entries.map((e) => e.name)).toEqual(["GPT-6.2-Astra", "GPT-6.2-Sol", "GPT-6-Sol"]);
     });
 
     it("codex: strips the effort suffix to the base model id", () => {

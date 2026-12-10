@@ -3,6 +3,7 @@ import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
 import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
+import { OpenQuoteIdContext } from "@/components/chat-components/ContextBadges";
 import { openReportIssueModal } from "@/agentMode/ui/ReportIssueModal";
 import { formatChatReportNote } from "@/agentMode/session/feedback/feedbackOffer";
 import AgentContextMeter from "@/agentMode/ui/AgentContextMeter";
@@ -15,7 +16,7 @@ import { ConnectorsAttentionBanner } from "@/agentMode/ui/ConnectorsAttentionBan
 import { AgentProjectHeader } from "@/projects/ui/AgentProjectHeader";
 import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
 import { ProjectFilesView } from "@/projects/ui/ProjectFilesView";
-import { AgentTabStrip, useMostUrgentDot } from "@/agentMode/ui/AgentTabStrip";
+import { AgentTabStrip, useNavigatorDot } from "@/agentMode/ui/AgentTabStrip";
 import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { QueuedMessageList } from "@/agentMode/ui/QueuedMessageList";
 import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
@@ -119,7 +120,7 @@ import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 export interface AgentHomeNavigator {
   open: boolean;
   toggle: () => void;
-  replacesRecentChats: boolean;
+  enabled: boolean;
 }
 
 interface AgentHomeProps {
@@ -340,7 +341,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
 
-  const navigatorDot = useMostUrgentDot(manager.getSessions());
+  const navigatorDot = useNavigatorDot(manager, navigator.enabled);
 
   // Home promises the start screen, so it never brings back a chat left open outside the project.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1087
@@ -407,8 +408,11 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const { setContextFolders, setQuotes } = draft;
   const [openedQuote, setOpenedQuote] = useState<OpenedChatQuote | null>(null);
   const openQuoteFromBadge = useCallback(
-    (id: string, badge: HTMLElement) => setOpenedQuote({ id, badge }),
-    []
+    (id: string, badge: HTMLElement) => {
+      // A note quote's comment opens over its passage in the note when an editing pane shows it, the way a chat-reply quote's opens at its passage in the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
+      if (!plugin.openNoteQuoteAtPassage?.(id)) setOpenedQuote({ id, badge });
+    },
+    [plugin]
   );
   const addContextFolders = useCallback(
     (folderPaths: string[]) =>
@@ -586,42 +590,37 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const [globalShelfTab, setGlobalShelfTab] = useHomeShelfTab(app, HOME_SHELF_TAB_STORAGE_KEY);
   const [projectShelfTab, setProjectShelfTab] = useHomeShelfTab(app, PROJECT_SHELF_TAB_STORAGE_KEY);
 
-  const navigatorReplacesRecentChats = navigator.replacesRecentChats;
   const landingSections = useMemo<AgentHomeShelfSection[]>(
     () => [
-      ...(navigatorReplacesRecentChats
-        ? []
-        : [
-            {
-              id: "chats",
-              icon: <MessageSquare className="tw-size-4" />,
-              title: "Recent chats",
-              renderBody: () => (
-                <GlobalRecentChatsSection
-                  {...recentChats}
-                  onLoadChat={openSavedChat}
-                  onUpdateTitle={handleUpdateChatTitle}
-                  onDeleteChat={handleDeleteChat}
-                  onCloseSession={handleCloseSession}
-                  openChatIds={openChatIds}
-                  onOpenSourceFile={handleOpenSourceFile}
-                  onCopyChatLink={handleCopyHistoryChatLink}
-                  onSetChatPinned={handleSetChatPinned}
-                  onSetChatArchived={handleSetChatArchived}
-                  onDeleteChats={handleDeleteChats}
-                  onArchiveChats={handleArchiveChats}
-                  onViewArchived={handleViewArchived}
-                  getChatBookmarkState={getChatBookmarkState}
-                  onSetChatBookmarked={handleSetChatBookmarked}
-                  onLoadHistory={handleLoadChatHistorySafely}
-                  runningChatIds={runningChatIds}
-                  attentionChatIds={attentionChatIds}
-                  projectNamesById={projectNamesById}
-                  sortStrategy={settings.chatHistorySortStrategy}
-                />
-              ),
-            },
-          ]),
+      {
+        id: "chats",
+        icon: <MessageSquare className="tw-size-4" />,
+        title: "Recent chats",
+        renderBody: () => (
+          <GlobalRecentChatsSection
+            {...recentChats}
+            onLoadChat={openSavedChat}
+            onUpdateTitle={handleUpdateChatTitle}
+            onDeleteChat={handleDeleteChat}
+            onCloseSession={handleCloseSession}
+            openChatIds={openChatIds}
+            onOpenSourceFile={handleOpenSourceFile}
+            onCopyChatLink={handleCopyHistoryChatLink}
+            onSetChatPinned={handleSetChatPinned}
+            onSetChatArchived={handleSetChatArchived}
+            onDeleteChats={handleDeleteChats}
+            onArchiveChats={handleArchiveChats}
+            onViewArchived={handleViewArchived}
+            getChatBookmarkState={getChatBookmarkState}
+            onSetChatBookmarked={handleSetChatBookmarked}
+            onLoadHistory={handleLoadChatHistorySafely}
+            runningChatIds={runningChatIds}
+            attentionChatIds={attentionChatIds}
+            projectNamesById={projectNamesById}
+            sortStrategy={settings.chatHistorySortStrategy}
+          />
+        ),
+      },
       ...(isRelevantNotesPaneOpen
         ? []
         : [
@@ -683,7 +682,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
       runningChatIds,
       attentionChatIds,
       isRelevantNotesPaneOpen,
-      navigatorReplacesRecentChats,
       plugin,
       settings.chatHistorySortStrategy,
     ]
@@ -697,44 +695,39 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         title: "Files",
         renderBody: () => <ProjectFilesView projectId={activeProjectId} canLink />,
       },
-      ...(navigatorReplacesRecentChats
-        ? []
-        : [
-            {
-              id: "project-chats",
-              icon: <MessageSquare className="tw-size-4" />,
-              title: "Recent chats",
-              renderBody: () => (
-                <GlobalRecentChatsSection
-                  {...recentChats}
-                  variant="project"
-                  onLoadChat={openSavedChat}
-                  onUpdateTitle={handleUpdateChatTitle}
-                  onDeleteChat={handleDeleteChat}
-                  onCloseSession={handleCloseSession}
-                  openChatIds={openChatIds}
-                  onOpenSourceFile={handleOpenSourceFile}
-                  onCopyChatLink={handleCopyHistoryChatLink}
-                  onSetChatPinned={handleSetChatPinned}
-                  onSetChatArchived={handleSetChatArchived}
-                  onDeleteChats={handleDeleteChats}
-                  onArchiveChats={handleArchiveChats}
-                  onViewArchived={handleViewArchived}
-                  getChatBookmarkState={getChatBookmarkState}
-                  onSetChatBookmarked={handleSetChatBookmarked}
-                  onLoadHistory={handleLoadChatHistorySafely}
-                  runningChatIds={runningChatIds}
-                  attentionChatIds={attentionChatIds}
-                  sortStrategy={settings.chatHistorySortStrategy}
-                />
-              ),
-            },
-          ]),
+      {
+        id: "project-chats",
+        icon: <MessageSquare className="tw-size-4" />,
+        title: "Recent chats",
+        renderBody: () => (
+          <GlobalRecentChatsSection
+            {...recentChats}
+            variant="project"
+            onLoadChat={openSavedChat}
+            onUpdateTitle={handleUpdateChatTitle}
+            onDeleteChat={handleDeleteChat}
+            onCloseSession={handleCloseSession}
+            openChatIds={openChatIds}
+            onOpenSourceFile={handleOpenSourceFile}
+            onCopyChatLink={handleCopyHistoryChatLink}
+            onSetChatPinned={handleSetChatPinned}
+            onSetChatArchived={handleSetChatArchived}
+            onDeleteChats={handleDeleteChats}
+            onArchiveChats={handleArchiveChats}
+            onViewArchived={handleViewArchived}
+            getChatBookmarkState={getChatBookmarkState}
+            onSetChatBookmarked={handleSetChatBookmarked}
+            onLoadHistory={handleLoadChatHistorySafely}
+            runningChatIds={runningChatIds}
+            attentionChatIds={attentionChatIds}
+            sortStrategy={settings.chatHistorySortStrategy}
+          />
+        ),
+      },
     ],
     [
       recentChats,
       activeProjectId,
-      navigatorReplacesRecentChats,
       openSavedChat,
       handleUpdateChatTitle,
       handleDeleteChat,
@@ -765,29 +758,31 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
 
   const composerNode = (
     <ChatAgentsContext.Provider value={chatAgents}>
-      <AgentChatInput
-        backend={backend}
-        chatInputId={chatInputId}
-        draft={draft}
-        app={app}
-        updateUserMessageHistory={updateUserMessageHistory}
-        // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-        isStarting={isStarting || agentHome.switching}
-        isLoading={isLoading}
-        isReplyRunning={replyRunning}
-        queuedPrompts={queuedPrompts}
-        acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
-        hasPendingPlanPermission={hasPendingPlanPermission}
-        modelPickerOverride={modelPickerOverride ?? undefined}
-        modePickerOverride={modePickerOverride ?? undefined}
-        onCycleMode={handleCycleMode}
-        disabled={isOrphanedProject}
-        projectFolderPath={projectFolderPath}
-        hasChatMovedFrom={hasChatMovedFrom}
-        placeholder={agentComposerHint(agentHome.selected)}
-        onSelectedTextClick={openQuoteFromBadge}
-      />
+      <OpenQuoteIdContext.Provider value={openedQuote?.id ?? null}>
+        <AgentChatInput
+          backend={backend}
+          chatInputId={chatInputId}
+          draft={draft}
+          app={app}
+          updateUserMessageHistory={updateUserMessageHistory}
+          // A message sent while a picked agent's chat is still starting would reach the chat it replaces, so it waits for the agent the home shows.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
+          isStarting={isStarting || agentHome.switching}
+          isLoading={isLoading}
+          isReplyRunning={replyRunning}
+          queuedPrompts={queuedPrompts}
+          acceptsMidTurnMessages={backend.acceptsMidTurnMessages()}
+          hasPendingPlanPermission={hasPendingPlanPermission}
+          modelPickerOverride={modelPickerOverride ?? undefined}
+          modePickerOverride={modePickerOverride ?? undefined}
+          onCycleMode={handleCycleMode}
+          disabled={isOrphanedProject}
+          projectFolderPath={projectFolderPath}
+          hasChatMovedFrom={hasChatMovedFrom}
+          placeholder={agentComposerHint(agentHome.selected)}
+          onSelectedTextClick={openQuoteFromBadge}
+        />
+      </OpenQuoteIdContext.Provider>
     </ChatAgentsContext.Provider>
   );
 
@@ -921,6 +916,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
           ) : undefined
         }
         onLeaveBreadcrumb={isProjectScope ? handleGoHome : undefined}
+        onOpenCopilotSearch={safeAsyncHandler(() => plugin.openCopilotSearch())}
         onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
         navigatorOpen={navigator.open}
         navigatorDot={navigatorDot}
@@ -990,6 +986,15 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                     onInstallClick={handleInstall}
                   />
                   <ConnectorsAttentionBanner manager={plugin.connectionManager} />
+                  {/* A quoted note excerpt can sit in a chat that has no messages yet, so its comment form opens from the badge on the landing composer too. https://github.com/Brevilabs/obsidian-copilot-private/issues/1099 */}
+                  <ChatQuotePopover
+                    scopeEl={transcriptEl}
+                    container={rootEl}
+                    quotes={draft.quotes}
+                    setQuotes={setQuotes}
+                    opened={openedQuote}
+                    onOpenedChange={setOpenedQuote}
+                  />
                   {/* An archived chat stays open, so the chat says so and offers the way back to the lists.
                     https://github.com/Brevilabs/obsidian-copilot-private/issues/968 */}
                   {!isLanding && activeChatArchived && (
@@ -1078,14 +1083,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
                           detailOpen && "tw-invisible tw-absolute tw-inset-0"
                         )}
                       >
-                        <ChatQuotePopover
-                          scopeEl={transcriptEl}
-                          container={rootEl}
-                          quotes={draft.quotes}
-                          setQuotes={setQuotes}
-                          opened={openedQuote}
-                          onOpenedChange={setOpenedQuote}
-                        />
                         <ChatAgentsContext.Provider value={chatAgents}>
                           <ChatRunsContext.Provider value={hasRun}>
                             <AgentChatMessages

@@ -1074,9 +1074,30 @@ If your plugin does not need CSS, delete this file.
 /* Quoted chat passages are CSS Custom Highlight ranges, which only ::highlight() can style.
    https://github.com/Brevilabs/obsidian-copilot-private/issues/1091 */
 ::highlight(copilot-chat-quote) {
-  background-color: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  background-color: color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+  text-decoration: underline 2px var(--interactive-accent);
+  text-underline-offset: 3px;
 }
 
 ::highlight(copilot-chat-quote-open) {
-  background-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+  background-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+  text-decoration: underline 2px var(--interactive-accent);
+  text-underline-offset: 3px;
+}
+
+/* Copilot search's frame is Obsidian's modal, which React does not own, so it takes the split dialog's size here.
+   On desktop the search row's clear button sits where Obsidian's close button would, and Escape dismisses instead.
+   https://github.com/Brevilabs/obsidian-copilot-private/issues/1109 */
+.modal.copilot-search-dialog {
+  width: min(65rem, calc(100vw - 2rem));
+  height: min(40rem, calc(100vh - 4rem));
+}
+
+.modal.copilot-search-dialog .modal-content {
+  min-height: 0;
+}
+
+body:not(.is-mobile) .modal.copilot-search-dialog .modal-close-button,
+body:not(.is-mobile) .modal.copilot-search-dialog .modal-header-button {
+  display: none;
 }

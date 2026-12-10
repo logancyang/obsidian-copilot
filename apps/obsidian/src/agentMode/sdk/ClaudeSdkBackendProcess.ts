@@ -52,6 +52,7 @@ import { createClaudeTaskPlanState, type ClaudeTaskPlanState } from "./claudeTod
 import { ClaudeLiveQuery } from "./claudeLiveQuery";
 import {
   createTranslatorState,
+  claudeTranscriptAiTitle,
   createClaudeTranscriptReplay,
   type TranslatorState,
 } from "./sdkMessageTranslator";
@@ -79,6 +80,7 @@ interface SessionState {
   starting?: Promise<ClaudeLiveQuery>;
   systemPromptAppend: string;
   customAgent: boolean;
+  titled?: boolean;
 }
 
 // Subagents run in the background unless the model chooses: the chat lists them as tasks and their reports start replies, while a model that needs a result before going on can still wait on it. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
@@ -455,7 +457,10 @@ export class ClaudeSdkBackendProcess implements BackendProcess {
       sessionId,
       start: (input) => query({ prompt: input, options }),
       translator: session.translator,
-      emit: (event) => this.dispatchEvent(event),
+      emit: (event) => {
+        this.dispatchEvent(event);
+        if (event.update.sessionUpdate === "turn_ended") void this.dispatchAgentTitle(sessionId);
+      },
       onTurnStarted: (q) => void this.refreshPlanUsage(q),
       onSignedOut: () => {
         this.authConfirmed = false;
@@ -666,6 +671,8 @@ export class ClaudeSdkBackendProcess implements BackendProcess {
       systemPromptAppend: this.resolveSystemPromptAppend(params.agent),
       customAgent: params.agent !== undefined,
       translator: createTranslatorState(claudeTaskPlan),
+      // A reopened chat keeps the title Copilot saved, so its transcript, which can reach hundreds of megabytes, is not read again for one. https://github.com/Brevilabs/obsidian-copilot-private/issues/30
+      titled: true,
     });
 
     const state = this.computeState(params.sessionId);
@@ -675,6 +682,24 @@ export class ClaudeSdkBackendProcess implements BackendProcess {
       params.sessionId
     );
     return { sessionId: params.sessionId, state };
+  }
+
+  // Claude Code names a chat only in its transcript, during the first reply; the SDK stream carries no title. https://github.com/Brevilabs/obsidian-copilot-private/issues/30
+  private async dispatchAgentTitle(sessionId: SessionId): Promise<void> {
+    const session = this.sessions.get(sessionId);
+    if (!session?.cwd || session.titled) return;
+    let title: string | null = null;
+    try {
+      for await (const line of await this.transcriptLines(sessionId, session.cwd)) {
+        title = claudeTranscriptAiTitle(line) ?? title;
+      }
+    } catch (err) {
+      logWarn(`[AgentMode] could not read the Claude title for ${sessionId}`, err);
+      return;
+    }
+    if (!title || this.sessions.get(sessionId) !== session) return;
+    session.titled = true;
+    this.dispatchEvent({ sessionId, update: { sessionUpdate: "session_info_update", title } });
   }
 
   private async transcriptLines(sessionId: SessionId, cwd: string): Promise<AsyncIterable<string>> {

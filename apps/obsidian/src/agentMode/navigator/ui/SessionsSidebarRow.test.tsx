@@ -2,7 +2,6 @@ import {
   SessionsSidebarRow,
   mostUrgentStatus,
   resolveSessionStatus,
-  type SessionStatus,
 } from "@/agentMode/navigator/ui/SessionsSidebarRow";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import {
@@ -12,6 +11,7 @@ import {
 import { AppContext } from "@/context";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "obsidian";
+import type { SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import React from "react";
 
 function renderRow(overrides: Partial<React.ComponentProps<typeof SessionsSidebarRow>> = {}) {
@@ -83,28 +83,21 @@ describe("SessionsSidebarRow", () => {
       ).toBeNull();
     });
 
-    it("marks an idle chat with a live session with a Running dot for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
+    it("shows no status icon on an idle chat whose session is loaded, so a dot only ever means the chat needs the user, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", () => {
       renderRow({ isSessionOpen: true });
 
-      const row = screen.getByRole("button", { name: /Plan the fall launch/ });
-      expect(within(row).getByText("Running")).toBeTruthy();
+      const row = screen.getByRole("button", { name: "Plan the fall launch" });
+      expect(row.querySelectorAll("svg")).toHaveLength(1);
+      expect(row.querySelector(".tw-rounded-full")).toBeNull();
     });
 
-    it("shows only the more urgent status when a chat with a live session is also running for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
-      renderRow({ isSessionOpen: true, status: "running" });
-
-      expect(screen.getByText("Responding")).toBeTruthy();
-      expect(screen.queryByText("Running")).toBeNull();
-    });
-
-    it("swaps the green Running dot for a bell in the spinner's accent color and bolds the title of a chat with an unseen result for https://github.com/Brevilabs/obsidian-copilot-private/issues/890", () => {
+    it("shows a bell in the spinner's accent color and bolds the title of a chat with an unseen result for https://github.com/Brevilabs/obsidian-copilot-private/issues/890", () => {
       renderRow({ isSessionOpen: true, status: "unread" });
 
       const row = screen.getByRole("button", { name: /Plan the fall launch/ });
       const bell = within(row).getByText("Unread result").parentElement!.querySelector("svg")!;
       expect(bell.getAttribute("class")).toContain("lucide-bell");
       expect(bell.getAttribute("class")).toContain("tw-text-accent");
-      expect(within(row).queryByText("Running")).toBeNull();
       expect(within(row).getByText("Plan the fall launch").className).toContain("tw-font-semibold");
     });
 
@@ -218,7 +211,7 @@ describe("SessionsSidebarRow", () => {
     });
 
     it("offers Pin chat, Archive chat and More actions, in that order, after the title for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
-      renderRow({ isSessionOpen: true });
+      renderRow({ isSessionOpen: false, actions: inertChatActions({ onCloseSession: jest.fn() }) });
 
       const names = screen
         .getAllByRole("button")
@@ -227,10 +220,30 @@ describe("SessionsSidebarRow", () => {
       expect(names).toEqual([null, "Pin chat", "Archive chat", "More actions"]);
     });
 
-    it("keeps the status's space and overlays the hover actions on the row's right end, so hovering moves nothing, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
-      renderRow({ isSessionOpen: true });
+    it("adds Shut down after Pin chat on a chat whose session is loaded, as the home recent chats rows do, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", () => {
+      renderRow({ isSessionOpen: true, actions: inertChatActions({ onCloseSession: jest.fn() }) });
 
-      const statusSlot = screen.getByText("Running").parentElement!.parentElement!;
+      const names = screen
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label"));
+
+      expect(names).toEqual([null, "Pin chat", "Shut down", "Archive chat", "More actions"]);
+    });
+
+    it("shuts down a loaded chat's session from its Shut down button without opening the chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", () => {
+      const actions = inertChatActions({ onCloseSession: jest.fn(async () => {}) });
+      const { onSelect } = renderRow({ isSessionOpen: true, actions });
+
+      fireEvent.click(screen.getByRole("button", { name: "Shut down" }));
+
+      expect(actions.onCloseSession).toHaveBeenCalledWith("chats/plan.md");
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("keeps the status's space and overlays the hover actions on the row's right end, so hovering moves nothing, for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {
+      renderRow({ isSessionOpen: true, status: "waiting" });
+
+      const statusSlot = screen.getByText("Waiting for permission").parentElement!.parentElement!;
       expect(statusSlot.className).toContain("group-hover:tw-invisible");
       expect(statusSlot.className).not.toContain("group-hover:tw-hidden");
       expect(screen.getByRole("button", { name: "Pin chat" }).parentElement!.className).toContain(
@@ -277,14 +290,13 @@ describe("SessionsSidebarRow", () => {
       });
       const { onSelect } = renderRow({ isSessionOpen: true, actions });
 
-      expect(screen.queryByRole("button", { name: "Shut down" })).toBeNull();
       fireEvent.click(within(openRowMenu()).getByRole("menuitem", { name: "Shut down" }));
 
       expect(actions.onCloseSession).toHaveBeenCalledWith("chats/plan.md");
       expect(onSelect).not.toHaveBeenCalled();
     });
 
-    it("offers no Shut down when the chat has no live session for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
+    it("offers no Shut down button or menu item when the chat's session is not loaded for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", () => {
       renderRow({
         isSessionOpen: false,
         status: "unread",
@@ -294,8 +306,8 @@ describe("SessionsSidebarRow", () => {
         }),
       });
 
+      expect(screen.queryByRole("button", { name: "Shut down" })).toBeNull();
       expect(within(openRowMenu()).queryByRole("menuitem", { name: "Shut down" })).toBeNull();
-      expect(screen.queryByText("Running")).toBeNull();
     });
 
     it("labels a pinned chat with the name of its project for https://github.com/Brevilabs/obsidian-copilot-private/issues/802", () => {

@@ -719,6 +719,44 @@ describe("ClaudeSdkBackendProcess", () => {
         ]);
       });
 
+      it("after a turn ends, names the chat with the last title Claude Code wrote to its transcript (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
+        const configDir = await mkdtemp(path.join(os.tmpdir(), "claude-config-"));
+        try {
+          queryMock.mockImplementation(silent());
+          const proc = makeProc({ getEnvOverrides: () => ({ CLAUDE_CONFIG_DIR: configDir }) });
+          const { sessionId } = await proc.newSession({ cwd: "/vault" });
+          const transcriptDir = path.join(configDir, "projects", "-vault");
+          await mkdir(transcriptDir, { recursive: true });
+          await writeFile(
+            path.join(transcriptDir, `${sessionId}.jsonl`),
+            [
+              { type: "ai-title", aiTitle: "Draft trip plan", sessionId },
+              { type: "user", message: { role: "user", content: "Plan my Iceland trip" } },
+              { type: "ai-title", aiTitle: "Iceland trip itinerary", sessionId },
+            ]
+              .map((entry) => `${JSON.stringify(entry)}\n`)
+              .join("")
+          );
+          const recorder = new SessionEventRecorder();
+          proc.registerSessionHandler(sessionId, recorder.handler);
+
+          await proc.prompt({
+            sessionId,
+            promptId: "p1",
+            prompt: [{ type: "text", text: "Plan my Iceland trip" }],
+          });
+          fakes[0].echo(await fakes[0].nextInput());
+          fakes[0].emit(resultMessage());
+
+          expect(await recorder.waitFor("session_info_update")).toEqual({
+            sessionUpdate: "session_info_update",
+            title: "Iceland trip itinerary",
+          });
+        } finally {
+          await rm(configDir, { recursive: true, force: true });
+        }
+      });
+
       it(`keeps one query for the whole chat, so a later prompt never starts a query or passes resume (${ISSUE_175})`, async () => {
         queryMock.mockImplementation(answering([resultMessage()]));
         const proc = makeProc();
@@ -1941,6 +1979,22 @@ describe("ClaudeSdkBackendProcess", () => {
         expect(loaded).toEqual(resumed);
         const { options } = getPromptQueryCalls()[0][0] as { options: Record<string, unknown> };
         expect(options.resume).toBe(sessionId);
+      });
+
+      it("reads a reopened chat's transcript only to replay it, never again for a title after its turns, since the chat keeps its saved title (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
+        await writeTranscript({ type: "user", uuid: "u-1", message: { content: "hello" } });
+        queryMock.mockImplementation(answering([resultMessage()]));
+        const proc = makeProcWithConfigDir();
+        registerCollector(proc, sessionId);
+        const transcriptReads = jest.spyOn(
+          proc as unknown as { transcriptLines: () => Promise<AsyncIterable<string>> },
+          "transcriptLines"
+        );
+
+        await proc.loadSession({ sessionId, cwd });
+        await promptTurn(proc, { sessionId, prompt: [{ type: "text", text: "continue" }] });
+
+        expect(transcriptReads).toHaveBeenCalledTimes(1);
       });
 
       it("carries the replayed task list into the next live turn so a TaskUpdate updates a task created before reopening", async () => {

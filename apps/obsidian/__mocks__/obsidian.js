@@ -102,6 +102,7 @@ module.exports = {
       this.titleEl.className = "modal-title";
       this.contentEl = this.modalEl.appendChild(doc.createElement("div"));
       this.contentEl.className = "modal-content";
+      this.scope = { register: jest.fn() };
       this.open = jest.fn();
       this.close = jest.fn();
       this.onOpen = jest.fn();

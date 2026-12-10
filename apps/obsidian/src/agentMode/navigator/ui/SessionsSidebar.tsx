@@ -8,10 +8,13 @@ import { leaveDeletedProject } from "@/projects/ui/AgentProjectRowActions";
 import { ArchivedChatsModal, createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useAttentionChatIds } from "@/agentMode/ui/hooks/useAttentionChatIds";
+import { useHomeShelfTab } from "@/agentMode/ui/homeShelfPrefs";
 import { useStoredIdSet } from "@/hooks/useStoredIdSet";
 import { useManagerSetSnapshot } from "@/agentMode/ui/hooks/useManagerSetSnapshot";
 import { useRunningChatIds } from "@/agentMode/ui/hooks/useRunningChatIds";
 import { SessionsSidebarPanel } from "@/agentMode/navigator/ui/SessionsSidebarPanel";
+import type { ActivityFilter } from "@/agentMode/navigator/ui/sessionsSidebarGroups";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { AGENT_CHAT_MODE } from "@/constants";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
@@ -20,6 +23,8 @@ import { Notice } from "obsidian";
 import React, { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { debounce } from "@/utils/debounce";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
+import { resolveImageSrc } from "@/utils/vaultPath";
+import { openChangedNote } from "@/agentMode/ui/openChangedNote";
 
 export interface SessionsSidebarProps {
   manager: AgentSessionManager;
@@ -51,7 +56,22 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
     setChatBookmarked,
   } = useAgentHistoryControls(manager, plugin);
   const { app } = plugin;
-  const getChatIcon = useAgentChatIcon(useCustomAgents(customAgents));
+  const agents = useCustomAgents(customAgents);
+  const getChatIcon = useAgentChatIcon(agents);
+  const getTeammate = useCallback(
+    (item: ChatHistoryItem) => agents.find((agent) => agent.slug === item.agent),
+    [agents]
+  );
+  const resolveReplyImage = useCallback((image: string) => resolveImageSrc(app, image), [app]);
+  const openChangedFile = useCallback((path: string) => openChangedNote(app, path, false), [app]);
+  const markRead = useCallback(
+    (id: string) => {
+      manager
+        .markRead(id)
+        .catch((error) => logError("[AgentMode] mark chat as read failed", error));
+    },
+    [manager]
+  );
   const openChatIds = useManagerSetSnapshot(manager, (m) => m.getOpenChatIds());
   const runningChatIds = useRunningChatIds(manager);
   const waitingChatIds = useManagerSetSnapshot(manager, (m) => m.getWaitingChatIds());
@@ -76,6 +96,22 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
   const { ids: projectOrder, replace: reorderProjects } = useStoredIdSet(
     app,
     "copilot:sessions-sidebar-project-order:v1"
+  );
+  // The drawer closes on every chat it opens, so Activity and its filter are kept per device and reopen as the user left them.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+  const [savedActivity, setSavedActivity] = useHomeShelfTab(
+    app,
+    "copilot:sessions-sidebar-activity:v1"
+  );
+  const [savedActivityFilter, setActivityFilter] = useHomeShelfTab(
+    app,
+    "copilot:sessions-sidebar-activity-filter:v1"
+  );
+  const activityOn = savedActivity === "on";
+  const activityFilter: ActivityFilter = savedActivityFilter === "unread" ? "unread" : "all";
+  const toggleActivity = useCallback(
+    () => setSavedActivity(activityOn ? "off" : "on"),
+    [activityOn, setSavedActivity]
   );
 
   // The saved list changes when a chat starts, finishes, is renamed or deleted, or when a project's archive state changes.
@@ -241,6 +277,14 @@ export const SessionsSidebar: React.FC<SessionsSidebarProps> = ({
       onNewChat={safeAsyncHandler(handleNewChat)}
       onOpenChat={safeAsyncHandler(handleOpenChat)}
       onClose={onClose}
+      getTeammate={getTeammate}
+      resolveImageSrc={resolveReplyImage}
+      onOpenFile={openChangedFile}
+      onMarkRead={markRead}
+      activityOn={activityOn}
+      onToggleActivity={toggleActivity}
+      activityFilter={activityFilter}
+      onActivityFilterChange={setActivityFilter}
     />
   );
 };

@@ -21,7 +21,10 @@ const titles = [
 function notes(status: RelevantNotesPaneProps["status"], count = 0): React.ReactNode {
   return (
     <div className="tw-flex tw-min-h-full tw-w-full tw-flex-1 tw-flex-col">
-      <RelevantNotesToolbar activeFileName="Research notes" />
+      <RelevantNotesToolbar
+        activeFileName="Research notes"
+        liveUpdate={{ enabled: true, onChange: () => undefined }}
+      />
       <div className="tw-relative tw-min-h-0 tw-flex-1">
         <div className="tw-absolute tw-inset-0 tw-overflow-y-auto tw-p-2">
           <RelevantNotesPane

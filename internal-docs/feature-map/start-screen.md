@@ -17,7 +17,7 @@ The start screen of a new chat: the row of faces, the [chat input](chat-input.md
 - home-agent-chat: the first message starts a chat with the selected teammate, on its model; with Copilot selected, a Copilot chat.
 - home-first-message: sending the first message turns the start screen into the conversation, with the [chat controls](chat-controls.md) above the chat input, which keeps the cursor.
 - home-shelf: the shelf's `Recent chats`, `Relevant Notes`, and `Projects` tabs, with the project count on `Projects`; the last tab chosen stays selected for every new chat.
-- home-no-recent-with-navigator: with access to the [Copilot Navigator](copilot-navigator.md), the shelf has no `Recent chats` tab, outside and inside a project, since the Navigator lists the same chats. Without access, `Recent chats` stays.
+- home-recent-chats: the shelf has a `Recent chats` tab outside and inside a project, with or without access to the [Copilot Navigator](copilot-navigator.md).
 - home-recent-chats: `Recent chats` lists past chats as [chat rows](chat-rows.md), pinned chats first, filtered by `Search chats...`. It lists only chats had in Copilot, on every agent; a chat started in OpenCode itself, or in another agent outside Copilot, does not show.
 - home-recent-agent-chats: with a Supporter license, each teammate's chat in `Recent chats` shows its teammate's face. With a teammate selected, the list holds only that teammate's chats and the search reads `Search chats with <name>...`; a teammate with no chats yet shows "No chats with <name> yet."
 - home-archived: `View archived` under Recent chats lists archived chats and projects, each with `Unarchive`.
@@ -50,7 +50,7 @@ The start screen of a new chat: the row of faces, the [chat input](chat-input.md
 - First message: send a message from the start screen with Enter. The row of faces and shelf give way to the conversation, with `New chat`, `Chat history`, and `More actions` above the chat input. Type again without clicking: the text goes into the chat input.
 - Shelf tab: choose `Projects`, close Copilot Chat, and open it again. The shelf opens on `Projects`.
 - Recent chats: in the vault folder, start a chat in OpenCode itself, outside Copilot, then send a message in a new OpenCode chat in Copilot. `Recent chats` lists the Copilot chat and not the one started outside. Delete the Copilot chat and reload Copilot: it stays gone.
-- Recent chats with the Navigator: with a Supporter license, open a new chat and enter a project. Neither shelf has `Recent chats`. Remove the license key: both shelves show `Recent chats` again.
+- Recent chats with the Navigator: with a Supporter license, open a new chat and enter a project. Both shelves have `Recent chats`. Remove the license key: both still have it.
 - Search: in `Recent chats`, type part of a chat title into `Search chats...`. Only matching chats remain; clearing the box brings the rest back.
 - Teammates' chats: with a Supporter license and Copilot selected, `Recent chats` shows every chat, teammates' chats with their teammate's face. Choose a teammate: only its chats remain. Choose a teammate with no chats: "No chats with <name> yet."
 - Archived: choose `View archived`. A list of archived chats and projects opens; `Unarchive` on a project returns it to `Projects` and raises the count.

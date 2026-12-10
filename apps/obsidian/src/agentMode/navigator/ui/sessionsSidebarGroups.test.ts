@@ -1,4 +1,5 @@
 import {
+  activityChats,
   filterChatsByTitle,
   groupSessionsSidebarChats,
   pinnedAtAfterMove,
@@ -8,6 +9,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/802";
 const REORDER_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/811";
+const ACTIVITY_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1062";
 
 // Last use runs opposite to creation, so a list ordered by recency would fail these expectations.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/802
@@ -185,6 +187,93 @@ describe("sessionsSidebarGroups", () => {
 
     it("ignores surrounding whitespace in the query", () => {
       expect(filterChatsByTitle(items, "  importer ").map((item) => item.id)).toEqual(["two"]);
+    });
+  });
+
+  describe("activityChats()", () => {
+    const NO_OPEN_CHAT: ReadonlySet<string> = new Set();
+    const ids = (items: readonly ChatHistoryItem[]) => items.map((item) => item.id);
+    const feed = [
+      chat("old-reply", 4_000, { lastReplyAt: 10_000 }),
+      chat("new-reply", 1_000, { lastReplyAt: 30_000, unread: true }),
+      chat("mid-reply", 2_000, { lastReplyAt: 20_000 }),
+    ];
+
+    it(`lists every chat newest reply first, whatever its creation or last use (${ACTIVITY_ISSUE})`, () => {
+      expect(ids(activityChats(feed, "all", NO_OPEN_CHAT))).toEqual([
+        "new-reply",
+        "mid-reply",
+        "old-reply",
+      ]);
+    });
+
+    it(`moves a chat to the top when a new reply lands in it, read before or not (${ACTIVITY_ISSUE})`, () => {
+      const replied = feed.map((item) =>
+        item.id === "old-reply" ? { ...item, lastReplyAt: 40_000, unread: true as const } : item
+      );
+
+      expect(ids(activityChats(replied, "all", NO_OPEN_CHAT))).toEqual([
+        "old-reply",
+        "new-reply",
+        "mid-reply",
+      ]);
+    });
+
+    it(`keeps every chat in place when one is opened and read, which bumps its last use (${ACTIVITY_ISSUE})`, () => {
+      const opened = feed.map((item) =>
+        item.id === "mid-reply"
+          ? { ...item, unread: undefined, lastAccessedAt: new Date(99_000) }
+          : item
+      );
+      const openedNoReply = [...feed, chat("no-reply", 15_000)].map((item) =>
+        item.id === "no-reply" ? { ...item, lastAccessedAt: new Date(99_000) } : item
+      );
+
+      expect(ids(activityChats(opened, "all", NO_OPEN_CHAT))).toEqual(
+        ids(activityChats(feed, "all", NO_OPEN_CHAT))
+      );
+      expect(ids(activityChats(openedNoReply, "all", NO_OPEN_CHAT))).toEqual([
+        "new-reply",
+        "mid-reply",
+        "no-reply",
+        "old-reply",
+      ]);
+    });
+
+    it(`places a chat with no saved reply, new or from before replies were saved, by its creation time (${ACTIVITY_ISSUE})`, () => {
+      const items = [...feed, chat("started-now", 50_000), chat("before-replies", 5_000)];
+
+      expect(ids(activityChats(items, "all", NO_OPEN_CHAT))).toEqual([
+        "started-now",
+        "new-reply",
+        "mid-reply",
+        "old-reply",
+        "before-replies",
+      ]);
+    });
+
+    it(`lists only unread chats under Unread, plus the open chat after it is read (${ACTIVITY_ISSUE})`, () => {
+      const items = [
+        ...feed,
+        chat("unread-older", 500, { lastReplyAt: 5_000, unread: true }),
+        chat("open-read", 600, { lastReplyAt: 25_000 }),
+      ];
+
+      expect(ids(activityChats(items, "unread", new Set(["open-read"])))).toEqual([
+        "new-reply",
+        "open-read",
+        "unread-older",
+      ]);
+      expect(ids(activityChats(items, "unread", NO_OPEN_CHAT))).toEqual([
+        "new-reply",
+        "unread-older",
+      ]);
+    });
+
+    it("returns the same empty list every time nothing is unread", () => {
+      expect(activityChats(feed.slice(2), "unread", NO_OPEN_CHAT)).toBe(
+        activityChats([], "all", NO_OPEN_CHAT)
+      );
     });
   });
 });

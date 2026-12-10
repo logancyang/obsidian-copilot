@@ -1,5 +1,12 @@
 import { logWarn } from "@/logger";
-import type { BackendId, ModelSelection } from "./types";
+import type {
+  BackendId,
+  ChatChangedFile,
+  ChatReply,
+  ChatReplyKind,
+  ModelSelection,
+  TurnFileChange,
+} from "./types";
 
 export interface AgentSessionIndexEntry {
   backendId: BackendId;
@@ -11,6 +18,10 @@ export interface AgentSessionIndexEntry {
   projectId?: string;
   model?: ModelSelection;
   teammate?: string;
+  lastReplyAtMs?: number;
+  unread?: true;
+  reply?: ChatReply;
+  changedFiles?: readonly ChatChangedFile[];
 }
 
 export interface AskedConversation {
@@ -46,6 +57,12 @@ const MAX_ENTRIES = 500;
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/980
 const MAX_ASKED_CONVERSATIONS = 100;
 const ENDINGS: ReadonlySet<unknown> = new Set(["finished", "stopped", "didnt_finish"]);
+const REPLY_KINDS: ReadonlySet<unknown> = new Set(["reply", "waiting", "failed"]);
+const NO_IMAGES: readonly string[] = Object.freeze([]);
+// A card shows a few of a chat's changed files, so keeping more only grows the file while the chat stays unread.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+const MAX_CHANGED_FILES = 50;
+const CHANGED_FILE_STATUSES: ReadonlySet<unknown> = new Set(["created", "modified"]);
 
 function entryKey(backendId: string, sessionId: string): string {
   return `${backendId}:${sessionId}`;
@@ -72,6 +89,60 @@ function sanitizeEntry(raw: unknown): AgentSessionIndexEntry | null {
     projectId: typeof r.projectId === "string" && r.projectId.trim() ? r.projectId : undefined,
     model: sanitizeModel(r.model),
     teammate: typeof r.teammate === "string" && r.teammate ? r.teammate : undefined,
+    lastReplyAtMs:
+      typeof r.lastReplyAtMs === "number" && r.lastReplyAtMs > 0 ? r.lastReplyAtMs : undefined,
+    unread: r.unread === true ? true : undefined,
+    reply: sanitizeReply(r.reply),
+    changedFiles: sanitizeChangedFiles(r.changedFiles),
+  };
+}
+
+function sanitizeChangedFiles(raw: unknown): readonly ChatChangedFile[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const files = (raw as unknown[]).flatMap((file) => {
+    const { path, status } = (file ?? {}) as Record<string, unknown>;
+    if (typeof path !== "string" || !CHANGED_FILE_STATUSES.has(status)) return [];
+    return [{ path, status: status as ChatChangedFile["status"] }];
+  });
+  return files.length > 0 ? files : undefined;
+}
+
+// A file the chat created stays new through later edits, and one it deleted has nothing left to open.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+function addTurnFiles(
+  earlier: readonly ChatChangedFile[],
+  turnFiles: readonly TurnFileChange[]
+): readonly ChatChangedFile[] {
+  const rest = new Map(earlier.map((file) => [file.path, file]));
+  const latest: ChatChangedFile[] = [];
+  for (const { path, status } of [...turnFiles].sort((a, b) => a.path.localeCompare(b.path))) {
+    const known = rest.get(path);
+    rest.delete(path);
+    if (status === "deleted") continue;
+    latest.push({ path, status: known?.status === "created" ? "created" : status });
+  }
+  return [...latest, ...rest.values()].slice(0, MAX_CHANGED_FILES);
+}
+
+function addReplyFiles(
+  earlier: readonly ChatChangedFile[],
+  replyFiles: readonly (readonly TurnFileChange[])[]
+): readonly ChatChangedFile[] | undefined {
+  const files = replyFiles.reduce(addTurnFiles, earlier);
+  return files.length > 0 ? files : undefined;
+}
+
+function sanitizeReply(raw: unknown): ChatReply | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const { kind, text, images } = raw as Record<string, unknown>;
+  if (!REPLY_KINDS.has(kind) || typeof text !== "string") return undefined;
+  const paths = Array.isArray(images)
+    ? images.filter((image): image is string => typeof image === "string")
+    : [];
+  return {
+    kind: kind as ChatReplyKind,
+    text,
+    images: paths.length > 0 ? paths : NO_IMAGES,
   };
 }
 
@@ -164,8 +235,78 @@ export class AgentSessionIndex {
       projectId: entry.projectId ?? existing?.projectId,
       model: entry.model ?? existing?.model,
       teammate: entry.teammate ?? existing?.teammate,
+      lastReplyAtMs: existing?.lastReplyAtMs,
+      unread: existing?.unread,
+      reply: entry.reply ?? existing?.reply,
+      changedFiles: existing?.changedFiles,
     });
     this.scheduleSave();
+  }
+
+  async recordReply(
+    backendId: BackendId,
+    sessionId: string,
+    reply: ChatReply,
+    unread: boolean,
+    atMs: number,
+    replyFiles: readonly (readonly TurnFileChange[])[] = []
+  ): Promise<void> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing) return;
+    this.entries.set(key, {
+      ...existing,
+      lastReplyAtMs: atMs,
+      unread: unread ? true : undefined,
+      reply,
+      changedFiles: unread
+        ? addReplyFiles((existing.unread && existing.changedFiles) || [], replyFiles)
+        : undefined,
+    });
+    this.scheduleSave();
+  }
+
+  async addChangedFiles(
+    backendId: BackendId,
+    sessionId: string,
+    replyFiles: readonly (readonly TurnFileChange[])[]
+  ): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing?.unread) return false;
+    this.entries.set(key, {
+      ...existing,
+      changedFiles: addReplyFiles(existing.changedFiles ?? [], replyFiles),
+    });
+    this.scheduleSave();
+    return true;
+  }
+
+  async markRead(backendId: BackendId, sessionId: string): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing?.unread) return false;
+    this.entries.set(key, { ...existing, unread: undefined, changedFiles: undefined });
+    this.scheduleSave();
+    return true;
+  }
+
+  async endWait(backendId: BackendId, sessionId: string): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (existing?.reply?.kind !== "waiting") return false;
+    this.entries.set(key, {
+      ...existing,
+      unread: undefined,
+      changedFiles: undefined,
+      reply: undefined,
+    });
+    this.scheduleSave();
+    return true;
   }
 
   async setTitle(backendId: BackendId, sessionId: string, title: string): Promise<void> {

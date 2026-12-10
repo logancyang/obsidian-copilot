@@ -6,7 +6,12 @@ const noop = (): void => {};
 const meta = {
   title: "Agent Mode/Chat Header",
   component: AgentChatHeader,
-  args: { onOpenSettings: noop, navigatorOpen: false, onToggleNavigator: noop },
+  args: {
+    onOpenCopilotSearch: noop,
+    onOpenSettings: noop,
+    navigatorOpen: false,
+    onToggleNavigator: noop,
+  },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<AgentChatHeaderProps>;
 export default meta;
@@ -18,5 +23,5 @@ export const NavigatorOpen: StoryObj<AgentChatHeaderProps> = {
 };
 
 export const ChatNeedsYou: StoryObj<AgentChatHeaderProps> = {
-  args: { navigatorDot: "waiting" },
+  args: { navigatorDot: true },
 };

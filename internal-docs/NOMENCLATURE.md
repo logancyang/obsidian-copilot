@@ -29,10 +29,13 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 | Stopping a chat's agent from a chat list                    | Shut down                                                | Close chat, Close session, Stop agent |
 | A chat whose agent is running                               | Running                                                  | Session open, Session live            |
 | A chat whose agent is replying                              | Responding                                               | Running                               |
+| A chat with a reply, request or failure not yet seen        | unread                                                   | unseen, new, notification             |
 | Custom commands                                             | command, Add command, Slash menu, Right-click            | Cmd, Add Cmd, Slash Cmd, In Menu      |
 | Saved chats                                                 | Saving chats, chat note                                  | conversation                          |
 | Attaching text selected in a chat to the next message       | Quote; Comment for a quote with the user's reply         | Add to context, selection, excerpt    |
+| The Add to chat and Quick Ask buttons over note text        | Note selection toolbar                                   | tooltip, pill, popover                |
 | Notes, folders, and other items a project uses as context   | link, Linked, Link context, Unlink                       | inclusion, context source             |
+| The command-palette dialog that finds notes                 | Copilot search; Open Copilot search for the command      | Search notes with Miyo                |
 
 ## Rules
 

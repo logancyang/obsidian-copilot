@@ -37,9 +37,11 @@ import {
   readChatPathProjectId,
 } from "@/utils/chatHistoryUtils";
 import { readFrontmatterViaAdapter } from "@/utils/vaultAdapterUtils";
+import type { QuoteContext } from "@/types/message";
 import { App, FileSystemAdapter, Notice, Platform, TFile } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 import { AgentSession, ATTENTION_TRIGGER_STATUSES } from "./AgentSession";
+import { summarizeTurnEnd } from "./chatReply";
 import type { AgentChatPersistenceManager, LoadedAgentChat } from "./AgentChatPersistenceManager";
 import type { AgentModelPreloader } from "./AgentModelPreloader";
 import { buildNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -81,6 +83,7 @@ import type {
   BackendId,
   BackendModelCatalog,
   BackendProcess,
+  ChatReply,
   CopilotMode,
   EffortOption,
   LoadSessionInput,
@@ -92,10 +95,13 @@ import type {
   PermissionDecision,
   PermissionPrompt,
   SessionId,
+  TurnFileChange,
 } from "./types";
 import type { BackendStartServices } from "./descriptor";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
+export const IDLE_SESSION_SHUTDOWN_MS = 60 * 60_000;
+export const MAX_LOADED_SESSIONS = 5;
 
 function sessionRefFromFrontmatter(
   frontmatter: Record<string, unknown> | undefined
@@ -128,6 +134,18 @@ function hasUnsentInput(draft: AgentInputDraft | undefined): boolean {
 
 function hasRunningTask(session: AgentSession): boolean {
   return session.getTasks().some((task) => task.status === "running");
+}
+
+function isResponding(session: AgentSession): boolean {
+  return session.getStatus() === "running" || hasRunningTask(session);
+}
+
+function isWaitingOnUser(session: AgentSession): boolean {
+  return session.getStatus() === "awaiting_permission";
+}
+
+function isIdle(session: AgentSession): boolean {
+  return !isResponding(session) && !isWaitingOnUser(session) && !session.getNeedsAttention();
 }
 
 // A subagent ends its own work, but a background command such as a server or a watcher may never end, so only subagents hold a restart; it runs at the next status change, after the reply that reports the subagent. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
@@ -238,6 +256,8 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
   private readonly promptedChatInputIds = new Set<string>();
   private readonly closingSessions = new Map<string, Promise<void>>();
+  private readonly idleSessions = new Map<string, { since: number; timer: number }>();
+  private readonly pendingQuotes = new Map<ProjectScopeId, readonly QuoteContext[]>();
   private readonly unlistedSessions = new Map<
     string,
     { session: AgentSession; backend: BackendProcess; askedFrom?: BackendId } | null
@@ -267,10 +287,12 @@ export class AgentSessionManager {
       withholdsSessionId?: boolean;
       replacedSessionId?: string;
       carriedMessages?: number;
+      repliedThisRun?: boolean;
     }
   >();
 
   private readonly defaultApplyChains = new Map<string, Promise<void>>();
+  private readonly listedFileChanges = new WeakSet<readonly TurnFileChange[]>();
   private readonly settingsUnsub: () => void;
 
   private getSessionState(internalId: string) {
@@ -533,12 +555,13 @@ export class AgentSessionManager {
       );
       this.activeSessionId = nextId;
       if (nextId) this.lastActiveByScope.set(session.projectId, nextId);
+      this.markNeighborOpened(nextId);
     }
     this.closeSessionIfLeft(id);
     this.notify();
   }
 
-  // Leaving a chat closes its session unless the user sent a message in it or left unsent input that closing would discard; any number of worked-in chats stay live.
+  // Leaving a chat closes its session unless the user sent a message in it or left unsent input that closing would discard.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
   private keepsSessionWhenLeft(session: AgentSession): boolean {
     return (
@@ -571,18 +594,75 @@ export class AgentSessionManager {
     );
   }
 
-  getRunningChatIds(): ReadonlySet<string> {
-    return this.chatIdsWhere(
-      (session) => session.getStatus() === "running" || hasRunningTask(session)
+  // Loaded sessions otherwise pile up until the user shuts each one down, so an idle one shuts down after a while, the least recently used first past the cap; reopening resumes it from history. Only a chat whose tab the user closed qualifies, so closing and reopening Copilot Chat gives back every tab.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1121
+  private isIdleLoadedSession(session: AgentSession): boolean {
+    const id = session.internalId;
+    if (!session.getBackendSessionId() || this.closingSessions.has(id)) return false;
+    if (id === this.activeSessionId || !this.detachedFromTabIds.has(id)) return false;
+    return (
+      isIdle(session) &&
+      !this.retainedChatInputIds.has(session.chatInputId) &&
+      !hasUnsentInput(this.drafts.get(session.chatInputId))
     );
   }
 
+  private trackIdleSessions(): void {
+    if (this.disposed) return;
+    for (const [id, { timer }] of this.idleSessions) {
+      const session = this.sessions.get(id);
+      if (session && this.isIdleLoadedSession(session)) continue;
+      window.clearTimeout(timer);
+      this.idleSessions.delete(id);
+    }
+    for (const session of this.sessions.values()) {
+      const id = session.internalId;
+      if (this.idleSessions.has(id) || !this.isIdleLoadedSession(session)) continue;
+      const timer = window.setTimeout(() => this.shutDownIdleSession(id), IDLE_SESSION_SHUTDOWN_MS);
+      this.idleSessions.set(id, { since: Date.now(), timer });
+    }
+    let loaded = 0;
+    for (const session of this.sessions.values()) {
+      if (session.getBackendSessionId() && !this.closingSessions.has(session.internalId)) loaded++;
+    }
+    const leastRecentlyUsed = Array.from(this.idleSessions)
+      .sort(([, a], [, b]) => a.since - b.since)
+      .slice(0, Math.max(0, loaded - MAX_LOADED_SESSIONS));
+    for (const [id] of leastRecentlyUsed) this.shutDownIdleSession(id);
+  }
+
+  private shutDownIdleSession(id: string): void {
+    const session = this.sessions.get(id);
+    if (!session || !this.isIdleLoadedSession(session)) return;
+    void this.closeSession(id).catch((e) =>
+      logWarn(`[AgentMode] shutting down an idle chat failed`, e)
+    );
+  }
+
+  getRunningChatIds(): ReadonlySet<string> {
+    return this.chatIdsWhere(isResponding);
+  }
+
   getWaitingChatIds(): ReadonlySet<string> {
-    return this.chatIdsWhere((session) => session.getStatus() === "awaiting_permission");
+    return this.chatIdsWhere(isWaitingOnUser);
   }
 
   getAttentionChatIds(): ReadonlySet<string> {
     return this.chatIdsWhere((session) => session.getNeedsAttention());
+  }
+
+  async markRead(chatId: string): Promise<void> {
+    // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+    if (this.getWaitingChatIds().has(chatId)) return;
+    for (const [internalId, session] of this.sessions) {
+      if (this.recentChatIdsForSession(internalId, session).includes(chatId)) {
+        session.clearNeedsAttention();
+      }
+    }
+    const ref = parseNativeChatId(chatId) ?? (await this.readSessionRefFromFile(chatId));
+    if (ref) await this.opts.sessionIndex?.markRead(ref.backendId, ref.sessionId);
+    this.markHistoryChanged();
   }
 
   getHistoryRevision(): number {
@@ -643,6 +723,9 @@ export class AgentSessionManager {
     const path = await this.ensureChatNote(id);
     const archivedAt = archived ? Date.now() : null;
     await persistence.setArchivedAt(path, archivedAt);
+    // The Navigator dot reloads only on a history change, and an archive leaves no other signal it hears.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
+    this.markHistoryChanged();
     return { id: path, archivedAt: archivedAt ?? undefined };
   }
 
@@ -846,6 +929,11 @@ export class AgentSessionManager {
     });
     this.sessions.set(session.internalId, session);
     this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
+    const pendingQuotes = this.pendingQuotes.get(projectId);
+    if (pendingQuotes) {
+      this.pendingQuotes.delete(projectId);
+      this.appendQuotes(resolvedChatInputId, pendingQuotes);
+    }
     if (landingCaptureSignature) {
       this.landingCaptureSignatures.set(session.internalId, landingCaptureSignature);
     } else {
@@ -994,6 +1082,40 @@ export class AgentSessionManager {
     this.drafts.addContextNote(session.chatInputId, note);
   }
 
+  async addQuotesToActiveChat(quotes: readonly QuoteContext[]): Promise<void> {
+    const scope = this.activeProjectId;
+    let session: AgentSession;
+    try {
+      session = await this.getOrCreateActiveSession();
+    } catch (error) {
+      // Before any agent is picked no chat can start, so the quotes wait for the chat the user starts next. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
+      logWarn("[AgentMode] no chat to add quotes to; keeping them for the next chat", error);
+      this.pendingQuotes.set(scope, [...(this.pendingQuotes.get(scope) ?? []), ...quotes]);
+      return;
+    }
+    this.appendQuotes(session.chatInputId, quotes);
+  }
+
+  editQuote(id: string, edit: (quote: QuoteContext) => QuoteContext | null): void {
+    const edited = (quotes: readonly QuoteContext[]) =>
+      quotes.flatMap((quote) => (quote.id === id ? (edit(quote) ?? []) : [quote]));
+    for (const [scope, quotes] of this.pendingQuotes) this.pendingQuotes.set(scope, edited(quotes));
+    for (const { chatInputId } of this.sessions.values()) {
+      this.drafts.update(chatInputId, (draft) =>
+        draft.quotes.some((quote) => quote.id === id)
+          ? { ...draft, quotes: edited(draft.quotes) }
+          : draft
+      );
+    }
+  }
+
+  private appendQuotes(chatInputId: string, quotes: readonly QuoteContext[]): void {
+    this.drafts.update(chatInputId, (draft) => ({
+      ...draft,
+      quotes: [...draft.quotes, ...quotes],
+    }));
+  }
+
   private setLastError(message: string): void {
     this.lastError = message;
     this.lastErrorSeq++;
@@ -1079,7 +1201,7 @@ export class AgentSessionManager {
         this.detachedFromTabIds.delete(reusable.internalId);
         this.activeSessionId = reusable.internalId;
         this.lastActiveByScope.set(projectId, reusable.internalId);
-        reusable.clearNeedsAttention();
+        this.markSessionOpened(reusable);
         this.notify();
         this.touchProjectUsage(projectId);
         return;
@@ -1099,7 +1221,7 @@ export class AgentSessionManager {
     if (restored) {
       this.activeSessionId = restored.internalId;
       this.lastActiveByScope.set(projectId, restored.internalId);
-      restored.clearNeedsAttention();
+      this.markSessionOpened(restored);
       this.notify();
       this.touchProjectUsage(projectId);
       return;
@@ -1657,6 +1779,7 @@ export class AgentSessionManager {
       );
       this.activeSessionId = nextId;
       if (nextId) this.lastActiveByScope.set(closedScope, nextId);
+      this.markNeighborOpened(nextId);
     }
     this.notify();
     // Closing an idle chat ends its subagents without a status change, so a restart they held runs now. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
@@ -1673,8 +1796,30 @@ export class AgentSessionManager {
     this.detachedFromTabIds.delete(id);
     this.activeSessionId = id;
     this.lastActiveByScope.set(session.projectId, id);
-    session.clearNeedsAttention();
+    this.markSessionOpened(session);
     this.notify();
+  }
+
+  // Closing a chat shows its neighbor, which the user then reads as surely as one they clicked.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+  private markNeighborOpened(nextId: string | null): void {
+    const next = nextId ? this.sessions.get(nextId) : undefined;
+    if (next) this.markSessionOpened(next);
+  }
+
+  private markSessionOpened(
+    session: AgentSession,
+    sessionId = session.getBackendSessionId()
+  ): void {
+    // A chat whose agent waits on the user stays unread until the request is answered, so a glance does not hide that the agent is stuck.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+    if (session.getStatus() === "awaiting_permission") return;
+    session.clearNeedsAttention();
+    const index = this.opts.sessionIndex;
+    if (!sessionId || !index) return;
+    void index.markRead(session.backendId, sessionId).then((wasUnread) => {
+      if (wasUnread) this.markHistoryChanged();
+    });
   }
 
   async replaceSessionInPlace(
@@ -1916,6 +2061,7 @@ export class AgentSessionManager {
       this.lastShownSessionId = this.activeSessionId;
       if (left && left !== this.activeSessionId) this.closeSessionIfLeft(left);
     }
+    this.trackIdleSessions();
     this.drafts.prune();
     for (const l of this.listeners) {
       try {
@@ -1969,6 +2115,9 @@ export class AgentSessionManager {
     this.projectRecordsUnsubscriber?.();
     this.projectRecordsUnsubscriber = undefined;
     this.contentTracker.dispose();
+    this.drafts.dispose();
+    for (const { timer } of this.idleSessions.values()) window.clearTimeout(timer);
+    this.idleSessions.clear();
     logInfo(
       `[AgentMode] shutdown (pool size=${this.sessions.size}, backends=${this.backends.size})`
     );
@@ -2098,6 +2247,9 @@ export class AgentSessionManager {
     }
     if (requestId === this.latestHistoryLoadRequestId) {
       this.setActiveSession(session.internalId);
+      // A chat its agent can no longer resume opens in a new, already selected session, so its unread state stays under the old one.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+      if (!resumed) this.markSessionOpened(session, loaded.sessionId);
       this.absorbIntoEmptyActiveTab(session, previousActiveId);
       this.notify();
     }
@@ -2544,6 +2696,7 @@ export class AgentSessionManager {
       : label && session.getLabelSource() === "user"
         ? "user"
         : "agent";
+    const state = this.sessionState.get(session.internalId);
     await index.recordSession({
       backendId: session.backendId,
       sessionId,
@@ -2554,10 +2707,15 @@ export class AgentSessionManager {
       projectId: session.projectId === GLOBAL_SCOPE ? undefined : session.projectId,
       model: session.getState()?.model?.current,
       teammate: session.agentSlug ?? undefined,
+      // A backend can send a reply's last chunks after its turn ends, and the chat shows them.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+      reply:
+        state?.repliedThisRun && session.getStatus() === "idle"
+          ? this.summarizeReply(session)
+          : undefined,
     });
     // The note now points at the session that replaced its unresumable one, so the old entry would list the chat twice.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/902
-    const state = this.sessionState.get(session.internalId);
     if (state?.replacedSessionId) {
       await index.deleteSession(session.backendId, state.replacedSessionId);
       state.replacedSessionId = undefined;
@@ -2734,16 +2892,90 @@ export class AgentSessionManager {
       onStatusChanged: (next) => {
         const wasRunning = prev === "running";
         const isRunning = next === "running";
+        // Allow, deny and Stop each resume the waiting turn; a turn that fails while waiting keeps the chat unread.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+        const answered = prev === "awaiting_permission" && isRunning;
         prev = next;
+        if (answered) this.endWait(session);
         void this.flushDeferredBackendRestartIfReady(session.backendId);
         // Only a turn that actually ran can newly demand attention.
         // https://github.com/logancyang/obsidian-copilot/issues/2987
         const wantsUser = wasRunning && ATTENTION_TRIGGER_STATUSES.has(next);
-        if (wantsUser) this.signalSessionNeedsAttention(session);
+        if (wantsUser) {
+          this.signalSessionNeedsAttention(session);
+          this.recordTurnEnd(session);
+        }
         if (wasRunning !== isRunning) this.notify();
+        else this.trackIdleSessions();
       },
     });
     this.getSessionState(session.internalId).attentionUnsub = unsubscribe;
+  }
+
+  private endWait(session: AgentSession): void {
+    session.clearNeedsAttention();
+    const index = this.opts.sessionIndex;
+    const sessionId = session.getBackendSessionId();
+    if (!index || !sessionId) return;
+    void index.endWait(session.backendId, sessionId).then((ended) => {
+      if (ended) this.markHistoryChanged();
+    });
+  }
+
+  private recordTurnEnd(session: AgentSession): void {
+    const index = this.opts.sessionIndex;
+    if (!index) return;
+    const reply = this.summarizeReply(session);
+    this.getSessionState(session.internalId).repliedThisRun = true;
+    const replyFiles = this.takeUnlistedFileChanges(session);
+    const atMs = Date.now();
+    const record = async () => {
+      // A first turn can end before its debounced index entry is written, and the reply needs that entry.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
+      await this.flushIndexTouch(session);
+      const sessionId = session.getBackendSessionId();
+      if (!sessionId) return;
+      await index.recordReply(
+        session.backendId,
+        sessionId,
+        reply,
+        session.getNeedsAttention(),
+        atMs,
+        replyFiles
+      );
+      this.markHistoryChanged();
+      // Stop hands the chat back before its reply has read the changed files, so they are listed once that reply closes.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+      await session.whenReplyClosed();
+      const lateFiles = this.takeUnlistedFileChanges(session);
+      if (lateFiles.length === 0) return;
+      if (await index.addChangedFiles(session.backendId, sessionId, lateFiles)) {
+        this.markHistoryChanged();
+      }
+    };
+    record().catch((e) =>
+      logWarn(`[AgentMode] saving the reply failed for ${session.internalId}`, e)
+    );
+  }
+
+  // A chat working through subagents ends several replies before it goes idle, and each one's files belong on its card;
+  // a Claude subagent's own edits are kept in its task's messages, not the chat's.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
+  private takeUnlistedFileChanges(session: AgentSession): readonly (readonly TurnFileChange[])[] {
+    const taskMessages = session
+      .getTasks()
+      .flatMap((task) => session.getTaskMessages(task.toolCallId));
+    return [...session.store.getDisplayMessages(), ...taskMessages].flatMap(({ fileChanges }) => {
+      if (!fileChanges || this.listedFileChanges.has(fileChanges)) return [];
+      this.listedFileChanges.add(fileChanges);
+      return [fileChanges];
+    });
+  }
+
+  private summarizeReply(session: AgentSession): ChatReply {
+    return summarizeTurnEnd(session, (linkpath) =>
+      this.app.metadataCache.getFirstLinkpathDest(linkpath, "")
+    );
   }
 
   private isSessionFocused(session: AgentSession): boolean {

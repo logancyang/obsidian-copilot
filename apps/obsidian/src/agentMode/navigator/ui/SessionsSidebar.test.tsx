@@ -81,6 +81,7 @@ class FakeManager {
     archivedAt: archived ? 9_000 : undefined,
   }));
   updateChatTitle = jest.fn(async () => {});
+  markRead = jest.fn(async (_id: string) => {});
   getActiveProjectId = () => this.activeProjectId;
   exitProject = jest.fn(async () => {});
   enterProject = jest.fn(async (projectId: string) => {
@@ -96,6 +97,10 @@ class FakeManager {
   };
   emit(): void {
     for (const listener of this.listeners) listener();
+  }
+  reportHistoryChange(): void {
+    this.historyRevision++;
+    this.emit();
   }
 }
 
@@ -271,6 +276,160 @@ describe("SessionsSidebar", () => {
       await waitFor(() => expect(rowFaces()).toEqual(["face:coco", null, null]));
     });
 
+    describe("activity", () => {
+      const ACTIVITY = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1062";
+      const TITLES = ["Alpha notes", "Bravo plan", "Charlie draft"];
+      const threeChats = () => [
+        chat("chats/alpha.md", "Alpha notes", 1_000, { lastReplyAt: 30_000, unread: true }),
+        chat("chats/bravo.md", "Bravo plan", 2_000, { lastReplyAt: 20_000 }),
+        chat("chats/charlie.md", "Charlie draft", 3_000, { lastReplyAt: 10_000 }),
+      ];
+      const cards = () =>
+        screen
+          .getAllByRole("button")
+          .filter((button) => button.parentElement?.hasAttribute("data-recent-chat-card"));
+      const cardTitles = () =>
+        cards().map((card) => TITLES.find((title) => card.textContent!.includes(title)));
+      const card = (title: string) => cards().find((each) => each.textContent!.includes(title))!;
+      const isUnread = (title: string) => !!within(card(title)).queryByText("Unread result");
+
+      async function showActivity(
+        manager: FakeManager,
+        customAgents?: CustomAgentStore,
+        storage = new FakeLocalStorage()
+      ) {
+        const plugin = renderSidebar(manager, storage, customAgents);
+        await screen.findByRole("button", { name: "Alpha notes" });
+        fireEvent.click(screen.getByRole("button", { name: /^Show activity/ }));
+        return plugin;
+      }
+
+      it(`moves a read chat to the top with a dot when a new reply lands in it for ${ACTIVITY}`, async () => {
+        const manager = new FakeManager();
+        manager.items = threeChats();
+        await showActivity(manager);
+        expect(cardTitles()).toEqual(["Alpha notes", "Bravo plan", "Charlie draft"]);
+
+        manager.items = manager.items.map((item) =>
+          item.id === "chats/charlie.md"
+            ? { ...item, lastReplyAt: 40_000, unread: true as const }
+            : item
+        );
+        act(() => manager.reportHistoryChange());
+
+        await waitFor(() =>
+          expect(cardTitles()).toEqual(["Charlie draft", "Alpha notes", "Bravo plan"])
+        );
+        expect(isUnread("Charlie draft")).toBe(true);
+        expect(screen.getByRole("button", { name: /^Hide activity/ }).textContent).toBe("2");
+      });
+
+      it(`opens a card's chat, closing the Navigator, and keeps the card in place once it is read, though opening bumps its last use, for ${ACTIVITY}`, async () => {
+        const manager = new FakeManager();
+        manager.items = threeChats();
+        const plugin = await showActivity(manager);
+
+        fireEvent.click(card("Bravo plan"));
+        await waitFor(() => expect(plugin.loadChatById).toHaveBeenCalledWith("chats/bravo.md"));
+        expect(plugin.onClose).toHaveBeenCalledTimes(1);
+        manager.items = manager.items.map((item) =>
+          item.id === "chats/alpha.md"
+            ? { ...item, unread: undefined, lastAccessedAt: new Date(99_000) }
+            : item
+        );
+        manager.active = new Set(["chats/alpha.md"]);
+        act(() => manager.reportHistoryChange());
+
+        await waitFor(() => expect(isUnread("Alpha notes")).toBe(false));
+        expect(cardTitles()).toEqual(["Alpha notes", "Bravo plan", "Charlie draft"]);
+      });
+
+      it(`marks a card read through the manager without opening it for ${ACTIVITY}`, async () => {
+        const manager = new FakeManager();
+        manager.items = threeChats();
+        const plugin = await showActivity(manager);
+
+        fireEvent.click(
+          within(card("Alpha notes").parentElement!).getByRole("button", { name: "Mark as read" })
+        );
+
+        await waitFor(() => expect(manager.markRead).toHaveBeenCalledWith("chats/alpha.md"));
+        expect(plugin.loadChatById).not.toHaveBeenCalled();
+      });
+
+      it(`keeps the open chat listed under Unread after it is read, until another chat is opened in its place, for ${ACTIVITY}`, async () => {
+        const manager = new FakeManager();
+        manager.items = threeChats();
+        await showActivity(manager);
+        fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
+        expect(cardTitles()).toEqual(["Alpha notes"]);
+
+        manager.items = manager.items.map((item) =>
+          item.id === "chats/alpha.md" ? { ...item, unread: undefined } : item
+        );
+        manager.active = new Set(["chats/alpha.md"]);
+        act(() => manager.reportHistoryChange());
+        await waitFor(() => expect(isUnread("Alpha notes")).toBe(false));
+        expect(cardTitles()).toEqual(["Alpha notes"]);
+
+        manager.active = new Set(["chats/bravo.md"]);
+        act(() => manager.emit());
+
+        await waitFor(() => expect(cardTitles()).toEqual(["Bravo plan"]));
+      });
+
+      it(`reopens on Activity under Unread after the Navigator closes, so the open chat is still listed, for ${ACTIVITY}`, async () => {
+        const manager = new FakeManager();
+        manager.items = threeChats();
+        manager.active = new Set(["chats/bravo.md"]);
+        const storage = new FakeLocalStorage();
+        await showActivity(manager, undefined, storage);
+        fireEvent.click(screen.getByRole("radio", { name: "Unread" }));
+
+        cleanup();
+        renderSidebar(manager, storage);
+
+        await waitFor(() => expect(cardTitles()).toEqual(["Alpha notes", "Bravo plan"]));
+        expect(
+          screen.getByRole("button", { name: /^Hide activity/ }).getAttribute("aria-pressed")
+        ).toBe("true");
+        expect(screen.getByRole("radio", { name: "Unread" }).getAttribute("aria-checked")).toBe(
+          "true"
+        );
+      });
+
+      it(`archives a chat from its card so it leaves Activity for ${ACTIVITY}`, async () => {
+        const manager = new FakeManager();
+        manager.items = threeChats();
+        await showActivity(manager);
+
+        fireEvent.click(
+          within(card("Bravo plan").parentElement!).getByRole("button", { name: "Archive chat" })
+        );
+
+        await waitFor(() => expect(cardTitles()).toEqual(["Alpha notes", "Charlie draft"]));
+        expect(manager.setChatArchived).toHaveBeenCalledWith("chats/bravo.md", true);
+      });
+
+      it(`shows a teammate's name and face on its chat's card, and Copilot on the others and on a chat whose teammate was deleted, for ${ACTIVITY}`, async () => {
+        await setCustomAgentsAccess("team");
+        const manager = new FakeManager();
+        manager.items = threeChats().map((item) => {
+          if (item.id === "chats/bravo.md") return { ...item, agent: "coco", backendId: "claude" };
+          if (item.id === "chats/charlie.md")
+            return { ...item, agent: "gone", backendId: "claude" };
+          return item;
+        });
+        await showActivity(manager, fakeAgentStore([COCO]).store);
+
+        expect(card("Bravo plan").textContent).toContain("Coco");
+        expect(card("Bravo plan").querySelector("img")?.getAttribute("src")).toBe("face:coco");
+        expect(card("Alpha notes").textContent).toContain("Copilot");
+        expect(card("Charlie draft").textContent).toContain("Copilot");
+        expect(card("Charlie draft").textContent).not.toContain("gone");
+      });
+    });
+
     it("lists the saved chats the manager reports, newest first, once history loads for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
       const manager = new FakeManager();
       manager.items = [chat("a.md", "Older", 1_000), chat("b.md", "Newer", 2_000)];
@@ -429,7 +588,7 @@ describe("SessionsSidebar", () => {
       manager.items = [chat("a.md", "Alpha", 1_000), chat("b.md", "Beta", 2_000)];
       manager.open = new Set(["b.md"]);
       act(() => manager.emit());
-      await screen.findByRole("button", { name: /^Beta Running$/ });
+      await screen.findByRole("button", { name: "Beta" });
 
       manager.items = [chat("a.md", "Alpha", 1_000), chat("b.md", "Beta finished", 2_000)];
       manager.running = new Set(["b.md"]);

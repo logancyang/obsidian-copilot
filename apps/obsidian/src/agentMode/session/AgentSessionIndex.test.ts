@@ -3,6 +3,7 @@ import {
   type AgentSessionIndexStorage,
   type AskedConversation,
 } from "./AgentSessionIndex";
+import type { TurnFileChange } from "./types";
 
 jest.mock("@/logger", () => ({
   logInfo: jest.fn(),
@@ -13,6 +14,30 @@ jest.mock("@/logger", () => ({
 const INDEX_PATH = "config/plugins/copilot/agent-chat-index.json";
 const ISSUE_977 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/977";
 const ISSUE_980 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/980";
+const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
+const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
+const WAITING_REPLY = Object.freeze({
+  kind: "waiting" as const,
+  text: "Bash: echo hi",
+  images: Object.freeze([]),
+});
+const FINISHED_REPLY = Object.freeze({
+  kind: "reply" as const,
+  text: "The launch budget is $8k, with the video under two minutes.",
+  images: Object.freeze(["Attachments/budget.png"]),
+});
+
+function change(path: string, status: TurnFileChange["status"]): TurnFileChange {
+  return {
+    path,
+    status,
+    before: status === "created" ? null : "old",
+    after: status === "deleted" ? null : "new",
+    additions: 1,
+    deletions: status === "created" ? 0 : 1,
+  };
+}
 
 function makeStorage(initial?: Record<string, string>): AgentSessionIndexStorage & {
   files: Map<string, string>;
@@ -95,6 +120,280 @@ describe("AgentSessionIndex", () => {
       expect((await index.getEntry("opencode", "s1"))?.model).toEqual({
         baseModelId: "opus",
         effort: "high",
+      });
+    });
+
+    it(`keeps a chat's last reply and unread state when the chat is recorded again, and takes a newer summary of that reply when given one (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+
+      await index.recordSession(entry({ title: "Launch budget", lastAccessedAtMs: 9_000 }));
+
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        title: "Launch budget",
+        lastReplyAtMs: 7_000,
+        unread: true,
+        reply: FINISHED_REPLY,
+      });
+
+      const completed = { ...FINISHED_REPLY, text: `${FINISHED_REPLY.text} It covers the video.` };
+      await index.recordSession(entry({ lastAccessedAtMs: 9_500, reply: completed }));
+
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        unread: true,
+        reply: completed,
+      });
+    });
+
+    it(`keeps the files a chat changed while unread when the chat is recorded again (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Budget.md", "modified")],
+      ]);
+
+      await index.recordSession(entry({ lastAccessedAtMs: 9_000 }));
+
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toEqual([
+        { path: "Budget.md", status: "modified" },
+      ]);
+    });
+  });
+
+  describe("recordReply()", () => {
+    it(`saves when the reply landed, whether it is unread, and its summary, all kept after a reload (${ISSUE_1059})`, async () => {
+      const storage = makeStorage();
+      const first = new AgentSessionIndex(storage, INDEX_PATH);
+      await first.recordSession(entry());
+
+      await first.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+      await first.flush();
+
+      const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
+      expect(await reloaded.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        unread: true,
+        reply: FINISHED_REPLY,
+      });
+    });
+
+    it(`replaces the previous reply and keeps a read chat read (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+      const failed = { kind: "failed" as const, text: "Rate limit reached", images: [] };
+
+      await index.recordReply("opencode", "s1", failed, false, 8_000);
+
+      const saved = await index.getEntry("opencode", "s1");
+      expect(saved).toMatchObject({ lastReplyAtMs: 8_000, reply: failed });
+      expect(saved?.unread).toBeUndefined();
+    });
+
+    it(`records nothing for a chat the index does not list (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+
+      await index.recordReply("opencode", "missing", FINISHED_REPLY, true, 7_000);
+
+      expect(await index.getEntries()).toEqual([]);
+    });
+
+    it(`lists the files every unread turn created or edited, newest turn first, with a file the chat created still new, all kept after a reload (${ISSUE_1064})`, async () => {
+      const storage = makeStorage();
+      const first = new AgentSessionIndex(storage, INDEX_PATH);
+      await first.recordSession(entry());
+
+      await first.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Launch/Plan.md", "created"), change("Budget.md", "modified")],
+      ]);
+      await first.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [
+        [change("Launch/Plan.md", "modified"), change("Inbox.md", "modified")],
+      ]);
+      await first.flush();
+
+      const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
+      expect((await reloaded.getEntry("opencode", "s1"))?.changedFiles).toEqual([
+        { path: "Inbox.md", status: "modified" },
+        { path: "Launch/Plan.md", status: "created" },
+        { path: "Budget.md", status: "modified" },
+      ]);
+    });
+
+    it(`leaves out a file an unread turn deleted, even one an earlier unread turn listed (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Draft.md", "created"), change("Budget.md", "modified")],
+      ]);
+
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [
+        [change("Draft.md", "deleted"), change("Old notes.md", "deleted")],
+      ]);
+
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toEqual([
+        { path: "Budget.md", status: "modified" },
+      ]);
+    });
+
+    it(`starts a new file list for a turn that ends after the chat was read, and keeps none for a turn the user saw end (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, false, 7_000, [
+        [change("Seen.md", "modified")],
+      ]);
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toBeUndefined();
+
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [
+        [change("Unseen.md", "created")],
+      ]);
+
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toEqual([
+        { path: "Unseen.md", status: "created" },
+      ]);
+    });
+
+    it(`lists the files of several replies recorded at once, newest reply first, with a later reply's delete or edit applied (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Draft.md", "created"), change("Research/Plan.md", "created")],
+        [change("Draft.md", "deleted"), change("Research/Plan.md", "modified")],
+        [change("Budget.md", "modified")],
+      ]);
+
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toEqual([
+        { path: "Budget.md", status: "modified" },
+        { path: "Research/Plan.md", status: "created" },
+      ]);
+    });
+
+    it(`keeps only the 50 most recently changed files of a chat (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      const older = Array.from({ length: 40 }, (_, i) => change(`older/${i}.md`, "modified"));
+      const newer = Array.from({ length: 30 }, (_, i) => change(`newer/${i}.md`, "modified"));
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [older]);
+
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 8_000, [newer]);
+
+      const files = (await index.getEntry("opencode", "s1"))?.changedFiles ?? [];
+      expect(files).toHaveLength(50);
+      expect(files.filter((file) => file.path.startsWith("newer/"))).toHaveLength(30);
+    });
+  });
+
+  describe("addChangedFiles()", () => {
+    it(`adds files to an unread chat's list after its reply was recorded, newest reply first (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Budget.md", "modified")],
+      ]);
+
+      expect(
+        await index.addChangedFiles("opencode", "s1", [[change("Launch/Plan.md", "created")]])
+      ).toBe(true);
+
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        reply: FINISHED_REPLY,
+        changedFiles: [
+          { path: "Launch/Plan.md", status: "created" },
+          { path: "Budget.md", status: "modified" },
+        ],
+      });
+    });
+
+    it(`adds nothing to a chat that was read or is not listed (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, false, 7_000);
+      const files = [[change("Budget.md", "modified")]];
+
+      expect(await index.addChangedFiles("opencode", "s1", files)).toBe(false);
+      expect(await index.addChangedFiles("opencode", "missing", files)).toBe(false);
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toBeUndefined();
+    });
+  });
+
+  describe("markRead()", () => {
+    it(`clears an unread chat, keeps its reply, and reports that it was unread (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+
+      const cleared = await index.markRead("opencode", "s1");
+
+      expect(cleared).toBe(true);
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        lastReplyAtMs: 7_000,
+        reply: FINISHED_REPLY,
+      });
+      expect((await index.getEntry("opencode", "s1"))?.unread).toBeUndefined();
+    });
+
+    it(`clears the files the chat changed while it was unread (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Budget.md", "modified")],
+      ]);
+
+      await index.markRead("opencode", "s1");
+
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toBeUndefined();
+    });
+
+    it(`reports false for a chat that is already read or not listed (${ISSUE_1059})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, false, 7_000);
+
+      expect(await index.markRead("opencode", "s1")).toBe(false);
+      expect(await index.markRead("opencode", "missing")).toBe(false);
+    });
+  });
+
+  describe("endWait()", () => {
+    it(`marks a chat that was waiting on the user as read and drops the request it no longer waits on, keeping when the reply landed (${ISSUE_1063})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", WAITING_REPLY, true, 7_000);
+
+      expect(await index.endWait("opencode", "s1")).toBe(true);
+
+      const saved = await index.getEntry("opencode", "s1");
+      expect(saved?.lastReplyAtMs).toBe(7_000);
+      expect(saved?.reply).toBeUndefined();
+      expect(saved?.unread).toBeUndefined();
+    });
+
+    it(`clears the files the chat changed while unread, since answering it read the chat (${ISSUE_1064})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 6_000, [
+        [change("Budget.md", "modified")],
+      ]);
+      await index.recordReply("opencode", "s1", WAITING_REPLY, true, 7_000);
+
+      await index.endWait("opencode", "s1");
+
+      expect((await index.getEntry("opencode", "s1"))?.changedFiles).toBeUndefined();
+    });
+
+    it(`changes nothing for a chat whose last turn did not end waiting, or that is not listed (${ISSUE_1063})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+
+      expect(await index.endWait("opencode", "s1")).toBe(false);
+      expect(await index.endWait("opencode", "missing")).toBe(false);
+      expect(await index.getEntry("opencode", "s1")).toMatchObject({
+        unread: true,
+        reply: FINISHED_REPLY,
       });
     });
   });
@@ -382,6 +681,72 @@ describe("AgentSessionIndex", () => {
   });
 
   describe("getEntries()", () => {
+    it(`lists a chat from an index file without reply fields as read with no reply summary (${ISSUE_1059})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({ version: 1, entries: [entry()] }),
+      });
+
+      const [loaded] = await new AgentSessionIndex(storage, INDEX_PATH).getEntries();
+
+      expect(loaded.unread).toBeUndefined();
+      expect(loaded.lastReplyAtMs).toBeUndefined();
+      expect(loaded.reply).toBeUndefined();
+    });
+
+    it(`drops a malformed reply summary and keeps the chat (${ISSUE_1059})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({
+          version: 1,
+          entries: [
+            { ...entry({ sessionId: "bad-kind" }), reply: { kind: "shouted", text: "hi" } },
+            { ...entry({ sessionId: "bad-text" }), reply: { kind: "reply", text: 4 } },
+            {
+              ...entry({ sessionId: "bad-images" }),
+              lastReplyAtMs: "soon",
+              unread: "yes",
+              reply: { kind: "reply", text: "Done.", images: ["a.png", 3] },
+            },
+          ],
+        }),
+      });
+      const index = new AgentSessionIndex(storage, INDEX_PATH);
+
+      expect((await index.getEntry("opencode", "bad-kind"))?.reply).toBeUndefined();
+      expect((await index.getEntry("opencode", "bad-text"))?.reply).toBeUndefined();
+      expect(await index.getEntry("opencode", "bad-images")).toMatchObject({
+        reply: { kind: "reply", text: "Done.", images: ["a.png"] },
+      });
+      expect((await index.getEntry("opencode", "bad-images"))?.unread).toBeUndefined();
+      expect((await index.getEntry("opencode", "bad-images"))?.lastReplyAtMs).toBeUndefined();
+    });
+
+    it(`keeps only the well-formed files of a saved file list (${ISSUE_1064})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({
+          version: 1,
+          entries: [
+            {
+              ...entry({ sessionId: "mixed" }),
+              unread: true,
+              changedFiles: [
+                { path: "Budget.md", status: "modified" },
+                { path: "Gone.md", status: "deleted" },
+                { path: 7, status: "created" },
+                "Inbox.md",
+              ],
+            },
+            { ...entry({ sessionId: "not-a-list" }), unread: true, changedFiles: "Budget.md" },
+          ],
+        }),
+      });
+      const index = new AgentSessionIndex(storage, INDEX_PATH);
+
+      expect((await index.getEntry("opencode", "mixed"))?.changedFiles).toEqual([
+        { path: "Budget.md", status: "modified" },
+      ]);
+      expect((await index.getEntry("opencode", "not-a-list"))?.changedFiles).toBeUndefined();
+    });
+
     it("starts empty when the index file is corrupt", async () => {
       const corrupt = new AgentSessionIndex(
         makeStorage({ [INDEX_PATH]: "not json {" }),

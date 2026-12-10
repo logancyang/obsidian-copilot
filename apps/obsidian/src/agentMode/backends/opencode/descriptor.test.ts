@@ -514,6 +514,25 @@ describe("descriptor", () => {
       });
     });
 
+    describe("initialEnabledModels()", () => {
+      const models = (ids: string[]) =>
+        ids.map((baseModelId) => ({ baseModelId, name: baseModelId }));
+
+      it("turns on the first three models in the order OpenCode reports them", () => {
+        expect(
+          OpencodeBackendDescriptor.initialEnabledModels(
+            models(["opencode/a", "opencode/b", "opencode/c", "opencode/d", "opencode/e"])
+          )
+        ).toEqual(["opencode/a", "opencode/b", "opencode/c"]);
+      });
+
+      it("turns on every model when OpenCode reports fewer than three", () => {
+        expect(OpencodeBackendDescriptor.initialEnabledModels(models(["opencode/a"]))).toEqual([
+          "opencode/a",
+        ]);
+      });
+    });
+
     describe("getModeMapping()", () => {
       const modeOption = (currentValue: string) => [
         { id: "mode", type: "select" as const, currentValue, options: [] },

@@ -39,6 +39,9 @@ file disagree, the file wins.
 12. **`apps/obsidian/src/projects/ui/` and `apps/obsidian/src/projects/hooks/`** — the Projects feature's
     UI and hooks: the project home and its Files tab, the project header and
     popover, and the create and edit forms.
+13. **`apps/obsidian/src/noteQuotes/`** — Note quotes: the toolbar on a note
+    selection and the comment form over the note, which add note passages to
+    the chat's quote list.
 
 ## Why two adapters under one session
 

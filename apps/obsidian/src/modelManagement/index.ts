@@ -31,6 +31,7 @@ export {
 export { findChatBackendEntry, resolveChatModelSelectionId } from "./chatModel/chatModelSelection";
 export { resolveChatBackendModel } from "./chatModel/resolveChatBackendModel";
 export { capabilitiesFromConfiguredInfo } from "./chatModel/modelCapabilityFlags";
+export { compareModelNames, newestModelPerFamily } from "./models/modelFamily";
 
 export { BYOK_DEFAULT_AUTO_ENROLL, type SetupProviderInput } from "./setup/ByokSetupApi";
 

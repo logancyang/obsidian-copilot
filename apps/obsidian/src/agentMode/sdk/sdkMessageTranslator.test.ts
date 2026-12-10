@@ -3,6 +3,7 @@ import path from "path";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { SessionUpdate, SessionUsage } from "@/agentMode/session/types";
 import {
+  claudeTranscriptAiTitle,
   createTranslatorState,
   mapStopReason,
   createClaudeTranscriptReplay,
@@ -2034,6 +2035,25 @@ describe("sdkMessageTranslator", () => {
           messageId: "u-1",
         },
       ]);
+    });
+  });
+
+  describe("claudeTranscriptAiTitle()", () => {
+    it("returns the title of an ai-title transcript line (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", () => {
+      expect(
+        claudeTranscriptAiTitle(
+          JSON.stringify({ type: "ai-title", aiTitle: "Iceland trip itinerary", sessionId: "s" })
+        )
+      ).toBe("Iceland trip itinerary");
+    });
+
+    it("returns null for a message that only mentions ai-title, and for a line cut off mid-write", () => {
+      expect(
+        claudeTranscriptAiTitle(
+          JSON.stringify({ type: "user", message: { content: 'What is the "ai-title" entry?' } })
+        )
+      ).toBeNull();
+      expect(claudeTranscriptAiTitle('{"type":"ai-title","aiTitle":"Icel')).toBeNull();
     });
   });
 

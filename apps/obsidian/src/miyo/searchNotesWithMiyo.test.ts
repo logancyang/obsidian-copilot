@@ -1,8 +1,15 @@
 import type { MiyoSearchResult } from "@/miyo/MiyoClient";
+import { FileNameIndex } from "@/miyo/fileNameMatcher";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import {
+  createCopilotSearch,
   EMPTY_MIYO_NOTE_MATCHES,
+  FILE_NAME_MATCH_LIMIT,
+  indexSearchableFiles,
   MIYO_NOTE_SEARCH_TIMEOUT_MS,
+  type NoteMatch,
+  RECENTLY_EDITED_FILE_LIMIT,
+  recentlyEditedFiles,
   searchNotesWithMiyo,
 } from "@/miyo/searchNotesWithMiyo";
 import { getSettings, type CopilotSettings } from "@/settings/model";
@@ -28,16 +35,24 @@ function vaultFile(path: string): TFile {
   return new TFileConstructor(path);
 }
 
-function chunk(path: string, score: number): MiyoSearchResult {
-  return { id: `${path}#${score}`, path, score };
+function chunk(path: string, score: number, snippet?: string): MiyoSearchResult {
+  return { id: `${path}#${score}`, path, score, snippet };
 }
 
-function vaultWith(files: TFile[]): App {
+function filesOf(matches: readonly NoteMatch[]): TFile[] {
+  return matches.map(({ file }) => file);
+}
+
+function vaultWith(files: TFile[], userIgnoredPaths: string[] = []): App {
   const byPath = new Map(files.map((file) => [file.path, file]));
   return {
     vault: {
       getName: () => "Vault",
       getAbstractFileByPath: (path: string) => byPath.get(path) ?? null,
+      getFiles: jest.fn(() => files),
+    },
+    metadataCache: {
+      isUserIgnored: (path: string) => userIgnoredPaths.includes(path),
     },
   } as unknown as App;
 }
@@ -57,6 +72,275 @@ describe("searchNotesWithMiyo", () => {
     mockResolveBaseUrl.mockResolvedValue("http://127.0.0.1:8742");
   });
 
+  describe("createCopilotSearch()", () => {
+    it("lists a file whose name nearly matches the query even when Miyo does not return it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const transcript = vaultFile("Interviews/Transcript 2026-11-30.md");
+      const crm = vaultFile("CRM/Kowalczyk CRM.md");
+      mockSearch.mockResolvedValue({
+        results: [chunk("Vault/Interviews/Transcript 2026-11-30.md", 0.9)],
+      });
+
+      const search = createCopilotSearch(vaultWith([transcript, crm]));
+
+      expect(filesOf(await search("kowalcyk crm interview"))).toEqual([transcript, crm]);
+    });
+
+    it("puts a note matched by file name and also found by Miyo above Miyo's top note (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const transcript = vaultFile("Interviews/Transcript.md");
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      mockSearch.mockResolvedValue({
+        results: [
+          chunk("Vault/Interviews/Transcript.md", 0.9),
+          chunk("Vault/CRM/Kowalczyk.md", 0.4),
+        ],
+      });
+
+      const search = createCopilotSearch(vaultWith([transcript, crm]));
+
+      expect(filesOf(await search("kowalcyk"))).toEqual([crm, transcript]);
+    });
+
+    it("keeps Miyo's first note first for a question whose common words match other notes' names (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const marcus = vaultFile("Reading/Marcus Aurelius.md");
+      const calm = vaultFile("Notes on calm.md");
+      const meditate = vaultFile("How to meditate.md");
+      const readingList = vaultFile("Reading list.md");
+      mockSearch.mockResolvedValue({
+        results: [
+          chunk("Vault/Reading/Marcus Aurelius.md", 0.9),
+          chunk("Vault/Notes on calm.md", 0.7),
+          chunk("Vault/How to meditate.md", 0.6),
+          chunk("Vault/Reading list.md", 0.5),
+        ],
+      });
+
+      const search = createCopilotSearch(vaultWith([marcus, calm, meditate, readingList]));
+
+      const matches = await search("how to stay calm, from my reading notes");
+
+      expect(matches[0].file).toBe(marcus);
+    });
+
+    it("keeps Miyo's score and snippet on notes Miyo found and leaves both empty on notes matched only by file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+      const transcript = vaultFile("Interviews/Transcript.md");
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      mockSearch.mockResolvedValue({
+        results: [chunk("Vault/Interviews/Transcript.md", 0.9, "…met Kowalczyk about the CRM")],
+      });
+
+      const search = createCopilotSearch(vaultWith([transcript, crm]));
+
+      await expect(search("kowalcyk interview")).resolves.toEqual([
+        { file: transcript, miyoScore: 0.9, snippet: "…met Kowalczyk about the CRM" },
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
+    });
+
+    it("returns Miyo's notes in Miyo's order when no file name matches", async () => {
+      const stoicism = vaultFile("Reading/Stoicism.md");
+      const journal = vaultFile("Journal/2026-11-30.md");
+      mockSearch.mockResolvedValue({
+        results: [
+          chunk("Vault/Journal/2026-11-30.md", 0.9),
+          chunk("Vault/Reading/Stoicism.md", 0.6),
+        ],
+      });
+
+      const search = createCopilotSearch(vaultWith([stoicism, journal]));
+
+      expect(filesOf(await search("how to stay calm"))).toEqual([journal, stoicism]);
+    });
+
+    it("returns the shared empty list when neither Miyo nor any file name matches", async () => {
+      mockSearch.mockResolvedValue({ results: [] });
+
+      const search = createCopilotSearch(vaultWith([vaultFile("Journal.md")]));
+
+      await expect(search("kowalczyk")).resolves.toBe(EMPTY_MIYO_NOTE_MATCHES);
+    });
+
+    it("rejects when Miyo cannot be reached, so the dialog keeps explaining that Miyo is unavailable", async () => {
+      mockResolveBaseUrl.mockRejectedValue(new Error("Miyo base URL not available"));
+
+      const search = createCopilotSearch(vaultWith([vaultFile("CRM/Kowalczyk.md")]));
+
+      await expect(search("kowalczyk")).rejects.toThrow("Miyo base URL not available");
+    });
+
+    it("leaves out file-name matches in Copilot's own folders, which Miyo does not index either (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const savedChat = vaultFile("copilot/copilot-conversations/Kowalczyk follow-up.md");
+      mockSearch.mockResolvedValue({ results: [] });
+
+      const search = createCopilotSearch(vaultWith([crm, savedChat]));
+
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
+    });
+
+    it("leaves Copilot's own log file out of both file-name matches and Miyo's results, though Miyo indexes it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const log = vaultFile("copilot/copilot-log.md");
+      mockSearch.mockResolvedValue({
+        results: [chunk("Vault/copilot/copilot-log.md", 0.9), chunk("Vault/CRM/Kowalczyk.md", 0.5)],
+      });
+
+      const search = createCopilotSearch(vaultWith([crm, log]));
+
+      await expect(search("copilot log")).resolves.toEqual([
+        { file: crm, miyoScore: 0.5, snippet: null },
+      ]);
+    });
+
+    it("leaves files hidden by Obsidian's Excluded files, regex entries included, out of both file-name matches and Miyo's results (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const diary = vaultFile("Journal/Kowalczyk secret diary.md");
+      mockSearch.mockResolvedValue({
+        results: [
+          chunk("Vault/Journal/Kowalczyk secret diary.md", 0.9),
+          chunk("Vault/CRM/Kowalczyk.md", 0.5),
+        ],
+      });
+
+      const search = createCopilotSearch(vaultWith([crm, diary], [diary.path]));
+
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: 0.5, snippet: null },
+      ]);
+    });
+
+    it("leaves out a file-name match deleted after the dialog opened (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const deleted = vaultFile("Meeting with Kowalczyk.md");
+      mockSearch.mockResolvedValue({ results: [] });
+      const app = vaultWith([crm, deleted]);
+
+      const search = createCopilotSearch(app);
+      jest
+        .spyOn(app.vault, "getAbstractFileByPath")
+        .mockImplementation((path) => (path === deleted.path ? null : crm));
+
+      await expect(search("kowalcyk")).resolves.toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+      ]);
+    });
+
+    it("reads the vault's file list once per dialog instead of on every keystroke (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+      mockSearch.mockResolvedValue({ results: [] });
+      const app = vaultWith([vaultFile("CRM/Kowalczyk.md")]);
+
+      const search = createCopilotSearch(app);
+      await search("kow");
+      await search("kowalczyk");
+
+      expect(app.vault.getFiles).toHaveBeenCalledTimes(1);
+    });
+
+    it("matches file names in the index it is given, so the dialog and AI boost share one index (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      mockSearch.mockResolvedValue({ results: [] });
+      const app = vaultWith([crm]);
+      const files = indexSearchableFiles(app);
+
+      const search = createCopilotSearch(app, files);
+
+      expect(filesOf(await search("kowalcyk"))).toEqual([crm]);
+      expect(app.vault.getFiles).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("indexSearchableFiles()", () => {
+    it("lists the vault's files except those in Copilot's own folders (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const savedChat = vaultFile("copilot/copilot-conversations/Kowalczyk follow-up.md");
+
+      expect(indexSearchableFiles(vaultWith([crm, savedChat])).files).toEqual([crm]);
+    });
+
+    it("lists no file Obsidian's Excluded files setting hides, so AI boost never sends its name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
+      const crm = vaultFile("CRM/Kowalczyk.md");
+      const archived = vaultFile("Archive/Kowalczyk 2019.md");
+
+      const files = indexSearchableFiles(vaultWith([crm, archived], [archived.path]));
+
+      expect(files.files).toEqual([crm]);
+      expect(files.matchFileNames("kowalczyk").map(({ item }) => item)).toEqual([crm]);
+    });
+
+    it("matches file names despite a typo and returns the vault's files, best match first", () => {
+      const crm = vaultFile("CRM/Kowalczyk CRM.md");
+      const meeting = vaultFile("Meetings/Meeting with Kowalczyk.md");
+      const recipe = vaultFile("Recipes/Banana bread.md");
+
+      const files = indexSearchableFiles(vaultWith([meeting, recipe, crm]));
+
+      expect(files.matchFileNames("kowalcyk crm").map(({ item }) => item)).toEqual([crm, meeting]);
+    });
+
+    it(`keeps only the ${FILE_NAME_MATCH_LIMIT} best file-name matches when a word appears in more names, so the list stays responsive (https://github.com/Brevilabs/obsidian-copilot-private/issues/1124)`, () => {
+      const pasted = Array.from({ length: FILE_NAME_MATCH_LIMIT + 20 }, (_, i) =>
+        vaultFile(`Attachments/Pasted image ${i}.png`)
+      );
+      const litho = vaultFile("Research/Image on litho machine.md");
+
+      const matches = indexSearchableFiles(vaultWith([...pasted, litho])).matchFileNames(
+        "image litho"
+      );
+
+      expect(matches).toHaveLength(FILE_NAME_MATCH_LIMIT);
+      expect(matches[0]).toEqual({ item: litho, matchesEveryWord: true });
+    });
+
+    it("matches a query once when the dialog and AI boost both ask for its file names (https://github.com/Brevilabs/obsidian-copilot-private/issues/1124)", () => {
+      const crm = vaultFile("CRM/Kowalczyk CRM.md");
+      const match = jest.spyOn(FileNameIndex.prototype, "match");
+      const files = indexSearchableFiles(vaultWith([crm]));
+
+      const forDialog = files.matchFileNames("kowalczyk");
+      const forBoost = files.matchFileNames("kowalczyk");
+      files.matchFileNames("crm");
+
+      expect(forBoost).toEqual(forDialog);
+      expect(match.mock.calls.map(([query]) => query)).toEqual(["kowalczyk", "crm"]);
+      match.mockRestore();
+    });
+  });
+
+  describe("recentlyEditedFiles()", () => {
+    function editedAt(path: string, mtime: number): TFile {
+      return Object.assign(vaultFile(path), { stat: { ctime: 0, mtime, size: 1 } });
+    }
+
+    it("lists the given files newest edit first, with no Miyo score or snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1111)", () => {
+      const garden = editedAt("Projects/Garden plan.md", 100);
+      const crm = editedAt("CRM/Kowalczyk CRM.md", 300);
+      const invoices = editedAt("Docs/Q3 invoices.pdf", 200);
+
+      expect(recentlyEditedFiles([garden, crm, invoices])).toEqual([
+        { file: crm, miyoScore: null, snippet: null },
+        { file: invoices, miyoScore: null, snippet: null },
+        { file: garden, miyoScore: null, snippet: null },
+      ]);
+    });
+
+    it(`keeps only the ${RECENTLY_EDITED_FILE_LIMIT} most recently edited files`, () => {
+      const files = Array.from({ length: RECENTLY_EDITED_FILE_LIMIT + 5 }, (_, i) =>
+        editedAt(`Journal/Day ${i}.md`, i)
+      );
+
+      const recent = filesOf(recentlyEditedFiles(files));
+
+      expect(recent).toHaveLength(RECENTLY_EDITED_FILE_LIMIT);
+      expect(recent[0]).toBe(files[files.length - 1]);
+      expect(recent).not.toContain(files[4]);
+    });
+
+    it("returns the shared empty list for a vault with no files", () => {
+      expect(recentlyEditedFiles([])).toBe(EMPTY_MIYO_NOTE_MATCHES);
+    });
+  });
+
   describe("searchNotesWithMiyo()", () => {
     it("searches the current vault in Miyo and returns its notes in Miyo's relevance order", async () => {
       const stoicism = vaultFile("Reading/Stoicism.md");
@@ -68,13 +352,13 @@ describe("searchNotesWithMiyo", () => {
         ],
       });
 
-      const files = await searchNotesWithMiyo(
+      const matches = await searchNotesWithMiyo(
         vaultWith([journal, stoicism]),
         "how to stay calm",
         settings
       );
 
-      expect(files).toEqual([stoicism, journal]);
+      expect(filesOf(matches)).toEqual([stoicism, journal]);
       expect(mockSearch).toHaveBeenCalledWith(
         "http://127.0.0.1:8742",
         "Vault",
@@ -94,21 +378,34 @@ describe("searchNotesWithMiyo", () => {
         })
       );
 
-      await expect(searchNotesWithMiyo(vaultWith([note]), "query", settings)).resolves.toEqual([
+      expect(filesOf(await searchNotesWithMiyo(vaultWith([note]), "query", settings))).toEqual([
         note,
       ]);
     });
 
-    it("lists a note once, at the rank of its best chunk, when Miyo returns several of its chunks (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
+    it("lists a note once, at the rank and with the score and snippet of its best chunk, when Miyo returns several of its chunks (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
       const a = vaultFile("A.md");
       const b = vaultFile("B.md");
       mockSearch.mockResolvedValue({
-        results: [chunk("Vault/A.md", 0.9), chunk("Vault/B.md", 0.8), chunk("Vault/A.md", 0.7)],
+        results: [
+          chunk("Vault/A.md", 0.9, "best part of A"),
+          chunk("Vault/B.md", 0.8, "best part of B"),
+          chunk("Vault/A.md", 0.7, "weaker part of A"),
+        ],
       });
 
       await expect(searchNotesWithMiyo(vaultWith([a, b]), "query", settings)).resolves.toEqual([
-        a,
-        b,
+        { file: a, miyoScore: 0.9, snippet: "best part of A" },
+        { file: b, miyoScore: 0.8, snippet: "best part of B" },
+      ]);
+    });
+
+    it("leaves the snippet empty when Miyo returns a chunk without one", async () => {
+      const note = vaultFile("Note.md");
+      mockSearch.mockResolvedValue({ results: [chunk("Vault/Note.md", 0.5)] });
+
+      await expect(searchNotesWithMiyo(vaultWith([note]), "query", settings)).resolves.toEqual([
+        { file: note, miyoScore: 0.5, snippet: null },
       ]);
     });
 
@@ -118,7 +415,7 @@ describe("searchNotesWithMiyo", () => {
         results: [chunk("Vault/Deleted.md", 0.95), chunk("Vault/Kept.md", 0.5)],
       });
 
-      await expect(searchNotesWithMiyo(vaultWith([kept]), "query", settings)).resolves.toEqual([
+      expect(filesOf(await searchNotesWithMiyo(vaultWith([kept]), "query", settings))).toEqual([
         kept,
       ]);
     });
@@ -133,9 +430,9 @@ describe("searchNotesWithMiyo", () => {
         ],
       });
 
-      await expect(
-        searchNotesWithMiyo(vaultWith([contact, chat]), "query", settings)
-      ).resolves.toEqual([contact, chat]);
+      expect(
+        filesOf(await searchNotesWithMiyo(vaultWith([contact, chat]), "query", settings))
+      ).toEqual([contact, chat]);
     });
 
     it("returns the shared empty list when nothing Miyo found can be opened", async () => {

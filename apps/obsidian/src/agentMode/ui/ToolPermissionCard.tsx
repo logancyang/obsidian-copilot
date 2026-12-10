@@ -116,7 +116,7 @@ export const ToolPermissionCard: React.FC<ToolPermissionCardProps> = ({
       </div>
 
       <div className="copilot-divider-t tw-flex tw-flex-wrap tw-items-center tw-justify-end tw-gap-2 tw-px-3 tw-py-2">
-        <TooltipProvider delayDuration={0}>
+        <TooltipProvider>
           {orderedOptions.map((option, index) => {
             const { code, description } = optionLabels[index];
             const button = (

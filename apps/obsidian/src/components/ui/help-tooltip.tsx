@@ -8,7 +8,6 @@ interface TooltipProps {
   content: React.ReactNode;
   children?: React.ReactNode;
   side?: "top" | "right" | "bottom" | "left";
-  delayDuration?: number;
   contentClassName?: string;
   buttonClassName?: string;
 }
@@ -17,7 +16,6 @@ export const HelpTooltip: React.FC<TooltipProps> = ({
   content,
   children,
   side = "bottom",
-  delayDuration = 0,
   contentClassName,
   buttonClassName,
 }) => {
@@ -41,7 +39,7 @@ export const HelpTooltip: React.FC<TooltipProps> = ({
   };
 
   return (
-    <TooltipProvider delayDuration={delayDuration}>
+    <TooltipProvider>
       <Tooltip
         open={showTooltip}
         onOpenChange={(open) => {

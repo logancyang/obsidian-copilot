@@ -169,6 +169,20 @@ describe("TurnTracker", () => {
       });
     });
 
+    describe("isTurnOpen()", () => {
+      it("reports open only between the turn's start and end, not while its send is pending or settling", () => {
+        const { tracker } = setup();
+        const { turnSend } = runningTurn(tracker, "p1", "t1");
+        expect(tracker.isTurnOpen()).toBe(true);
+
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+
+        expect(tracker.isTurnOpen()).toBe(false);
+        expect(tracker.isMainTurnRunning()).toBe(true);
+        tracker.endSend(turnSend.signal);
+      });
+    });
+
     describe("hasLastTurnFailed()", () => {
       it("reports a failure from a failed reply until the next send starts", () => {
         const { tracker } = setup();
@@ -179,6 +193,20 @@ describe("TurnTracker", () => {
         tracker.startSend();
 
         expect(tracker.hasLastTurnFailed()).toBe(false);
+      });
+    });
+
+    describe("getLastTurnError()", () => {
+      it("returns the failed reply's error until the next send starts (https://github.com/Brevilabs/obsidian-copilot-private/issues/1059)", () => {
+        const { tracker } = setup();
+        expect(tracker.getLastTurnError()).toBeNull();
+        tracker.openReply();
+
+        tracker.failReply(new Error("rate limited"));
+        expect(tracker.getLastTurnError()).toContain("rate limited");
+        tracker.startSend();
+
+        expect(tracker.getLastTurnError()).toBeNull();
       });
     });
 
@@ -620,6 +648,49 @@ describe("TurnTracker", () => {
         tracker.stop(false);
 
         await expect(outcome).resolves.toEqual({ stopReason: "cancelled" });
+      });
+    });
+
+    describe("whenReplyClosed()", () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1064 resolves once a stopped reply's file changes are captured, which Stop itself does not wait for", async () => {
+        const { deps, tracker } = setup();
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+        let finishCapture!: () => void;
+        deps.captureFileChanges.mockImplementationOnce(
+          (_files, messageId) =>
+            new Promise<boolean>((resolve) => {
+              finishCapture = () =>
+                resolve(
+                  deps.store.setFileChanges(messageId, [
+                    {
+                      path: "note.md",
+                      status: "modified",
+                      before: "a\n",
+                      after: "a\nb\n",
+                      additions: 1,
+                      deletions: 0,
+                    },
+                  ])
+                );
+            })
+        );
+
+        tracker.stop(false);
+        await outcome;
+        expect(deps.store.getMessage(replyId)?.fileChanges).toBeUndefined();
+        const replyClosed = tracker.whenReplyClosed();
+        finishCapture();
+        await replyClosed;
+
+        expect(deps.store.getMessage(replyId)?.fileChanges?.map((c) => c.path)).toEqual([
+          "note.md",
+        ]);
+      });
+
+      it("resolves at once when no reply has closed", async () => {
+        const { tracker } = setup();
+
+        await expect(tracker.whenReplyClosed()).resolves.toBeUndefined();
       });
     });
 

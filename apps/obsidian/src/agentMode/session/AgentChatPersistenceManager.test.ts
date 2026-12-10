@@ -728,6 +728,29 @@ describe("AgentChatPersistenceManager", () => {
       expect(app.files.get(saved!.path)!.contents).toBe(before);
     });
 
+    it("waits for Obsidian to re-read a note whose cache still holds the old archive state, so the Navigator dot stops counting the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      const file = app.files.get(saved!.path)!;
+      let cachedArchivedAt: number | undefined = undefined;
+      let reportStaleRead!: () => void;
+      const staleRead = new Promise<string>((resolve) => {
+        reportStaleRead = () => resolve("read the stale cache");
+      });
+      app.metadataCache.getFileCache.mockImplementation(() => {
+        if (cachedArchivedAt === undefined) reportStaleRead();
+        return { frontmatter: { archivedAt: cachedArchivedAt } };
+      });
+
+      const archiving = manager.setArchivedAt(saved!.path, 1_760_000_000_000);
+      const first = await Promise.race([staleRead, archiving.then(() => "resolved early")]);
+      cachedArchivedAt = 1_760_000_000_000;
+      app.metadataCache.trigger("changed", file);
+      await archiving;
+
+      expect(first).toBe("read the stale cache");
+      expect(app.metadataCache.listeners.size).toBe(0);
+    });
+
     it("unarchives a chat by removing the archivedAt key from its note's frontmatter", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       await manager.setArchivedAt(saved!.path, 1_760_000_000_000);
@@ -1338,6 +1361,55 @@ describe("AgentChatPersistenceManager", () => {
             comment: "Too soon",
           },
           { id: expect.any(String), sourceType: "chat", content: "Use Postgres" },
+        ],
+      });
+    });
+
+    it("saves a quoted note excerpt with its note, lines and comment, and reopens it as a note quote https://github.com/Brevilabs/obsidian-copilot-private/issues/1099", async () => {
+      const saved = await manager.saveSession(
+        [
+          {
+            ...makeMessage(USER_SENDER, ""),
+            context: {
+              notes: [],
+              urls: [],
+              selectedTextContexts: [
+                {
+                  id: "q1",
+                  sourceType: "note",
+                  quoted: true,
+                  noteTitle: "Launch",
+                  notePath: "Plans/Launch.md",
+                  startLine: 3,
+                  endLine: 4,
+                  content: "Ship on Friday",
+                  comment: "Too soon",
+                },
+              ],
+            },
+          },
+        ],
+        "claude"
+      );
+      const file = app.files.get(saved!.path)!;
+
+      const loaded = await manager.loadFile(file as unknown as TFile);
+
+      expect(loaded.messages[0].context).toEqual({
+        notes: [],
+        urls: [],
+        selectedTextContexts: [
+          {
+            id: expect.any(String),
+            sourceType: "note",
+            quoted: true,
+            noteTitle: "Launch",
+            notePath: "Plans/Launch.md",
+            startLine: 3,
+            endLine: 4,
+            content: "Ship on Friday",
+            comment: "Too soon",
+          },
         ],
       });
     });

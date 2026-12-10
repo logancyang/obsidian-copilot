@@ -293,6 +293,20 @@ describe("descriptor", () => {
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/379 exposes the configured Codex browser sign-in capability", () => {
       expect(CodexBackendDescriptor.auth).toBe(codexAuth);
     });
+    describe("initialEnabledModels()", () => {
+      it("turns on only the newest model of each Codex model line", () => {
+        const models = [
+          { baseModelId: "gpt-6.2-astra", name: "GPT-6.2-Astra" },
+          { baseModelId: "gpt-6-astra", name: "GPT-6-Astra" },
+          { baseModelId: "gpt-6-luna", name: "GPT-6-Luna" },
+        ];
+        expect(CodexBackendDescriptor.initialEnabledModels(models)).toEqual([
+          "gpt-6.2-astra",
+          "gpt-6-luna",
+        ]);
+      });
+    });
+
     describe("normalizeModelName()", () => {
       it("upper-cases the GPT prefix of a model name", () => {
         expect(CodexBackendDescriptor.normalizeModelName!("gpt-5.5")).toBe("GPT-5.5");

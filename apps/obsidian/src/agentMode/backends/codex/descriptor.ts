@@ -37,7 +37,7 @@ import { CODEX_BINARY_NAME } from "./cliSetup";
 import { buildCodexModeMapping, buildCodexModeState } from "./codexModeMapping";
 import { isSupportedCodexAcpPath, inspectCodexAcpPackage, CODEX_MIN_VERSION } from "./codexVersion";
 import { classifyBinaryInstall } from "@/agentMode/backends/shared/binaryCompatibility";
-import { urlDestination } from "@/modelManagement";
+import { newestModelPerFamily, urlDestination } from "@/modelManagement";
 import type { Destination } from "@/types/destination";
 
 const codexBinaryManager = new CodexBinaryManager();
@@ -100,11 +100,12 @@ export const CodexBackendDescriptor: BackendDescriptor = {
   restartOnManagedSkillsChange: false,
   restartOnProviderConfigChange: false,
   restartOnSystemPromptChange: true,
-  summarizesSessionTitle: false,
+  listsSummarizedSessionTitles: false,
   // Codex ends its turn on revise_plan without acting on the deny message.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/41
   planFeedbackDelivery: "next_turn",
   wire: codexWire,
+  initialEnabledModels: newestModelPerFamily,
   showModelDescriptions: true,
 
   getEnabledModelEntries(settings: CopilotSettings): EnabledModelEntry[] {
