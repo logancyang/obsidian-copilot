@@ -1,13 +1,12 @@
 import {
   AgentRoster,
-  type AgentRosterLayout,
   type LockedRoster,
   NewAgentButton,
   type NewAgentButtonProps,
   type RosterAgent,
 } from "@/agents/ui/AgentRoster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useState } from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/588";
@@ -18,7 +17,6 @@ const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issue
 const PIN_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1041";
 const COMPACT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1078";
 const HEADING_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/978";
-const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 
 function agent(name: string, title = `${name}'s job`): RosterAgent {
   return {
@@ -49,7 +47,6 @@ interface RenderOptions {
   needsSetup?: ReadonlySet<string>;
   emptyHero?: React.ReactNode;
   compact?: boolean;
-  layout?: AgentRosterLayout;
 }
 
 function renderRoster({
@@ -62,7 +59,6 @@ function renderRoster({
   needsSetup,
   emptyHero = <h2>What are you working on?</h2>,
   compact,
-  layout,
 }: RenderOptions = {}) {
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   const onSelect = jest.fn();
@@ -80,23 +76,14 @@ function renderRoster({
         onTogglePin={onTogglePin}
         locked={locked}
         needsSetup={needsSetup}
-        layout={layout}
       />
     </TooltipProvider>
   );
   return { onSelect, onTogglePin, unmount };
 }
 
-function StatefulRoster({
-  agents,
-  layout,
-  initialSlug = null,
-}: {
-  agents: readonly RosterAgent[];
-  layout?: AgentRosterLayout;
-  initialSlug?: string | null;
-}) {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug);
+function StatefulRoster({ agents }: { agents: readonly RosterAgent[] }) {
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   return (
     <TooltipProvider>
       <AgentRoster
@@ -105,7 +92,6 @@ function StatefulRoster({
         onSelect={setSelectedSlug}
         onTogglePin={() => {}}
         emptyHero={null}
-        layout={layout}
       />
     </TooltipProvider>
   );
@@ -117,20 +103,10 @@ function pickedAgent() {
   return { name: nameElement.textContent, nameElement, block, text: block.textContent };
 }
 
-function nameOf(element: Element): string {
-  const labelledBy = element.getAttribute("aria-labelledby");
-  return (
-    element.getAttribute("aria-label") ??
-    (labelledBy ? document.getElementById(labelledBy)?.textContent : null) ??
-    element.textContent ??
-    ""
-  );
-}
-
 function rowNames(): string[] {
   return within(screen.getByRole("group", { name: "Who do you want to talk to?" }))
     .getAllByRole("button")
-    .map(nameOf);
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "");
 }
 
 function pinned(agentToPin: RosterAgent, pinnedAt: number): RosterAgent {
@@ -140,7 +116,9 @@ function pinned(agentToPin: RosterAgent, pinnedAt: number): RosterAgent {
 function rowLayout(): string[] {
   const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
   return Array.from(row.children).map((cell) =>
-    cell.getAttribute("data-orientation") === "vertical" ? "|" : nameOf(cell)
+    cell.getAttribute("data-orientation") === "vertical"
+      ? "|"
+      : (cell.getAttribute("aria-label") ?? cell.textContent ?? "")
   );
 }
 
@@ -743,370 +721,6 @@ describe("AgentRoster", () => {
 
       expect(onOpenProfile).toHaveBeenCalledWith("kai");
       expect(onSelect).not.toHaveBeenCalled();
-    });
-    it(`on the row layout shows only the teammates' faces and New, with no Copilot and no large face, and the picked teammate's title under the row (${HOME_ISSUE})`, () => {
-      renderRoster({
-        layout: "row",
-        selectedSlug: "maya",
-        newAgent: NEW_AGENT,
-        onOpenProfile: jest.fn(),
-      });
-
-      expect(rowNames()).toEqual(["Coco", "Maya", "Leo", "New teammate"]);
-      expect(screen.queryByRole("button", { name: "Copilot" })).toBeNull();
-      expect(document.querySelector("img.tw-size-\\[88px\\]")).toBeNull();
-      const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
-      expect(row.nextElementSibling?.nextElementSibling?.textContent).toBe(
-        "Product critic. Pushes back on plans"
-      );
-    });
-
-    it(`on the row layout marks the picked teammate with the hover fill behind its cell and no accent ring (${HOME_ISSUE})`, () => {
-      renderRoster({ layout: "row", selectedSlug: "maya" });
-
-      const maya = screen.getByRole("button", { name: "Maya", pressed: true });
-      expect(maya.className).toContain("tw-bg-modifier-hover");
-      expect(maya.querySelector("img")?.className).not.toContain("tw-outline");
-      expect(
-        screen
-          .getByRole("button", { name: "Coco", pressed: false })
-          .classList.contains("tw-bg-modifier-hover")
-      ).toBe(false);
-    });
-
-    it(`on the row layout draws the design board's tiles: 58px cells 2px apart with 10px corners, 36px faces, names in regular 12px type even when picked, and the hover fill on hover (${HOME_ISSUE})`, () => {
-      renderRoster({ layout: "row", selectedSlug: "maya", newAgent: NEW_AGENT });
-
-      const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
-      expect(row.classList.contains("tw-gap-0.5")).toBe(true);
-      const maya = screen.getByRole("button", { name: "Maya", pressed: true });
-      const coco = screen.getByRole("button", { name: "Coco", pressed: false });
-      for (const cell of [maya, coco]) {
-        expect(cell.classList.contains("tw-w-[58px]")).toBe(true);
-        expect(cell.classList.contains("tw-rounded-[10px]")).toBe(true);
-        expect(cell.classList.contains("tw-pt-1.5")).toBe(true);
-        expect(cell.classList.contains("tw-pb-[5px]")).toBe(true);
-        expect(cell.classList.contains("tw-gap-[5px]")).toBe(true);
-        expect(cell.classList.contains("tw-text-ui-smaller")).toBe(true);
-        expect(cell.classList.contains("tw-font-normal")).toBe(true);
-        expect(cell.classList.contains("hover:tw-bg-modifier-hover")).toBe(true);
-        expect(cell.querySelector("img")?.classList.contains("tw-size-9")).toBe(true);
-        expect(cell.lastElementChild?.className).not.toContain("tw-font-semibold");
-      }
-      const seat = screen.getByRole("button", { name: "New teammate" }).firstElementChild;
-      expect(seat?.classList.contains("tw-size-9")).toBe(true);
-      expect(seat?.classList.contains("tw-border-dashed")).toBe(true);
-      expect(seat?.classList.contains("tw-border-[color:var(--text-faint)]")).toBe(true);
-    });
-
-    it(`on the row layout keeps 6px clear at each side and below the row, inside which the 363px row of a 375px pane fits four teammates, +N More and New, and the 288px row of a 300px pane fits two, as 58px cells 2px apart allow (${HOME_ISSUE})`, () => {
-      const { unmount } = renderRoster({
-        layout: "row",
-        agents: TWELVE,
-        selectedSlug: "coco",
-        width: 363,
-        newAgent: NEW_AGENT,
-      });
-      const area = screen.getByRole("group").parentElement;
-      expect(area?.classList.contains("tw-px-1.5")).toBe(true);
-      expect(area?.classList.contains("tw-pb-1.5")).toBe(true);
-      expect(rowNames()).toEqual([
-        "Coco",
-        "Maya",
-        "Leo",
-        "Nora",
-        "Show 8 more teammates",
-        "New teammate",
-      ]);
-      unmount();
-
-      renderRoster({
-        layout: "row",
-        agents: TWELVE,
-        selectedSlug: "coco",
-        width: 288,
-        newAgent: NEW_AGENT,
-      });
-      expect(rowNames()).toEqual(["Coco", "Maya", "Show 10 more teammates", "New teammate"]);
-    });
-
-    it(`on the row layout sits the picked teammate's title right under the row as a 24px button with 6px corners in muted 13px type that fills on hover (${HOME_ISSUE})`, () => {
-      renderRoster({ layout: "row", selectedSlug: "maya", onOpenProfile: jest.fn() });
-
-      const title = screen.getByRole("button", { name: "Product critic. Pushes back on plans" });
-      for (const name of [
-        "tw-h-6",
-        "tw-rounded-[6px]",
-        "tw-px-1.5",
-        "tw-gap-1",
-        "tw-text-ui-small",
-        "tw-text-muted",
-        "hover:tw-bg-modifier-hover",
-      ]) {
-        expect(title.classList.contains(name)).toBe(true);
-      }
-      expect(title.classList.contains("tw-mt-1")).toBe(false);
-    });
-
-    it(`on the row layout names New, +N More and a locked face to screen readers through a hidden label, with no aria-label or title that Obsidian would show as a tooltip (${HOME_ISSUE})`, () => {
-      renderRoster({
-        layout: "row",
-        agents: FIVE,
-        selectedSlug: "coco",
-        width: 300,
-        newAgent: NEW_AGENT,
-        needsSetup: new Set(["leo"]),
-      });
-
-      expect(rowNames()).toEqual([
-        "Coco",
-        "Maya",
-        "Leo · Needs setup",
-        "Show 2 more teammates",
-        "New teammate",
-      ]);
-      for (const name of ["Leo · Needs setup", "Show 2 more teammates", "New teammate"]) {
-        expect(screen.getByRole("button", { name })).not.toBeNull();
-      }
-      const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
-      for (const button of within(row).getAllByRole("button")) {
-        expect(button.hasAttribute("aria-label")).toBe(false);
-        expect(button.querySelector("[title]")).toBeNull();
-      }
-    });
-
-    it(`on the row layout shows no tooltip when a face is focused, hovered or locked, since each face shows its name and the picked one's title sits under the row (${HOME_ISSUE})`, () => {
-      renderRoster({ layout: "row", selectedSlug: "coco", needsSetup: new Set(["leo"]) });
-
-      for (const name of ["Maya", "Leo · Needs setup"]) {
-        const face = screen.getByRole("button", { name });
-        fireEvent.focus(face);
-        fireEvent.pointerMove(face, { pointerType: "mouse" });
-      }
-
-      expect(screen.queryByRole("tooltip")).toBeNull();
-    });
-
-    it(`on the row layout rings a keyboard-focused face, New, +N More and the title under the row in the accent color inside its edge, with no fill of its own, so focus never looks picked (${HOME_ISSUE})`, () => {
-      renderRoster({
-        layout: "row",
-        agents: TWELVE,
-        selectedSlug: "coco",
-        width: 300,
-        newAgent: NEW_AGENT,
-        onOpenProfile: jest.fn(),
-      });
-
-      for (const name of [
-        "Coco",
-        "Maya",
-        "Show 9 more teammates",
-        "New teammate",
-        "Keeps the whole vault in view",
-      ]) {
-        const button = screen.getByRole("button", { name });
-        for (const focusClass of [
-          "focus-visible:tw-outline-none",
-          "focus-visible:tw-ring-2",
-          "focus-visible:tw-ring-inset",
-          "focus-visible:tw-ring-ring",
-        ]) {
-          expect(button.classList.contains(focusClass)).toBe(true);
-        }
-        expect(button.className).not.toMatch(/focus(-visible)?:tw-bg-/);
-      }
-    });
-
-    it(`on the row layout picks a face chosen with Enter or Space and keeps focus on it (${HOME_ISSUE})`, () => {
-      const { onSelect } = renderRoster({ layout: "row", selectedSlug: "coco" });
-      const maya = screen.getByRole("button", { name: "Maya" });
-      maya.focus();
-
-      fireEvent.keyDown(maya, { key: "Enter" });
-      fireEvent.keyDown(maya, { key: " " });
-
-      expect(onSelect.mock.calls).toEqual([["maya"], ["maya"]]);
-      expect(document.activeElement).toBe(maya);
-      expect(screen.queryByRole("menu")).toBeNull();
-    });
-
-    it(`on the row layout returns focus to +N More once a teammate picked from it with the keyboard has moved into the row (${HOME_ISSUE})`, async () => {
-      jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
-      render(<StatefulRoster agents={TWELVE} layout="row" initialSlug="coco" />);
-      const more = screen.getByRole("button", { name: "Show 8 more teammates" });
-      more.focus();
-
-      fireEvent.keyDown(more, { key: "Enter" });
-      const ada = screen.getByRole("menuitem", { name: /Ada/ });
-      ada.focus();
-      fireEvent.keyDown(ada, { key: "Enter" });
-
-      expect(screen.getByRole("button", { name: "Ada", pressed: true })).not.toBeNull();
-      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-      expect(document.activeElement).toBe(more);
-    });
-
-    it(`on the row layout opens a face's Pin and Edit profile menu from the keyboard with the context-menu key, Shift+F10 or the down arrow, since macOS sends no context-menu event for a key (${HOME_ISSUE})`, () => {
-      const { unmount } = renderRoster({
-        layout: "row",
-        selectedSlug: "coco",
-        onOpenProfile: jest.fn(),
-      });
-      for (const key of [
-        { key: "ContextMenu" },
-        { key: "F10", shiftKey: true },
-        { key: "ArrowDown" },
-      ]) {
-        const maya = screen.getByRole("button", { name: "Maya" });
-        fireEvent.keyDown(maya, key);
-        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-          "Pin",
-          "Edit profile",
-        ]);
-        fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-        expect(screen.queryByRole("menu")).toBeNull();
-      }
-      unmount();
-
-      renderRoster({ layout: "row", locked: { onOpen: jest.fn(), note: null } });
-      fireEvent.keyDown(screen.getByRole("button", { name: "Maya · Supporter preview" }), {
-        key: "ContextMenu",
-      });
-      expect(screen.queryByRole("menu")).toBeNull();
-    });
-
-    it(`on the row layout opens the picked teammate's profile from its title under the row (${HOME_ISSUE})`, () => {
-      const onOpenProfile = jest.fn();
-      const { onSelect } = renderRoster({ layout: "row", selectedSlug: "maya", onOpenProfile });
-
-      fireEvent.click(screen.getByRole("button", { name: "Product critic. Pushes back on plans" }));
-
-      expect(onOpenProfile).toHaveBeenCalledWith("maya");
-      expect(onSelect).not.toHaveBeenCalled();
-    });
-
-    it(`on the row layout shows the greeting it is given above Copilot, picked with the hover fill, and New while there are no teammates (${HOME_ISSUE})`, () => {
-      renderRoster({
-        layout: "row",
-        agents: [],
-        newAgent: NEW_AGENT,
-        emptyHero: <h2>What can I do for you?</h2>,
-      });
-
-      expect(screen.getByRole("heading", { name: "What can I do for you?" })).not.toBeNull();
-      expect(rowNames()).toEqual(["Copilot", "New teammate"]);
-      const copilot = screen.getByRole("button", { name: "Copilot", pressed: true });
-      expect(copilot.className).toContain("tw-bg-modifier-hover");
-      expect(copilot.firstElementChild?.className).not.toContain("tw-outline");
-    });
-
-    it(`on the row layout draws the design board's larger tiles while there are no teammates: 68px cells and Copilot as a 40px rounded square tinted with the text color, with 8px under the row (${HOME_ISSUE})`, () => {
-      renderRoster({ layout: "row", agents: [], newAgent: NEW_AGENT, emptyHero: null });
-
-      expect(screen.getByRole("group").parentElement?.classList.contains("tw-pb-2")).toBe(true);
-
-      const copilot = screen.getByRole("button", { name: "Copilot", pressed: true });
-      expect(copilot.classList.contains("tw-w-[68px]")).toBe(true);
-      expect(copilot.classList.contains("tw-pt-2")).toBe(true);
-      expect(copilot.classList.contains("tw-gap-[7px]")).toBe(true);
-      const tileFace = copilot.firstElementChild;
-      expect(tileFace?.classList.contains("tw-size-10")).toBe(true);
-      expect(tileFace?.classList.contains("tw-rounded-[10px]")).toBe(true);
-      expect(
-        tileFace?.classList.contains("tw-bg-[color-mix(in_srgb,var(--text-normal)_7%,transparent)]")
-      ).toBe(true);
-      expect(
-        screen
-          .getByRole("button", { name: "New teammate" })
-          .firstElementChild?.classList.contains("tw-size-10")
-      ).toBe(true);
-    });
-
-    it(`on the row layout fits one more teammate in place of Copilot before moving the rest into +N More (${HOME_ISSUE})`, () => {
-      renderRoster({
-        layout: "row",
-        agents: TWELVE,
-        selectedSlug: "coco",
-        width: 300,
-        newAgent: NEW_AGENT,
-      });
-
-      expect(rowNames()).toEqual(["Coco", "Maya", "Leo", "Show 9 more teammates", "New teammate"]);
-      openMoreMenu(9);
-      expect(screen.getAllByRole("menuitem")).toHaveLength(9);
-    });
-
-    it(`on the row layout draws a divider only between pinned and other teammates (${HOME_ISSUE})`, () => {
-      const { unmount } = renderRoster({ layout: "row", selectedSlug: "coco" });
-      expect(rowLayout()).toEqual(["Coco", "Maya", "Leo"]);
-      unmount();
-
-      renderRoster({ layout: "row", selectedSlug: "coco", agents: [pinned(LEO, 1), COCO, MAYA] });
-      expect(rowLayout()).toEqual(["Leo", "|", "Coco", "Maya"]);
-    });
-
-    it(`on the row layout brings Copilot back to the row, picked, when no teammate can be picked because every teammate needs setup (${HOME_ISSUE})`, () => {
-      renderRoster({ layout: "row", needsSetup: new Set(["coco", "maya", "leo"]) });
-
-      expect(rowLayout()).toEqual([
-        "Copilot",
-        "|",
-        "Coco · Needs setup",
-        "Maya · Needs setup",
-        "Leo · Needs setup",
-      ]);
-      expect(screen.getByRole("button", { name: "Copilot", pressed: true }).className).toContain(
-        "tw-bg-modifier-hover"
-      );
-    });
-
-    it(`on the row layout opens Pin and Edit profile when a face is right-clicked (${HOME_ISSUE})`, () => {
-      const onOpenProfile = jest.fn();
-      const { onTogglePin } = renderRoster({ layout: "row", selectedSlug: "coco", onOpenProfile });
-      const maya = screen.getByRole("button", { name: "Maya" });
-
-      fireEvent.contextMenu(maya);
-      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-        "Pin",
-        "Edit profile",
-      ]);
-      fireEvent.click(screen.getByRole("menuitem", { name: "Pin" }));
-
-      expect(onTogglePin).toHaveBeenCalledWith(MAYA);
-    });
-
-    it(`on the row layout greys a teammate that cannot chat, with its lock, opens its profile when clicked, and adds no line under the row (${HOME_ISSUE})`, () => {
-      const onOpenProfile = jest.fn();
-      const { onSelect } = renderRoster({
-        layout: "row",
-        selectedSlug: "coco",
-        onOpenProfile,
-        needsSetup: new Set(["leo"]),
-      });
-      const leo = screen.getByRole("button", { name: "Leo · Needs setup" });
-      expect(leo.querySelector("img")?.className).toContain("tw-grayscale");
-
-      fireEvent.click(leo);
-
-      expect(onOpenProfile).toHaveBeenCalledWith("leo");
-      expect(onSelect).not.toHaveBeenCalled();
-      const row = screen.getByRole("group", { name: "Who do you want to talk to?" });
-      const underRow = Array.from(row.parentElement?.children ?? []).filter((el) => el !== row);
-      expect(underRow.map((el) => el.textContent).join("")).not.toContain("Needs setup");
-    });
-
-    it(`on the row layout says nothing under the row while teammates are locked by the license, keeps Copilot picked in the row, and opens a face's locked profile (${HOME_ISSUE})`, () => {
-      const onOpenLocked = jest.fn();
-      renderRoster({
-        layout: "row",
-        selectedSlug: "maya",
-        locked: { onOpen: onOpenLocked, note: "Your teammates need a valid Supporter license." },
-      });
-
-      expect(screen.queryByText("Your teammates need a valid Supporter license.")).toBeNull();
-      expect(screen.getByRole("button", { pressed: true }).textContent).toBe("Copilot");
-      fireEvent.click(screen.getByRole("button", { name: "Maya · Supporter preview" }));
-      expect(onOpenLocked).toHaveBeenCalledWith("maya");
     });
   });
 

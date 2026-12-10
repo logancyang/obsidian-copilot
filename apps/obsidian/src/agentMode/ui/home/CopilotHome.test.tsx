@@ -25,9 +25,11 @@ const mockUseTeammates = jest.fn(
 );
 const mockOpenProfile = jest.fn();
 const LOCKED_ROSTER = { onOpen: jest.fn() };
-const mockFaces = jest.fn((_props: React.ComponentProps<CopilotHomeFeatures["Faces"]>) => (
-  <div role="group" aria-label="Row of faces" />
-));
+const mockTeammatePicker = jest.fn(
+  (_props: React.ComponentProps<CopilotHomeFeatures["TeammatePicker"]>) => (
+    <button type="button">Maya</button>
+  )
+);
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
@@ -36,8 +38,9 @@ const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
   useTeammates: (...args) => mockUseTeammates(...args),
   useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat, lockedRoster: LOCKED_ROSTER }),
-  Faces: (props) => mockFaces(props),
+  TeammatePicker: (props) => mockTeammatePicker(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
+  teammateTitle: (teammate) => teammate.title,
   useProject: (projectId) =>
     projectId === "fall-launch"
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
@@ -84,22 +87,10 @@ function chatViewProps(): Partial<AgentChatViewProps> {
   return mockChatView.mock.lastCall?.[0] ?? {};
 }
 
-class FakeResizeObserver {
-  observe(): void {}
-  disconnect(): void {}
-}
-
 describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
-    (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
-    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
-  });
-
-  afterEach(() => {
-    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
-    jest.restoreAllMocks();
   });
 
   describe("CopilotHome()", () => {
@@ -152,16 +143,22 @@ describe("CopilotHome", () => {
       expect(screen.getByTestId("chat-view")).toBe(chatView);
     });
 
-    it(`shows the row of faces on the home with the picked teammate, the profile and the lock, and keeps a teammate picked (${ISSUE})`, () => {
+    it(`puts the teammate button, with the picked teammate, the profile and the lock, below the greeting on the line above the input, and keeps a teammate picked (${ISSUE})`, () => {
       mockTeammates = WITH_TEAMMATES;
       renderHome(false);
 
-      expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
-      expect(mockFaces).toHaveBeenLastCalledWith({
+      const greeting = screen.getByText("What can I do for you?");
+      const button = screen.getByRole("button", { name: "Maya" });
+      expect(
+        greeting.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(mockTeammatePicker).toHaveBeenLastCalledWith({
         teammates: WITH_TEAMMATES,
         store: undefined,
         openProfile: mockOpenProfile,
         locked: LOCKED_ROSTER,
+        teammateTitle: FEATURES.teammateTitle,
+        focusInput: expect.any(Function) as () => void,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -171,14 +168,14 @@ describe("CopilotHome", () => {
       );
     });
 
-    it(`greets a user with no teammates above the row of faces, and nobody once a teammate exists (${ISSUE})`, () => {
+    it(`greets with What can I do for you? with or without teammates (${ISSUE})`, () => {
       renderHome(false);
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       cleanup();
 
       mockTeammates = WITH_TEAMMATES;
       renderHome(false);
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
     it(`asks the chat view to name Copilot in the input's hint while Copilot is picked (${ISSUE})`, () => {
