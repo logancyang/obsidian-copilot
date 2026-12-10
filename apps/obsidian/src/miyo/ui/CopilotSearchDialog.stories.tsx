@@ -133,7 +133,11 @@ function chatEntry(
 }
 
 const ACTIONS: readonly CopilotSearchEntry[] = [
-  actionEntry("New chat", <MessageSquarePlus className="tw-size-4" />, "Starts a new chat."),
+  actionEntry(
+    "New chat",
+    <MessageSquarePlus className="tw-size-4" />,
+    "Starts a chat with Copilot. Type a message here to send it as the chat's first message."
+  ),
   actionEntry(
     "New teammate",
     <Plus className="tw-size-4" />,
@@ -149,7 +153,7 @@ const ACTIONS: readonly CopilotSearchEntry[] = [
     <Files className="tw-size-4" />,
     "Shows the notes related to the note you have open."
   ),
-  actionEntry("Copilot settings", <Settings className="tw-size-4" />, "Opens Copilot's settings."),
+  actionEntry("Copilot settings", <Settings className="tw-size-4" />, "Opens Copilot settings."),
 ];
 
 const RECENT_CHATS: readonly CopilotSearchEntry[] = [
@@ -200,12 +204,12 @@ const LAUNCH_ACTIONS: readonly CopilotSearchEntry[] = [
   actionEntry(
     "New chat: launch",
     <MessageSquarePlus className="tw-size-4" />,
-    "Starts a chat and sends “launch”."
+    "Starts a chat with Copilot and sends “launch”."
   ),
   actionEntry(
     "New chat in Fall launch",
     <Folder className="tw-size-4" />,
-    "Starts a chat in Fall launch."
+    "Starts a chat with Copilot in Fall launch."
   ),
 ];
 
@@ -401,7 +405,7 @@ export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
 const NEW_CHAT_ZEBRA = actionEntry(
   "New chat: zebra crossing",
   <MessageSquarePlus className="tw-size-4" />,
-  "Starts a chat and sends “zebra crossing”."
+  "Starts a chat with Copilot and sends “zebra crossing”."
 );
 
 export const NewHomeNothingMatches: StoryObj<CopilotSearchDialogProps> = {

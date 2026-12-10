@@ -166,7 +166,7 @@ export async function createCopilotSearchHome(
       "new-chat",
       <MessageSquarePlus className={ICON_CLASS} />,
       "New chat",
-      "Starts a new chat.",
+      "Starts a chat with Copilot. Type a message here to send it as the chat's first message.",
       () => plugin.newAgentChat()
     ),
     // A license without Copilot Teammates cannot make a teammate, so the window offers New teammate only when the feature is there.
@@ -204,7 +204,7 @@ export async function createCopilotSearchHome(
       "copilot-settings",
       <Settings className={ICON_CLASS} />,
       "Copilot settings",
-      "Opens Copilot's settings.",
+      "Opens Copilot settings.",
       (ownerWindow) => plugin.openCopilotSettings(ownerWindow)
     ),
   ];
@@ -214,7 +214,7 @@ export async function createCopilotSearchHome(
       `new-chat:${words}`,
       <MessageSquarePlus className={ICON_CLASS} />,
       `New chat: ${words}`,
-      `Starts a chat and sends “${words}”.`,
+      `Starts a chat with Copilot and sends “${words}”.`,
       async () => {
         await plugin.activateAgentView();
         const session = await manager.createSession();
@@ -228,7 +228,7 @@ export async function createCopilotSearchHome(
       `new-chat-in:${project.id}`,
       <Folder className={ICON_CLASS} />,
       `New chat in ${project.name}`,
-      `Starts a chat in ${project.name}.`,
+      `Starts a chat with Copilot in ${project.name}.`,
       async () => {
         await plugin.activateAgentView();
         await manager.enterProject(project.id);

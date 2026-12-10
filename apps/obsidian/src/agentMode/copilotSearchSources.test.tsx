@@ -267,7 +267,25 @@ describe("copilotSearchSources", () => {
         "New project",
         "New chat: new",
       ]);
-      expect(home.actions("launch")[0].body).toBe("Starts a chat and sends “launch”.");
+    });
+
+    it(`describes each action in its preview: who a new chat is with, and that typed words are sent as its first message (${ISSUE})`, async () => {
+      const home = await setUp().load();
+      const bodies = Object.fromEntries(
+        [...home.actions(""), ...home.actions("fall")].map(({ title, body }) => [title, body])
+      );
+
+      expect(bodies).toEqual({
+        "New chat":
+          "Starts a chat with Copilot. Type a message here to send it as the chat's first message.",
+        "New teammate":
+          "Makes a teammate with its own name, face and instruction, then starts a chat with it.",
+        "New project": "Makes a project and starts a chat in it.",
+        "Open Relevant Notes": "Shows the notes related to the note you have open.",
+        "Copilot settings": "Opens Copilot settings.",
+        "New chat: fall": "Starts a chat with Copilot and sends “fall”.",
+        "New chat in Fall launch": "Starts a chat with Copilot in Fall launch.",
+      });
     });
 
     it(`leaves out New teammate while Copilot Teammates is not available to this license (${ISSUE})`, async () => {
