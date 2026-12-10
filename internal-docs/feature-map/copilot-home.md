@@ -31,4 +31,4 @@ With a Supporter license, Copilot Chat opens on the Copilot home in place of the
 ## Gotchas
 
 - A chat left by `New chat` has no tab to return to it, so it keeps its agent running only until it has sat unused for an hour.
-- When the stored license has expired and is renewed online at startup, the start screen shows until the renewal finishes, then the Copilot home replaces it.
+- When the stored license has expired, Copilot Chat keeps the layout this device showed last until a license check gets an answer from the server. A renewed license keeps or changes the layout by what it grants; a refused one shows the start screen with chat tabs. Offline, the layout stays as it was.
