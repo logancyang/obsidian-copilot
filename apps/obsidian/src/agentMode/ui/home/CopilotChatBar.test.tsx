@@ -94,12 +94,14 @@ describe("CopilotChatBar", () => {
       expect(onBack).toHaveBeenCalledTimes(1);
     });
 
-    it(`shows the teammate's name and title when pointing at the face, and opens the teammate's profile from it (${ISSUE})`, async () => {
+    it(`shows the teammate's name, title and the chat they are working in when pointing at the face, and opens the teammate's profile from it (${ISSUE})`, async () => {
       const { onOpenProfile } = renderBar();
       const face = screen.getByRole("button", { name: "Maya" });
 
       fireEvent.focus(face);
-      expect((await screen.findByRole("tooltip")).textContent).toBe("MayaResearch partner");
+      expect((await screen.findByRole("tooltip")).textContent).toBe(
+        "MayaResearch partnerWorking with you in Pricing page copy"
+      );
       fireEvent.click(face);
 
       expect(onOpenProfile).toHaveBeenCalledTimes(1);

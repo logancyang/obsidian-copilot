@@ -68,7 +68,12 @@ export function CopilotChatBar({
               <ChevronLeft className="tw-size-[18px]" />
             </Button>
             {teammate ? (
-              <ChatFace item={{ backendId }} teammate={teammate} onOpenProfile={onOpenProfile} />
+              <ChatFace
+                item={{ backendId }}
+                teammate={teammate}
+                onOpenProfile={onOpenProfile}
+                chatTitle={title}
+              />
             ) : (
               <AgentIcon className="tw-size-3.5 tw-shrink-0" />
             )}

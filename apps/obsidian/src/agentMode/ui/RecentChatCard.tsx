@@ -263,7 +263,8 @@ export function ChatFace({
   item,
   teammate,
   onOpenProfile,
-}: ChatFaceProps & { onOpenProfile?: () => void }): React.ReactElement {
+  chatTitle,
+}: ChatFaceProps & { onOpenProfile?: () => void; chatTitle?: string }): React.ReactElement {
   const face = (className: string) => (
     <ChatAvatar
       item={item}
@@ -276,7 +277,7 @@ export function ChatFace({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* In a chat's top bar the face opens the teammate's profile, and its card drops under the bar.
+        {/* In a chat's top bar the face opens the teammate's profile, and its card drops under the bar and names the chat.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
         {onOpenProfile ? (
           <Button
@@ -306,6 +307,11 @@ export function ChatFace({
           </span>
           {teammate?.title && (
             <span className="tw-text-ui-smaller tw-text-muted">{teammate.title}</span>
+          )}
+          {chatTitle && (
+            <span className="tw-text-ui-smaller tw-text-faint">
+              Working with you in {chatTitle}
+            </span>
           )}
         </span>
       </TooltipContent>
