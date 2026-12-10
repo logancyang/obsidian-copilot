@@ -21,6 +21,7 @@ import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { useChatInputAutoFocus } from "@/agentMode/ui/hooks/useChatInputAutoFocus";
 import { useComposerFocusAfterLandingSend } from "@/agentMode/ui/hooks/useComposerFocusAfterLandingSend";
+import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import { useComposerFocusAfterTaskView } from "@/agentMode/ui/hooks/useComposerFocusAfterTaskView";
 import { useAgentModelPicker } from "@/agentMode/ui/useAgentModelPicker";
 import { useAgentModePicker } from "@/agentMode/ui/useAgentModePicker";
@@ -191,11 +192,13 @@ export function AgentChatView({
     }
   }, [manager]);
 
+  const focusAfterNewChat = useComposerFocusAfterNewChat(sessionId);
   const handleNewChat = useCallback(() => {
     if (manager.getIsStarting()) return;
     const active = manager.getActiveSession();
     if (!active || !active.hasUserVisibleMessages()) return;
     const oldId = active.internalId;
+    focusAfterNewChat();
     void (async () => {
       try {
         await manager.startNewChatInPlace(oldId, active.backendId);
@@ -204,7 +207,7 @@ export function AgentChatView({
         new Notice("Failed to start a new chat. Please try again.");
       }
     })();
-  }, [manager]);
+  }, [manager, focusAfterNewChat]);
 
   const handleContinueFrom = useCallback(
     (messageId: string) =>
