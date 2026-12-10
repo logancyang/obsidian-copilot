@@ -9,24 +9,29 @@ type App = AgentChatViewProps["plugin"]["app"];
 
 const NONE: ReadonlySet<string> = Object.freeze(new Set<string>());
 
-function readBookmarkedUrls(app: App): ReadonlySet<string> {
-  return getUrlBookmarks(app)?.urls() ?? NONE;
+function readBookmarkTargets(app: App): ReadonlySet<string> {
+  return getUrlBookmarks(app)?.targets() ?? NONE;
 }
 
 export function useBookmarkedChatIds(
   app: App,
   items: readonly ChatHistoryItem[]
 ): ReadonlySet<string> {
-  const [urls, setUrls] = useState(() => readBookmarkedUrls(app));
-  useEffect(() => subscribeToBookmarks(app, () => setUrls(readBookmarkedUrls(app))), [app]);
+  const [targets, setTargets] = useState(() => readBookmarkTargets(app));
+  useEffect(() => subscribeToBookmarks(app, () => setTargets(readBookmarkTargets(app))), [app]);
   return useMemo(() => {
-    if (urls.size === 0) return NONE;
+    if (targets.size === 0) return NONE;
     const vault = app.vault.getName();
     const ids = new Set<string>();
     for (const item of items) {
       const epoch = parseChatTimestamp(app.metadataCache.getCache(item.id)?.frontmatter?.epoch);
-      if (epoch && urls.has(buildChatDeepLink(vault, `epoch:${epoch}`))) ids.add(item.id);
+      if (
+        epoch &&
+        (targets.has(item.id) || targets.has(buildChatDeepLink(vault, `epoch:${epoch}`)))
+      ) {
+        ids.add(item.id);
+      }
     }
     return ids.size === 0 ? NONE : ids;
-  }, [app, items, urls]);
+  }, [app, items, targets]);
 }

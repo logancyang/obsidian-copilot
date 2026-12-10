@@ -6,7 +6,7 @@ export interface UrlBookmarks {
   has(url: string): boolean;
   add(url: string, title: string): void;
   remove(url: string): void;
-  urls(): ReadonlySet<string>;
+  targets(): ReadonlySet<string>;
 }
 
 function getBookmarksPlugin(app: App, lookup: "getPluginById" | "getEnabledPluginById"): unknown {
@@ -24,15 +24,15 @@ function findUrlBookmark(items: unknown, url: string): unknown {
   return undefined;
 }
 
-function collectUrls(items: unknown, urls: Set<string>): Set<string> {
-  if (!Array.isArray(items)) return urls;
+function collectTargets(items: unknown, targets: Set<string>): Set<string> {
+  if (!Array.isArray(items)) return targets;
   for (const item of items) {
     const type = readProperty(item, "type");
-    const url = readProperty(item, "url");
-    if (type === "url" && typeof url === "string") urls.add(url);
-    if (type === "group") collectUrls(readProperty(item, "items"), urls);
+    const target = readProperty(item, type === "file" ? "path" : "url");
+    if ((type === "url" || type === "file") && typeof target === "string") targets.add(target);
+    if (type === "group") collectTargets(readProperty(item, "items"), targets);
   }
-  return urls;
+  return targets;
 }
 
 export function getUrlBookmarks(app: App): UrlBookmarks | null {
@@ -59,7 +59,7 @@ export function getUrlBookmarks(app: App): UrlBookmarks | null {
       const item = findBookmark(url);
       if (item) callMethod(instance, "removeItem", item);
     },
-    urls: () => collectUrls(instance.items, new Set()),
+    targets: () => collectTargets(instance.items, new Set()),
   };
 }
 

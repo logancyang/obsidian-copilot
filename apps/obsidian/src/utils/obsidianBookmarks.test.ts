@@ -10,6 +10,8 @@ import type { App } from "obsidian";
 interface FakeItem {
   type: string;
   url?: string;
+  path?: string;
+  query?: string;
   title?: string;
   ctime?: number;
   items?: FakeItem[];
@@ -99,20 +101,25 @@ describe("obsidianBookmarks", () => {
       expect(group.items).toEqual([]);
     });
 
-    it("lists every URL bookmark, those inside bookmark groups included, and no file, folder or search bookmark", () => {
+    it(`lists every URL bookmark and the path of every bookmarked file, those inside bookmark groups included, and no folder or search bookmark (${ISSUE_1135})`, () => {
       const nested: FakeItem = { type: "url", url: "https://example.com", title: "Docs" };
       const bookmarks = requireUrlBookmarks(
         appWithBookmarks(
           makeBookmarksInstance([
             { type: "url", url: CHAT_URL, title: "Plan" },
             { type: "group", title: "Reading", items: [nested] },
-            { type: "folder", title: "Chats" },
-            { type: "file", title: "copilot/chats/plan.md" },
+            { type: "folder", path: "copilot/chats" },
+            { type: "search", query: "plan" },
+            { type: "file", path: "copilot/chats/plan.md" },
           ])
         )
       );
 
-      expect([...bookmarks.urls()]).toEqual([CHAT_URL, "https://example.com"]);
+      expect([...bookmarks.targets()]).toEqual([
+        CHAT_URL,
+        "https://example.com",
+        "copilot/chats/plan.md",
+      ]);
     });
 
     it("removes nothing when no bookmark points at the URL", () => {
