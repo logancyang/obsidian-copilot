@@ -83,7 +83,7 @@ function HomeFacesStory(props: HomeFacesStoryProps) {
   }, [props.open]);
   return (
     <TooltipProvider>
-      <div ref={ref} className="tw-size-full">
+      <div ref={ref} className="tw-size-full tw-p-3">
         <CopilotHomeFrame showTopLine onOpenCopilotSearch={() => {}} onOpenSettings={() => {}}>
           <CopilotHomeStart greeting={props.agents.length === 0}>
             <CopilotHomeFaces

@@ -199,11 +199,10 @@ export function AgentRoster({
   }
 
   // The Copilot home says who is picked by the row alone, with the picked teammate's title under it, and has no line for a lock.
-  // Its row reaches 6px from the pane's edges, as on the design board, inside the 12px the chat view keeps.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   if (layout === "row") {
     return (
-      <div className="-tw-mx-1.5 tw-flex tw-min-w-0 tw-flex-col tw-items-center tw-pb-1.5">
+      <div className="tw-flex tw-min-w-0 tw-flex-col tw-items-center tw-pb-1.5">
         {row}
         <span id={labelId} hidden>
           {ROSTER_QUESTION}

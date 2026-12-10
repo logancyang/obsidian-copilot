@@ -799,29 +799,22 @@ describe("AgentRoster", () => {
       expect(seat?.classList.contains("tw-border-[color:var(--text-faint)]")).toBe(true);
     });
 
-    it(`on the row layout fits four teammates, +N More and New in the 363px row of a 375px pane, and two in the 288px row of a 300px pane, as 58px cells 2px apart allow (${HOME_ISSUE})`, () => {
+    it(`on the row layout fits three teammates, +N More and New in the 351px row of a 375px pane, and two in the 276px row of a 300px pane, as 58px cells 2px apart allow (${HOME_ISSUE})`, () => {
       const { unmount } = renderRoster({
         layout: "row",
         agents: TWELVE,
         selectedSlug: "coco",
-        width: 363,
+        width: 351,
         newAgent: NEW_AGENT,
       });
-      expect(rowNames()).toEqual([
-        "Coco",
-        "Maya",
-        "Leo",
-        "Nora",
-        "Show 8 more teammates",
-        "New teammate",
-      ]);
+      expect(rowNames()).toEqual(["Coco", "Maya", "Leo", "Show 9 more teammates", "New teammate"]);
       unmount();
 
       renderRoster({
         layout: "row",
         agents: TWELVE,
         selectedSlug: "coco",
-        width: 288,
+        width: 276,
         newAgent: NEW_AGENT,
       });
       expect(rowNames()).toEqual(["Coco", "Maya", "Show 10 more teammates", "New teammate"]);
