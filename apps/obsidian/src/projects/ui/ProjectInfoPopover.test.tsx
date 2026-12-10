@@ -421,5 +421,21 @@ describe("ProjectInfoPopover", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Reveal in vault" }));
       expect(mockRowActions.reveal).toHaveBeenCalled();
     });
+
+    it(`puts the open list right after its button, so Tab from the button goes into the list and Shift+Tab from the list's first row goes back to the button (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+      const button = screen.getByRole("button", { name: /Q4 Launch/ });
+
+      openList(/Q4 Launch/);
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+      const first = within(list).getAllByRole("button")[0];
+      first.focus();
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+
+      expect(button.nextElementSibling?.contains(list)).toBe(true);
+      expect(document.activeElement).toBe(button);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
   });
 });

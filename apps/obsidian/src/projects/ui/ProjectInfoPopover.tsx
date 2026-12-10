@@ -14,6 +14,7 @@ import {
 } from "@/projects/ui/ProjectFilesView";
 import { ProjectConfig } from "@/aiParams";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { useApp } from "@/context";
 import { logError } from "@/logger";
 import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
@@ -237,18 +238,28 @@ export function ChatProjectMenu({
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent
+      {/* Rendered in place rather than at the end of the pane, so Tab from the button goes into the list, not past it to the input.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1137 */}
+      <PopoverPrimitive.Content
         side="top"
         align="start"
         sideOffset={8}
         alignOffset={placement?.alignOffset}
         aria-labelledby={titleId}
-        container={container}
         collisionBoundary={container}
         collisionPadding={8}
         style={placement ? { width: placement.width } : undefined}
-        className="tw-max-h-[var(--radix-popover-content-available-height)] tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-px-0 tw-py-1 tw-shadow-[shadow:var(--menu-shadow)]"
+        className="tw-z-popover tw-max-h-[var(--radix-popover-content-available-height)] tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-py-1 tw-text-normal tw-shadow-[shadow:var(--menu-shadow)] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-zoom-in-95 data-[state=open]:tw-slide-in-from-bottom-2 motion-reduce:tw-animate-none"
         onOpenAutoFocus={(event) => event.preventDefault()}
+        // Radix loops focus inside the list, so Shift+Tab on its first row would wrap to its last one instead of going back to the button.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+        onKeyDown={(event) => {
+          const first = event.currentTarget.querySelector("button, [tabindex='0']");
+          if (event.key === "Tab" && event.shiftKey && event.target === first) {
+            event.preventDefault();
+            buttonRef.current?.focus();
+          }
+        }}
         onFocusOutside={keepOpenOnFocusMove}
         onPointerDownOutside={keepOpenUnderDialog}
         onEscapeKeyDown={closeListOnEscape}
@@ -276,7 +287,7 @@ export function ChatProjectMenu({
           <Link />
           Reveal in vault
         </button>
-      </PopoverContent>
+      </PopoverPrimitive.Content>
     </Popover>
   );
 }
