@@ -63,20 +63,17 @@ export function CopilotHomeChats({
   const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "");
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
-  const lastFocusRef = useRef<{ id: string; title: string; index: number; doc: Document } | null>(
-    null
-  );
-  // A rename or confirm dialog takes the keyboard from the card and hands it to the page body when it closes, before the
-  // renamed chat's new title arrives or the chats it removed leave. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const lastFocusRef = useRef<{ id: string; index: number; doc: Document } | null>(null);
+  // A confirm dialog takes the keyboard from the card and hands it to the page body when it closes, before the chats it
+  // removed leave. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   useLayoutEffect(() => {
     const last = lastFocusRef.current;
     if (!last || last.doc.activeElement !== last.doc.body) return;
-    const index = listed.findIndex((item) => item.id === last.id);
-    if (index >= 0 && listed[index].title === last.title) return;
+    if (listed.some((item) => item.id === last.id)) return;
     const cards = listRef.current?.querySelectorAll<HTMLElement>(
       "[data-recent-chat-card] > button"
     );
-    const card = cards?.[index >= 0 ? index : Math.min(last.index, cards.length - 1)];
+    const card = cards?.[Math.min(last.index, cards.length - 1)];
     if (card) card.focus();
     else onFocusLost();
   }, [listed, onFocusLost]);
@@ -129,12 +126,7 @@ export function CopilotHomeChats({
           ).indexOf(card);
           const item = listed[index];
           if (item) {
-            lastFocusRef.current = {
-              id: item.id,
-              title: item.title,
-              index,
-              doc: event.target.ownerDocument,
-            };
+            lastFocusRef.current = { id: item.id, index, doc: event.target.ownerDocument };
           }
         }}
       >

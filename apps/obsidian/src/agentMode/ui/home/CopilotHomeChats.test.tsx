@@ -241,7 +241,7 @@ describe("CopilotHomeChats", () => {
       expect(container.querySelectorAll(".tw-ring-1")).toHaveLength(0);
     });
 
-    it(`puts the keyboard back on the focused chat's card once a rename dialog that took the focus renames it, on the card now in its place when a confirm dialog's chats leave, or on the input once no chat is left, and leaves the focus alone while that chat is listed unchanged (${ISSUE_1134})`, () => {
+    it(`puts the keyboard on the card now in the focused card's place when a confirm dialog's chats leave, or on the input once no chat is left, and leaves the focus alone while that chat is listed (${ISSUE_1134})`, () => {
       const items = ["a", "b", "c", "d"].map((id, index) =>
         chat(id, { lastMessageAt: NOW - index * HOUR })
       );
@@ -269,11 +269,8 @@ describe("CopilotHomeChats", () => {
 
       card("a").focus();
       act(() => (document.activeElement as HTMLElement).blur());
-      relist([...items]);
-      expect(document.activeElement).toBe(document.body);
-
       relist([{ ...items[0], title: "a renamed" }, ...items.slice(1)]);
-      expect(document.activeElement).toBe(card("a renamed"));
+      expect(document.activeElement).toBe(document.body);
 
       card("b").focus();
       act(() => (document.activeElement as HTMLElement).blur());
