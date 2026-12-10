@@ -48,12 +48,20 @@ describe("useBookmarkedChatIds", () => {
       expect(result.current).toEqual(new Set(["chats/plan.md"]));
     });
 
-    it(`counts a bookmark on the folder or the file of a chat's note, a chat link of another vault, and a chat with no note as not bookmarked (${ISSUE_1135})`, () => {
+    it(`counts a chat whose note is bookmarked as a file, as bookmarking it from the file explorer does (${ISSUE_1135})`, () => {
+      const { app } = makeBookmarksApp([{ type: "file", path: "chats/plan.md" }], EPOCHS);
+
+      const { result } = renderHook(() => useBookmarkedChatIds(app, ITEMS));
+
+      expect(result.current).toEqual(new Set(["chats/plan.md"]));
+    });
+
+    it(`counts a bookmark on the folder of a chat's note, a chat link of another vault, and a chat with no note as not bookmarked (${ISSUE_1135})`, () => {
       const native = chat(buildNativeChatId("claude", "s1"));
       const { app } = makeBookmarksApp(
         [
           { type: "folder", path: "chats" },
-          { type: "file", path: "chats/plan.md" },
+          { type: "file", path: "chats" },
           { type: "url", url: "obsidian://copilot-chat?vault=Other&id=epoch%3A2000" },
         ],
         EPOCHS

@@ -347,8 +347,7 @@ describe("CopilotHome", () => {
       expect(mockUseHistory).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.anything(),
-        EVERY_CHAT_SCOPE,
-        { keepChatOnBookmarkRemoval: true }
+        EVERY_CHAT_SCOPE
       );
       expect(screen.getByLabelText("Project: Fall launch")).toBeTruthy();
       expect(screen.getByLabelText("Project: Old trip")).toBeTruthy();

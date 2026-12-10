@@ -770,23 +770,7 @@ describe("useAgentHistoryControls", () => {
       expect(Notice).toHaveBeenCalledWith("Bookmarked.");
     });
 
-    it("removes a saved chat's bookmark, confirms with a notice, and writes nothing to the chat's note", async () => {
-      const bookmarks = makeBookmarks([LINK_A]);
-      const manager = makeManager();
-      const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
-      );
-
-      await act(async () => {
-        await result.current.setChatBookmarked("chats/agent__a.md", "Plan the launch", false);
-      });
-
-      expect(bookmarks.items).toEqual([]);
-      expect(Notice).toHaveBeenCalledWith("Removed from bookmarks.");
-      expect(manager.keepChatListed).not.toHaveBeenCalled();
-    });
-
-    it(`keeps a chat listed from the moment its bookmark is removed on the new home, before the bookmark goes, so it never shows as aged in between (${ISSUE_1135})`, async () => {
+    it(`removes a saved chat's bookmark with a notice, keeping the chat listed from that moment, before the bookmark goes, so it never shows as aged in between (${ISSUE_1135})`, async () => {
       const bookmarks = makeBookmarks([LINK_A]);
       const manager = makeManager();
       manager.getChatHistoryItems.mockResolvedValue([item("chats/agent__a.md"), item("b")]);
@@ -796,9 +780,7 @@ describe("useAgentHistoryControls", () => {
         return 9_000;
       });
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, {
-          keepChatOnBookmarkRemoval: true,
-        })
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
       );
       await act(async () => {
         await result.current.loadChatHistory();
@@ -811,20 +793,19 @@ describe("useAgentHistoryControls", () => {
       expect(manager.keepChatListed).toHaveBeenCalledWith("chats/agent__a.md");
       expect(bookmarksWhenKept).toEqual([[LINK_A]]);
       expect(bookmarks.items).toEqual([]);
+      expect(Notice).toHaveBeenCalledWith("Removed from bookmarks.");
       expect(result.current.chatHistoryItems[0]).toEqual(
         expect.objectContaining({ id: "chats/agent__a.md", keptFrom: 9_000 })
       );
       expect(result.current.chatHistoryItems[1]).toEqual(item("b"));
     });
 
-    it(`keeps the bookmark and shows a notice when the new home cannot keep the chat listed (${ISSUE_1135})`, async () => {
+    it(`keeps the bookmark and shows a notice when the chat cannot be kept listed (${ISSUE_1135})`, async () => {
       const bookmarks = makeBookmarks([LINK_A]);
       const manager = makeManager();
       manager.keepChatListed.mockRejectedValue(new Error("Chat note not found"));
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks), undefined, {
-          keepChatOnBookmarkRemoval: true,
-        })
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
       );
 
       await act(async () => {
@@ -835,12 +816,10 @@ describe("useAgentHistoryControls", () => {
       expect(Notice).toHaveBeenCalledWith("Failed to remove bookmark.");
     });
 
-    it(`adds a bookmark on the new home without keeping the chat listed, since a bookmarked chat stays anyway (${ISSUE_1135})`, async () => {
+    it(`adds a bookmark without keeping the chat listed, since a bookmarked chat stays anyway (${ISSUE_1135})`, async () => {
       const manager = makeManager();
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(makeBookmarks()), undefined, {
-          keepChatOnBookmarkRemoval: true,
-        })
+        useAgentHistoryControls(manager, makeBookmarkingPlugin(makeBookmarks()))
       );
 
       await act(async () => {
