@@ -133,7 +133,11 @@ export async function createCopilotSearchHome(
       title: chat.title,
       tags: [...(project ? [project] : []), ...(isChatArchived(chat) ? [ARCHIVED_CHAT_TAG] : [])],
       time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
-      meta: `${teammate?.name ?? "Copilot"} · ${DateTime.fromJSDate(chat.lastAccessedAt).toRelative()}`,
+      meta: [
+        teammate?.name ?? "Copilot",
+        DateTime.fromJSDate(chat.lastAccessedAt).toRelative(),
+        ...(chat.needsAttention ? ["needs you"] : []),
+      ].join(" · "),
       body: chat.reply?.text || null,
       run: () => void plugin.loadChatById(chat.id).catch(reportFailure("open the chat")),
     };

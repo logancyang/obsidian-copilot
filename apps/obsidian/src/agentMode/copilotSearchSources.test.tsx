@@ -229,6 +229,13 @@ describe("copilotSearchSources", () => {
       expect(cut.body).toBe("Cut the settings tour and the second demo.");
     });
 
+    it(`says a chat needs the user in its preview while it waits for them (${ISSUE})`, async () => {
+      const waiting = chat("Approve the edit", MINUTE, { needsAttention: true });
+      const home = await setUp([waiting]).load();
+
+      expect(home.chats("approve")[0].meta).toBe("Copilot · 1 minute ago · needs you");
+    });
+
     it("names Copilot in the preview of a chat with no teammate, and shows no text when the chat has no reply yet", async () => {
       const home = await setUp().load();
 

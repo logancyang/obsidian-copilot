@@ -184,7 +184,13 @@ const RECENTLY_EDITED: readonly CopilotSearchRow[] = [
 ];
 
 const LAUNCH_CHATS: readonly CopilotSearchEntry[] = [
-  chatEntry("What to cut from the launch video", MAYA, [], "12m", "Maya · 12 minutes ago"),
+  chatEntry(
+    "What to cut from the launch video",
+    MAYA,
+    [],
+    "12m",
+    "Maya · 12 minutes ago · needs you"
+  ),
   chatEntry("Launch video plan", CHEN, ["Fall launch"], "1d", "Chen · 1 day ago"),
   chatEntry("Launch email draft", CHEN, ["Archived"], "3d", "Chen · 3 days ago"),
   chatEntry("Launch risks review", MAYA, ["Archived"], "1w", "Maya · 1 week ago"),
