@@ -32,3 +32,4 @@ With a Supporter license, Copilot Chat opens on the Copilot home in place of the
 
 - A chat left by `New chat` has no tab to return to it, so it keeps its agent running only until it has sat unused for an hour.
 - When the stored license has expired, Copilot Chat keeps the layout this device showed last until a license check gets an answer from the server. A renewed license keeps or changes the layout by what it grants; a refused one shows the start screen with chat tabs. Offline, the layout stays as it was.
+- A chat opened in a project (from a chat link, or a license entered inside a project) stays in that project: a file attached from the computer is copied into the project's `sources` folder, and `New chat` starts in the same project. The home does not yet show the project.
