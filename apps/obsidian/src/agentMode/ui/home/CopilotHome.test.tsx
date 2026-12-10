@@ -7,6 +7,7 @@ import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
+import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { chatBookmark, makeBookmarksApp } from "@/utils/testing/fakeBookmarks";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
@@ -223,6 +224,8 @@ function reachListEnd() {
 }
 
 describe("CopilotHome", () => {
+  beforeAll(() => installRadixMenuPolyfills());
+
   beforeEach(() => {
     observed = [];
     window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => ({
@@ -829,6 +832,112 @@ describe("CopilotHome", () => {
       expect(list.getByText("Reading list")).toBeTruthy();
       expect(list.queryByText("Old budget")).toBeNull();
       closeChats();
+    });
+
+    const COCO_AND_MAYA = {
+      selected: { slug: "maya", name: "Maya" },
+      agents: [
+        { slug: "coco", name: "Coco", faceSrc: "app://coco" },
+        { slug: "maya", name: "Maya", faceSrc: "app://maya" },
+      ],
+    } as unknown as AgentChatViewProps["teammates"];
+    function listTwoTeammatesChats(): void {
+      mockTeammates = COCO_AND_MAYA;
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/cut.md", title: "What to cut", agent: "maya", unread: true }),
+        listedChat({ id: "chats/draft.md", title: "Draft the announcement", agent: "coco" }),
+        listedChat({ id: "chats/roadmap.md", title: "Q1 roadmap", agent: "maya" }),
+        listedChat({ id: "chats/pricing-copy.md", title: "Pricing copy", agent: "coco" }),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({
+          id: "chats/old-maya.md",
+          title: "Old interview",
+          agent: "maya",
+          archivedAt: 1,
+        }),
+        listedChat({ id: "chats/old-coco.md", title: "Old tagline", agent: "coco", archivedAt: 1 }),
+      ];
+      mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
+      mockWaiting = new Set(["chats/draft.md"]);
+    }
+    function pickFilter(name: string): void {
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Filter chats" }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      fireEvent.click(screen.getByRole("menuitemradio", { name }));
+    }
+    const ISSUE_1138 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1138";
+    const listedTitles = () =>
+      ["What to cut", "Draft the announcement", "Q1 roadmap", "Pricing copy"].filter(
+        (title) => screen.queryByRole("button", { name: new RegExp(title) }) !== null
+      );
+    const filterIsBlue = () =>
+      screen
+        .getByRole("button", { name: "Filter chats" })
+        .className.includes("tw-text-[color:var(--color-blue)]");
+
+    it(`narrows the chats that need the user, the other chats and History to the filtered teammate (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+      expect(screen.getByText("2 need you")).toBeTruthy();
+
+      pickFilter("Maya");
+
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(screen.getByText("1 needs you")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      expect(screen.getByRole("button", { name: /Old interview/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Old tagline/ })).toBeNull();
+      expect(screen.queryByText("Spring campaign")).toBeNull();
+    });
+
+    it(`keeps the filter when another teammate is picked above the input, and leaves the picked teammate and the next message's project alone (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      const { rerender } = renderHome(false, "fall-launch");
+
+      pickFilter("Coco");
+
+      expect(chatViewProps().teammates).toBe(COCO_AND_MAYA);
+      expect(chatViewProps().project).toBe(FALL_LAUNCH);
+      expect(mockTeammatePicker.mock.lastCall?.[0].teammates.selected?.slug).toBe("maya");
+      mockTeammates = { ...COCO_AND_MAYA, selected: COCO_AND_MAYA.agents[0] };
+      rerender(false);
+      expect(listedTitles()).toEqual(["Draft the announcement", "Pricing copy"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`keeps History as the one row with the greeting below it when the filter leaves no chat to list (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+
+      pickFilter("Fall launch");
+
+      expect(listedTitles()).toEqual([]);
+      expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`clears the filter once the user leaves the home for a chat, whose Chats list is never narrowed (${ISSUE_1138})`, async () => {
+      listTwoTeammatesChats();
+      CHAT.chatIds = ["chats/other.md"];
+      const { rerender } = renderHome(false);
+      pickFilter("Maya");
+
+      rerender(true);
+      expect((await openChats()).getByRole("button", { name: /Pricing copy/ })).toBeTruthy();
+      closeChats();
+
+      rerender(false);
+      expect(listedTitles()).toEqual([
+        "What to cut",
+        "Draft the announcement",
+        "Q1 roadmap",
+        "Pricing copy",
+      ]);
+      expect(filterIsBlue()).toBe(false);
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
