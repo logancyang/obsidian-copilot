@@ -335,7 +335,10 @@ function CopilotHomeInternal({
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           topBar={(startNewChat) =>
             activeSession && (
+              // A chat link or command swaps the chat without a pick from the list, so each chat gets a fresh bar with its list closed.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
               <CopilotChatBar
+                key={sessionId}
                 title={chatTitle}
                 backendId={activeSession.backendId}
                 teammate={chatTeammateSlug ? teammateBySlug.get(chatTeammateSlug) : undefined}

@@ -221,6 +221,7 @@ describe("CopilotHome", () => {
     mockLockedRoster = LOCKED_ROSTER;
     CHAT.label = "Pricing page copy";
     CHAT.agentSlug = null;
+    CHAT.chatIds = ["chats/pricing.md"];
     HISTORY.chatHistoryItems = [];
     HISTORY.archivedChatItems = [];
     mockArchivedProjects = [];
@@ -768,6 +769,17 @@ describe("CopilotHome", () => {
       fireEvent.click((await openChats()).getByRole("button", { name: /Launch plan/ }));
 
       expect(mockOpenChat).toHaveBeenCalledWith("chats/launch.md");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it(`closes the list when another chat opens in the view by any route other than the list, such as a command (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      const { showChat } = renderHome(true);
+      await openChats();
+
+      CHAT.chatIds = ["chats/launch.md"];
+      showChat("session-2");
+
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
