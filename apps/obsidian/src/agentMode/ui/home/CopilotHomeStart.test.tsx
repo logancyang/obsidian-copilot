@@ -90,21 +90,19 @@ describe("CopilotHomeStart", () => {
       );
     });
 
-    it(`gives the room above Archived to the row of faces, centred, when every chat is archived, and starts the faces at the top when chats are listed (${ISSUE_1134})`, () => {
-      const { container, unmount } = renderStart(
-        false,
-        <div role="group" aria-label="Archived" />,
-        true
-      );
+    it(`centers the row of faces in the room above Archived when every chat is archived, 16px under the top and 14px over Archived once Archived opens and takes that room, and starts the faces at the top when chats are listed (${ISSUE_1134})`, () => {
+      const { unmount } = renderStart(false, <div role="group" aria-label="Archived" />, true);
       const faces = screen.getByRole("group", { name: "Row of faces" }).parentElement!;
-      expect(faces.previousElementSibling?.className).toBe("tw-flex-[1_1_0]");
-      expect(container.querySelectorAll(".tw-flex-\\[1_1_0\\]")).toHaveLength(1);
+      for (const name of ["tw-my-auto", "tw-pt-4", "tw-pb-3.5"]) {
+        expect(faces.classList.contains(name)).toBe(true);
+      }
+      expect(faces.previousElementSibling).toBeNull();
       unmount();
 
       renderStart(false, <div role="group" aria-label="Archived" />, false);
-      expect(
-        screen.getByRole("group", { name: "Row of faces" }).parentElement!.previousElementSibling
-      ).toBeNull();
+      const listed = screen.getByRole("group", { name: "Row of faces" }).parentElement!;
+      expect(listed.classList.contains("tw-my-auto")).toBe(false);
+      expect(listed.previousElementSibling).toBeNull();
     });
 
     it(`centers the greeting and the row of faces when there is no chat list (${ISSUE})`, () => {

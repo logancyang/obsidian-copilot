@@ -222,15 +222,24 @@ describe("CopilotHomeArchived", () => {
       expect(within(archivedView()).getByText("Nothing archived")).toBeTruthy();
     });
 
-    it(`shows Archived alone, folded, when every chat is archived, with its view taking the list's place when opened (${ISSUE_1134})`, () => {
-      renderArchived({ list: false, chats: [archivedChat("Roadmap pushback notes", 48)] });
+    it(`shows Archived alone, folded to its own row, when every chat is archived, and opens by growing into the room under the row of faces rather than sliding (${ISSUE_1134})`, () => {
+      const { container } = renderArchived({
+        list: false,
+        chats: [archivedChat("Roadmap pushback notes", 48)],
+      });
+      const root = container.firstElementChild!;
 
       expect(screen.queryByRole("button", { name: "Regular chat" })).toBeNull();
       expect(toggle().getAttribute("aria-expanded")).toBe("false");
+      expect(root.classList.contains("tw-basis-8")).toBe(true);
+      expect(root.classList.contains("tw-grow-0")).toBe(true);
+      expect(toggle().parentElement!.classList.contains("tw-translate-y-0")).toBe(true);
 
       fireEvent.click(toggle());
 
       expect(screen.getByText("Roadmap pushback notes")).toBeTruthy();
+      expect(root.classList.contains("tw-grow")).toBe(true);
+      expect(root.classList.contains("tw-grow-0")).toBe(false);
     });
 
     it(`renders the first 50 archived chats and holds the rest for scrolling (${ISSUE_1134})`, () => {

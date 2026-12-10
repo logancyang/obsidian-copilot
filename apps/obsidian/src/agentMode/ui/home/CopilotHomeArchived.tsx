@@ -229,7 +229,10 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
     <div
       className={cn(
         "tw-relative tw-flex tw-flex-col tw-overflow-hidden",
-        list ? "tw-min-h-[120px] tw-flex-1" : "tw-min-h-8 tw-flex-[1_1_2rem]"
+        list
+          ? "tw-min-h-[120px] tw-flex-1"
+          : "tw-shrink-0 tw-basis-8 tw-transition-[grow] tw-duration-300 tw-ease-out motion-reduce:tw-transition-none",
+        !list && (open ? "tw-grow" : "tw-grow-0")
       )}
     >
       {list && (
@@ -246,7 +249,7 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
       <div
         className={cn(
           "tw-absolute tw-inset-0 tw-flex tw-flex-col tw-bg-primary tw-transition-transform tw-duration-300 tw-ease-out motion-reduce:tw-transition-none [.mod-sidedock_&]:tw-bg-secondary",
-          open ? "tw-translate-y-0" : "tw-translate-y-[calc(100%-2rem)]"
+          open || !list ? "tw-translate-y-0" : "tw-translate-y-[calc(100%-2rem)]"
         )}
         onKeyDown={(event) => {
           if (event.key !== "Escape" || !open) return;
