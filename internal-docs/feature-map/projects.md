@@ -8,7 +8,6 @@ A project groups chats with its own instructions and context. The [chat header](
 - project-list: the `Projects` tab on the [start screen](start-screen.md) lists projects, filtered by `Search projects...`; choose one to enter it.
 - project-row-actions: a project row offers `Reveal in vault`, `Edit project`, `Archive`, and `Delete`. Archiving moves the project under `View archived`; deleting asks first and keeps the notes in the vault.
 - project-enter: inside a project, the start screen reads `Chat in <project>` and opens on the tab last chosen in any project, `Files` at first; `Recent chats` lists only its chats. It has its own [chat tabs](chat-tabs.md).
-- project-agent-row: with a Supporter license, the project home shows the same row of faces as the [start screen](start-screen.md), with `New` for the [New teammate dialog](new-teammate-dialog.md), instead of `Chat in <project>`; the teammate selected there or on the start screen carries over, `Recent chats` narrows to the selected teammate's chats in the project, and the first message starts that teammate's chat in the project.
 - project-header: the [chat header](chat-header.md) reads `Copilot` / the project name, then `<project> options`, a menu with `Project settings` and `Reveal in vault`. Inside a chat the menu starts with `Project info`, with how many files the chat changed.
 - project-header-home: `Copilot` leaves the project and shows the [start screen](start-screen.md), never a chat left open outside the project.
 - project-header-name: in a project chat, choosing the project name opens the project home. On the project home the name is plain text.
@@ -29,7 +28,6 @@ A project groups chats with its own instructions and context. The [chat header](
 - Create: in `Projects`, choose `New project`, type a name, and choose `Create`. The chat enters the new project: the header shows its name and the start screen reads `Chat in <project>`.
 - List: type part of a project name into `Search projects...`. Only matching projects remain.
 - Enter: choose a project in `Projects`. The header shows its name, and the home opens on `Files`. Choose `Recent chats` to see only that project's chats; enter another project and its home opens on `Recent chats` too.
-- Teammate in a project: with a Supporter license, enter a project. The teammate button names the teammate of the last chat started. Send a message: the chat that opens is that teammate's, and it is listed in the project's `Recent chats` with the teammate's face.
 - Leave: choose `Copilot` at the left of the header, from the project home or a project chat. The global start screen returns with its `Recent chats`, `Relevant Notes`, and `Projects` shelf. Send a message in a chat outside the project, enter the project, and choose `Copilot`: the start screen shows, not that chat.
 - Project home: inside a project chat, choose the project name: the project home returns with `Chat in <project>`. On the project home, click the project name: nothing happens, and hovering it shows no link.
 - Header reveal: open `<project> options` in the header and choose `Reveal in vault`. The file explorer selects the project folder.

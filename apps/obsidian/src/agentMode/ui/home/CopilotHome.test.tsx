@@ -234,12 +234,6 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
-    it(`asks the chat view to name Copilot in the input's hint while Copilot is picked (${ISSUE})`, () => {
-      renderHome(false);
-
-      expect(chatViewProps().hintNamesCopilot).toBe(true);
-    });
-
     it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked (${ISSUE_1134})`, () => {
       mockTeammates = {
         ...WITH_TEAMMATES,

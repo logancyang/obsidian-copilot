@@ -182,7 +182,6 @@ function CopilotHomeInternal({
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
-          hintNamesCopilot
           startScreen={
             <>
               {/* Until the chats are known the home cannot tell whether to greet or list, so it keeps the input in

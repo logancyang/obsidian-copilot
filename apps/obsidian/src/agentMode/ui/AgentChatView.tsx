@@ -93,7 +93,6 @@ export interface AgentChatViewProps {
   aboveChat?: React.ReactNode;
   renderStartScreen?: (input: React.ReactNode) => React.ReactNode;
   startScreen?: React.ReactNode;
-  hintNamesCopilot?: boolean;
 }
 
 export function AgentChatView({
@@ -119,7 +118,6 @@ export function AgentChatView({
   aboveChat,
   renderStartScreen,
   startScreen,
-  hintNamesCopilot,
 }: AgentChatViewProps) {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -318,7 +316,7 @@ export function AgentChatView({
           disabled={projectMissing}
           projectFolderPath={projectFolderPath}
           hasChatMovedFrom={hasChatMovedFrom}
-          placeholder={agentComposerHint(selected, hintNamesCopilot)}
+          placeholder={agentComposerHint(selected)}
           onSelectedTextClick={openQuoteFromBadge}
           className={composerClassName}
         />
