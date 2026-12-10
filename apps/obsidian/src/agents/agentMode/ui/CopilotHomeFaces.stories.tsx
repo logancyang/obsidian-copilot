@@ -20,7 +20,7 @@ interface HomeFacesStoryProps {
   agents: readonly Teammate[];
   selected: Teammate | null;
   needsSetup: readonly string[];
-  open: "none" | "face-menu" | "more-menu";
+  open: "none" | "face-menu" | "more-menu" | "face-focus";
 }
 
 const CLAUDE_NOT_SET_UP = { kind: "coding_agent", backendId: "claude" } as const;
@@ -59,10 +59,14 @@ function HomeFacesStory(props: HomeFacesStoryProps) {
     const openMenu = () => {
       const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="group"] button'));
       const target =
-        opens === "face-menu"
-          ? buttons.find((button) => button.textContent === COCO.name)
-          : buttons.find((button) => button.textContent?.startsWith("+"));
+        opens === "more-menu"
+          ? buttons.find((button) => button.textContent?.startsWith("+"))
+          : buttons.find((button) => button.textContent === COCO.name);
       if (!target) return false;
+      if (opens === "face-focus") {
+        target.focus({ focusVisible: true } as FocusOptions);
+        return true;
+      }
       target.dispatchEvent(
         opens === "face-menu"
           ? new MouseEvent("contextmenu", { bubbles: true, button: 2 })
@@ -128,6 +132,10 @@ export const MoreMenuOpen: Story = {
 
 export const FaceMenuOnRightClick: Story = {
   args: { agents: [COCO, MAYA], selected: MAYA, open: "face-menu" },
+};
+
+export const KeyboardFocusOnFace: Story = {
+  args: { agents: [COCO, MAYA], selected: MAYA, open: "face-focus" },
 };
 
 export const TeammateThatCannotChat: Story = {
