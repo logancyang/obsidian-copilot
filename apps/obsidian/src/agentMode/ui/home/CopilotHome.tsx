@@ -73,6 +73,7 @@ export interface CopilotHomeFeatures {
   useProjectNames: () => Readonly<Record<string, string>>;
   useArchivedProjects: () => readonly ArchivedProject[];
   teammateTitle: (teammate: Teammate) => string;
+  useAutoArchiveMs: () => number;
 }
 
 interface LockedTeammates {
@@ -96,18 +97,24 @@ const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
 const KEEP_CHAT_ON_BOOKMARK_REMOVAL = Object.freeze({ keepChatOnBookmarkRemoval: true });
 
-// A chat that turns 48 hours quiet while the home is open leaves the list; the clock moves only when one does, and is
-// rechecked each minute because a timer set for that moment runs late after the computer sleeps.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+// A chat that turns quiet for the auto-archive duration while the home is open leaves the list; the clock moves only
+// when one does, or the duration changes, and is rechecked each minute because a timer set for that moment runs late
+// after the computer sleeps. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
 function useQuietChats(
   items: readonly ChatHistoryItem[],
   responding: ReadonlySet<string>,
-  bookmarked: ReadonlySet<string>
+  bookmarked: ReadonlySet<string>,
+  quietMs: number
 ): QuietChatSplit {
   const [now, setNow] = useState(() => Date.now());
+  const [nowQuietMs, setNowQuietMs] = useState(quietMs);
+  if (nowQuietMs !== quietMs) {
+    setNowQuietMs(quietMs);
+    setNow(Date.now());
+  }
   const quiet = useMemo(
-    () => splitQuietChats(items, now, responding, bookmarked),
-    [items, now, responding, bookmarked]
+    () => splitQuietChats(items, now, responding, bookmarked, quietMs),
+    [items, now, responding, bookmarked, quietMs]
   );
   const { agesNextAt } = quiet;
   useEffect(
@@ -139,6 +146,7 @@ function CopilotHomeInternal({
     useProjectNames,
     useArchivedProjects,
     teammateTitle,
+    useAutoArchiveMs,
   },
 }: CopilotHomeProps) {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
@@ -165,7 +173,8 @@ function CopilotHomeInternal({
   const { listed: chatHistoryItems, aged } = useQuietChats(
     history.chatHistoryItems,
     chatData.live.running,
-    bookmarkedChatIds
+    bookmarkedChatIds,
+    useAutoArchiveMs()
   );
   const archivedChatItems = useMemo(
     () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),

@@ -64,7 +64,9 @@ const FEATURES: CopilotHomeFeatures = {
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
   useArchivedProjects: () => mockArchivedProjects,
   teammateTitle: () => "Research partner",
+  useAutoArchiveMs: () => mockQuietMs,
 };
+let mockQuietMs = 0;
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
   chatHistoryItems: ChatHistoryItem[];
@@ -184,6 +186,7 @@ describe("CopilotHome", () => {
     mockArchivedProjects = [];
     HISTORY.historyLoaded = true;
     mockRunning = NO_IDS;
+    mockQuietMs = 48 * HOUR;
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
     jest.useFakeTimers({ now: NOW });
@@ -529,6 +532,42 @@ describe("CopilotHome", () => {
 
       expect(screen.getByRole("button", { name: /Reading list/ })).toBeTruthy();
       expect(bookmarks.items).toEqual([chatBookmark(1_000)]);
+    });
+
+    it(`archives no chat for its age with Auto-archive chats off, so a week-old chat is listed and its agent keeps running, while a chat archived by hand stays archived (${ISSUE_1135})`, () => {
+      mockQuietMs = Infinity;
+      HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 7 * 24 * HOUR)];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+
+      renderHome(false);
+
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set(["chats/hand.md"]));
+    });
+
+    it(`follows a new auto-archive duration at once, without reloading the list: 24 hours ages a chat that turned 25 hours quiet while the home was open and shuts its agent down, and 7 days brings it back (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
+        repliedChat("chats/day.md", "Old budget", NOW - 20 * HOUR),
+      ];
+      const { rerender } = renderHome(false);
+      act(() => {
+        jest.advanceTimersByTime(5 * HOUR);
+      });
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      const loads = HISTORY.loadChatHistory.mock.calls.length;
+
+      mockQuietMs = 24 * HOUR;
+      rerender(false);
+      expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set(["chats/day.md"]));
+
+      mockQuietMs = 7 * 24 * HOUR;
+      rerender(false);
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(HISTORY.loadChatHistory.mock.calls.length).toBe(loads);
     });
 
     it(`puts the cursor in the open chat's input after Unarchive inside it, whose button goes away with the banner, and leaves it after Archive chat (${ISSUE_1135})`, async () => {

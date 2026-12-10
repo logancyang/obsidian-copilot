@@ -3,7 +3,12 @@ import type CopilotPlugin from "@/main";
 import { logError } from "@/logger";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoFolderName, isMiyoParseActive, isMiyoSearchActive } from "@/miyo/miyoUtils";
-import { getSettings, subscribeToSettingsChange, type CopilotSettings } from "@/settings/model";
+import {
+  getSettings,
+  subscribeToSettingsChange,
+  useAutoArchiveMs,
+  type CopilotSettings,
+} from "@/settings/model";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
 import { copilotAppDataDir, getVaultId } from "@/utils/appPaths";
@@ -153,6 +158,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useProjectNames: useProjectNamesById,
   useArchivedProjects,
   teammateTitle: agentTitle,
+  useAutoArchiveMs,
 };
 
 export function applyCopilotDefaultModel(configuredModelId: string): BackendId[] {

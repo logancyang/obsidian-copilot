@@ -14,6 +14,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const NOT_RESPONDING: ReadonlySet<string> = new Set();
 const NOT_BOOKMARKED: ReadonlySet<string> = new Set();
+const DAY = 24 * HOUR;
+const QUIET_48H = 48 * HOUR;
 
 function chat(id: string, overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -79,34 +81,38 @@ describe("homeChatGroups", () => {
       const items = [chat("a", { lastReplyAt: repliedAt })];
 
       expect(
-        ids(splitQuietChats(items, NOW - MINUTE, NOT_RESPONDING, NOT_BOOKMARKED).listed)
+        ids(splitQuietChats(items, NOW - MINUTE, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).listed)
       ).toEqual(["a"]);
-      expect(ids(splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED).aged)).toEqual(["a"]);
-      expect(splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED).listed).toEqual([]);
+      expect(
+        ids(splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).aged)
+      ).toEqual(["a"]);
+      expect(splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).listed).toEqual(
+        []
+      );
     });
 
     it(`archives a chat whose last reply is 48 hours old however recently it was opened, so opening an aged chat leaves it archived (${ISSUE_1135})`, () => {
       const opened = chat("a", { lastReplyAt: NOW - 72 * HOUR, lastAccessedAt: new Date(NOW) });
 
-      expect(ids(splitQuietChats([opened], NOW, NOT_RESPONDING, NOT_BOOKMARKED).aged)).toEqual([
-        "a",
-      ]);
+      expect(
+        ids(splitQuietChats([opened], NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).aged)
+      ).toEqual(["a"]);
     });
 
     it(`ages a chat from a message sent after its last reply, so a new message returns an aged chat to the list (${ISSUE_1135})`, () => {
       const answered = chat("a", { lastReplyAt: NOW - 72 * HOUR, lastMessageAt: NOW - MINUTE });
 
-      expect(ids(splitQuietChats([answered], NOW, NOT_RESPONDING, NOT_BOOKMARKED).listed)).toEqual([
-        "a",
-      ]);
+      expect(
+        ids(splitQuietChats([answered], NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).listed)
+      ).toEqual(["a"]);
     });
 
     it(`keeps a responding chat listed however old its last reply is, as one answering a message just sent in it (${ISSUE_1135})`, () => {
       const answering = chat("a", { lastReplyAt: NOW - 72 * HOUR });
 
-      expect(ids(splitQuietChats([answering], NOW, new Set(["a"]), NOT_BOOKMARKED).listed)).toEqual(
-        ["a"]
-      );
+      expect(
+        ids(splitQuietChats([answering], NOW, new Set(["a"]), NOT_BOOKMARKED, QUIET_48H).listed)
+      ).toEqual(["a"]);
     });
 
     it(`archives an unread chat, a failed chat and a chat waiting on an approval once their last reply is 48 hours old (${ISSUE_1135})`, () => {
@@ -125,11 +131,9 @@ describe("homeChatGroups", () => {
         }),
       ];
 
-      expect(ids(splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED).aged)).toEqual([
-        "unread",
-        "failed",
-        "waiting",
-      ]);
+      expect(
+        ids(splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).aged)
+      ).toEqual(["unread", "failed", "waiting"]);
     });
 
     it(`keeps a pinned chat listed however old its last reply is (${ISSUE_1135})`, () => {
@@ -138,15 +142,15 @@ describe("homeChatGroups", () => {
         pinnedAt: NOW - 29 * 24 * HOUR,
       });
 
-      expect(ids(splitQuietChats([pinned], NOW, NOT_RESPONDING, NOT_BOOKMARKED).listed)).toEqual([
-        "a",
-      ]);
+      expect(
+        ids(splitQuietChats([pinned], NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).listed)
+      ).toEqual(["a"]);
     });
 
     it(`keeps a bookmarked chat listed however old its last reply is, and never reports it as the next to age (${ISSUE_1135})`, () => {
       const bookmarked = chat("a", { lastReplyAt: NOW - 7 * 24 * HOUR });
 
-      const split = splitQuietChats([bookmarked], NOW, NOT_RESPONDING, new Set(["a"]));
+      const split = splitQuietChats([bookmarked], NOW, NOT_RESPONDING, new Set(["a"]), QUIET_48H);
 
       expect(ids(split.listed)).toEqual(["a"]);
       expect(split.agesNextAt).toBe(Infinity);
@@ -158,19 +162,66 @@ describe("homeChatGroups", () => {
 
       expect(
         ids(
-          splitQuietChats([kept], NOW + 48 * HOUR - MINUTE, NOT_RESPONDING, NOT_BOOKMARKED).listed
+          splitQuietChats(
+            [kept],
+            NOW + 48 * HOUR - MINUTE,
+            NOT_RESPONDING,
+            NOT_BOOKMARKED,
+            QUIET_48H
+          ).listed
         )
       ).toEqual(["a"]);
-      const [aged] = splitQuietChats([kept], NOW + 48 * HOUR, NOT_RESPONDING, NOT_BOOKMARKED).aged;
+      const [aged] = splitQuietChats(
+        [kept],
+        NOW + 48 * HOUR,
+        NOT_RESPONDING,
+        NOT_BOOKMARKED,
+        QUIET_48H
+      ).aged;
       expect(aged?.lastReplyAt).toBe(weekOld);
+    });
+
+    it(`ages a chat out after the chosen duration: at 24 hours a day after its last reply, and at 7 days not six days after it (${ISSUE_1135})`, () => {
+      const dayOld = chat("day", { lastReplyAt: NOW - DAY });
+      const sixDaysOld = chat("six", { lastReplyAt: NOW - 6 * DAY });
+
+      expect(
+        ids(splitQuietChats([dayOld], NOW - MINUTE, NOT_RESPONDING, NOT_BOOKMARKED, DAY).listed)
+      ).toEqual(["day"]);
+      expect(ids(splitQuietChats([dayOld], NOW, NOT_RESPONDING, NOT_BOOKMARKED, DAY).aged)).toEqual(
+        ["day"]
+      );
+      expect(
+        ids(splitQuietChats([sixDaysOld], NOW, NOT_RESPONDING, NOT_BOOKMARKED, 7 * DAY).listed)
+      ).toEqual(["six"]);
+    });
+
+    it(`lists a two-day-old chat again once the duration grows from 24 hours to 7 days (${ISSUE_1135})`, () => {
+      const twoDaysOld = [chat("a", { lastReplyAt: NOW - 2 * DAY })];
+
+      expect(
+        ids(splitQuietChats(twoDaysOld, NOW, NOT_RESPONDING, NOT_BOOKMARKED, DAY).aged)
+      ).toEqual(["a"]);
+      expect(
+        ids(splitQuietChats(twoDaysOld, NOW, NOT_RESPONDING, NOT_BOOKMARKED, 7 * DAY).listed)
+      ).toEqual(["a"]);
+    });
+
+    it(`archives no chat for its age with auto-archive off, so a week-old chat stays listed and none is due to age (${ISSUE_1135})`, () => {
+      const weekOld = [chat("a", { lastReplyAt: NOW - 7 * DAY })];
+
+      const split = splitQuietChats(weekOld, NOW, NOT_RESPONDING, NOT_BOOKMARKED, Infinity);
+
+      expect(ids(split.listed)).toEqual(["a"]);
+      expect(split.agesNextAt).toBe(Infinity);
     });
 
     it(`ages a chat with no reply time from its creation (${ISSUE_1135})`, () => {
       const created = chat("a", { createdAt: new Date(NOW - 48 * HOUR) });
 
-      expect(ids(splitQuietChats([created], NOW, NOT_RESPONDING, NOT_BOOKMARKED).aged)).toEqual([
-        "a",
-      ]);
+      expect(
+        ids(splitQuietChats([created], NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).aged)
+      ).toEqual(["a"]);
     });
 
     it(`reports when the next listed chat ages out, and never for a home with only pinned or aged chats (${ISSUE_1135})`, () => {
@@ -180,12 +231,12 @@ describe("homeChatGroups", () => {
         chat("pinned", { lastReplyAt: NOW - 72 * HOUR, pinnedAt: NOW }),
       ];
 
-      expect(splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED).agesNextAt).toBe(
-        NOW + HOUR
-      );
-      expect(splitQuietChats([items[2]], NOW, NOT_RESPONDING, NOT_BOOKMARKED).agesNextAt).toBe(
-        Infinity
-      );
+      expect(
+        splitQuietChats(items, NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).agesNextAt
+      ).toBe(NOW + HOUR);
+      expect(
+        splitQuietChats([items[2]], NOW, NOT_RESPONDING, NOT_BOOKMARKED, QUIET_48H).agesNextAt
+      ).toBe(Infinity);
     });
   });
 

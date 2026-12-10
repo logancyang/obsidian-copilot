@@ -21,9 +21,12 @@ let mockSettings: {
     backends: Record<string, unknown>;
     notificationSound: boolean;
     notificationSoundId: string;
+    autoArchiveChats: boolean;
+    autoArchiveHours: number;
   };
   enableSelfHostMode: boolean;
 };
+let mockNewHome = false;
 jest.mock("@/settings/model", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook; name must match the export
   useSettingsValue: () => mockSettings,
@@ -136,6 +139,7 @@ jest.mock("@/contexts/PluginContext", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real `usePlugin` hook; the name must match the export
   usePlugin: () => ({
     app: {},
+    homeLayout: { subscribe: () => () => {}, isNewHome: () => mockNewHome },
     agentSessionManager: {
       getCachedModelCatalog: mockGetCachedModelCatalog,
       preloadModels: mockPreloadModels,
@@ -165,9 +169,12 @@ describe("AgentSettings", () => {
           backends: {},
           notificationSound: true,
           notificationSoundId: "piano",
+          autoArchiveChats: true,
+          autoArchiveHours: 48,
         },
         enableSelfHostMode: false,
       };
+      mockNewHome = false;
       (setSettings as jest.Mock).mockClear();
       (playNotificationSound as jest.Mock).mockClear();
       installStates.opencode = { kind: "ready", source: "managed" };
@@ -285,6 +292,29 @@ describe("AgentSettings", () => {
       expect(applyUpdate(mockSettings)).toEqual({
         agentMode: { ...mockSettings.agentMode, notificationSound: false },
       });
+    });
+
+    it("offers Auto-archive chats under the notification only with the new home, and saves the switch and the duration (https://github.com/Brevilabs/obsidian-copilot-private/issues/1135)", () => {
+      const { unmount } = renderAgentSettings();
+      expect(screen.queryByText("Auto-archive chats")).toBeNull();
+      unmount();
+
+      mockNewHome = true;
+      renderAgentSettings();
+      const [, autoArchive] = screen.getAllByRole("switch");
+      fireEvent.click(autoArchive);
+      fireEvent.change(screen.getByDisplayValue("48 hours"), { target: { value: "24" } });
+
+      const updates = (setSettings as jest.Mock).mock.calls.map(
+        ([apply]) =>
+          (apply as (current: typeof mockSettings) => { agentMode: typeof mockSettings.agentMode })(
+            mockSettings
+          ).agentMode
+      );
+      expect(updates).toEqual([
+        { ...mockSettings.agentMode, autoArchiveChats: false },
+        { ...mockSettings.agentMode, autoArchiveHours: 24 },
+      ]);
     });
 
     it("plays a sound as soon as one is picked, and remembers the pick", () => {
