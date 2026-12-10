@@ -124,7 +124,9 @@ export function AgentRoster({
       newAgent={newAgent}
       labelledBy={labelId}
       layout={layout}
-      withCopilot={layout === "hero" || agents.length === 0}
+      // The row layout shows Copilot only while no teammate is picked: with no teammates, or none that can chat.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+      withCopilot={layout === "hero" || !selected}
     />
   );
 

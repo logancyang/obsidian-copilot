@@ -781,7 +781,13 @@ describe("AgentRoster", () => {
     });
 
     it(`on the row layout fits one more teammate in place of Copilot before moving the rest into +N More (${HOME_ISSUE})`, () => {
-      renderRoster({ layout: "row", agents: TWELVE, width: 300, newAgent: NEW_AGENT });
+      renderRoster({
+        layout: "row",
+        agents: TWELVE,
+        selectedSlug: "coco",
+        width: 300,
+        newAgent: NEW_AGENT,
+      });
 
       expect(rowNames()).toEqual(["Coco", "Maya", "Leo", "Show 9 more teammates", "New teammate"]);
       openMoreMenu(9);
@@ -789,12 +795,27 @@ describe("AgentRoster", () => {
     });
 
     it(`on the row layout draws a divider only between pinned and other teammates (${HOME_ISSUE})`, () => {
-      const { unmount } = renderRoster({ layout: "row" });
+      const { unmount } = renderRoster({ layout: "row", selectedSlug: "coco" });
       expect(rowLayout()).toEqual(["Coco", "Maya", "Leo"]);
       unmount();
 
-      renderRoster({ layout: "row", agents: [pinned(LEO, 1), COCO, MAYA] });
+      renderRoster({ layout: "row", selectedSlug: "coco", agents: [pinned(LEO, 1), COCO, MAYA] });
       expect(rowLayout()).toEqual(["Leo", "|", "Coco", "Maya"]);
+    });
+
+    it(`on the row layout brings Copilot back to the row, picked, when no teammate can be picked because every teammate needs setup (${HOME_ISSUE})`, () => {
+      renderRoster({ layout: "row", needsSetup: new Set(["coco", "maya", "leo"]) });
+
+      expect(rowLayout()).toEqual([
+        "Copilot",
+        "|",
+        "Coco · Needs setup",
+        "Maya · Needs setup",
+        "Leo · Needs setup",
+      ]);
+      expect(screen.getByRole("button", { name: "Copilot", pressed: true }).className).toContain(
+        "tw-bg-modifier-hover"
+      );
     });
 
     it(`on the row layout opens Pin and Edit profile when a face is right-clicked (${HOME_ISSUE})`, () => {
@@ -831,7 +852,7 @@ describe("AgentRoster", () => {
       expect(row.parentElement?.textContent).not.toContain("Needs setup");
     });
 
-    it(`on the row layout says nothing under the row while teammates are locked by the license, and opens a face's locked profile (${HOME_ISSUE})`, () => {
+    it(`on the row layout says nothing under the row while teammates are locked by the license, keeps Copilot picked in the row, and opens a face's locked profile (${HOME_ISSUE})`, () => {
       const onOpenLocked = jest.fn();
       renderRoster({
         layout: "row",
@@ -840,8 +861,7 @@ describe("AgentRoster", () => {
       });
 
       expect(screen.queryByText("Your teammates need a valid Supporter license.")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Copilot" })).toBeNull();
-      expect(screen.queryByRole("button", { pressed: true })).toBeNull();
+      expect(screen.getByRole("button", { pressed: true }).textContent).toBe("Copilot");
       fireEvent.click(screen.getByRole("button", { name: "Maya · Supporter preview" }));
       expect(onOpenLocked).toHaveBeenCalledWith("maya");
     });

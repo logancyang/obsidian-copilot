@@ -133,3 +133,11 @@ export const FaceMenuOnRightClick: Story = {
 export const TeammateThatCannotChat: Story = {
   args: { agents: THREE_AGENTS, selected: COCO, needsSetup: [LEO.slug] },
 };
+
+export const NoTeammateCanChat: Story = {
+  args: {
+    agents: THREE_AGENTS,
+    selected: null,
+    needsSetup: THREE_AGENTS.map((agent) => agent.slug),
+  },
+};
