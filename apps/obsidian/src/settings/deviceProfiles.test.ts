@@ -12,6 +12,8 @@ function makeAgentMode(partial: Partial<AgentMode> = {}): AgentMode {
     offerFeedbackCards: true,
     notificationSound: false,
     notificationSoundId: "piano",
+    autoArchiveChats: true,
+    autoArchiveHours: 48,
     skills: { folder: "copilot/skills" },
     ...partial,
   };

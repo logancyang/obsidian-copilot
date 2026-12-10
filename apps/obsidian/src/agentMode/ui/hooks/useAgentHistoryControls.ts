@@ -66,7 +66,8 @@ async function deleteChatAndBookmark(
 export function useAgentHistoryControls(
   manager: AgentSessionManager,
   plugin: CopilotPlugin,
-  scope?: ProjectScopeId
+  scope?: ProjectScopeId,
+  { keepChatOnBookmarkRemoval = false } = {}
 ): AgentHistoryControls {
   const [chatHistoryItems, setChatHistoryItems] = useState<ChatHistoryItem[]>([]);
   const effectiveScope = scope ?? GLOBAL_SCOPE;
@@ -379,13 +380,22 @@ export function useAgentHistoryControls(
           bookmarks.add(link, title);
           new Notice("Bookmarked.");
         } else {
+          // A chat whose bookmark is removed on the new home stays listed for a full period, as an unpinned one does,
+          // and is kept before the bookmark goes so it never shows as aged: https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+          if (keepChatOnBookmarkRemoval) {
+            const keptFrom = await manager.keepChatListed(notePath);
+            historyRequestRef.current++;
+            setChatHistoryItems((items) =>
+              items.map((item) => (item.id === notePath ? { ...item, keptFrom } : item))
+            );
+          }
           bookmarks.remove(link);
           new Notice("Removed from bookmarks.");
         }
         replaceChatRowId(id, notePath);
       });
     },
-    [manager, plugin, runWithNotice, replaceChatRowId]
+    [manager, plugin, runWithNotice, replaceChatRowId, keepChatOnBookmarkRemoval]
   );
 
   const setActiveChatBookmarked = useCallback(

@@ -19,6 +19,7 @@ import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
+import { useBookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
 import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
@@ -78,6 +79,7 @@ export interface CopilotHomeFeatures {
   useProjectNames: () => Readonly<Record<string, string>>;
   useArchivedProjects: () => readonly ArchivedProject[];
   teammateTitle: (teammate: Teammate) => string;
+  useAutoArchiveMs: () => number;
 }
 
 interface LockedTeammates {
@@ -98,16 +100,27 @@ type CopilotHomeProps = Pick<
 > & { features: CopilotHomeFeatures };
 
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
+const KEEP_CHAT_ON_BOOKMARK_REMOVAL = Object.freeze({ keepChatOnBookmarkRemoval: true });
 
-// A chat that turns 48 hours quiet while the home is open leaves the list; the clock moves only when one does, and is
-// rechecked each minute because a timer set for that moment runs late after the computer sleeps.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+// A chat that turns quiet for the auto-archive duration while the home is open leaves the list; the clock moves only
+// when one does, or the duration changes, and is rechecked each minute because a timer set for that moment runs late
+// after the computer sleeps. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
 function useQuietChats(
   items: readonly ChatHistoryItem[],
-  responding: ReadonlySet<string>
+  responding: ReadonlySet<string>,
+  bookmarked: ReadonlySet<string>,
+  quietMs: number
 ): QuietChatSplit {
   const [now, setNow] = useState(() => Date.now());
-  const quiet = useMemo(() => splitQuietChats(items, now, responding), [items, now, responding]);
+  const [nowQuietMs, setNowQuietMs] = useState(quietMs);
+  if (nowQuietMs !== quietMs) {
+    setNowQuietMs(quietMs);
+    setNow(Date.now());
+  }
+  const quiet = useMemo(
+    () => splitQuietChats(items, now, responding, bookmarked, quietMs),
+    [items, now, responding, bookmarked, quietMs]
+  );
   const { agesNextAt } = quiet;
   useEffect(
     () =>
@@ -153,6 +166,7 @@ function CopilotHomeInternal({
     useProjectNames,
     useArchivedProjects,
     teammateTitle,
+    useAutoArchiveMs,
   },
 }: CopilotHomeProps) {
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
@@ -163,7 +177,12 @@ function CopilotHomeInternal({
   const project = useProject(projectId);
   // The home lists every chat of every project, whichever project the next message goes to.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
+  const history = useAgentHistoryControls(
+    manager,
+    plugin,
+    EVERY_CHAT_SCOPE,
+    KEEP_CHAT_ON_BOOKMARK_REMOVAL
+  );
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const archivedProjects = useArchivedProjects();
@@ -172,9 +191,12 @@ function CopilotHomeInternal({
     [plugin.app, manager]
   );
   const { archivedChatItems: archivedByHand, setChatArchived } = history;
+  const bookmarkedChatIds = useBookmarkedChatIds(plugin.app, history.chatHistoryItems);
   const { listed: chatHistoryItems, aged } = useQuietChats(
     history.chatHistoryItems,
-    chatData.live.running
+    chatData.live.running,
+    bookmarkedChatIds,
+    useAutoArchiveMs()
   );
   const archivedChatItems = useMemo(
     () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),

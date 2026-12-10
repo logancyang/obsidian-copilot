@@ -7,6 +7,7 @@ import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
+import { chatBookmark, makeBookmarksApp } from "@/utils/testing/fakeBookmarks";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
 
@@ -73,7 +74,9 @@ const FEATURES: CopilotHomeFeatures = {
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
   useArchivedProjects: () => mockArchivedProjects,
   teammateTitle: () => "Research partner",
+  useAutoArchiveMs: () => mockQuietMs,
 };
+let mockQuietMs = 0;
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
   chatHistoryItems: ChatHistoryItem[];
@@ -113,7 +116,11 @@ const CHAT = {
 };
 const mockRenameSession = jest.fn((_id: string, _label: string) => {});
 
-function renderHome(hasMessages: boolean, projectId = "global") {
+function renderHome(
+  hasMessages: boolean,
+  projectId = "global",
+  app: unknown = { metadataCache: { on: () => ({}), offref: () => {} } }
+) {
   const session = {
     internalId: "session-1",
     backendId: "claude",
@@ -141,7 +148,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
     shutDownChats: mockShutDownChats,
   } as unknown as AgentSessionManager;
   const plugin = {
-    app: { metadataCache: { on: () => ({}), offref: () => {} } },
+    app,
     manifest: { version: "4.1.2" },
     openCopilotSearch: jest.fn(async () => {}),
     openCopilotSettings: jest.fn(),
@@ -220,6 +227,7 @@ describe("CopilotHome", () => {
     HISTORY.historyLoaded = true;
     mockRunning = NO_IDS;
     mockWaiting = NO_IDS;
+    mockQuietMs = 48 * HOUR;
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
     jest.useFakeTimers({ now: NOW });
@@ -337,7 +345,8 @@ describe("CopilotHome", () => {
       expect(mockUseHistory).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.anything(),
-        EVERY_CHAT_SCOPE
+        EVERY_CHAT_SCOPE,
+        { keepChatOnBookmarkRemoval: true }
       );
       expect(screen.getByLabelText("Project: Fall launch")).toBeTruthy();
       expect(screen.getByLabelText("Project: Old trip")).toBeTruthy();
@@ -514,6 +523,93 @@ describe("CopilotHome", () => {
 
       expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
       expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it(`keeps a chat whose note is in Obsidian's Bookmarks listed with a week-old reply, and its agent running, beside an unbookmarked one that ages out (${ISSUE_1135})`, () => {
+      const { app } = makeBookmarksApp([chatBookmark(1_000)], {
+        "chats/kept.md": 1_000,
+        "chats/quiet.md": 2_000,
+      });
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/kept.md", "Reading list", NOW - 7 * 24 * HOUR),
+        repliedChat("chats/quiet.md", "Old budget", NOW - 7 * 24 * HOUR),
+      ];
+
+      renderHome(false, "global", app);
+
+      expect(screen.getByRole("button", { name: /Reading list/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set(["chats/quiet.md"]));
+    });
+
+    it(`ages out a bookmarked chat once its bookmark is removed in Obsidian's Bookmarks pane or the Bookmarks core plugin is turned off, and lists it again when either comes back (${ISSUE_1135})`, () => {
+      const { app, bookmarks, setEnabled } = makeBookmarksApp([chatBookmark(1_000)], {
+        "chats/kept.md": 1_000,
+      });
+      HISTORY.chatHistoryItems = [repliedChat("chats/kept.md", "Reading list", NOW - 72 * HOUR)];
+      renderHome(false, "global", app);
+
+      act(() => setEnabled(false));
+      expect(screen.queryByRole("button", { name: /Reading list/ })).toBeNull();
+      act(() => setEnabled(true));
+      expect(screen.getByRole("button", { name: /Reading list/ })).toBeTruthy();
+
+      act(() => bookmarks.removeItem(bookmarks.items[0]));
+      expect(screen.queryByRole("button", { name: /Reading list/ })).toBeNull();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set(["chats/kept.md"]));
+      act(() => bookmarks.addItem(chatBookmark(1_000)));
+      expect(screen.getByRole("button", { name: /Reading list/ })).toBeTruthy();
+    });
+
+    it(`lists a bookmarked chat archived by hand under Archived and leaves its bookmark in place (${ISSUE_1135})`, () => {
+      const { app, bookmarks } = makeBookmarksApp([chatBookmark(1_000)], {
+        "chats/kept.md": 1_000,
+      });
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/kept.md", title: "Reading list", archivedAt: NOW }),
+      ];
+
+      renderHome(false, "global", app);
+      fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+
+      expect(screen.getByRole("button", { name: /Reading list/ })).toBeTruthy();
+      expect(bookmarks.items).toEqual([chatBookmark(1_000)]);
+    });
+
+    it(`archives no chat for its age with Auto-archive chats off, so a week-old chat is listed and its agent keeps running, while a chat archived by hand stays archived (${ISSUE_1135})`, () => {
+      mockQuietMs = Infinity;
+      HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 7 * 24 * HOUR)];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+
+      renderHome(false);
+
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set(["chats/hand.md"]));
+    });
+
+    it(`follows a new auto-archive duration at once, without reloading the list: 24 hours ages a chat that turned 25 hours quiet while the home was open and shuts its agent down, and 7 days brings it back (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
+        repliedChat("chats/day.md", "Old budget", NOW - 20 * HOUR),
+      ];
+      const { rerender } = renderHome(false);
+      act(() => {
+        jest.advanceTimersByTime(5 * HOUR);
+      });
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      const loads = HISTORY.loadChatHistory.mock.calls.length;
+
+      mockQuietMs = 24 * HOUR;
+      rerender(false);
+      expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set(["chats/day.md"]));
+
+      mockQuietMs = 7 * 24 * HOUR;
+      rerender(false);
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(HISTORY.loadChatHistory.mock.calls.length).toBe(loads);
     });
 
     it(`puts the cursor in the open chat's input after Unarchive inside it, whose button goes away with the banner, and leaves it after Archive chat (${ISSUE_1135})`, async () => {

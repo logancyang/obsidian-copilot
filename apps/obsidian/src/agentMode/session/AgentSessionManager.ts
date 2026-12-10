@@ -747,6 +747,14 @@ export class AgentSessionManager {
     return { id: path, pinnedAt: pinned ? pinnedAt : undefined, keptFrom };
   }
 
+  async keepChatListed(path: string): Promise<number> {
+    const persistence = this.opts.persistenceManager;
+    if (!persistence) throw new Error("Agent chat persistence is not configured.");
+    const keptFrom = Date.now();
+    await persistence.setKeptFrom(path, keptFrom);
+    return keptFrom;
+  }
+
   async setChatArchived(id: string, archived: boolean): Promise<ArchivedChat> {
     const native = parseNativeChatId(id);
     // Only a chat's age archives a chat with no note, and unarchiving it must not save one.

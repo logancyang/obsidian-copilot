@@ -1049,6 +1049,7 @@ function buildHistoryHarness(opts?: {
     saveSession: jest.fn(async () => ({ path: "chats/agent__saved.md" })),
     setPinnedAt: jest.fn(async () => undefined),
     setArchivedAt: jest.fn(async () => undefined),
+    setKeptFrom: jest.fn(async () => undefined),
   };
   const indexStorage = opts?.indexStorage ?? makeIndexStorage();
   const index = new AgentSessionIndex(indexStorage, "plugins/copilot/index.json");
@@ -7789,6 +7790,23 @@ describe("AgentSessionManager", () => {
 
         expect(persistence.saveSession).not.toHaveBeenCalled();
         expect(persistence.setPinnedAt).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("keepChatListed()", () => {
+      it(`writes the current time as the time a chat stays listed from into its note and returns it (${ISSUE_1135})`, async () => {
+        const { manager, persistence } = buildHistoryHarness({
+          files: { "chats/agent__a.md": { epoch: 1_000, backendId: "opencode" } },
+        });
+        const now = jest.spyOn(Date, "now").mockReturnValue(1_760_000_000_000);
+
+        await expect(manager.keepChatListed("chats/agent__a.md")).resolves.toBe(1_760_000_000_000);
+
+        expect(persistence.setKeptFrom).toHaveBeenCalledWith(
+          "chats/agent__a.md",
+          1_760_000_000_000
+        );
+        now.mockRestore();
       });
     });
 
