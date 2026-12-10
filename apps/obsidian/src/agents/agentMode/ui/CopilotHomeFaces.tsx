@@ -9,6 +9,7 @@ export interface CopilotHomeFacesProps {
   openProfile: (slug: string) => void;
   locked: Pick<LockedRoster, "onOpen"> | undefined;
   large?: boolean;
+  chatsListed: boolean;
 }
 
 export function CopilotHomeFaces({
@@ -17,6 +18,7 @@ export function CopilotHomeFaces({
   openProfile,
   locked,
   large,
+  chatsListed,
 }: CopilotHomeFacesProps): React.ReactElement {
   return (
     <AgentRoster
@@ -33,6 +35,7 @@ export function CopilotHomeFaces({
       defaultTeammate={{ slug: teammates.defaultSlug, onSet: saveDefaultTeammate }}
       locked={locked && { onOpen: locked.onOpen, note: null }}
       emptyHero={null}
+      chatsListed={chatsListed}
     />
   );
 }

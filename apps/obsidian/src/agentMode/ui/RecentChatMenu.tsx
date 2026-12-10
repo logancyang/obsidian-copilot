@@ -89,6 +89,7 @@ interface RecentChatMenuProps {
   selectedItems?: readonly ChatHistoryItem[];
   home?: boolean;
   onCloseAutoFocus?: (event: Event) => void;
+  onDialogClose?: () => void;
 }
 
 // The new home's menu follows its design board: Obsidian's menu shadow, compact rows and an inset divider.
@@ -112,6 +113,7 @@ interface SelectedChatsMenuItemsProps {
   itemClass: string | undefined;
   onDeleteChats: (ids: readonly string[]) => Promise<void>;
   onArchiveChats: (ids: readonly string[]) => Promise<void>;
+  onDialogClose: (() => void) | undefined;
 }
 
 function SelectedChatsMenuItems({
@@ -119,6 +121,7 @@ function SelectedChatsMenuItems({
   itemClass,
   onDeleteChats,
   onArchiveChats,
+  onDialogClose,
 }: SelectedChatsMenuItemsProps): React.ReactElement {
   const app = useApp();
   const ids = items.map((item) => item.id);
@@ -134,7 +137,8 @@ function SelectedChatsMenuItems({
             `Archive ${count}? You can find them under View archived.`,
             `Archive ${count}`,
             "Archive",
-            "Cancel"
+            "Cancel",
+            onDialogClose
           ).open()
         }
       >
@@ -150,7 +154,8 @@ function SelectedChatsMenuItems({
             describeChatsDelete(items.map(agentOf)),
             `Delete ${count}`,
             "Delete",
-            "Cancel"
+            "Cancel",
+            onDialogClose
           ).open()
         }
       >
@@ -170,6 +175,7 @@ export function RecentChatMenu({
   selectedItems,
   home = false,
   onCloseAutoFocus,
+  onDialogClose,
   actions: {
     onUpdateTitle,
     onCopyChatLink,
@@ -230,6 +236,7 @@ export function RecentChatMenu({
               itemClass={itemClass}
               onDeleteChats={onDeleteChats}
               onArchiveChats={onArchiveChats}
+              onDialogClose={onDialogClose}
             />
           ) : (
             <>
@@ -249,8 +256,11 @@ export function RecentChatMenu({
               <DropdownMenuItem
                 className={itemClass}
                 onSelect={() =>
-                  new RenameChatModal(app, item.title, (title) =>
-                    onUpdateTitle(item.id, title)
+                  new RenameChatModal(
+                    app,
+                    item.title,
+                    (title) => onUpdateTitle(item.id, title),
+                    onDialogClose
                   ).open()
                 }
               >
@@ -297,7 +307,8 @@ export function RecentChatMenu({
                     describeChatDelete(agentOf(item)),
                     "Delete chat",
                     "Delete",
-                    "Cancel"
+                    "Cancel",
+                    onDialogClose
                   ).open()
                 }
               >
