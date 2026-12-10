@@ -150,6 +150,7 @@ export interface CopilotSettings {
     autoArchiveChats: boolean;
     autoArchiveHours: number;
     lastTeammate?: string;
+    lastProject?: string;
     defaultTeammate?: string;
     firstTeammateBannerDismissed?: boolean;
     skills: {
@@ -884,6 +885,7 @@ function sanitizeAgentMode(raw: unknown): CopilotSettings["agentMode"] {
     autoArchiveHours,
     skills,
     ...(typeof r.lastTeammate === "string" ? { lastTeammate: r.lastTeammate } : {}),
+    ...(typeof r.lastProject === "string" ? { lastProject: r.lastProject } : {}),
     ...(typeof r.defaultTeammate === "string" ? { defaultTeammate: r.defaultTeammate } : {}),
     ...(r.firstTeammateBannerDismissed === true ? { firstTeammateBannerDismissed: true } : {}),
     ...(claudeCli ? { claudeCli } : {}),

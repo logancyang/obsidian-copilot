@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import {
   AgentProjectCreateForm,
+  createNamedProject,
   createProjectAndEnter,
   makeNewProjectConfig,
 } from "@/projects/ui/AgentProjectCreateForm";
@@ -83,6 +84,17 @@ describe("AgentProjectCreateForm", () => {
 
     it("assigns a unique id per call", () => {
       expect(makeNewProjectConfig("A").id).not.toBe(makeNewProjectConfig("A").id);
+    });
+  });
+
+  describe("createNamedProject()", () => {
+    it("saves a project with the given name and returns its id, for the project picker on the Copilot home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1137)", async () => {
+      const createProject = jest.fn().mockResolvedValue(undefined);
+      jest.mocked(ProjectFileManager.getInstance).mockReturnValue({ createProject } as never);
+
+      const id = await createNamedProject({} as App, "Research");
+
+      expect(createProject.mock.calls[0][0]).toMatchObject({ id, name: "Research" });
     });
   });
 
