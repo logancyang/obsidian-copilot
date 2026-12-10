@@ -87,6 +87,55 @@ describe("CopilotHomeStart", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
+    it(`drops the greeting as soon as the listed chats would have to scroll under it, brings it back once they fit, and holds either way at the edge (${ISSUE})`, () => {
+      const greetingPx = 50;
+      let chatsPx = 300;
+      jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+        this: HTMLElement
+      ) {
+        if (this.getAttribute("aria-label") !== "Chats") return height;
+        return screen.queryByText("What can I do for you?") ? 300 : 300 + greetingPx;
+      });
+      jest.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+        this: HTMLElement
+      ) {
+        return this.textContent === "What can I do for you?" ? greetingPx : 0;
+      });
+      jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element
+      ) {
+        const lastChat = this.parentElement?.getAttribute("aria-label") === "Chats";
+        return { top: 0, bottom: lastChat ? chatsPx : 0 } as DOMRect;
+      });
+      const start = () => (
+        <CopilotHomeStart
+          greeting
+          list={
+            <ul aria-label="Chats">
+              <li />
+            </ul>
+          }
+        >
+          <div role="group" aria-label="Row of faces" />
+        </CopilotHomeStart>
+      );
+      const greetingShown = () => screen.queryByText("What can I do for you?") !== null;
+      const { rerender } = render(start());
+      expect(greetingShown()).toBe(true);
+
+      chatsPx = 301;
+      rerender(start());
+      expect(greetingShown()).toBe(false);
+      rerender(start());
+      expect(greetingShown()).toBe(false);
+
+      chatsPx = 300;
+      rerender(start());
+      expect(greetingShown()).toBe(true);
+      rerender(start());
+      expect(greetingShown()).toBe(true);
+    });
+
     it(`lists the chats below the row of faces and keeps the greeting at the top instead of centering it (${ISSUE_1134})`, () => {
       renderStart(true, <ul aria-label="Chats" />);
 
