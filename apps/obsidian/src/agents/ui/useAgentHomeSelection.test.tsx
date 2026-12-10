@@ -825,6 +825,19 @@ describe("useAgentHomeSelection", () => {
       expect(mockChatInput.insertTextWithPills).toHaveBeenCalledWith("Make me a research teammate");
     });
 
+    it(`hands a request from the new-teammate dialog to the picked teammate's chat input, starting no Copilot chat, when a teammate must stay picked (${HOME_ISSUE})`, () => {
+      const manager = teammatesManager("coco");
+      const { store } = fakeAgentStore([COCO]);
+      const { result } = renderTeammates(manager, store, true, { keepTeammatePicked: true });
+      act(() => result.current.openCreateDialog());
+
+      act(() => createDialogOptions().onAskCopilot("Make me a research teammate"));
+
+      expect(manager.replaceSessionInPlace).not.toHaveBeenCalled();
+      expect(mockChatInput.focusInput).toHaveBeenCalled();
+      expect(mockChatInput.insertTextWithPills).toHaveBeenCalledWith("Make me a research teammate");
+    });
+
     it(`locks the New button when the license does not include teammates (${LOCKED_ISSUE})`, async () => {
       await setCustomAgentsAccess("plus-without-custom-agents");
       const { store } = fakeAgentStore([COCO]);

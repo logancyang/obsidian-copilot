@@ -262,13 +262,18 @@ export function useAgentHomeTeammates(
       store,
       models: getModels(),
       onCreated: (slug) => void select(slug).then(focusInput),
-      onAskCopilot: (message) =>
-        void select(null).then(() => {
+      onAskCopilot: (message) => {
+        const ask = () => {
           focusInput();
           insertTextWithPills(message);
-        }),
+        };
+        // While a teammate must stay picked there is no Copilot chat to start, so the request goes to the picked teammate.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+        if (keepTeammatePicked) ask();
+        else void select(null).then(ask);
+      },
     }).open();
-  }, [app, store, getModels, select, focusInput, insertTextWithPills]);
+  }, [app, store, getModels, select, focusInput, insertTextWithPills, keepTeammatePicked]);
   const newAgent = useNewAgentAction(gate, {
     emphasized: selection.agents.length === 0,
     onCreate: openCreateDialog,
