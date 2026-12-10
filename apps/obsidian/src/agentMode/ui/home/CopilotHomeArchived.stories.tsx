@@ -107,17 +107,28 @@ function ArchivedStory({ regular, chats, projects, clicks, focusTitle }: Archive
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    for (const name of clicks) {
-      const button = Array.from(root.querySelectorAll("button")).find(
-        (candidate) => candidate.textContent === name
+    let next = 0;
+    const findButton = (selector: string, matches: (text: string) => boolean) =>
+      Array.from(root.querySelectorAll<HTMLElement>(selector)).find((button) =>
+        matches(button.textContent ?? "")
       );
-      button?.click();
-    }
-    if (focusTitle) {
-      Array.from(root.querySelectorAll<HTMLElement>("[data-recent-chat-card] > button"))
-        .find((button) => button.textContent?.startsWith(focusTitle))
-        ?.focus();
-    }
+    const advance = () => {
+      while (next < clicks.length) {
+        const button = findButton("button", (text) => text === clicks[next]);
+        if (!button) return;
+        next += 1;
+        button.click();
+      }
+      const target =
+        focusTitle &&
+        findButton("[data-recent-chat-card] > button", (text) => text.startsWith(focusTitle));
+      if (target) target.focus();
+      if (target || !focusTitle) observer.disconnect();
+    };
+    const observer = new MutationObserver(advance);
+    observer.observe(root, { childList: true, subtree: true });
+    advance();
+    return () => observer.disconnect();
   }, [clicks, focusTitle]);
   const getTeammate = (item: ChatHistoryItem) => (item.agent ? TEAMMATES[item.agent] : undefined);
   return (
@@ -184,7 +195,7 @@ export const OpenedWithEveryProjectShown: Story = {
   args: { projects: ARCHIVED_PROJECTS, clicks: ["Archived", "Show more"] },
 };
 
-export const ChatRowWithKeyboardFocus: Story = {
+export const ChatRowWithItsButtonShown: Story = {
   args: { clicks: ["Archived"], focusTitle: "Interview guide for churned users" },
 };
 
