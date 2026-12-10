@@ -256,8 +256,8 @@ describe("AgentChatView", () => {
       expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
     });
 
-    it("hands the layout's top bar the New chat action in a chat, and shows no top bar on the start screen, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {
-      const topBar = jest.fn((startNewChat: () => Promise<void>) => (
+    it("hands the layout's top bar the New chat action and the chat's input box in a chat, and shows no top bar on the start screen, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {
+      const topBar = jest.fn((startNewChat: () => Promise<void>, _inputBox: unknown) => (
         <button type="button" onClick={() => void startNewChat()}>
           Back
         </button>
@@ -270,6 +270,9 @@ describe("AgentChatView", () => {
 
       expect(manager.startNewChatInPlace).toHaveBeenCalledWith("session-1", "claude");
       expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
+      const { boxRef } = mockInputProps.mock.lastCall?.[0] as { boxRef?: object };
+      expect(boxRef).toHaveProperty("current");
+      expect(topBar.mock.lastCall?.[1]).toBe(boxRef);
     });
 
     it("leaves the chat for a new one before the layout's Shut down shuts it down, so the view never shows another running chat in its place, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {

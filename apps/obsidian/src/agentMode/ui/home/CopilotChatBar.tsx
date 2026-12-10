@@ -20,6 +20,18 @@ function keepOpenUnderDialog(event: Event): void {
   }
 }
 
+const LIST_INSET = 8;
+
+// The list ends 8px above the chat's input box, so a long list never covers what the user types; a locked teammate's chat has no input box and keeps 8px from the pane's bottom.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+function listBottomPadding(bar: HTMLElement | null, inputBox: HTMLElement | null): number {
+  const boundary = bar?.parentElement;
+  if (!boundary || !inputBox) return LIST_INSET;
+  return (
+    boundary.getBoundingClientRect().bottom - inputBox.getBoundingClientRect().top + LIST_INSET
+  );
+}
+
 export interface CopilotChatBarProps {
   title: string;
   backendId: string;
@@ -28,6 +40,7 @@ export interface CopilotChatBarProps {
   onOpenProfile: () => void;
   needYouCount: number;
   chats: (closeList: () => void) => React.ReactNode;
+  inputBoxRef: React.RefObject<HTMLElement>;
 }
 
 export function CopilotChatBar({
@@ -38,10 +51,12 @@ export function CopilotChatBar({
   onOpenProfile,
   needYouCount,
   chats,
+  inputBoxRef,
 }: CopilotChatBarProps): React.ReactElement {
   const AgentIcon = chatBackendIcon({ backendId });
   const [chatsOpen, setChatsOpen] = useState(false);
   const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
+  const [listBottom, setListBottom] = useState(LIST_INSET);
   const chatPickedRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const list = chatsOpen
@@ -52,7 +67,13 @@ export function CopilotChatBar({
     : null;
   return (
     <TooltipProvider>
-      <PopoverPrimitive.Root open={chatsOpen} onOpenChange={setChatsOpen}>
+      <PopoverPrimitive.Root
+        open={chatsOpen}
+        onOpenChange={(open) => {
+          if (open) setListBottom(listBottomPadding(barEl, inputBoxRef.current));
+          setChatsOpen(open);
+        }}
+      >
         <PopoverPrimitive.Anchor asChild>
           <div
             ref={setBarEl}
@@ -105,7 +126,12 @@ export function CopilotChatBar({
               alignOffset={8}
               avoidCollisions={false}
               collisionBoundary={barEl?.parentElement}
-              collisionPadding={8}
+              collisionPadding={{
+                top: LIST_INSET,
+                right: LIST_INSET,
+                bottom: listBottom,
+                left: LIST_INSET,
+              }}
               // Focus stays on Chats, so Tab enters the list as Shift+Tab leaves it and a click shows no card's buttons.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
               onOpenAutoFocus={(event) => event.preventDefault()}

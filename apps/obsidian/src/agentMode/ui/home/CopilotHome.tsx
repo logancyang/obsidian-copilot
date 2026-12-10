@@ -333,7 +333,7 @@ function CopilotHomeInternal({
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
-          topBar={(startNewChat) =>
+          topBar={(startNewChat, inputBoxRef) =>
             activeSession && (
               // A chat link or command swaps the chat without a pick from the list, so each chat gets a fresh bar with its list closed.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
@@ -345,6 +345,7 @@ function CopilotHomeInternal({
                 onBack={() => void startNewChat()}
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
                 needYouCount={needYouCount}
+                inputBoxRef={inputBoxRef}
                 chats={(closeList) =>
                   otherChats.length > 0 ? (
                     <CopilotHomeChats

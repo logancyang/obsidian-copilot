@@ -13,9 +13,10 @@ import React, { useEffect } from "react";
 
 const mockFocusInput = jest.fn();
 const mockStartNewChat = jest.fn(async () => {});
+const NO_INPUT_BOX = { current: null };
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
-    {props.topBar?.(mockStartNewChat)}
+    {props.topBar?.(mockStartNewChat, NO_INPUT_BOX)}
     {props.aboveChat}
     {props.startScreen !== undefined && <div data-testid="start-screen-content" />}
     {props.startScreen}

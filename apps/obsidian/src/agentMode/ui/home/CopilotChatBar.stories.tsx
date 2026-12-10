@@ -65,7 +65,10 @@ const WEEKLY = chat("weekly", 60 * 5, {
   },
 });
 
-interface ChatStoryProps extends Omit<CopilotChatBarProps, "needYouCount" | "chats"> {
+interface ChatStoryProps extends Omit<
+  CopilotChatBarProps,
+  "needYouCount" | "chats" | "inputBoxRef"
+> {
   otherChats: readonly ChatHistoryItem[];
   waiting: readonly string[];
   listOpen: boolean;
@@ -73,6 +76,7 @@ interface ChatStoryProps extends Omit<CopilotChatBarProps, "needYouCount" | "cha
 
 function ChatStory({ otherChats, waiting, listOpen, ...bar }: ChatStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const inputBoxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (listOpen) ref.current?.querySelector<HTMLElement>("[aria-haspopup=dialog]")?.click();
   }, [listOpen]);
@@ -85,6 +89,7 @@ function ChatStory({ otherChats, waiting, listOpen, ...bar }: ChatStoryProps) {
       <CopilotChatBar
         {...bar}
         needYouCount={groupHomeChats(otherChats, live).needYou.length}
+        inputBoxRef={inputBoxRef}
         chats={(closeList) =>
           otherChats.length > 0 ? (
             <CopilotHomeChats
@@ -112,6 +117,12 @@ function ChatStory({ otherChats, waiting, listOpen, ...bar }: ChatStoryProps) {
           Two headlines to pick from. I&apos;d go with the second: lead with the annual plan and
           move the comparison table below the fold.
         </div>
+      </div>
+      <div
+        ref={inputBoxRef}
+        className="tw-mx-2 tw-mb-2 tw-min-h-[78px] tw-rounded-md tw-border tw-border-solid tw-border-border tw-p-3 tw-text-ui-small tw-text-faint"
+      >
+        Ask anything
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import React from "react";
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const MAYA = { name: "Maya", faceSrc: "app://faces/maya", title: "Research partner" };
 
+const NO_INPUT_BOX = { current: null };
 const pickedChats: string[] = [];
 function listOfOneChat(closeList: () => void): React.ReactNode {
   return (
@@ -38,6 +39,7 @@ function renderBar(props: Partial<CopilotChatBarProps> = {}) {
       onOpenProfile={onOpenProfile}
       needYouCount={0}
       chats={listOfOneChat}
+      inputBoxRef={NO_INPUT_BOX}
       {...props}
       {...next}
     />
@@ -170,6 +172,40 @@ describe("CopilotChatBar", () => {
 
       expect(document.activeElement).toBe(chatsButton());
       expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it(`lets the list reach no lower than 8px above the chat's input box, so a long list scrolls instead of covering it (${ISSUE})`, async () => {
+      const rect = (top: number, bottom: number) =>
+        ({
+          top,
+          bottom,
+          left: 0,
+          right: 376,
+          width: 376,
+          height: bottom - top,
+          x: 0,
+          y: top,
+        }) as DOMRect;
+      const viewport = jest
+        .spyOn(document.documentElement, "clientHeight", "get")
+        .mockReturnValue(800);
+      const inputBox = document.createElement("div");
+      jest.spyOn(inputBox, "getBoundingClientRect").mockReturnValue(rect(600, 708));
+      const { container } = renderBar({ inputBoxRef: { current: inputBox } });
+      jest.spyOn(container, "getBoundingClientRect").mockReturnValue(rect(0, 716));
+      jest.spyOn(container, "clientHeight", "get").mockReturnValue(716);
+      jest.spyOn(bar(), "getBoundingClientRect").mockReturnValue(rect(0, 34));
+
+      await openChats();
+
+      await waitFor(() =>
+        expect(
+          screen
+            .getByRole("dialog")
+            .parentElement!.style.getPropertyValue("--radix-popper-available-height")
+        ).toBe("556px")
+      );
+      viewport.mockRestore();
     });
 
     it(`says No other chats when the open chat is the only one (${ISSUE})`, async () => {

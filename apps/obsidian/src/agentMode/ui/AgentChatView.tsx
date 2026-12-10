@@ -93,7 +93,10 @@ export interface AgentChatViewProps {
   dropOverlayOnInputOnly: boolean;
   composerClassName?: string;
   aboveChat?: React.ReactNode;
-  topBar?: (startNewChat: () => Promise<void>) => React.ReactNode;
+  topBar?: (
+    startNewChat: () => Promise<void>,
+    inputBoxRef: React.RefObject<HTMLDivElement>
+  ) => React.ReactNode;
   renderStartScreen?: (input: React.ReactNode) => React.ReactNode;
   startScreen?: React.ReactNode;
   hintNamesCopilot?: boolean;
@@ -181,6 +184,7 @@ export function AgentChatView({
     setOpenedRun(null);
   }, [markTaskViewClosedByUser]);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const inputBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onSaveChat(async () => {
@@ -325,6 +329,7 @@ export function AgentChatView({
           placeholder={agentComposerHint(selected, hintNamesCopilot)}
           onSelectedTextClick={openQuoteFromBadge}
           className={composerClassName}
+          boxRef={inputBoxRef}
         />
       </OpenQuoteIdContext.Provider>
     </ChatAgentsContext.Provider>
@@ -402,7 +407,7 @@ export function AgentChatView({
       <div className="tw-h-full">
         <div className="tw-relative tw-flex tw-h-full tw-flex-col">
           {aboveChat}
-          {!isLanding && topBar?.(startNewChat)}
+          {!isLanding && topBar?.(startNewChat, inputBoxRef)}
           {!dropOverlayOnInputOnly && dropOverlay}
           <div
             className={
