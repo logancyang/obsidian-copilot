@@ -220,15 +220,15 @@ function ArchivedList({
 }
 
 interface HistoryRowProps {
-  autoFocus: boolean;
+  buttonRef: React.Ref<HTMLButtonElement>;
   onClick: () => void;
 }
 
-function HistoryRow({ autoFocus, onClick }: HistoryRowProps): React.ReactElement {
+function HistoryRow({ buttonRef, onClick }: HistoryRowProps): React.ReactElement {
   return (
     <button
+      ref={buttonRef}
       type="button"
-      autoFocus={autoFocus}
       onClick={onClick}
       className={cn(
         PLAIN_BUTTON_CLASS,
@@ -246,48 +246,58 @@ function HistoryRow({ autoFocus, onClick }: HistoryRowProps): React.ReactElement
 
 export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedProps) {
   const [view, setView] = useState<"list" | "history" | "back">("list");
+  const historyRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  if (view !== "history") {
-    return (
-      <div key="list" className="tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col">
-        {list}
-        {/* Coming back from History puts the keyboard on the row that opened it.
-            https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-        <HistoryRow autoFocus={view === "back"} onClick={() => setView("history")} />
-        {!list && <CopilotHomeGreeting />}
-      </div>
-    );
-  }
+  // Coming back from History puts the keyboard on the row that opened it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  useLayoutEffect(() => {
+    if (view === "back") historyRef.current?.focus();
+  }, [view]);
   return (
-    <div
-      key="history"
-      className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        setView("back");
-      }}
-    >
-      <button
-        ref={backRef}
-        type="button"
-        autoFocus
-        onClick={() => setView("back")}
+    <div className="tw-relative tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col">
+      {/* The list stays laid out, unseen, under History, so going back finds it scrolled and loaded as the user left it.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+      <div
         className={cn(
-          PLAIN_BUTTON_CLASS,
-          "tw-mx-0.5 tw-flex tw-h-8 tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-1 tw-rounded-[6px] tw-px-2.5 tw-py-0 tw-text-ui-small tw-font-bold tw-text-normal hover:tw-bg-modifier-hover"
+          "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col",
+          view === "history" && "tw-invisible"
         )}
       >
-        <ChevronLeft aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-muted" />
-        History
-      </button>
-      <div
-        data-recent-chat-list=""
-        className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
-      >
-        <ArchivedList {...archived} onFocusLost={() => backRef.current?.focus()} />
+        {list}
+        <HistoryRow buttonRef={historyRef} onClick={() => setView("history")} />
+        {!list && <CopilotHomeGreeting />}
       </div>
+      {view === "history" && (
+        <div
+          className="tw-absolute tw-inset-0 tw-flex tw-flex-col"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            setView("back");
+          }}
+        >
+          <button
+            ref={backRef}
+            type="button"
+            autoFocus
+            onClick={() => setView("back")}
+            className={cn(
+              PLAIN_BUTTON_CLASS,
+              "tw-mx-0.5 tw-flex tw-h-8 tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-1 tw-rounded-[6px] tw-px-2.5 tw-py-0 tw-text-ui-small tw-font-bold tw-text-normal hover:tw-bg-modifier-hover"
+            )}
+          >
+            <ChevronLeft aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-muted" />
+            History
+          </button>
+          <div
+            data-recent-chat-list=""
+            className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
+          >
+            <ArchivedList {...archived} onFocusLost={() => backRef.current?.focus()} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
