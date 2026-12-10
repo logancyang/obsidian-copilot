@@ -128,7 +128,7 @@ function ArchivedChatRow({
   );
 }
 
-interface ArchivedListProps extends Omit<CopilotHomeArchivedProps, "list" | "oneLine"> {
+interface ArchivedListProps extends Omit<CopilotHomeArchivedProps, "list"> {
   onFocusLost: () => void;
 }
 
@@ -140,6 +140,7 @@ function ArchivedList({
   onUnarchive,
   onUnarchiveProject,
   onFocusLost,
+  oneLine,
 }: ArchivedListProps): React.ReactElement {
   const [allProjects, setAllProjects] = useState(false);
   const projectsRef = useRef<HTMLDivElement>(null);
@@ -154,6 +155,8 @@ function ArchivedList({
   const { displayCount, sentinelRef } = useIncrementalPaging(sortedChats.length, "");
   const shownProjects = allProjects ? sortedProjects : sortedProjects.slice(0, SHOWN_PROJECTS);
   const shownChats = sortedChats.slice(0, displayCount);
+  // A short pane keeps the archived rows' faces on the list's left edge. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+  const rowsClass = cn("tw-flex tw-flex-col tw-px-1 tw-pb-1", oneLine && "tw-px-2 tw-pb-0.5");
   useLayoutEffect(() => {
     if (!allProjects) return;
     const revealed = projectsRef.current?.querySelectorAll<HTMLElement>(
@@ -169,7 +172,7 @@ function ArchivedList({
       {projects.length > 0 && (
         <>
           <div className={SECTION_CLASS}>Projects</div>
-          <div ref={projectsRef} className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
+          <div ref={projectsRef} className={rowsClass}>
             {shownProjects.map((project) => (
               <ArchivedProjectRow
                 key={project.id}
@@ -195,7 +198,7 @@ function ArchivedList({
           {chats.length > 0 && <div className={SECTION_CLASS}>Chats</div>}
         </>
       )}
-      <div className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
+      <div className={rowsClass}>
         {shownChats.map((item) => (
           <ArchivedChatRow
             key={item.id}
@@ -297,7 +300,11 @@ export function CopilotHomeArchived({
         data-recent-chat-list=""
         className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
       >
-        <ArchivedList {...archived} onFocusLost={() => backRef.current?.focus()} />
+        <ArchivedList
+          {...archived}
+          oneLine={oneLine}
+          onFocusLost={() => backRef.current?.focus()}
+        />
       </div>
     </div>
   );
