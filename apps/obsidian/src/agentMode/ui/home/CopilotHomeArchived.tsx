@@ -95,7 +95,11 @@ function ArchivedChatRow({
       <button
         type="button"
         onClick={() => onOpen(item.id)}
-        className={cn(PLAIN_BUTTON_CLASS, ROW_CLASS, "tw-min-w-0 tw-flex-1 tw-text-normal")}
+        className={cn(
+          PLAIN_BUTTON_CLASS,
+          ROW_CLASS,
+          "tw-min-w-0 tw-flex-1 tw-text-normal hover:tw-text-normal"
+        )}
       >
         <ChatAvatar
           item={item}
