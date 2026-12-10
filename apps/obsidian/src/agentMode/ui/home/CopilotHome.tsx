@@ -139,6 +139,7 @@ function CopilotHomeInternal({
           projectMissing={false}
           controls={NO_HISTORY_CONTROLS}
           dropOverlayOnInputOnly={false}
+          composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           hintNamesCopilot
           startScreen={

@@ -51,6 +51,15 @@ describe("CopilotHomeStart", () => {
       expect(greeting.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it(`sets the greeting in 16px semibold type 14px above the row of faces, as the design board does (${ISSUE})`, () => {
+      renderStart(true);
+
+      const greeting = screen.getByText("What can I do for you?");
+      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]", "tw-mb-3.5"]) {
+        expect(greeting.classList.contains(name)).toBe(true);
+      }
+    });
+
     it(`shows only the row of faces, with no greeting, when not asked to (${ISSUE})`, () => {
       renderStart(false);
 
