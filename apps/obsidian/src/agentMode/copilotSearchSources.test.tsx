@@ -84,11 +84,15 @@ function fakeSession(messages = false) {
   };
 }
 
+const OLD_PROJECT_CHAT = chat("Launch retro", 2 * DAY, { projectId: "old" });
+
 function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDEO_PLAN]) {
   const sendMessage = jest.fn();
   const session = fakeSession();
   const manager = {
-    getChatHistoryItems: jest.fn().mockResolvedValue(chats),
+    getChatHistoryItems: jest.fn(async (scope?: string) =>
+      scope === ARCHIVED_PROJECT.project.id ? [OLD_PROJECT_CHAT] : chats
+    ),
     createSession: jest.fn().mockResolvedValue(session),
     getChatUIState: jest.fn(() => ({ sendMessage })),
     enterProject: jest.fn().mockResolvedValue(undefined),
@@ -174,7 +178,7 @@ describe("copilotSearchSources", () => {
       expect(titles(home.chats(""))).toEqual(["Chat 0", "Chat 1", "Chat 2", "Chat 3", "Chat 4"]);
     });
 
-    it(`matches the typed words against every chat's title, archived chats included and marked Archived, newest first (${ISSUE})`, async () => {
+    it(`matches the typed words against every chat's title, archived chats and the chats of archived projects included and marked Archived, newest first (${ISSUE})`, async () => {
       const home = await setUp().load();
 
       const matches = home.chats("launch");
@@ -182,9 +186,15 @@ describe("copilotSearchSources", () => {
       expect(titles(matches)).toEqual([
         "What to cut from the launch video",
         "Launch video plan",
+        "Launch retro",
         "Launch email draft",
       ]);
-      expect(matches.map(({ tags }) => tags)).toEqual([[], ["Fall launch"], ["Archived"]]);
+      expect(matches.map(({ tags }) => tags)).toEqual([
+        [],
+        ["Fall launch"],
+        ["Old launch", "Archived"],
+        ["Archived"],
+      ]);
     });
 
     it(`lists matching archived chats after every other matching chat, however recent, and orders chats active at the same moment the same way every time (${ISSUE})`, async () => {

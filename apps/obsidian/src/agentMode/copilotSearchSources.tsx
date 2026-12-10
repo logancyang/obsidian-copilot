@@ -102,13 +102,23 @@ export async function createCopilotSearchHome(
   manager: AgentSessionManager,
   teammates: CustomAgentStore
 ): Promise<CopilotSearchHome> {
-  const chats = [...(await manager.getChatHistoryItems())].sort(
+  const allProjects = getCachedProjectRecords().map(({ project }) => project);
+  const projects = allProjects.filter((project) => project.archivedAt === undefined);
+  const archivedProjects = allProjects.filter((project) => project.archivedAt !== undefined);
+  // Every chat is searchable, and the all-chats list leaves out an archived project's chats, so they are loaded per project and count as archived.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const archivedProjectChats = await Promise.all(
+    archivedProjects.map(async (project) =>
+      (await manager.getChatHistoryItems(project.id)).map((chat) => ({
+        ...chat,
+        archivedAt: chat.archivedAt ?? project.archivedAt,
+      }))
+    )
+  );
+  const chats = [...(await manager.getChatHistoryItems()), ...archivedProjectChats.flat()].sort(
     (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
   );
   const teammateBySlug = new Map(teammates.getAgents().map((agent) => [agent.slug, agent]));
-  const projects = getCachedProjectRecords()
-    .map(({ project }) => project)
-    .filter((project) => project.archivedAt === undefined);
 
   const chatEntry = (chat: ChatHistoryItem): CopilotSearchEntry => {
     const teammate = chat.agent ? teammateBySlug.get(chat.agent) : undefined;
