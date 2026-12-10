@@ -365,7 +365,9 @@ describe("CopilotHome", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "History" }));
 
-      expect(screen.queryByRole("button", { name: /Launch plan/ })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: /Launch plan/ }).closest(".tw-invisible")
+      ).not.toBeNull();
       expect(screen.getByText("Spring campaign")).toBeTruthy();
       const [projectUnarchive, chatUnarchive] = screen.getAllByRole("button", {
         name: "Unarchive",
