@@ -118,6 +118,7 @@ function sessionRefFromFrontmatter(
 const EMPTY_SESSIONS = Object.freeze([]) as unknown as AgentSession[];
 const EMPTY_HISTORY_ITEMS = Object.freeze([]) as unknown as ChatHistoryItem[];
 const EMPTY_RECENT_CHAT_IDS: ReadonlySet<string> = new Set();
+const NO_CHAT_IDS: readonly string[] = Object.freeze([]);
 const EMPTY_CHAT_INPUT_IDS: readonly string[] = Object.freeze([]);
 const EMPTY_MCP_SERVERS: ReadonlyArray<AgentMcpServer> = Object.freeze([]);
 
@@ -535,6 +536,22 @@ export class AgentSessionManager {
     return ids.size === 0 ? EMPTY_RECENT_CHAT_IDS : ids;
   }
 
+  getSessionChatIds(internalId: string): readonly string[] {
+    const session = this.sessions.get(internalId);
+    return session ? this.recentChatIdsForSession(internalId, session) : NO_CHAT_IDS;
+  }
+
+  // Archiving a chat, by hand or for its age on the new home, shuts its agent down, so a request it waited on is gone;
+  // the chat on screen keeps its agent while the user is in it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  async shutDownChats(ids: ReadonlySet<string>): Promise<void> {
+    for (const [internalId, session] of Array.from(this.sessions)) {
+      if (internalId === this.activeSessionId || !session.getBackendSessionId()) continue;
+      if (this.recentChatIdsForSession(internalId, session).some((id) => ids.has(id))) {
+        await this.closeSession(internalId, { releaseBackend: true });
+      }
+    }
+  }
+
   async closeChatSession(historyId: string): Promise<void> {
     for (const [internalId, session] of this.sessions) {
       // History can still display the native identity after the first autosave.
@@ -731,6 +748,15 @@ export class AgentSessionManager {
   }
 
   async setChatArchived(id: string, archived: boolean): Promise<ArchivedChat> {
+    const native = parseNativeChatId(id);
+    // Only a chat's age archives a chat with no note, and unarchiving it must not save one.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    if (native && !archived && this.opts.sessionIndex) {
+      const keptFrom = Date.now();
+      await this.opts.sessionIndex.setKeptFrom(native.backendId, native.sessionId, keptFrom);
+      this.markHistoryChanged();
+      return { id, keptFrom };
+    }
     const persistence = this.opts.persistenceManager;
     if (!persistence) throw new Error("Agent chat persistence is not configured.");
     // The archive flag lives in the chat's note, so a chat that has none is saved as one first.
@@ -2956,6 +2982,9 @@ export class AgentSessionManager {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
     state.lastReplyAtMs = atMs;
     this.scheduleAutoSave(session);
+    // A reply returns a chat archived by hand to the lists, as a message sent in it does.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    this.unarchiveSavedChat(session);
     const index = this.opts.sessionIndex;
     if (!index) return;
     const reply = this.summarizeReply(session);

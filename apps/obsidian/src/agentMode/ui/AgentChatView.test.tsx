@@ -124,6 +124,7 @@ function chatManager(hasMessages: boolean | (() => boolean)): AgentSessionManage
     getActiveSession: () => session,
     getSession: () => session,
     getSessionSourcePath: () => "chats/a.md",
+    getSessionChatIds: () => ["chats/a.md", "claude:native-a"],
     getActiveChatUIState: () => null,
     getIsStarting: () => false,
     startNewChatInPlace: jest.fn(async () => session),
@@ -277,6 +278,21 @@ describe("AgentChatView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
 
       expect(history.setActiveChatArchived).toHaveBeenCalledWith(false);
+    });
+
+    it("says an open chat that the new home lists under Archived for its age is archived, with no mark in its note, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1135", () => {
+      const { history } = renderView(true, { archivedChatIds: new Set(["claude:native-a"]) });
+
+      expect(screen.getByText("This chat is archived.")).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
+
+      expect(history.setActiveChatArchived).toHaveBeenCalledWith(false);
+    });
+
+    it("shows no archived banner in a chat the new home lists, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1135", () => {
+      renderView(true, { archivedChatIds: new Set(["chats/other.md"]) });
+
+      expect(screen.queryByText("This chat is archived.")).toBeNull();
     });
 
     it(`shows no archived banner on the start screen (${ARCHIVE_ISSUE})`, () => {

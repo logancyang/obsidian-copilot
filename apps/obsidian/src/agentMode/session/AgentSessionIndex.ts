@@ -20,6 +20,7 @@ export interface AgentSessionIndexEntry {
   teammate?: string;
   lastReplyAtMs?: number;
   lastMessageAtMs?: number;
+  keptFromMs?: number;
   unread?: true;
   reply?: ChatReply;
   changedFiles?: readonly ChatChangedFile[];
@@ -97,6 +98,7 @@ function sanitizeEntry(raw: unknown): AgentSessionIndexEntry | null {
       typeof r.lastMessageAtMs === "number" && r.lastMessageAtMs > 0
         ? r.lastMessageAtMs
         : undefined,
+    keptFromMs: typeof r.keptFromMs === "number" && r.keptFromMs > 0 ? r.keptFromMs : undefined,
     unread: r.unread === true ? true : undefined,
     reply: sanitizeReply(r.reply),
     changedFiles: sanitizeChangedFiles(r.changedFiles),
@@ -246,6 +248,7 @@ export class AgentSessionIndex {
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
       lastMessageAtMs:
         Math.max(entry.lastMessageAtMs ?? 0, existing?.lastMessageAtMs ?? 0) || undefined,
+      keptFromMs: existing?.keptFromMs,
       unread: existing?.unread,
       reply: entry.reply ?? existing?.reply,
       changedFiles: existing?.changedFiles,
@@ -317,6 +320,15 @@ export class AgentSessionIndex {
     });
     this.scheduleSave();
     return true;
+  }
+
+  async setKeptFrom(backendId: BackendId, sessionId: string, atMs: number): Promise<void> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing) return;
+    this.entries.set(key, { ...existing, keptFromMs: atMs });
+    this.scheduleSave();
   }
 
   async setTitle(backendId: BackendId, sessionId: string, title: string): Promise<void> {

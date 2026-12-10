@@ -6,7 +6,7 @@ const RECHECK_MS = 60 * 1000;
 
 // A timer set for midnight runs late by however long the computer slept, so the day is rechecked each minute.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/971
-function subscribeToDay(onChange: () => void): () => void {
+export function subscribeToMinute(onChange: () => void): () => void {
   const timer = window.setInterval(onChange, RECHECK_MS);
   return () => window.clearInterval(timer);
 }
@@ -18,7 +18,7 @@ function getToday(): number {
 export function useDayLabels(
   messages: ReadonlyArray<Pick<ChatMessage, "timestamp" | "isVisible">>
 ): Map<number, string> {
-  const today = useSyncExternalStore(subscribeToDay, getToday);
+  const today = useSyncExternalStore(subscribeToMinute, getToday);
   return useMemo(
     () =>
       dayLabels(

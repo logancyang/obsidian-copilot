@@ -9,6 +9,7 @@ import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/C
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeStart } from "@/agentMode/ui/home/CopilotHomeStart";
+import { splitQuietChats, type QuietChatSplit } from "@/agentMode/ui/home/homeChatGroups";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -16,8 +17,10 @@ import {
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
+import { subscribeToMinute } from "@/hooks/useDayLabels";
+import { logWarn } from "@/logger";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
@@ -89,6 +92,23 @@ type CopilotHomeProps = Pick<
 const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
 
+// A chat that turns 48 hours quiet while the home is open leaves the list; the clock moves only when one does, and is
+// rechecked each minute because a timer set for that moment runs late after the computer sleeps.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+function useQuietChats(items: readonly ChatHistoryItem[]): QuietChatSplit {
+  const [now, setNow] = useState(() => Date.now());
+  const quiet = useMemo(() => splitQuietChats(items, now), [items, now]);
+  const { agesNextAt } = quiet;
+  useEffect(
+    () =>
+      subscribeToMinute(() => {
+        if (Date.now() >= agesNextAt) setNow(Date.now());
+      }),
+    [agesNextAt]
+  );
+  return quiet;
+}
+
 function CopilotHomeInternal({
   backend,
   sessionId,
@@ -124,7 +144,23 @@ function CopilotHomeInternal({
     () => createProjectArchiveActions(plugin.app, manager),
     [plugin.app, manager]
   );
-  const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
+  const { archivedChatItems: archivedByHand, setChatArchived } = history;
+  const { listed: chatHistoryItems, aged } = useQuietChats(history.chatHistoryItems);
+  const archivedChatItems = useMemo(
+    () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),
+    [archivedByHand, aged]
+  );
+  const archivedChatIds = useMemo(
+    () => new Set(archivedChatItems.map((item) => item.id)),
+    [archivedChatItems]
+  );
+  // An archived chat's agent is shut down whenever the home lists it so, and again once the user leaves it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  useEffect(() => {
+    manager
+      .shutDownChats(archivedChatIds)
+      .catch((error) => logWarn("[AgentMode] shutting down archived chats failed", error));
+  }, [manager, archivedChatIds, chatData.openChatIds, sessionId]);
   const everyChatArchived = chatHistoryItems.length === 0 && archivedChatItems.length > 0;
   const unarchiveChat = useCallback(
     (id: string) => safeAsyncHandler(setChatArchived)(id, false),
@@ -190,6 +226,7 @@ function CopilotHomeInternal({
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           hintNamesCopilot
+          archivedChatIds={archivedChatIds}
           startScreen={
             <CopilotHomeStart
               greeting={teammates.agents.length === 0}

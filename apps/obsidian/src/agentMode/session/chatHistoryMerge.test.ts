@@ -117,6 +117,22 @@ describe("chatHistoryMerge", () => {
       ]);
     });
 
+    it("lists the time a chat stays listed from, from its note, from this device for a chat with no note, and the later of both (https://github.com/Brevilabs/obsidian-copilot-private/issues/1135)", () => {
+      const merged = mergeChatHistoryItems(
+        [
+          { item: mdItem({ id: "a.md", keptFrom: 8_000 }), backendId: "opencode", sessionId: "s1" },
+          { item: mdItem({ id: "b.md", keptFrom: 3_000 }), backendId: "opencode", sessionId: "s2" },
+        ],
+        [
+          nativeEntry({ sessionId: "s1", keptFromMs: 5_000 }),
+          nativeEntry({ sessionId: "s2", keptFromMs: 6_000 }),
+          nativeEntry({ sessionId: "s3", keptFromMs: 4_000 }),
+        ]
+      );
+
+      expect(merged.map((item) => item.keptFrom)).toEqual([8_000, 6_000, 4_000]);
+    });
+
     it("keeps the pin time of a saved chat that also exists natively", () => {
       const [merged] = mergeChatHistoryItems(
         [{ item: mdItem({ pinnedAt: 7_000 }), backendId: "opencode", sessionId: "s1" }],

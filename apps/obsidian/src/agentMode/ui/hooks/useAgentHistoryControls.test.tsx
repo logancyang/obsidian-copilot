@@ -21,6 +21,7 @@ function makeManager() {
     saveActiveSession: jest.fn(async () => ({ path: "chats/saved.md" })),
     getActiveSession: jest.fn(() => null),
     getSessionSourcePath: jest.fn(() => "chats/saved.md"),
+    getSessionChatIds: jest.fn(() => ["chats/saved.md", buildNativeChatId("opencode", "live")]),
   } as unknown as AgentSessionManager & {
     getChatHistoryItems: jest.Mock;
     updateChatTitle: jest.Mock;
@@ -31,8 +32,11 @@ function makeManager() {
     saveActiveSession: jest.Mock;
     getActiveSession: jest.Mock;
     getSessionSourcePath: jest.Mock;
+    getSessionChatIds: jest.Mock;
   };
 }
+
+const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
 const NATIVE_ID = buildNativeChatId("opencode", "s1");
 const LINK_A = "obsidian://copilot-chat?vault=Notes&id=epoch%3A1000";
@@ -439,6 +443,28 @@ describe("useAgentHistoryControls", () => {
       expect(result.current.chatHistoryItems).toEqual([{ id: "a", pinnedAt: undefined }]);
     });
 
+    it(`keeps an unpinned chat listed from the time unpinning returns, on its row right away (${ISSUE_1135})`, async () => {
+      const manager = makeManager();
+      manager.getChatHistoryItems.mockResolvedValue([{ id: "a", pinnedAt: 5_000 }]);
+      manager.setChatPinned.mockImplementation(async (id: string) => ({
+        id,
+        pinnedAt: undefined,
+        keptFrom: 9_000,
+      }));
+      const { result } = renderControls(manager);
+      await act(async () => {
+        await result.current.loadChatHistory();
+      });
+
+      await act(async () => {
+        await result.current.setChatPinned("a", false);
+      });
+
+      expect(result.current.chatHistoryItems).toEqual([
+        { id: "a", pinnedAt: undefined, keptFrom: 9_000 },
+      ]);
+    });
+
     it("replaces a pinned chat that had no note with the note it was saved as", async () => {
       const manager = makeManager();
       manager.getChatHistoryItems.mockResolvedValue([{ id: "native:opencode:s1" }]);
@@ -520,6 +546,28 @@ describe("useAgentHistoryControls", () => {
 
       expect(result.current.chatHistoryItems).toEqual([{ id: "old", archivedAt: undefined }]);
       expect(result.current.archivedChatItems).toEqual([]);
+    });
+
+    it(`keeps an unarchived chat listed from the time Unarchive returns, on its row right away (${ISSUE_1135})`, async () => {
+      const manager = makeManager();
+      manager.getChatHistoryItems.mockResolvedValue([{ id: "quiet", lastReplyAt: 1_000 }]);
+      manager.setChatArchived.mockImplementation(async (id: string) => ({
+        id,
+        archivedAt: undefined,
+        keptFrom: 9_000,
+      }));
+      const { result } = renderControls(manager);
+      await act(async () => {
+        await result.current.loadChatHistory();
+      });
+
+      await act(async () => {
+        await result.current.setChatArchived("quiet", false);
+      });
+
+      expect(result.current.chatHistoryItems).toEqual([
+        { id: "quiet", lastReplyAt: 1_000, archivedAt: undefined, keptFrom: 9_000 },
+      ]);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/805 returns the same empty lists on every render while no chat is archived or listed", async () => {
@@ -975,9 +1023,24 @@ describe("useAgentHistoryControls", () => {
         await result.current.setActiveChatArchived(false);
       });
 
-      expect(manager.getSessionSourcePath).toHaveBeenCalledWith("live-1");
+      expect(manager.getSessionChatIds).toHaveBeenCalledWith("live-1");
       expect(manager.saveActiveSession).not.toHaveBeenCalled();
       expect(manager.setChatArchived).toHaveBeenCalledWith("chats/saved.md", false);
+    });
+
+    it(`unarchives an open chat with no note, archived for its age, through its agent session without saving it as a note (${ISSUE_1135})`, async () => {
+      const manager = makeManager();
+      manager.getActiveSession.mockReturnValue({ internalId: "live-1" });
+      manager.getSessionChatIds.mockReturnValue([NATIVE_ID]);
+      manager.setChatArchived.mockImplementation(async (id: string) => ({ id, keptFrom: 9_000 }));
+      const { result } = renderControls(manager);
+
+      await act(async () => {
+        await result.current.setActiveChatArchived(false);
+      });
+
+      expect(manager.saveActiveSession).not.toHaveBeenCalled();
+      expect(manager.setChatArchived).toHaveBeenCalledWith(NATIVE_ID, false);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/968 archives nothing, shows a notice, and rejects when the open chat cannot be saved", async () => {

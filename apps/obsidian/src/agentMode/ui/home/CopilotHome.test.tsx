@@ -6,7 +6,7 @@ import { App } from "obsidian";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
@@ -92,6 +92,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
     getRunningChatIds: () => NO_IDS,
     getWaitingChatIds: () => NO_IDS,
     getAttentionChatIds: () => NO_IDS,
+    shutDownChats: mockShutDownChats,
   } as unknown as AgentSessionManager;
   const plugin = {
     app: { metadataCache: { on: () => ({}), offref: () => {} } },
@@ -126,6 +127,14 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
+const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
+const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const NOW = Date.parse("2026-12-01T12:00:00Z");
+const HOUR = 60 * 60_000;
+
+function repliedChat(id: string, title: string, lastReplyAt: number): ChatHistoryItem {
+  return listedChat({ id, title, createdAt: new Date(lastReplyAt - HOUR), lastReplyAt });
+}
 
 function listedChat(overrides: Partial<ChatHistoryItem>): ChatHistoryItem {
   return {
@@ -157,9 +166,11 @@ describe("CopilotHome", () => {
     mockArchivedProjects = [];
     (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
     jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+    jest.useFakeTimers({ now: NOW });
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
     jest.restoreAllMocks();
   });
@@ -345,6 +356,86 @@ describe("CopilotHome", () => {
       );
       expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
       expect(screen.getByRole("group", { name: "Row of faces" })).toBeTruthy();
+    });
+
+    it(`lists a chat whose last reply is 48 hours old under Archived with the chats archived by hand, and not in the list (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
+        repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+      renderHome(false);
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Tagline options/ })).toBeTruthy();
+    });
+
+    it(`unarchives a chat archived for its age from Archived (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR)];
+      renderHome(false);
+      fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
+
+      expect(HISTORY.setChatArchived).toHaveBeenCalledWith("chats/quiet.md", false);
+    });
+
+    it(`moves a chat to Archived once its last reply turns 48 hours old while the home is open, without reloading the list (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
+        repliedChat("chats/turning.md", "Old budget", NOW - 48 * HOUR + 30_000),
+      ];
+      renderHome(false);
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      const loads = HISTORY.loadChatHistory.mock.calls.length;
+
+      act(() => {
+        jest.advanceTimersByTime(60_000);
+      });
+
+      expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
+      expect(HISTORY.loadChatHistory.mock.calls.length).toBe(loads);
+    });
+
+    it(`shuts down the agent of every chat under Archived, archived by hand or for its age, and of no listed chat (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
+        repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+
+      renderHome(false);
+
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(
+        new Set(["chats/hand.md", "chats/quiet.md"])
+      );
+    });
+
+    it(`tells the chat view which chats are archived, so a chat archived for its age says so inside it (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR)];
+
+      renderHome(true);
+
+      expect(chatViewProps().archivedChatIds).toEqual(new Set(["chats/quiet.md"]));
+    });
+
+    it(`draws the large row of faces above a folded Archived once every chat has aged out (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR)];
+
+      renderHome(false);
+
+      expect(mockFaces).toHaveBeenLastCalledWith(expect.objectContaining({ large: true }));
+      expect(screen.getByRole("button", { name: "Archived" }).getAttribute("aria-expanded")).toBe(
+        "false"
+      );
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {

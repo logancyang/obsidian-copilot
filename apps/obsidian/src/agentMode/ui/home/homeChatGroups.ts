@@ -8,12 +8,19 @@ export interface LiveChatIds {
   attention: ReadonlySet<string>;
 }
 
+export interface QuietChatSplit {
+  listed: readonly ChatHistoryItem[];
+  aged: readonly ChatHistoryItem[];
+  agesNextAt: number;
+}
+
 export interface HomeChatGroups {
   needYou: readonly ChatHistoryItem[];
   regular: readonly ChatHistoryItem[];
 }
 
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
+const QUIET_MS = 48 * 60 * 60 * 1000;
 
 export function homeChatStatus(item: ChatHistoryItem, live: LiveChatIds): SessionStatus {
   if (live.waiting.has(item.id)) return "waiting";
@@ -26,6 +33,30 @@ export function homeChatStatus(item: ChatHistoryItem, live: LiveChatIds): Sessio
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
 export function chatLastMessageAt(item: ChatHistoryItem): number {
   return Math.max(item.lastMessageAt ?? 0, item.lastReplyAt ?? 0, item.createdAt.getTime());
+}
+
+// A chat quiet for 48 hours since its last message, or since Unarchive or unpinning kept it, is listed under Archived;
+// only a pinned chat stays. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+export function splitQuietChats(items: readonly ChatHistoryItem[], nowMs: number): QuietChatSplit {
+  const listed: ChatHistoryItem[] = [];
+  const aged: ChatHistoryItem[] = [];
+  let agesNextAt = Infinity;
+  for (const item of items) {
+    const agesAt = isPinned(item)
+      ? Infinity
+      : Math.max(chatLastMessageAt(item), item.keptFrom ?? 0) + QUIET_MS;
+    if (agesAt <= nowMs) {
+      aged.push(item);
+    } else {
+      listed.push(item);
+      agesNextAt = Math.min(agesNextAt, agesAt);
+    }
+  }
+  return {
+    listed: listed.length === 0 ? NO_CHATS : listed,
+    aged: aged.length === 0 ? NO_CHATS : aged,
+    agesNextAt,
+  };
 }
 
 function newestFirst(items: ChatHistoryItem[]): ChatHistoryItem[] {
