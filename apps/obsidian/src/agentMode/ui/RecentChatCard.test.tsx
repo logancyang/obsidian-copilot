@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppContext } from "@/context";
 import { App } from "obsidian";
 import type { ChatReply } from "@/agentMode/session/types";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 
 const mockDialogCloses: Array<() => void> = [];
 jest.mock("@/agentMode/ui/RenameChatModal", () => ({
@@ -469,6 +470,18 @@ describe("RecentChatCard", () => {
 
       expect(menuEntries()).toEqual(["Archive 2 chats", "Delete 2 chats"]);
       expect(openCard().parentElement!.className).toContain("tw-ring-1");
+    });
+
+    it(`asks to archive the selected chats under the name the new home gives archived chats, Archived (${ISSUE_1134})`, () => {
+      const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
+      renderCard({ selection: fixedSelection(selected) });
+      fireEvent.contextMenu(openCard());
+
+      fireEvent.click(screen.getByRole("menuitem", { name: "Archive 2 chats" }));
+
+      expect(jest.mocked(ConfirmModal).mock.lastCall?.[2]).toBe(
+        "Archive 2 chats? You can find them under Archived."
+      );
     });
 
     it("keeps focus on the card when Mark as read leaves it listed without the Mark as read button (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {

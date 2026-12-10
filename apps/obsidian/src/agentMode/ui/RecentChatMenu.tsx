@@ -110,6 +110,7 @@ function agentOf(item: ChatHistoryItem) {
 
 interface SelectedChatsMenuItemsProps {
   items: readonly ChatHistoryItem[];
+  home: boolean;
   itemClass: string | undefined;
   onDeleteChats: (ids: readonly string[]) => Promise<void>;
   onArchiveChats: (ids: readonly string[]) => Promise<void>;
@@ -118,6 +119,7 @@ interface SelectedChatsMenuItemsProps {
 
 function SelectedChatsMenuItems({
   items,
+  home,
   itemClass,
   onDeleteChats,
   onArchiveChats,
@@ -126,6 +128,9 @@ function SelectedChatsMenuItems({
   const app = useApp();
   const ids = items.map((item) => item.id);
   const count = `${items.length} chats`;
+  // The new home lists archived chats under Archived; today's layout opens them from View archived.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const archivedPlace = home ? "Archived" : "View archived";
   return (
     <>
       <DropdownMenuItem
@@ -134,7 +139,7 @@ function SelectedChatsMenuItems({
           new ConfirmModal(
             app,
             () => onArchiveChats(ids),
-            `Archive ${count}? You can find them under View archived.`,
+            `Archive ${count}? You can find them under ${archivedPlace}.`,
             `Archive ${count}`,
             "Archive",
             "Cancel",
@@ -233,6 +238,7 @@ export function RecentChatMenu({
           {selectedItems && selectedItems.length > 1 ? (
             <SelectedChatsMenuItems
               items={selectedItems}
+              home={home}
               itemClass={itemClass}
               onDeleteChats={onDeleteChats}
               onArchiveChats={onArchiveChats}
