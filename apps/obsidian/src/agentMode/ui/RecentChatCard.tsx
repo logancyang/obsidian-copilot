@@ -48,11 +48,19 @@ const SHOWN_FILES = 2;
 
 // The home lists its cards in two groups, so the next card can sit in the other group.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-function neighborCard(card: Element): Element | undefined {
+function neighborCard(card: Element): { card: Element; moved: boolean } | undefined {
   const list = card.closest("[data-recent-chat-list]") ?? card.parentElement;
   const cards = Array.from(list?.querySelectorAll("[data-recent-chat-card]") ?? []);
+  const id = card.getAttribute("data-recent-chat-card");
+  // A chat whose card moves to another step or group is drawn there before this card leaves, and keeps the keyboard
+  // without scrolling the list. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const moved = id
+    ? cards.find((other) => other !== card && other.getAttribute("data-recent-chat-card") === id)
+    : undefined;
+  if (moved) return { card: moved, moved: true };
   const index = cards.indexOf(card);
-  return cards[index + 1] ?? cards[index - 1];
+  const next = cards[index + 1] ?? cards[index - 1];
+  return next && { card: next, moved: false };
 }
 
 function statusLabel(kind: ChatReply["kind"]): string | undefined {
@@ -278,8 +286,9 @@ export const RecentChatCard = memo(function RecentChatCard({
     const root = rootRef.current;
     return () => {
       if (!root?.contains(root.ownerDocument.activeElement)) return;
-      const neighborOpen = neighborCard(root)?.querySelector<HTMLElement>(":scope > button");
-      if (neighborOpen) neighborOpen.focus();
+      const neighbor = neighborCard(root);
+      const neighborOpen = neighbor?.card.querySelector<HTMLElement>(":scope > button");
+      if (neighborOpen) neighborOpen.focus({ preventScroll: neighbor?.moved });
       else onFocusLostRef.current?.();
     };
   }, []);

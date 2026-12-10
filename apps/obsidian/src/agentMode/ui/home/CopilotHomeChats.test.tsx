@@ -237,6 +237,61 @@ describe("CopilotHomeChats", () => {
       expect(cardTitles(first as HTMLElement)).toHaveLength(50);
     });
 
+    it(`keeps a step far out of view listed while the step beside it holds the keyboard or one of its cards has its menu open, so Tab, Shift+Tab and the menu still reach it after the user scrolls away (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 150 }, (_, i) => chat(`read ${i}`));
+      const { container } = renderList({ items });
+      act(() => reachListEnd());
+      act(() => reachListEnd());
+      const steps = () =>
+        Array.from(
+          container.querySelector("[data-recent-chat-card]")!.parentElement!.parentElement!.children
+        ).filter((step) => !step.hasAttribute("aria-hidden")) as HTMLElement[];
+      const [first, second, third] = steps();
+
+      (second.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
+      act(() => setInView(first, false));
+      act(() => setInView(third, false));
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(cardTitles(third)).toHaveLength(50);
+
+      act(() => (document.activeElement as HTMLElement).blur());
+      fireEvent.contextMenu(screen.getByRole("button", { name: /^read 0/ }));
+      act(() => setInView(first, false));
+      act(() => setInView(third, false));
+      expect(screen.getByRole("menu")).toBeTruthy();
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(cardTitles(third)).toEqual([]);
+    });
+
+    it(`puts the keyboard on the next chat when the focused chat leaves from the end of a step and the next chat moves up into that step (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 60 }, (_, i) =>
+        chat(`read ${i}`, { lastMessageAt: NOW - i * HOUR })
+      );
+      const { rerender } = renderList({ items });
+      act(() => reachListEnd());
+      screen.getByRole("button", { name: /^read 49/ }).focus();
+
+      rerender(
+        <AppContext.Provider value={new App()}>
+          <CopilotHomeChats
+            items={items.filter((item) => item.title !== "read 49")}
+            live={NO_LIVE}
+            openChatIds={NONE}
+            getTeammate={() => undefined}
+            projectNamesById={{}}
+            actions={inertChatActions()}
+            resolveImageSrc={() => undefined}
+            onOpen={jest.fn()}
+            onOpenFile={jest.fn()}
+            onMarkRead={jest.fn()}
+            onFocusLost={jest.fn()}
+          />
+        </AppContext.Provider>
+      );
+
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^read 50/ }));
+    });
+
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
       const { container } = renderList({ items: [chat("gone", { archivedAt: NOW })] });
 

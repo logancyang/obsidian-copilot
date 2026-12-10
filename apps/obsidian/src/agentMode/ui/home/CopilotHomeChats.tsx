@@ -47,13 +47,23 @@ export interface CopilotHomeChatsProps {
 
 const STEP = 50;
 
+function holdsUser(step: Element | null): boolean {
+  return (
+    !!step &&
+    (step.contains(step.ownerDocument.activeElement) ||
+      !!step.querySelector("[aria-expanded=true]"))
+  );
+}
+
 interface HomeChatStepProps {
   items: readonly ChatHistoryItem[];
   renderCard: (item: ChatHistoryItem) => React.ReactElement;
 }
 
 // Thousands of loaded cards make each scroll and each new step stall, so a step far out of view keeps only its height
-// until it nears the view again. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+// until it nears the view again. A step stays while it or a step beside it holds the keyboard or an open menu, so Tab
+// and Shift+Tab from a card the user scrolled away from still reach the next card.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
 function HomeChatStep({ items, renderCard }: HomeChatStepProps): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const [restHeight, setRestHeight] = useState<number | null>(null);
@@ -64,7 +74,7 @@ function HomeChatStep({ items, renderCard }: HomeChatStepProps): React.ReactElem
     const observer = new Observer(
       ([entry]) => {
         if (entry?.isIntersecting) setRestHeight(null);
-        else if (!step.contains(step.ownerDocument.activeElement)) {
+        else if (![step, step.previousElementSibling, step.nextElementSibling].some(holdsUser)) {
           setRestHeight(step.offsetHeight);
         }
       },
