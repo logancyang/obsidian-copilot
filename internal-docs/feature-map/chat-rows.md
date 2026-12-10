@@ -6,7 +6,7 @@ One chat in a list: Recent chats on the start screen, or the chat history list.
 
 - row-open: click a row to show its chat in Copilot Chat. A saved chat the agent still has shows its tool steps along with the times, images and attached context saved in its note, and opening it leaves the note's messages unchanged.
 - row-open-saved: a saved chat the agent no longer has, such as one saved on another computer, opens from its note on the model the chat last ran. On the next message the agent is told the earlier messages, the notes and web tabs attached to each, which tools and files each reply used, and where each earlier image is saved. The chat shows the same messages and their attached context, with no tool steps. When the chat is too long to tell in full, the agent is told only the most recent messages and a notice says the oldest ones were left out. Once a message is sent, reopening the chat again shows the earlier messages, then the new messages with their tool steps.
-- row-status: the row shows a spinner while responding, `Waiting for permission`, or `Unread result`; an idle chat shows no status.
+- row-status: in Recent chats, a spinner takes the place of the row's time while the chat responds.
 - row-agent: in Recent chats, the row starts with the icon of the agent that runs the chat. A chat with a teammate starts with that teammate's face instead.
 - row-attention: in Recent chats and `Chat history`, a chat that needs the user shows the same blue dot as the [chat tabs](chat-tabs.md), at the top right of its icon.
 - row-pin: `Pin chat` / `Unpin chat`.
@@ -30,7 +30,7 @@ One chat in a list: Recent chats on the start screen, or the chat history list.
 - Open saved, long chat: reopen the same way a chat whose saved note runs past about 200,000 characters, and send a message. A notice says the agent wasn't told the oldest messages; the next message shows none.
 - Open saved with an attached note: attach a note to a message and send it, then reopen the chat the same way. The earlier message shows the note's chip. Ask which note was attached earlier: the agent names it by path.
 - Open saved with an image: paste an image into a message and get a reply, then reopen the chat the same way. Ask what the image shows: the agent opens the saved image and describes it.
-- Pin: hover the row and choose `Pin chat`. The chat moves under Pinned and offers `Unpin chat`.
+- Pin: hover the row and choose `Pin chat`. The chat moves to the top of the list, above a divider, and offers `Unpin chat`.
 - Rename: choose `More actions` → Rename, type a name, confirm. The row shows the new name.
 - Close: hover a chat you sent a message in and choose `Shut down`. The button goes away, the chat's tab closes, and the row stays. A chat you never sent a message in offers no `Shut down`.
 - Agent: open Recent chats with chats from two agents. Each row starts with its own agent's icon.
