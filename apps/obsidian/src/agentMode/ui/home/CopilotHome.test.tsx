@@ -792,6 +792,25 @@ describe("CopilotHome", () => {
       expect((await openChats()).getByText("No other chats")).toBeTruthy();
       closeChats();
     });
+    it(`counts and lists under Chats the chats the home lists, so a bookmarked chat with a week-old reply stays and a new auto-archive duration applies at once (${ISSUE_1136})`, async () => {
+      const { app } = makeBookmarksApp([chatBookmark(1_000)], { "chats/kept.md": 1_000 });
+      HISTORY.chatHistoryItems = [
+        { ...repliedChat("chats/kept.md", "Reading list", NOW - 7 * 24 * HOUR), unread: true },
+        { ...repliedChat("chats/day.md", "Old budget", NOW - 30 * HOUR), unread: true },
+      ];
+      const { rerender } = renderHome(true, "global", app);
+      expect(chatsButton().textContent).toBe("Chats2 need you");
+
+      mockQuietMs = 24 * HOUR;
+      rerender(true);
+
+      expect(chatsButton().textContent).toBe("Chats1 needs you");
+      const list = await openChats();
+      expect(list.getByText("Reading list")).toBeTruthy();
+      expect(list.queryByText("Old budget")).toBeNull();
+      closeChats();
+    });
+
     it("floats the release update over the home, input included, and never over a chat", () => {
       const { rerender } = renderHome(false);
       expect(screen.getByRole("region", { name: "Release update" })).toBeTruthy();
