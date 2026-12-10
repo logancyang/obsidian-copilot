@@ -288,6 +288,14 @@ describe("copilotSearchSources", () => {
       });
     });
 
+    it("shows Open Relevant Notes with the Relevant notes icon", async () => {
+      const home = await setUp().load();
+
+      const { container } = render(<>{named(home.actions(""), "Open Relevant Notes").icon}</>);
+
+      expect(container.querySelector("svg")?.classList).toContain("lucide-waypoints");
+    });
+
     it(`leaves out New teammate while Copilot Teammates is not available to this license (${ISSUE})`, async () => {
       jest.mocked(getCustomAgentsGate).mockReturnValue("locked");
 

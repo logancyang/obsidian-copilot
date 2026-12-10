@@ -22,7 +22,7 @@ import {
 } from "@/projects/ui/AgentProjectCreateForm";
 import { getSettings } from "@/settings/model";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { Files, Folder, MessageSquarePlus, Plus, Settings } from "lucide-react";
+import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
 import { DateTime } from "luxon";
 import { type App, Notice } from "obsidian";
 import React, { type ReactElement } from "react";
@@ -195,7 +195,7 @@ export async function createCopilotSearchHome(
     ),
     action(
       "open-relevant-notes",
-      <Files className={ICON_CLASS} />,
+      <Waypoints className={ICON_CLASS} />,
       "Open Relevant Notes",
       "Shows the notes related to the note you have open.",
       () => plugin.activateRelevantNotesView()

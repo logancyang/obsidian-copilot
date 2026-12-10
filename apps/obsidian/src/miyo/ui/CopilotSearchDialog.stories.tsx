@@ -9,7 +9,7 @@ import {
   type CopilotSearchRow,
   CopilotSearchSetupDialog,
 } from "@/miyo/ui/CopilotSearchDialog";
-import { Files, Folder, MessageSquarePlus, Plus, Settings } from "lucide-react";
+import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
 import React from "react";
 
 const ROWS: readonly CopilotSearchRow[] = [
@@ -150,7 +150,7 @@ const ACTIONS: readonly CopilotSearchEntry[] = [
   ),
   actionEntry(
     "Open Relevant Notes",
-    <Files className="tw-size-4" />,
+    <Waypoints className="tw-size-4" />,
     "Shows the notes related to the note you have open."
   ),
   actionEntry("Copilot settings", <Settings className="tw-size-4" />, "Opens Copilot settings."),
