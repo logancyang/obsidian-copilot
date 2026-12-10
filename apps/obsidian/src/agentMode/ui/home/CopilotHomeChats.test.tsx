@@ -383,6 +383,30 @@ describe("CopilotHomeChats", () => {
       expect(first.style.height).toBe("3700px");
     });
 
+    it(`keeps the one-line steps beside the chat holding the keyboard listed while they are far out of view, before and after the pane crosses the short-pane height (${ISSUE_1140})`, () => {
+      const items = Array.from({ length: 150 }, (_, i) => chat(`read ${i}`));
+      const { relayout } = renderList({ items, oneLine: true });
+      act(() => reachListEnd());
+      act(() => reachListEnd());
+      const [first, second, third] = regularSteps();
+
+      (second.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
+      act(() => setInView(first, false));
+      act(() => setInView(third, false));
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(cardTitles(third)).toHaveLength(50);
+      expect(first.querySelector("[data-recent-chat-card] > button")!.className).toContain(
+        "tw-h-[30px]"
+      );
+
+      relayout(false);
+      act(() => setInView(first, false));
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(document.activeElement!.closest("[data-recent-chat-card]")!.parentElement).toBe(
+        second
+      );
+    });
+
     it(`keeps the chat at the top of the view, or the chat holding the keyboard, at the same place as the pane crosses the short-pane height either way, since the browser does not hold a list whose rows change height in place (${ISSUE_1140})`, () => {
       const items = Array.from({ length: 10 }, (_, i) => chat(`read ${i}`));
       const { container, relayout } = renderList({ items });
