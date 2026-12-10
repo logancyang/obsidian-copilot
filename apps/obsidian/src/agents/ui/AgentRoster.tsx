@@ -568,12 +568,16 @@ function AgentCell({
 }: AgentCellProps) {
   const title = agentTitle(agent);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const itemClass = cn(tile !== "hero" && ROW_FACE_MENU_ITEM_CLASS);
-  const openMenu = () => {
+  const openMenu = (at: { x: number; y: number } | null = null) => {
     // A license-locked teammate's files can't change, so it has nothing to pin.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/950
-    if (lock !== "license") setMenuOpen(true);
+    if (lock === "license") return;
+    setPointer(at);
+    setMenuOpen(true);
   };
+  const atPointer = tile === "hero" ? null : pointer;
   const cell = (
     <DropdownMenuTrigger asChild>
       <RosterCell
@@ -601,7 +605,8 @@ function AgentCell({
         }}
         onContextMenu={(event) => {
           event.preventDefault();
-          openMenu();
+          const face = event.currentTarget.getBoundingClientRect();
+          openMenu({ x: event.clientX - face.left, y: event.clientY - face.bottom });
         }}
       >
         <AgentFace
@@ -632,7 +637,14 @@ function AgentCell({
       ) : (
         cell
       )}
-      <DropdownMenuContent align="center" className={cn(tile !== "hero" && ROW_FACE_MENU_CLASS)}>
+      <DropdownMenuContent
+        // On the Copilot home a right-click opens the menu at the pointer, as on its board and in Obsidian's own context menus; the keyboard opens it under the face.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+        align={atPointer ? "start" : "center"}
+        alignOffset={atPointer?.x}
+        sideOffset={atPointer?.y}
+        className={cn(tile !== "hero" && ROW_FACE_MENU_CLASS)}
+      >
         <DropdownMenuItem onSelect={() => onTogglePin(agent)} className={itemClass}>
           {agent.pinnedAt === null ? <Pin /> : <PinOff />}
           {agent.pinnedAt === null ? "Pin" : "Unpin"}

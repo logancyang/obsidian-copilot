@@ -1079,7 +1079,20 @@ describe("AgentRoster", () => {
       expect(onTogglePin).toHaveBeenCalledWith(MAYA);
     });
 
-    it(`offers Set as default between Pin and Edit profile on every face but the default teammate's, in a menu with the theme's menu shadow, and sets the chosen teammate as the default (${DEFAULT_ISSUE})`, () => {
+    it(`on the row layout opens a face's menu at the pointer on a right-click, and under the face from the keyboard (${DEFAULT_ISSUE})`, () => {
+      renderRoster({ layout: "row", selectedSlug: "coco", onOpenProfile: jest.fn() });
+      const maya = screen.getByRole("button", { name: "Maya" });
+
+      fireEvent.contextMenu(maya, { clientX: 30, clientY: 20 });
+      expect(screen.getByRole("menu").getAttribute("data-align")).toBe("start");
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      maya.focus();
+      fireEvent.keyDown(maya, { key: "F10", shiftKey: true });
+
+      expect(screen.getByRole("menu").getAttribute("data-align")).toBe("center");
+    });
+
+    it(`offers Set as default between Pin and Edit profile on every face but the default teammate's, in a menu with Obsidian's menu shadow, and sets the chosen teammate as the default (${DEFAULT_ISSUE})`, () => {
       const onSet = jest.fn();
       renderRoster({
         layout: "row",
