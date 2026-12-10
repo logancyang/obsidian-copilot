@@ -125,8 +125,30 @@ function fakeHistory(): AgentHistoryControls {
   } as unknown as AgentHistoryControls;
 }
 
+let reachListEnd: () => void = () => {};
+const RealIntersectionObserver = window.IntersectionObserver;
+
+function fakeIntersectionObserver(callback: IntersectionObserverCallback) {
+  const observer = { observe: jest.fn(), disconnect: jest.fn() };
+  reachListEnd = () =>
+    callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      observer as unknown as IntersectionObserver
+    );
+  return observer;
+}
+
 describe("CopilotHomeChats", () => {
-  beforeEach(() => installRadixMenuPolyfills());
+  beforeEach(() => {
+    installRadixMenuPolyfills();
+    window.IntersectionObserver = jest.fn(
+      fakeIntersectionObserver
+    ) as unknown as typeof IntersectionObserver;
+  });
+
+  afterEach(() => {
+    window.IntersectionObserver = RealIntersectionObserver;
+  });
 
   describe("CopilotHomeChats()", () => {
     it(`lists the chats that need the user first under a "2 need you" heading, then every other chat, each group newest first (${ISSUE_1134})`, () => {
@@ -162,17 +184,6 @@ describe("CopilotHomeChats", () => {
     });
 
     it(`lists every chat that needs the user and pages the other chats 50 at a time as the list reaches its end, however many chats need the user (${ISSUE_1134})`, () => {
-      const originalObserver = window.IntersectionObserver;
-      let reachEnd: () => void = () => {};
-      window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
-        const observer = { observe: jest.fn(), disconnect: jest.fn() };
-        reachEnd = () =>
-          callback(
-            [{ isIntersecting: true } as IntersectionObserverEntry],
-            observer as unknown as IntersectionObserver
-          );
-        return observer;
-      }) as unknown as typeof IntersectionObserver;
       const items = [
         ...Array.from({ length: 120 }, (_, i) => chat(`unread ${i}`, { unread: true })),
         ...Array.from({ length: 60 }, (_, i) => chat(`read ${i}`)),
@@ -184,9 +195,23 @@ describe("CopilotHomeChats", () => {
       expect(cardTitles(screen.getByRole("region", { name: "120 need you" }))).toHaveLength(120);
       expect(regularShown()).toBe(50);
 
-      act(() => reachEnd());
+      act(() => reachListEnd());
       expect(regularShown()).toBe(60);
-      window.IntersectionObserver = originalObserver;
+    });
+
+    it(`puts each step of 50 regular chats in its own block that the browser skips while it is out of view, so a list thousands of chats long loads its next step and scrolls without a stall (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 120 }, (_, i) => chat(`read ${i}`));
+      const { container } = renderList({ items });
+      const steps = () =>
+        Array.from(container.querySelectorAll("[class*='content-visibility:auto']"), (step) =>
+          cardTitles(step as HTMLElement)
+        );
+      expect(steps().map((titles) => titles.length)).toEqual([50]);
+
+      act(() => reachListEnd());
+
+      expect(steps().map((titles) => titles.length)).toEqual([50, 50]);
+      expect(steps()[1][0]).toBe("read 50");
     });
 
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {

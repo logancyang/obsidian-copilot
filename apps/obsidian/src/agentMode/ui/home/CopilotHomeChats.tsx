@@ -44,6 +44,8 @@ export interface CopilotHomeChatsProps {
   onFocusLost: () => void;
 }
 
+const STEP = 50;
+
 export function CopilotHomeChats({
   items,
   live,
@@ -60,9 +62,14 @@ export function CopilotHomeChats({
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
-  const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "");
+  const { displayCount, sentinelRef } = useIncrementalPaging(regular.length, "", STEP);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
+  const { onSetChatArchived } = actions;
+  const archive = useCallback(
+    (id: string) => void onSetChatArchived(id, true),
+    [onSetChatArchived]
+  );
   const lastFocusRef = useRef<{ id: string; index: number; doc: Document } | null>(null);
   // A confirm dialog takes the keyboard from the card and hands it to the page body when it closes, before the chats it
   // removed leave. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -103,7 +110,7 @@ export function CopilotHomeChats({
       // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
       onMarkRead={item.unread && !live.waiting.has(item.id) ? onMarkRead : undefined}
-      onArchive={(id) => void actions.onSetChatArchived(id, true)}
+      onArchive={archive}
       onFocusLost={onFocusLost}
       actions={actions}
       isNoteBacked={!isNativeChatId(item.id)}
@@ -146,7 +153,17 @@ export function CopilotHomeChats({
         )}
         {regular.length > 0 && (
           <div className="tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1">
-            {shownRegular.map(renderCard)}
+            {/* Every loaded card would be laid out again on each scroll and each step, which stalls a list thousands of chats
+                long, so each step's cards sit in a block the browser skips while it is out of view.
+                https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+            {Array.from({ length: Math.ceil(shownRegular.length / STEP) }, (_, step) => (
+              <div
+                key={step}
+                className="tw-flex tw-flex-col tw-gap-0.5 [contain-intrinsic-size:auto_2300px] [content-visibility:auto]"
+              >
+                {shownRegular.slice(step * STEP, (step + 1) * STEP).map(renderCard)}
+              </div>
+            ))}
             {shownRegular.length < regular.length && (
               <div ref={sentinelRef} className="tw-h-1" aria-hidden="true" />
             )}
