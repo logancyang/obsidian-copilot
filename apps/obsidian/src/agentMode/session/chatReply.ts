@@ -88,7 +88,9 @@ function titleWithVaultPath(
   const target = { locations, input: rawInput };
   const reported = primaryEditTargetPath(target, null);
   const inVault = primaryEditTargetPath(target, vaultBase);
-  return reported && inVault ? title.replace(reported, inVault) : title;
+  return reported && inVault && reported !== inVault
+    ? title.replace(/\\/g, "/").replace(reported, inVault)
+    : title;
 }
 
 function closingText(reply: AgentChatMessage): string {
