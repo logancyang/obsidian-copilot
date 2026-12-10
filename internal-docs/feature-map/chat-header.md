@@ -2,6 +2,8 @@
 
 The row above the [chat tabs](chat-tabs.md) that says this is Copilot, with Copilot search and Copilot settings one click away.
 
+This entry describes Copilot Chat without a Supporter license; with one, Copilot Chat shows the [Copilot home](copilot-home.md) instead.
+
 ## Sub-features
 
 - header-brand: the Copilot logo and `Copilot` sit at the left of every chat, start screen, and project home. A line runs under the row.

@@ -101,6 +101,8 @@ import type { BackendStartServices } from "./descriptor";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
 export const IDLE_SESSION_SHUTDOWN_MS = 60 * 60_000;
+
+export type TabStrip = "shown" | "hidden" | "none";
 export const MAX_LOADED_SESSIONS = 5;
 
 function sessionRefFromFrontmatter(
@@ -265,7 +267,7 @@ export class AgentSessionManager {
   private lastShownSessionId: string | null = null;
   // A visible tab strip keeps every chat in it open until the user closes its tab, so leaving a chat there releases nothing.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/849
-  private tabStripShown = false;
+  private tabStrip: TabStrip = "hidden";
   /**
    * `backendId:baseModelId` pairs already warned about; the read runs on every session create.
    * https://github.com/Brevilabs/obsidian-copilot-private/issues/474
@@ -571,17 +573,18 @@ export class AgentSessionManager {
     );
   }
 
-  setTabStripShown(shown: boolean): void {
-    if (shown === this.tabStripShown) return;
-    this.tabStripShown = shown;
-    if (shown || this.disposed) return;
+  setTabStrip(tabStrip: TabStrip): void {
+    if (tabStrip === this.tabStrip) return;
+    this.tabStrip = tabStrip;
+    if (tabStrip === "shown" || this.disposed) return;
     for (const id of Array.from(this.sessions.keys())) this.closeSessionIfLeft(id);
+    this.trackIdleSessions();
   }
 
   private closeSessionIfLeft(id: string): void {
     const session = this.sessions.get(id);
     if (!session || id === this.activeSessionId || this.keepsSessionWhenLeft(session)) return;
-    if (this.tabStripShown && !this.detachedFromTabIds.has(id)) return;
+    if (this.tabStrip === "shown" && !this.detachedFromTabIds.has(id)) return;
     // A starting chat has no agent session to release yet, so it closes once it has started.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
     if (session.getStatus() === "starting") {
@@ -596,10 +599,12 @@ export class AgentSessionManager {
 
   // Loaded sessions otherwise pile up until the user shuts each one down, so an idle one shuts down after a while, the least recently used first past the cap; reopening resumes it from history. Only a chat whose tab the user closed qualifies, so closing and reopening Copilot Chat gives back every tab.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1121
+  // The new home has no tabs, so there every chat but the open one has been left: https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   private isIdleLoadedSession(session: AgentSession): boolean {
     const id = session.internalId;
     if (!session.getBackendSessionId() || this.closingSessions.has(id)) return false;
-    if (id === this.activeSessionId || !this.detachedFromTabIds.has(id)) return false;
+    if (id === this.activeSessionId) return false;
+    if (this.tabStrip !== "none" && !this.detachedFromTabIds.has(id)) return false;
     return (
       isIdle(session) &&
       !this.retainedChatInputIds.has(session.chatInputId) &&

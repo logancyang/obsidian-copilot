@@ -2488,7 +2488,7 @@ describe("AgentSessionManager", () => {
       it("shuts down a chat whose tab the user closed once it has sat idle for the idle timeout, and no sooner, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const left = await createWorkedSession(mgr);
         const shown = await createWorkedSession(mgr);
         mgr.detachSessionFromTab(left.internalId);
@@ -2509,7 +2509,7 @@ describe("AgentSessionManager", () => {
       it("restarts a chat's idle clock when the user shows it again, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const left = await createWorkedSession(mgr);
         await createWorkedSession(mgr);
         mgr.detachSessionFromTab(left.internalId);
@@ -2544,7 +2544,7 @@ describe("AgentSessionManager", () => {
         async (_label, background) => {
           jest.useFakeTimers();
           const mgr = buildManager();
-          mgr.setTabStripShown(true);
+          mgr.setTabStrip("shown");
           const worked = await createWorkedSession(mgr);
           await createWorkedSession(mgr);
           mgr.detachSessionFromTab(worked.internalId);
@@ -2560,13 +2560,13 @@ describe("AgentSessionManager", () => {
       it("keeps the shown chat and every chat still in a tab loaded however long Copilot Chat stays closed, so reopening it gives back every tab, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const tab = await createWorkedSession(mgr);
         const shown = await createWorkedSession(mgr);
 
-        mgr.setTabStripShown(false);
+        mgr.setTabStrip("hidden");
         await jest.advanceTimersByTimeAsync(3 * IDLE_SESSION_SHUTDOWN_MS);
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
 
         expect(closedSessions()).toEqual([]);
         expect(mgr.getSessionsForScope(GLOBAL_SCOPE)).toEqual([tab, shown]);
@@ -2574,11 +2574,11 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("setTabStripShown()", () => {
+    describe("setTabStrip()", () => {
       it("keeps a chat in a tab loaded past the idle timeout until the user closes its tab for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const tab = await createWorkedSession(mgr);
         await createWorkedSession(mgr);
 
@@ -2603,7 +2603,7 @@ describe("AgentSessionManager", () => {
         "keeps %s open in its tab while the user switches tabs and starts a new chat before a message was sent in it for https://github.com/Brevilabs/obsidian-copilot-private/issues/849",
         async (_label, prepare) => {
           const mgr = buildManager();
-          mgr.setTabStripShown(true);
+          mgr.setTabStrip("shown");
           const left = await mgr.createSession();
           prepare(left);
           const other = await mgr.createSession();
@@ -2619,7 +2619,7 @@ describe("AgentSessionManager", () => {
 
       it("releases a tab the user closes before a message was sent in it for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const closedTab = await mgr.createSession();
         await mgr.createSession();
         const closed = untilClosed(mgr, closedTab);
@@ -2632,17 +2632,33 @@ describe("AgentSessionManager", () => {
 
       it("releases every chat left behind without a sent message once the tab strip is no longer shown, keeping worked-in chats and the shown chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const worked = await createWorkedSession(mgr);
         const left = await mgr.createSession();
         const shown = await mgr.createSession();
         const closed = untilClosed(mgr, left);
 
-        mgr.setTabStripShown(false);
+        mgr.setTabStrip("hidden");
         await closed;
 
         expect(closedSessions()).toEqual([left]);
         expect(mgr.getSessions()).toEqual([worked, shown]);
+        expect(mgr.getActiveSession()).toBe(shown);
+      });
+
+      it("shuts down every worked-in chat but the shown one once it has sat idle on the new home, which has no tabs to hold it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        mgr.setTabStrip("shown");
+        const tab = await createWorkedSession(mgr);
+        const shown = await createWorkedSession(mgr);
+
+        mgr.setTabStrip("none");
+        const closed = untilClosed(mgr, tab);
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
+        await closed;
+
+        expect(closedSessions()).toEqual([tab]);
         expect(mgr.getActiveSession()).toBe(shown);
       });
     });
@@ -3200,7 +3216,7 @@ describe("AgentSessionManager", () => {
     describe("startNewChatInPlace()", () => {
       it("puts the new chat in the replaced chat's tab slot, gives it its own chat input, and shows it", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const a = await mgr.createSession();
         const b = await mgr.createSession();
         const c = await mgr.createSession();
@@ -3252,7 +3268,7 @@ describe("AgentSessionManager", () => {
         "keeps a chat the user sent a message in running out of its tab when New chat replaces it while it %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/849",
         async (_label, background) => {
           const mgr = buildManager();
-          mgr.setTabStripShown(true);
+          mgr.setTabStrip("shown");
           const worked = await createWorkedSession(mgr);
           background(worked);
 
@@ -3266,7 +3282,7 @@ describe("AgentSessionManager", () => {
 
       it("releases a chat reopened from history and only read when New chat replaces it, though the tab strip holds its chats, for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const read = await mgr.createSession();
         getSessionTestHandle(read).setHasUserVisibleMessages(true);
         const closed = untilClosed(mgr, read);

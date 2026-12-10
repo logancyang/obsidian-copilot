@@ -1,0 +1,126 @@
+import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
+import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
+import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import type CopilotPlugin from "@/main";
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+
+const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
+  <div data-testid="chat-view">
+    {props.aboveChat}
+    {props.startScreen !== undefined && <div data-testid="start-screen-content" />}
+  </div>
+));
+jest.mock("@/agentMode/ui/AgentChatView", () => ({
+  AgentChatView: (props: Partial<AgentChatViewProps>) => mockChatView(props),
+}));
+const TEAMMATES = { selected: null } as unknown as AgentChatViewProps["teammates"];
+const mockOpenProfile = jest.fn();
+const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
+/* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+const FEATURES: CopilotHomeFeatures = {
+  CustomAgentsProvider: CustomAgentsContext.Provider,
+  useTeammates: () => TEAMMATES,
+  useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat }),
+  ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
+};
+const HISTORY = {};
+jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
+  useAgentHistoryControls: () => HISTORY,
+}));
+/* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+
+function renderHome(hasMessages: boolean) {
+  const manager = {
+    getActiveSession: () => ({ hasUserVisibleMessages: () => hasMessages }),
+    getActiveProjectId: () => "global",
+  } as unknown as AgentSessionManager;
+  const plugin = {
+    manifest: { version: "4.1.2" },
+    openCopilotSearch: jest.fn(async () => {}),
+    openCopilotSettings: jest.fn(),
+  };
+  const props = {
+    backend: {} as AgentChatViewProps["backend"],
+    sessionId: "session-1",
+    chatInputId: "input-1",
+    manager,
+    plugin: plugin as unknown as CopilotPlugin,
+    customAgents: undefined,
+    hiddenAgentChats: undefined,
+    onSaveChat: () => {},
+    updateUserMessageHistory: () => {},
+    features: FEATURES,
+  };
+  const { rerender } = render(<CopilotHome {...props} />);
+  return {
+    plugin,
+    rerender: (next: boolean) => {
+      hasMessages = next;
+      rerender(<CopilotHome {...props} />);
+    },
+  };
+}
+
+function chatViewProps(): Partial<AgentChatViewProps> {
+  return mockChatView.mock.lastCall?.[0] ?? {};
+}
+
+describe("CopilotHome", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe("CopilotHome()", () => {
+    it("puts Copilot, Find notes with Copilot search and Copilot settings on the home's top line, with no chat tabs", () => {
+      const { plugin } = renderHome(false);
+
+      expect(screen.getByText("Copilot")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
+
+      expect(plugin.openCopilotSearch).toHaveBeenCalled();
+      expect(plugin.openCopilotSettings).toHaveBeenCalledWith(window);
+      expect(screen.queryByRole("tab")).toBeNull();
+      expect(screen.queryByRole("tablist")).toBeNull();
+    });
+
+    it("hands the chat view the home's content in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderHome(false);
+
+      expect(screen.getByTestId("start-screen-content")).toBeTruthy();
+      expect(chatViewProps().renderStartScreen).toBeUndefined();
+    });
+
+    it("gives the chat view the picked teammate, the profile and no chat history controls", () => {
+      renderHome(true);
+
+      expect(chatViewProps()).toMatchObject({
+        teammates: TEAMMATES,
+        history: HISTORY,
+        openProfile: mockOpenProfile,
+        controls: {},
+      });
+    });
+
+    it("shows only the chat, without the home's top line, once the chat has messages, and the top line again when New chat returns to the home", () => {
+      const { rerender } = renderHome(true);
+      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      const chatView = screen.getByTestId("chat-view");
+
+      rerender(false);
+
+      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
+      expect(screen.getByTestId("chat-view")).toBe(chatView);
+    });
+
+    it("floats the release update over the home, input included, and never over a chat", () => {
+      const { rerender } = renderHome(false);
+      expect(screen.getByRole("region", { name: "Release update" })).toBeTruthy();
+
+      rerender(true);
+
+      expect(screen.queryByRole("region", { name: "Release update" })).toBeNull();
+    });
+  });
+});

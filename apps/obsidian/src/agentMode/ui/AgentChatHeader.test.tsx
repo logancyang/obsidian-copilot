@@ -35,6 +35,16 @@ describe("AgentChatHeader", () => {
       expect(document.querySelector("[data-attention-dot]")).toBeNull();
     });
 
+    it("draws a line under itself unless the layout asks it to sit flush with what follows", () => {
+      renderHeader();
+      const [withLine] = document.querySelectorAll(".tw-border-b");
+
+      renderHeader({ divider: false });
+
+      expect(withLine).toBeTruthy();
+      expect(document.querySelectorAll(".tw-border-b")).toHaveLength(1);
+    });
+
     it(`opens Copilot search from its button (${SEARCH_ISSUE})`, () => {
       const { onOpenCopilotSearch } = renderHeader();
 

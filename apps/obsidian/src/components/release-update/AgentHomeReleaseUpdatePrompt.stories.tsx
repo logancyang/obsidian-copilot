@@ -49,3 +49,22 @@ export const WithDemoVideo: StoryObj<StoryProps> = {
   },
   render: HomeFrame,
 };
+
+function NewHomeFrame(props: Partial<StoryProps>): React.ReactElement {
+  return (
+    <div className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
+      <div className="tw-p-2 tw-text-ui-medium tw-font-semibold tw-text-normal">Copilot</div>
+      <div className="tw-min-h-0 tw-flex-1" />
+      <div className="tw-p-2">
+        <div className="tw-min-h-28 tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small tw-text-muted">
+          Ask anything • @ to add context • / for commands
+        </div>
+      </div>
+      <AgentHomeReleaseUpdatePrompt {...(props as StoryProps)} />
+    </div>
+  );
+}
+
+export const OnNewCopilotHome: StoryObj<StoryProps> = {
+  render: NewHomeFrame,
+};

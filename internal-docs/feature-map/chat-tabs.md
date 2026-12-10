@@ -2,6 +2,8 @@
 
 The tabs across the top of the chat, one per open chat. A tab stays open, and its chat's agent keeps running, until the user closes it.
 
+This entry describes Copilot Chat without a Supporter license; with one, Copilot Chat shows the [Copilot home](copilot-home.md) instead.
+
 ## Sub-features
 
 - tab-new: `New chat` (**+**) opens a new chat in a new tab; every other tab stays open.

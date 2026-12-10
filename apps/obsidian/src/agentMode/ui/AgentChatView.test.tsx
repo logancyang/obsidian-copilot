@@ -106,12 +106,12 @@ const DROP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const SENT: AgentChatMessage = { id: "m1", sender: "user", message: "Hi" } as AgentChatMessage;
 const HISTORY_ITEMS = [{ id: "chats/a.md" }] as ChatHistoryItem[];
 
-function chatManager(hasMessages: boolean): AgentSessionManager {
+function chatManager(hasMessages: boolean | (() => boolean)): AgentSessionManager {
   const session = {
     internalId: "session-1",
     chatInputId: "input-1",
     backendId: "claude",
-    hasUserVisibleMessages: () => hasMessages,
+    hasUserVisibleMessages: typeof hasMessages === "function" ? hasMessages : () => hasMessages,
     getReportEvidence: () => undefined,
   };
   return {
@@ -122,6 +122,7 @@ function chatManager(hasMessages: boolean): AgentSessionManager {
     getSessionSourcePath: () => "chats/a.md",
     getActiveChatUIState: () => null,
     getIsStarting: () => false,
+    startNewChatInPlace: jest.fn(async () => session),
   } as unknown as AgentSessionManager;
 }
 
@@ -146,7 +147,8 @@ const TEAMMATES = {
 function renderView(
   hasMessages: boolean,
   overrides: Partial<AgentChatViewProps> = {}
-): { history: AgentHistoryControls } {
+): { history: AgentHistoryControls; sendFirstMessage: () => void; manager: AgentSessionManager } {
+  let sent = hasMessages;
   mockMessages = hasMessages ? [SENT] : [];
   const app = {} as App;
   const history = {
@@ -155,13 +157,14 @@ function renderView(
     setActiveChatArchived: jest.fn(async () => {}),
     setActiveChatBookmarked: jest.fn(),
   } as unknown as AgentHistoryControls;
-  render(
+  const manager = chatManager(() => sent);
+  const view = () => (
     <AppContext.Provider value={app}>
       <AgentChatView
         backend={BACKEND}
         sessionId="session-1"
         chatInputId="input-1"
-        manager={chatManager(hasMessages)}
+        manager={manager}
         plugin={{ app, manifest: {}, connectionManager: {} } as unknown as CopilotPlugin}
         customAgents={undefined}
         hiddenAgentChats={undefined}
@@ -181,7 +184,13 @@ function renderView(
       />
     </AppContext.Provider>
   );
-  return { history };
+  const { rerender } = render(view());
+  const sendFirstMessage = () => {
+    sent = true;
+    mockMessages = [SENT];
+    rerender(view());
+  };
+  return { history, sendFirstMessage, manager };
 }
 
 function landing(): string | undefined {
@@ -224,6 +233,15 @@ describe("AgentChatView", () => {
       );
     });
 
+    it("starts a new chat in place of this one from the controls' New chat, leaving this chat to run on its own", () => {
+      const { manager } = renderView(true);
+      const { onNewChat } = mockControlsProps.mock.lastCall?.[0] as { onNewChat: () => void };
+
+      onNewChat();
+
+      expect(manager.startNewChatInPlace).toHaveBeenCalledWith("session-1", "claude");
+    });
+
     it("shows the layout's content above the chat", () => {
       renderView(true, { aboveChat: <div data-testid="above-chat" /> });
 
@@ -262,6 +280,23 @@ describe("AgentChatView", () => {
       const startScreen = within(screen.getByTestId("start-screen"));
 
       expect(startScreen.getByText("Drop files here...")).not.toBeNull();
+    });
+
+    it("keeps the same chat input, with its cursor, when the first message turns a start screen given as content into the chat, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      const { sendFirstMessage } = renderView(false, {
+        renderStartScreen: undefined,
+        startScreen: <div data-testid="home-content" />,
+      });
+      const input = screen.getByTestId("chat-input");
+      expect(screen.getByTestId("home-content")).not.toBeNull();
+      expect(screen.queryByTestId("chat-controls")).toBeNull();
+
+      sendFirstMessage();
+
+      expect(screen.queryByTestId("home-content")).toBeNull();
+      expect(screen.getByTestId("chat-messages")).not.toBeNull();
+      expect(screen.getByTestId("chat-controls")).not.toBeNull();
+      expect(screen.getByTestId("chat-input")).toBe(input);
     });
 
     it("places the file-drop overlay over the whole chat by default", () => {
