@@ -6,9 +6,11 @@ import { App } from "obsidian";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
+import { useChatInput } from "@/context/ChatInputContext";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import React, { useEffect } from "react";
 
+const mockFocusInput = jest.fn();
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
@@ -16,8 +18,13 @@ const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
     {props.startScreen}
   </div>
 ));
+function MockChatView(props: Partial<AgentChatViewProps>) {
+  const { registerFocusHandler } = useChatInput();
+  useEffect(() => registerFocusHandler(mockFocusInput), [registerFocusHandler]);
+  return mockChatView(props);
+}
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
-  AgentChatView: (props: Partial<AgentChatViewProps>) => mockChatView(props),
+  AgentChatView: (props: Partial<AgentChatViewProps>) => MockChatView(props),
 }));
 const NO_TEAMMATES = { selected: null, agents: [] } as unknown as AgentChatViewProps["teammates"];
 const WITH_TEAMMATES = {
@@ -103,6 +110,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
       hasMessages = next;
       rerender(<CopilotHome {...props} />);
     },
+    showChat: (sessionId: string) => rerender(<CopilotHome {...props} sessionId={sessionId} />),
   };
 }
 
@@ -259,6 +267,20 @@ describe("CopilotHome", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: /Old trip notes/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/old.md");
+    });
+
+    it(`puts the keyboard in the input once a chat opened from the list shows, and leaves it alone when another chat shows on its own, as one restored at startup (${ISSUE_1134})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      const { showChat } = renderHome(false);
+
+      showChat("restored-session");
+      expect(mockFocusInput).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: /Launch plan/ }));
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/launch.md");
+      expect(mockFocusInput).not.toHaveBeenCalled();
+      showChat("launch-session");
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     it(`shows no chat list on a home with no chats, only the row of faces and the input (${ISSUE_1134})`, () => {

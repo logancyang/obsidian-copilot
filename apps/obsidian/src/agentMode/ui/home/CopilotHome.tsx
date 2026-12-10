@@ -11,6 +11,7 @@ import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
+import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
@@ -133,7 +134,16 @@ function CopilotHomeInternal({
     history,
   });
   const { openChat } = profile;
-  const openListedChat = useCallback((id: string) => void openChat(id), [openChat]);
+  // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const focusOpenedChat = useComposerFocusAfterNewChat(sessionId);
+  const openListedChat = useCallback(
+    (id: string) => {
+      focusOpenedChat();
+      void openChat(id);
+    },
+    [focusOpenedChat, openChat]
+  );
   const getTeammate = useMemo(() => {
     const bySlug = new Map<string, RecentChatCardTeammate>(
       teammates.agents.map((agent) => [
