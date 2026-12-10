@@ -346,6 +346,8 @@ export interface SessionEvent {
 
 export type PermissionOptionKind = "allow_once" | "allow_always" | "reject_once" | "reject_always";
 
+export const EVERY_CHAT_SCOPE = "__every__" as const;
+
 export const PERMISSION_OPTION_KINDS: readonly PermissionOptionKind[] = [
   "allow_once",
   "allow_always",

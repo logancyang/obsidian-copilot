@@ -6,6 +6,7 @@ export interface UrlBookmarks {
   has(url: string): boolean;
   add(url: string, title: string): void;
   remove(url: string): void;
+  targets(): ReadonlySet<string>;
 }
 
 function getBookmarksPlugin(app: App, lookup: "getPluginById" | "getEnabledPluginById"): unknown {
@@ -21,6 +22,17 @@ function findUrlBookmark(items: unknown, url: string): unknown {
     if (nested !== undefined) return nested;
   }
   return undefined;
+}
+
+function collectTargets(items: unknown, targets: Set<string>): Set<string> {
+  if (!Array.isArray(items)) return targets;
+  for (const item of items) {
+    const type = readProperty(item, "type");
+    const target = readProperty(item, type === "file" ? "path" : "url");
+    if ((type === "url" || type === "file") && typeof target === "string") targets.add(target);
+    if (type === "group") collectTargets(readProperty(item, "items"), targets);
+  }
+  return targets;
 }
 
 export function getUrlBookmarks(app: App): UrlBookmarks | null {
@@ -47,6 +59,24 @@ export function getUrlBookmarks(app: App): UrlBookmarks | null {
       const item = findBookmark(url);
       if (item) callMethod(instance, "removeItem", item);
     },
+    targets: () => collectTargets(instance.items, new Set()),
+  };
+}
+
+function listen(target: unknown, event: string, onChange: () => void): () => void {
+  const ref = callMethod(target, "on", event, onChange);
+  return () => callMethod(target, "offref", ref);
+}
+
+// Obsidian announces a turned on or off core plugin on its plugin list, and a changed bookmark on the Bookmarks
+// plugin itself, which keeps the same instance while turned off: https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+export function subscribeToBookmarks(app: App, onChange: () => void): () => void {
+  const stopPlugins = listen(readProperty(app, "internalPlugins"), "change", onChange);
+  const bookmarks = readProperty(getBookmarksPlugin(app, "getPluginById"), "instance");
+  const stopBookmarks = listen(bookmarks, "changed", onChange);
+  return () => {
+    stopPlugins();
+    stopBookmarks();
   };
 }
 

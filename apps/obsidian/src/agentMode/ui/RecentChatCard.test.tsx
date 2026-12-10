@@ -1,12 +1,34 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RecentChatCard, type RecentChatCardProps } from "@/agentMode/ui/RecentChatCard";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
+import { fixedSelection, inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
+import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppContext } from "@/context";
+import { App } from "obsidian";
 import type { ChatReply } from "@/agentMode/session/types";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
+
+const mockDialogCloses: Array<() => void> = [];
+jest.mock("@/agentMode/ui/RenameChatModal", () => ({
+  RenameChatModal: jest.fn((_app, _title, _onRename, onClosed?: () => void) => {
+    if (onClosed) mockDialogCloses.push(onClosed);
+    return { open: jest.fn() };
+  }),
+}));
+jest.mock("@/components/modals/ConfirmModal", () => ({
+  ConfirmModal: jest.fn((...args: unknown[]) => {
+    const onCancel = args[6] as (() => void) | undefined;
+    if (onCancel) mockDialogCloses.push(onCancel);
+    return { open: jest.fn() };
+  }),
+}));
 
 const MINUTE = 60_000;
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
+const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 
 function chat(overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -26,6 +48,34 @@ function reply(overrides: Partial<ChatReply>): ChatReply {
   return { kind: "reply", text: "", images: [], ...overrides };
 }
 
+function card(props: Partial<RecentChatCardProps> = {}): React.ReactElement {
+  return (
+    <RecentChatCard
+      item={chat()}
+      status="unread"
+      resolveImageSrc={(image) => `app://vault/${image}`}
+      onOpen={jest.fn()}
+      onOpenFile={jest.fn()}
+      onArchive={jest.fn()}
+      actions={inertChatActions()}
+      isNoteBacked
+      isSessionOpen={false}
+      selection={fixedSelection()}
+      {...props}
+    />
+  );
+}
+
+const APP = new App();
+
+function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <AppContext.Provider value={APP}>
+      <TooltipProvider>{children}</TooltipProvider>
+    </AppContext.Provider>
+  );
+}
+
 function renderCard(props: Partial<RecentChatCardProps> = {}) {
   const handlers = {
     onOpen: jest.fn(),
@@ -33,74 +83,99 @@ function renderCard(props: Partial<RecentChatCardProps> = {}) {
     onMarkRead: jest.fn(),
     onArchive: jest.fn(),
   };
-  const view = render(
-    <RecentChatCard
-      item={chat()}
-      status="unread"
-      resolveImageSrc={(image) => `app://vault/${image}`}
-      {...handlers}
-      {...props}
-    />
-  );
-  return { ...view, ...handlers };
+  const view = render(card({ ...handlers, ...props }), { wrapper: Providers });
+  return {
+    ...view,
+    ...handlers,
+    rerender: (next: Partial<RecentChatCardProps>) => view.rerender(card(next)),
+  };
+}
+
+function openCard(): HTMLElement {
+  return screen.getByRole("button", { name: /Q4 reading list/ });
+}
+
+function description(element: HTMLElement): string | null | undefined {
+  const id = element.getAttribute("aria-describedby");
+  return id ? element.ownerDocument.getElementById(id)?.textContent : null;
+}
+
+function headerLine(): HTMLElement {
+  return openCard().children[1].firstElementChild as HTMLElement;
+}
+
+function menuEntries(): string[] {
+  return within(screen.getByRole("menu"))
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent ?? "");
 }
 
 describe("RecentChatCard", () => {
-  describe("RecentChatCard()", () => {
-    it("shows a teammate chat's face and name above the chat title", () => {
-      const { container } = renderCard({ teammate: { name: "Maya", faceSrc: "app://faces/maya" } });
+  beforeEach(() => installRadixMenuPolyfills());
 
-      expect(screen.getByText("Maya")).toBeTruthy();
-      expect(screen.getByText("Q4 reading list")).toBeTruthy();
+  describe("RecentChatCard()", () => {
+    it(`leads with the chat's title and shows a teammate chat's face, naming the teammate only in the card that pointing at the face opens and in the chat button's description for keyboard and screen reader users (${ISSUE_1134})`, async () => {
+      const { container } = renderCard({
+        teammate: { name: "Maya", faceSrc: "app://faces/maya", title: "Research partner" },
+      });
+
+      expect(headerLine().textContent?.startsWith("Q4 reading list")).toBe(true);
       expect(container.querySelector("img[src='app://faces/maya']")).not.toBeNull();
-      expect(screen.queryByText("Copilot")).toBeNull();
+      expect(openCard().textContent).not.toContain("Maya");
+      expect(description(openCard())).toBe("Maya");
+
+      fireEvent.focus(container.querySelector("img[src='app://faces/maya']")!.parentElement!);
+      const identity = await screen.findByRole("tooltip");
+      expect(identity.textContent).toBe("MayaResearch partner");
     });
 
-    it("shows Copilot with the chat's agent icon when the chat has no teammate", () => {
+    it(`shows the chat's agent icon as the face of a Copilot chat, and names Copilot in its identity card and the chat button's description (${ISSUE_1134})`, async () => {
       const CodexIcon = chatBackendIcon({ backendId: "codex" });
       const expectedIcon = render(<CodexIcon className="tw-size-4" />).container.innerHTML;
 
       const { container } = renderCard({ item: chat({ backendId: "codex" }) });
 
-      expect(screen.getByText("Copilot")).toBeTruthy();
-      expect(container.querySelector("button span[aria-hidden='true']")?.innerHTML).toBe(
-        expectedIcon
-      );
+      const face = container.querySelector("button span[aria-hidden='true']")!;
+      expect(face.innerHTML).toBe(expectedIcon);
       expect(container.querySelector("img")).toBeNull();
+      expect(description(openCard())).toBe("Copilot");
+      fireEvent.focus(face.parentElement!);
+      expect((await screen.findByRole("tooltip")).textContent).toBe("Copilot");
     });
 
-    it("shows the project badge only when the caller passes a project name", () => {
+    it(`shows the project beside the title only when the caller passes a project name (${ISSUE_1134})`, () => {
       const { rerender } = renderCard({ projectName: "Travel" });
-      expect(screen.getByLabelText("Project: Travel")).toBeTruthy();
+      expect(within(headerLine()).getByLabelText("Project: Travel").textContent).toBe("Travel");
 
-      rerender(
-        <RecentChatCard
-          item={chat()}
-          status="unread"
-          resolveImageSrc={(image) => image}
-          onOpen={jest.fn()}
-          onOpenFile={jest.fn()}
-          onArchive={jest.fn()}
-        />
-      );
+      rerender({});
       expect(screen.queryByLabelText("Project: Travel")).toBeNull();
     });
 
-    it("shows a read chat's time of the last reply, or of the last visit when it has no saved reply", () => {
+    it(`shows a pin right after a pinned chat's title, and none on an unpinned chat (${ISSUE_1134})`, () => {
+      const { rerender } = renderCard({ item: chat({ pinnedAt: 1 }), projectName: "Travel" });
+      const pin = screen.getByText("Pinned").parentElement!;
+      expect(screen.getByText("Q4 reading list").nextElementSibling).toBe(pin);
+
+      rerender({});
+      expect(screen.queryByText("Pinned")).toBeNull();
+    });
+
+    it(`shows a read chat's time of its last message, not of when it was last opened (${ISSUE_1134})`, () => {
       const { rerender } = renderCard({ status: "idle", item: chat({ unread: undefined }) });
       expect(screen.getByText("5m")).toBeTruthy();
 
-      rerender(
-        <RecentChatCard
-          item={chat({ unread: undefined, lastReplyAt: undefined, reply: undefined })}
-          status="idle"
-          resolveImageSrc={(image) => image}
-          onOpen={jest.fn()}
-          onOpenFile={jest.fn()}
-          onArchive={jest.fn()}
-        />
-      );
-      expect(screen.getByText("30m")).toBeTruthy();
+      rerender({
+        status: "idle",
+        item: chat({ unread: undefined, lastMessageAt: Date.now() - 2 * MINUTE }),
+      });
+      expect(screen.getByText("2m")).toBeTruthy();
+
+      rerender({
+        status: "idle",
+        item: chat({ unread: undefined, lastReplyAt: undefined, reply: undefined }),
+      });
+      expect(screen.getByText("1h")).toBeTruthy();
+      expect(screen.queryByText("30m")).toBeNull();
     });
 
     it("shows a finished reply's text with no status label", () => {
@@ -110,44 +185,38 @@ describe("RecentChatCard", () => {
       expect(screen.queryByText(/approval|ran into a problem/)).toBeNull();
     });
 
-    it("shows nothing under the title when the saved reply has no text, as after a stopped turn, or when no reply is saved", () => {
+    it("shows nothing under the title line when the saved reply has no text, as after a stopped turn, or when no reply is saved", () => {
       const { rerender } = renderCard({
         item: chat({ reply: reply({ kind: "reply", text: "" }) }),
       });
-      expect(screen.getByText("Q4 reading list").nextElementSibling).toBeNull();
+      expect(headerLine().nextElementSibling).toBeNull();
 
-      rerender(
-        <RecentChatCard
-          item={chat({ reply: undefined })}
-          status="unread"
-          resolveImageSrc={(image) => image}
-          onOpen={jest.fn()}
-          onOpenFile={jest.fn()}
-          onArchive={jest.fn()}
-        />
-      );
-      expect(screen.getByText("Q4 reading list").nextElementSibling).toBeNull();
+      rerender({ item: chat({ reply: undefined }) });
+      expect(headerLine().nextElementSibling).toBeNull();
     });
 
-    it("shows what a waiting chat asks the user to approve", () => {
-      renderCard({
-        item: chat({ reply: reply({ kind: "waiting", text: "Edit Travel/Lisbon.md" }) }),
-      });
+    it(`shows what a waiting chat asks the user to approve only while the chat still waits, and no request once the agent that asked has gone (${ISSUE_1134})`, () => {
+      const item = chat({ reply: reply({ kind: "waiting", text: "Edit Travel/Lisbon.md" }) });
+      const { rerender } = renderCard({ item, status: "waiting" });
 
       expect(screen.getByText("Waiting for your approval:")).toBeTruthy();
       expect(screen.getByText("Edit Travel/Lisbon.md")).toBeTruthy();
+
+      rerender({ item, status: "unread" });
+      expect(screen.queryByText("Waiting for your approval:")).toBeNull();
+      expect(screen.queryByText("Edit Travel/Lisbon.md")).toBeNull();
     });
 
-    it("shows a failed reply's error as the agent reported it, after the name of who replied", () => {
+    it(`shows a failed reply's error as the agent reported it, without naming the teammate, whom the face already shows (${ISSUE_1134})`, () => {
       renderCard({
         teammate: { name: "Maya", faceSrc: "app://faces/maya" },
         item: chat({ reply: reply({ kind: "failed", text: "Request timed out after 45 s." }) }),
       });
 
-      expect(screen.getByText("Maya ran into a problem:")).toBeTruthy();
+      expect(screen.getByText("Ran into a problem:")).toBeTruthy();
       expect(screen.getByText("Request timed out after 45 s.")).toBeTruthy();
+      expect(openCard().textContent).not.toContain("Maya");
     });
-
     it("shows up to three reply images, then a +N tile counting the rest", () => {
       const images = ["a.png", "b.png", "c.png", "d.png", "https://example.com/e.png"];
       renderCard({ item: chat({ reply: reply({ text: "Five charts.", images }) }) });
@@ -262,7 +331,7 @@ describe("RecentChatCard", () => {
       expect(onMarkRead).not.toHaveBeenCalled();
     });
 
-    it("opens the chat on click, and marks it read or archives it from the hover actions without opening it", () => {
+    it("opens the chat on click, and marks it read or archives it from the hover buttons without opening it", () => {
       const { onOpen, onMarkRead, onArchive } = renderCard();
 
       fireEvent.click(screen.getByText("Q4 reading list"));
@@ -275,50 +344,197 @@ describe("RecentChatCard", () => {
       expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
+    it(`selects the chat instead of opening it when the selection takes the click, as Shift-click and Cmd-click do (${ISSUE_1134})`, () => {
+      const handleClick = jest.fn(() => true);
+      const { onOpen } = renderCard({ selection: { ...fixedSelection(), handleClick } });
+
+      fireEvent.click(openCard(), { shiftKey: true });
+
+      expect(handleClick).toHaveBeenCalledWith(
+        "Copilot/Chats/q4-reading-list.md",
+        expect.objectContaining({ shiftKey: true })
+      );
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it(`gives the hover buttons their own width in the header line and hides the time and status there while the card is pointed at or focused (${ISSUE_1134})`, () => {
+      const { rerender } = renderCard();
+      expect(headerLine().className).toContain("group-hover:tw-pr-20");
+      expect(headerLine().className).toContain("group-focus-within:tw-pr-20");
+      expect(headerLine().lastElementChild!.className).toContain("group-hover:tw-hidden");
+
+      rerender({ onMarkRead: undefined });
+      expect(headerLine().className).toContain("group-hover:tw-pr-[54px]");
+    });
+
+    it(`keeps Mark as read, Archive chat and More actions in the tab order while the card is at rest, so Shift+Tab from the next card reaches them, and shows them only while the card is pointed at or focused (${ISSUE_1134})`, () => {
+      renderCard();
+      const buttons = screen.getByRole("button", { name: "Archive chat" }).parentElement!;
+      const classes = buttons.className.split(" ");
+
+      expect(classes).not.toContain("tw-hidden");
+      expect(classes).toEqual(
+        expect.arrayContaining([
+          "tw-opacity-0",
+          "tw-pointer-events-none",
+          "group-focus-within:tw-opacity-100",
+          "group-focus-within:tw-pointer-events-auto",
+          "group-hover:tw-opacity-100",
+          "group-hover:tw-pointer-events-auto",
+        ])
+      );
+      expect(
+        within(buttons)
+          .getAllByRole("button")
+          .map((button) => button.tabIndex)
+      ).toEqual([0, 0, 0]);
+    });
+
+    it(`opens the menu with every chat action on right-click, keeping the header's room for the buttons while it is open (${ISSUE_1134})`, () => {
+      const handleContextMenu = jest.fn();
+      renderCard({
+        isSessionOpen: true,
+        selection: { ...fixedSelection(), handleContextMenu },
+      });
+
+      fireEvent.contextMenu(openCard());
+
+      expect(menuEntries()).toEqual([
+        "Pin chat",
+        "Open chat note",
+        "Rename",
+        "Copy chat link",
+        "Archive chat",
+        "Shut down",
+        "Delete",
+      ]);
+      expect(handleContextMenu).toHaveBeenCalledWith("Copilot/Chats/q4-reading-list.md");
+      expect(headerLine().className).toContain("tw-pr-20");
+      expect(headerLine().lastElementChild!.className).toContain("tw-hidden");
+    });
+
+    it(`keeps the menu open when focus moves to the chat input just after it opens, as when the click made Copilot the active pane (${ISSUE_1134})`, () => {
+      renderCard();
+      const input = document.createElement("textarea");
+      document.body.appendChild(input);
+
+      fireEvent.contextMenu(openCard());
+      act(() => input.focus());
+
+      expect(screen.getByRole("menu")).toBeTruthy();
+      input.remove();
+    });
+
+    it.each([
+      ["Shift+F10", { key: "F10", shiftKey: true }],
+      ["the context-menu key", { key: "ContextMenu" }],
+    ])(
+      `opens the menu from the focused card on %s, and one Escape closes it and returns focus to the card (${ISSUE_1134})`,
+      async (_name, key) => {
+        renderCard();
+        openCard().focus();
+
+        fireEvent.keyDown(openCard(), key);
+        expect(screen.getByRole("menu")).toBeTruthy();
+
+        fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+        expect(screen.queryByRole("menu")).toBeNull();
+        await waitFor(() => expect(document.activeElement).toBe(openCard()));
+      }
+    );
+
+    it(`leaves focus where the user clicked when a menu opened from the card's key closes on a click outside it (${ISSUE_1134})`, () => {
+      jest.useFakeTimers();
+      renderCard();
+      const input = document.createElement("textarea");
+      document.body.appendChild(input);
+      openCard().focus();
+      fireEvent.keyDown(openCard(), { key: "F10", shiftKey: true });
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(input);
+      input.focus();
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(input);
+      input.remove();
+      jest.useRealTimers();
+    });
+
+    it.each([
+      ["Rename", undefined],
+      ["Delete", undefined],
+      ["Archive 2 chats", 2],
+      ["Delete 2 chats", 2],
+    ])(
+      `returns focus to the card when the %s dialog chosen from its menu closes and the chat stays listed (${ISSUE_1134})`,
+      async (entry, selectedCount) => {
+        mockDialogCloses.length = 0;
+        const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
+        renderCard({ selection: fixedSelection(selectedCount ? selected : undefined) });
+        openCard().focus();
+        fireEvent.keyDown(openCard(), { key: "F10", shiftKey: true });
+
+        fireEvent.click(screen.getByRole("menuitem", { name: entry }));
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+        act(() => (document.activeElement as HTMLElement | null)?.blur());
+        mockDialogCloses.forEach((close) => close());
+
+        expect(document.activeElement).toBe(openCard());
+      }
+    );
+
+    it(`shows Archive N chats and Delete N chats in the menu of a selected card when several chats are selected, and marks the card selected (${ISSUE_1134})`, () => {
+      const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
+      renderCard({ selection: fixedSelection(selected) });
+
+      fireEvent.contextMenu(openCard());
+
+      expect(menuEntries()).toEqual(["Archive 2 chats", "Delete 2 chats"]);
+      expect(openCard().parentElement!.className).toContain("tw-ring-1");
+    });
+
+    it(`asks to archive the selected chats and names History, where the new home lists archived chats (${ISSUE_1134})`, () => {
+      const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
+      renderCard({ selection: fixedSelection(selected) });
+      fireEvent.contextMenu(openCard());
+
+      fireEvent.click(screen.getByRole("menuitem", { name: "Archive 2 chats" }));
+
+      expect(jest.mocked(ConfirmModal).mock.lastCall?.[2]).toBe(
+        "Archive 2 chats? You can find them under History."
+      );
+    });
+
     it("keeps focus on the card when Mark as read leaves it listed without the Mark as read button (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
-      const { rerender, onMarkRead, onArchive, onOpen } = renderCard();
+      const { rerender, onMarkRead } = renderCard();
       const markRead = screen.getByRole("button", { name: "Mark as read" });
       markRead.focus();
 
       fireEvent.click(markRead);
-      rerender(
-        <RecentChatCard
-          item={chat({ unread: undefined })}
-          status="idle"
-          resolveImageSrc={(image) => `app://vault/${image}`}
-          onOpen={onOpen}
-          onOpenFile={jest.fn()}
-          onArchive={onArchive}
-        />
-      );
+      rerender({ item: chat({ unread: undefined }), status: "idle" });
 
       expect(onMarkRead).toHaveBeenCalledWith("Copilot/Chats/q4-reading-list.md");
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: /Q4 reading list/ }));
+      expect(document.activeElement).toBe(openCard());
     });
 
-    it("hands focus to the next card, or to the previous one after the last, when a focused card leaves the list (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
+    it(`hands focus to the next card, also across groups of the list, or to the previous one after the last, when a focused card leaves the list (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060, ${ISSUE_1134})`, () => {
       const items = ["Alpha", "Bravo", "Charlie"].map((title) => chat({ id: title, title }));
       const renderList = (listed: ChatHistoryItem[]) => (
-        <div>
-          {listed.map((item) => (
-            <RecentChatCard
-              key={item.id}
-              item={item}
-              status="unread"
-              resolveImageSrc={() => undefined}
-              onOpen={jest.fn()}
-              onOpenFile={jest.fn()}
-              onMarkRead={jest.fn()}
-              onArchive={jest.fn()}
-            />
-          ))}
-        </div>
+        <Providers>
+          <div data-recent-chat-list="">
+            <section>
+              {listed.slice(0, 2).map((item) => card({ key: item.id, item } as never))}
+            </section>
+            <div>{listed.slice(2).map((item) => card({ key: item.id, item } as never))}</div>
+          </div>
+        </Providers>
       );
       const { rerender } = render(renderList(items));
       const bravoArchive = screen.getAllByRole("button", { name: "Archive chat" })[1];
       bravoArchive.focus();
 
-      fireEvent.click(bravoArchive);
       rerender(renderList([items[0], items[2]]));
       expect(document.activeElement).toBe(screen.getByRole("button", { name: /Charlie/ }));
 
@@ -330,24 +546,16 @@ describe("RecentChatCard", () => {
       const onFocusLost = jest.fn();
       const outside = document.createElement("button");
       document.body.appendChild(outside);
-      const { rerender } = renderCard({ onFocusLost, item: chat({ id: "a" }) });
+      const { rerender } = render(card({ onFocusLost, item: chat({ id: "a" }) }), {
+        wrapper: Providers,
+      });
       outside.focus();
 
       rerender(<div />);
       expect(onFocusLost).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(outside);
 
-      rerender(
-        <RecentChatCard
-          item={chat({ id: "b" })}
-          status="unread"
-          resolveImageSrc={() => undefined}
-          onOpen={jest.fn()}
-          onOpenFile={jest.fn()}
-          onArchive={jest.fn()}
-          onFocusLost={onFocusLost}
-        />
-      );
+      rerender(card({ onFocusLost, item: chat({ id: "b" }) }));
       screen.getByRole("button", { name: "Archive chat" }).focus();
       rerender(<div />);
       expect(onFocusLost).toHaveBeenCalledTimes(1);
@@ -375,24 +583,21 @@ describe("RecentChatCard", () => {
       }
     );
 
-    it("shows the time instead of a status icon and dims the text on a read card, while the name keeps its weight (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
+    it("shows the time instead of a status icon and dims the title and reply on a read card, while the title keeps its weight (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
       renderCard({ status: "idle", item: chat({ unread: undefined }) });
 
       expect(screen.queryByText("Unread result")).toBeNull();
       expect(screen.getByText("5m")).toBeTruthy();
       expect(screen.getByText("Q4 reading list").className).toContain("tw-text-muted");
+      expect(screen.getByText("Q4 reading list").className).toContain("tw-font-semibold");
       expect(screen.getByText("I grouped the 14 papers into four themes.").className).toContain(
         "tw-text-faint"
       );
-      expect(screen.getByText("Copilot").className).toContain("tw-font-semibold");
     });
 
-    it("marks the open chat's card as current and does not dim it once read", () => {
-      renderCard({ active: true, status: "idle", item: chat({ unread: undefined }) });
+    it(`does not dim a running chat that was read before (${ISSUE_1134})`, () => {
+      renderCard({ status: "running", item: chat({ unread: undefined }) });
 
-      expect(
-        screen.getByRole("button", { name: /Q4 reading list/ }).getAttribute("aria-current")
-      ).toBe("true");
       expect(screen.getByText("Q4 reading list").className).toContain("tw-text-normal");
     });
   });

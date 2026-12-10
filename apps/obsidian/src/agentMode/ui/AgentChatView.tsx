@@ -68,6 +68,8 @@ export type AgentChatViewControls = Pick<
   | "openChatIds"
   | "runningChatIds"
   | "onOpenSourceFile"
+  | "onRenameChat"
+  | "onShutDownChat"
 >;
 
 export interface AgentChatViewProps {
@@ -91,8 +93,13 @@ export interface AgentChatViewProps {
   dropOverlayOnInputOnly: boolean;
   composerClassName?: string;
   aboveChat?: React.ReactNode;
+  topBar?: (
+    startNewChat: () => Promise<void>,
+    inputBoxRef: React.RefObject<HTMLDivElement>
+  ) => React.ReactNode;
   renderStartScreen?: (input: React.ReactNode) => React.ReactNode;
   startScreen?: React.ReactNode;
+  archivedChatIds?: ReadonlySet<string>;
 }
 
 export function AgentChatView({
@@ -116,8 +123,10 @@ export function AgentChatView({
   dropOverlayOnInputOnly,
   composerClassName,
   aboveChat,
+  topBar,
   renderStartScreen,
   startScreen,
+  archivedChatIds,
 }: AgentChatViewProps) {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -173,6 +182,7 @@ export function AgentChatView({
     setOpenedRun(null);
   }, [markTaskViewClosedByUser]);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const inputBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onSaveChat(async () => {
@@ -195,21 +205,19 @@ export function AgentChatView({
   }, [manager]);
 
   const focusAfterNewChat = useComposerFocusAfterNewChat(sessionId);
-  const handleNewChat = useCallback(() => {
+  const startNewChat = useCallback(async () => {
     if (manager.getIsStarting()) return;
     const active = manager.getActiveSession();
     if (!active || !active.hasUserVisibleMessages()) return;
-    const oldId = active.internalId;
     focusAfterNewChat();
-    void (async () => {
-      try {
-        await manager.startNewChatInPlace(oldId, active.backendId);
-      } catch (e) {
-        logError("[AgentMode] new chat failed", e);
-        new Notice("Failed to start a new chat. Please try again.");
-      }
-    })();
+    try {
+      await manager.startNewChatInPlace(active.internalId, active.backendId);
+    } catch (e) {
+      logError("[AgentMode] new chat failed", e);
+      new Notice("Failed to start a new chat. Please try again.");
+    }
   }, [manager, focusAfterNewChat]);
+  const handleNewChat = useCallback(() => void startNewChat(), [startNewChat]);
 
   const handleContinueFrom = useCallback(
     (messageId: string) =>
@@ -319,6 +327,7 @@ export function AgentChatView({
           placeholder={agentComposerHint(selected)}
           onSelectedTextClick={openQuoteFromBadge}
           className={composerClassName}
+          boxRef={inputBoxRef}
         />
       </OpenQuoteIdContext.Provider>
     </ChatAgentsContext.Provider>
@@ -370,7 +379,11 @@ export function AgentChatView({
     [getChatBookmarkState, manager, sessionId]
   );
   const activeSourcePath = manager.getSessionSourcePath(sessionId);
-  const activeChatArchived = useIsChatArchived(activeSourcePath);
+  // The new home also archives a chat for its age, which leaves no mark in the chat's note.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  const activeChatArchived =
+    useIsChatArchived(activeSourcePath) ||
+    manager.getSessionChatIds(sessionId).some((id) => archivedChatIds?.has(id));
   const handleOpenChatNote = activeSourcePath ? () => openSourceFile(activeSourcePath) : undefined;
   const handleCopyChatLink = () =>
     plugin.copyChatLink(async () => {
@@ -392,6 +405,7 @@ export function AgentChatView({
       <div className="tw-h-full">
         <div className="tw-relative tw-flex tw-h-full tw-flex-col">
           {aboveChat}
+          {!isLanding && topBar?.(startNewChat, inputBoxRef)}
           {!dropOverlayOnInputOnly && dropOverlay}
           <div
             className={
@@ -499,6 +513,12 @@ export function AgentChatView({
                   {!isLanding && (
                     <AgentChatControls
                       {...controls}
+                      // Shutting down the chat on screen would show another running chat in its place, so a new chat comes first.
+                      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+                      onShutDownChat={
+                        controls.onShutDownChat &&
+                        (() => void startNewChat().then(controls.onShutDownChat))
+                      }
                       onCopyChatLink={
                         activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
                       }

@@ -137,6 +137,7 @@ function makeApp() {
 
 const CONTEXT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/920";
 const QUOTED_MARKERS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/927";
+const QUIET_ARCHIVE_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
 function addNote(app: ReturnType<typeof makeApp>, path: string): TFile {
   const basename = path.split("/").pop()!.replace(/\.md$/, "");
@@ -165,6 +166,26 @@ describe("AgentChatPersistenceManager", () => {
   });
 
   describe("saveSession()", () => {
+    it(`writes the chat's last reply time into the note's frontmatter and keeps it through a later save that carries none, as an older Copilot's save does (${QUIET_ARCHIVE_ISSUE})`, async () => {
+      const saved = await manager.saveSession(
+        [makeMessage(USER_SENDER, "hi"), makeMessage(AI_SENDER, "hello")],
+        "claude",
+        { lastReplyAt: 1_760_000_000_000 }
+      );
+
+      await manager.saveSession(
+        [
+          makeMessage(USER_SENDER, "hi"),
+          makeMessage(AI_SENDER, "hello"),
+          makeMessage(USER_SENDER, "again"),
+        ],
+        "claude",
+        { existingPath: saved!.path }
+      );
+
+      expect(app.files.get(saved!.path)!.contents).toContain("lastReplyAt: 1760000000000\n");
+    });
+
     it("preserves organizer links after native rehydration, reopening and later deletion (https://github.com/Brevilabs/obsidian-copilot-private/issues/533)", async () => {
       const message = {
         ...makeMessage(USER_SENDER, "image"),
@@ -688,6 +709,19 @@ describe("AgentChatPersistenceManager", () => {
       expect(app.files.get(saved!.path)!.contents).not.toContain("pinnedAt");
     });
 
+    it(`unpins a chat and writes the time it stays listed from in the same frontmatter write (${QUIET_ARCHIVE_ISSUE})`, async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      await manager.setPinnedAt(saved!.path, 1_760_000_000_000);
+      app.fileManager.processFrontMatter.mockClear();
+
+      await manager.setPinnedAt(saved!.path, null, 1_760_100_000_000);
+
+      const contents = app.files.get(saved!.path)!.contents!;
+      expect(contents).not.toContain("pinnedAt");
+      expect(contents).toContain("keptFrom: 1760100000000\n");
+      expect(app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1);
+    });
+
     it("https://github.com/logancyang/obsidian-copilot/issues/3195 rejects pinning a note that was moved or deleted so the row is not shown pinned", async () => {
       await expect(
         manager.setPinnedAt("test-folder/agent__gone.md", 1_760_000_000_000)
@@ -706,6 +740,24 @@ describe("AgentChatPersistenceManager", () => {
       );
 
       expect(app.files.get(saved!.path)!.contents).toContain("pinnedAt: 1760000000000\n");
+    });
+  });
+
+  describe("setKeptFrom()", () => {
+    it(`writes the time a chat stays listed from to its note's frontmatter and changes nothing else in the note (${QUIET_ARCHIVE_ISSUE})`, async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      const before = app.files.get(saved!.path)!.contents!;
+
+      await manager.setKeptFrom(saved!.path, 1_760_100_000_000);
+
+      const after = app.files.get(saved!.path)!.contents!;
+      expect(after.replace("keptFrom: 1760100000000\n", "")).toBe(before);
+    });
+
+    it(`rejects a note that was moved or deleted (${QUIET_ARCHIVE_ISSUE})`, async () => {
+      await expect(
+        manager.setKeptFrom("test-folder/agent__gone.md", 1_760_100_000_000)
+      ).rejects.toThrow("test-folder/agent__gone.md");
     });
   });
 
@@ -758,6 +810,19 @@ describe("AgentChatPersistenceManager", () => {
       await manager.setArchivedAt(saved!.path, null);
 
       expect(app.files.get(saved!.path)!.contents).not.toContain("archivedAt");
+    });
+
+    it(`unarchives a chat and writes the time it stays listed from in the same frontmatter write (${QUIET_ARCHIVE_ISSUE})`, async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      await manager.setArchivedAt(saved!.path, 1_760_000_000_000);
+      app.fileManager.processFrontMatter.mockClear();
+
+      await manager.setArchivedAt(saved!.path, null, 1_760_100_000_000);
+
+      const contents = app.files.get(saved!.path)!.contents!;
+      expect(contents).not.toContain("archivedAt");
+      expect(contents).toContain("keptFrom: 1760100000000\n");
+      expect(app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/805 rejects archiving a note that was moved or deleted so the row is not shown archived", async () => {

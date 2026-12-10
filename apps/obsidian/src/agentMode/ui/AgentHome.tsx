@@ -55,6 +55,7 @@ import {
   getCachedProjectRecordById,
   useActiveProjects,
   useArchivedProjects,
+  useProjectNamesById,
   useProjects,
 } from "@/projects/state";
 import { useSettingsValue } from "@/settings/model";
@@ -75,7 +76,6 @@ type AgentHomeProps = Pick<
   | "updateUserMessageHistory"
 >;
 
-const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
 // A chat pane under this height, as in a sidebar split top and bottom, picks its teammate from one dropdown line.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1078
 const SHORT_PANE_PX = 600;
@@ -105,10 +105,7 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const activeProjects = useActiveProjects();
   const archivedProjects = useArchivedProjects();
   const archivedProjectKey = archivedProjects.map((project) => project.id).join("\n");
-  const projectNamesById = useMemo<Readonly<Record<string, string>>>(() => {
-    if (projects.length === 0) return EMPTY_PROJECT_NAMES_BY_ID;
-    return Object.fromEntries(projects.map((project) => [project.id, project.name]));
-  }, [projects]);
+  const projectNamesById = useProjectNamesById();
 
   const projectUsageManager = useMemo(
     () => ProjectFileManager.getInstance(app).getProjectUsageTimestampsManager(),

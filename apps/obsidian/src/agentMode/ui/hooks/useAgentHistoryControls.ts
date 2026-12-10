@@ -15,6 +15,7 @@ const EMPTY_CHAT_HISTORY_ITEMS = Object.freeze([]) as unknown as ChatHistoryItem
 
 export interface AgentHistoryControls {
   chatHistoryItems: ChatHistoryItem[];
+  historyLoaded: boolean;
   archivedChatItems: ChatHistoryItem[];
   loadChatHistory: () => Promise<void>;
   loadChat: (id: string) => Promise<void>;
@@ -69,9 +70,9 @@ export function useAgentHistoryControls(
 ): AgentHistoryControls {
   const [chatHistoryItems, setChatHistoryItems] = useState<ChatHistoryItem[]>([]);
   const effectiveScope = scope ?? GLOBAL_SCOPE;
-  const [loadedScope, setLoadedScope] = useState<ProjectScopeId>(effectiveScope);
-  const scopedChatHistoryItems =
-    loadedScope === effectiveScope ? chatHistoryItems : EMPTY_CHAT_HISTORY_ITEMS;
+  const [loadedScope, setLoadedScope] = useState<ProjectScopeId | null>(null);
+  const historyLoaded = loadedScope === effectiveScope;
+  const scopedChatHistoryItems = historyLoaded ? chatHistoryItems : EMPTY_CHAT_HISTORY_ITEMS;
   const visibleChatHistoryItems = useMemo(
     () => keepOrEmpty(scopedChatHistoryItems.filter((item) => item.archivedAt === undefined)),
     [scopedChatHistoryItems]
@@ -239,7 +240,9 @@ export function useAgentHistoryControls(
             // https://github.com/logancyang/obsidian-copilot/issues/3195
             setChatHistoryItems((items) =>
               items.map((item) =>
-                item.id === id ? { ...item, id: chat.id, pinnedAt: chat.pinnedAt } : item
+                item.id === id
+                  ? { ...item, id: chat.id, pinnedAt: chat.pinnedAt, keptFrom: chat.keptFrom }
+                  : item
               )
             );
           },
@@ -263,7 +266,9 @@ export function useAgentHistoryControls(
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/805
       setChatHistoryItems((items) =>
         items.map((item) =>
-          item.id === id ? { ...item, id: chat.id, archivedAt: chat.archivedAt } : item
+          item.id === id
+            ? { ...item, id: chat.id, archivedAt: chat.archivedAt, keptFrom: chat.keptFrom }
+            : item
         )
       );
     },
@@ -289,9 +294,11 @@ export function useAgentHistoryControls(
           const session = manager.getActiveSession();
           // The archive flag lives in the chat's note, so archiving saves the chat first; an archived chat already has one.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/968
+          // A chat archived for its age may have no note, and unarchiving it must not save one.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
           const path = archived
             ? (await manager.saveActiveSession())?.path
-            : session && manager.getSessionSourcePath(session.internalId);
+            : session && manager.getSessionChatIds(session.internalId)[0];
           if (!path) throw new Error("The active chat has no saved note.");
           await writeChatArchived(path, archived);
         },
@@ -372,6 +379,13 @@ export function useAgentHistoryControls(
           bookmarks.add(link, title);
           new Notice("Bookmarked.");
         } else {
+          // A chat whose bookmark is removed stays listed for a full period, as an unpinned one does,
+          // and is kept before the bookmark goes so it never shows as aged: https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+          const keptFrom = await manager.keepChatListed(notePath);
+          historyRequestRef.current++;
+          setChatHistoryItems((items) =>
+            items.map((item) => (item.id === notePath ? { ...item, keptFrom } : item))
+          );
           bookmarks.remove(link);
           new Notice("Removed from bookmarks.");
         }
@@ -420,6 +434,7 @@ export function useAgentHistoryControls(
 
   return {
     chatHistoryItems: visibleChatHistoryItems,
+    historyLoaded,
     archivedChatItems,
     loadChatHistory,
     loadChat,

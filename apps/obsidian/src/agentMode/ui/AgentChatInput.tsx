@@ -61,6 +61,7 @@ interface AgentChatInputProps {
   placeholder?: string;
   onSelectedTextClick?: (id: string, badge: HTMLElement) => void;
   className?: string;
+  boxRef?: React.Ref<HTMLDivElement>;
 }
 
 const dedupeBy = <T,>(items: Iterable<T>, key: (item: T) => string): T[] => {
@@ -175,6 +176,7 @@ export const AgentChatInput = memo(function AgentChatInput({
   placeholder = "Ask anything • @ to add context • / for commands",
   onSelectedTextClick,
   className,
+  boxRef,
 }: AgentChatInputProps) {
   const eventTarget = useContext(EventTargetContext);
   const mentionableAgents = useMentionableAgents();
@@ -529,6 +531,7 @@ export const AgentChatInput = memo(function AgentChatInput({
   return (
     <>
       <div
+        ref={boxRef}
         className={
           cn(
             className,

@@ -30,6 +30,7 @@ import React from "react";
 import { QuickChatPanel } from "./QuickChatPanel";
 import { ConfiguredModelEnableList } from "./ConfiguredModelEnableList";
 import { AgentNotificationSoundSettings } from "./ui/AgentNotificationSoundSettings";
+import { AutoArchiveChatsSettings } from "./ui/AutoArchiveChatsSettings";
 import { ApprovedRulesPage } from "./ui/ApprovedRulesPage";
 import { getVaultBase } from "@/utils/vaultPath";
 import { getScrollableParent } from "@/utils/dom/scrollableParent";
@@ -41,6 +42,8 @@ export const AgentSettings: React.FC = () => {
   const settings = useSettingsValue();
   const plugin = usePlugin();
   const [selectedTab, setSelectedTab] = React.useState<string>(() => backendDisplayOrder()[0].id);
+  const { homeLayout } = plugin;
+  const newHome = React.useSyncExternalStore(homeLayout.subscribe, homeLayout.isNewHome);
   const tabStripRef = React.useRef<HTMLDivElement>(null);
   const pendingAnchorTop = React.useRef<number | null>(null);
 
@@ -107,6 +110,20 @@ export const AgentSettings: React.FC = () => {
           soundId={settings.agentMode.notificationSoundId}
           soundOptions={NOTIFICATION_SOUND_OPTIONS}
         />
+        {/* Only the new home archives chats for their age, so only it offers the choice.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1135 */}
+        {newHome && (
+          <AutoArchiveChatsSettings
+            enabled={settings.agentMode.autoArchiveChats}
+            onEnabledChange={(enabled) =>
+              setSettings((cur) => ({ agentMode: { ...cur.agentMode, autoArchiveChats: enabled } }))
+            }
+            hours={settings.agentMode.autoArchiveHours}
+            onHoursChange={(hours) =>
+              setSettings((cur) => ({ agentMode: { ...cur.agentMode, autoArchiveHours: hours } }))
+            }
+          />
+        )}
       </SettingSection>
 
       <div className="tw-flex tw-flex-col">

@@ -38,6 +38,7 @@ jest.mock("@/agents/ui/AgentDeleteModal", () => ({
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/940";
 const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
+const ARCHIVED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 
 const setRequestUrlImpl = (
   obsidian as unknown as { __setRequestUrlImpl: (impl: jest.Mock) => void }
@@ -445,11 +446,15 @@ describe("AgentProfile", () => {
       gate = "full",
       needsSetup = new Map(),
       chatHistoryItems = [],
+      archivedChatItems = [],
+      archivedPlace,
     }: {
+      archivedPlace?: string;
       isLanding?: boolean;
       gate?: AgentHomeTeammates["gate"];
       needsSetup?: AgentHomeTeammates["needsSetup"];
       chatHistoryItems?: ChatHistoryItem[];
+      archivedChatItems?: ChatHistoryItem[];
     } = {}) {
       await setCustomAgentsAccess("team");
       const vault = createFakeAgentVault();
@@ -494,7 +499,8 @@ describe("AgentProfile", () => {
                   sessionId: "session-1",
                   chatInputId: "input-1",
                   isLanding,
-                  history: { chatHistoryItems, loadChat },
+                  history: { chatHistoryItems, archivedChatItems, loadChat },
+                  archivedPlace,
                 }}
               />
             </TooltipProvider>
@@ -524,6 +530,19 @@ describe("AgentProfile", () => {
       expect(screen.getByTestId("chat")).not.toBeNull();
     });
 
+    it(`tells the delete dialog where the teammate's archived chats will be found (${ARCHIVED_ISSUE})`, async () => {
+      const { profile } = await setupHome({ archivedPlace: "History" });
+      await openCocoProfile(profile);
+      jest.mocked(AgentDeleteModal).mockClear();
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete Coco…" }));
+      await waitFor(() => expect(AgentDeleteModal).toHaveBeenCalledTimes(1));
+
+      expect(jest.mocked(AgentDeleteModal).mock.calls[0][1]).toMatchObject({
+        archivedPlace: "History",
+      });
+    });
+
     it(`closes the profile and goes back to the chat on leave (${ISSUE})`, async () => {
       const { profile } = await setupHome();
       await openCocoProfile(profile);
@@ -550,6 +569,21 @@ describe("AgentProfile", () => {
       const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
       const { profile, loadChat } = await setupHome({
         chatHistoryItems: [chat],
+        needsSetup: new Map([["coco", { kind: "coding_agent", backendId: "claude" }]]),
+      });
+
+      await act(async () => {
+        await profile().openChat("a.md");
+      });
+
+      expect(loadChat).not.toHaveBeenCalled();
+      expect(profile().agent?.slug).toBe("coco");
+    });
+
+    it(`opens the teammate's profile instead of an archived chat whose coding agent must be set up first, as the new home's History view opens it (${ARCHIVED_ISSUE})`, async () => {
+      const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
+      const { profile, loadChat } = await setupHome({
+        archivedChatItems: [chat],
         needsSetup: new Map([["coco", { kind: "coding_agent", backendId: "claude" }]]),
       });
 

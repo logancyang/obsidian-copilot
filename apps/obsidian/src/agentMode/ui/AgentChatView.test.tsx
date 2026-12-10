@@ -9,7 +9,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { AppContext } from "@/context";
 import type CopilotPlugin from "@/main";
 import { resetSettings } from "@/settings/model";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Notice, type App } from "obsidian";
 import React from "react";
 
@@ -124,6 +124,7 @@ function chatManager(hasMessages: boolean | (() => boolean)): AgentSessionManage
     getActiveSession: () => session,
     getSession: () => session,
     getSessionSourcePath: () => "chats/a.md",
+    getSessionChatIds: () => ["chats/a.md", "claude:native-a"],
     getActiveChatUIState: () => null,
     getIsStarting: () => false,
     startNewChatInPlace: jest.fn(async () => session),
@@ -255,6 +256,39 @@ describe("AgentChatView", () => {
       expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
     });
 
+    it("hands the layout's top bar the New chat action and the chat's input box in a chat, and shows no top bar on the start screen, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {
+      const topBar = jest.fn((startNewChat: () => Promise<void>, _inputBox: unknown) => (
+        <button type="button" onClick={() => void startNewChat()}>
+          Back
+        </button>
+      ));
+      const { manager, sendFirstMessage } = renderView(false, { topBar });
+      expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+
+      sendFirstMessage();
+      await act(async () => screen.getByRole("button", { name: "Back" }).click());
+
+      expect(manager.startNewChatInPlace).toHaveBeenCalledWith("session-1", "claude");
+      expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
+      const { boxRef } = mockInputProps.mock.lastCall?.[0] as { boxRef?: object };
+      expect(boxRef).toHaveProperty("current");
+      expect(topBar.mock.lastCall?.[1]).toBe(boxRef);
+    });
+
+    it("leaves the chat for a new one before the layout's Shut down shuts it down, so the view never shows another running chat in its place, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {
+      const onShutDownChat = jest.fn();
+      const { manager } = renderView(true, { controls: { onShutDownChat } });
+      const controls = mockControlsProps.mock.lastCall?.[0] as { onShutDownChat: () => void };
+
+      await act(async () => controls.onShutDownChat());
+
+      expect(manager.startNewChatInPlace).toHaveBeenCalledWith("session-1", "claude");
+      expect(onShutDownChat).toHaveBeenCalledTimes(1);
+      expect((manager.startNewChatInPlace as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        onShutDownChat.mock.invocationCallOrder[0]
+      );
+    });
+
     it("shows the layout's content above the chat", () => {
       renderView(true, { aboveChat: <div data-testid="above-chat" /> });
 
@@ -277,6 +311,21 @@ describe("AgentChatView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
 
       expect(history.setActiveChatArchived).toHaveBeenCalledWith(false);
+    });
+
+    it("says an open chat that the new home lists under Archived for its age is archived, with no mark in its note, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1135", () => {
+      const { history } = renderView(true, { archivedChatIds: new Set(["claude:native-a"]) });
+
+      expect(screen.getByText("This chat is archived.")).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
+
+      expect(history.setActiveChatArchived).toHaveBeenCalledWith(false);
+    });
+
+    it("shows no archived banner in a chat the new home lists, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1135", () => {
+      renderView(true, { archivedChatIds: new Set(["chats/other.md"]) });
+
+      expect(screen.queryByText("This chat is archived.")).toBeNull();
     });
 
     it(`shows no archived banner on the start screen (${ARCHIVE_ISSUE})`, () => {

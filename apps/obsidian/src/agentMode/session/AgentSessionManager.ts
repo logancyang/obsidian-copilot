@@ -59,6 +59,7 @@ import { replayPersistedMode } from "./replayPersistedMode";
 import { applyModeSpec } from "./modeApply";
 import { modelCatalogSignature } from "./translateBackendState";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "./scope";
+import { EVERY_CHAT_SCOPE } from "./types";
 import { OrphanedProjectError, pickScopeNeighbor, resolveScopeCwd } from "./sessionScope";
 import {
   getCachedProjectRecordById,
@@ -117,6 +118,7 @@ function sessionRefFromFrontmatter(
 const EMPTY_SESSIONS = Object.freeze([]) as unknown as AgentSession[];
 const EMPTY_HISTORY_ITEMS = Object.freeze([]) as unknown as ChatHistoryItem[];
 const EMPTY_RECENT_CHAT_IDS: ReadonlySet<string> = new Set();
+const NO_CHAT_IDS: readonly string[] = Object.freeze([]);
 const EMPTY_CHAT_INPUT_IDS: readonly string[] = Object.freeze([]);
 const EMPTY_MCP_SERVERS: ReadonlyArray<AgentMcpServer> = Object.freeze([]);
 
@@ -164,11 +166,13 @@ export type DescriptorResolver = (id: BackendId) => BackendDescriptor | undefine
 export interface PinnedChat {
   id: string;
   pinnedAt?: number;
+  keptFrom?: number;
 }
 
 export interface ArchivedChat {
   id: string;
   archivedAt?: number;
+  keptFrom?: number;
 }
 
 export interface ReplaceSessionOptions {
@@ -290,6 +294,7 @@ export class AgentSessionManager {
       replacedSessionId?: string;
       carriedMessages?: number;
       repliedThisRun?: boolean;
+      lastReplyAtMs?: number;
     }
   >();
 
@@ -449,6 +454,12 @@ export class AgentSessionManager {
               sessionId: ref?.sessionId,
               pinnedAt: parseChatTimestamp(frontmatter?.pinnedAt),
               archivedAt: parseChatTimestamp(frontmatter?.archivedAt),
+              // A chat answered before its note kept a reply time ages from the note's last-active time; opening it
+              // writes that time as its reply time first. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+              lastReplyAt:
+                parseChatTimestamp(frontmatter?.lastReplyAt) ??
+                parseChatTimestamp(frontmatter?.lastAccessedAt),
+              keptFrom: parseChatTimestamp(frontmatter?.keptFrom),
               ...(liveAttentionPaths.has(item.id) ? { needsAttention: true } : {}),
             },
             backendId: ref?.backendId,
@@ -458,7 +469,7 @@ export class AgentSessionManager {
       );
     }
 
-    if (scope && scope !== GLOBAL_SCOPE) {
+    if (scope && scope !== GLOBAL_SCOPE && scope !== EVERY_CHAT_SCOPE) {
       const resolved = await Promise.all(
         files.map(async (file, i) => {
           const projectId =
@@ -476,10 +487,11 @@ export class AgentSessionManager {
       return merged.length === 0 ? EMPTY_HISTORY_ITEMS : merged;
     }
 
-    if (!index) return this.hideArchivedProjectChats(markdownEntries.map((e) => e.item));
-
-    const nativeEntries = await index.getEntries();
-    return this.hideArchivedProjectChats(mergeChatHistoryItems(markdownEntries, nativeEntries));
+    const merged = index
+      ? mergeChatHistoryItems(markdownEntries, await index.getEntries())
+      : markdownEntries.map((e) => e.item);
+    // The new home lists archived projects' chats like any other: https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+    return scope === EVERY_CHAT_SCOPE ? merged : this.hideArchivedProjectChats(merged);
   }
 
   // The global view drops every chat of an archived project; the project's own view still lists them.
@@ -522,6 +534,22 @@ export class AgentSessionManager {
       for (const id of this.recentChatIdsForSession(internalId, session)) ids.add(id);
     }
     return ids.size === 0 ? EMPTY_RECENT_CHAT_IDS : ids;
+  }
+
+  getSessionChatIds(internalId: string): readonly string[] {
+    const session = this.sessions.get(internalId);
+    return session ? this.recentChatIdsForSession(internalId, session) : NO_CHAT_IDS;
+  }
+
+  // Archiving a chat, by hand or for its age on the new home, shuts its agent down, so a request it waited on is gone;
+  // the chat on screen keeps its agent while the user is in it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  async shutDownChats(ids: ReadonlySet<string>): Promise<void> {
+    for (const [internalId, session] of Array.from(this.sessions)) {
+      if (internalId === this.activeSessionId || !session.getBackendSessionId()) continue;
+      if (this.recentChatIdsForSession(internalId, session).some((id) => ids.has(id))) {
+        await this.closeSession(internalId, { releaseBackend: true });
+      }
+    }
   }
 
   async closeChatSession(historyId: string): Promise<void> {
@@ -712,20 +740,43 @@ export class AgentSessionManager {
     // The pin lives in the chat's note, so a chat that has none is saved as one first.
     // https://github.com/logancyang/obsidian-copilot/issues/3195
     const path = await this.ensureChatNote(id);
-    await persistence.setPinnedAt(path, pinned ? pinnedAt : null);
-    return { id: path, pinnedAt: pinned ? pinnedAt : undefined };
+    // An unpinned chat stays listed for 48 hours however old its last reply is.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    const keptFrom = pinned ? undefined : Date.now();
+    await persistence.setPinnedAt(path, pinned ? pinnedAt : null, keptFrom);
+    return { id: path, pinnedAt: pinned ? pinnedAt : undefined, keptFrom };
+  }
+
+  async keepChatListed(path: string): Promise<number> {
+    const persistence = this.opts.persistenceManager;
+    if (!persistence) throw new Error("Agent chat persistence is not configured.");
+    const keptFrom = Date.now();
+    await persistence.setKeptFrom(path, keptFrom);
+    return keptFrom;
   }
 
   async setChatArchived(id: string, archived: boolean): Promise<ArchivedChat> {
+    const native = parseNativeChatId(id);
+    // Only a chat's age archives a chat with no note, and unarchiving it must not save one.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    if (native && !archived && this.opts.sessionIndex) {
+      const keptFrom = Date.now();
+      await this.opts.sessionIndex.setKeptFrom(native.backendId, native.sessionId, keptFrom);
+      this.markHistoryChanged();
+      return { id, keptFrom };
+    }
     const persistence = this.opts.persistenceManager;
     if (!persistence) throw new Error("Agent chat persistence is not configured.");
     // The archive flag lives in the chat's note, so a chat that has none is saved as one first.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/805
     const path = await this.ensureChatNote(id);
     const archivedAt = archived ? Date.now() : null;
-    await persistence.setArchivedAt(path, archivedAt);
+    // An unarchived chat stays listed for 48 hours however old its last reply is.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    const keptFrom = archived ? undefined : Date.now();
+    await persistence.setArchivedAt(path, archivedAt, keptFrom);
     this.markHistoryChanged();
-    return { id: path, archivedAt: archivedAt ?? undefined };
+    return { id: path, archivedAt: archivedAt ?? undefined, keptFrom };
   }
 
   async ensureChatNote(id: string): Promise<string> {
@@ -2310,7 +2361,8 @@ export class AgentSessionManager {
       state.withholdsSessionId ? null : (loaded.sessionId ?? null),
       loaded.messages,
       loaded.usage ?? null,
-      session.getNoteChatStates()
+      session.getNoteChatStates(),
+      state.lastReplyAtMs
     );
   }
 
@@ -2703,6 +2755,7 @@ export class AgentSessionManager {
       titleSource,
       createdAtMs: messages[0]?.timestamp?.epoch ?? now,
       lastAccessedAtMs: now,
+      lastMessageAtMs: messages.at(-1)?.timestamp?.epoch,
       projectId: session.projectId === GLOBAL_SCOPE ? undefined : session.projectId,
       model: session.getState()?.model?.current,
       teammate: session.agentSlug ?? undefined,
@@ -2780,7 +2833,14 @@ export class AgentSessionManager {
     const sessionId = state.withholdsSessionId ? null : session.getBackendSessionId();
     const usage = session.getSessionUsage();
     const chatStates = session.getNoteChatStates();
-    const signature = this.saveSignature(label, sessionId, messages, usage, chatStates);
+    const signature = this.saveSignature(
+      label,
+      sessionId,
+      messages,
+      usage,
+      chatStates,
+      state.lastReplyAtMs
+    );
     if (state.signature === signature) {
       return state.source ?? null;
     }
@@ -2795,6 +2855,7 @@ export class AgentSessionManager {
       carriedMessages: state.withholdsSessionId ? undefined : state.carriedMessages,
       agent: session.agentSlug,
       chatStates,
+      lastReplyAt: state.lastReplyAtMs,
     });
     if (result) {
       state.source = this.app.vault.getAbstractFileByPath(result.path) ?? result;
@@ -2814,7 +2875,8 @@ export class AgentSessionManager {
     sessionId: string | null,
     messages: readonly AgentChatMessage[],
     usage: SessionUsage | null,
-    chatStates: SavedChatStates
+    chatStates: SavedChatStates,
+    lastReplyAtMs: number | undefined
   ): string {
     const last = messages[messages.length - 1];
     // The note lists each reply's tools, so a tool call that adds no text still needs a save.
@@ -2829,7 +2891,7 @@ export class AgentSessionManager {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/941
     return `${label ?? ""}-${sessionId ?? ""}-${messages.length}-${
       last?.message ?? ""
-    }-${toolsSig}-${last?.memorySaves?.length ?? 0}-${mentionsSig}-${usage?.updatedAt ?? ""}-${JSON.stringify(chatStates)}`;
+    }-${toolsSig}-${last?.memorySaves?.length ?? 0}-${mentionsSig}-${usage?.updatedAt ?? ""}-${JSON.stringify(chatStates)}-${lastReplyAtMs ?? ""}`;
   }
 
   private async drainAutoSave(session: AgentSession): Promise<void> {
@@ -2922,12 +2984,20 @@ export class AgentSessionManager {
   }
 
   private recordTurnEnd(session: AgentSession): void {
+    const state = this.getSessionState(session.internalId);
+    const atMs = Date.now();
+    // Another device lists a chat by the reply time in its note, and the reply's text can be saved before its turn ends.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    state.lastReplyAtMs = atMs;
+    this.scheduleAutoSave(session);
+    // A reply returns a chat archived by hand to the lists, as a message sent in it does.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    this.unarchiveSavedChat(session);
     const index = this.opts.sessionIndex;
     if (!index) return;
     const reply = this.summarizeReply(session);
-    this.getSessionState(session.internalId).repliedThisRun = true;
+    state.repliedThisRun = true;
     const replyFiles = this.takeUnlistedFileChanges(session);
-    const atMs = Date.now();
     const record = async () => {
       // A first turn can end before its debounced index entry is written, and the reply needs that entry.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
@@ -2972,8 +3042,10 @@ export class AgentSessionManager {
   }
 
   private summarizeReply(session: AgentSession): ChatReply {
-    return summarizeTurnEnd(session, (linkpath) =>
-      this.app.metadataCache.getFirstLinkpathDest(linkpath, "")
+    return summarizeTurnEnd(
+      session,
+      (linkpath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, ""),
+      getVaultBase(this.app)
     );
   }
 

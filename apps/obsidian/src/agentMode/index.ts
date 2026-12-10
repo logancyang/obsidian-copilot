@@ -3,7 +3,12 @@ import type CopilotPlugin from "@/main";
 import { logError } from "@/logger";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoFolderName, isMiyoParseActive, isMiyoSearchActive } from "@/miyo/miyoUtils";
-import { getSettings, subscribeToSettingsChange, type CopilotSettings } from "@/settings/model";
+import {
+  getSettings,
+  subscribeToSettingsChange,
+  useAutoArchiveMs,
+  type CopilotSettings,
+} from "@/settings/model";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
 import { copilotAppDataDir, getVaultId } from "@/utils/appPaths";
@@ -98,6 +103,7 @@ import { useAgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { useChatProject } from "@/projects/chatProject";
+import { useArchivedProjects, useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
@@ -149,7 +155,10 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   TeammatePicker,
   ReleaseUpdate: AgentHomeReleaseUpdate,
   useProject: useChatProject,
+  useProjectNames: useProjectNamesById,
+  useArchivedProjects,
   teammateTitle: agentTitle,
+  useAutoArchiveMs,
 };
 
 export function applyCopilotDefaultModel(configuredModelId: string): BackendId[] {
