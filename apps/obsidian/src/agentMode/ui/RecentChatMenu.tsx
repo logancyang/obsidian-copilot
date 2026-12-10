@@ -6,8 +6,6 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { Button } from "@/components/ui/button";
 import {
-  COMPACT_MENU_CLASS,
-  COMPACT_MENU_ITEM_CLASS,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -94,7 +92,9 @@ interface RecentChatMenuProps {
 
 // The new home's menu follows its design board: Obsidian's menu shadow, compact rows and an inset divider.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-const HOME_MENU_CLASS = cn("tw-w-[200px]", COMPACT_MENU_CLASS);
+const HOME_MENU_CLASS = "tw-w-[200px] tw-shadow-[shadow:var(--menu-shadow)]";
+const HOME_MENU_ITEM_CLASS =
+  "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
 export const HOME_ROW_BUTTON_CLASS =
   "tw-rounded-sm tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal";
 // A row's buttons hide without leaving the tab order, so Shift+Tab from the next row reaches them as Tab does.
@@ -132,9 +132,9 @@ function SelectedChatsMenuItems({
   const app = useApp();
   const ids = items.map((item) => item.id);
   const count = `${items.length} chats`;
-  // The new home lists archived chats under Archived; today's layout opens them from View archived.
+  // The new home lists archived chats under History; today's layout opens them from View archived.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const archivedPlace = home ? "Archived" : "View archived";
+  const archivedPlace = home ? "History" : "View archived";
   return (
     <>
       <DropdownMenuItem
@@ -201,7 +201,7 @@ export function RecentChatMenu({
 }: RecentChatMenuProps): React.ReactElement {
   const app = useApp();
   const pinned = isPinned(item);
-  const itemClass = home ? COMPACT_MENU_ITEM_CLASS : undefined;
+  const itemClass = home ? HOME_MENU_ITEM_CLASS : undefined;
   const readBookmarkState = useCallback(
     () => getChatBookmarkState(item.id),
     [getChatBookmarkState, item.id]
