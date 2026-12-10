@@ -9,7 +9,7 @@ With a Supporter license, Copilot Chat opens on the Copilot home in place of the
 - copilot-home-top-line: the Copilot logo and `Copilot` at the left; `Find notes with Copilot search` and `Copilot settings` at the right. No line under it and no tabs.
 - copilot-home-input: the chat input sits at the bottom of the pane, where it sits in a chat. Its hint names the selected teammate: "Ask Coco anything • @ to add context • / for commands"; with no teammate, "Ask anything • @ to add context • / for commands".
 - copilot-home-first-message: sending the first message turns the home into the chat; the input stays where it is and keeps the cursor. The chat shows its messages, the [chat controls](chat-controls.md) and the input, without the top line.
-- copilot-home-new-chat: `New chat` in the chat controls goes back to the home. The chat left behind keeps running and shuts down after an hour unused.
+- copilot-home-new-chat: `New chat` in the chat controls goes back to the home, with the cursor in the input. The chat left behind keeps running and shuts down after an hour unused.
 - copilot-home-release-update: when a newer Copilot is out, the `Copilot <version> is ready` card rises from the bottom of the home and may cover the input. It never shows in a chat.
 - copilot-home-select-agent: when the agent can't start, `Select your agent` shows, as it does without a Supporter license.
 
@@ -24,7 +24,7 @@ With a Supporter license, Copilot Chat opens on the Copilot home in place of the
 - Top line: choose `Find notes with Copilot search`, then `Copilot settings`. Copilot search opens, then Copilot settings on the Basic tab.
 - Input: with a teammate selected, the input's hint names it.
 - First message: send a message from the home. The chat shows the message and its reply, the input stays in place and keeps the cursor.
-- New chat: in a chat, choose `New chat`. The home shows again with an empty input.
+- New chat: in a chat, choose `New chat`. The home shows again with an empty input and the cursor in it.
 - Release update: with a newer Copilot out, open the home. The card covers the bottom of the pane; `Dismiss release update` removes it.
 - Select your agent: with no agent set up, open Copilot Chat. `Select your agent` shows.
 
