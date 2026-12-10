@@ -59,6 +59,7 @@ export interface CopilotHomeFeatures {
     isLanding: boolean;
     teammates: Teammates;
     history: AgentHistoryControls;
+    archivedPlace: string;
   }) => {
     open: (slug: string) => void;
     openChat: (id: string) => Promise<void>;
@@ -250,6 +251,7 @@ function CopilotHomeInternal({
     isLanding,
     teammates,
     history,
+    archivedPlace: "History",
   });
   const { openChat } = profile;
   // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
