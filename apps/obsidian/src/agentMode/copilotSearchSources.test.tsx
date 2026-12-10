@@ -97,6 +97,7 @@ function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDE
     getChatUIState: jest.fn(() => ({ sendMessage })),
     enterProject: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn(() => fakeSession()),
+    getActiveProjectId: jest.fn(() => "__global__"),
   };
   const plugin = {
     app: {} as App,
@@ -286,6 +287,19 @@ describe("copilotSearchSources", () => {
         "New chat: fall": "Starts a chat with Copilot and sends “fall”.",
         "New chat in Fall launch": "Starts a chat with Copilot in Fall launch.",
       });
+    });
+
+    it(`names the open project in New chat's previews, since a new chat starts in the project the home has open (${ISSUE})`, async () => {
+      const { manager, load } = setUp();
+      manager.getActiveProjectId.mockReturnValue("fall");
+      const home = await load();
+
+      expect(named(home.actions(""), "New chat").body).toBe(
+        "Starts a chat with Copilot in Fall launch. Type a message here to send it as the chat's first message."
+      );
+      expect(named(home.actions("zebra"), "New chat: zebra").body).toBe(
+        "Starts a chat with Copilot in Fall launch and sends “zebra”."
+      );
     });
 
     it("shows Open Relevant Notes with the Relevant notes icon", async () => {
