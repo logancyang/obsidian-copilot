@@ -267,11 +267,32 @@ describe("main", () => {
       it("opens Copilot search the way its command does, with the plugin's AI boost client — https://github.com/Brevilabs/obsidian-copilot-private/issues/1110", async () => {
         const plugin = createPluginUnderTest([]);
         const brevilabsClient = { rerank: jest.fn() };
-        Object.assign(plugin, { brevilabsClient });
+        const loadCopilotSearchHome = jest.fn();
+        Object.assign(plugin, {
+          brevilabsClient,
+          homeLayout: { isNewHome: () => false },
+          loadCopilotSearchHome,
+        });
 
         await plugin.openCopilotSearch();
 
-        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient);
+        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, null);
+        expect(loadCopilotSearchHome).not.toHaveBeenCalled();
+      });
+
+      it("on the new home, opens Copilot search with the chats and actions loaded from Copilot Chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", async () => {
+        const plugin = createPluginUnderTest([]);
+        const brevilabsClient = { rerank: jest.fn() };
+        const home = { chats: jest.fn(), actions: jest.fn() };
+        Object.assign(plugin, {
+          brevilabsClient,
+          homeLayout: { isNewHome: () => true },
+          loadCopilotSearchHome: jest.fn().mockResolvedValue(home),
+        });
+
+        await plugin.openCopilotSearch();
+
+        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, home);
       });
     });
 
