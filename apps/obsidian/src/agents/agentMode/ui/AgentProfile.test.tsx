@@ -447,7 +447,9 @@ describe("AgentProfile", () => {
       needsSetup = new Map(),
       chatHistoryItems = [],
       archivedChatItems = [],
+      archivedPlace,
     }: {
+      archivedPlace?: string;
       isLanding?: boolean;
       gate?: AgentHomeTeammates["gate"];
       needsSetup?: AgentHomeTeammates["needsSetup"];
@@ -498,6 +500,7 @@ describe("AgentProfile", () => {
                   chatInputId: "input-1",
                   isLanding,
                   history: { chatHistoryItems, archivedChatItems, loadChat },
+                  archivedPlace,
                 }}
               />
             </TooltipProvider>
@@ -525,6 +528,19 @@ describe("AgentProfile", () => {
 
       expect(profile().agent?.slug).toBe("coco");
       expect(screen.getByTestId("chat")).not.toBeNull();
+    });
+
+    it(`tells the delete dialog where the teammate's archived chats will be found (${ARCHIVED_ISSUE})`, async () => {
+      const { profile } = await setupHome({ archivedPlace: "History" });
+      await openCocoProfile(profile);
+      jest.mocked(AgentDeleteModal).mockClear();
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete Coco…" }));
+      await waitFor(() => expect(AgentDeleteModal).toHaveBeenCalledTimes(1));
+
+      expect(jest.mocked(AgentDeleteModal).mock.calls[0][1]).toMatchObject({
+        archivedPlace: "History",
+      });
     });
 
     it(`closes the profile and goes back to the chat on leave (${ISSUE})`, async () => {
@@ -564,7 +580,7 @@ describe("AgentProfile", () => {
       expect(profile().agent?.slug).toBe("coco");
     });
 
-    it(`opens the teammate's profile instead of an archived chat whose coding agent must be set up first, as the new home's Archived view opens it (${ARCHIVED_ISSUE})`, async () => {
+    it(`opens the teammate's profile instead of an archived chat whose coding agent must be set up first, as the new home's History view opens it (${ARCHIVED_ISSUE})`, async () => {
       const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
       const { profile, loadChat } = await setupHome({
         archivedChatItems: [chat],
