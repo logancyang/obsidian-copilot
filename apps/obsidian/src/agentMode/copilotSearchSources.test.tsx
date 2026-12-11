@@ -96,7 +96,7 @@ function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDE
     ),
     createSession: jest.fn().mockResolvedValue(session),
     getChatUIState: jest.fn(() => ({ sendMessage })),
-    enterProject: jest.fn().mockResolvedValue(undefined),
+    openProjectLanding: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn(() => fakeSession()),
     getActiveProjectId: jest.fn(() => "__global__"),
   };
@@ -334,19 +334,15 @@ describe("copilotSearchSources", () => {
       expect(sendMessage).toHaveBeenCalledWith("zebra crossing");
     });
 
-    it(`enters the project from New chat in a project, and starts another chat there when the project's open chat already has messages (${ISSUE})`, async () => {
+    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp();
       const home = await load();
-      const newChatInFall = named(home.actions("fall"), "New chat in Fall launch");
 
-      await run(newChatInFall);
-      expect(manager.enterProject).toHaveBeenCalledWith("fall");
+      await run(named(home.actions("fall"), "New chat in Fall launch"));
+
       expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(manager.openProjectLanding).toHaveBeenCalledWith("fall");
       expect(manager.createSession).not.toHaveBeenCalled();
-
-      manager.getActiveSession.mockReturnValue(fakeSession(true));
-      await run(newChatInFall);
-      expect(manager.createSession).toHaveBeenCalledTimes(1);
     });
 
     it("runs New chat, Open Relevant Notes and Copilot settings through Copilot's own commands, opening settings in the window the search was in", async () => {

@@ -226,10 +226,7 @@ export async function createCopilotSearchHome(
       `Starts a chat with Copilot in ${project.name}.`,
       async () => {
         await plugin.activateAgentView();
-        await manager.enterProject(project.id);
-        // Entering the project already open keeps its chat, so a chat that already has messages gets a new chat beside it.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-        if (manager.getActiveSession()?.hasUserVisibleMessages()) await manager.createSession();
+        await manager.openProjectLanding(project.id);
       }
     );
 
