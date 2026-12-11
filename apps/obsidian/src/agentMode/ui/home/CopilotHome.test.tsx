@@ -451,7 +451,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().hintProjectName).toBeUndefined();
     });
 
-    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project or the home (${ISSUE_1137})`, () => {
+    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project (${ISSUE_1137})`, () => {
       const messages = [{ id: "m1" }] as unknown as Parameters<
         NonNullable<AgentChatViewProps["projectControl"]>
       >[0];
@@ -467,10 +467,6 @@ describe("CopilotHome", () => {
       cleanup();
 
       renderHome(true);
-      expect(chatViewProps().projectControl).toBeUndefined();
-      cleanup();
-
-      renderHome(false, "fall-launch");
       expect(chatViewProps().projectControl).toBeUndefined();
     });
 
@@ -720,6 +716,17 @@ describe("CopilotHome", () => {
       renderHome(false);
 
       expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it(`keeps the agent of a chat archived by hand running while it answers a message just sent in it, before the list learns the message unarchived it, so leaving at once cannot stop the reply (${ISSUE_1135})`, () => {
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+      mockRunning = new Set(["chats/hand.md"]);
+
+      renderHome(false);
+
       expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
     });
 

@@ -25,12 +25,17 @@ export interface FilterTeammate {
   faceSrc: string;
 }
 
+export interface FilterProject {
+  id: string;
+  name: string;
+}
+
 export interface CopilotHomeFilterProps {
   filter: HomeChatFilter;
   onChange: (filter: HomeChatFilter) => void;
   teammates: readonly FilterTeammate[];
-  projectNamesById: Readonly<Record<string, string>>;
-  archivedProjects: readonly Pick<ArchivedProject, "id">[];
+  projects: readonly FilterProject[];
+  container: HTMLElement | null;
 }
 
 export const NO_FILTER: HomeChatFilter = Object.freeze({ teammate: null, project: null });
@@ -58,14 +63,34 @@ export function filterHomeChats(
   return filtered.length === 0 ? NO_CHATS : filtered;
 }
 
+function keepOffered(
+  filter: HomeChatFilter,
+  teammates: readonly FilterTeammate[],
+  projects: readonly FilterProject[]
+): HomeChatFilter {
+  const teammate = teammates.some((offered) => offered.slug === filter.teammate)
+    ? filter.teammate
+    : null;
+  const project =
+    typeof filter.project !== "string" || projects.some((offered) => offered.id === filter.project)
+      ? filter.project
+      : null;
+  if (teammate === filter.teammate && project === filter.project) return filter;
+  return teammate === null && project === null ? NO_FILTER : { teammate, project };
+}
+
 export function useHomeChatFilter(
-  onHome: boolean
+  onHome: boolean,
+  teammates: readonly FilterTeammate[],
+  projects: readonly FilterProject[]
 ): [HomeChatFilter, (filter: HomeChatFilter) => void] {
   const [filter, setFilter] = useState(NO_FILTER);
-  // The filter belongs to the home alone, so a chat opened from it never carries one back.
+  // The filter belongs to the home alone, so a chat opened from it never carries one back, and it holds only what its
+  // list offers, so a teammate deleted or a project archived while filtered to never leaves an unseen pick behind.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
-  if (!onHome && filter !== NO_FILTER) setFilter(NO_FILTER);
-  return [filter, setFilter];
+  const kept = onHome ? keepOffered(filter, teammates, projects) : NO_FILTER;
+  if (kept !== filter) setFilter(kept);
+  return [kept, setFilter];
 }
 
 export function useFilteredHome(
@@ -118,13 +143,9 @@ export function CopilotHomeFilter({
   filter,
   onChange,
   teammates,
-  projectNamesById,
-  archivedProjects,
+  projects,
+  container,
 }: CopilotHomeFilterProps): React.ReactElement {
-  const projects = useMemo(() => {
-    const archived = new Set(archivedProjects.map((project) => project.id));
-    return Object.entries(projectNamesById).filter(([id]) => !archived.has(id));
-  }, [projectNamesById, archivedProjects]);
   const pickTeammate = (teammate: string | null) => onChange({ ...filter, teammate });
   const pickProject = (project: HomeChatFilter["project"]) => onChange({ ...filter, project });
   return (
@@ -148,6 +169,7 @@ export function CopilotHomeFilter({
         align="end"
         sideOffset={0}
         alignOffset={-4}
+        collisionBoundary={container}
         collisionPadding={8}
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close it at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
@@ -196,13 +218,13 @@ export function CopilotHomeFilter({
           picked={filter.project === NO_PROJECT}
           onSelect={() => pickProject(NO_PROJECT)}
         />
-        {projects.map(([id, name]) => (
+        {projects.map((project) => (
           <FilterRow
-            key={id}
+            key={project.id}
             icon={<Folder />}
-            label={name}
-            picked={filter.project === id}
-            onSelect={() => pickProject(id)}
+            label={project.name}
+            picked={filter.project === project.id}
+            onSelect={() => pickProject(project.id)}
           />
         ))}
       </DropdownMenuContent>
