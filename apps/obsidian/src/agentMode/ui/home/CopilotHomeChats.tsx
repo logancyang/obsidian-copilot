@@ -124,6 +124,7 @@ function HomeChatStep({
 interface ListPlace {
   id: string;
   offset: number;
+  focusedId: string | undefined;
 }
 
 function placeInList(list: HTMLElement): ListPlace | null {
@@ -136,12 +137,23 @@ function placeInList(list: HTMLElement): ListPlace | null {
       ? focused
       : cards.find((card) => card.getBoundingClientRect().top >= top);
   return anchor
-    ? { id: anchor.dataset.recentChatCard ?? "", offset: anchor.getBoundingClientRect().top - top }
+    ? {
+        id: anchor.dataset.recentChatCard ?? "",
+        offset: anchor.getBoundingClientRect().top - top,
+        focusedId: focused?.dataset.recentChatCard,
+      }
     : null;
 }
 
+function findCard(list: HTMLElement, id: string | undefined): HTMLElement | undefined {
+  return Array.from(list.querySelectorAll<HTMLElement>("[data-recent-chat-card]")).find(
+    (card) => card.dataset.recentChatCard === id
+  );
+}
+
 // Rows that change height turn off the browser's scroll anchoring, so as the pane crosses the short-pane height the
-// list draws the old layout once more to note the chat in view, then puts that chat back in its place.
+// list draws the old layout once more to note the chat in view, then puts that chat back in its place. A one-line row
+// drops its changed files, so a file that held the keyboard hands it to its chat.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
 function useLayoutKeepingPlace(
   listRef: React.RefObject<HTMLDivElement>,
@@ -158,10 +170,15 @@ function useLayoutKeepingPlace(
     const list = listRef.current;
     const place = placeRef.current;
     placeRef.current = null;
-    const card = Array.from(
-      list?.querySelectorAll<HTMLElement>("[data-recent-chat-card]") ?? []
-    ).find((card) => card.dataset.recentChatCard === place?.id);
-    if (!list || !place || !card) return;
+    if (!list || !place) return;
+    const doc = list.ownerDocument;
+    if (doc.activeElement === doc.body) {
+      findCard(list, place.focusedId)
+        ?.querySelector<HTMLElement>(":scope > button")
+        ?.focus({ preventScroll: true });
+    }
+    const card = findCard(list, place.id);
+    if (!card) return;
     list.scrollTop +=
       card.getBoundingClientRect().top - list.getBoundingClientRect().top - place.offset;
   }, [listRef, shown]);

@@ -445,6 +445,18 @@ describe("RecentChatCard", () => {
       expect(headerLine().lastElementChild!.className).toContain("tw-hidden");
     });
 
+    it(`fits the menu into the room the Copilot pane leaves around the card, scrolling it there, so a pane split top and bottom never shows it over the other pane (${ISSUE_1140})`, () => {
+      renderCard();
+
+      fireEvent.contextMenu(openCard());
+
+      expect(screen.getByRole("menu").className).toEqual(
+        expect.stringContaining(
+          "tw-max-h-[var(--radix-dropdown-menu-content-available-height)] tw-overflow-y-auto"
+        )
+      );
+    });
+
     it(`keeps the menu open when focus moves to the chat input just after it opens, as when the click made Copilot the active pane (${ISSUE_1134})`, () => {
       renderCard();
       const input = document.createElement("textarea");

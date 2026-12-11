@@ -37,6 +37,7 @@ export interface ProjectPickerProps {
   projectId: string;
   onPick: (projectId: string | null) => void;
   focusInput: () => void;
+  container: HTMLElement | null;
 }
 
 const MENU_ROW_CLASS =
@@ -55,6 +56,7 @@ export function ProjectPicker({
   projectId,
   onPick,
   focusInput,
+  container,
 }: ProjectPickerProps): React.ReactElement {
   const app = useApp();
   const [open, setOpen] = useState(false);
@@ -109,6 +111,9 @@ export function ProjectPicker({
           side="top"
           align="end"
           sideOffset={18}
+          // A pane split top and bottom leaves little room above the input, so the list stays inside Copilot Chat and scrolls.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+          collisionBoundary={container}
           collisionPadding={8}
           // A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close the menu at once.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
@@ -251,6 +256,7 @@ function ProjectRow({ project, picked, onChoose, onAction }: ProjectRowProps) {
         <DropdownMenuSubContent
           sideOffset={-173}
           alignOffset={29}
+          sticky="always"
           className="tw-w-[180px] tw-shadow-[shadow:var(--menu-shadow)]"
         >
           <DropdownMenuItem onSelect={act(actions.reveal)} className={ACTIONS_MENU_ITEM_CLASS}>

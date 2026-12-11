@@ -264,7 +264,14 @@ export function CopilotHomeArchived({
     if (view === "back") historyRef.current?.focus();
   }, [view]);
   return (
-    <div className="tw-relative tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col">
+    // The board's 120px least height holds the top row too, so a short pane keeps 78px here and the input stays whole.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+    <div
+      className={cn(
+        "tw-relative tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col",
+        oneLine && "tw-min-h-[78px]"
+      )}
+    >
       {/* The list stays laid out, unseen, under History, so going back finds it scrolled and loaded as the user left it.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
       <div

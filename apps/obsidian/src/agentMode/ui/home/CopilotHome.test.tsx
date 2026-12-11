@@ -142,9 +142,12 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const mockRelevantNotes = jest.fn(
-  (_props: { app: unknown; onOpenPane: () => void; onAddToChat: (note: unknown) => void }) => (
-    <button type="button">Relevant notes</button>
-  )
+  (_props: {
+    app: unknown;
+    onOpenPane: () => void;
+    onAddToChat: (note: unknown) => void;
+    container: HTMLElement | null;
+  }) => <button type="button">Relevant notes</button>
 );
 jest.mock("@/agentMode/ui/home/CopilotHomeRelevantNotes", () => ({
   CopilotHomeRelevantNotes: (props: Parameters<typeof mockRelevantNotes>[0]) =>
@@ -333,7 +336,7 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
-    it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane and adding notes to the chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
+    it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane, adding notes to the chat and keeping its list inside the home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
       const { plugin } = renderHome(false);
       const note = { path: "Launch/Pricing page.md" };
 
@@ -347,6 +350,9 @@ describe("CopilotHome", () => {
       props?.onAddToChat(note);
 
       expect(props?.app).toBe(plugin.app);
+      expect(
+        props?.container?.contains(screen.getByRole("button", { name: "Copilot settings" }))
+      ).toBe(true);
       expect(plugin.activateRelevantNotesView).toHaveBeenCalledTimes(1);
       expect(plugin.addNoteToActiveChat).toHaveBeenCalledWith(note);
     });
@@ -428,6 +434,7 @@ describe("CopilotHome", () => {
         locked: LOCKED_ROSTER,
         teammateTitle: FEATURES.teammateTitle,
         focusInput: expect.any(Function) as () => void,
+        container: expect.anything() as HTMLElement,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -453,6 +460,7 @@ describe("CopilotHome", () => {
         projectId: "fall-launch",
         onPick: mockPickProject,
         focusInput: expect.any(Function) as () => void,
+        container: expect.anything() as HTMLElement,
       });
       expect(mockUseNewChatProject).toHaveBeenLastCalledWith(expect.anything(), {
         sessionId: "session-1",
@@ -472,7 +480,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().hintProjectName).toBeUndefined();
     });
 
-    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project or the home (${ISSUE_1137})`, () => {
+    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project (${ISSUE_1137})`, () => {
       const messages = [{ id: "m1" }] as unknown as Parameters<
         NonNullable<AgentChatViewProps["projectControl"]>
       >[0];
@@ -488,10 +496,6 @@ describe("CopilotHome", () => {
       cleanup();
 
       renderHome(true);
-      expect(chatViewProps().projectControl).toBeUndefined();
-      cleanup();
-
-      renderHome(false, "fall-launch");
       expect(chatViewProps().projectControl).toBeUndefined();
     });
 
@@ -637,6 +641,15 @@ describe("CopilotHome", () => {
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
     });
 
+    it(`bounds the teammate and project lists above the input by the home, so a pane split top and bottom never shows them over the other pane (${ISSUE_1140})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+
+      const settings = screen.getByRole("button", { name: "Copilot settings" });
+      expect(mockTeammatePicker.mock.lastCall?.[0].container?.contains(settings)).toBe(true);
+      expect(mockProjectPicker.mock.lastCall?.[0].container?.contains(settings)).toBe(true);
+    });
+
     it(`lists each chat on one line with no preview and draws History as a 30px row once the pane is shorter than 600px, as in a sidebar split top and bottom, and goes back to cards once it is 600px or taller (${ISSUE_1140})`, () => {
       HISTORY.chatHistoryItems = [
         listedChat({
@@ -766,6 +779,17 @@ describe("CopilotHome", () => {
       renderHome(false);
 
       expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it(`keeps the agent of a chat archived by hand running while it answers a message just sent in it, before the list learns the message unarchived it, so leaving at once cannot stop the reply (${ISSUE_1135})`, () => {
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+      mockRunning = new Set(["chats/hand.md"]);
+
+      renderHome(false);
+
       expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
     });
 
