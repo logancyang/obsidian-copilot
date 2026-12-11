@@ -129,7 +129,7 @@ const OLD_PROJECT_CHAT = chat("Launch retro", 2 * DAY, { projectId: "old" });
 
 function setUp(
   chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDEO_PLAN],
-  { agents = [MAYA], app = {} as App }: { agents?: CustomAgent[]; app?: App } = {}
+  { agents = [MAYA] }: { agents?: CustomAgent[] } = {}
 ) {
   const session = fakeSession();
   jest.mocked(startCustomAgentChat).mockResolvedValue(session as never);
@@ -148,7 +148,7 @@ function setUp(
     getAttentionChatIds: jest.fn((): ReadonlySet<string> => new Set()),
   };
   const plugin = {
-    app,
+    app: {} as App,
     activateAgentView: jest.fn().mockResolvedValue(null),
     activateRelevantNotesView: jest.fn().mockResolvedValue(null),
     openCopilotSettings: jest.fn(),
@@ -232,7 +232,7 @@ describe("copilotSearchSources", () => {
       expect(home.chats("")).toHaveLength(31);
     });
 
-    it(`matches the typed words against every chat's title in one load of every chat, archived ones included, marking as archived only the chats the user archived, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
+    it(`matches the typed words against every chat's title in one load of every chat, archived ones included, marking as archived only the chats the home lists under Archive, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
       const { manager, load } = setUp();
       const home = await load();
 

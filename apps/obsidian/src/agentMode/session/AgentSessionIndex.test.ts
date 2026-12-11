@@ -415,29 +415,6 @@ describe("AgentSessionIndex", () => {
     });
   });
 
-  describe("setKeptFrom()", () => {
-    it(`keeps a chat with no note listed from the given time, also after a reload and after the chat is recorded again (${ISSUE_1135})`, async () => {
-      const storage = makeStorage();
-      const index = new AgentSessionIndex(storage, INDEX_PATH);
-      await index.recordSession(entry());
-
-      await index.setKeptFrom("opencode", "s1", 7_000);
-      await index.recordSession(entry({ lastAccessedAtMs: 8_000 }));
-      await index.flushOrThrow();
-
-      const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
-      expect((await reloaded.getEntry("opencode", "s1"))?.keptFromMs).toBe(7_000);
-    });
-
-    it(`records nothing for a chat the index does not list (${ISSUE_1135})`, async () => {
-      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
-
-      await index.setKeptFrom("opencode", "missing", 7_000);
-
-      expect(await index.getEntries()).toEqual([]);
-    });
-  });
-
   describe("setTitle()", () => {
     it("renames an entry", async () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);

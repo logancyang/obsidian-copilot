@@ -22,20 +22,14 @@ function archivedChat(title: string, hoursAgo: number, overrides: Partial<ChatHi
   } satisfies ChatHistoryItem;
 }
 
-const SPRING = { id: "spring", name: "Spring campaign", archivedAt: NOW - HOUR };
-const WEBSITE = { id: "website", name: "Website redesign", archivedAt: NOW - 2 * HOUR };
-const TRIP = { id: "trip", name: "Trip notes", archivedAt: NOW - 3 * HOUR };
-
 function renderArchived(props: Partial<CopilotHomeArchivedProps> = {}) {
   const handlers = {
     onOpen: jest.fn(),
     onUnarchive: jest.fn(),
-    onUnarchiveProject: jest.fn(),
   };
   const all: CopilotHomeArchivedProps = {
     list: <button type="button">Regular chat</button>,
     chats: [],
-    projects: [],
     getTeammate: () => undefined,
     ...handlers,
     ...props,
@@ -49,20 +43,20 @@ function renderArchived(props: Partial<CopilotHomeArchivedProps> = {}) {
   };
 }
 
-function history(): HTMLElement {
-  return screen.getAllByRole("button", { name: "History" })[0];
+function archiveRow(): HTMLElement {
+  return screen.getAllByRole("button", { name: "Archive" })[0];
 }
 
 function backRow(): HTMLElement {
-  return screen.getAllByRole("button", { name: "History" })[1];
+  return screen.getAllByRole("button", { name: "Archive" })[1];
 }
 
 function unseen(element: HTMLElement): boolean {
   return element.closest(".tw-invisible") !== null;
 }
 
-function openHistory(): void {
-  fireEvent.click(history());
+function openArchive(): void {
+  fireEvent.click(archiveRow());
 }
 
 function archivedView(): HTMLElement {
@@ -131,29 +125,29 @@ describe("CopilotHomeArchived", () => {
   });
 
   describe("CopilotHomeArchived()", () => {
-    it(`shows History as the row after the list, with no count, and keeps the archived chats out of reach until it opens (${ISSUE_1134})`, () => {
+    it(`shows Archive as the row after the list, with no count, and keeps the archived chats out of reach until it opens (${ISSUE_1134})`, () => {
       const { container } = renderArchived({
         chats: [archivedChat("Roadmap pushback notes", 48)],
       });
       const regular = screen.getByRole("button", { name: "Regular chat" });
 
-      expect(history().textContent).toBe("History");
-      expect(regular.nextElementSibling).toBe(history());
+      expect(archiveRow().textContent).toBe("Archive");
+      expect(regular.nextElementSibling).toBe(archiveRow());
       expect(screen.queryByText("Roadmap pushback notes")).toBeNull();
       expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(container.textContent).not.toMatch(/\d/);
     });
 
-    it(`draws History as a 30px row with a bare clock in a short pane, and opens it with the archived rows inset 8px so their faces keep the list's left edge (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
+    it(`draws Archive as a 30px row with a bare archive box in a short pane, and opens it with the archived rows inset 8px so their faces keep the list's left edge (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
       const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
-      expect(history().className).toContain("tw-p-2");
-      expect(history().firstElementChild!.className).toContain("tw-size-7");
+      expect(archiveRow().className).toContain("tw-p-2");
+      expect(archiveRow().firstElementChild!.className).toContain("tw-size-7");
 
       rerender({ oneLine: true });
-      expect(history().className).toEqual(expect.stringMatching(/tw-h-\[30px\].*tw-py-0/));
-      expect(history().firstElementChild!.className).toContain("tw-size-5 tw-bg-transparent");
+      expect(archiveRow().className).toEqual(expect.stringMatching(/tw-h-\[30px\].*tw-py-0/));
+      expect(archiveRow().firstElementChild!.className).toContain("tw-size-5 tw-bg-transparent");
 
-      openHistory();
+      openArchive();
       const row = screen.getByRole("button", { name: /Roadmap pushback notes/ });
       expect(
         row.closest("[data-recent-chat-card]")!.parentElement!.parentElement!.className
@@ -162,7 +156,7 @@ describe("CopilotHomeArchived", () => {
 
     it(`lets the list's place shrink to 78px in a short pane, the board's 120px less the top row above it, so a pane under 322px keeps the input below it whole (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
       const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
-      const place = () => history().parentElement!.parentElement!;
+      const place = () => archiveRow().parentElement!.parentElement!;
       expect(place().className).toContain("tw-min-h-[120px]");
 
       rerender({ oneLine: true });
@@ -170,13 +164,13 @@ describe("CopilotHomeArchived", () => {
       expect(place().className).not.toContain("tw-min-h-[120px]");
     });
 
-    it(`opens in the list's place with a back row named History that has the keyboard, and the back row returns to the list with the keyboard on History (${ISSUE_1134})`, () => {
+    it(`opens in the list's place with a back row named Archive that has the keyboard, and the back row returns to the list with the keyboard on Archive (${ISSUE_1134})`, () => {
       renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
 
-      openHistory();
+      openArchive();
 
       expect(unseen(screen.getByRole("button", { name: "Regular chat" }))).toBe(true);
-      expect(unseen(history())).toBe(true);
+      expect(unseen(archiveRow())).toBe(true);
       expect(document.activeElement).toBe(backRow());
       expect(archivedView().contains(screen.getByText("Roadmap pushback notes"))).toBe(true);
 
@@ -184,10 +178,10 @@ describe("CopilotHomeArchived", () => {
 
       expect(unseen(screen.getByRole("button", { name: "Regular chat" }))).toBe(false);
       expect(screen.queryByText("Roadmap pushback notes")).toBeNull();
-      expect(document.activeElement).toBe(history());
+      expect(document.activeElement).toBe(archiveRow());
     });
 
-    it(`keeps the list laid out and unseen under History, so going back finds it scrolled where the user left it (${ISSUE_1134})`, () => {
+    it(`keeps the list laid out and unseen under Archive, so going back finds it scrolled where the user left it (${ISSUE_1134})`, () => {
       renderArchived({
         list: <div data-testid="list">Regular chat</div>,
         chats: [archivedChat("Roadmap pushback notes", 48)],
@@ -195,7 +189,7 @@ describe("CopilotHomeArchived", () => {
       const list = screen.getByTestId("list");
       list.scrollTop = 900;
 
-      openHistory();
+      openArchive();
 
       expect(list.isConnected).toBe(true);
       expect(unseen(list)).toBe(true);
@@ -208,9 +202,9 @@ describe("CopilotHomeArchived", () => {
       expect(unseen(list)).toBe(false);
     });
 
-    it(`returns to the list on Escape from anywhere in History and puts the keyboard on the History row (${ISSUE_1134})`, () => {
+    it(`returns to the list on Escape from anywhere in Archive and puts the keyboard on the Archive row (${ISSUE_1134})`, () => {
       renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
-      openHistory();
+      openArchive();
       const row = screen.getByRole("button", { name: /Roadmap pushback notes/ });
       row.focus();
 
@@ -218,44 +212,11 @@ describe("CopilotHomeArchived", () => {
 
       expect(notPrevented).toBe(false);
       expect(screen.getByRole("button", { name: "Regular chat" })).toBeTruthy();
-      expect(document.activeElement).toBe(history());
+      expect(document.activeElement).toBe(archiveRow());
     });
 
-    it(`lists archived projects first, the two most recently archived with Unarchive, and a plain Show more opens the rest with the keyboard on the first one revealed (${ISSUE_1134})`, () => {
-      const { onUnarchiveProject } = renderArchived({
-        projects: [TRIP, WEBSITE, SPRING],
-        chats: [archivedChat("Roadmap pushback notes", 48)],
-      });
-      openHistory();
-
-      expect(within(archivedView()).getByText("Projects")).toBeTruthy();
-      expect(screen.getByText("Spring campaign")).toBeTruthy();
-      expect(screen.getByText("Website redesign")).toBeTruthy();
-      expect(screen.queryByText("Trip notes")).toBeNull();
-      expect(buttonNames()).toEqual([
-        "Unarchive",
-        "Unarchive",
-        "Show more",
-        "Roadmap pushback notes2d",
-        "Unarchive",
-      ]);
-
-      const showMore = screen.getByRole("button", { name: "Show more" });
-      showMore.focus();
-      fireEvent.click(showMore);
-
-      expect(screen.getByText("Trip notes")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
-      const tripRow = screen.getByText("Trip notes").parentElement as HTMLElement;
-      expect(document.activeElement).toBe(within(tripRow).getByRole("button"));
-
-      fireEvent.click(within(tripRow).getByRole("button", { name: "Unarchive" }));
-      expect(onUnarchiveProject).toHaveBeenCalledWith("trip");
-    });
-
-    it(`lists archived chats as one-line rows after the projects, ordered by their last message, newest first, whoever they are with (${ISSUE_1134})`, () => {
+    it(`lists archived chats only, as one-line rows under no section heading, ordered by their last message, newest first, whoever they are with and whichever project they are in (${ISSUE_1134})`, () => {
       const { onOpen } = renderArchived({
-        projects: [SPRING],
         chats: [
           archivedChat("Draft the Q4 goals", 24 * 21),
           archivedChat("Pricing FAQ draft", 72, { agent: "coco", projectId: "spring" }),
@@ -264,10 +225,9 @@ describe("CopilotHomeArchived", () => {
         getTeammate: (item) =>
           item.agent ? { name: item.agent, faceSrc: `app://${item.agent}` } : undefined,
       });
-      openHistory();
+      openArchive();
 
-      const chatsHeading = within(archivedView()).getByText("Chats");
-      expect(buttonNames().slice(1)).toEqual([
+      expect(buttonNames()).toEqual([
         "Roadmap pushback notes2d",
         "Unarchive",
         "Pricing FAQ draft3d",
@@ -275,11 +235,10 @@ describe("CopilotHomeArchived", () => {
         "Draft the Q4 goals3w",
         "Unarchive",
       ]);
+      expect(within(archivedView()).queryByText("Chats")).toBeNull();
+      expect(within(archivedView()).queryByText("Projects")).toBeNull();
       const rows = ["Roadmap pushback notes", "Pricing FAQ draft"].map((title) =>
         screen.getByRole("button", { name: new RegExp(title) })
-      );
-      expect(chatsHeading.compareDocumentPosition(rows[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING
       );
       expect(rows[0].querySelector("img")?.getAttribute("src")).toBe("app://maya");
 
@@ -287,19 +246,11 @@ describe("CopilotHomeArchived", () => {
       expect(onOpen).toHaveBeenCalledWith("chats/Pricing FAQ draft.md");
     });
 
-    it(`puts no section headings over the archived chats when no project is archived (${ISSUE_1134})`, () => {
-      renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
-      openHistory();
-
-      expect(within(archivedView()).queryByText("Chats")).toBeNull();
-      expect(within(archivedView()).queryByText("Projects")).toBeNull();
-    });
-
     it(`offers Unarchive on every archived chat row, beside the title instead of over it, and hands the keyboard to the next row when the chat leaves (${ISSUE_1134})`, () => {
       const first = archivedChat("Roadmap pushback notes", 48);
       const second = archivedChat("Pricing FAQ draft", 72);
       const { onUnarchive, rerender } = renderArchived({ chats: [first, second] });
-      openHistory();
+      openArchive();
 
       const row = screen
         .getByText("Roadmap pushback notes")
@@ -320,7 +271,7 @@ describe("CopilotHomeArchived", () => {
 
     it(`keeps an archived chat row's Unarchive in the tab order while the row is at rest, out of the row's flow and unseen, so Shift+Tab from the next row reaches it, and puts it beside the title while the row is pointed at or focused (${ISSUE_1134})`, () => {
       renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
-      openHistory();
+      openArchive();
 
       const unarchive = within(archivedView()).getByRole("button", { name: "Unarchive" });
       const classes = unarchive.className.split(" ");
@@ -345,7 +296,7 @@ describe("CopilotHomeArchived", () => {
     it(`puts the keyboard on the back row once the last archived row leaves, and says Nothing archived (${ISSUE_1134})`, () => {
       const only = archivedChat("Roadmap pushback notes", 48);
       const { rerender } = renderArchived({ chats: [only] });
-      openHistory();
+      openArchive();
       within(archivedView()).getByRole("button", { name: "Unarchive" }).focus();
 
       rerender({ chats: [] });
@@ -354,14 +305,14 @@ describe("CopilotHomeArchived", () => {
       expect(within(archivedView()).getByText("Nothing archived")).toBeTruthy();
     });
 
-    it(`shows History as the one row, with the greeting under it, when every chat is archived, stays closed until it is opened, and draws no greeting while History is open, so nothing shows or is read through the archived rows (${ISSUE_1134})`, () => {
+    it(`shows Archive as the one row, with the greeting under it, when every chat is archived, stays closed until it is opened, and draws no greeting while Archive is open, so nothing shows or is read through the archived rows (${ISSUE_1134})`, () => {
       renderArchived({ list: false, chats: [archivedChat("Roadmap pushback notes", 48)] });
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(history().nextElementSibling!.textContent).toBe("What can I do for you?");
+      expect(archiveRow().nextElementSibling!.textContent).toBe("What can I do for you?");
       expect(screen.queryByText("Roadmap pushback notes")).toBeNull();
 
-      openHistory();
+      openArchive();
 
       expect(screen.getByText("Roadmap pushback notes")).toBeTruthy();
       expect(screen.queryByText("What can I do for you?")).toBeNull();
@@ -369,12 +320,12 @@ describe("CopilotHomeArchived", () => {
       fireEvent.click(backRow());
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(history().nextElementSibling!.textContent).toBe("What can I do for you?");
+      expect(archiveRow().nextElementSibling!.textContent).toBe("What can I do for you?");
     });
 
-    it(`lists the first 50 archived chats and loads the next 50 as the end of History nears the view (${ISSUE_1134})`, () => {
+    it(`lists the first 50 archived chats and loads the next 50 as the end of Archive nears the view (${ISSUE_1134})`, () => {
       renderArchived({ chats: manyArchived(120) });
-      openHistory();
+      openArchive();
       expect(rowTitles(archivedView())).toHaveLength(50);
 
       act(() => setInView(archivedSteps()[0], true));
@@ -382,9 +333,9 @@ describe("CopilotHomeArchived", () => {
       expect(archivedSteps().map((step) => rowTitles(step).length)).toEqual([50, 50]);
     });
 
-    it(`loads every next step of archived chats while the end of History stays in view, as after the user jumps to the end (${ISSUE_1134})`, () => {
+    it(`loads every next step of archived chats while the end of Archive stays in view, as after the user jumps to the end (${ISSUE_1134})`, () => {
       renderArchived({ chats: manyArchived(133) });
-      openHistory();
+      openArchive();
 
       listEndStaysInView = true;
       act(() => setInView(archivedSteps()[0], true));
@@ -395,7 +346,7 @@ describe("CopilotHomeArchived", () => {
 
     it(`keeps only the height of a step of 50 archived chats that is far out of view, unless it or the step beside it holds the keyboard, and lists its rows again as it nears the view, so thousands of archived chats scroll without a stall (${ISSUE_1134})`, () => {
       renderArchived({ chats: manyArchived(150) });
-      openHistory();
+      openArchive();
       act(() => setInView(archivedSteps()[0], true));
       act(() => setInView(archivedSteps()[1], true));
       const [first, second, third] = archivedSteps();
@@ -418,7 +369,7 @@ describe("CopilotHomeArchived", () => {
     it(`puts the keyboard on the next row when the focused row leaves from the end of a step and the next row moves up into that step (${ISSUE_1134})`, () => {
       const chats = manyArchived(60);
       const { rerender } = renderArchived({ chats });
-      openHistory();
+      openArchive();
       act(() => setInView(archivedSteps()[0], true));
       screen.getByRole("button", { name: /^Archived 49/ }).focus();
 

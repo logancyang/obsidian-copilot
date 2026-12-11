@@ -1,4 +1,4 @@
-import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
+import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
@@ -89,12 +89,6 @@ const ARCHIVED_CHATS = [
   archived("Q3 retro notes", 32 * DAY, "maya"),
 ];
 
-const ARCHIVED_PROJECTS: ArchivedProject[] = [
-  { id: "spring", name: "Spring campaign", archivedAt: Date.now() - DAY },
-  { id: "website", name: "Website redesign", archivedAt: Date.now() - 2 * DAY },
-  { id: "trip", name: "Trip notes", archivedAt: Date.now() - 9 * DAY },
-];
-
 function ComposerFixture() {
   return (
     <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
@@ -120,7 +114,6 @@ interface ArchivedStoryProps {
   regular: readonly ChatHistoryItem[];
   waiting: readonly string[];
   chats: readonly ChatHistoryItem[];
-  projects: readonly ArchivedProject[];
   clicks: readonly string[];
   focusTitle?: string;
   halfHeight?: boolean;
@@ -130,7 +123,6 @@ function ArchivedStory({
   regular,
   waiting,
   chats,
-  projects,
   clicks,
   focusTitle,
   halfHeight = false,
@@ -190,11 +182,9 @@ function ArchivedStory({
                 )
               }
               chats={chats}
-              projects={projects}
               getTeammate={getTeammate}
               onOpen={() => {}}
               onUnarchive={() => {}}
-              onUnarchiveProject={() => {}}
               oneLine={halfHeight}
             />
           )}
@@ -207,9 +197,9 @@ function ArchivedStory({
 }
 
 const meta = {
-  title: "Agent Mode/Copilot Home/History",
+  title: "Agent Mode/Copilot Home/Archive",
   component: ArchivedStory,
-  args: { regular: REGULAR, waiting: [], chats: ARCHIVED_CHATS, projects: [], clicks: [] },
+  args: { regular: REGULAR, waiting: [], chats: ARCHIVED_CHATS, clicks: [] },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<ArchivedStoryProps>;
 export default meta;
@@ -226,20 +216,12 @@ export const MoreChatsThanFit: Story = {
   args: { regular: [...NEED_YOU, ...REGULAR, ...MANY], waiting: [NEED_YOU[0].id] },
 };
 
-export const OpenedWithThreeArchivedProjects: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["History"] },
-};
-
-export const OpenedWithEveryProjectShown: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["History", "Show more"] },
-};
-
-export const OpenedWithoutArchivedProjects: Story = {
-  args: { clicks: ["History"] },
+export const Opened: Story = {
+  args: { clicks: ["Archive"] },
 };
 
 export const ChatRowWithItsButtonShown: Story = {
-  args: { clicks: ["History"], focusTitle: "Interview guide for churned users" },
+  args: { clicks: ["Archive"], focusTitle: "Interview guide for churned users" },
 };
 
 export const EveryChatArchived: Story = {
@@ -247,7 +229,7 @@ export const EveryChatArchived: Story = {
 };
 
 export const EveryChatArchivedOpened: Story = {
-  args: { regular: [], clicks: ["History"] },
+  args: { regular: [], clicks: ["Archive"] },
 };
 
 export const HalfHeightTwoNeedYou: Story = {
@@ -266,6 +248,6 @@ export const HalfHeightNoChats: Story = {
   args: { regular: [], chats: [], halfHeight: true },
 };
 
-export const HalfHeightHistoryOpened: Story = {
-  args: { regular: [...NEED_YOU, ...REGULAR], clicks: ["History"], halfHeight: true },
+export const HalfHeightArchiveOpened: Story = {
+  args: { regular: [...NEED_YOU, ...REGULAR], clicks: ["Archive"], halfHeight: true },
 };

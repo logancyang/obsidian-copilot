@@ -96,6 +96,10 @@ function action(
   };
 }
 
+function isArchived(chat: ChatHistoryItem): boolean {
+  return chat.archivedAt !== undefined;
+}
+
 function includes(name: string, query: string): boolean {
   return name.toLowerCase().includes(query.toLowerCase());
 }
@@ -108,7 +112,6 @@ export async function createCopilotSearchHome(
   const projects = getCachedProjectRecords()
     .map(({ project }) => project)
     .filter((project) => project.archivedAt === undefined);
-  const isArchived = (chat: ChatHistoryItem) => chat.archivedAt !== undefined;
   // Archived chats are listed in time order with the others, and only a tie in time puts the archived one after.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const chats = [...(await manager.getChatHistoryItems(EVERY_CHAT_SCOPE))].sort(
