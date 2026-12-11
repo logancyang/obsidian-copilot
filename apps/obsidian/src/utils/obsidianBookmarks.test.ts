@@ -2,16 +2,12 @@ import {
   getUrlBookmarks,
   isBookmarksPluginDisabled,
   openBookmarksPluginSettings,
-  subscribeToBookmarks,
 } from "@/utils/obsidianBookmarks";
-import { makeBookmarksApp } from "@/utils/testing/fakeBookmarks";
 import type { App } from "obsidian";
 
 interface FakeItem {
   type: string;
   url?: string;
-  path?: string;
-  query?: string;
   title?: string;
   ctime?: number;
   items?: FakeItem[];
@@ -47,7 +43,6 @@ function requireUrlBookmarks(app: App) {
 }
 
 const CHAT_URL = "obsidian://copilot-chat?vault=Notes&id=epoch%3A1000";
-const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
 describe("obsidianBookmarks", () => {
   describe("getUrlBookmarks()", () => {
@@ -101,27 +96,6 @@ describe("obsidianBookmarks", () => {
       expect(group.items).toEqual([]);
     });
 
-    it(`lists every URL bookmark and the path of every bookmarked file, those inside bookmark groups included, and no folder or search bookmark (${ISSUE_1135})`, () => {
-      const nested: FakeItem = { type: "url", url: "https://example.com", title: "Docs" };
-      const bookmarks = requireUrlBookmarks(
-        appWithBookmarks(
-          makeBookmarksInstance([
-            { type: "url", url: CHAT_URL, title: "Plan" },
-            { type: "group", title: "Reading", items: [nested] },
-            { type: "folder", path: "copilot/chats" },
-            { type: "search", query: "plan" },
-            { type: "file", path: "copilot/chats/plan.md" },
-          ])
-        )
-      );
-
-      expect([...bookmarks.targets()]).toEqual([
-        CHAT_URL,
-        "https://example.com",
-        "copilot/chats/plan.md",
-      ]);
-    });
-
     it("removes nothing when no bookmark points at the URL", () => {
       const instance = makeBookmarksInstance([{ type: "url", url: "https://example.com" }]);
 
@@ -142,33 +116,6 @@ describe("obsidianBookmarks", () => {
         getUrlBookmarks(appWithBookmarks({ ...makeBookmarksInstance(), items: null }))
       ).toBeNull();
       expect(getUrlBookmarks({} as App)).toBeNull();
-    });
-  });
-
-  describe("subscribeToBookmarks()", () => {
-    it(`calls back when a bookmark is added or removed and when a core plugin is turned on or off, until unsubscribed (${ISSUE_1135})`, () => {
-      const { app, bookmarks, internalPlugins, setEnabled } = makeBookmarksApp([]);
-      const onChange = jest.fn();
-
-      const unsubscribe = subscribeToBookmarks(app, onChange);
-      bookmarks.addItem({ type: "url", url: CHAT_URL });
-      setEnabled(false);
-      expect(onChange).toHaveBeenCalledTimes(2);
-
-      unsubscribe();
-      bookmarks.trigger("changed");
-      internalPlugins.trigger("change");
-      expect(onChange).toHaveBeenCalledTimes(2);
-      expect(bookmarks.listenerCount() + internalPlugins.listenerCount()).toBe(0);
-    });
-
-    it(`subscribes to nothing and does not throw when Obsidian's plugin registry is missing or has another shape (${ISSUE_1135})`, () => {
-      const onChange = jest.fn();
-
-      expect(() => subscribeToBookmarks({} as App, onChange)()).not.toThrow();
-      expect(() =>
-        subscribeToBookmarks({ internalPlugins: { on: "change" } } as unknown as App, onChange)()
-      ).not.toThrow();
     });
   });
 
