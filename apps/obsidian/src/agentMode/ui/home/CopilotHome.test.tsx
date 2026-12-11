@@ -898,7 +898,7 @@ describe("CopilotHome", () => {
       }
     });
 
-    it(`gives the home's input 16px type in a box at least 128px tall with 12px corners, 84px in a pane shorter than 600px, and keeps a chat's input inset 8px from the pane's sides and bottom (${ISSUE_1146})`, () => {
+    it(`gives the home's input 16px type in a box at least 128px tall with 12px corners on the page's background with a soft shadow, 84px in a pane shorter than 600px, and keeps a chat's input inset 8px from the pane's sides and bottom (${ISSUE_1146})`, () => {
       renderHome(false);
       const composer = () => screen.getByTestId("composer").className.split(" ");
       expect(composer()).toEqual(
@@ -906,6 +906,8 @@ describe("CopilotHome", () => {
           "[&_[contenteditable]]:tw-text-text",
           "[&>div]:tw-min-h-32",
           "[&>div]:tw-rounded-lg",
+          "[&>div]:tw-bg-primary",
+          "[&>div]:tw-shadow-[shadow:var(--shadow-s)]",
         ])
       );
 
