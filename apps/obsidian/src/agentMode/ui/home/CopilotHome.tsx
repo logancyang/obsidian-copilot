@@ -74,12 +74,14 @@ export interface CopilotHomeFeatures {
     locked: LockedTeammates | undefined;
     teammateTitle: (teammate: Teammate) => string;
     focusInput: () => void;
+    container: HTMLElement | null;
   }>;
   ProjectPicker: React.ComponentType<{
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
     projectId: string;
     onPick: (projectId: string | null) => void;
     focusInput: () => void;
+    container: HTMLElement | null;
   }>;
   useNewChatProject: (
     manager: Manager,
@@ -479,12 +481,14 @@ function CopilotHomeInternal({
                   locked={profile.lockedRoster}
                   teammateTitle={teammateTitle}
                   focusInput={focusInput}
+                  container={rootEl}
                 />
                 <ProjectPicker
                   projects={newChatProject.projects}
                   projectId={newChatProject.projectId}
                   onPick={newChatProject.pick}
                   focusInput={focusInput}
+                  container={rootEl}
                 />
               </div>
             </>

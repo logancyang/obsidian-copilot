@@ -42,6 +42,7 @@ function renderPicker(
     locked: undefined,
     teammateTitle: (teammate: { title: string }) => teammate.title,
     focusInput: jest.fn(),
+    container: null,
     ...props,
   };
   render(<TeammatePicker {...all} />);

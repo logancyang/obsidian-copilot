@@ -434,6 +434,7 @@ describe("CopilotHome", () => {
         locked: LOCKED_ROSTER,
         teammateTitle: FEATURES.teammateTitle,
         focusInput: expect.any(Function) as () => void,
+        container: expect.anything() as HTMLElement,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -459,6 +460,7 @@ describe("CopilotHome", () => {
         projectId: "fall-launch",
         onPick: mockPickProject,
         focusInput: expect.any(Function) as () => void,
+        container: expect.anything() as HTMLElement,
       });
       expect(mockUseNewChatProject).toHaveBeenLastCalledWith(expect.anything(), {
         sessionId: "session-1",
@@ -637,6 +639,15 @@ describe("CopilotHome", () => {
       expect(mockSetProjectArchived).toHaveBeenCalledWith("spring", false);
       fireEvent.click(screen.getByRole("button", { name: /Tagline options/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
+    });
+
+    it(`bounds the teammate and project lists above the input by the home, so a pane split top and bottom never shows them over the other pane (${ISSUE_1140})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+
+      const settings = screen.getByRole("button", { name: "Copilot settings" });
+      expect(mockTeammatePicker.mock.lastCall?.[0].container?.contains(settings)).toBe(true);
+      expect(mockProjectPicker.mock.lastCall?.[0].container?.contains(settings)).toBe(true);
     });
 
     it(`lists each chat on one line with no preview and draws History as a 30px row once the pane is shorter than 600px, as in a sidebar split top and bottom, and goes back to cards once it is 600px or taller (${ISSUE_1140})`, () => {
