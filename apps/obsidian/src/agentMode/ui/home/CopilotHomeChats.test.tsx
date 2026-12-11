@@ -8,15 +8,25 @@ import {
 import type { AgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
+import type { HomeChatPicks } from "@/agentMode/ui/home/homeChatPicks";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { AppContext } from "@/context";
 import type CopilotPlugin from "@/main";
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
 
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
+const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
 const NONE: ReadonlySet<string> = new Set();
 const NO_LIVE = { waiting: NONE, running: NONE, attention: NONE };
 const HOUR = 3_600_000;
@@ -60,6 +70,10 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
     onMarkRead,
     relayout: (oneLine: boolean) => view.rerender(list({ ...props, oneLine })),
   };
+}
+
+function picks(overrides: Partial<HomeChatPicks>): HomeChatPicks {
+  return { needYou: [], needYouCount: 0, pinned: [], recent: [], showAllChats: true, ...overrides };
 }
 
 function cardTitles(container: HTMLElement): string[] {
@@ -450,6 +464,84 @@ describe("CopilotHomeChats", () => {
 
       expect(screen.queryByRole("button", { name: "Plan.md" })).toBeNull();
       expect(document.activeElement).toBe(screen.getByRole("button", { name: /^edited/ }));
+    });
+
+    it(`on the home, draws the chats it picked in three groups: those that need the user as tinted cards with their replies under the blue heading counting all of them, then Pinned and Recent as one-line rows with their projects, with no scrolling of its own (${ISSUE_1146})`, () => {
+      const { container } = renderList({
+        picks: picks({
+          needYou: [
+            chat("unread", {
+              unread: true,
+              reply: { kind: "reply", text: "Two headlines.", images: [] },
+            }),
+          ],
+          needYouCount: 3,
+          pinned: [chat("pinned", { pinnedAt: NOW })],
+          recent: [
+            chat("read", {
+              projectId: "fall",
+              reply: { kind: "reply", text: "Pick three.", images: [] },
+            }),
+          ],
+        }),
+        projectNamesById: { fall: "Fall launch" },
+      });
+      const group = screen.getByRole("region", { name: "3 need you" });
+      const recent = screen.getByRole("region", { name: "Recent" });
+
+      expect(cardTitles(group)).toEqual(["unread"]);
+      expect(within(group).getByText("Two headlines.")).toBeTruthy();
+      expect(group.querySelector("[data-recent-chat-card]")!.parentElement!.className).toContain(
+        "--color-blue"
+      );
+      expect(cardTitles(screen.getByRole("region", { name: "Pinned" }))).toEqual(["pinned"]);
+      expect(cardTitles(recent)).toEqual(["read"]);
+      expect(within(recent).queryByText("Pick three.")).toBeNull();
+      expect(within(recent).getByLabelText("Project: Fall launch")).toBeTruthy();
+      expect(container.querySelector("[data-recent-chat-list]")!.className).not.toContain(
+        "tw-overflow-y-auto"
+      );
+    });
+
+    it(`on the home, draws no heading for a group with no chat (${ISSUE_1146})`, () => {
+      renderList({ picks: picks({ recent: [chat("read")] }) });
+
+      expect(screen.queryByRole("region", { name: /need/ })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull();
+      expect(cardTitles(screen.getByRole("region", { name: "Recent" }))).toEqual(["read"]);
+    });
+
+    it(`on the home in a short pane, draws every chat as a one-line row, the ones that need the user included (${ISSUE_1146})`, () => {
+      renderList({
+        picks: picks({
+          needYou: [
+            chat("unread", {
+              unread: true,
+              reply: { kind: "reply", text: "Two headlines.", images: [] },
+            }),
+          ],
+          needYouCount: 1,
+        }),
+        oneLine: true,
+      });
+
+      expect(cardTitles(screen.getByRole("region", { name: "1 needs you" }))).toEqual(["unread"]);
+      expect(screen.queryByText("Two headlines.")).toBeNull();
+    });
+
+    it(`in All chats, tints each chat that needs the user as the home does, and over a chat keeps them in one shaded group (${ISSUE_1146})`, () => {
+      const items = [chat("unread", { unread: true })];
+      const tint = () =>
+        screen
+          .getByRole("region", { name: "1 needs you" })
+          .querySelector("[data-recent-chat-card]")!
+          .parentElement!.className.includes("--color-blue");
+      renderList({ items });
+      expect(tint()).toBe(true);
+      cleanup();
+
+      renderList({ items, overChat: true });
+      expect(tint()).toBe(false);
     });
 
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {

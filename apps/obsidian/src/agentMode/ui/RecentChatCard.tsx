@@ -44,6 +44,7 @@ export interface RecentChatCardProps {
   isSessionOpen: boolean;
   selection: ChatSelection<ChatHistoryItem>;
   oneLine?: boolean;
+  size?: "list" | "home";
 }
 
 const SHOWN_IMAGES = 3;
@@ -78,7 +79,8 @@ function neighborCard(card: Element): { card: Element; moved: boolean } | undefi
 // else the list's own fallback, instead of dropping to the page body.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
 export function useFocusNeighborOnLeave(
-  onFocusLost: (() => void) | undefined
+  onFocusLost: (() => void) | undefined,
+  enabled = true
 ): React.RefObject<HTMLDivElement> {
   const rootRef = useRef<HTMLDivElement>(null);
   const onFocusLostRef = useRef(onFocusLost);
@@ -86,13 +88,13 @@ export function useFocusNeighborOnLeave(
   useLayoutEffect(() => {
     const root = rootRef.current;
     return () => {
-      if (!root?.contains(root.ownerDocument.activeElement)) return;
+      if (!enabled || !root?.contains(root.ownerDocument.activeElement)) return;
       const neighbor = neighborCard(root);
       const neighborOpen = neighbor?.card.querySelector<HTMLElement>(":scope > button");
       if (neighborOpen) neighborOpen.focus({ preventScroll: neighbor?.moved });
       else onFocusLostRef.current?.();
     };
-  }, []);
+  }, [enabled]);
   return rootRef;
 }
 
@@ -349,6 +351,15 @@ export function ChatFace({
   );
 }
 
+const ROOM_FOR_ACTIONS: Record<number, { open: string; atRest: string }> = {
+  1: { open: "tw-pr-7", atRest: "group-focus-within:tw-pr-7 group-hover:tw-pr-7" },
+  2: {
+    open: "tw-pr-[54px]",
+    atRest: "group-focus-within:tw-pr-[54px] group-hover:tw-pr-[54px]",
+  },
+  3: { open: "tw-pr-20", atRest: "group-focus-within:tw-pr-20 group-hover:tw-pr-20" },
+};
+
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
@@ -365,8 +376,11 @@ export const RecentChatCard = memo(function RecentChatCard({
   isSessionOpen,
   selection,
   oneLine = false,
+  size = "list",
 }: RecentChatCardProps): React.ReactElement {
-  const rootRef = useFocusNeighborOnLeave(onFocusLost);
+  // On the home the next chat by the rule takes a leaving chat's place, which the list knows and a neighbor does not.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const rootRef = useFocusNeighborOnLeave(onFocusLost, size !== "home");
   const openRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuFromCardKeyRef = useRef(false);
@@ -386,15 +400,15 @@ export const RecentChatCard = memo(function RecentChatCard({
     selection.handleContextMenu(item.id);
     setMenuOpen(true);
   };
+  // The home's rows offer every action from More actions alone, keeping Mark as read on an unread card.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const archiveButton = size !== "home";
   // The header line gives the hover buttons their own width, so they never sit over its text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const roomForActions = menuOpen
-    ? onMarkRead
-      ? "tw-pr-20"
-      : "tw-pr-[54px]"
-    : onMarkRead
-      ? "group-focus-within:tw-pr-20 group-hover:tw-pr-20"
-      : "group-focus-within:tw-pr-[54px] group-hover:tw-pr-[54px]";
+  const roomForActions =
+    ROOM_FOR_ACTIONS[1 + Number(!!onMarkRead) + Number(archiveButton)][
+      menuOpen ? "open" : "atRest"
+    ];
   const hiddenWithActions = menuOpen
     ? "tw-hidden"
     : "group-focus-within:tw-hidden group-hover:tw-hidden";
@@ -462,7 +476,11 @@ export const RecentChatCard = memo(function RecentChatCard({
                   </span>
                 )}
               </span>
-              {projectName && !oneLine && <ChatProjectTag name={projectName} />}
+              {/* The home's rows keep each chat's project, where a short pane's list drops it for room.
+                  https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
+              {projectName && (!oneLine || size === "home") && (
+                <ChatProjectTag name={projectName} />
+              )}
             </span>
             <span
               className={cn(
@@ -502,13 +520,15 @@ export const RecentChatCard = memo(function RecentChatCard({
             <Check className="tw-size-3.5" />
           </RowActionButton>
         )}
-        <RowActionButton
-          label="Archive chat"
-          className={HOME_ROW_BUTTON_CLASS}
-          onClick={() => onArchive(item.id)}
-        >
-          <Archive className="tw-size-3.5" />
-        </RowActionButton>
+        {archiveButton && (
+          <RowActionButton
+            label="Archive chat"
+            className={HOME_ROW_BUTTON_CLASS}
+            onClick={() => onArchive(item.id)}
+          >
+            <Archive className="tw-size-3.5" />
+          </RowActionButton>
+        )}
         <RecentChatMenu
           item={item}
           isNoteBacked={isNoteBacked}

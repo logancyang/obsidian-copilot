@@ -1,15 +1,15 @@
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { AllChatsSearchRow, CopilotHomePageHeader } from "@/agentMode/ui/home/CopilotHomeAllChats";
+import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Meta, StoryObj } from "@/lib/story";
-import React, { useEffect, useRef } from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
-import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
+import React, { useEffect, useRef, useState } from "react";
+import { INERT_FILTER, INERT_SEARCH } from "@/agentMode/ui/testing/homeTopRow";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -95,27 +95,6 @@ const ARCHIVED_PROJECTS: ArchivedProject[] = [
   { id: "trip", name: "Trip notes", archivedAt: Date.now() - 9 * DAY },
 ];
 
-function ComposerFixture() {
-  return (
-    <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-      <div className="tw-truncate tw-text-muted">
-        Ask Maya anything • @ to add context • / for commands
-      </div>
-      <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
-    </div>
-  );
-}
-
-function TeammateLineFixture() {
-  return (
-    <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1 tw-text-ui-small tw-font-semibold">
-      <img src={TEAMMATES.maya.faceSrc} alt="" className="tw-size-5 tw-rounded-full" />
-      Maya
-      <ProjectButtonFixture />
-    </div>
-  );
-}
-
 interface ArchivedStoryProps {
   regular: readonly ChatHistoryItem[];
   waiting: readonly string[];
@@ -136,6 +115,7 @@ function ArchivedStory({
   halfHeight = false,
 }: ArchivedStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
@@ -166,40 +146,46 @@ function ArchivedStory({
   return (
     <TooltipProvider>
       <div ref={ref} className={cn("tw-w-full", halfHeight ? "tw-h-[315px]" : "tw-h-full")}>
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
-          {regular.length === 0 && chats.length === 0 ? (
-            <CopilotHomeGreeting />
-          ) : (
-            <CopilotHomeArchived
-              list={
-                regular.length > 0 && (
-                  <CopilotHomeChats
-                    items={regular}
-                    live={{ waiting: new Set(waiting), running: NONE, attention: NONE }}
-                    openChatIds={NONE}
-                    getTeammate={getTeammate}
-                    projectNamesById={{}}
-                    actions={inertChatActions()}
-                    resolveImageSrc={() => undefined}
-                    onOpen={() => {}}
-                    onOpenFile={() => {}}
-                    onMarkRead={() => {}}
-                    onFocusLost={() => {}}
-                    oneLine={halfHeight}
-                  />
-                )
-              }
-              chats={chats}
-              projects={projects}
-              getTeammate={getTeammate}
-              onOpen={() => {}}
-              onUnarchive={() => {}}
-              onUnarchiveProject={() => {}}
-              oneLine={halfHeight}
+        <CopilotHomeFrame
+          header={
+            <CopilotHomePageHeader
+              title={opened ? "Archive" : "All chats"}
+              backRef={null}
+              onBack={() => setOpened(false)}
             />
-          )}
-          <TeammateLineFixture />
-          <ComposerFixture />
+          }
+        >
+          <AllChatsSearchRow search={INERT_SEARCH} filter={INERT_FILTER} />
+          <CopilotHomeArchived
+            list={
+              regular.length > 0 && (
+                <CopilotHomeChats
+                  items={regular}
+                  live={{ waiting: new Set(waiting), running: NONE, attention: NONE }}
+                  openChatIds={NONE}
+                  getTeammate={getTeammate}
+                  projectNamesById={{}}
+                  actions={inertChatActions()}
+                  resolveImageSrc={() => undefined}
+                  onOpen={() => {}}
+                  onOpenFile={() => {}}
+                  onMarkRead={() => {}}
+                  onFocusLost={() => {}}
+                  oneLine={halfHeight}
+                />
+              )
+            }
+            chats={chats}
+            projects={projects}
+            getTeammate={getTeammate}
+            onOpen={() => {}}
+            onUnarchive={() => {}}
+            onUnarchiveProject={() => {}}
+            opened={opened}
+            onOpenArchive={() => setOpened(true)}
+            onFocusLost={() => {}}
+            oneLine={halfHeight}
+          />
         </CopilotHomeFrame>
       </div>
     </TooltipProvider>
@@ -207,7 +193,7 @@ function ArchivedStory({
 }
 
 const meta = {
-  title: "Agent Mode/Copilot Home/History",
+  title: "Agent Mode/Copilot Home/All chats",
   component: ArchivedStory,
   args: { regular: REGULAR, waiting: [], chats: ARCHIVED_CHATS, projects: [], clicks: [] },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },

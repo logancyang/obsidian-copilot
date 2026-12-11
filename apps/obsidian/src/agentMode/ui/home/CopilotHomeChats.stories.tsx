@@ -1,3 +1,4 @@
+import { AllChatsLink } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
@@ -6,7 +7,8 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
+import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
+import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
 import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 
 const MINUTE = 60_000;
@@ -115,9 +117,19 @@ interface HomeStoryProps {
   waiting: readonly string[];
   running: readonly string[];
   selectByClick: readonly string[];
+  archived: number;
+  oneLine: boolean;
 }
 
-function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeStoryProps) {
+function HomeStory({
+  teammates,
+  items,
+  waiting,
+  running,
+  selectByClick,
+  archived,
+  oneLine,
+}: HomeStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -135,9 +147,18 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
     clickNext();
     return () => observer.disconnect();
   }, [selectByClick]);
-  const props: CopilotHomeChatsProps = {
+  const live = { waiting: new Set(waiting), running: new Set(running), attention: NONE };
+  const picks = pickHomeChats({
     items,
-    live: { waiting: new Set(waiting), running: new Set(running), attention: NONE },
+    live,
+    nowMs: Date.now(),
+    room: Number.POSITIVE_INFINITY,
+    leaveOut: NONE,
+    archivedCount: archived,
+  });
+  const props: CopilotHomeChatsProps = {
+    picks,
+    live,
     openChatIds: NONE,
     getTeammate: (item) => (item.agent ? TEAMMATES[item.agent] : undefined),
     projectNamesById: { travel: "Travel", work: "Work" },
@@ -147,12 +168,24 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
     onOpenFile: () => {},
     onMarkRead: () => {},
     onFocusLost: () => {},
+    oneLine,
   };
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
-          {items.length > 0 ? <CopilotHomeChats {...props} /> : <CopilotHomeGreeting />}
+        <CopilotHomeFrame header={homeHeader()}>
+          {items.length > 0 ? (
+            <div className="tw-flex tw-flex-1 tw-flex-col tw-justify-end tw-px-2">
+              <CopilotHomeChats {...props} />
+            </div>
+          ) : (
+            <CopilotHomeGreeting />
+          )}
+          {picks.showAllChats && (
+            <div className="tw-px-2">
+              <AllChatsLink buttonRef={null} onClick={() => {}} />
+            </div>
+          )}
           <TeammateLineFixture teammates={teammates} />
           <ComposerFixture teammates={teammates} />
         </CopilotHomeFrame>
@@ -164,7 +197,15 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
 const meta = {
   title: "Agent Mode/Copilot Home/Chat list",
   component: HomeStory,
-  args: { teammates: true, items: [], waiting: [], running: [], selectByClick: [] },
+  args: {
+    teammates: true,
+    items: [],
+    waiting: [],
+    running: [],
+    selectByClick: [],
+    archived: 0,
+    oneLine: false,
+  },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<HomeStoryProps>;
 export default meta;
@@ -193,4 +234,23 @@ export const NoChats: Story = {};
 
 export const NoChatsNoTeammates: Story = {
   args: { teammates: false },
+};
+
+export const ShortPaneTwoNeedYou: Story = {
+  args: {
+    oneLine: true,
+    items: [LISBON, READING, WEEKLY, GROCERY],
+    waiting: [LISBON.id],
+  },
+};
+
+export const PinnedChatNeedsYou: Story = {
+  args: {
+    items: [{ ...LISBON, pinnedAt: Date.now() }, READING, WEEKLY, GROCERY, EMBEDS],
+    waiting: [LISBON.id],
+  },
+};
+
+export const EveryChatArchived: Story = {
+  args: { archived: 3 },
 };
