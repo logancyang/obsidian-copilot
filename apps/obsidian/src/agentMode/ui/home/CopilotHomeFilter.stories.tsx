@@ -143,6 +143,7 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
               onChange={setFilter}
               teammates={withTeammates ? TEAMMATES : []}
               projects={PROJECTS}
+              container={null}
             />
           }
         >

@@ -55,6 +55,7 @@ function renderFilter(filter: HomeChatFilter = NO_FILTER, teammates = TEAMMATES)
       onChange={onChange}
       teammates={teammates}
       projects={PICKER_PROJECTS}
+      container={null}
     />
   );
   return { onChange };

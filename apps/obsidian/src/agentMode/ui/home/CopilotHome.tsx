@@ -350,6 +350,7 @@ function CopilotHomeInternal({
           onChange={setChatFilter}
           teammates={teammates.agents}
           projects={newChatProject.projects}
+          container={rootEl}
         />
       }
     >

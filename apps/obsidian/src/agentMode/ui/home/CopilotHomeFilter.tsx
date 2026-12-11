@@ -35,6 +35,7 @@ export interface CopilotHomeFilterProps {
   onChange: (filter: HomeChatFilter) => void;
   teammates: readonly FilterTeammate[];
   projects: readonly FilterProject[];
+  container: HTMLElement | null;
 }
 
 export const NO_FILTER: HomeChatFilter = Object.freeze({ teammate: null, project: null });
@@ -143,6 +144,7 @@ export function CopilotHomeFilter({
   onChange,
   teammates,
   projects,
+  container,
 }: CopilotHomeFilterProps): React.ReactElement {
   const pickTeammate = (teammate: string | null) => onChange({ ...filter, teammate });
   const pickProject = (project: HomeChatFilter["project"]) => onChange({ ...filter, project });
@@ -167,6 +169,7 @@ export function CopilotHomeFilter({
         align="end"
         sideOffset={0}
         alignOffset={-4}
+        collisionBoundary={container}
         collisionPadding={8}
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close it at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
