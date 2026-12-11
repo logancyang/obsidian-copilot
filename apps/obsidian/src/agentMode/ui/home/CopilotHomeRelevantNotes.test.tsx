@@ -81,6 +81,14 @@ describe("CopilotHomeRelevantNotes", () => {
       expect(button.getAttribute("aria-expanded")).toBe("true");
     });
 
+    it(`puts focus on the opened list itself, so no control in it shows a focus ring until the user moves to it (${ISSUE})`, async () => {
+      const { button } = renderListButton();
+
+      await act(async () => fireEvent.click(button));
+
+      expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    });
+
     it(`marks the button and the whole list as Relevant Notes controls, so pressing them keeps the list on the active note instead of switching it to the chat's context (${ISSUE})`, async () => {
       const { button } = renderListButton();
 
