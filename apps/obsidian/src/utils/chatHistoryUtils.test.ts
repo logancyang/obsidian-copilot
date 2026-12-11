@@ -157,9 +157,9 @@ describe("chatHistoryUtils", () => {
   });
 
   describe("stampLastAccessedAt()", () => {
-    const QUIET_ARCHIVE_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+    const REPLY_TIME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
-    it(`moves an agent chat note's last-active time to the open and keeps the old one as the chat's reply time when the note has none (${QUIET_ARCHIVE_ISSUE})`, () => {
+    it(`moves an agent chat note's last-active time to the open and keeps the old one as the chat's reply time when the note has none (${REPLY_TIME_ISSUE})`, () => {
       const frontmatter: Record<string, unknown> = {
         mode: "agent",
         epoch: 1_000,
@@ -177,7 +177,7 @@ describe("chatHistoryUtils", () => {
       });
     });
 
-    it(`keeps the chat's creation time as its reply time when the note has no last-active time either (${QUIET_ARCHIVE_ISSUE})`, () => {
+    it(`keeps the chat's creation time as its reply time when the note has no last-active time either (${REPLY_TIME_ISSUE})`, () => {
       const frontmatter: Record<string, unknown> = { mode: "agent", epoch: 1_000 };
 
       stampLastAccessedAt(frontmatter, 9_000, 1_000);
@@ -202,7 +202,7 @@ describe("chatHistoryUtils", () => {
       expect(frontmatter).toEqual({ mode: "agent", lastAccessedAt: 9_000, lastReplyAt: 7_000 });
     });
 
-    it(`moves only the last-active time of a chat note the new home never lists, such as a non-agent chat (${QUIET_ARCHIVE_ISSUE})`, () => {
+    it(`moves only the last-active time of a chat note the new home never lists, such as a non-agent chat (${REPLY_TIME_ISSUE})`, () => {
       const frontmatter: Record<string, unknown> = { epoch: 1_000, lastAccessedAt: 5_000 };
 
       stampLastAccessedAt(frontmatter, 9_000, 1_000);
