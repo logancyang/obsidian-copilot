@@ -14,7 +14,6 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { isChatArchived } from "@/agentMode/ui/chatSearch";
 import { splitQuietChats } from "@/agentMode/ui/home/homeChatGroups";
 import { bookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
 import type { ProjectConfig } from "@/aiParams";
@@ -127,7 +126,7 @@ export async function createCopilotSearchHome(
       autoArchiveMs(agentMode)
     ).aged.map(({ id }) => id)
   );
-  const archived = (chat: ChatHistoryItem) => isChatArchived(chat, aged);
+  const archived = (chat: ChatHistoryItem) => chat.archivedAt !== undefined || aged.has(chat.id);
   const agents = teammates.getAgents();
   const teammateBySlug = new Map(agents.map((agent) => [agent.slug, agent]));
   // A new chat from the window starts where the home starts its next one: with the default teammate, or the next that can run here, in the project of the last chat started.
