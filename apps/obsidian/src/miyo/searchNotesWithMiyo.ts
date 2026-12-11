@@ -71,7 +71,9 @@ export async function searchNotesWithMiyo(
       file,
       miyoScore: result.score,
       snippet: result.snippet ?? null,
-      passage: miyoChunkBody(result.chunk_text),
+      // AI boost never reads a PDF's text, so without the snippet it would judge the file on its name alone when Miyo sends no chunk text.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+      passage: miyoChunkBody(result.chunk_text) || (result.snippet ?? ""),
     });
   }
   return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
