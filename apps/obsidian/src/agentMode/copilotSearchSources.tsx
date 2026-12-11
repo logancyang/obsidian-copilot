@@ -13,7 +13,7 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { chatLastMessageAt, homeChatStatus } from "@/agentMode/ui/home/homeChatGroups";
+import { chatLastMessageAt, homeChatStatus, needsYou } from "@/agentMode/ui/home/homeChatGroups";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ReactModal } from "@/components/modals/ReactModal";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
@@ -187,7 +187,7 @@ export async function createCopilotSearchHome(
         teammate?.name ?? "Copilot",
         ...(project ? [project] : []),
         DateTime.fromMillis(lastMessageAt).toRelative(),
-        ...(status === "waiting" || status === "unread" ? ["needs you"] : []),
+        ...(needsYou(chat, live) ? ["needs you"] : []),
       ].join(" · "),
       // A chat last answered before Copilot saved each chat's last message has none to show, and the window never loads the chat to find one.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
