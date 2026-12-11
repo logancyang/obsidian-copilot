@@ -47,6 +47,9 @@ export function RelevantNotesListButton({
         align="start"
         sideOffset={0}
         avoidCollisions={false}
+        // The list is placed over the window, so its room is measured against the Copilot pane the anchor sits in, not the window.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+        collisionBoundary={anchor?.offsetParent}
         collisionPadding={8}
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close the list at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
