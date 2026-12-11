@@ -13,7 +13,7 @@ import {
   indexSearchableFiles,
   recentlyEditedFiles,
 } from "@/miyo/searchNotesWithMiyo";
-import { CopilotSearchSetupDialog } from "@/miyo/ui/CopilotSearchDialog";
+import { CopilotSearchSetupDialog, type CopilotSearchType } from "@/miyo/ui/CopilotSearchDialog";
 import { ensureEntitlement, hasVerifiedFeature } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
@@ -67,7 +67,8 @@ export class CopilotSearchSetupModal extends FullBleedReactModal {
 export async function openCopilotSearch(
   app: App,
   rerankClient: RerankClient,
-  home: CopilotSearchHome | null = null
+  home: CopilotSearchHome | null = null,
+  type: CopilotSearchType = "all"
 ): Promise<void> {
   // Copilot search is a Supporter preview; the command stays in the palette and explains the preview instead.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
@@ -78,7 +79,7 @@ export async function openCopilotSearch(
   // On the new home the window also finds chats, actions, teammates and projects, so without notes to search its Notes group holds Miyo's setup instead of the window being replaced; a license without Copilot search gets the same group, which needs no words of its own.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   if (home && (!unlocked || !miyoSetUp)) {
-    new CopilotSearchModal(app, "set-up-miyo", home).open();
+    new CopilotSearchModal(app, "set-up-miyo", home, type).open();
     return;
   }
   if (!unlocked) {
@@ -99,6 +100,7 @@ export async function openCopilotSearch(
       booster: new AiBooster(app, files, rerankClient),
       recentFiles: recentlyEditedFiles(files.files),
     },
-    home
+    home,
+    type
   ).open();
 }

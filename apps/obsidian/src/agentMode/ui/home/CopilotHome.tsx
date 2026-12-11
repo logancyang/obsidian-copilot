@@ -318,7 +318,7 @@ function CopilotHomeInternal({
       rootRef={setRootEl}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
       search={
-        <CopilotHomeSearchField onOpen={safeAsyncHandler(() => plugin.openCopilotSearch())} />
+        <CopilotHomeSearchField onOpen={safeAsyncHandler(() => plugin.openCopilotSearch("all"))} />
       }
       filter={
         <CopilotHomeFilter

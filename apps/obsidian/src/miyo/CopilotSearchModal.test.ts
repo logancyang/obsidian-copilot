@@ -385,6 +385,20 @@ describe("CopilotSearchModal", () => {
         expect(openFile).not.toHaveBeenCalled();
         expect(modal.close).not.toHaveBeenCalled();
       });
+      it(`on the new home, opens with the type its opener picked checked, its hint in the search box and its list, as Chats is picked when opened from a chat (${HOME_ISSUE})`, () => {
+        const modal = new CopilotSearchModal(appWithLeaf().app, "set-up-miyo", homeWith(), "chats");
+        document.body.append(modal.containerEl);
+        act(() => {
+          CopilotSearchModal.prototype.onOpen.call(modal);
+        });
+
+        expect(dialog(modal).getByRole("radio", { checked: true }).textContent).toBe("Chats");
+        expect(dialog(modal).getByRole("combobox").getAttribute("placeholder")).toBe(
+          "Search chats..."
+        );
+        expect(headings(modal)).toEqual(["Recent chats"]);
+      });
+
       it(`on the new home, moves the highlight through every group's rows in list order with the arrow keys, skipping the headings and wrapping at either end (${HOME_ISSUE})`, async () => {
         const modal = openOnHome(jest.fn().mockResolvedValue([match("Launch plan.md")]));
         await searchAndWait(modal, "launch");

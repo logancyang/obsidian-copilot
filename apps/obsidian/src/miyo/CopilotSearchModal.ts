@@ -132,7 +132,6 @@ export class CopilotSearchModal extends Modal {
   private settleTimer: number | undefined;
   private settled: Promise<void> = Promise.resolve();
   private wake: () => void = ignore;
-  private type: CopilotSearchType = "all";
   private shown: ShownList;
 
   private readonly noteSearch: NoteSearch | null;
@@ -141,7 +140,8 @@ export class CopilotSearchModal extends Modal {
   constructor(
     app: App,
     notes: NoteSearch | MissingNotes,
-    private readonly home: CopilotSearchHome | null = null
+    private readonly home: CopilotSearchHome | null = null,
+    private type: CopilotSearchType = "all"
   ) {
     super(app);
     this.noteSearch = typeof notes === "string" ? null : notes;

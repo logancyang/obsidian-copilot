@@ -346,11 +346,12 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
-    it(`starts the home's top row with the search field, which opens Copilot search, and leaves it out of a chat (${ISSUE_1142})`, () => {
+    it(`starts the home's top row with the search field, which opens Copilot search with All picked, and leaves it out of a chat (${ISSUE_1142})`, () => {
       const { plugin, rerender } = renderHome(false);
 
       fireEvent.click(screen.getByRole("button", { name: "Search chats, notes, actions" }));
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
+      expect(plugin.openCopilotSearch).toHaveBeenCalledWith("all");
 
       rerender(true);
       expect(screen.queryByRole("button", { name: "Search chats, notes, actions" })).toBeNull();
