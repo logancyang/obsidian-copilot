@@ -73,7 +73,7 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
 }
 
 function picks(overrides: Partial<HomeChatPicks>): HomeChatPicks {
-  return { needYou: [], needYouCount: 0, pinned: [], recent: [], showAllChats: true, ...overrides };
+  return { needYou: [], pinned: [], recent: [], showAllChats: true, ...overrides };
 }
 
 function cardTitles(container: HTMLElement): string[] {
@@ -466,7 +466,7 @@ describe("CopilotHomeChats", () => {
       expect(document.activeElement).toBe(screen.getByRole("button", { name: /^edited/ }));
     });
 
-    it(`on the home, draws the chats it picked in three groups: those that need the user as tinted cards with their replies under the blue heading counting all of them, then Pinned and Recent as one-line rows with their projects, with no scrolling of its own (${ISSUE_1146})`, () => {
+    it(`on the home, draws the chats it picked in three groups: those that need the user as tinted cards with their replies under the blue heading counting them, then Pinned and Recent as one-line rows with their projects, with no scrolling of its own (${ISSUE_1146})`, () => {
       const { container } = renderList({
         picks: picks({
           needYou: [
@@ -474,8 +474,9 @@ describe("CopilotHomeChats", () => {
               unread: true,
               reply: { kind: "reply", text: "Two headlines.", images: [] },
             }),
+            chat("waiting"),
+            chat("failed", { needsAttention: true }),
           ],
-          needYouCount: 3,
           pinned: [chat("pinned", { pinnedAt: NOW })],
           recent: [
             chat("read", {
@@ -489,7 +490,7 @@ describe("CopilotHomeChats", () => {
       const group = screen.getByRole("region", { name: "3 need you" });
       const recent = screen.getByRole("region", { name: "Recent" });
 
-      expect(cardTitles(group)).toEqual(["unread"]);
+      expect(cardTitles(group)).toEqual(["unread", "waiting", "failed"]);
       expect(within(group).getByText("Two headlines.")).toBeTruthy();
       expect(group.querySelector("[data-recent-chat-card]")!.parentElement!.className).toContain(
         "--color-blue"
@@ -520,7 +521,6 @@ describe("CopilotHomeChats", () => {
               reply: { kind: "reply", text: "Two headlines.", images: [] },
             }),
           ],
-          needYouCount: 1,
         }),
         oneLine: true,
       });

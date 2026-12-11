@@ -348,13 +348,13 @@ export function CopilotHomeChats({
           onKeyDown={selection.handleKeyDown}
           onFocus={trackFocus}
         >
-          {picks.needYouCount > 0 && (
+          {needYou.length > 0 && (
             <section aria-labelledby={headingId} className="tw-flex tw-flex-col">
               <div
                 id={headingId}
                 className="tw-px-1 tw-pb-1.5 tw-font-semibold tw-text-[var(--color-blue)]"
               >
-                {needYouHeading(picks.needYouCount)}
+                {needYouHeading(needYou.length)}
               </div>
               <div className={cn("tw-flex tw-flex-col tw-gap-2", oneLine && "tw-gap-0")}>
                 {needYou.map((item) => (oneLine ? renderCard(item) : tinted(item)))}

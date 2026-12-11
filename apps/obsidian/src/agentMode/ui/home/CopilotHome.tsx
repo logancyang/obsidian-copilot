@@ -345,7 +345,6 @@ function CopilotHomeInternal({
         items: chatHistoryItems,
         live: chatData.live,
         nowMs: now,
-        room: Number.POSITIVE_INFINITY,
         leaveOut: NO_CHAT_IDS,
         archivedCount: archivedChatItems.length,
       }),

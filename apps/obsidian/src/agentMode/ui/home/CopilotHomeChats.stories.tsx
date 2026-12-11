@@ -152,7 +152,6 @@ function HomeStory({
     items,
     live,
     nowMs: Date.now(),
-    room: Number.POSITIVE_INFINITY,
     leaveOut: NONE,
     archivedCount: archived,
   });
