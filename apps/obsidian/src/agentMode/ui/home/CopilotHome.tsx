@@ -33,7 +33,14 @@ import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { subscribeToMinute } from "@/hooks/useDayLabels";
 import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
@@ -62,6 +69,7 @@ export interface CopilotHomeFeatures {
     history: AgentHistoryControls;
     archivedPlace: string;
   }) => {
+    agent: object | null;
     open: (slug: string) => void;
     openChat: (id: string) => Promise<void>;
     cover: (chat: React.ReactNode) => React.ReactNode;
@@ -344,9 +352,18 @@ function CopilotHomeInternal({
           focusInput
         ).open(),
       onShutDownChat: () => void closeSession(chatId),
+      className: "tw-pr-2",
     }),
     [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
   );
+  const profileOpen = profile.agent !== null;
+  const profileWasOpen = useRef(profileOpen);
+  // A profile that closes on its own, as when its teammate is deleted from it, takes the focused control with it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  useEffect(() => {
+    if (profileWasOpen.current && !profileOpen) focusInput();
+    profileWasOpen.current = profileOpen;
+  }, [profileOpen, focusInput]);
 
   return (
     <CopilotHomeFrame
@@ -452,7 +469,10 @@ function CopilotHomeInternal({
                 <CopilotHomeArchived
                   list={
                     filtered.listed.length > 0 && (
+                      // A pick lists other chats, so the list starts over at its first step at the top instead of
+                      // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
                       <CopilotHomeChats
+                        key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
                         {...chatData}
                         items={filtered.listed}
                         getTeammate={getTeammate}

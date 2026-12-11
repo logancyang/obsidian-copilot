@@ -71,6 +71,7 @@ export type AgentChatViewControls = Pick<
   | "onOpenSourceFile"
   | "onRenameChat"
   | "onShutDownChat"
+  | "className"
 >;
 
 export interface AgentChatViewProps {

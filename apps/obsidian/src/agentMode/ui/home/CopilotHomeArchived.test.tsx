@@ -3,7 +3,7 @@ import {
   type CopilotHomeArchivedProps,
 } from "@/agentMode/ui/home/CopilotHomeArchived";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
@@ -75,7 +75,61 @@ function buttonNames(): string[] {
     .map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "");
 }
 
+const RealIntersectionObserver = window.IntersectionObserver;
+let observed: { target: Element; callback: IntersectionObserverCallback }[] = [];
+let listEndStaysInView = false;
+
+function fakeIntersectionObserver(callback: IntersectionObserverCallback) {
+  return {
+    observe: (target: Element) => {
+      observed.push({ target, callback });
+      if (listEndStaysInView) {
+        callback(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver
+        );
+      }
+    },
+    disconnect: () => {
+      observed = observed.filter((entry) => entry.callback !== callback);
+    },
+  };
+}
+
+function setInView(target: Element, isIntersecting: boolean) {
+  for (const entry of observed.filter((entry) => entry.target === target)) {
+    entry.callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
+  }
+}
+
+function archivedSteps(): HTMLElement[] {
+  const row = archivedView().querySelector("[data-recent-chat-card]");
+  return Array.from(row?.parentElement?.parentElement?.children ?? []) as HTMLElement[];
+}
+
+function rowTitles(element: HTMLElement): string[] {
+  return within(element)
+    .queryAllByText(/^Archived \d+$/)
+    .map((title) => title.textContent ?? "");
+}
+
+function manyArchived(count: number): ChatHistoryItem[] {
+  return Array.from({ length: count }, (_, index) => archivedChat(`Archived ${index}`, index + 1));
+}
+
 describe("CopilotHomeArchived", () => {
+  beforeEach(() => {
+    observed = [];
+    listEndStaysInView = false;
+    window.IntersectionObserver = jest.fn(
+      fakeIntersectionObserver
+    ) as unknown as typeof IntersectionObserver;
+  });
+
+  afterEach(() => {
+    window.IntersectionObserver = RealIntersectionObserver;
+  });
+
   describe("CopilotHomeArchived()", () => {
     it(`shows History as the row after the list, with no count, and keeps the archived chats out of reach until it opens (${ISSUE_1134})`, () => {
       const { container } = renderArchived({
@@ -101,9 +155,9 @@ describe("CopilotHomeArchived", () => {
 
       openHistory();
       const row = screen.getByRole("button", { name: /Roadmap pushback notes/ });
-      expect(row.closest("[data-recent-chat-card]")!.parentElement!.className).toContain(
-        "tw-px-2 tw-pb-0.5"
-      );
+      expect(
+        row.closest("[data-recent-chat-card]")!.parentElement!.parentElement!.className
+      ).toContain("tw-px-2 tw-pb-0.5");
     });
 
     it(`lets the list's place shrink to 78px in a short pane, the board's 120px less the top row above it, so a pane under 322px keeps the input below it whole (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
@@ -300,7 +354,7 @@ describe("CopilotHomeArchived", () => {
       expect(within(archivedView()).getByText("Nothing archived")).toBeTruthy();
     });
 
-    it(`shows History as the one row, with the greeting under it, when every chat is archived, and stays closed until it is opened (${ISSUE_1134})`, () => {
+    it(`shows History as the one row, with the greeting under it, when every chat is archived, stays closed until it is opened, and draws no greeting while History is open, so nothing shows or is read through the archived rows (${ISSUE_1134})`, () => {
       renderArchived({ list: false, chats: [archivedChat("Roadmap pushback notes", 48)] });
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
@@ -310,23 +364,67 @@ describe("CopilotHomeArchived", () => {
       openHistory();
 
       expect(screen.getByText("Roadmap pushback notes")).toBeTruthy();
-      expect(unseen(screen.getByText("What can I do for you?"))).toBe(true);
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+
+      fireEvent.click(backRow());
+
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(history().nextElementSibling!.textContent).toBe("What can I do for you?");
     });
 
-    it(`renders the first 50 archived chats and holds the rest for scrolling (${ISSUE_1134})`, () => {
-      (window as { IntersectionObserver?: unknown }).IntersectionObserver = class {
-        observe(): void {}
-        disconnect(): void {}
-      };
-      const chats = Array.from({ length: 60 }, (_, index) =>
-        archivedChat(`Archived ${index}`, index + 1)
-      );
-      renderArchived({ chats });
+    it(`lists the first 50 archived chats and loads the next 50 as the end of History nears the view (${ISSUE_1134})`, () => {
+      renderArchived({ chats: manyArchived(120) });
+      openHistory();
+      expect(rowTitles(archivedView())).toHaveLength(50);
+
+      act(() => setInView(archivedSteps()[0], true));
+
+      expect(archivedSteps().map((step) => rowTitles(step).length)).toEqual([50, 50]);
+    });
+
+    it(`loads every next step of archived chats while the end of History stays in view, as after the user jumps to the end (${ISSUE_1134})`, () => {
+      renderArchived({ chats: manyArchived(133) });
       openHistory();
 
-      expect(within(archivedView()).getAllByText(/^Archived \d+$/)).toHaveLength(50);
-      expect(archivedView().querySelector('[aria-hidden="true"].tw-h-1')).toBeTruthy();
-      delete (window as { IntersectionObserver?: unknown }).IntersectionObserver;
+      listEndStaysInView = true;
+      act(() => setInView(archivedSteps()[0], true));
+
+      expect(rowTitles(archivedView())).toHaveLength(133);
+      expect(rowTitles(archivedView()).at(-1)).toBe("Archived 132");
+    });
+
+    it(`keeps only the height of a step of 50 archived chats that is far out of view, unless it or the step beside it holds the keyboard, and lists its rows again as it nears the view, so thousands of archived chats scroll without a stall (${ISSUE_1134})`, () => {
+      renderArchived({ chats: manyArchived(150) });
+      openHistory();
+      act(() => setInView(archivedSteps()[0], true));
+      act(() => setInView(archivedSteps()[1], true));
+      const [first, second, third] = archivedSteps();
+
+      act(() => setInView(first, false));
+      expect(rowTitles(first)).toEqual([]);
+      expect(first.style.height).toBe("0px");
+      expect(rowTitles(second)).toHaveLength(50);
+
+      act(() => setInView(first, true));
+      expect(rowTitles(first)[0]).toBe("Archived 0");
+
+      screen.getByRole("button", { name: /^Archived 60/ }).focus();
+      act(() => setInView(first, false));
+      act(() => setInView(third, false));
+      expect(rowTitles(first)).toHaveLength(50);
+      expect(rowTitles(third)).toHaveLength(50);
+    });
+
+    it(`puts the keyboard on the next row when the focused row leaves from the end of a step and the next row moves up into that step (${ISSUE_1134})`, () => {
+      const chats = manyArchived(60);
+      const { rerender } = renderArchived({ chats });
+      openHistory();
+      act(() => setInView(archivedSteps()[0], true));
+      screen.getByRole("button", { name: /^Archived 49/ }).focus();
+
+      rerender({ chats: chats.filter((item) => item.title !== "Archived 49") });
+
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Archived 50/ }));
     });
   });
 });

@@ -242,7 +242,7 @@ export function ChatProjectMenu({
         <button
           ref={buttonRef}
           type="button"
-          className="clickable-icon -tw-ml-1.5 tw-flex tw-h-[26px] tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-rounded-[6px] tw-py-0 tw-pl-1.5 tw-pr-2 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
+          className="clickable-icon tw-flex tw-h-[26px] tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-rounded-[6px] tw-py-0 tw-pl-1.5 tw-pr-2 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
         >
           <Folder className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
           <span className="tw-min-w-0 tw-truncate tw-text-normal">{projectName}</span>

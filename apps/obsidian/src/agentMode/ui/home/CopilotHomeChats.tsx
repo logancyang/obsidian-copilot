@@ -185,6 +185,34 @@ function useLayoutKeepingPlace(
   return shown;
 }
 
+type HomeChatStepsProps = Omit<HomeChatStepProps, "onNearView">;
+
+export function HomeChatSteps({
+  items,
+  renderCard,
+  oneLine,
+}: HomeChatStepsProps): React.ReactElement {
+  const [shownCount, setShownCount] = useState(STEP);
+  const showNextStep = useCallback(() => setShownCount((count) => count + STEP), []);
+  const shown = items.slice(0, shownCount);
+  const stepCount = Math.ceil(shown.length / STEP);
+  return (
+    <>
+      {Array.from({ length: stepCount }, (_, step) => (
+        <HomeChatStep
+          key={step}
+          items={shown.slice(step * STEP, (step + 1) * STEP)}
+          renderCard={renderCard}
+          onNearView={
+            step === stepCount - 1 && shown.length < items.length ? showNextStep : undefined
+          }
+          oneLine={oneLine}
+        />
+      ))}
+    </>
+  );
+}
+
 export function CopilotHomeChats({
   items,
   live,
@@ -203,8 +231,6 @@ export function CopilotHomeChats({
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
-  const [shownCount, setShownCount] = useState(STEP);
-  const showNextStep = useCallback(() => setShownCount((count) => count + STEP), []);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
   const oneLine = useLayoutKeepingPlace(listRef, paneIsShort);
@@ -240,8 +266,6 @@ export function CopilotHomeChats({
     []
   );
   if (listed.length === 0) return null;
-  const shownRegular = regular.slice(0, shownCount);
-  const stepCount = Math.ceil(shownRegular.length / STEP);
   const renderCard = (item: ChatHistoryItem) => (
     <RecentChatCard
       key={item.id}
@@ -309,19 +333,7 @@ export function CopilotHomeChats({
               oneLine && "tw-gap-0 tw-pb-0.5 tw-pt-0"
             )}
           >
-            {Array.from({ length: stepCount }, (_, step) => (
-              <HomeChatStep
-                key={step}
-                items={shownRegular.slice(step * STEP, (step + 1) * STEP)}
-                renderCard={renderCard}
-                onNearView={
-                  step === stepCount - 1 && shownRegular.length < regular.length
-                    ? showNextStep
-                    : undefined
-                }
-                oneLine={oneLine}
-              />
-            ))}
+            <HomeChatSteps items={regular} renderCard={renderCard} oneLine={oneLine} />
           </div>
         )}
       </div>

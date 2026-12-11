@@ -163,6 +163,7 @@ module.exports = {
     register(cb) {
       this.registered.push(cb);
     }
+    setEphemeralState() {}
   },
   Notice: jest.fn().mockImplementation(function (message) {
     this.message = message;
