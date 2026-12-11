@@ -542,7 +542,9 @@ function CopilotHomeInternal({
               ) : (
                 <>
                   {homeChatCount > 0 ? (
-                    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-justify-end tw-px-2">
+                    // More chats in play than fit scroll, starting from the chats that need the user at the top.
+                    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+                    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-px-2 [justify-content:safe_flex-end]">
                       <CopilotHomeChats
                         {...chatData}
                         picks={picks}
