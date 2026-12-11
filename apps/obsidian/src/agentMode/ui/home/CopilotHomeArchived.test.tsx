@@ -106,6 +106,16 @@ describe("CopilotHomeArchived", () => {
       );
     });
 
+    it(`lets the list's place shrink to 78px in a short pane, the board's 120px less the top row above it, so a pane under 322px keeps the input below it whole (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
+      const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      const place = () => history().parentElement!.parentElement!;
+      expect(place().className).toContain("tw-min-h-[120px]");
+
+      rerender({ oneLine: true });
+      expect(place().className).toContain("tw-min-h-[78px]");
+      expect(place().className).not.toContain("tw-min-h-[120px]");
+    });
+
     it(`opens in the list's place with a back row named History that has the keyboard, and the back row returns to the list with the keyboard on History (${ISSUE_1134})`, () => {
       renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
 
