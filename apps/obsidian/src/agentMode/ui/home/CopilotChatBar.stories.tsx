@@ -109,7 +109,7 @@ function ChatStory({ otherChats, waiting, listOpen, ...bar }: ChatStoryProps) {
           ) : null
         }
       />
-      <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-3 tw-p-2 tw-text-ui-small">
+      <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-3 tw-px-2 tw-pb-2 tw-pt-4 tw-text-ui-small">
         <div className="tw-self-end tw-rounded-md tw-bg-secondary-alt tw-px-3 tw-py-2 tw-text-normal">
           Tighten the pricing page copy
         </div>
