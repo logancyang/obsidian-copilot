@@ -1,3 +1,4 @@
+import { HomeChatSteps } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
@@ -7,7 +8,6 @@ import {
 } from "@/agentMode/ui/RecentChatCard";
 import { HOME_ROW_BUTTON_CLASS, RowActionButton } from "@/agentMode/ui/RecentChatMenu";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
-import { useIncrementalPaging } from "@/hooks/useIncrementalPaging";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { ArchiveRestore, ChevronLeft, ChevronRight, Folder, History } from "lucide-react";
@@ -88,7 +88,7 @@ function ArchivedChatRow({
   return (
     <div
       ref={rootRef}
-      data-recent-chat-card=""
+      data-recent-chat-card={item.id}
       className="tw-group tw-relative tw-flex tw-shrink-0 tw-items-center tw-rounded-[6px] focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover"
     >
       <button
@@ -156,9 +156,7 @@ function ArchivedList({
     () => [...chats].sort((a, b) => chatLastMessageAt(b) - chatLastMessageAt(a)),
     [chats]
   );
-  const { displayCount, sentinelRef } = useIncrementalPaging(sortedChats.length, "");
   const shownProjects = allProjects ? sortedProjects : sortedProjects.slice(0, SHOWN_PROJECTS);
-  const shownChats = sortedChats.slice(0, displayCount);
   useLayoutEffect(() => {
     if (!allProjects) return;
     const revealed = projectsRef.current?.querySelectorAll<HTMLElement>(
@@ -201,19 +199,20 @@ function ArchivedList({
         </>
       )}
       <div className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
-        {shownChats.map((item) => (
-          <ArchivedChatRow
-            key={item.id}
-            item={item}
-            teammate={getTeammate(item)}
-            onOpen={onOpen}
-            onUnarchive={onUnarchive}
-            onFocusLost={onFocusLost}
-          />
-        ))}
-        {shownChats.length < sortedChats.length && (
-          <div ref={sentinelRef} className="tw-h-1 tw-shrink-0" aria-hidden="true" />
-        )}
+        <HomeChatSteps
+          items={sortedChats}
+          renderCard={(item) => (
+            <ArchivedChatRow
+              key={item.id}
+              item={item}
+              teammate={getTeammate(item)}
+              onOpen={onOpen}
+              onUnarchive={onUnarchive}
+              onFocusLost={onFocusLost}
+            />
+          )}
+          oneLine
+        />
       </div>
     </>
   );
@@ -265,7 +264,9 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
       >
         {list}
         <HistoryRow buttonRef={historyRef} onClick={() => setView("history")} />
-        {!list && <CopilotHomeGreeting />}
+        {/* The greeting keeps no place to come back to, so History drops it instead of hiding it, and nothing in it
+            can show through the archived rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+        {!list && view !== "history" && <CopilotHomeGreeting />}
       </div>
       {view === "history" && (
         <div
