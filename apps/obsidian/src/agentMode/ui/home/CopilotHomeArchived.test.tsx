@@ -133,7 +133,6 @@ function manyArchived(count: number): ChatHistoryItem[] {
 
 describe("CopilotHomeArchived", () => {
   beforeEach(() => {
-    jest.spyOn(Date, "now").mockReturnValue(NOW);
     observed = [];
     listEndStaysInView = false;
     jest.spyOn(Date, "now").mockReturnValue(NOW);
@@ -143,7 +142,6 @@ describe("CopilotHomeArchived", () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
     window.IntersectionObserver = RealIntersectionObserver;
     jest.restoreAllMocks();
   });
