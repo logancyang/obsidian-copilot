@@ -11,6 +11,7 @@ import {
   CopilotHomePageHeader,
 } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
+import { CopilotChatBarChats } from "@/agentMode/ui/home/CopilotChatBarChats";
 import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import {
@@ -21,7 +22,6 @@ import {
 import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
-import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
 import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
 import {
@@ -159,9 +159,9 @@ function useMinuteNow(): number {
   return now;
 }
 
-// All chats returns to the page that opened it; the chat's Chats list will open it too.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-type AllChatsReturn = "home";
+// All chats returns to the page that opened it: the home, or the chat whose Chats list opened it.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+type AllChatsReturn = "home" | "chat";
 type HomePage = { page: "home" } | { page: "all" | "archive"; backTo: AllChatsReturn };
 const HOME_PAGE: HomePage = { page: "home" };
 const NO_CHAT_IDS: ReadonlySet<string> = new Set();
@@ -217,33 +217,34 @@ function CopilotHomeInternal({
   const allChatsLinkRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const shownPage = useRef(view.page);
-  // Opening All chats or the archive puts the keyboard on Back, and leaving All chats puts it back on the link that
-  // opened it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-  useLayoutEffect(() => {
-    const was = shownPage.current;
-    shownPage.current = view.page;
-    if (was === view.page) return;
-    if (view.page === "home") allChatsLinkRef.current?.focus();
-    else if (was === "home" || view.page === "archive") backRef.current?.focus();
-  }, [view.page]);
-  const goBack = () => {
-    if (view.page === "archive") setView({ page: "all", backTo: view.backTo });
-    else setView(HOME_PAGE);
-  };
-  const focusBack = useCallback(() => backRef.current?.focus(), []);
   // A chat archived or deleted from the home hands the keyboard to the chat that takes its place, or else to All chats.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   const focusAllChats = useCallback(() => {
     if (allChatsLinkRef.current) allChatsLinkRef.current.focus();
     else focusInput();
   }, [focusInput]);
+  // Opening All chats or the archive puts the keyboard on Back, and leaving All chats puts it back on the link that
+  // opened it, or in the input of the chat it was opened from. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+  useLayoutEffect(() => {
+    const was = shownPage.current;
+    shownPage.current = view.page;
+    if (was === view.page) return;
+    if (view.page === "home") focusAllChats();
+    else if (was === "home" || view.page === "archive") backRef.current?.focus();
+  }, [view.page, focusAllChats]);
+  const goBack = () => {
+    if (view.page === "archive") setView({ page: "all", backTo: view.backTo });
+    else setView(HOME_PAGE);
+  };
+  const focusBack = useCallback(() => backRef.current?.focus(), []);
   const oneLine = useIsShorterThan(rootEl, SHORT_PANE_PX);
   const activeSession = manager.getActiveSession();
   const isLanding = !activeSession?.hasUserVisibleMessages();
   // A chat opened from All chats replaces the home, and coming back from it starts at the home.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-  if (!isLanding && view.page !== "home") setView(HOME_PAGE);
+  if (!isLanding && view.page !== "home" && view.backTo === "home") setView(HOME_PAGE);
   const allChats = view.page !== "home";
+  const chatCovered = !isLanding && allChats;
   const chatLabel = useChatLabel(activeSession);
   const projectId = manager.getActiveProjectId();
   const project = useProject(projectId);
@@ -321,6 +322,15 @@ function CopilotHomeInternal({
     },
     [focusOpenedChat, openChat]
   );
+  // All chats opened over a chat stays up while the chosen chat loads, then gives way to it, even when it is that chat.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+  const openFromAllChats = useCallback(
+    (id: string) => {
+      focusOpenedChat();
+      void openChat(id).then(() => setView(HOME_PAGE));
+    },
+    [focusOpenedChat, openChat]
+  );
   const teammateBySlug = useMemo(
     () =>
       new Map<string, RecentChatCardTeammate>(
@@ -341,10 +351,6 @@ function CopilotHomeInternal({
     [...chatHistoryItems, ...archivedChatItems].find((item) => chatIds.includes(item.id))?.title ??
     "";
   const openChatIdsKey = chatIds.join("\n");
-  const otherChats = useMemo(() => {
-    const openChat = new Set(openChatIdsKey.split("\n"));
-    return chatHistoryItems.filter((item) => !openChat.has(item.id));
-  }, [chatHistoryItems, openChatIdsKey]);
   const now = useMinuteNow();
   const [homeLayoutEl, setHomeLayoutEl] = useState<HTMLDivElement | null>(null);
   const candidates = useMemo(
@@ -361,10 +367,11 @@ function CopilotHomeInternal({
   const room = useHomeChatRoom(homeLayoutEl, history.historyLoaded && laidOut);
   const picks = useMemo(() => pickHomeChats({ ...candidates, room }), [candidates, room]);
   const homeChatCount = picks.needYou.length + picks.pinned.length + picks.recent.length;
-  const needYouCount = useMemo(
-    () => groupHomeChats(otherChats, chatData.live).needYou.length,
-    [otherChats, chatData.live]
+  const chatsCandidates = useMemo(
+    () => ({ ...candidates, leaveOut: new Set(openChatIdsKey.split("\n")) }),
+    [candidates, openChatIdsKey]
   );
+  const needYouCount = pickHomeChats({ ...chatsCandidates, room: 0 }).needYouCount;
   const chatTeammateSlug = activeSession?.agentSlug;
   const openTeammate = profile.lockedRoster?.onOpen ?? profile.open;
   const { closeSession } = history;
@@ -408,6 +415,56 @@ function CopilotHomeInternal({
   );
   const openSettings = (ownerWindow: Window) => plugin.openCopilotSettings(ownerWindow);
   const openSearch = safeAsyncHandler(() => plugin.openCopilotSearch());
+  const allChatsBackTo = view.page === "home" ? "home" : view.backTo;
+  const allChatsPage = (input: React.ReactNode) => (
+    <CopilotHomeLayout
+      input={input}
+      below={
+        <>
+          <AllChatsSearchRow
+            search={<CopilotHomeSearchField onOpen={openSearch} />}
+            filter={
+              <CopilotHomeFilter
+                filter={chatFilter}
+                onChange={setChatFilter}
+                teammates={teammates.agents}
+                projects={newChatProject.projects}
+                container={rootEl}
+              />
+            }
+          />
+          {/* A filter that leaves nothing keeps Archive as the list's one row, as when every chat is archived.
+              https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}
+          <CopilotHomeArchived
+            list={
+              filtered.listed.length > 0 && (
+                // A pick lists other chats, so the list starts over at its first step at the top instead of
+                // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
+                <CopilotHomeChats
+                  key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
+                  {...chatData}
+                  items={filtered.listed}
+                  getTeammate={getTeammate}
+                  projectNamesById={projectNamesById}
+                  onOpen={openFromAllChats}
+                  onFocusLost={focusBack}
+                  oneLine={oneLine}
+                />
+              )
+            }
+            chats={filtered.archived}
+            getTeammate={getTeammate}
+            onOpen={openFromAllChats}
+            onUnarchive={unarchiveChat}
+            opened={view.page === "archive"}
+            onOpenArchive={() => setView({ page: "archive", backTo: allChatsBackTo })}
+            onFocusLost={focusBack}
+            oneLine={oneLine}
+          />
+        </>
+      }
+    />
+  );
 
   return (
     <CopilotHomeFrame
@@ -438,6 +495,20 @@ function CopilotHomeInternal({
         goBack();
       }}
     >
+      {chatCovered && (
+        // All chats opened from a chat's Chats list covers the chat, hidden and kept as it was for Back to return to.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+        <div className="tw-absolute tw-inset-0 tw-flex tw-flex-col [&~*]:tw-invisible">
+          <CopilotHomePageHeader
+            title={view.page === "all" ? "All chats" : "Archive"}
+            backRef={backRef}
+            onBack={goBack}
+          />
+          <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-px-2">
+            {allChatsPage(null)}
+          </div>
+        </div>
+      )}
       {profile.cover(
         <AgentChatView
           backend={backend}
@@ -476,7 +547,7 @@ function CopilotHomeInternal({
           }
           transcriptClassName="tw-pt-3"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
-          topBar={(startNewChat, inputBoxRef) =>
+          topBar={(startNewChat) =>
             activeSession && (
               // A chat link or command swaps the chat without a pick from the list, so each chat gets a fresh bar with its list closed.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
@@ -488,24 +559,24 @@ function CopilotHomeInternal({
                 onBack={() => void startNewChat()}
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
                 needYouCount={needYouCount}
-                inputBoxRef={inputBoxRef}
-                chats={(closeList) =>
-                  otherChats.length > 0 ? (
-                    <CopilotHomeChats
-                      {...chatData}
-                      items={otherChats}
-                      getTeammate={getTeammate}
-                      projectNamesById={projectNamesById}
-                      onOpen={(id) => {
-                        closeList();
-                        openListedChat(id);
-                      }}
-                      onFocusLost={focusInput}
-                      overChat
-                      oneLine={oneLine}
-                    />
-                  ) : null
-                }
+                chats={(closeList, room) => (
+                  <CopilotChatBarChats
+                    {...chatData}
+                    candidates={chatsCandidates}
+                    room={room}
+                    oneLine={oneLine}
+                    getTeammate={getTeammate}
+                    projectNamesById={projectNamesById}
+                    onOpen={(id) => {
+                      closeList();
+                      openListedChat(id);
+                    }}
+                    onOpenAllChats={() => {
+                      closeList();
+                      setView({ page: "all", backTo: "chat" });
+                    }}
+                  />
+                )}
               />
             )
           }
@@ -567,53 +638,7 @@ function CopilotHomeInternal({
                 }
               />
             ) : (
-              <CopilotHomeLayout
-                input={input}
-                below={
-                  <>
-                    <AllChatsSearchRow
-                      search={<CopilotHomeSearchField onOpen={openSearch} />}
-                      filter={
-                        <CopilotHomeFilter
-                          filter={chatFilter}
-                          onChange={setChatFilter}
-                          teammates={teammates.agents}
-                          projects={newChatProject.projects}
-                          container={rootEl}
-                        />
-                      }
-                    />
-                    {/* A filter that leaves nothing keeps Archive as the list's one row, as when every chat is archived.
-                        https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}
-                    <CopilotHomeArchived
-                      list={
-                        filtered.listed.length > 0 && (
-                          // A pick lists other chats, so the list starts over at its first step at the top instead of
-                          // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
-                          <CopilotHomeChats
-                            key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
-                            {...chatData}
-                            items={filtered.listed}
-                            getTeammate={getTeammate}
-                            projectNamesById={projectNamesById}
-                            onOpen={openListedChat}
-                            onFocusLost={focusBack}
-                            oneLine={oneLine}
-                          />
-                        )
-                      }
-                      chats={filtered.archived}
-                      getTeammate={getTeammate}
-                      onOpen={openListedChat}
-                      onUnarchive={unarchiveChat}
-                      opened={view.page === "archive"}
-                      onOpenArchive={() => setView({ page: "archive", backTo: view.backTo })}
-                      onFocusLost={focusBack}
-                      oneLine={oneLine}
-                    />
-                  </>
-                }
-              />
+              allChatsPage(input)
             )
           }
         />

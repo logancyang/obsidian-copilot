@@ -12,15 +12,7 @@ import type { HomeChatPicks } from "@/agentMode/ui/home/homeChatPicks";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { AppContext } from "@/context";
 import type CopilotPlugin from "@/main";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
 
@@ -226,27 +218,6 @@ describe("CopilotHomeChats", () => {
       expect(cardTitles(container)).toEqual(["unread", "waiting", "read new", "read old"]);
     });
 
-    it(`insets both groups 6px rather than 8px when the list opens over a chat from Chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1136)`, () => {
-      const items = [chat("unread", { unread: true }), chat("read")];
-      const { unmount } = renderList({ items });
-      const insets = () => [
-        screen.getByRole("region", { name: "1 needs you" }).className,
-        document.querySelector("[data-recent-chat-list] > div")!.className,
-      ];
-      expect(insets()).toEqual([
-        expect.stringContaining("tw-mx-2"),
-        expect.stringContaining("tw-px-2"),
-      ]);
-      unmount();
-
-      renderList({ items, overChat: true });
-
-      expect(insets()).toEqual([
-        expect.stringMatching(/tw-mx-1\.5.*tw-mt-1\.5/),
-        expect.stringContaining("tw-px-1.5"),
-      ]);
-    });
-
     it(`heads a group of one chat "1 needs you" (${ISSUE_1134})`, () => {
       renderList({ items: [chat("unread", { unread: true })] });
 
@@ -368,8 +339,8 @@ describe("CopilotHomeChats", () => {
       const regular = container.querySelector("[data-recent-chat-list] > div")!;
 
       expect(cardTitles(container)).toEqual(["unread", "read"]);
-      expect(group.className).toEqual(
-        expect.stringMatching(/tw-bg-modifier-hover.*tw-mb-0 tw-py-0/)
+      expect(group.className.split(" ")).toEqual(
+        expect.arrayContaining(["tw-bg-modifier-hover", "tw-mb-0", "tw-py-0"])
       );
       expect(group.lastElementChild!.className).toContain("tw-gap-0 tw-pb-0.5");
       expect(regular.className).toContain("tw-gap-0 tw-pb-0.5 tw-pt-0");
@@ -529,19 +500,14 @@ describe("CopilotHomeChats", () => {
       expect(screen.queryByText("Two headlines.")).toBeNull();
     });
 
-    it(`in All chats, tints each chat that needs the user as the home does, and over a chat keeps them in one shaded group (${ISSUE_1146})`, () => {
-      const items = [chat("unread", { unread: true })];
-      const tint = () =>
+    it(`in All chats, tints each chat that needs the user as the home does (${ISSUE_1146})`, () => {
+      renderList({ items: [chat("unread", { unread: true })] });
+
+      expect(
         screen
           .getByRole("region", { name: "1 needs you" })
-          .querySelector("[data-recent-chat-card]")!
-          .parentElement!.className.includes("--color-blue");
-      renderList({ items });
-      expect(tint()).toBe(true);
-      cleanup();
-
-      renderList({ items, overChat: true });
-      expect(tint()).toBe(false);
+          .querySelector("[data-recent-chat-card]")!.parentElement!.className
+      ).toContain("--color-blue");
     });
 
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {

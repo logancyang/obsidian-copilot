@@ -1,6 +1,6 @@
 import { CopilotChatBar, type CopilotChatBarProps } from "@/agentMode/ui/home/CopilotChatBar";
-import { CopilotHomeChats } from "@/agentMode/ui/home/CopilotHomeChats";
-import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
+import { CopilotChatBarChats } from "@/agentMode/ui/home/CopilotChatBarChats";
+import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -56,6 +56,23 @@ const NEWSLETTER = chat("newsletter", 45, {
   agent: "coco",
   reply: { kind: "reply", text: "The draft is in Newsletter/December.md.", images: [] },
 });
+const INTERVIEW = chat("interview", 60 * 24 * 5, {
+  title: "Interview guide for churned users",
+  agent: "maya",
+  pinnedAt: Date.now(),
+});
+const CHECKLIST = chat("checklist", 60 * 24 * 14, {
+  title: "Launch checklist",
+  agent: "coco",
+  projectId: "fall",
+  pinnedAt: Date.now() - MINUTE,
+});
+const ROADMAP = chat("roadmap", 60 * 3, { title: "Push back on the Q1 roadmap", agent: "maya" });
+const OFFSITE = chat("offsite", 60 * 8, {
+  title: "Plan the offsite agenda",
+  agent: "maya",
+  projectId: "fall",
+});
 const WEEKLY = chat("weekly", 60 * 5, {
   title: "Weekly review template",
   reply: {
@@ -65,49 +82,51 @@ const WEEKLY = chat("weekly", 60 * 5, {
   },
 });
 
-interface ChatStoryProps extends Omit<
-  CopilotChatBarProps,
-  "needYouCount" | "chats" | "inputBoxRef"
-> {
+interface ChatStoryProps extends Omit<CopilotChatBarProps, "needYouCount" | "chats"> {
   otherChats: readonly ChatHistoryItem[];
   waiting: readonly string[];
+  running: readonly string[];
   listOpen: boolean;
+  oneLine: boolean;
 }
 
-function ChatStory({ otherChats, waiting, listOpen, ...bar }: ChatStoryProps) {
+function ChatStory({ otherChats, waiting, running, listOpen, oneLine, ...bar }: ChatStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const inputBoxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (listOpen) ref.current?.querySelector<HTMLElement>("[aria-haspopup=dialog]")?.click();
   }, [listOpen]);
-  const live = useMemo(
-    () => ({ waiting: new Set(waiting), running: NONE, attention: NONE }),
-    [waiting]
+  const candidates = useMemo(
+    () => ({
+      items: otherChats,
+      live: { waiting: new Set(waiting), running: new Set(running), attention: NONE },
+      nowMs: Date.now(),
+      leaveOut: NONE,
+      archivedCount: 0,
+    }),
+    [otherChats, waiting, running]
   );
   return (
     <div ref={ref} className="tw-relative tw-flex tw-size-full tw-flex-col">
       <CopilotChatBar
         {...bar}
-        needYouCount={groupHomeChats(otherChats, live).needYou.length}
-        inputBoxRef={inputBoxRef}
-        chats={(closeList) =>
-          otherChats.length > 0 ? (
-            <CopilotHomeChats
-              items={otherChats}
-              live={live}
-              openChatIds={NONE}
-              getTeammate={(item) => (item.agent ? TEAMMATES[item.agent] : undefined)}
-              projectNamesById={{}}
-              actions={inertChatActions()}
-              resolveImageSrc={() => undefined}
-              onOpen={closeList}
-              onOpenFile={() => {}}
-              onMarkRead={() => {}}
-              onFocusLost={() => {}}
-              overChat
-            />
-          ) : null
-        }
+        needYouCount={pickHomeChats({ ...candidates, room: 0 }).needYouCount}
+        chats={(closeList, room) => (
+          <CopilotChatBarChats
+            candidates={candidates}
+            room={room}
+            oneLine={oneLine}
+            live={candidates.live}
+            openChatIds={NONE}
+            getTeammate={(item) => (item.agent ? TEAMMATES[item.agent] : undefined)}
+            projectNamesById={{ fall: "Fall launch" }}
+            actions={inertChatActions()}
+            resolveImageSrc={() => undefined}
+            onOpen={closeList}
+            onOpenFile={() => {}}
+            onMarkRead={() => {}}
+            onOpenAllChats={closeList}
+          />
+        )}
       />
       <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-gap-3 tw-px-2 tw-pb-2 tw-pt-4 tw-text-ui-small">
         <div className="tw-self-end tw-rounded-md tw-bg-secondary-alt tw-px-3 tw-py-2 tw-text-normal">
@@ -118,10 +137,7 @@ function ChatStory({ otherChats, waiting, listOpen, ...bar }: ChatStoryProps) {
           move the comparison table below the fold.
         </div>
       </div>
-      <div
-        ref={inputBoxRef}
-        className="tw-mx-2 tw-mb-2 tw-min-h-[78px] tw-rounded-md tw-border tw-border-solid tw-border-border tw-p-3 tw-text-ui-small tw-text-faint"
-      >
+      <div className="tw-mx-2 tw-mb-2 tw-min-h-[78px] tw-rounded-md tw-border tw-border-solid tw-border-border tw-p-3 tw-text-ui-small tw-text-faint">
         Ask anything
       </div>
     </div>
@@ -137,9 +153,11 @@ const meta = {
     teammate: TEAMMATES.coco,
     onBack: () => undefined,
     onOpenProfile: () => undefined,
-    otherChats: [LAUNCH, SOURCES, NEWSLETTER, WEEKLY],
+    otherChats: [LAUNCH, SOURCES, INTERVIEW, CHECKLIST, NEWSLETTER, ROADMAP, WEEKLY, OFFSITE],
     waiting: [LAUNCH.id],
+    running: [NEWSLETTER.id],
     listOpen: false,
+    oneLine: false,
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<ChatStoryProps>;
@@ -155,6 +173,17 @@ export const TeammateChat: Story = {};
 
 export const ListOpenTwoNeedYou: Story = {
   args: { listOpen: true },
+};
+
+export const ListOpenShortPane: Story = {
+  args: { listOpen: true, oneLine: true },
+};
+
+export const ListOpenNothingNeedsYou: Story = {
+  args: {
+    otherChats: [INTERVIEW, CHECKLIST, NEWSLETTER, ROADMAP, WEEKLY, OFFSITE],
+    listOpen: true,
+  },
 };
 
 export const ListOpenNoOtherChats: Story = {

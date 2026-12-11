@@ -13,12 +13,15 @@ import React, { useEffect } from "react";
 
 const mockFocusInput = jest.fn();
 const mockStartNewChat = jest.fn(async () => {});
-const NO_INPUT_BOX = { current: null };
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
-    {props.topBar?.(mockStartNewChat, NO_INPUT_BOX)}
+    {props.topBar?.(mockStartNewChat)}
     {props.aboveChat}
-    {props.renderStartScreen?.(<div data-testid="composer" className={props.composerClassName} />)}
+    {props.manager?.getActiveSession()?.hasUserVisibleMessages()
+      ? null
+      : props.renderStartScreen?.(
+          <div data-testid="composer" className={props.composerClassName} />
+        )}
   </div>
 ));
 function MockChatView(props: Partial<AgentChatViewProps>) {
@@ -1219,33 +1222,102 @@ describe("CopilotHome", () => {
       expect(chatsButton().textContent).toBe("Chats2 need you");
     });
 
-    it(`lists under Chats the other chats in the home's groups, without the open chat, archived chats or Archive (${ISSUE_1136})`, async () => {
+    it(`lists under Chats the home's list by the home's rule, leaving out the open chat: the chats that need the user under "2 need you", then Pinned, then Recent, then All chats, with no archived chat and no Archive (${ISSUE_1136})`, async () => {
       listOtherChats();
+      HISTORY.chatHistoryItems.push(
+        listedChat({ id: "chats/guide.md", title: "Interview guide", pinnedAt: NOW })
+      );
       renderHome(true);
 
       const list = await openChats();
 
-      expect(list.getByText("2 need you")).toBeTruthy();
-      const titles = list
-        .getAllByRole("button")
-        .map((button) => button.textContent ?? "")
-        .filter((text) => /Launch plan|Q3 budget|Meeting notes/.test(text));
-      expect(titles).toHaveLength(3);
+      const titles = (name: string) =>
+        Array.from(
+          list
+            .getByRole("region", { name })
+            .querySelectorAll("[data-recent-chat-card] > button .tw-truncate")
+        ).map((title) => title.textContent);
+      expect(titles("2 need you")).toEqual(["Launch plan", "Q3 budget"]);
+      expect(titles("Pinned")).toEqual(["Interview guide"]);
+      expect(titles("Recent")).toEqual(["Meeting notes"]);
+      expect(list.getAllByRole("button").at(-1)).toBe(
+        list.getByRole("button", { name: "All chats" })
+      );
       expect(list.queryByText("Pricing page copy")).toBeNull();
       expect(list.queryByText("Hand archived")).toBeNull();
       expect(list.queryByRole("button", { name: "Archive" })).toBeNull();
       closeChats();
     });
 
-    it(`lists the other chats under Chats on one line too in a pane shorter than 600px (${ISSUE_1140})`, async () => {
+    it(`lists the other chats under Chats on one line too in a pane shorter than 600px (${ISSUE_1136})`, async () => {
       listOtherChats();
       paneHeight = 400;
       renderHome(true);
 
       const list = await openChats();
 
-      expect(list.getByRole("button", { name: /Launch plan/ }).className).toContain("tw-h-[30px]");
+      expect(list.getByRole("button", { name: /Launch plan/ }).className).toContain("tw-h-9");
       closeChats();
+    });
+
+    function pageHeading(): HTMLElement | null {
+      return screen.queryByRole("heading", { name: "All chats" });
+    }
+
+    function pageBack(): HTMLElement {
+      return within(pageHeading()!.parentElement!).getByRole("button", { name: "Back" });
+    }
+
+    function page() {
+      return within(pageHeading()!.parentElement!.parentElement!);
+    }
+
+    function chatHidden(chatView: HTMLElement): boolean {
+      const cover = pageHeading()?.parentElement?.parentElement;
+      return (
+        !!cover?.className.includes("[&~*]:tw-invisible") &&
+        !!cover.nextElementSibling?.contains(chatView)
+      );
+    }
+
+    it(`opens All chats over the chat from the link under Chats with the keyboard on Back, and Back or Escape there returns to the same chat with the cursor in its input (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      renderHome(true);
+      const chatView = screen.getByTestId("chat-view");
+
+      fireEvent.click((await openChats()).getByRole("button", { name: "All chats" }));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(pageHeading()).toBeTruthy();
+      expect(document.activeElement).toBe(pageBack());
+      expect(page().getByRole("button", { name: "Search chats" })).toBeTruthy();
+      expect(page().getByRole("button", { name: /Q3 budget/ })).toBeTruthy();
+      expect(chatHidden(chatView)).toBe(true);
+
+      fireEvent.click(pageBack());
+      expect(pageHeading()).toBeNull();
+      expect(screen.getByTestId("chat-view")).toBe(chatView);
+      expect(chatHidden(chatView)).toBe(false);
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
+
+      fireEvent.click((await openChats()).getByRole("button", { name: "All chats" }));
+      fireEvent.keyDown(pageBack(), { key: "Escape" });
+      expect(pageHeading()).toBeNull();
+      expect(mockFocusInput).toHaveBeenCalledTimes(2);
+    });
+
+    it(`shows the chat chosen in All chats opened from Chats in All chats' place once it opens (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      renderHome(true);
+      fireEvent.click((await openChats()).getByRole("button", { name: "All chats" }));
+
+      fireEvent.click(page().getByRole("button", { name: /Q3 budget/ }));
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/budget.md");
+      expect(pageHeading()).toBeTruthy();
+
+      await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
+
+      expect(pageHeading()).toBeNull();
     });
 
     it(`opens the chat chosen under Chats and closes the list (${ISSUE_1136})`, async () => {

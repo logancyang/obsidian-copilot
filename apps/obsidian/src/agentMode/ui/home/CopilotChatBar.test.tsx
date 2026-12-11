@@ -5,7 +5,6 @@ import React from "react";
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const MAYA = { name: "Maya", faceSrc: "app://faces/maya", title: "Research partner" };
 
-const NO_INPUT_BOX = { current: null };
 const pickedChats: string[] = [];
 function listOfOneChat(closeList: () => void): React.ReactNode {
   return (
@@ -39,7 +38,6 @@ function renderBar(props: Partial<CopilotChatBarProps> = {}) {
       onOpenProfile={onOpenProfile}
       needYouCount={0}
       chats={listOfOneChat}
-      inputBoxRef={NO_INPUT_BOX}
       {...props}
       {...next}
     />
@@ -183,7 +181,7 @@ describe("CopilotChatBar", () => {
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
 
-    it(`lets the list reach no lower than 8px above the chat's input box, so a long list scrolls instead of covering it (${ISSUE})`, async () => {
+    it(`drops the list from the bar's right end, 8px in from the pane's side, 460px wide or the bar's width less 16px, and hands its chats the room from 6px under the bar down to 8px above the pane's bottom, over the input (${ISSUE})`, async () => {
       const rect = (top: number, bottom: number) =>
         ({
           top,
@@ -198,31 +196,32 @@ describe("CopilotChatBar", () => {
       const viewport = jest
         .spyOn(document.documentElement, "clientHeight", "get")
         .mockReturnValue(800);
-      const inputBox = document.createElement("div");
-      jest.spyOn(inputBox, "getBoundingClientRect").mockReturnValue(rect(600, 708));
-      const { container } = renderBar({ inputBoxRef: { current: inputBox } });
+      const rooms: Array<HTMLElement | null> = [];
+      const { container } = renderBar({
+        chats: (_closeList, room) => {
+          rooms.push(room);
+          return <button type="button">Launch plan</button>;
+        },
+      });
       jest.spyOn(container, "getBoundingClientRect").mockReturnValue(rect(0, 716));
       jest.spyOn(container, "clientHeight", "get").mockReturnValue(716);
-      jest.spyOn(bar(), "getBoundingClientRect").mockReturnValue(rect(0, 34));
+      jest.spyOn(bar(), "getBoundingClientRect").mockReturnValue(rect(0, 42));
 
       await openChats();
 
+      const list = screen.getByRole("dialog");
       await waitFor(() =>
-        expect(
-          screen
-            .getByRole("dialog")
-            .parentElement!.style.getPropertyValue("--radix-popper-available-height")
-        ).toBe("556px")
+        expect(list.parentElement!.style.getPropertyValue("--radix-popper-available-height")).toBe(
+          "660px"
+        )
       );
+      expect(list.getAttribute("data-align")).toBe("end");
+      expect(list.className).toContain(
+        "tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))]"
+      );
+      expect(list.className).toContain("tw-h-[var(--radix-popover-content-available-height)]");
+      expect(rooms.at(-1)).toBe(list);
       viewport.mockRestore();
-    });
-
-    it(`says No other chats when the open chat is the only one (${ISSUE})`, async () => {
-      renderBar({ chats: () => null });
-
-      await openChats();
-
-      expect(screen.getByText("No other chats")).toBeTruthy();
     });
 
     it(`closes the list when a chat in it is chosen, without taking the focus back to Chats from the chosen chat's input (${ISSUE})`, async () => {
