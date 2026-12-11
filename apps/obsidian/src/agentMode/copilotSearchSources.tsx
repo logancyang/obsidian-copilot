@@ -26,7 +26,6 @@ import { DateTime } from "luxon";
 import { type App, Notice } from "obsidian";
 import React, { type ReactElement } from "react";
 
-export const ARCHIVED_CHAT_TAG = "Archived";
 const RECENT_CHATS_SHOWN = 5;
 // A one-letter query can match thousands of chats and every listed row renders, so the window lists the newest matches only.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
@@ -84,6 +83,7 @@ function action(
     icon,
     title,
     tags: NO_TAGS,
+    archived: false,
     time: null,
     meta: "Action",
     body,
@@ -133,7 +133,8 @@ export async function createCopilotSearchHome(
         <CopilotBrandIcon className={ICON_CLASS} />
       ),
       title: chat.title,
-      tags: [...(project ? [project] : []), ...(isArchived(chat) ? [ARCHIVED_CHAT_TAG] : [])],
+      tags: project ? [project] : NO_TAGS,
+      archived: isArchived(chat),
       time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
       meta: [
         teammate?.name ?? "Copilot",

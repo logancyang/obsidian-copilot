@@ -1,6 +1,6 @@
 import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { cn } from "@/lib/utils";
-import { CircleX, File, LoaderCircle, Search } from "lucide-react";
+import { Archive, CircleX, File, LoaderCircle, Search } from "lucide-react";
 import React, { useEffect, useId, useRef } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
@@ -18,6 +18,7 @@ export interface CopilotSearchEntry {
   readonly icon: React.ReactNode;
   readonly title: string;
   readonly tags: readonly string[];
+  readonly archived: boolean;
   readonly time: string | null;
   readonly meta: string;
   readonly body: string | null;
@@ -176,7 +177,13 @@ function EntryRowText({ entry }: { entry: CopilotSearchEntry }) {
           </span>
         ))}
         {entry.time && (
-          <span className="tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted">
+          <span className="tw-ml-auto tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-2 tw-text-ui-smaller tw-text-muted">
+            {entry.archived && (
+              <span className="tw-flex tw-text-faint tw-opacity-60">
+                <Archive aria-hidden="true" className="tw-size-3" />
+                <span className="tw-sr-only">Archived</span>
+              </span>
+            )}
             {entry.time}
           </span>
         )}

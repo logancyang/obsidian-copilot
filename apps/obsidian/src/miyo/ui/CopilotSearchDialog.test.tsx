@@ -66,7 +66,8 @@ const CHAT: CopilotSearchEntry = {
   id: "Chats/launch.md",
   icon: <span data-testid="maya-face" />,
   title: "Launch email draft",
-  tags: ["Fall launch", "Archived"],
+  tags: ["Fall launch"],
+  archived: true,
   time: "3d",
   meta: "Maya · 3 days ago",
   body: "Here is a tighter draft of the launch email.",
@@ -77,6 +78,7 @@ const NEW_CHAT: CopilotSearchEntry = {
   icon: null,
   title: "New chat: launch",
   tags: [],
+  archived: false,
   time: null,
   meta: "Action",
   body: "Starts a chat and sends “launch”.",
@@ -328,6 +330,19 @@ describe("CopilotSearchDialog", () => {
       expect(within(chat).getByTestId("maya-face")).toBeTruthy();
       expect(within(chat).getByText("Fall launch").className).toContain("tw-border");
       expect(within(chat).getByText("3d").className).toContain("tw-ml-auto");
+    });
+
+    it(`marks an archived chat with a small, faded archive icon beside its time that screen readers read as Archived, instead of a badge (${HOME_ISSUE})`, () => {
+      renderDialog({ groups: GROUPS });
+
+      const [archivedChat, action] = screen.getAllByRole("option");
+      const name = within(archivedChat).getByText("Archived");
+      const marker = name.parentElement as HTMLElement;
+      expect(name.className).toBe("tw-sr-only");
+      expect(marker.querySelector("svg")?.classList).toContain("lucide-archive");
+      expect(marker.className).toContain("tw-text-faint");
+      expect(marker.parentElement).toBe(within(archivedChat).getByText("3d"));
+      expect(within(action).queryByText("Archived")).toBeNull();
     });
 
     it(`shows a group's message as one line under its heading, with no options (${HOME_ISSUE})`, () => {

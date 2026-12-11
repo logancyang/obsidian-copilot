@@ -206,12 +206,13 @@ async function scoreShown(aiScore: number): Promise<{ text: string; tone: string
 
 const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
 
-function entry(title: string, tags: readonly string[] = []): CopilotSearchEntry {
+function entry(title: string, tags: readonly string[] = [], archived = false): CopilotSearchEntry {
   return {
     id: title,
     icon: null,
     title,
     tags,
+    archived,
     time: null,
     meta: "Action",
     body: `About ${title}`,
@@ -228,7 +229,7 @@ const ACTIONS = [
 ].map((title) => entry(title));
 const CHATS = [
   entry("Launch video plan", ["Fall launch"]),
-  entry("Launch email draft", ["Archived"]),
+  entry("Launch email draft", [], true),
   entry("Pricing page copy"),
 ];
 
@@ -349,7 +350,7 @@ describe("CopilotSearchModal", () => {
         const highlighted = () => dialog(modal).getByRole("option", { selected: true }).textContent;
         expect(highlighted()).toBe("Launch video planFall launch");
         press(modal, "ArrowDown");
-        expect(highlighted()).toBe("Launch email draftArchived");
+        expect(highlighted()).toBe("Launch email draft");
         press(modal, "ArrowDown");
         expect(highlighted()).toBe("New chat: launch");
         press(modal, "ArrowDown");
@@ -443,7 +444,7 @@ describe("CopilotSearchModal", () => {
           [
             "Recent chats",
             "Launch video planFall launch",
-            "Launch email draftArchived",
+            "Launch email draft",
             "Pricing page copy",
           ],
           ["Recently edited", "Inbox"],
@@ -466,7 +467,7 @@ describe("CopilotSearchModal", () => {
         await typeAndWait(modal, "launch");
 
         expect(groups(modal)).toEqual([
-          ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
+          ["Chats", "Launch video planFall launch", "Launch email draft"],
           ["Actions", "New chat: launch"],
           [
             "Notes",
@@ -559,7 +560,7 @@ describe("CopilotSearchModal", () => {
         await searchAndWait(modal, "launch");
 
         expect(groups(modal)).toEqual([
-          ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
+          ["Chats", "Launch video planFall launch", "Launch email draft"],
           ["Actions", "New chat: launch"],
           ["Notes", "Launch planLaunch"],
         ]);
@@ -641,7 +642,7 @@ describe("CopilotSearchModal", () => {
         expect(groups(modal)).toEqual([...above, ["Notes", "Launch plan", "Shot list"]]);
         expect(placeholderRows(modal)).toBe(0);
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "Launch email draftArchived"
+          "Launch email draft"
         );
       });
 
@@ -699,7 +700,7 @@ describe("CopilotSearchModal", () => {
           await searchAndWait(modal, "launch");
 
           expect(groups(modal)).toEqual([
-            ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
+            ["Chats", "Launch video planFall launch", "Launch email draft"],
             ["Actions", "New chat: launch"],
             ["Notes", message],
           ]);

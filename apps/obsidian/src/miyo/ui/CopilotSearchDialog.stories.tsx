@@ -106,6 +106,7 @@ function actionEntry(title: string, icon: React.ReactNode, body: string): Copilo
     icon,
     title,
     tags: [],
+    archived: false,
     time: null,
     meta: "Action",
     body,
@@ -118,13 +119,15 @@ function chatEntry(
   icon: React.ReactNode,
   tags: readonly string[],
   time: string,
-  meta: string
+  meta: string,
+  archived = false
 ): CopilotSearchEntry {
   return {
     id: title,
     icon,
     title,
     tags,
+    archived,
     time,
     meta,
     body: "Cut the settings tour and the second demo. That lands at 84 seconds, and the opening still has room for the before and after shot.",
@@ -196,8 +199,8 @@ const LAUNCH_CHATS: readonly CopilotSearchEntry[] = [
     "Maya · 12 minutes ago · needs you"
   ),
   chatEntry("Launch video plan", CHEN, ["Fall launch"], "1d", "Chen · 1 day ago"),
-  chatEntry("Launch email draft", CHEN, ["Archived"], "3d", "Chen · 3 days ago"),
-  chatEntry("Launch risks review", MAYA, ["Archived"], "1w", "Maya · 1 week ago"),
+  chatEntry("Launch email draft", CHEN, [], "3d", "Chen · 3 days ago", true),
+  chatEntry("Launch risks review", MAYA, [], "1w", "Maya · 1 week ago", true),
 ];
 
 const LAUNCH_ACTIONS: readonly CopilotSearchEntry[] = [

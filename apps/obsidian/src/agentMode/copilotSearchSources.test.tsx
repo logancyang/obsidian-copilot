@@ -187,7 +187,7 @@ describe("copilotSearchSources", () => {
       expect(titles(home.chats(""))).toEqual(["Chat 0", "Chat 1", "Chat 2", "Chat 3", "Chat 4"]);
     });
 
-    it(`matches the typed words against every chat's title in one load of every chat, marking Archived only the chats the home lists under History, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
+    it(`matches the typed words against every chat's title in one load of every chat, marking as archived only the chats the home lists under History, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
       const { manager, load } = setUp();
       const home = await load();
 
@@ -200,11 +200,11 @@ describe("copilotSearchSources", () => {
         "Launch retro",
         "Launch email draft",
       ]);
-      expect(matches.map(({ tags }) => tags)).toEqual([
-        [],
-        ["Fall launch"],
-        ["Old launch"],
-        ["Archived"],
+      expect(matches.map(({ tags, archived }) => ({ tags, archived }))).toEqual([
+        { tags: [], archived: false },
+        { tags: ["Fall launch"], archived: false },
+        { tags: ["Old launch"], archived: false },
+        { tags: [], archived: true },
       ]);
     });
 
