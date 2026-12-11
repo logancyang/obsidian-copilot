@@ -6,7 +6,7 @@ import {
 } from "@/miyo/fileNameMatcher";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
-import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
+import { getMiyoFolderName, getVaultRelativeMiyoPath, miyoChunkBody } from "@/miyo/miyoUtils";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import { getCopilotOwnedFolders, matchSystemRoots } from "@/search/searchUtils";
 import { type CopilotSettings, getSettings } from "@/settings/model";
@@ -19,6 +19,7 @@ export interface NoteMatch {
   readonly file: TFile;
   readonly miyoScore: number | null;
   readonly snippet: string | null;
+  readonly passage?: string;
   readonly aiScore?: number;
 }
 
@@ -66,7 +67,12 @@ export async function searchNotesWithMiyo(
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     if (!(file instanceof TFile) || isHiddenFromSearch(app, path)) continue;
-    matches.push({ file, miyoScore: result.score, snippet: result.snippet ?? null });
+    matches.push({
+      file,
+      miyoScore: result.score,
+      snippet: result.snippet ?? null,
+      passage: miyoChunkBody(result.chunk_text),
+    });
   }
   return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
 }
