@@ -136,6 +136,7 @@ describe("CopilotHomeArchived", () => {
     jest.spyOn(Date, "now").mockReturnValue(NOW);
     observed = [];
     listEndStaysInView = false;
+    jest.spyOn(Date, "now").mockReturnValue(NOW);
     window.IntersectionObserver = jest.fn(
       fakeIntersectionObserver
     ) as unknown as typeof IntersectionObserver;
@@ -144,6 +145,7 @@ describe("CopilotHomeArchived", () => {
   afterEach(() => {
     jest.restoreAllMocks();
     window.IntersectionObserver = RealIntersectionObserver;
+    jest.restoreAllMocks();
   });
 
   describe("CopilotHomeArchived()", () => {
