@@ -25,7 +25,7 @@ import { ProjectMenu } from "@/projects/ui/ProjectMenu";
 import React, { memo, useId, useMemo, useRef, useState } from "react";
 
 const CHAT_PROJECT_ROW_CLASS =
-  "clickable-icon tw-flex tw-h-8 tw-w-full tw-items-center tw-justify-start tw-gap-2 tw-rounded-none tw-px-3 tw-py-0 tw-text-ui-small tw-font-normal tw-text-normal tw-opacity-100 tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5 [&>svg]:tw-text-muted";
+  "clickable-icon tw-flex tw-h-8 tw-w-full tw-items-center tw-justify-start tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5 [&>svg]:tw-text-muted";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
   created: "new",
