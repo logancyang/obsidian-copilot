@@ -12,6 +12,7 @@ import {
   COPILOT_MIYO_DOCUMENT_STEERING,
   COPILOT_MIYO_SEARCH_STEERING,
   COPILOT_FEEDBACK_POINTER,
+  COPILOT_GMAIL_LINK_FORMAT,
   COPILOT_OBSIDIAN_CLI_STEERING,
   COPILOT_PROMPT_BASE,
   COPILOT_SKILL_FIRST_LEAD,
@@ -48,6 +49,7 @@ const ISSUE_3816 = "https://github.com/logancyang/obsidian-copilot/issues/3816";
 const ISSUE_3868 = "https://github.com/logancyang/obsidian-copilot/issues/3868";
 const ISSUE_3867 = "https://github.com/logancyang/obsidian-copilot/issues/3867";
 const ISSUE_986 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/986";
+const ISSUE_1148 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1148";
 const AGENT = "opencode";
 const APP = {} as App;
 const EXCALIDRAW_APP = {
@@ -93,7 +95,7 @@ describe("agentSystemPrompt", () => {
           for (const enableMiyoSearchSkill of [false, true]) {
             updateSetting("enableMiyoSearchSkill", enableMiyoSearchSkill);
             const prompt = buildAgentSystemPrompt(AGENT, APP, undefined, "win32");
-            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3100);
+            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3270);
             expect(prompt).not.toMatch(
               /NEVER search for the same|After 1-2 searches|Never claim you do not have access|delimiter row of dashes|## Task planning/
             );
@@ -181,6 +183,15 @@ describe("agentSystemPrompt", () => {
       for (const backendId of ["claude", "codex", "opencode"] as const) {
         expect(buildAgentSystemPrompt(backendId, APP)).not.toContain("200 lines");
       }
+    });
+
+    it(`tells every agent to link a Gmail email by its hex id instead of the tool's viewUrl, whose \`|\` Obsidian encodes into a link Gmail can't open (${ISSUE_1148})`, () => {
+      for (const backendId of ["claude", "codex", "opencode"] as const) {
+        expect(buildAgentSystemPrompt(backendId, APP)).toContain(
+          `${COPILOT_PROMPT_BASE}\n\nLink a Gmail email as https://mail.google.com/mail/?authuser=<account address>#all/<hex thread or message id>, not the Gmail tool's viewUrl, which breaks in Obsidian.`
+        );
+      }
+      expect(COPILOT_GMAIL_LINK_FORMAT).not.toContain("|");
     });
 
     it(`tells every agent to keep backups and scratch files out of the vault or off .md, so they don't become duplicate notes (${ISSUE_3868})`, () => {

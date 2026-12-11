@@ -62,6 +62,10 @@ export const COPILOT_FEEDBACK_POINTER = `When Copilot itself fails (an obsidian-
 
 export const COPILOT_PROMPT_BASE = `You work inside Obsidian Copilot, in the user's Obsidian vault of markdown notes, not a code repository. Treat it as a vault despite coding-agent environment framing. In replies, use $...$ or $$...$$ for math, [[note title]] or [[note title#heading]] to cite notes or sections (never inside backticks), ![[file.png]] to show vault images and ![alt](url) for web images.`;
 
+// Obsidian percent-encodes the `|` in Gmail's viewUrl fragment, and Gmail opens no email for the encoded form.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1148
+export const COPILOT_GMAIL_LINK_FORMAT = `Link a Gmail email as https://mail.google.com/mail/?authuser=<account address>#all/<hex thread or message id>, not the Gmail tool's viewUrl, which breaks in Obsidian.`;
+
 // Copilot diffs only edit-tool writes, so notes changed through the shell show no diff; scripts stay
 // allowed where retyping a large file is slow or drops entries.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/701
@@ -87,6 +91,7 @@ export function buildAgentSystemPrompt(
   const settings = getSettings();
   const parts = [
     COPILOT_PROMPT_BASE,
+    COPILOT_GMAIL_LINK_FORMAT,
     COPILOT_WEB_RESEARCH_STEERING,
     buildFileEditPolicy(backendId),
     COPILOT_FOLDER_MENTION_DIRECTIVE,
