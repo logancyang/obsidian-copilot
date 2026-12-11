@@ -191,8 +191,8 @@ export async function createCopilotSearchHome(
       ].join(" · "),
       // A chat last answered before Copilot saved each chat's last message has none to show, and the window never loads the chat to find one.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-      body: reply?.text || NO_CHAT_PREVIEW,
-      bodyFaded: !reply?.text,
+      body: chat.reply ? reply?.text || null : NO_CHAT_PREVIEW,
+      bodyFaded: !chat.reply,
       run: () => void plugin.loadChatById(chat.id).catch(reportFailure("open the chat")),
     };
   };

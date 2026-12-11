@@ -318,14 +318,21 @@ describe("copilotSearchSources", () => {
       });
     });
 
-    it(`shows a saved request for the user as the last message only while the chat still waits for them, as the home's chat card does (${ISSUE})`, async () => {
+    it(`shows a saved request for the user as the last message only while the chat still waits for them, as the home's chat card does, and no older-version line once it stops waiting (${ISSUE})`, async () => {
       const request = { kind: "waiting" as const, text: "May I edit Plan.md?", images: [] };
       const asked = chat("Approve the edit", MINUTE, { reply: request });
       const { manager, load } = setUp([asked]);
 
-      expect((await load()).chats("approve")[0].bodyFaded).toBe(true);
+      expect((await load()).chats("approve")[0].body).toBeNull();
       manager.getWaitingChatIds.mockReturnValue(new Set([asked.id]));
       expect((await load()).chats("approve")[0].body).toBe("May I edit Plan.md?");
+    });
+
+    it(`shows no older-version line for a chat whose saved last message has no text, as a reply of images only (${ISSUE})`, async () => {
+      const images = { kind: "reply" as const, text: "", images: ["Pictures/chart.png"] };
+      const home = await setUp([chat("Draw the chart", MINUTE, { reply: images })]).load();
+
+      expect(home.chats("chart")[0].body).toBeNull();
     });
 
     it(`opens a chosen chat in Copilot Chat (${ISSUE})`, async () => {
