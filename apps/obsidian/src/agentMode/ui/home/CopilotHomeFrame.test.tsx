@@ -63,7 +63,7 @@ describe("CopilotHomeFrame", () => {
   describe("CopilotHomeLayout()", () => {
     const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
 
-    it(`stacks the greeting, the teammate and project pickers on one line, the input and what goes below it in one column at most 680px wide, 12px from the pane's edges, centred in the pane's width and, on the home, in its height (${ISSUE_1146})`, () => {
+    it(`stacks the greeting, the teammate and project pickers on one line, the input and what goes below it in one column at most 680px wide, 12px from the pane's edges, centred in the pane's width and, on the home, in its height with at least 16px above and below (${ISSUE_1146})`, () => {
       const { container } = render(
         <CopilotHomeLayout
           who={
@@ -94,9 +94,11 @@ describe("CopilotHomeFrame", () => {
       expect(column.className).toEqual(expect.stringContaining("tw-px-3"));
       expect(column.previousElementSibling!.className).toContain("tw-flex-1");
       expect(column.nextElementSibling!.className).toContain("tw-flex-1");
+      expect(column.previousElementSibling!.className).toContain("tw-min-h-4");
+      expect(column.nextElementSibling!.className).toContain("tw-min-h-4");
     });
 
-    it(`in a short pane drops the greeting and keeps the teammate line 14px under the header, with the chats taking every line below the input (${ISSUE_1146})`, () => {
+    it(`in a short pane drops the greeting and keeps the teammate line 14px under the header, with the chats taking every line below the input and no room kept under them (${ISSUE_1146})`, () => {
       render(
         <CopilotHomeLayout
           compact
@@ -111,7 +113,7 @@ describe("CopilotHomeFrame", () => {
       expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(column.previousElementSibling!.className).toContain("tw-h-3.5");
       expect(column.previousElementSibling!.className).not.toContain("tw-flex-1");
-      expect(column.nextElementSibling!.className).toContain("tw-flex-1");
+      expect(column.nextElementSibling).toBeNull();
       expect(screen.getByTestId("teammate").parentElement!.className).toContain("tw-h-[38px]");
     });
 

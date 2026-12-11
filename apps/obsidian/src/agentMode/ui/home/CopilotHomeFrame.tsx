@@ -58,7 +58,9 @@ export function CopilotHomeLayout({
   below,
   centered = false,
 }: CopilotHomeLayoutProps): React.ReactElement {
-  const room = centered && <div aria-hidden="true" className="tw-min-h-2 tw-flex-1 tw-basis-0" />;
+  const room = centered && !compact && (
+    <div aria-hidden="true" className="tw-min-h-4 tw-flex-1 tw-basis-0" />
+  );
   // A short pane keeps the input up under the header and gives the chats every line below it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   const top = compact ? <div aria-hidden="true" className="tw-h-3.5 tw-shrink-0" /> : room;

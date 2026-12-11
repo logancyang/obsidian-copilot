@@ -19,28 +19,30 @@ export function fittingChatCount(layout: HTMLElement): number {
 
 interface MeasuredRoom {
   chats: unknown;
-  height: number;
+  resizes: number;
   room: number;
 }
 
 // The home shows only the chats that fit under the input, so it lays every candidate out once, counts how many fit,
-// and lays out again before the pane paints. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+// and lays out again before the pane paints, whenever the pane or what it holds, as a growing draft, changes size.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 export function useHomeChatRoom(layout: HTMLElement | null, chats: unknown): number {
-  const [height, setHeight] = useState(0);
+  const [resizes, setResizes] = useState(0);
   const [measured, setMeasured] = useState<MeasuredRoom | null>(null);
   useLayoutEffect(() => {
     if (!layout) return;
-    const observer = new ResizeObserver(() => flushSync(() => setHeight(layout.clientHeight)));
+    const observer = new ResizeObserver(() => flushSync(() => setResizes((count) => count + 1)));
     observer.observe(layout);
+    for (const child of Array.from(layout.children)) observer.observe(child);
     return () => observer.disconnect();
   }, [layout]);
   const room =
-    measured && measured.chats === chats && measured.height === height
+    measured && measured.chats === chats && measured.resizes === resizes
       ? measured.room
       : Number.POSITIVE_INFINITY;
   useLayoutEffect(() => {
     if (!layout || room !== Number.POSITIVE_INFINITY) return;
-    setMeasured({ chats, height, room: fittingChatCount(layout) });
-  }, [layout, room, chats, height]);
+    setMeasured({ chats, resizes, room: fittingChatCount(layout) });
+  }, [layout, room, chats, resizes]);
   return room;
 }
