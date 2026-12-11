@@ -429,7 +429,10 @@ function CopilotHomeInternal({
                 <CopilotHomeArchived
                   list={
                     filtered.listed.length > 0 && (
+                      // A pick lists other chats, so the list starts over at its first step at the top instead of
+                      // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
                       <CopilotHomeChats
+                        key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
                         {...chatData}
                         items={filtered.listed}
                         getTeammate={getTeammate}
