@@ -954,6 +954,17 @@ describe("ProjectFilesView", () => {
       expect(rowNames()).toEqual(["outputs", "AGENTS.md"]);
     });
 
+    it("inside a chat on the Copilot home, keeps the folder a linked item sits in beside its name, so same-named links stay apart — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
+      linkPatterns(["Work/Notes", "Personal/Notes"]);
+      const { vault } = linkedFixture();
+      renderView(vault, { inChat: true });
+
+      const rows = within(screen.getByRole("region", { name: "Linked" }))
+        .getAllByRole("button", { name: /^Notes/ })
+        .map((row) => row.textContent);
+      expect(rows).toEqual(["NotesWork/", "NotesPersonal/"]);
+    });
+
     it("rings the keyboard's place on each row and on Link context inside a chat on the Copilot home, in the theme's accent — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
       linkPatterns(["[[Q3 retro]]"]);
       const { vault } = linkedFixture();
