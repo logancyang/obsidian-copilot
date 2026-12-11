@@ -10,6 +10,7 @@ import {
   homeChatStatus,
   type LiveChatIds,
 } from "@/agentMode/ui/home/homeChatGroups";
+import type { HomeChatPicks } from "@/agentMode/ui/home/homeChatPicks";
 import {
   ONE_LINE_ROW_PX,
   RecentChatCard,
@@ -36,7 +37,8 @@ import React, {
 } from "react";
 
 export interface CopilotHomeChatsProps {
-  items: readonly ChatHistoryItem[];
+  items?: readonly ChatHistoryItem[];
+  picks?: HomeChatPicks;
   live: LiveChatIds;
   openChatIds: ReadonlySet<string>;
   getTeammate: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
@@ -52,6 +54,16 @@ export interface CopilotHomeChatsProps {
 }
 
 const STEP = 50;
+const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
+const TINTED_CARD_CLASS =
+  "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
+const GROUP_LABEL_CLASS =
+  "tw-px-1 tw-pb-1.5 tw-text-ui-small tw-font-medium tw-leading-[1.4] tw-text-faint";
+const SHORT_GROUP_LABEL_CLASS = "tw-pb-0.5 tw-pt-3";
+
+function needYouHeading(count: number): string {
+  return `${count} ${count === 1 ? "needs" : "need"} you`;
+}
 
 function holdsUser(step: Element | null): boolean {
   return (
@@ -214,7 +226,8 @@ export function HomeChatSteps({
 }
 
 export function CopilotHomeChats({
-  items,
+  items = NO_CHATS,
+  picks,
   live,
   openChatIds,
   getTeammate,
@@ -229,11 +242,22 @@ export function CopilotHomeChats({
   oneLine: paneIsShort = false,
 }: CopilotHomeChatsProps): React.ReactElement | null {
   const headingId = useId();
-  const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
+  const pinnedHeadingId = useId();
+  const recentHeadingId = useId();
+  const { needYou, regular } = useMemo(
+    () =>
+      picks
+        ? { needYou: picks.needYou, regular: [...picks.pinned, ...picks.recent] }
+        : groupHomeChats(items, live),
+    [picks, items, live]
+  );
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
-  const oneLine = useLayoutKeepingPlace(listRef, paneIsShort);
+  const keptPlaceOneLine = useLayoutKeepingPlace(listRef, paneIsShort);
+  // The home never scrolls and counts the chats that fit as the pane resizes, so its rows change height at once.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const oneLine = picks ? paneIsShort : keptPlaceOneLine;
   const { onSetChatArchived } = actions;
   const archive = useCallback(
     (id: string) => void onSetChatArchived(id, true),
@@ -256,17 +280,24 @@ export function CopilotHomeChats({
   }, [listed, onFocusLost]);
   const onFocusLostRef = useRef(onFocusLost);
   onFocusLostRef.current = onFocusLost;
+  const homeList = !!picks;
   // The home drops the whole list once a confirm dialog removed its last chats, so the effect above never sees it empty.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    return () => {
       const last = lastFocusRef.current;
-      if (last && last.doc.activeElement === last.doc.body) onFocusLostRef.current();
-    },
-    []
-  );
+      if (!last) return;
+      const active = last.doc.activeElement;
+      // The home drops its list as its last chat is archived from the chat's own menu, with the keyboard still on it.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+      if (active === last.doc.body || (homeList && list?.contains(active))) {
+        onFocusLostRef.current();
+      }
+    };
+  }, [homeList]);
   if (listed.length === 0) return null;
-  const renderCard = (item: ChatHistoryItem) => (
+  const renderCard = (item: ChatHistoryItem, row = oneLine) => (
     <RecentChatCard
       key={item.id}
       item={item}
@@ -285,9 +316,65 @@ export function CopilotHomeChats({
       isNoteBacked={!isNativeChatId(item.id)}
       isSessionOpen={openChatIds.has(item.id)}
       selection={selection}
-      oneLine={oneLine}
+      oneLine={row}
+      size={picks ? (oneLine ? "home-short" : "home") : "list"}
     />
   );
+  const trackFocus = (event: React.FocusEvent) => {
+    const card = event.target.closest<HTMLElement>("[data-recent-chat-card]");
+    const index = listed.findIndex((item) => item.id === card?.dataset.recentChatCard);
+    if (index !== -1) {
+      lastFocusRef.current = { id: listed[index].id, index, doc: event.target.ownerDocument };
+    }
+  };
+  const tinted = (item: ChatHistoryItem) => (
+    <div key={item.id} data-chat-tile="" className={TINTED_CARD_CLASS}>
+      {renderCard(item)}
+    </div>
+  );
+  if (picks) {
+    const rowGroup = (id: string, label: string, chats: readonly ChatHistoryItem[]) =>
+      chats.length > 0 && (
+        <section aria-labelledby={id} className="tw-flex tw-flex-col">
+          <div id={id} className={cn(GROUP_LABEL_CLASS, oneLine && SHORT_GROUP_LABEL_CLASS)}>
+            {label}
+          </div>
+          {chats.map((item) => renderCard(item, true))}
+        </section>
+      );
+    return (
+      // The home lists only the chats that fit, so it never scrolls on its own: the chats that need the user are cards
+      // with their replies, the pinned and recent ones one-line rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+      <TooltipProvider>
+        <div
+          ref={listRef}
+          data-recent-chat-list=""
+          className="tw-flex tw-flex-col"
+          onKeyDown={selection.handleKeyDown}
+          onFocus={trackFocus}
+        >
+          {picks.needYouCount > 0 && (
+            <section aria-labelledby={headingId} className="tw-flex tw-flex-col">
+              <div
+                id={headingId}
+                className={cn(
+                  "tw-px-1 tw-pb-1.5 tw-text-sm tw-font-semibold tw-text-[var(--color-blue)]",
+                  oneLine && cn("tw-text-ui-small", SHORT_GROUP_LABEL_CLASS)
+                )}
+              >
+                {needYouHeading(picks.needYouCount)}
+              </div>
+              <div className={cn("tw-flex tw-flex-col tw-gap-2", oneLine && "tw-gap-0")}>
+                {needYou.map((item) => (oneLine ? renderCard(item) : tinted(item)))}
+              </div>
+            </section>
+          )}
+          {rowGroup(pinnedHeadingId, "Pinned", picks.pinned)}
+          {rowGroup(recentHeadingId, "Recent", picks.recent)}
+        </div>
+      </TooltipProvider>
+    );
+  }
   return (
     <TooltipProvider>
       <div
@@ -295,13 +382,7 @@ export function CopilotHomeChats({
         data-recent-chat-list=""
         className="tw-flex tw-min-h-0 tw-flex-initial tw-flex-col tw-overflow-y-auto"
         onKeyDown={selection.handleKeyDown}
-        onFocus={(event) => {
-          const card = event.target.closest<HTMLElement>("[data-recent-chat-card]");
-          const index = listed.findIndex((item) => item.id === card?.dataset.recentChatCard);
-          if (index !== -1) {
-            lastFocusRef.current = { id: listed[index].id, index, doc: event.target.ownerDocument };
-          }
-        }}
+        onFocus={trackFocus}
       >
         {/* Over a chat the list sits in a narrower overlay, so its groups take the overlay's tighter 6px inset.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
@@ -309,7 +390,9 @@ export function CopilotHomeChats({
           <section
             aria-labelledby={headingId}
             className={cn(
-              "tw-mx-2 tw-mb-0.5 tw-mt-1 tw-flex tw-shrink-0 tw-flex-col tw-rounded-[10px] tw-bg-modifier-hover tw-py-0.5 [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]",
+              "tw-mx-2 tw-my-1 tw-flex tw-shrink-0 tw-flex-col",
+              (overChat || oneLine) &&
+                "tw-mb-0.5 tw-rounded-[10px] tw-bg-modifier-hover tw-py-0.5 [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]",
               overChat && "tw-mx-1.5 tw-mt-1.5",
               oneLine && "tw-mb-0 tw-py-0"
             )}
@@ -318,10 +401,18 @@ export function CopilotHomeChats({
               id={headingId}
               className="tw-flex tw-h-7 tw-items-center tw-px-2 tw-text-ui-smaller tw-font-semibold tw-text-[var(--color-blue)]"
             >
-              {needYou.length} {needYou.length === 1 ? "needs" : "need"} you
+              {needYouHeading(needYou.length)}
             </div>
-            <div className={cn("tw-flex tw-flex-col tw-gap-0.5", oneLine && "tw-gap-0 tw-pb-0.5")}>
-              {needYou.map(renderCard)}
+            {/* All chats tints each card that needs the user as the home does; its one-line rows and the list over a
+                chat keep them in one shaded group. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
+            <div
+              className={cn(
+                "tw-flex tw-flex-col",
+                overChat ? "tw-gap-0.5" : "tw-gap-2",
+                oneLine && "tw-gap-0 tw-pb-0.5"
+              )}
+            >
+              {needYou.map((item) => (overChat || oneLine ? renderCard(item) : tinted(item)))}
             </div>
           </section>
         )}
@@ -333,7 +424,11 @@ export function CopilotHomeChats({
               oneLine && "tw-gap-0 tw-pb-0.5 tw-pt-0"
             )}
           >
-            <HomeChatSteps items={regular} renderCard={renderCard} oneLine={oneLine} />
+            <HomeChatSteps
+              items={regular}
+              renderCard={(item) => renderCard(item)}
+              oneLine={oneLine}
+            />
           </div>
         )}
       </div>

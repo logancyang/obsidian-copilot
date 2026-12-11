@@ -1,15 +1,11 @@
 import { HOME_GREETING } from "@/agentMode/ui/AgentHomeHeading";
-import { Button } from "@/components/ui/button";
-import { Settings } from "lucide-react";
+import { cn } from "@/lib/utils";
 import React from "react";
 
 export interface CopilotHomeFrameProps {
-  showTopLine: boolean;
-  onOpenSettings: (ownerWindow: Window) => void;
-  search?: React.ReactNode;
-  filter?: React.ReactNode;
-  relevantNotes?: React.ReactNode;
+  header: React.ReactNode;
   rootRef?: React.Ref<HTMLDivElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   children: React.ReactNode;
 }
 
@@ -17,12 +13,9 @@ export const TOP_LINE_BUTTON =
   "tw-h-8 tw-w-7 tw-shrink-0 tw-rounded-[6px] tw-text-muted tw-shadow-none hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
 
 export function CopilotHomeFrame({
-  showTopLine,
-  onOpenSettings,
-  search,
-  filter,
-  relevantNotes,
+  header,
   rootRef,
+  onKeyDown,
   children,
 }: CopilotHomeFrameProps): React.ReactElement {
   return (
@@ -30,23 +23,9 @@ export function CopilotHomeFrame({
       ref={rootRef}
       data-copilot-home=""
       className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+      onKeyDown={onKeyDown}
     >
-      {showTopLine && (
-        <div className="tw-mb-1 tw-ml-2 tw-mr-1.5 tw-mt-1.5 tw-flex tw-h-8 tw-shrink-0 tw-items-center tw-justify-end tw-gap-0.5">
-          {search}
-          {filter}
-          {relevantNotes}
-          <Button
-            variant="ghost2"
-            size="icon"
-            aria-label="Copilot settings"
-            className={TOP_LINE_BUTTON}
-            onClick={(event) => onOpenSettings(event.currentTarget.win)}
-          >
-            <Settings className="tw-size-4" />
-          </Button>
-        </div>
-      )}
+      {header}
       <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
     </div>
   );
@@ -54,12 +33,64 @@ export function CopilotHomeFrame({
 
 export function CopilotHomeGreeting(): React.ReactElement {
   return (
-    // A short pane keeps the input at full size, so the greeting shows only where its whole line fits.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
-    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center tw-justify-center tw-overflow-hidden tw-px-5 tw-py-3.5 tw-text-base [container-type:size]">
-      <div className="tw-invisible tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal [@container(min-height:1.4em)]:tw-visible">
-        {HOME_GREETING}
+    <div className="tw-px-1 tw-pb-3.5 tw-text-2xl tw-font-semibold tw-leading-[1.4] tw-text-normal">
+      {HOME_GREETING}
+    </div>
+  );
+}
+
+interface CopilotHomeLayoutProps {
+  rootRef?: React.Ref<HTMLDivElement>;
+  compact?: boolean;
+  who?: React.ReactNode;
+  input: React.ReactNode;
+  below: React.ReactNode;
+  centered?: boolean;
+}
+
+// The input keeps one place in the tree whichever page shows, so a draft and its cursor survive a visit to All chats.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+export function CopilotHomeLayout({
+  rootRef,
+  compact = false,
+  who,
+  input,
+  below,
+  centered = false,
+}: CopilotHomeLayoutProps): React.ReactElement {
+  const room = centered && <div aria-hidden="true" className="tw-min-h-2 tw-flex-1 tw-basis-0" />;
+  // A short pane keeps the input up under the header and gives the chats every line below it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const top = compact ? <div aria-hidden="true" className="tw-h-3.5 tw-shrink-0" /> : room;
+  return (
+    // The column keeps the board's 12px from the pane's edges, so it takes back the chat view's landing padding.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+    <div
+      ref={rootRef}
+      className="-tw-mx-2 tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center"
+    >
+      {top}
+      <div
+        className={cn(
+          "tw-flex tw-w-full tw-max-w-[680px] tw-flex-col tw-px-3",
+          !centered && "tw-min-h-0 tw-flex-1"
+        )}
+      >
+        {centered && !compact && <CopilotHomeGreeting />}
+        {who && (
+          <div
+            className={cn(
+              "tw-flex tw-h-10 tw-shrink-0 tw-items-center tw-justify-between tw-px-0.5",
+              compact && "tw-h-[38px]"
+            )}
+          >
+            {who}
+          </div>
+        )}
+        {input}
+        {below}
       </div>
+      {room}
     </div>
   );
 }

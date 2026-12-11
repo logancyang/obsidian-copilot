@@ -1,4 +1,5 @@
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { HomeComposerFixture, LandingFixture } from "@/agentMode/ui/testing/homeLine";
 import { RelevantNotesListButton } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import {
   RelevantNoteRow,
@@ -12,7 +13,7 @@ import { RelevantNotesToolbar } from "@/components/chat-components/ui/RelevantNo
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
+import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 
 type RelevantNoteEntry = RelevantNoteRowProps["note"];
 
@@ -76,15 +77,6 @@ function RelevantNotesList({ status, notes }: Omit<RelevantNotesStoryProps, "ope
   );
 }
 
-function ComposerFixture() {
-  return (
-    <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-28 tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-      <div className="tw-truncate tw-text-muted">Ask Maya anything • @ to add context</div>
-      <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
-    </div>
-  );
-}
-
 function RelevantNotesStory({ status, notes, open }: RelevantNotesStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
@@ -96,17 +88,19 @@ function RelevantNotesStory({ status, notes, open }: RelevantNotesStoryProps) {
   return (
     <div ref={ref} className="tw-size-full">
       <CopilotHomeFrame
-        showTopLine
-        onOpenSettings={() => {}}
-        {...HOME_TOP_ROW}
-        relevantNotes={
+        header={homeHeader(
           <RelevantNotesListButton onOpenPane={() => {}} container={null}>
             <RelevantNotesList status={status} notes={notes} />
           </RelevantNotesListButton>
-        }
+        )}
       >
-        <CopilotHomeGreeting />
-        <ComposerFixture />
+        <LandingFixture>
+          <CopilotHomeLayout
+            centered
+            input={<HomeComposerFixture text="Ask Maya anything • @ to add context" />}
+            below={null}
+          />
+        </LandingFixture>
       </CopilotHomeFrame>
     </div>
   );

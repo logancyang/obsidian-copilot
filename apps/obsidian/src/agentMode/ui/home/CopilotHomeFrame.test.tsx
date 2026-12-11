@@ -1,142 +1,129 @@
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import {
+  CopilotHomeFrame,
+  CopilotHomeGreeting,
+  CopilotHomeLayout,
+} from "@/agentMode/ui/home/CopilotHomeFrame";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 
-function renderFrame(showTopLine: boolean) {
-  const onOpenSettings = jest.fn();
-  render(
-    <CopilotHomeFrame showTopLine={showTopLine} onOpenSettings={onOpenSettings}>
-      <div data-testid="chat" />
-    </CopilotHomeFrame>
-  );
-  return { onOpenSettings };
-}
-
 describe("CopilotHomeFrame", () => {
   describe("CopilotHomeFrame()", () => {
-    it(`shows a top row that ends with Copilot settings above the chat, with no Copilot logo, name or note search (${ISSUE})`, () => {
-      renderFrame(true);
+    it(`draws the header it is given across the pane above the chat, as the home's Copilot header (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      render(
+        <CopilotHomeFrame header={<div data-testid="header" />}>
+          <div data-testid="chat" />
+        </CopilotHomeFrame>
+      );
 
       expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Copilot settings"]);
-      expect(screen.queryByText("Copilot")).toBeNull();
+        screen.getByTestId("header").compareDocumentPosition(screen.getByTestId("chat")) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it(`shows only the chat when it is given no header, as inside a chat (${ISSUE})`, () => {
+      const { container } = render(
+        <CopilotHomeFrame header={false}>
+          <div data-testid="chat" />
+        </CopilotHomeFrame>
+      );
+
+      expect(container.querySelector("[data-copilot-home]")!.children).toHaveLength(1);
       expect(screen.getByTestId("chat")).toBeTruthy();
     });
 
-    it("starts the top row with the search it is given, before Copilot settings, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", () => {
+    it(`hands keys pressed anywhere in the home, header included, to the handler it is given, so Escape can leave All chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      const onKeyDown = jest.fn();
       render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={jest.fn()}
-          search={<button type="button">Search chats, notes, actions</button>}
-        >
+        <CopilotHomeFrame header={<button type="button">Back</button>} onKeyDown={onKeyDown}>
           <div />
         </CopilotHomeFrame>
       );
 
-      expect(
-        screen
-          .getAllByRole("button")
-          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Search chats, notes, actions", "Copilot settings"]);
-    });
+      fireEvent.keyDown(screen.getByRole("button", { name: "Back" }), { key: "Escape" });
 
-    it("puts Relevant notes in the top row just before Copilot settings (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
-      render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={() => {}}
-          relevantNotes={<button type="button">Relevant notes</button>}
-        >
-          <div data-testid="chat" />
-        </CopilotHomeFrame>
-      );
-
-      expect(
-        screen
-          .getAllByRole("button")
-          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Relevant notes", "Copilot settings"]);
-    });
-
-    it("opens Copilot settings in the top row's window", () => {
-      const { onOpenSettings } = renderFrame(true);
-
-      fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
-
-      expect(onOpenSettings).toHaveBeenCalledWith(window);
-    });
-
-    it("puts the filter in the top row just before Copilot settings", () => {
-      render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={jest.fn()}
-          filter={<button type="button" aria-label="Filter chats" />}
-        >
-          <div data-testid="chat" />
-        </CopilotHomeFrame>
-      );
-
-      expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Filter chats", "Copilot settings"]);
-    });
-
-    it("orders the top row as the search, the filter, Relevant notes, then Copilot settings", () => {
-      render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={jest.fn()}
-          search={<button type="button" aria-label="Search chats, notes, actions" />}
-          filter={<button type="button" aria-label="Filter chats" />}
-          relevantNotes={<button type="button" aria-label="Relevant notes" />}
-        >
-          <div data-testid="chat" />
-        </CopilotHomeFrame>
-      );
-
-      expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual([
-        "Search chats, notes, actions",
-        "Filter chats",
-        "Relevant notes",
-        "Copilot settings",
-      ]);
-    });
-
-    it("shows only the chat when the top row is off", () => {
-      renderFrame(false);
-
-      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
-      expect(screen.getByTestId("chat")).toBeTruthy();
+      expect(onKeyDown).toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
     });
   });
 
   describe("CopilotHomeGreeting()", () => {
-    it(`asks What can I do for you? in 16px semibold type, centered in the room it is given (${ISSUE})`, () => {
+    it(`asks What can I do for you? in 24px semibold type at the column's left edge, with 14px under it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
       render(<CopilotHomeGreeting />);
 
       const greeting = screen.getByText("What can I do for you?");
-      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]"]) {
+      for (const name of ["tw-text-2xl", "tw-font-semibold", "tw-pb-3.5"]) {
         expect(greeting.classList.contains(name)).toBe(true);
       }
-      for (const name of ["tw-flex-1", "tw-items-center", "tw-justify-center"]) {
-        expect(greeting.parentElement?.classList.contains(name)).toBe(true);
-      }
+      expect(greeting.classList.contains("tw-text-center")).toBe(false);
+    });
+  });
+
+  describe("CopilotHomeLayout()", () => {
+    const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
+
+    it(`stacks the greeting, the teammate and project pickers on one line, the input and what goes below it in one column at most 680px wide, 12px from the pane's edges, centred in the pane's width and, on the home, in its height (${ISSUE_1146})`, () => {
+      const { container } = render(
+        <CopilotHomeLayout
+          who={
+            <>
+              <div data-testid="teammate" />
+              <div data-testid="project" />
+            </>
+          }
+          input={<div data-testid="input" />}
+          below={<div data-testid="below" />}
+          centered
+        />
+      );
+      const column = screen.getByTestId("input").parentElement!;
+      const root = container.firstElementChild!;
+
+      expect(
+        Array.from(column.children).map(
+          (child) => child.textContent || child.getAttribute("data-testid")
+        )
+      ).toEqual(["What can I do for you?", null, "input", "below"]);
+      expect(screen.getByTestId("teammate").parentElement!.className).toContain(
+        "tw-justify-between"
+      );
+      expect(column.className).toEqual(expect.stringContaining("tw-max-w-[680px]"));
+      expect(root.className).toEqual(expect.stringContaining("tw-items-center"));
+      expect(root.className).toEqual(expect.stringContaining("-tw-mx-2"));
+      expect(column.className).toEqual(expect.stringContaining("tw-px-3"));
+      expect(column.previousElementSibling!.className).toContain("tw-flex-1");
+      expect(column.nextElementSibling!.className).toContain("tw-flex-1");
     });
 
-    it(`shows the greeting only when its room is at least one line tall, so a short pane never shows it cut off (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
-      render(<CopilotHomeGreeting />);
+    it(`in a short pane drops the greeting and keeps the teammate line 14px under the header, with the chats taking every line below the input (${ISSUE_1146})`, () => {
+      render(
+        <CopilotHomeLayout
+          compact
+          centered
+          who={<div data-testid="teammate" />}
+          input={<div data-testid="input" />}
+          below={null}
+        />
+      );
+      const column = screen.getByTestId("input").parentElement!;
 
-      const greeting = screen.getByText("What can I do for you?");
-      expect(greeting.parentElement?.classList.contains("[container-type:size]")).toBe(true);
-      expect(greeting.classList.contains("tw-invisible")).toBe(true);
-      expect(greeting.classList.contains("[@container(min-height:1.4em)]:tw-visible")).toBe(true);
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(column.previousElementSibling!.className).toContain("tw-h-3.5");
+      expect(column.previousElementSibling!.className).not.toContain("tw-flex-1");
+      expect(column.nextElementSibling!.className).toContain("tw-flex-1");
+      expect(screen.getByTestId("teammate").parentElement!.className).toContain("tw-h-[38px]");
+    });
+
+    it(`lets the column fill the height with no greeting and no room above or below it when not centred, as All chats whose list scrolls inside it (${ISSUE_1146})`, () => {
+      render(<CopilotHomeLayout input={<div data-testid="input" />} below={null} />);
+      const column = screen.getByTestId("input").parentElement!;
+
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(column.previousElementSibling).toBeNull();
+      expect(column.nextElementSibling).toBeNull();
+      expect(column.className).toEqual(expect.stringContaining("tw-flex-1"));
+      expect(column.className).toEqual(expect.stringContaining("tw-min-h-0"));
     });
   });
 });

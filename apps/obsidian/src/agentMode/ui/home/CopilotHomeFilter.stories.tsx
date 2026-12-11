@@ -13,8 +13,8 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef, useState } from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
-import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
+import { INERT_SEARCH, pageHeader } from "@/agentMode/ui/testing/homeTopRow";
+import { AllChatsSearchRow } from "@/agentMode/ui/home/CopilotHomeAllChats";
 
 const MINUTE = 60_000;
 const NONE: ReadonlySet<string> = new Set();
@@ -87,37 +87,11 @@ const CHATS = [ANNOUNCEMENT, CUT, INTERVIEWS, PRICING, ROADMAP, VIDEO];
 
 interface FilterStoryProps {
   filter: HomeChatFilter;
-  picked: "coco" | "maya";
   withTeammates: boolean;
   open: boolean;
 }
 
-function TeammateLineFixture({ picked }: { picked: RecentChatCardTeammate | null }) {
-  return (
-    <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1 tw-text-ui-small tw-font-semibold">
-      {picked ? (
-        <>
-          <img src={picked.faceSrc} alt="" className="tw-size-5 tw-rounded-full" />
-          {picked.name}
-        </>
-      ) : (
-        <span className="tw-text-muted">Add a teammate</span>
-      )}
-      <ProjectButtonFixture />
-    </div>
-  );
-}
-
-function ComposerFixture({ picked }: { picked: RecentChatCardTeammate | null }) {
-  return (
-    <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-      <div className="tw-truncate tw-text-muted">{`${picked ? `Ask ${picked.name} anything` : "Ask anything"} • @ to add context`}</div>
-      <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
-    </div>
-  );
-}
-
-function FilterStory({ filter: initialFilter, picked, withTeammates, open }: FilterStoryProps) {
+function FilterStory({ filter: initialFilter, withTeammates, open }: FilterStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState(initialFilter);
   useEffect(() => {
@@ -126,7 +100,6 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
       ?.querySelector("[aria-label='Filter chats']")
       ?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
   }, [open]);
-  const pickedTeammate = withTeammates ? TEAMMATE_BY_SLUG[picked] : null;
   const items = withTeammates ? CHATS : CHATS.map((item) => ({ ...item, agent: undefined }));
   const listed = filterHomeChats(items, filter, PROJECT_NAMES);
   const getTeammate = (item: ChatHistoryItem) =>
@@ -134,20 +107,19 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={() => {}}
-          {...HOME_TOP_ROW}
-          filter={
-            <CopilotHomeFilter
-              filter={filter}
-              onChange={setFilter}
-              teammates={withTeammates ? TEAMMATES : []}
-              projects={PROJECTS}
-              container={null}
-            />
-          }
-        >
+        <CopilotHomeFrame header={pageHeader("All chats")}>
+          <AllChatsSearchRow
+            search={INERT_SEARCH}
+            filter={
+              <CopilotHomeFilter
+                filter={filter}
+                onChange={setFilter}
+                teammates={withTeammates ? TEAMMATES : []}
+                projects={PROJECTS}
+                container={null}
+              />
+            }
+          />
           <CopilotHomeArchived
             list={
               listed.length > 0 && (
@@ -170,9 +142,10 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
             getTeammate={getTeammate}
             onOpen={() => {}}
             onUnarchive={() => {}}
+            opened={false}
+            onOpenArchive={() => {}}
+            onFocusLost={() => {}}
           />
-          <TeammateLineFixture picked={pickedTeammate} />
-          <ComposerFixture picked={pickedTeammate} />
         </CopilotHomeFrame>
       </div>
     </TooltipProvider>
@@ -182,7 +155,7 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
 const meta = {
   title: "Agent Mode/Copilot Home/Filter",
   component: FilterStory,
-  args: { filter: NO_FILTER, picked: "maya", withTeammates: true, open: false },
+  args: { filter: NO_FILTER, withTeammates: true, open: false },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<FilterStoryProps>;
 export default meta;
@@ -194,11 +167,11 @@ export const FilterOpen: Story = {
 };
 
 export const FilteredToOneTeammateWhileAnotherIsPicked: Story = {
-  args: { filter: { teammate: "maya", project: null }, picked: "coco" },
+  args: { filter: { teammate: "maya", project: null } },
 };
 
 export const FilterClickedAgain: Story = {
-  args: { filter: { teammate: "maya", project: null }, picked: "coco", open: true },
+  args: { filter: { teammate: "maya", project: null }, open: true },
 };
 
 export const FilteredToOneProject: Story = {

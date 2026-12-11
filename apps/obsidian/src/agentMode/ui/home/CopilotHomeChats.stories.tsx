@@ -1,13 +1,21 @@
+import { AllChatsLink } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
-import React, { useEffect, useRef } from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
-import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
+import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
+import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
+import { cn } from "@/lib/utils";
+import {
+  HomeComposerFixture,
+  LandingFixture,
+  ProjectButtonFixture,
+} from "@/agentMode/ui/testing/homeLine";
 
 const MINUTE = 60_000;
 const NONE: ReadonlySet<string> = new Set();
@@ -82,20 +90,9 @@ const ROUTE = chat("route", 60 * 26, {
   reply: { kind: "reply", text: "Here's the walking route for day two.", images: [] },
 });
 
-function ComposerFixture({ teammates }: { teammates: boolean }) {
+function TeammateFixture({ teammates }: { teammates: boolean }) {
   return (
-    <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-      <div className="tw-truncate tw-text-muted">
-        {teammates ? "Ask Maya anything" : "Ask anything"} • @ to add context • / for commands
-      </div>
-      <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
-    </div>
-  );
-}
-
-function TeammateLineFixture({ teammates }: { teammates: boolean }) {
-  return (
-    <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1 tw-text-ui-small tw-font-semibold">
+    <span className="tw-flex tw-items-center tw-gap-1.5 tw-text-ui-small tw-font-semibold">
       {teammates ? (
         <>
           <img src={TEAMMATES.maya.faceSrc} alt="" className="tw-size-5 tw-rounded-full" />
@@ -104,8 +101,7 @@ function TeammateLineFixture({ teammates }: { teammates: boolean }) {
       ) : (
         <span className="tw-text-muted">Add a teammate</span>
       )}
-      <ProjectButtonFixture />
-    </div>
+    </span>
   );
 }
 
@@ -115,9 +111,19 @@ interface HomeStoryProps {
   waiting: readonly string[];
   running: readonly string[];
   selectByClick: readonly string[];
+  archived: number;
+  oneLine: boolean;
 }
 
-function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeStoryProps) {
+function HomeStory({
+  teammates,
+  items,
+  waiting,
+  running,
+  selectByClick,
+  archived,
+  oneLine,
+}: HomeStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -135,9 +141,23 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
     clickNext();
     return () => observer.disconnect();
   }, [selectByClick]);
+  const [layout, setLayout] = useState<HTMLDivElement | null>(null);
+  const candidates = useMemo(
+    () => ({
+      items,
+      live: { waiting: new Set(waiting), running: new Set(running), attention: NONE },
+      nowMs: Date.now(),
+      leaveOut: NONE,
+      archivedCount: archived,
+    }),
+    [items, waiting, running, archived]
+  );
+  const room = useHomeChatRoom(layout, candidates);
+  const picks = pickHomeChats({ ...candidates, room });
+  const { live } = candidates;
   const props: CopilotHomeChatsProps = {
-    items,
-    live: { waiting: new Set(waiting), running: new Set(running), attention: NONE },
+    picks,
+    live,
     openChatIds: NONE,
     getTeammate: (item) => (item.agent ? TEAMMATES[item.agent] : undefined),
     projectNamesById: { travel: "Travel", work: "Work" },
@@ -147,14 +167,40 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
     onOpenFile: () => {},
     onMarkRead: () => {},
     onFocusLost: () => {},
+    oneLine,
   };
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
-          {items.length > 0 ? <CopilotHomeChats {...props} /> : <CopilotHomeGreeting />}
-          <TeammateLineFixture teammates={teammates} />
-          <ComposerFixture teammates={teammates} />
+        <CopilotHomeFrame header={homeHeader()}>
+          <LandingFixture>
+            <CopilotHomeLayout
+              rootRef={setLayout}
+              centered
+              compact={oneLine}
+              who={
+                <>
+                  <TeammateFixture teammates={teammates} />
+                  <ProjectButtonFixture />
+                </>
+              }
+              input={
+                <HomeComposerFixture
+                  text={`${teammates ? "Ask Maya anything" : "Ask anything"} • @ to add context • / for commands`}
+                />
+              }
+              below={
+                picks.showAllChats && (
+                  <div className={cn("tw-flex tw-flex-col", !oneLine && "tw-mt-9")}>
+                    {items.length > 0 && <CopilotHomeChats {...props} />}
+                    <div className="tw-pt-2">
+                      <AllChatsLink buttonRef={null} onClick={() => {}} />
+                    </div>
+                  </div>
+                )
+              }
+            />
+          </LandingFixture>
         </CopilotHomeFrame>
       </div>
     </TooltipProvider>
@@ -164,7 +210,15 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
 const meta = {
   title: "Agent Mode/Copilot Home/Chat list",
   component: HomeStory,
-  args: { teammates: true, items: [], waiting: [], running: [], selectByClick: [] },
+  args: {
+    teammates: true,
+    items: [],
+    waiting: [],
+    running: [],
+    selectByClick: [],
+    archived: 0,
+    oneLine: false,
+  },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<HomeStoryProps>;
 export default meta;
@@ -193,4 +247,38 @@ export const NoChats: Story = {};
 
 export const NoChatsNoTeammates: Story = {
   args: { teammates: false },
+};
+
+export const ShortPaneTwoNeedYou: Story = {
+  args: {
+    oneLine: true,
+    items: [LISBON, READING, WEEKLY, GROCERY],
+    waiting: [LISBON.id],
+  },
+};
+
+export const SixNeedYou: Story = {
+  args: {
+    items: [
+      LISBON,
+      READING,
+      WEEKLY,
+      GROCERY,
+      EMBEDS,
+      ROUTE,
+      { ...WEEKLY, id: "weekly-copy", pinnedAt: Date.now() },
+    ],
+    waiting: [LISBON.id, READING.id, WEEKLY.id, GROCERY.id, EMBEDS.id, ROUTE.id],
+  },
+};
+
+export const PinnedChatNeedsYou: Story = {
+  args: {
+    items: [{ ...LISBON, pinnedAt: Date.now() }, READING, WEEKLY, GROCERY, EMBEDS],
+    waiting: [LISBON.id],
+  },
+};
+
+export const EveryChatArchived: Story = {
+  args: { archived: 3 },
 };

@@ -1,5 +1,9 @@
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import {
+  HomeComposerFixture,
+  LandingFixture,
+  ProjectButtonFixture,
+} from "@/agentMode/ui/testing/homeLine";
 import { TeammatePicker } from "@/agents/agentMode/ui/TeammatePicker";
 import {
   COCO,
@@ -13,7 +17,7 @@ import {
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
+import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 
 type Teammate = NonNullable<AgentHomeTeammates["selected"]>;
 
@@ -45,15 +49,6 @@ function homeTeammates({
     openCreateDialog: () => {},
     getModels: () => ({ models: [], effortOptionsByModelKey: {}, initial: null }),
   };
-}
-
-function ComposerFixture({ name }: { name: string }) {
-  return (
-    <div className="tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-      <div className="tw-truncate tw-text-muted">{`Ask ${name} anything • @ to add context`}</div>
-      <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
-    </div>
-  );
 }
 
 function openState(root: HTMLElement, open: TeammatePickerStoryProps["open"]): boolean {
@@ -99,23 +94,32 @@ function TeammatePickerStory(props: TeammatePickerStoryProps) {
   return (
     <>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
-          <CopilotHomeGreeting />
-          <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
-            <TeammatePicker
-              teammates={teammates}
-              store={undefined}
-              openProfile={() => {}}
-              locked={props.licenseLocked ? { onOpen: () => {} } : undefined}
-              teammateTitle={(teammate) => teammate.title}
-              focusInput={() => {}}
-              container={null}
+        <CopilotHomeFrame header={homeHeader()}>
+          <LandingFixture>
+            <CopilotHomeLayout
+              centered
+              who={
+                <>
+                  <TeammatePicker
+                    teammates={teammates}
+                    store={undefined}
+                    openProfile={() => {}}
+                    locked={props.licenseLocked ? { onOpen: () => {} } : undefined}
+                    teammateTitle={(teammate) => teammate.title}
+                    focusInput={() => {}}
+                    container={null}
+                  />
+                  <ProjectButtonFixture />
+                </>
+              }
+              input={
+                <HomeComposerFixture
+                  text={`Ask ${named?.name ?? "Copilot"} anything • @ to add context`}
+                />
+              }
+              below={null}
             />
-            <ProjectButtonFixture />
-          </div>
-          <div className="tw-mx-2 tw-mb-2">
-            <ComposerFixture name={named?.name ?? "Copilot"} />
-          </div>
+          </LandingFixture>
         </CopilotHomeFrame>
       </div>
     </>

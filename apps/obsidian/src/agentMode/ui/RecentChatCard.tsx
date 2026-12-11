@@ -44,6 +44,7 @@ export interface RecentChatCardProps {
   isSessionOpen: boolean;
   selection: ChatSelection<ChatHistoryItem>;
   oneLine?: boolean;
+  size?: RecentChatCardSize;
 }
 
 const SHOWN_IMAGES = 3;
@@ -51,11 +52,30 @@ const SHOWN_FILES = 2;
 export const ONE_LINE_ROW_PX = 30;
 export const ONE_LINE_ROW_CLASS =
   "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
+const ONE_LINE_FACE_CLASS = "tw-size-5";
 export const ONE_LINE_FACE = {
-  className: "tw-size-5",
+  className: ONE_LINE_FACE_CLASS,
   tileClassName: "tw-rounded-[6px]",
   iconClassName: "tw-size-3",
 } as const;
+
+export type RecentChatCardSize = "list" | "home" | "home-short";
+
+// The home's rows match its larger type, a step smaller in a short pane; lists keep their compact rows.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+const ROW_SIZE: Record<RecentChatCardSize, { row: string; face: string; title: string }> = {
+  list: { row: "", face: ONE_LINE_FACE_CLASS, title: "" },
+  home: {
+    row: "tw-h-11 tw-gap-2.5 tw-rounded-md tw-px-1.5",
+    face: "tw-size-[26px]",
+    title: "tw-text-ui-medium tw-font-medium",
+  },
+  "home-short": {
+    row: "tw-h-9 tw-gap-2.5 tw-rounded-md tw-px-1.5",
+    face: "tw-size-[22px]",
+    title: "tw-text-sm tw-font-medium",
+  },
+};
 
 // The home lists its cards in two groups, so the next card can sit in the other group.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -78,7 +98,8 @@ function neighborCard(card: Element): { card: Element; moved: boolean } | undefi
 // else the list's own fallback, instead of dropping to the page body.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
 export function useFocusNeighborOnLeave(
-  onFocusLost: (() => void) | undefined
+  onFocusLost: (() => void) | undefined,
+  enabled = true
 ): React.RefObject<HTMLDivElement> {
   const rootRef = useRef<HTMLDivElement>(null);
   const onFocusLostRef = useRef(onFocusLost);
@@ -86,13 +107,13 @@ export function useFocusNeighborOnLeave(
   useLayoutEffect(() => {
     const root = rootRef.current;
     return () => {
-      if (!root?.contains(root.ownerDocument.activeElement)) return;
+      if (!enabled || !root?.contains(root.ownerDocument.activeElement)) return;
       const neighbor = neighborCard(root);
       const neighborOpen = neighbor?.card.querySelector<HTMLElement>(":scope > button");
       if (neighborOpen) neighborOpen.focus({ preventScroll: neighbor?.moved });
       else onFocusLostRef.current?.();
     };
-  }, []);
+  }, [enabled]);
   return rootRef;
 }
 
@@ -119,7 +140,7 @@ function ReplyLine({ reply, dimmed }: ReplyLineProps): React.ReactElement | null
   return (
     // The icon flows inline so a wrapped status line returns to the text's left edge.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
-    <span className="tw-line-clamp-2 tw-break-words tw-text-ui-smaller tw-leading-normal">
+    <span className="tw-line-clamp-2 tw-break-words tw-text-sm tw-leading-[1.45]">
       {label && (
         <span className={reply.kind === "failed" ? "tw-text-error" : "tw-text-warning"}>
           <StatusIcon
@@ -284,10 +305,12 @@ export function ChatFace({
   onOpenProfile,
   chatTitle,
   oneLine = false,
+  rowFaceClassName = ONE_LINE_FACE_CLASS,
 }: ChatFaceProps & {
   onOpenProfile?: () => void;
   chatTitle?: string;
   oneLine?: boolean;
+  rowFaceClassName?: string;
 }): React.ReactElement {
   const face = (className: string) => (
     <ChatAvatar
@@ -316,7 +339,12 @@ export function ChatFace({
         ) : (
           <span className="tw-flex">
             {oneLine ? (
-              <ChatAvatar item={item} teammate={teammate} {...ONE_LINE_FACE} />
+              <ChatAvatar
+                item={item}
+                teammate={teammate}
+                {...ONE_LINE_FACE}
+                className={rowFaceClassName}
+              />
             ) : (
               face("tw-size-7")
             )}
@@ -349,6 +377,15 @@ export function ChatFace({
   );
 }
 
+const ROOM_FOR_ACTIONS: Record<number, { open: string; atRest: string }> = {
+  1: { open: "tw-pr-7", atRest: "group-focus-within:tw-pr-7 group-hover:tw-pr-7" },
+  2: {
+    open: "tw-pr-[54px]",
+    atRest: "group-focus-within:tw-pr-[54px] group-hover:tw-pr-[54px]",
+  },
+  3: { open: "tw-pr-20", atRest: "group-focus-within:tw-pr-20 group-hover:tw-pr-20" },
+};
+
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
@@ -365,8 +402,13 @@ export const RecentChatCard = memo(function RecentChatCard({
   isSessionOpen,
   selection,
   oneLine = false,
+  size = "list",
 }: RecentChatCardProps): React.ReactElement {
-  const rootRef = useFocusNeighborOnLeave(onFocusLost);
+  // On the home the next chat by the rule takes a leaving chat's place, which the list knows and a neighbor does not.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const onHome = size !== "list";
+  const rowSize = ROW_SIZE[size];
+  const rootRef = useFocusNeighborOnLeave(onFocusLost, !onHome);
   const openRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuFromCardKeyRef = useRef(false);
@@ -386,15 +428,15 @@ export const RecentChatCard = memo(function RecentChatCard({
     selection.handleContextMenu(item.id);
     setMenuOpen(true);
   };
+  // The home's rows offer every action from More actions alone, keeping Mark as read on an unread card.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const archiveButton = !onHome;
   // The header line gives the hover buttons their own width, so they never sit over its text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const roomForActions = menuOpen
-    ? onMarkRead
-      ? "tw-pr-20"
-      : "tw-pr-[54px]"
-    : onMarkRead
-      ? "group-focus-within:tw-pr-20 group-hover:tw-pr-20"
-      : "group-focus-within:tw-pr-[54px] group-hover:tw-pr-[54px]";
+  const roomForActions =
+    ROOM_FOR_ACTIONS[1 + Number(!!onMarkRead) + Number(archiveButton)][
+      menuOpen ? "open" : "atRest"
+    ];
   const hiddenWithActions = menuOpen
     ? "tw-hidden"
     : "group-focus-within:tw-hidden group-hover:tw-hidden";
@@ -405,7 +447,7 @@ export const RecentChatCard = memo(function RecentChatCard({
       data-recent-chat-card={item.id}
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
-        oneLine && "tw-rounded-[6px]",
+        oneLine && !onHome && "tw-rounded-[6px]",
         menuOpen && "tw-bg-modifier-hover",
         selected && SELECTED_CHAT_ROW_CLASS
       )}
@@ -435,10 +477,15 @@ export const RecentChatCard = memo(function RecentChatCard({
           "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
           // A short pane lists each chat on one line, spaced like an archived row in the full pane.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
-          oneLine && cn(ONE_LINE_ROW_CLASS, "tw-py-0")
+          oneLine && cn(ONE_LINE_ROW_CLASS, "tw-py-0", rowSize.row)
         )}
       >
-        <ChatFace item={item} teammate={teammate} oneLine={oneLine} />
+        <ChatFace
+          item={item}
+          teammate={teammate}
+          oneLine={oneLine}
+          rowFaceClassName={rowSize.face}
+        />
         <span className={cn("tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5", oneLine && "tw-flex-1")}>
           <span className={cn("tw-flex tw-min-w-0 tw-items-center tw-gap-1.5", roomForActions)}>
             {/* A project badge with no room beside the title wraps onto the clipped second line, so the title keeps the room.
@@ -447,8 +494,8 @@ export const RecentChatCard = memo(function RecentChatCard({
               <span className="tw-flex tw-min-w-0 tw-max-w-full tw-flex-none tw-items-center tw-gap-1">
                 <span
                   className={cn(
-                    "tw-min-w-0 tw-truncate tw-text-ui-small tw-font-semibold tw-leading-5",
-                    oneLine && "tw-font-normal",
+                    "tw-min-w-0 tw-truncate tw-text-ui-medium tw-font-semibold tw-leading-5",
+                    oneLine && cn("tw-text-ui-small tw-font-normal", rowSize.title),
                     dimmed ? "tw-text-muted" : "tw-text-normal"
                   )}
                   title={item.title}
@@ -462,7 +509,9 @@ export const RecentChatCard = memo(function RecentChatCard({
                   </span>
                 )}
               </span>
-              {projectName && !oneLine && <ChatProjectTag name={projectName} />}
+              {/* The home's rows keep each chat's project, where a short pane's list drops it for room.
+                  https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
+              {projectName && (!oneLine || onHome) && <ChatProjectTag name={projectName} />}
             </span>
             <span
               className={cn(
@@ -502,13 +551,15 @@ export const RecentChatCard = memo(function RecentChatCard({
             <Check className="tw-size-3.5" />
           </RowActionButton>
         )}
-        <RowActionButton
-          label="Archive chat"
-          className={HOME_ROW_BUTTON_CLASS}
-          onClick={() => onArchive(item.id)}
-        >
-          <Archive className="tw-size-3.5" />
-        </RowActionButton>
+        {archiveButton && (
+          <RowActionButton
+            label="Archive chat"
+            className={HOME_ROW_BUTTON_CLASS}
+            onClick={() => onArchive(item.id)}
+          >
+            <Archive className="tw-size-3.5" />
+          </RowActionButton>
+        )}
         <RecentChatMenu
           item={item}
           isNoteBacked={isNoteBacked}

@@ -4,7 +4,7 @@ import {
 } from "@/agentMode/ui/home/CopilotHomeArchived";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import React from "react";
+import React, { useRef, useState } from "react";
 
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HOUR = 3_600_000;
@@ -22,33 +22,53 @@ function archivedChat(title: string, hoursAgo: number, overrides: Partial<ChatHi
   } satisfies ChatHistoryItem;
 }
 
-function renderArchived(props: Partial<CopilotHomeArchivedProps> = {}) {
+type ArchivedViewProps = Omit<CopilotHomeArchivedProps, "opened" | "onOpenArchive" | "onFocusLost">;
+
+function OpenableArchived(props: ArchivedViewProps): React.ReactElement {
+  const [opened, setOpened] = useState(false);
+  const backRef = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={backRef} type="button" onClick={() => setOpened(false)}>
+        Back
+      </button>
+      <CopilotHomeArchived
+        {...props}
+        opened={opened}
+        onOpenArchive={() => setOpened(true)}
+        onFocusLost={() => backRef.current?.focus()}
+      />
+    </>
+  );
+}
+
+function renderArchived(props: Partial<ArchivedViewProps> = {}) {
   const handlers = {
     onOpen: jest.fn(),
     onUnarchive: jest.fn(),
   };
-  const all: CopilotHomeArchivedProps = {
+  const all: ArchivedViewProps = {
     list: <button type="button">Regular chat</button>,
     chats: [],
     getTeammate: () => undefined,
     ...handlers,
     ...props,
   };
-  const view = render(<CopilotHomeArchived {...all} />);
+  const view = render(<OpenableArchived {...all} />);
   return {
     ...view,
     ...handlers,
-    rerender: (next: Partial<CopilotHomeArchivedProps>) =>
-      view.rerender(<CopilotHomeArchived {...all} {...next} />),
+    rerender: (next: Partial<ArchivedViewProps>) =>
+      view.rerender(<OpenableArchived {...all} {...next} />),
   };
 }
 
 function archiveRow(): HTMLElement {
-  return screen.getAllByRole("button", { name: "Archive" })[0];
+  return screen.getByRole("button", { name: "Archive" });
 }
 
 function backRow(): HTMLElement {
-  return screen.getAllByRole("button", { name: "Archive" })[1];
+  return screen.getByRole("button", { name: "Back" });
 }
 
 function unseen(element: HTMLElement): boolean {
@@ -60,7 +80,7 @@ function openArchive(): void {
 }
 
 function archivedView(): HTMLElement {
-  return backRow().nextElementSibling as HTMLElement;
+  return document.querySelector<HTMLElement>(".tw-absolute[data-recent-chat-list]")!;
 }
 
 function buttonNames(): string[] {
@@ -134,7 +154,6 @@ describe("CopilotHomeArchived", () => {
       expect(archiveRow().textContent).toBe("Archive");
       expect(regular.nextElementSibling).toBe(archiveRow());
       expect(screen.queryByText("Roadmap pushback notes")).toBeNull();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(container.textContent).not.toMatch(/\d/);
     });
 
@@ -154,6 +173,20 @@ describe("CopilotHomeArchived", () => {
       ).toContain("tw-px-2 tw-pb-0.5");
     });
 
+    it(`draws the archive's rows 44px tall with a 24px face and a 15px title in a tall pane, and 30px in a short one (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      openArchive();
+      const row = () => screen.getByRole("button", { name: /Roadmap pushback notes/ });
+      expect(row().className.split(" ")).toEqual(
+        expect.arrayContaining(["tw-h-11", "tw-text-ui-medium"])
+      );
+      expect(row().firstElementChild!.className.split(" ")).toContain("tw-size-6");
+
+      rerender({ oneLine: true });
+      expect(row().className.split(" ")).toContain("tw-h-[30px]");
+      expect(row().firstElementChild!.className.split(" ")).toContain("tw-size-5");
+    });
+
     it(`lets the list's place shrink to 78px in a short pane, the board's 120px less the top row above it, so a pane under 322px keeps the input below it whole (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
       const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
       const place = () => archiveRow().parentElement!.parentElement!;
@@ -164,14 +197,13 @@ describe("CopilotHomeArchived", () => {
       expect(place().className).not.toContain("tw-min-h-[120px]");
     });
 
-    it(`opens in the list's place with a back row named Archive that has the keyboard, and the back row returns to the list with the keyboard on Archive (${ISSUE_1134})`, () => {
+    it(`opens in the list's place once Archive is clicked, and closing it returns to the list with the keyboard on Archive (${ISSUE_1134})`, () => {
       renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
 
       openArchive();
 
       expect(unseen(screen.getByRole("button", { name: "Regular chat" }))).toBe(true);
       expect(unseen(archiveRow())).toBe(true);
-      expect(document.activeElement).toBe(backRow());
       expect(archivedView().contains(screen.getByText("Roadmap pushback notes"))).toBe(true);
 
       fireEvent.click(backRow());
@@ -195,24 +227,11 @@ describe("CopilotHomeArchived", () => {
       expect(unseen(list)).toBe(true);
       expect(unseen(screen.getByText("Roadmap pushback notes"))).toBe(false);
 
-      fireEvent.keyDown(screen.getByText("Roadmap pushback notes"), { key: "Escape" });
+      fireEvent.click(backRow());
 
       expect(screen.getByTestId("list")).toBe(list);
       expect(list.scrollTop).toBe(900);
       expect(unseen(list)).toBe(false);
-    });
-
-    it(`returns to the list on Escape from anywhere in Archive and puts the keyboard on the Archive row (${ISSUE_1134})`, () => {
-      renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
-      openArchive();
-      const row = screen.getByRole("button", { name: /Roadmap pushback notes/ });
-      row.focus();
-
-      const notPrevented = fireEvent.keyDown(row, { key: "Escape", cancelable: true });
-
-      expect(notPrevented).toBe(false);
-      expect(screen.getByRole("button", { name: "Regular chat" })).toBeTruthy();
-      expect(document.activeElement).toBe(archiveRow());
     });
 
     it(`lists archived chats only, as one-line rows under no section heading, ordered by their last message, newest first, whoever they are with and whichever project they are in (${ISSUE_1134})`, () => {
@@ -305,22 +324,15 @@ describe("CopilotHomeArchived", () => {
       expect(within(archivedView()).getByText("Nothing archived")).toBeTruthy();
     });
 
-    it(`shows Archive as the one row, with the greeting under it, when every chat is archived, stays closed until it is opened, and draws no greeting while Archive is open, so nothing shows or is read through the archived rows (${ISSUE_1134})`, () => {
+    it(`shows Archive as the one row when every chat is archived, and keeps the archived chats out of reach until it opens (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
       renderArchived({ list: false, chats: [archivedChat("Roadmap pushback notes", 48)] });
 
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(archiveRow().nextElementSibling!.textContent).toBe("What can I do for you?");
+      expect(archiveRow().nextElementSibling).toBeNull();
       expect(screen.queryByText("Roadmap pushback notes")).toBeNull();
 
       openArchive();
 
       expect(screen.getByText("Roadmap pushback notes")).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
-
-      fireEvent.click(backRow());
-
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(archiveRow().nextElementSibling!.textContent).toBe("What can I do for you?");
     });
 
     it(`lists the first 50 archived chats and loads the next 50 as the end of Archive nears the view (${ISSUE_1134})`, () => {

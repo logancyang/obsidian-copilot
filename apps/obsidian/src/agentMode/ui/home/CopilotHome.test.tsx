@@ -18,7 +18,7 @@ const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.topBar?.(mockStartNewChat, NO_INPUT_BOX)}
     {props.aboveChat}
-    {props.startScreen}
+    {props.renderStartScreen?.(<div data-testid="composer" className={props.composerClassName} />)}
   </div>
 ));
 function MockChatView(props: Partial<AgentChatViewProps>) {
@@ -242,7 +242,6 @@ let mockWaiting = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
-const ISSUE_1142 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const HOUR = 60 * 60_000;
 
@@ -280,6 +279,33 @@ function reachListEnd() {
 const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
 let paneHeight = 800;
 let resizeObservers: Array<() => void> = [];
+
+const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
+
+function allChatsLink(): HTMLElement {
+  return screen.getByRole("button", { name: "All chats" });
+}
+
+function openAllChats() {
+  fireEvent.click(allChatsLink());
+}
+
+function homeHeader(): HTMLElement {
+  return document.querySelector("[data-copilot-home]")!.firstElementChild as HTMLElement;
+}
+
+function backButton(): HTMLElement {
+  return within(homeHeader()).getByRole("button", { name: "Back" });
+}
+
+function openArchive() {
+  openAllChats();
+  fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+}
+
+function leaveAllChats() {
+  fireEvent.click(backButton());
+}
 
 function resizePane(height: number) {
   paneHeight = height;
@@ -335,26 +361,80 @@ describe("CopilotHome", () => {
   });
 
   describe("CopilotHome()", () => {
-    it("ends the home's top row with Copilot settings, with no Copilot name and no chat tabs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Find notes with Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
       const { plugin } = renderHome(false);
 
-      expect(screen.queryByText("Copilot")).toBeNull();
+      expect(screen.getByText("Copilot")).toBeTruthy();
+      expect(
+        screen
+          .getAllByRole("button")
+          .slice(0, 3)
+          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      ).toEqual(["Find notes with Copilot search", "Relevant notes", "Copilot settings"]);
+      expect(
+        screen
+          .getByRole("button", { name: "Find notes with Copilot search" })
+          .querySelector("svg.lucide-search")
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
+      expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
       expect(plugin.openCopilotSettings).toHaveBeenCalledWith(window);
       expect(screen.queryByRole("tab")).toBeNull();
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
-    it(`starts the home's top row with the search field, which opens Copilot search with All picked, and leaves it out of a chat (${ISSUE_1142})`, () => {
+    it(`gives All chats a header of its own, Back and the name All chats with no Relevant notes or settings, with the search field, which opens Copilot search, and the filter under it, and brings the home's header back on leaving it; a chat shows neither (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
       const { plugin, rerender } = renderHome(false);
 
-      fireEvent.click(screen.getByRole("button", { name: "Search chats, notes, actions" }));
+      openAllChats();
+      expect(within(homeHeader()).getByRole("heading", { name: "All chats" })).toBeTruthy();
+      expect(
+        within(homeHeader())
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label"))
+      ).toEqual(["Back"]);
+      const searchField = screen.getByRole("button", { name: "Search chats" });
+      expect(searchField.nextElementSibling).toBe(
+        screen.getByRole("button", { name: "Filter chats" })
+      );
+      expect(screen.queryByRole("button", { name: "Relevant notes" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
-      expect(plugin.openCopilotSearch).toHaveBeenCalledWith("all");
+
+      leaveAllChats();
+      expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
 
       rerender(true);
-      expect(screen.queryByRole("button", { name: "Search chats, notes, actions" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Find notes with Copilot search" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
+    });
+
+    it(`names the archived view Archive in the same header, keeping the search field and filter, and Back or Escape there returns to All chats with the keyboard on its archive row (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
+      ];
+      renderHome(false);
+
+      openArchive();
+      expect(screen.getByRole("heading", { name: "Archive" })).toBeTruthy();
+      expect(document.activeElement).toBe(backButton());
+      expect(screen.getByRole("button", { name: "Filter chats" })).toBeTruthy();
+      fireEvent.click(backButton());
+      expect(screen.getByRole("heading", { name: "All chats" })).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Archive" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      fireEvent.keyDown(screen.getByRole("button", { name: /Old trip notes/ }), { key: "Escape" });
+      expect(screen.getByRole("heading", { name: "All chats" })).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Archive" }));
     });
 
     it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane, adding notes to the chat and keeping its list inside the home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
@@ -399,11 +479,24 @@ describe("CopilotHome", () => {
       }
     );
 
-    it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+    it(`stacks the greeting What can I do for you?, the teammate and project pickers, the input, the chats and All chats in that order, with or without teammates (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      mockTeammates = WITH_TEAMMATES;
       renderHome(false);
+      const inOrder = [
+        screen.getByText("What can I do for you?"),
+        screen.getByRole("button", { name: "Maya" }),
+        screen.getByTestId("composer"),
+        screen.getByRole("button", { name: /Launch plan/ }),
+        allChatsLink(),
+      ];
 
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(chatViewProps().renderStartScreen).toBeUndefined();
+      inOrder.slice(1).forEach((element, index) => {
+        expect(
+          inOrder[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+      });
+      expect(chatViewProps().startScreen).toBeUndefined();
     });
 
     it("gives the chat view the picked teammate, the profile and no chat history controls", () => {
@@ -609,33 +702,35 @@ describe("CopilotHome", () => {
       expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
-    it(`draws nothing between the top line and the input until the chats are known, so neither a user with chats nor a new user sees the home change shape as it starts (${ISSUE_1134})`, () => {
+    it(`draws the greeting, the pickers and the input but no chats until the chats are known, so a new user never sees a list flash up (${ISSUE_1134})`, () => {
       HISTORY.historyLoaded = false;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       const { rerender } = renderHome(false);
-      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Maya" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Launch plan/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "All chats" })).toBeNull();
 
       HISTORY.historyLoaded = true;
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       rerender(false);
       expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
     });
 
-    it(`greets and lists nothing on a home with no chats, with no Archive row (${ISSUE_1134})`, () => {
+    it(`greets and lists nothing on a home with no chats, with no All chats link or Archive row (${ISSUE_1146})`, () => {
       renderHome(false);
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "All chats" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     });
 
-    it(`puts Archive right after the last chat, outside the scrolling list, so it follows the chats when they fit and stays in view at the bottom while the chats above it scroll and load in steps (${ISSUE_1134})`, () => {
+    it(`puts Archive in All chats right after the last chat, outside the scrolling list, so it follows the chats when they fit and stays in view at the bottom while the chats above it scroll and load in steps (${ISSUE_1134})`, () => {
       HISTORY.chatHistoryItems = Array.from({ length: 60 }, (_, i) =>
         listedChat({ id: `chats/${i}.md`, title: `Chat ${i}` })
       );
       const { container } = renderHome(false);
+      openAllChats();
       const list = container.querySelector<HTMLElement>("[data-recent-chat-list]")!;
       const archiveRow = screen.getByRole("button", { name: "Archive" });
 
@@ -651,7 +746,7 @@ describe("CopilotHome", () => {
       expect(list.nextElementSibling).toBe(archiveRow);
     });
 
-    it(`opens Archive in the list's place with every archived chat, those of an archived project included, whichever teammate and project are picked, and unarchives a chat from there (${ISSUE_1134})`, () => {
+    it(`opens Archive in the place of All chats' list with every archived chat, those of an archived project included, whichever teammate and project are picked, and unarchives a chat from there (${ISSUE_1134})`, () => {
       mockTeammates = WITH_TEAMMATES;
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       HISTORY.archivedChatItems = [
@@ -666,7 +761,7 @@ describe("CopilotHome", () => {
       ];
       renderHome(false, "fall-launch");
 
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      openArchive();
 
       expect(
         screen.getByRole("button", { name: /Launch plan/ }).closest(".tw-invisible")
@@ -689,7 +784,7 @@ describe("CopilotHome", () => {
       expect(mockProjectPicker.mock.lastCall?.[0].container?.contains(settings)).toBe(true);
     });
 
-    it(`lists each chat on one line with no preview and draws Archive as a 30px row once the pane is shorter than 600px, as in a sidebar split top and bottom, and goes back to cards once it is 600px or taller (${ISSUE_1140})`, () => {
+    it(`lists each chat in All chats on one line with no preview and draws Archive as a 30px row once the pane is shorter than 600px, as in a sidebar split top and bottom, and goes back to cards once it is 600px or taller (${ISSUE_1140})`, () => {
       HISTORY.chatHistoryItems = [
         listedChat({
           id: "chats/launch.md",
@@ -698,6 +793,7 @@ describe("CopilotHome", () => {
         }),
       ];
       renderHome(false);
+      openAllChats();
       const archiveRow = () => screen.getByRole("button", { name: "Archive" });
       expect(screen.getByText("Three dates moved.")).toBeTruthy();
       expect(archiveRow().className).toContain("tw-p-2");
@@ -722,32 +818,247 @@ describe("CopilotHome", () => {
       );
     });
 
-    it(`shows Archive as the one row under the top row, with the greeting below it, when every chat is archived (${ISSUE_1134})`, () => {
+    it(`greets with the All chats link and no chat when every chat is archived, and All chats holds Archive as its one row (${ISSUE_1146})`, () => {
       HISTORY.archivedChatItems = [
         listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
       ];
       renderHome(false);
 
-      expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
       expect(screen.queryByText("Old trip notes")).toBeNull();
       expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
+
+      openAllChats();
+      expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
+      expect(screen.queryByText("Old trip notes")).toBeNull();
     });
 
-    it(`drops the greeting once a chat is listed, with or without teammates, and lists the chats above the teammate button (${ISSUE_1134})`, () => {
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+    it(`lists on the home the chats that need the user with their replies, then the chats with a message in the last 48 hours, filling up to four with the latest older chats, while All chats lists every one (${ISSUE_1146})`, () => {
+      const DAY = 24 * HOUR;
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          ...repliedChat("chats/waiting.md", "Reply waiting", NOW - 5 * DAY),
+          unread: true,
+          reply: { kind: "reply", text: "Two headlines.", images: [] },
+        }),
+        repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
+        repliedChat("chats/three.md", "Three days", NOW - 3 * DAY),
+        repliedChat("chats/four.md", "Four days", NOW - 4 * DAY),
+        repliedChat("chats/five.md", "Five days", NOW - 5 * DAY - HOUR),
+      ];
       renderHome(false);
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      const listed = () =>
+        Array.from(document.querySelectorAll<HTMLElement>("[data-recent-chat-card]")).map(
+          (card) => card.dataset.recentChatCard
+        );
+
+      expect(screen.getByText("Two headlines.")).toBeTruthy();
+      expect(listed()).toEqual([
+        "chats/waiting.md",
+        "chats/fresh.md",
+        "chats/three.md",
+        "chats/four.md",
+      ]);
+
+      openAllChats();
+      expect(listed()).toHaveLength(5);
+    });
+
+    it(`shows on the home only the chats that fit under the input, in priority order, so the home never scrolls, and lets more in as the pane grows (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+      );
+      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      const realRect = Element.prototype.getBoundingClientRect;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLElement) {
+          return 500 + 100 * this.querySelectorAll("[data-recent-chat-card]").length;
+        },
+      });
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const index = cards().indexOf(this);
+        return index === -1
+          ? realRect.call(this)
+          : ({ top: 100 * index, bottom: 100 * (index + 1) } as DOMRect);
+      };
+      try {
+        renderHome(false);
+        expect(cards().map((card) => card.getAttribute("data-recent-chat-card"))).toEqual([
+          "chats/a.md",
+          "chats/b.md",
+          "chats/c.md",
+        ]);
+        expect(allChatsLink()).toBeTruthy();
+
+        resizePane(2000);
+        expect(cards()).toHaveLength(5);
+      } finally {
+        Element.prototype.getBoundingClientRect = realRect;
+        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+      }
+    });
+
+    it(`gives the home's input 16px type in a box at least 128px tall with 12px corners on the page's background with a soft shadow, 84px in a pane shorter than 600px, and keeps a chat's input inset 8px from the pane's sides and bottom (${ISSUE_1146})`, () => {
+      renderHome(false);
+      const composer = () => screen.getByTestId("composer").className.split(" ");
+      expect(composer()).toEqual(
+        expect.arrayContaining([
+          "[&_[contenteditable]]:tw-text-text",
+          "[&>div]:tw-min-h-32",
+          "[&>div]:tw-rounded-lg",
+          "[&>div]:tw-bg-primary",
+          "[&>div]:tw-shadow-[shadow:var(--shadow-s)]",
+        ])
+      );
+
+      resizePane(414);
+      expect(composer()).toContain("[&>div]:tw-min-h-[84px]");
       cleanup();
 
-      mockTeammates = WITH_TEAMMATES;
+      renderHome(true);
+      expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
+    });
+
+    it(`counts the chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+      );
+      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      const rowHeight = (card: Element) =>
+        card.querySelector(":scope > button")!.className.split(" ").includes("tw-h-11") ? 100 : 50;
+      const bottom = (index: number) =>
+        cards()
+          .slice(0, index + 1)
+          .reduce((sum, card) => sum + rowHeight(card), 0);
+      const realRect = Element.prototype.getBoundingClientRect;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLElement) {
+          const inside = Array.from(this.querySelectorAll("[data-recent-chat-card]"));
+          return 500 + inside.reduce((sum, card) => sum + rowHeight(card), 0);
+        },
+      });
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const index = cards().indexOf(this);
+        return index === -1
+          ? realRect.call(this)
+          : ({ top: bottom(index) - rowHeight(this), bottom: bottom(index) } as DOMRect);
+      };
+      try {
+        paneHeight = 414;
+        renderHome(false);
+        resizePane(800);
+
+        expect(cards()).toHaveLength(3);
+      } finally {
+        Element.prototype.getBoundingClientRect = realRect;
+        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+      }
+    });
+
+    it(`gives every chat one line and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          ...repliedChat("chats/waiting.md", "Reply waiting", NOW - HOUR),
+          unread: true,
+          reply: { kind: "reply", text: "Two headlines.", images: [] },
+        }),
+      ];
       renderHome(false);
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.getByText("Two headlines.")).toBeTruthy();
+
+      resizePane(414);
+
       expect(screen.queryByText("What can I do for you?")).toBeNull();
-      const chat = screen.getByRole("button", { name: /Launch plan/ });
-      expect(
-        chat.compareDocumentPosition(screen.getByRole("button", { name: "Maya" })) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
+      expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(screen.getByRole("button", { name: /Reply waiting/ })).toBeTruthy();
+    });
+
+    it(`takes a chat off the home once its last message turns 48 hours old while the home is open, and keeps it in All chats (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [
+        ...["a", "b", "c", "d"].map((id) =>
+          repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - HOUR)
+        ),
+        repliedChat("chats/turning.md", "Old budget", NOW - 48 * HOUR + 30_000),
+      ];
+      renderHome(false);
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+
+      act(() => {
+        jest.advanceTimersByTime(60_000);
+      });
+
+      expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
+      openAllChats();
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+    });
+
+    it(`opens All chats in the home's place with the input hidden, and Back or Escape returns to the home with the keyboard on the All chats link (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      renderHome(false);
+      expect(chatViewProps().composerClassName).not.toContain("tw-hidden");
+
+      openAllChats();
+      expect(document.activeElement).toBe(backButton());
+      expect(chatViewProps().composerClassName).toContain("tw-hidden");
+      expect(screen.queryByText("Maya")).toBeNull();
+
+      leaveAllChats();
+      expect(document.activeElement).toBe(allChatsLink());
+      expect(chatViewProps().composerClassName).not.toContain("tw-hidden");
+
+      openAllChats();
+      fireEvent.keyDown(backButton(), { key: "Escape" });
+      expect(document.activeElement).toBe(allChatsLink());
+    });
+
+    it(`lets the next chat by the rule take an archived chat's place on the home with the keyboard on it, and puts the keyboard on All chats once no chat is left to list (${ISSUE_1146})`, () => {
+      const chats = ["a", "b", "c", "d", "e"].map((id, index) =>
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * 72 * HOUR)
+      );
+      HISTORY.chatHistoryItems = chats;
+      const { rerender } = renderHome(false);
+      expect(screen.queryByRole("button", { name: /Chat e/ })).toBeNull();
+      screen.getByRole("button", { name: /Chat d/ }).focus();
+
+      HISTORY.chatHistoryItems = chats.filter((item) => item.id !== "chats/d.md");
+      HISTORY.archivedChatItems = [{ ...chats[3], archivedAt: NOW }];
+      rerender(false);
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /Chat e/ }));
+
+      HISTORY.chatHistoryItems = [];
+      HISTORY.archivedChatItems = chats.map((item) => ({ ...item, archivedAt: NOW }));
+      rerender(false);
+      expect(document.activeElement).toBe(allChatsLink());
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+    });
+
+    it(`keeps the same input, hidden, while All chats is open, so a draft and its cursor are there on coming back (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      renderHome(false);
+      const composer = screen.getByTestId("composer");
+
+      openAllChats();
+      expect(screen.getByTestId("composer")).toBe(composer);
+      leaveAllChats();
+
+      expect(screen.getByTestId("composer")).toBe(composer);
+    });
+
+    it(`comes back to the home, not All chats, after a chat opened from All chats (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      const { rerender } = renderHome(false);
+      openAllChats();
+
+      fireEvent.click(screen.getByRole("button", { name: /Launch plan/ }));
+      rerender(true);
+      rerender(false);
+
+      expect(allChatsLink()).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     });
 
     it(`archives no chat for its age: chats whose last reply is a minute short of 48 hours, 3 days and 30 days old stay listed, no agent is shut down, and a request waited on for 30 days stays (${ISSUE_1135})`, () => {
@@ -1011,9 +1322,10 @@ describe("CopilotHome", () => {
         .getByRole("button", { name: "Filter chats" })
         .className.includes("tw-text-[color:var(--color-blue)]");
 
-    it(`narrows the chats that need the user, the other chats and Archive to the filtered teammate (${ISSUE_1138})`, () => {
+    it(`narrows the chats that need the user, the other chats and Archive in All chats to the filtered teammate (${ISSUE_1138})`, () => {
       listTwoTeammatesChats();
       renderHome(false);
+      openAllChats();
       expect(screen.getByText("2 need you")).toBeTruthy();
 
       pickFilter("Maya");
@@ -1028,6 +1340,7 @@ describe("CopilotHome", () => {
     it(`keeps the filter when another teammate is picked above the input, and leaves the picked teammate and the next message's project alone (${ISSUE_1138})`, () => {
       listTwoTeammatesChats();
       const { rerender } = renderHome(false, "fall-launch");
+      openAllChats();
 
       pickFilter("Coco");
 
@@ -1040,15 +1353,16 @@ describe("CopilotHome", () => {
       expect(filterIsBlue()).toBe(true);
     });
 
-    it(`keeps Archive as the one row with the greeting below it when the filter leaves no chat to list (${ISSUE_1138})`, () => {
+    it(`keeps Archive as the one row of All chats when the filter leaves no chat to list (${ISSUE_1138})`, () => {
       listTwoTeammatesChats();
       renderHome(false);
+      openAllChats();
 
       pickFilter("Fall launch");
 
       expect(listedTitles()).toEqual([]);
       expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(filterIsBlue()).toBe(true);
     });
 
@@ -1056,6 +1370,7 @@ describe("CopilotHome", () => {
       listTwoTeammatesChats();
       CHAT.chatIds = ["chats/other.md"];
       const { rerender } = renderHome(false);
+      openAllChats();
       pickFilter("Maya");
 
       rerender(true);
@@ -1063,6 +1378,7 @@ describe("CopilotHome", () => {
       closeChats();
 
       rerender(false);
+      openAllChats();
       expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
       expect(filterIsBlue()).toBe(true);
     });
@@ -1070,10 +1386,12 @@ describe("CopilotHome", () => {
     it(`restores the filter saved for this vault when the home mounts again, as after a restart (${ISSUE_1138})`, () => {
       listTwoTeammatesChats();
       renderHome(false);
+      openAllChats();
       pickFilter("Maya");
       cleanup();
 
       renderHome(false);
+      openAllChats();
 
       expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
       expect(filterIsBlue()).toBe(true);
@@ -1086,6 +1404,7 @@ describe("CopilotHome", () => {
       mockProjectsLoaded = false;
 
       const { rerender } = renderHome(false);
+      openAllChats();
       expect(listedTitles()).toEqual([]);
       expect(filterIsBlue()).toBe(true);
 
@@ -1097,6 +1416,21 @@ describe("CopilotHome", () => {
       rerender(false);
       expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
       expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`lists the home by every chat whatever filter is saved, since the filter narrows only All chats (${ISSUE_1146})`, () => {
+      listTwoTeammatesChats();
+      mockVaultStorage.set("copilot:home-chat-filter:v1", { teammate: "maya", project: null });
+      renderHome(false);
+
+      expect(listedTitles()).toEqual([
+        "What to cut",
+        "Draft the announcement",
+        "Q1 roadmap",
+        "Pricing copy",
+      ]);
+      openAllChats();
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
     });
 
     function listManyChats(): void {
@@ -1116,6 +1450,7 @@ describe("CopilotHome", () => {
     it(`starts the list from its first step at the top when the filter changes, so a pick made deep in a long list mounts one step of chats instead of every step the last list had loaded (${ISSUE_1138})`, () => {
       listManyChats();
       renderHome(false);
+      openAllChats();
       act(() => reachListEnd());
       act(() => reachListEnd());
       expect(mountedCards()).toBe(150);
@@ -1132,6 +1467,7 @@ describe("CopilotHome", () => {
       listManyChats();
       mockVaultStorage.set("copilot:home-chat-filter:v1", { teammate: "maya", project: null });
       const { rerender } = renderHome(false);
+      openAllChats();
       act(() => reachListEnd());
       const list = homeList();
       list.scrollTop = 1200;

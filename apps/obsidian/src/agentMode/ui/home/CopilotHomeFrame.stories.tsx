@@ -1,15 +1,12 @@
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
-import {
-  CopilotHomeFrame,
-  CopilotHomeGreeting,
-  type CopilotHomeFrameProps,
-} from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { LandingFixture, ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
+import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 
-interface FrameStoryProps extends Omit<CopilotHomeFrameProps, "children" | "search"> {
+interface FrameStoryProps {
   draft: string | null;
   chat: boolean;
 }
@@ -39,16 +36,29 @@ function ChatFixture() {
   );
 }
 
-function FrameStory({ draft, chat, ...frame }: FrameStoryProps) {
+function FrameStory({ draft, chat }: FrameStoryProps) {
   return (
     <TooltipProvider>
       <div className="tw-size-full">
-        <CopilotHomeFrame {...HOME_TOP_ROW} {...frame} showTopLine={!chat}>
-          {chat ? <ChatFixture /> : <CopilotHomeGreeting />}
-          {chat && <AgentChatControls onNewChat={() => undefined} />}
-          <div className="tw-mx-2 tw-mb-2">
-            <ComposerFixture draft={draft} />
-          </div>
+        <CopilotHomeFrame header={!chat && homeHeader()}>
+          {chat ? (
+            <>
+              <ChatFixture />
+              <AgentChatControls onNewChat={() => undefined} />
+              <div className="tw-mx-2 tw-mb-2">
+                <ComposerFixture draft={draft} />
+              </div>
+            </>
+          ) : (
+            <LandingFixture>
+              <CopilotHomeLayout
+                centered
+                who={<ProjectButtonFixture />}
+                input={<ComposerFixture draft={draft} />}
+                below={null}
+              />
+            </LandingFixture>
+          )}
         </CopilotHomeFrame>
       </div>
     </TooltipProvider>
@@ -59,10 +69,8 @@ const meta = {
   title: "Agent Mode/Copilot Home",
   component: FrameStory,
   args: {
-    showTopLine: true,
     draft: null,
     chat: false,
-    onOpenSettings: () => undefined,
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<FrameStoryProps>;

@@ -30,6 +30,7 @@ const MINUTE = 60_000;
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
+const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
 
 function chat(overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -397,6 +398,62 @@ describe("RecentChatCard", () => {
       expect(
         screen.getByRole("button", { name: "Archive chat" }).parentElement!.className
       ).toContain("tw-inset-y-0");
+    });
+
+    it(`on the home, offers every action from More actions alone on a row, keeping Mark as read on an unread card, with the time giving way to their width while the row is pointed at or focused, and opens the same menu on right-click (${ISSUE_1146})`, () => {
+      const { rerender } = renderCard({
+        size: "home",
+        oneLine: true,
+        status: "idle",
+        item: chat({ unread: undefined }),
+        onMarkRead: undefined,
+      });
+
+      expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
+      expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
+      expect(headerLine().className).toContain("group-hover:tw-pr-7");
+      expect(headerLine().className).toContain("group-focus-within:tw-pr-7");
+      expect(headerLine().lastElementChild!.className).toContain("group-hover:tw-hidden");
+
+      rerender({ size: "home", onMarkRead: jest.fn() });
+      expect(screen.getByRole("button", { name: "Mark as read" })).toBeTruthy();
+      expect(headerLine().className).toContain("group-hover:tw-pr-[54px]");
+
+      fireEvent.contextMenu(openCard());
+      expect(menuEntries()).toContain("Archive chat");
+    });
+
+    it(`on the home, keeps the project beside a one-line row's title and the pin beside a pinned chat that needs the user (${ISSUE_1146})`, () => {
+      renderCard({
+        size: "home",
+        oneLine: true,
+        projectName: "Travel",
+        item: chat({ pinnedAt: 1 }),
+      });
+
+      expect(screen.getByLabelText("Project: Travel")).toBeTruthy();
+      expect(screen.getByText("Pinned")).toBeTruthy();
+    });
+
+    it(`sets a card's title in 15px type and its reply in 14px, and a home row 44px tall with a 26px face and a 15px title, 36px with a 22px face and a 14px title in a short pane, where a list's row stays 30px (${ISSUE_1146})`, () => {
+      const title = () => screen.getByText("Q4 reading list");
+      const face = () => openCard().firstElementChild!.querySelector("[class*='tw-size-']")!;
+      const { rerender } = renderCard();
+      expect(title().className).toContain("tw-text-ui-medium");
+      expect(screen.getByText(/grouped the 14 papers/).parentElement!.className).toContain(
+        "tw-text-sm"
+      );
+
+      for (const [size, height, faceSize, titleSize] of [
+        ["home", "tw-h-11", "tw-size-[26px]", "tw-text-ui-medium"],
+        ["home-short", "tw-h-9", "tw-size-[22px]", "tw-text-sm"],
+        ["list", "tw-h-[30px]", "tw-size-5", "tw-text-ui-small"],
+      ] as const) {
+        rerender({ size, oneLine: true });
+        expect(openCard().className.split(" ")).toContain(height);
+        expect(face().className.split(" ")).toContain(faceSize);
+        expect(title().className.split(" ")).toContain(titleSize);
+      }
     });
 
     it(`keeps Mark as read, Archive chat and More actions in the tab order while the card is at rest, so Shift+Tab from the next card reaches them, and shows them only while the card is pointed at or focused (${ISSUE_1134})`, () => {
