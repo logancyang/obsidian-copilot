@@ -7650,6 +7650,34 @@ describe("AgentSessionManager", () => {
         expect(manager.getSessions()).toEqual([]);
       });
 
+      it(`writes the reply time this device recorded into the new note of a closed chat, so a device without that record ages the chat from its last reply and not from when it began (${ISSUE_1135})`, async () => {
+        const replay = buildReplayingBackend({
+          onLoad: (emit) => {
+            emit(replayChunk("user_message_chunk", "closed question", "u1"));
+          },
+        });
+        const { manager, persistence, index } = buildHistoryHarness({
+          createBackendProcess: jest.fn(() => replay.backend),
+        });
+        await index.recordSession({
+          backendId: "opencode",
+          sessionId: "closed",
+          title: "Launch budget",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+        });
+        const reply = { kind: "reply" as const, text: "Done.", images: [] };
+        await index.recordReply("opencode", "closed", reply, false, 5_000);
+
+        await manager.ensureChatNote(buildNativeChatId("opencode", "closed"));
+
+        expect(persistence.saveSession).toHaveBeenCalledWith(
+          expect.anything(),
+          "opencode",
+          expect.objectContaining({ lastReplyAt: 5_000 })
+        );
+      });
+
       it("https://github.com/logancyang/obsidian-copilot/issues/3195 keeps a closed chat open when the user opens it while it is being saved", async () => {
         const replay = buildReplayingBackend({
           onLoad: (emit) => {

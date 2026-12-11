@@ -2455,6 +2455,9 @@ export class AgentSessionManager {
     if (entry?.title) {
       session.restoreLabel(entry.title, entry.titleSource === "user" ? "user" : "agent");
     }
+    // A chat with no note keeps its reply time only in this device's index, and its first note must carry it to the others.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+    this.getSessionState(session.internalId).lastReplyAtMs ??= entry?.lastReplyAtMs;
     return session;
   }
 
