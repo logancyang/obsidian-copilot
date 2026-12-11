@@ -948,6 +948,7 @@ function makeIndexStorage() {
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const ISSUE_1145 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1145";
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
@@ -4295,6 +4296,31 @@ describe("AgentSessionManager", () => {
         expect(manager.getHistoryRevision()).toBeGreaterThan(before);
         await manager.shutdown();
       });
+
+      it(`moves forward and notifies once a project is added or deleted, so the new home's lists gain or drop its chats (${ISSUE_1145})`, () => {
+        const { manager } = buildHistoryHarness();
+        const listener = jest.fn();
+        manager.subscribe(listener);
+        const before = manager.getHistoryRevision();
+
+        seedProjectRecords([{ id: "launch" }]);
+        const afterAdd = manager.getHistoryRevision();
+        seedProjectRecords([]);
+
+        expect(afterAdd).toBeGreaterThan(before);
+        expect(manager.getHistoryRevision()).toBeGreaterThan(afterAdd);
+        expect(listener).toHaveBeenCalledTimes(2);
+      });
+
+      it("stays when a project changes without a project being added or deleted", () => {
+        seedProjectRecords([{ id: "launch" }]);
+        const { manager } = buildHistoryHarness();
+        const before = manager.getHistoryRevision();
+
+        seedProjectRecords([{ id: "launch", archivedAt: 9_000 }]);
+
+        expect(manager.getHistoryRevision()).toBe(before);
+      });
     });
 
     describe("openGlobalLanding()", () => {
@@ -7107,6 +7133,46 @@ describe("AgentSessionManager", () => {
         expect(items.map((item) => [item.id, item.lastReplyAt])).toEqual([
           ["chats/agent__opened.md", 3_000],
           ["chats/agent__never-opened.md", undefined],
+        ]);
+      });
+
+      it(`leaves out a chat whose project was deleted for the every-chat scope, since it cannot be opened, and keeps it in the global list (${ISSUE_1145})`, async () => {
+        seedProjectRecords([{ id: "launch" }]);
+        const { manager, index } = buildHistoryHarness({
+          files: {
+            "chats/agent__global.md": { epoch: 1_000, topic: "Global chat", backendId: "opencode" },
+            "chats/agent__launch.md": {
+              epoch: 1_000,
+              topic: "Launch plan",
+              backendId: "opencode",
+              projectId: "launch",
+            },
+            "chats/agent__fall.md": {
+              epoch: 1_000,
+              topic: "Fall campaign",
+              backendId: "opencode",
+              projectId: "deleted-fall",
+            },
+          },
+        });
+        await index.recordSession({
+          backendId: "codex",
+          sessionId: "fall-native",
+          title: "Fall budget",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+          projectId: "deleted-fall",
+        });
+
+        const every = (await manager.getChatHistoryItems(EVERY_CHAT_SCOPE)).map((i) => i.title);
+        const global = (await manager.getChatHistoryItems()).map((i) => i.title);
+
+        expect(every.sort()).toEqual(["Global chat", "Launch plan"]);
+        expect(global.sort()).toEqual([
+          "Fall budget",
+          "Fall campaign",
+          "Global chat",
+          "Launch plan",
         ]);
       });
 
