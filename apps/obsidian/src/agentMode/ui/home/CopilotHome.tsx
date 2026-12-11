@@ -8,8 +8,8 @@ import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import { ChatInputProvider } from "@/context/ChatInputContext";
-import React, { useState } from "react";
+import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
+import React, { useEffect, useRef, useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
@@ -34,7 +34,11 @@ export interface CopilotHomeFeatures {
     isLanding: boolean;
     teammates: Teammates;
     history: AgentHistoryControls;
-  }) => { open: (slug: string) => void; cover: (chat: React.ReactNode) => React.ReactNode };
+  }) => {
+    agent: object | null;
+    open: (slug: string) => void;
+    cover: (chat: React.ReactNode) => React.ReactNode;
+  };
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -89,6 +93,15 @@ function CopilotHomeInternal({
     teammates,
     history,
   });
+  const { focusInput } = useChatInput();
+  const profileOpen = profile.agent !== null;
+  const profileWasOpen = useRef(profileOpen);
+  // A profile that closes on its own, as when its teammate is deleted from it, takes the focused control with it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  useEffect(() => {
+    if (profileWasOpen.current && !profileOpen) focusInput();
+    profileWasOpen.current = profileOpen;
+  }, [profileOpen, focusInput]);
 
   return (
     <CopilotHomeFrame

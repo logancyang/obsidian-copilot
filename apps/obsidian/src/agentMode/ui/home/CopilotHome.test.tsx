@@ -1,14 +1,26 @@
 import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
 import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { useChatInput } from "@/context/ChatInputContext";
 import type CopilotPlugin from "@/main";
 import { fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import React, { useEffect, useRef } from "react";
+
+function ChatInput() {
+  const { registerFocusHandler } = useChatInput();
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    registerFocusHandler(() => input.current?.focus());
+    return () => registerFocusHandler(null);
+  }, [registerFocusHandler]);
+  return <textarea ref={input} aria-label="Chat input" />;
+}
 
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
     {props.startScreen}
+    <ChatInput />
   </div>
 ));
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
@@ -16,13 +28,14 @@ jest.mock("@/agentMode/ui/AgentChatView", () => ({
 }));
 const TEAMMATES = { selected: null } as unknown as AgentChatViewProps["teammates"];
 const mockOpenProfile = jest.fn();
+let mockProfileAgent: { slug: string } | null = null;
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
   useTeammates: () => TEAMMATES,
-  useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat }),
+  useProfile: () => ({ agent: mockProfileAgent, open: mockOpenProfile, cover: (chat) => chat }),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   useProject: (projectId) =>
     projectId === "fall-launch"
@@ -73,6 +86,7 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockProfileAgent = null;
   });
 
   describe("CopilotHome()", () => {
@@ -123,6 +137,17 @@ describe("CopilotHome", () => {
 
       expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
       expect(screen.getByTestId("chat-view")).toBe(chatView);
+    });
+
+    it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      mockProfileAgent = { slug: "leo" };
+      const { rerender } = renderHome(false);
+      expect(document.activeElement).toBe(document.body);
+
+      mockProfileAgent = null;
+      rerender(false);
+
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Chat input" }));
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
