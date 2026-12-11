@@ -1355,6 +1355,42 @@ describe("CopilotHome", () => {
       expect(pageHeading()).toBeNull();
     });
 
+    async function openPageOverChat(name: "All chats" | "Archive") {
+      fireEvent.click((await openChats()).getByRole("button", { name: "All chats" }));
+      if (name === "Archive") fireEvent.click(page().getByRole("button", { name: "Archive" }));
+      return () => screen.queryByRole("heading", { name });
+    }
+
+    it.each(["All chats", "Archive"] as const)(
+      `keeps %s opened over a chat up while that chat stays open and its reply comes in, with Search chats opening Copilot search on Chats (${ISSUE_1136})`,
+      async (name) => {
+        listOtherChats();
+        const { plugin, rerender } = renderHome(true);
+        const heading = await openPageOverChat(name);
+
+        rerender(true);
+
+        expect(heading()).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
+        expect(jest.mocked(plugin.openCopilotSearch).mock.calls).toEqual([["chats"]]);
+      }
+    );
+
+    it(`leaves the open chat active and in view under its Chats list and All chats, so Open Copilot search, which picks Chats while a chat is open, picks Chats there too (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      renderHome(true);
+      const chatView = screen.getByTestId("chat-view");
+
+      await openChats();
+      expect(chatViewProps().sessionId).toBe("session-1");
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: "All chats" })
+      );
+
+      expect(screen.getByTestId("chat-view")).toBe(chatView);
+      expect(chatViewProps().sessionId).toBe("session-1");
+    });
+
     it(`opens the chat chosen under Chats and closes the list (${ISSUE_1136})`, async () => {
       listOtherChats();
       renderHome(true);
