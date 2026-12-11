@@ -159,11 +159,7 @@ function useMinuteNow(): number {
   return now;
 }
 
-// All chats returns to the page that opened it: the home, or the chat whose Chats list opened it.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-type AllChatsReturn = "home" | "chat";
-type HomePage = { page: "home" } | { page: "all" | "archive"; backTo: AllChatsReturn };
-const HOME_PAGE: HomePage = { page: "home" };
+type HomePage = "home" | "all" | "archive";
 const NO_CHAT_IDS: ReadonlySet<string> = new Set();
 // The home's input is larger than a chat's, in 16px type, so it styles the shared input through its own box.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
@@ -215,10 +211,10 @@ function CopilotHomeInternal({
 }: CopilotHomeProps) {
   const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
-  const [view, setView] = useState<HomePage>(HOME_PAGE);
+  const [view, setView] = useState<HomePage>("home");
   const allChatsLinkRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const shownPage = useRef(view.page);
+  const shownPage = useRef(view);
   // A chat archived or deleted from the home hands the keyboard to the chat that takes its place, or else to All chats.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   const focusAllChats = useCallback(() => {
@@ -233,31 +229,25 @@ function CopilotHomeInternal({
   useLayoutEffect(() => {
     const was = shownPage.current;
     const newChat = shownSessionId.current !== sessionId;
-    shownPage.current = view.page;
+    shownPage.current = view;
     shownSessionId.current = sessionId;
-    if (was === view.page) return;
-    if (view.page === "home") (newChat ? focusInput : focusAllChats)();
-    else if (was === "home" || view.page === "archive") backRef.current?.focus();
-  }, [view.page, sessionId, focusAllChats, focusInput]);
-  const goBack = () => {
-    if (view.page === "archive") setView({ page: "all", backTo: view.backTo });
-    else setView(HOME_PAGE);
-  };
+    if (was === view) return;
+    if (view === "home") (newChat ? focusInput : focusAllChats)();
+    else if (was === "home" || view === "archive") backRef.current?.focus();
+  }, [view, sessionId, focusAllChats, focusInput]);
+  const goBack = () => setView(view === "archive" ? "all" : "home");
   const focusBack = useCallback(() => backRef.current?.focus(), []);
   const oneLine = useIsShorterThan(rootEl, SHORT_PANE_PX);
   const activeSession = manager.getActiveSession();
   const isLanding = !activeSession?.hasUserVisibleMessages();
-  // A chat opened from All chats replaces the home, and coming back from it starts at the home.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-  if (!isLanding && view.page !== "home" && view.backTo === "home") setView(HOME_PAGE);
   const [pageSessionId, setPageSessionId] = useState(sessionId);
   // New chat, a teammate or a project picked in Copilot search shows its new chat on the home, from All chats and Archive too.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   if (pageSessionId !== sessionId) {
     setPageSessionId(sessionId);
-    setView(HOME_PAGE);
+    setView("home");
   }
-  const allChats = view.page !== "home";
+  const allChats = view !== "home";
   const chatCovered = !isLanding && allChats;
   const chatLabel = useChatLabel(activeSession);
   const projectId = manager.getActiveProjectId();
@@ -329,19 +319,12 @@ function CopilotHomeInternal({
   // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   const focusOpenedChat = useComposerFocusAfterNewChat(sessionId);
+  // All chats stays up while the chosen chat loads, then gives way to it, even when it is the chat All chats covers.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
   const openListedChat = useCallback(
     (id: string) => {
       focusOpenedChat();
-      void openChat(id);
-    },
-    [focusOpenedChat, openChat]
-  );
-  // All chats opened over a chat stays up while the chosen chat loads, then gives way to it, even when it is that chat.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-  const openFromAllChats = useCallback(
-    (id: string) => {
-      focusOpenedChat();
-      void openChat(id).then(() => setView(HOME_PAGE));
+      void openChat(id).then(() => setView("home"));
     },
     [focusOpenedChat, openChat]
   );
@@ -430,7 +413,6 @@ function CopilotHomeInternal({
   const openSettings = (ownerWindow: Window) => plugin.openCopilotSettings(ownerWindow);
   const openSearch = safeAsyncHandler(() => plugin.openCopilotSearch("all"));
   const searchChats = safeAsyncHandler(() => plugin.openCopilotSearch("chats"));
-  const allChatsBackTo = view.page === "home" ? "home" : view.backTo;
   const allChatsPage = (input: React.ReactNode) => (
     <CopilotHomeLayout
       input={input}
@@ -461,7 +443,7 @@ function CopilotHomeInternal({
                   items={filtered.listed}
                   getTeammate={getTeammate}
                   projectNamesById={projectNamesById}
-                  onOpen={openFromAllChats}
+                  onOpen={openListedChat}
                   onFocusLost={focusBack}
                   oneLine={oneLine}
                 />
@@ -469,10 +451,10 @@ function CopilotHomeInternal({
             }
             chats={filtered.archived}
             getTeammate={getTeammate}
-            onOpen={openFromAllChats}
+            onOpen={openListedChat}
             onUnarchive={unarchiveChat}
-            opened={view.page === "archive"}
-            onOpenArchive={() => setView({ page: "archive", backTo: allChatsBackTo })}
+            opened={view === "archive"}
+            onOpenArchive={() => setView("archive")}
             onFocusLost={focusBack}
             oneLine={oneLine}
           />
@@ -486,7 +468,7 @@ function CopilotHomeInternal({
       rootRef={setRootEl}
       header={
         isLanding &&
-        (view.page === "home" ? (
+        (view === "home" ? (
           <AgentChatHeader
             plainSearchIcon
             onOpenCopilotSearch={openSearch}
@@ -495,7 +477,7 @@ function CopilotHomeInternal({
           />
         ) : (
           <CopilotHomePageHeader
-            title={view.page === "all" ? "All chats" : "Archive"}
+            title={view === "all" ? "All chats" : "Archive"}
             backRef={backRef}
             onBack={goBack}
           />
@@ -504,7 +486,7 @@ function CopilotHomeInternal({
       onKeyDown={(event) => {
         // A menu inside the page closes on Escape first and marks the key handled, so only a free Escape goes back.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-        if (event.key !== "Escape" || event.defaultPrevented || view.page === "home") return;
+        if (event.key !== "Escape" || event.defaultPrevented || view === "home") return;
         event.preventDefault();
         event.stopPropagation();
         goBack();
@@ -515,7 +497,7 @@ function CopilotHomeInternal({
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
         <div className="tw-absolute tw-inset-0 tw-flex tw-flex-col [&~*]:tw-invisible">
           <CopilotHomePageHeader
-            title={view.page === "all" ? "All chats" : "Archive"}
+            title={view === "all" ? "All chats" : "Archive"}
             backRef={backRef}
             onBack={goBack}
           />
@@ -588,7 +570,7 @@ function CopilotHomeInternal({
                     }}
                     onOpenAllChats={() => {
                       closeList();
-                      setView({ page: "all", backTo: "chat" });
+                      setView("all");
                     }}
                   />
                 )}
@@ -596,7 +578,7 @@ function CopilotHomeInternal({
             )
           }
           renderStartScreen={(input) =>
-            view.page === "home" ? (
+            view === "home" ? (
               <CopilotHomeLayout
                 rootRef={setHomeLayoutEl}
                 centered
@@ -644,7 +626,7 @@ function CopilotHomeInternal({
                       <div className={oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"}>
                         <AllChatsLink
                           buttonRef={allChatsLinkRef}
-                          onClick={() => setView({ page: "all", backTo: "home" })}
+                          onClick={() => setView("all")}
                           short={oneLine}
                         />
                       </div>

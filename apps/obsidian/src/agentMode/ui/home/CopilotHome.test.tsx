@@ -786,7 +786,7 @@ describe("CopilotHome", () => {
       expect(list.nextElementSibling).toBe(archiveRow);
     });
 
-    it(`opens Archive in the place of All chats' list with every archived chat, those of an archived project included, whichever teammate and project are picked, and unarchives a chat from there (${ISSUE_1134})`, () => {
+    it(`opens Archive in the place of All chats' list with every archived chat, those of an archived project included, whichever teammate and project are picked, and unarchives a chat from there (${ISSUE_1134})`, async () => {
       mockTeammates = WITH_TEAMMATES;
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       HISTORY.archivedChatItems = [
@@ -813,6 +813,7 @@ describe("CopilotHome", () => {
       expect(HISTORY.setChatArchived).toHaveBeenCalledWith("chats/old.md", false);
       fireEvent.click(screen.getByRole("button", { name: /Tagline options/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
+      await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
     });
 
     it(`bounds the teammate and project lists above the input by the home, so a pane split top and bottom never shows them over the other pane (${ISSUE_1140})`, () => {
@@ -1089,13 +1090,14 @@ describe("CopilotHome", () => {
       expect(screen.getByTestId("composer")).toBe(composer);
     });
 
-    it(`comes back to the home, not All chats, after a chat opened from All chats (${ISSUE_1146})`, () => {
+    it(`comes back to the home, not All chats, after a chat opened from All chats (${ISSUE_1146})`, async () => {
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
-      const { rerender } = renderHome(false);
+      const { rerender, showChat } = renderHome(false);
       openAllChats();
 
       fireEvent.click(screen.getByRole("button", { name: /Launch plan/ }));
-      rerender(true);
+      showChat("session-2", true);
+      await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
       rerender(false);
 
       expect(allChatsLink()).toBeTruthy();
@@ -1533,11 +1535,11 @@ describe("CopilotHome", () => {
     it(`keeps the filter on after the user opens a chat or sends a message and comes back, and never narrows the Chats list inside a chat (${ISSUE_1138})`, async () => {
       listTwoTeammatesChats();
       CHAT.chatIds = ["chats/other.md"];
-      const { rerender } = renderHome(false);
+      const { rerender, showChat } = renderHome(false);
       openAllChats();
       pickFilter("Maya");
 
-      rerender(true);
+      showChat("session-2", true);
       expect((await openChats()).getByRole("button", { name: /Pricing copy/ })).toBeTruthy();
       closeChats();
 
