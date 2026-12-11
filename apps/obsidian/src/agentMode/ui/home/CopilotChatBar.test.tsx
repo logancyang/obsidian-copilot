@@ -181,7 +181,7 @@ describe("CopilotChatBar", () => {
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
 
-    it(`drops the list from the bar's right end, 8px in from the pane's side, 460px wide or the bar's width less 16px, and hands its chats the room from 6px under the bar down to 8px above the pane's bottom, over the input (${ISSUE})`, async () => {
+    it(`drops the list from the bar's right end, 8px in from the pane's side, 460px wide or the bar's width less 16px, framed by a 1px theme border and a soft theme shadow, and hands its chats the room from 6px under the bar down to 8px above the pane's bottom, over the input (${ISSUE})`, async () => {
       const rect = (top: number, bottom: number) =>
         ({
           top,
@@ -221,6 +221,13 @@ describe("CopilotChatBar", () => {
       );
       expect(list.className).toContain("tw-h-[var(--radix-popover-content-available-height)]");
       expect(rooms.at(-1)).toBe(list);
+      expect((list.firstElementChild as HTMLElement).className.split(" ")).toEqual(
+        expect.arrayContaining([
+          "tw-border",
+          "tw-border-border",
+          "tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]",
+        ])
+      );
       viewport.mockRestore();
     });
 

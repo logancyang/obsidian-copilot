@@ -142,7 +142,7 @@ export function CopilotChatBar({
               // bar, and only its card takes clicks. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
               className="tw-pointer-events-none tw-z-popover tw-h-[var(--radix-popover-content-available-height)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
             >
-              <div className="tw-pointer-events-auto tw-rounded-lg tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[shadow:var(--menu-shadow)]">
+              <div className="tw-pointer-events-auto tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
                 {chats(closeList, roomEl)}
               </div>
             </PopoverPrimitive.Content>

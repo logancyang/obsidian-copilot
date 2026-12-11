@@ -6,7 +6,7 @@ import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyf
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { AppContext } from "@/context";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
 
@@ -16,6 +16,7 @@ const NO_LIVE = { waiting: NONE, running: NONE, attention: NONE };
 const HOUR = 3_600_000;
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const CARD_PX = 100;
+let cardPx = CARD_PX;
 const BELOW_CHATS_PX = 60;
 
 function chat(id: string, hoursAgo: number, overrides: Partial<ChatHistoryItem> = {}) {
@@ -28,9 +29,25 @@ function chat(id: string, hoursAgo: number, overrides: Partial<ChatHistoryItem> 
   } satisfies ChatHistoryItem;
 }
 
+const observers: FakeResizeObserver[] = [];
+
 class FakeResizeObserver {
-  observe(): void {}
-  disconnect(): void {}
+  readonly targets = new Set<Element>();
+  constructor(readonly callback: () => void) {
+    observers.push(this);
+  }
+  observe(target: Element): void {
+    this.targets.add(target);
+  }
+  disconnect(): void {
+    this.targets.clear();
+  }
+}
+
+function resize(target: Element): void {
+  act(() => {
+    for (const observer of observers) if (observer.targets.has(target)) observer.callback();
+  });
 }
 
 function cards(within: ParentNode = document): HTMLElement[] {
@@ -48,7 +65,7 @@ function roomOfHeight(height: number): HTMLElement {
   document.body.append(room);
   Object.defineProperty(room, "clientHeight", { get: () => height });
   Object.defineProperty(room, "scrollHeight", {
-    get: () => Math.max(height, cards(room).length * CARD_PX + BELOW_CHATS_PX),
+    get: () => Math.max(height, cards(room).length * cardPx + BELOW_CHATS_PX),
   });
   return room;
 }
@@ -104,13 +121,15 @@ describe("CopilotChatBarChats", () => {
       const index = cards().indexOf(this as HTMLElement);
       return index === -1
         ? realRect.call(this)
-        : ({ top: CARD_PX * index, bottom: CARD_PX * (index + 1) } as DOMRect);
+        : ({ top: cardPx * index, bottom: cardPx * (index + 1) } as DOMRect);
     });
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+    observers.length = 0;
+    cardPx = CARD_PX;
     document.body.innerHTML = "";
   });
 
@@ -166,6 +185,27 @@ describe("CopilotChatBarChats", () => {
       expect(screen.getByRole("region", { name: "2 need you" })).toBeTruthy();
       expect(cardTitles()).toEqual(["first", "second", "pinned"]);
       expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
+    });
+
+    it(`counts again when its chats grow in a room of the same height, as after a larger font, and settles on the chats that fit (${ISSUE})`, () => {
+      const items = [
+        chat("first", 1, { unread: true }),
+        chat("second", 2, { unread: true }),
+        chat("pinned", 3, { pinnedAt: NOW }),
+        chat("recent", 4),
+      ];
+      const room = roomOfHeight(3 * CARD_PX + BELOW_CHATS_PX);
+      renderChats({
+        candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+        room,
+      });
+      expect(cardTitles()).toEqual(["first", "second", "pinned"]);
+
+      cardPx = 150;
+      resize(room.firstElementChild!);
+
+      expect(cardTitles()).toEqual(["first", "second"]);
+      expect(screen.getByRole("region", { name: "2 need you" })).toBeTruthy();
     });
 
     it(`draws every chat as a one-line row, those that need the user included, in a pane shorter than 600px (${ISSUE})`, () => {
