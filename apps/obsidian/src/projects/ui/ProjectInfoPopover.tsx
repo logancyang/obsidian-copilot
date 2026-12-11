@@ -217,9 +217,10 @@ export function ChatProjectMenu({
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
     setPlacement({ width: pane.width - 16, alignOffset: pane.left + 8 - button.left });
   };
-  const runAndClose = (run: () => void) => () => {
+  const afterCloseRef = useRef<(() => void) | null>(null);
+  const runAfterClose = (run: () => void) => () => {
+    afterCloseRef.current = run;
     close();
-    run();
   };
   return (
     <Popover open={placement !== null} onOpenChange={setOpen}>
@@ -260,6 +261,16 @@ export function ChatProjectMenu({
             buttonRef.current?.focus();
           }
         }}
+        onCloseAutoFocus={(event) => {
+          const run = afterCloseRef.current;
+          if (!run) return;
+          afterCloseRef.current = null;
+          // Obsidian's dialogs return the keyboard to what held it when they opened, so a dialog opened from the closing list would leave it on the page body.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+          event.preventDefault();
+          buttonRef.current?.focus();
+          run();
+        }}
         onFocusOutside={keepOpenOnFocusMove}
         onPointerDownOutside={keepOpenUnderDialog}
         onEscapeKeyDown={closeListOnEscape}
@@ -274,7 +285,7 @@ export function ChatProjectMenu({
         <button
           type="button"
           className={CHAT_PROJECT_ROW_CLASS}
-          onClick={runAndClose(onOpenSettings)}
+          onClick={runAfterClose(onOpenSettings)}
         >
           <Settings />
           Project settings
@@ -282,7 +293,7 @@ export function ChatProjectMenu({
         <button
           type="button"
           className={CHAT_PROJECT_ROW_CLASS}
-          onClick={runAndClose(onRevealFolder)}
+          onClick={runAfterClose(onRevealFolder)}
         >
           <Link />
           Reveal in vault

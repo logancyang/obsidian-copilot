@@ -414,12 +414,27 @@ describe("ProjectInfoPopover", () => {
       ).toBeTruthy();
       expect(within(list).queryByText("Open project")).toBeNull();
       fireEvent.click(within(list).getByRole("button", { name: "Project settings" }));
-      expect(mockRowActions.edit).toHaveBeenCalled();
+      await waitFor(() => expect(mockRowActions.edit).toHaveBeenCalled());
       expect(screen.queryByRole("dialog")).toBeNull();
 
       openList(/Q4 Launch/);
       fireEvent.click(await screen.findByRole("button", { name: "Reveal in vault" }));
-      expect(mockRowActions.reveal).toHaveBeenCalled();
+      await waitFor(() => expect(mockRowActions.reveal).toHaveBeenCalled());
+    });
+
+    it(`opens Project settings only once the keyboard is back on the project button, where Obsidian returns it when the dialog closes (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("reply")]);
+      let focusedAtOpen: Element | null = null;
+      mockRowActions.edit.mockImplementationOnce(() => {
+        focusedAtOpen = document.activeElement;
+      });
+
+      openList(/Q4 Launch/);
+      fireEvent.click(await screen.findByRole("button", { name: "Project settings" }));
+
+      await waitFor(() => expect(focusedAtOpen).not.toBeNull());
+      expect(focusedAtOpen).toBe(screen.getByRole("button", { name: "Q4 Launch" }));
     });
 
     it(`puts the open list right after its button, so Tab from the button goes into the list and Shift+Tab from the list's first row goes back to the button (${ISSUE_1137})`, async () => {
