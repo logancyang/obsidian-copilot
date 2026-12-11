@@ -53,6 +53,20 @@ describe("useIsShorterThan", () => {
       expect(result.current).toBe(false);
     });
 
+    it("watches the element with the ResizeObserver of the window it is in, so an element in a popout window follows that window's resizes", () => {
+      const { element, resize } = elementOfHeight(800);
+      Object.defineProperty(element, "win", { value: { ResizeObserver: FakeResizeObserver } });
+      (window as { ResizeObserver?: unknown }).ResizeObserver = class {
+        observe(): void {}
+        disconnect(): void {}
+      };
+      const { result } = renderHook(() => useIsShorterThan(element, 600));
+
+      resize(450);
+
+      expect(result.current).toBe(true);
+    });
+
     it("stops watching the element on unmount", () => {
       const { element } = elementOfHeight(450);
       const { unmount } = renderHook(() => useIsShorterThan(element, 600));
