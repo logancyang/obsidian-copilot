@@ -412,11 +412,15 @@ export const NewHomeNothingMatches: StoryObj<CopilotSearchDialogProps> = {
   args: {
     ...HOME_ARGS,
     query: "zebra crossing",
-    groups: [
-      { heading: "Chats", content: { message: "No chats match." } },
-      { heading: "Actions", content: { entries: [NEW_CHAT_ZEBRA] } },
-      { heading: "Notes", content: { message: "No matching notes." } },
-    ],
+    groups: [{ heading: "Actions", content: { entries: [NEW_CHAT_ZEBRA] } }],
     previewEntry: NEW_CHAT_ZEBRA,
+  },
+};
+
+export const NewHomeOnlyNotesMatch: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...HOME_ARGS,
+    query: "shot list",
+    groups: [{ heading: "Notes", content: { notes: LAUNCH_NOTES.slice(2) } }],
   },
 };

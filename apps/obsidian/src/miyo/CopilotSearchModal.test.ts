@@ -4,6 +4,7 @@ import {
   AI_BOOST_SETTLE_MS,
   COPILOT_SEARCH_HOME_PLACEHOLDER,
   COPILOT_SEARCH_NO_MATCHES,
+  COPILOT_SEARCH_NO_RESULTS,
   COPILOT_SEARCH_NOT_REGISTERED,
   COPILOT_SEARCH_PROMPT,
   COPILOT_SEARCH_RECENTS_LABEL,
@@ -231,15 +232,20 @@ const CHATS = [
   entry("Pricing page copy"),
 ];
 
-function homeWith(chats: readonly CopilotSearchEntry[] = CHATS): CopilotSearchHome {
-  return {
-    chats: (query) =>
-      query
-        ? chats.filter((chat) => chat.title.toLowerCase().includes(query.toLowerCase()))
-        : chats,
-    actions: (query) => (query ? [entry(`New chat: ${query}`)] : ACTIONS),
-  };
+function titled(entries: readonly CopilotSearchEntry[], query: string) {
+  return entries.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
 }
+
+function homeWith(
+  chats: readonly CopilotSearchEntry[] = CHATS,
+  actions: CopilotSearchHome["actions"] = (query) =>
+    query ? [entry(`New chat: ${query}`)] : ACTIONS
+): CopilotSearchHome {
+  return { chats: (query) => (query ? titled(chats, query) : chats), actions };
+}
+
+const NAMED_ACTIONS_ONLY: CopilotSearchHome["actions"] = (query) =>
+  query ? titled(ACTIONS, query) : ACTIONS;
 
 function openOnHome(
   search: (query: string) => Promise<readonly NoteMatch[]>,
@@ -560,16 +566,33 @@ describe("CopilotSearchModal", () => {
         expect(previewText(modal)).toBe("Launch video planActionAbout Launch video plan");
       });
 
-      it(`on the new home, keeps Chats, Actions and Notes in place with a line saying a group is empty, whichever group has nothing (${HOME_ISSUE})`, async () => {
-        const modal = openOnHome(jest.fn().mockResolvedValue([match("Zebra.md")]));
+      it(`on the new home, leaves out every section with nothing matching the typed words, heading included, highlights the first row shown, and moves the arrow keys only through the rows shown (${HOME_ISSUE})`, async () => {
+        const modal = openOnHome(
+          jest.fn().mockResolvedValue([match("Zebra.md"), match("Zebra crossing.md")]),
+          EMPTY_MIYO_NOTE_MATCHES,
+          homeWith(CHATS, NAMED_ACTIONS_ONLY)
+        );
 
         await searchAndWait(modal, "zebra");
 
-        expect(groups(modal)).toEqual([
-          ["Chats", "No chats match."],
-          ["Actions", "New chat: zebra"],
-          ["Notes", "Zebra"],
-        ]);
+        const highlighted = () => dialog(modal).getByRole("option", { selected: true }).textContent;
+        expect(groups(modal)).toEqual([["Notes", "Zebra", "Zebra crossing"]]);
+        expect(highlighted()).toBe("Zebra");
+        expect(previewed(modal)).toBe("Zebra.md");
+        press(modal, "ArrowDown");
+        expect(highlighted()).toBe("Zebra crossing");
+        press(modal, "ArrowDown");
+        expect(highlighted()).toBe("Zebra");
+        press(modal, "ArrowUp");
+        expect(highlighted()).toBe("Zebra crossing");
+      });
+
+      it(`on the new home, leaves out Notes once Miyo finds no note for the typed words, keeping the chats and actions (${HOME_ISSUE})`, async () => {
+        const modal = openOnHome(jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES));
+
+        await searchAndWait(modal, "launch");
+
+        expect(groups(modal).map(([heading]) => heading)).toEqual(["Chats", "Actions"]);
       });
 
       it(`on the new home, shows a typed query's chats and actions at once, while Miyo has not answered yet (${HOME_ISSUE})`, () => {
@@ -642,20 +665,19 @@ describe("CopilotSearchModal", () => {
         expect(groups(modal)[2]).toEqual(["Notes", "Launch plan"]);
       });
 
-      it(`on the new home, says no chats and no notes match and highlights New chat with the typed words, which Enter starts (${HOME_ISSUE})`, async () => {
-        const home = homeWith();
-        const modal = openOnHome(jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES), [], home);
+      it(`on the new home, shows one No results. line and no section when nothing matches the typed words anywhere, and Enter opens nothing (${HOME_ISSUE})`, async () => {
+        const modal = openOnHome(
+          jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES),
+          EMPTY_MIYO_NOTE_MATCHES,
+          homeWith(CHATS, NAMED_ACTIONS_ONLY)
+        );
 
         await searchAndWait(modal, "zebra crossing");
+        press(modal, "Enter");
 
-        expect(groups(modal)).toEqual([
-          ["Chats", "No chats match."],
-          ["Actions", "New chat: zebra crossing"],
-          ["Notes", "No matching notes."],
-        ]);
-        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "New chat: zebra crossing"
-        );
+        expect(dialog(modal).queryAllByRole("group")).toHaveLength(0);
+        expect(emptyText(modal)).toBe(COPILOT_SEARCH_NO_RESULTS);
+        expect(modal.close).not.toHaveBeenCalled();
       });
 
       it.each([

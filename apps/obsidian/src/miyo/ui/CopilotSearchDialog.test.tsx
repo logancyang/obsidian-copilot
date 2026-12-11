@@ -330,13 +330,20 @@ describe("CopilotSearchDialog", () => {
       expect(within(chat).getByText("3d").className).toContain("tw-ml-auto");
     });
 
-    it(`shows a group with nothing to list as one line under its heading (${HOME_ISSUE})`, () => {
-      renderDialog({
-        groups: [{ heading: "Chats", content: { message: "No chats match." } }],
-      });
+    it(`shows a group's message as one line under its heading, with no options (${HOME_ISSUE})`, () => {
+      const unavailable = "Miyo is unavailable. Open Miyo, then search again.";
+      renderDialog({ groups: [{ heading: "Notes", content: { message: unavailable } }] });
 
-      expect(screen.getByRole("group", { name: "Chats" }).textContent).toBe("ChatsNo chats match.");
+      expect(screen.getByRole("group", { name: "Notes" }).textContent).toBe(`Notes${unavailable}`);
       expect(screen.queryAllByRole("option")).toHaveLength(0);
+    });
+
+    it(`shows the empty text as one line, with no heading and no options, when no group is left to show (${HOME_ISSUE})`, () => {
+      renderDialog({ groups: [], rows: [], emptyText: "No results." });
+
+      expect(screen.queryAllByRole("group")).toHaveLength(0);
+      expect(screen.getByRole("listbox").textContent).toBe("No results.");
+      expect(screen.getByRole("combobox").getAttribute("aria-expanded")).toBe("false");
     });
 
     it(`previews the highlighted chat or action beside the list as its title, a line saying what it is, and its text (${HOME_ISSUE})`, () => {

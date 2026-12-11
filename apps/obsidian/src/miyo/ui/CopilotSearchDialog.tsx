@@ -415,7 +415,9 @@ export function CopilotSearchDialog({
               loading && !groups && "tw-opacity-60"
             )}
           >
-            {groups ? (
+            {(groups ? groups.length === 0 : rows.length === 0) ? (
+              <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
+            ) : groups ? (
               <SearchGroups
                 id={id}
                 groups={groups}
@@ -423,8 +425,6 @@ export function CopilotSearchDialog({
                 onHighlight={onHighlight}
                 onChoose={onChoose}
               />
-            ) : rows.length === 0 ? (
-              <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
             ) : (
               rows.map((row, index) => (
                 <SearchOption

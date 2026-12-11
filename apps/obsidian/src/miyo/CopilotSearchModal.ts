@@ -26,7 +26,7 @@ export const COPILOT_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
 export const COPILOT_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
 export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
-export const COPILOT_SEARCH_NO_CHATS = "No chats match.";
+export const COPILOT_SEARCH_NO_RESULTS = "No results.";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
 
@@ -195,13 +195,14 @@ export class CopilotSearchModal extends Modal {
   private groups(): readonly CopilotSearchGroup[] | undefined {
     if (!this.home) return undefined;
     const typed = this.wantedQuery !== "";
-    const actions: CopilotSearchGroup = { heading: "Actions", content: { entries: this.actions } };
+    // A section with nothing for the typed words would make the arrow keys and the eye pass over it, so it is left out.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    const actions: CopilotSearchGroup | null =
+      this.actions.length > 0 ? { heading: "Actions", content: { entries: this.actions } } : null;
     const chats: CopilotSearchGroup | null =
       this.chats.length > 0
         ? { heading: typed ? "Chats" : "Recent chats", content: { entries: this.chats } }
-        : typed
-          ? { heading: "Chats", content: { message: COPILOT_SEARCH_NO_CHATS } }
-          : null;
+        : null;
     const groups = typed
       ? [chats, actions, this.notesGroup(typed)]
       : [actions, chats, this.notesGroup(typed)];
@@ -232,7 +233,9 @@ export class CopilotSearchModal extends Modal {
     if (this.rowViews.length > 0) {
       return { heading: this.heading ?? "Notes", content: { notes: this.rowViews } };
     }
-    return typed ? { heading: "Notes", content: { message: this.emptyText } } : null;
+    return typed && this.emptyText !== COPILOT_SEARCH_NO_MATCHES
+      ? { heading: "Notes", content: { message: this.emptyText } }
+      : null;
   }
 
   private render(): void {
@@ -246,7 +249,7 @@ export class CopilotSearchModal extends Modal {
         heading: this.heading,
         activeIndex: this.activeIndex,
         loading: this.loading,
-        emptyText: this.emptyText,
+        emptyText: this.home ? COPILOT_SEARCH_NO_RESULTS : this.emptyText,
         modKey: Platform.isMacOS ? "⌘" : "Ctrl",
         mountPreview: this.mountPreview,
         onQueryChange: (query) => void this.search(query),
