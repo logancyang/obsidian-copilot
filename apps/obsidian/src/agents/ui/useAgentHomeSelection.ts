@@ -12,7 +12,7 @@ import type { NewAgentButtonProps } from "@/agents/ui/AgentRoster";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
 import { useNewAgentAction } from "@/agents/ui/lockedCustomAgents";
-import { useCustomAgents } from "@/agents/ui/useCustomAgents";
+import { useCustomAgents, useCustomAgentsLoaded } from "@/agents/ui/useCustomAgents";
 import { useApp } from "@/context";
 import { useChatInput } from "@/context/ChatInputContext";
 import { logError } from "@/logger";
@@ -258,6 +258,7 @@ export function useAgentHomeSelection(
 }
 
 export interface AgentHomeTeammates extends AgentHomeSelection {
+  loaded: boolean;
   needsSetup: AgentSetupProblems;
   gate: CustomAgentsGate;
   newAgent: NewAgentButtonProps | undefined;
@@ -335,5 +336,6 @@ export function useAgentHomeTeammates(
     emphasized: selection.agents.length === 0,
     onCreate: openCreateDialog,
   });
-  return { ...selection, needsSetup, gate, newAgent, openCreateDialog, getModels };
+  const loaded = useCustomAgentsLoaded(store);
+  return { ...selection, loaded, needsSetup, gate, newAgent, openCreateDialog, getModels };
 }

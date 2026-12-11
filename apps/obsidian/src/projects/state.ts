@@ -7,6 +7,7 @@ import { normalizePath } from "obsidian";
 const projectsStore = createStore();
 
 const projectRecordsAtom = atom<ProjectFileRecord[]>([]);
+const projectsLoadedAtom = atom(false);
 
 const projectConfigsAtom = atom<ProjectConfig[]>((get) =>
   get(projectRecordsAtom).map((r) => r.project)
@@ -46,6 +47,10 @@ export function useArchivedProjects(): ProjectConfig[] {
   return useAtomValue(archivedProjectConfigsAtom, { store: projectsStore });
 }
 
+export function useProjectsLoaded(): boolean {
+  return useAtomValue(projectsLoadedAtom, { store: projectsStore });
+}
+
 export function getCachedProjectRecords(): ProjectFileRecord[] {
   return projectsStore.get(projectRecordsAtom);
 }
@@ -60,6 +65,7 @@ export function getCachedProjectRecordByFilePath(filePath: string): ProjectFileR
 
 export function updateCachedProjectRecords(records: ProjectFileRecord[]): void {
   projectsStore.set(projectRecordsAtom, records);
+  projectsStore.set(projectsLoadedAtom, true);
 }
 
 export function replaceCachedProjectRecordByFilePath(
