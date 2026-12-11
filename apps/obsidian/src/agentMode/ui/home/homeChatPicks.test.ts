@@ -124,6 +124,25 @@ describe("homeChatPicks", () => {
       expect(ids(picks.recent)).toEqual(["a", "b", "c", "d", "answering"]);
     });
 
+    it(`moves a chat through its life: a sent message puts it at the top of Recent at once, however old its last reply; the finished unread reply moves it to the chats that need the user; opening it puts it back in Recent where its last message time places it (${ISSUE_1146})`, () => {
+      const others = [chat("hour-ago", NOW - HOUR), chat("two-hours-ago", NOW - 2 * HOUR)];
+      const sent = chat("trip", NOW - 5 * DAY, { lastMessageAt: NOW - MINUTE });
+
+      const answering = pick([...others, sent], { live: live({ running: new Set(["trip"]) }) });
+      expect(ids(answering.recent)).toEqual(["trip", "hour-ago", "two-hours-ago"]);
+
+      const replied: ChatHistoryItem = { ...sent, lastReplyAt: NOW, unread: true };
+      const unread = pick([...others, replied]);
+      expect(ids(unread.needYou)).toEqual(["trip"]);
+      expect(ids(unread.recent)).toEqual(["hour-ago", "two-hours-ago"]);
+
+      const opened = pick([...others, { ...replied, unread: undefined }], {
+        nowMs: NOW + 3 * HOUR,
+      });
+      expect(ids(opened.needYou)).toEqual([]);
+      expect(ids(opened.recent)).toEqual(["trip", "hour-ago", "two-hours-ago"]);
+    });
+
     it(`keeps a pinned chat on the home whatever its age (${ISSUE_1146})`, () => {
       const items = [
         ...["a", "b", "c", "d"].map((id) => chat(id, NOW - HOUR)),
