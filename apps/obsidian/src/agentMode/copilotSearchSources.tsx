@@ -150,6 +150,9 @@ export async function createCopilotSearchHome(
       undefined,
       teammate?.slug
     );
+    // The home moves the new chat it shows to the remembered project, so the project is remembered in the same step the new chat is shown, after the home's previous chat stops being shown.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    rememberLastProject(projectId);
     manager.setActiveSession(session.internalId);
     return session;
   };
@@ -158,12 +161,11 @@ export async function createCopilotSearchHome(
     await plugin.activateAgentView();
     return homeChat;
   };
-  // A pick from the window opens the home on a new chat with that teammate or in that project, and the home's own empty chat gives way to it; the project is made the one the home starts chats in, so the home keeps the chat there.
+  // A pick from the window opens the home on a new chat with that teammate or in that project, and the home's own empty chat gives way to it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const homeWho = homeChat ? teammateBySlug.get(homeChat.agentSlug ?? "") : homeTeammate;
   const homeWhere = homeChat?.projectId ?? homeProjectId;
   const startOnHome = async (teammate: CustomAgent | undefined, projectId: string) => {
-    rememberLastProject(projectId);
     await startChat(teammate, projectId);
     if (homeChat) await manager.closeSession(homeChat.internalId);
   };

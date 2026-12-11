@@ -531,7 +531,7 @@ describe("copilotSearchSources", () => {
       expect(manager.closeSession).not.toHaveBeenCalled();
     });
 
-    it(`starts a new chat in a picked project with the teammate the home has picked, makes it the project the home starts new chats in, and lets the home's empty chat go (${ISSUE})`, async () => {
+    it(`starts a new chat in a picked project with the teammate the home has picked, makes it the project the home starts new chats in only once the new chat is the one shown, so the home does not move its previous empty chat there too, and lets that chat go (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp(undefined, { agents: [MAYA, COCO] });
       manager.getActiveSession.mockReturnValue(HOME_EMPTY_CHAT);
       const home = await load();
@@ -550,9 +550,9 @@ describe("copilotSearchSources", () => {
         undefined,
         "coco"
       );
-      expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
-        manager.createSession.mock.invocationCallOrder[0]
-      );
+      const order = (mock: jest.Mock) => mock.mock.invocationCallOrder[0];
+      expect(order(manager.createSession)).toBeLessThan(order(jest.mocked(rememberLastProject)));
+      expect(order(jest.mocked(rememberLastProject))).toBeLessThan(order(manager.setActiveSession));
       expect(manager.closeSession).toHaveBeenCalledWith("home-chat");
     });
 
