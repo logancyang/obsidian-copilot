@@ -34,9 +34,11 @@ type PickerProject = NonNullable<AgentChatViewProps["project"]>;
 
 export interface ProjectPickerProps {
   projects: readonly PickerProject[];
+  archivedProjects: readonly PickerProject[];
   projectId: string;
   onPick: (projectId: string | null) => void;
   focusInput: () => void;
+  onViewArchived: (onClosed: () => void) => void;
 }
 
 const MENU_ROW_CLASS =
@@ -52,15 +54,18 @@ const FORM_BUTTON_CLASS =
 
 export function ProjectPicker({
   projects,
+  archivedProjects,
   projectId,
   onPick,
   focusInput,
+  onViewArchived,
 }: ProjectPickerProps): React.ReactElement {
   const app = useApp();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const handled = useRef(false);
+  const viewingArchived = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -125,6 +130,12 @@ export function ProjectPicker({
           }}
           onCloseAutoFocus={(event) => {
             if (handled.current) event.preventDefault();
+            if (!viewingArchived.current) return;
+            // The dialog opens once the menu is gone and the project button has the keyboard, which it gets back when
+            // the dialog closes. https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+            viewingArchived.current = false;
+            buttonRef.current?.focus();
+            onViewArchived(() => buttonRef.current?.focus());
           }}
           onKeyDown={(event) => {
             const first = contentRef.current?.querySelector('[role="menuitem"]');
@@ -202,6 +213,18 @@ export function ProjectPicker({
                 <Plus />
                 New project
               </DropdownMenuItem>
+              {archivedProjects.length > 0 && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    handled.current = true;
+                    viewingArchived.current = true;
+                  }}
+                  className={MENU_ROW_CLASS}
+                >
+                  <Archive />
+                  View archived
+                </DropdownMenuItem>
+              )}
             </>
           )}
         </DropdownMenuContent>

@@ -18,11 +18,9 @@ function makeManager() {
     setChatPinned: jest.fn(async (id: string) => ({ id, pinnedAt: 5_000 })),
     setChatArchived: jest.fn(async (id: string) => ({ id, archivedAt: 7_000 })),
     ensureChatNote: jest.fn(async (id: string) => id),
-    keepChatListed: jest.fn(async () => 9_000),
     saveActiveSession: jest.fn(async () => ({ path: "chats/saved.md" })),
     getActiveSession: jest.fn(() => null),
     getSessionSourcePath: jest.fn(() => "chats/saved.md"),
-    getSessionChatIds: jest.fn(() => ["chats/saved.md", buildNativeChatId("opencode", "live")]),
   } as unknown as AgentSessionManager & {
     getChatHistoryItems: jest.Mock;
     updateChatTitle: jest.Mock;
@@ -30,15 +28,11 @@ function makeManager() {
     setChatPinned: jest.Mock;
     setChatArchived: jest.Mock;
     ensureChatNote: jest.Mock;
-    keepChatListed: jest.Mock;
     saveActiveSession: jest.Mock;
     getActiveSession: jest.Mock;
     getSessionSourcePath: jest.Mock;
-    getSessionChatIds: jest.Mock;
   };
 }
-
-const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
 const NATIVE_ID = buildNativeChatId("opencode", "s1");
 const LINK_A = "obsidian://copilot-chat?vault=Notes&id=epoch%3A1000";
@@ -465,28 +459,6 @@ describe("useAgentHistoryControls", () => {
       expect(result.current.chatHistoryItems).toEqual([{ id: "a", pinnedAt: undefined }]);
     });
 
-    it(`keeps an unpinned chat listed from the time unpinning returns, on its row right away (${ISSUE_1135})`, async () => {
-      const manager = makeManager();
-      manager.getChatHistoryItems.mockResolvedValue([{ id: "a", pinnedAt: 5_000 }]);
-      manager.setChatPinned.mockImplementation(async (id: string) => ({
-        id,
-        pinnedAt: undefined,
-        keptFrom: 9_000,
-      }));
-      const { result } = renderControls(manager);
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-
-      await act(async () => {
-        await result.current.setChatPinned("a", false);
-      });
-
-      expect(result.current.chatHistoryItems).toEqual([
-        { id: "a", pinnedAt: undefined, keptFrom: 9_000 },
-      ]);
-    });
-
     it("replaces a pinned chat that had no note with the note it was saved as", async () => {
       const manager = makeManager();
       manager.getChatHistoryItems.mockResolvedValue([{ id: "native:opencode:s1" }]);
@@ -568,28 +540,6 @@ describe("useAgentHistoryControls", () => {
 
       expect(result.current.chatHistoryItems).toEqual([{ id: "old", archivedAt: undefined }]);
       expect(result.current.archivedChatItems).toEqual([]);
-    });
-
-    it(`keeps an unarchived chat listed from the time Unarchive returns, on its row right away (${ISSUE_1135})`, async () => {
-      const manager = makeManager();
-      manager.getChatHistoryItems.mockResolvedValue([{ id: "quiet", lastReplyAt: 1_000 }]);
-      manager.setChatArchived.mockImplementation(async (id: string) => ({
-        id,
-        archivedAt: undefined,
-        keptFrom: 9_000,
-      }));
-      const { result } = renderControls(manager);
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-
-      await act(async () => {
-        await result.current.setChatArchived("quiet", false);
-      });
-
-      expect(result.current.chatHistoryItems).toEqual([
-        { id: "quiet", lastReplyAt: 1_000, archivedAt: undefined, keptFrom: 9_000 },
-      ]);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/805 returns the same empty lists on every render while no chat is archived or listed", async () => {
@@ -770,63 +720,18 @@ describe("useAgentHistoryControls", () => {
       expect(Notice).toHaveBeenCalledWith("Bookmarked.");
     });
 
-    it(`removes a saved chat's bookmark with a notice, keeping the chat listed from that moment, before the bookmark goes, so it never shows as aged in between (${ISSUE_1135})`, async () => {
+    it("removes a saved chat's bookmark and confirms with a notice", async () => {
       const bookmarks = makeBookmarks([LINK_A]);
-      const manager = makeManager();
-      manager.getChatHistoryItems.mockResolvedValue([item("chats/agent__a.md"), item("b")]);
-      const bookmarksWhenKept: string[][] = [];
-      manager.keepChatListed.mockImplementation(async () => {
-        bookmarksWhenKept.push(bookmarks.items.map((entry) => entry.url));
-        return 9_000;
-      });
       const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
+        useAgentHistoryControls(makeManager(), makeBookmarkingPlugin(bookmarks))
       );
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
 
       await act(async () => {
         await result.current.setChatBookmarked("chats/agent__a.md", "Plan the launch", false);
       });
 
-      expect(manager.keepChatListed).toHaveBeenCalledWith("chats/agent__a.md");
-      expect(bookmarksWhenKept).toEqual([[LINK_A]]);
       expect(bookmarks.items).toEqual([]);
       expect(Notice).toHaveBeenCalledWith("Removed from bookmarks.");
-      expect(result.current.chatHistoryItems[0]).toEqual(
-        expect.objectContaining({ id: "chats/agent__a.md", keptFrom: 9_000 })
-      );
-      expect(result.current.chatHistoryItems[1]).toEqual(item("b"));
-    });
-
-    it(`keeps the bookmark and shows a notice when the chat cannot be kept listed (${ISSUE_1135})`, async () => {
-      const bookmarks = makeBookmarks([LINK_A]);
-      const manager = makeManager();
-      manager.keepChatListed.mockRejectedValue(new Error("Chat note not found"));
-      const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(bookmarks))
-      );
-
-      await act(async () => {
-        await result.current.setChatBookmarked("chats/agent__a.md", "Plan the launch", false);
-      });
-
-      expect(bookmarks.items.map((entry) => entry.url)).toEqual([LINK_A]);
-      expect(Notice).toHaveBeenCalledWith("Failed to remove bookmark.");
-    });
-
-    it(`adds a bookmark without keeping the chat listed, since a bookmarked chat stays anyway (${ISSUE_1135})`, async () => {
-      const manager = makeManager();
-      const { result } = renderHook(() =>
-        useAgentHistoryControls(manager, makeBookmarkingPlugin(makeBookmarks()))
-      );
-
-      await act(async () => {
-        await result.current.setChatBookmarked("chats/agent__a.md", "Plan the launch", true);
-      });
-
-      expect(manager.keepChatListed).not.toHaveBeenCalled();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/694 saves a chat with no note before bookmarking the new note's link and shows the row as that note", async () => {
@@ -1090,24 +995,9 @@ describe("useAgentHistoryControls", () => {
         await result.current.setActiveChatArchived(false);
       });
 
-      expect(manager.getSessionChatIds).toHaveBeenCalledWith("live-1");
+      expect(manager.getSessionSourcePath).toHaveBeenCalledWith("live-1");
       expect(manager.saveActiveSession).not.toHaveBeenCalled();
       expect(manager.setChatArchived).toHaveBeenCalledWith("chats/saved.md", false);
-    });
-
-    it(`unarchives an open chat with no note, archived for its age, through its agent session without saving it as a note (${ISSUE_1135})`, async () => {
-      const manager = makeManager();
-      manager.getActiveSession.mockReturnValue({ internalId: "live-1" });
-      manager.getSessionChatIds.mockReturnValue([NATIVE_ID]);
-      manager.setChatArchived.mockImplementation(async (id: string) => ({ id, keptFrom: 9_000 }));
-      const { result } = renderControls(manager);
-
-      await act(async () => {
-        await result.current.setActiveChatArchived(false);
-      });
-
-      expect(manager.saveActiveSession).not.toHaveBeenCalled();
-      expect(manager.setChatArchived).toHaveBeenCalledWith(NATIVE_ID, false);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/968 archives nothing, shows a notice, and rejects when the open chat cannot be saved", async () => {

@@ -18,6 +18,8 @@ const PROJECTS = [
   project("reading", "Reading notes"),
 ];
 
+const ARCHIVED_PROJECTS = [project("spring", "Spring campaign")];
+
 const LONG_PROJECT = project(
   "long",
   "Quarterly planning for the European expansion and the partner program"
@@ -25,6 +27,7 @@ const LONG_PROJECT = project(
 
 interface ProjectPickerStoryProps {
   projects: readonly Project[];
+  archivedProjects: readonly Project[];
   projectId: string;
   teammateName: string;
   open: "none" | "menu" | "new-project" | "more-actions";
@@ -86,9 +89,11 @@ function ProjectPickerStory(props: ProjectPickerStoryProps) {
           <TeammateButtonFixture name={props.teammateName} />
           <ProjectPicker
             projects={props.projects}
+            archivedProjects={props.archivedProjects}
             projectId={projectId}
             onPick={(picked) => setProjectId(picked ?? "__global__")}
             focusInput={() => {}}
+            onViewArchived={() => {}}
           />
         </div>
         <div className="tw-mx-2 tw-mb-2">
@@ -107,7 +112,13 @@ function ProjectPickerStory(props: ProjectPickerStoryProps) {
 const meta = {
   title: "Projects/Project Picker",
   component: ProjectPickerStory,
-  args: { projects: PROJECTS, projectId: "__global__", teammateName: "Maya", open: "none" },
+  args: {
+    projects: PROJECTS,
+    archivedProjects: [],
+    projectId: "__global__",
+    teammateName: "Maya",
+    open: "none",
+  },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<ProjectPickerStoryProps>;
 export default meta;
@@ -122,6 +133,10 @@ export const ProjectPicked: Story = {
 
 export const MenuOpen: Story = {
   args: { projectId: "fall-launch", open: "menu" },
+};
+
+export const MenuWithViewArchived: Story = {
+  args: { archivedProjects: ARCHIVED_PROJECTS, open: "menu" },
 };
 
 export const NoProjectsYet: Story = {
