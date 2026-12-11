@@ -69,13 +69,20 @@ const mockUseNewChatProject = jest.fn(
     projectId: mockNewChatProjectId,
     pick: mockPickProject,
     projects: [FALL_LAUNCH],
+    archivedProjects: [SPRING],
   })
+);
+const mockOpenArchivedProjects = jest.fn(
+  (..._args: Parameters<CopilotHomeFeatures["openArchivedProjects"]>) => {}
 );
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 let mockProfileAgent: { slug: string } | null = null;
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as NonNullable<
+  AgentChatViewProps["project"]
+>;
+const SPRING = { id: "spring", name: "Spring campaign" } as NonNullable<
   AgentChatViewProps["project"]
 >;
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
@@ -95,6 +102,7 @@ const FEATURES: CopilotHomeFeatures = {
   TeammatePicker: (props) => mockTeammatePicker(props),
   ProjectPicker: (props) => mockProjectPicker(props),
   useNewChatProject: (...args) => mockUseNewChatProject(...args),
+  openArchivedProjects: (...args) => mockOpenArchivedProjects(...args),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   teammateTitle: (teammate) => teammate.title,
   useProject: (projectId) =>
@@ -355,10 +363,10 @@ describe("CopilotHome", () => {
       );
     });
 
-    it(`puts the project picker at the right end of the line above the input, after the teammate button, naming the project the next chat starts in, which the input's hint names too (${ISSUE_1137})`, () => {
+    it(`puts the project picker at the right end of the line above the input, after the teammate button, naming the project the next chat starts in, which the input's hint names too, with the archived projects and the Archived projects dialog for its View archived (${ISSUE_1137})`, () => {
       mockTeammates = WITH_TEAMMATES;
       mockNewChatProjectId = "fall-launch";
-      renderHome(false);
+      const { plugin } = renderHome(false);
 
       const teammate = screen.getByRole("button", { name: "Maya" });
       const project = screen.getByRole("button", { name: "Project picker" });
@@ -368,10 +376,15 @@ describe("CopilotHome", () => {
       ).toBeTruthy();
       expect(mockProjectPicker).toHaveBeenLastCalledWith({
         projects: [FALL_LAUNCH],
+        archivedProjects: [SPRING],
         projectId: "fall-launch",
         onPick: mockPickProject,
         focusInput: expect.any(Function) as () => void,
+        onViewArchived: expect.any(Function) as () => void,
       });
+      const onClosed = jest.fn();
+      mockProjectPicker.mock.lastCall?.[0].onViewArchived(onClosed);
+      expect(mockOpenArchivedProjects).toHaveBeenCalledWith(plugin.app, onClosed);
       expect(mockUseNewChatProject).toHaveBeenLastCalledWith(expect.anything(), {
         sessionId: "session-1",
         chatInputId: "input-1",

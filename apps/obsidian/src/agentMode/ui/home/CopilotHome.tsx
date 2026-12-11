@@ -78,9 +78,11 @@ export interface CopilotHomeFeatures {
   }>;
   ProjectPicker: React.ComponentType<{
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    archivedProjects: readonly NonNullable<AgentChatViewProps["project"]>[];
     projectId: string;
     onPick: (projectId: string | null) => void;
     focusInput: () => void;
+    onViewArchived: (onClosed: () => void) => void;
   }>;
   useNewChatProject: (
     manager: Manager,
@@ -89,7 +91,9 @@ export interface CopilotHomeFeatures {
     projectId: string;
     pick: (projectId: string | null) => void;
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    archivedProjects: readonly NonNullable<AgentChatViewProps["project"]>[];
   };
+  openArchivedProjects: (app: AgentChatViewProps["plugin"]["app"], onClosed: () => void) => void;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -183,6 +187,7 @@ function CopilotHomeInternal({
     TeammatePicker,
     ProjectPicker,
     useNewChatProject,
+    openArchivedProjects,
     ReleaseUpdate,
     useProject,
     useProjectNames,
@@ -434,6 +439,8 @@ function CopilotHomeInternal({
                 />
                 <ProjectPicker
                   projects={newChatProject.projects}
+                  archivedProjects={newChatProject.archivedProjects}
+                  onViewArchived={(onClosed) => openArchivedProjects(plugin.app, onClosed)}
                   projectId={newChatProject.projectId}
                   onPick={newChatProject.pick}
                   focusInput={focusInput}

@@ -104,6 +104,7 @@ import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { useChatProject } from "@/projects/chatProject";
 import { useNewChatProject } from "@/projects/newChatProject";
+import { ArchivedProjectsModal } from "@/projects/archivedProjectsModal";
 import { ProjectPicker } from "@/projects/ui/ProjectPicker";
 import { useArchivedProjects, useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
@@ -157,6 +158,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   TeammatePicker,
   ProjectPicker,
   useNewChatProject,
+  openArchivedProjects: (app, onClosed) => new ArchivedProjectsModal(app, onClosed).open(),
   ReleaseUpdate: AgentHomeReleaseUpdate,
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
