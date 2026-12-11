@@ -37,6 +37,7 @@ export function useHomeChatRoom(layout: HTMLElement | null, chats: unknown): num
   const [measured, setMeasured] = useState<MeasuredRoom | null>(null);
   useLayoutEffect(() => {
     if (!layout) return;
+    const { ResizeObserver } = layout.win as typeof window;
     const observer = new ResizeObserver(() => flushSync(() => setResizes((count) => count + 1)));
     observer.observe(layout);
     for (const child of Array.from(layout.children)) observer.observe(child);

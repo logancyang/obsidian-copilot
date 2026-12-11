@@ -164,6 +164,24 @@ describe("useHomeChatRoom", () => {
       expect(result.current).toBe(3);
     });
 
+    it(`watches the pane with the ResizeObserver of the window it is in, so a home moved to a popout window measures again as that window resizes (${ISSUE_1146})`, () => {
+      const fixture = layoutOf([44, 44, 44, 44], 2000);
+      Object.defineProperty(fixture.layout, "win", {
+        value: { ResizeObserver: FakeResizeObserver },
+      });
+      (window as { ResizeObserver?: unknown }).ResizeObserver = class {
+        observe(): void {}
+        disconnect(): void {}
+      };
+      const { result } = renderHook(() => useHomeChatRoom(fixture.layout, "picks"));
+      expect(result.current).toBe(4);
+
+      fixture.setHeight(300 + 4 * 44 + BELOW_LIST - 50);
+      resize(fixture.layout);
+
+      expect(result.current).toBe(2);
+    });
+
     it(`keeps its count while the chats and the height stay the same, and measures again for other chats (${ISSUE_1146})`, () => {
       const fixture = layoutOf([44, 44, 44], 1000);
       const { result, rerender } = renderHook(({ key }) => useHomeChatRoom(fixture.layout, key), {
