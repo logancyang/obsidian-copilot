@@ -25,7 +25,6 @@ import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { subscribeToMinute } from "@/hooks/useDayLabels";
-import { logWarn } from "@/logger";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -197,16 +196,17 @@ function CopilotHomeInternal({
     () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),
     [archivedByHand, aged]
   );
+  const { running } = chatData.live;
+  // A message sent in a chat archived by hand unarchives it in its note, which the list reads a moment later, and
+  // leaving the chat before then must not stop the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
   const archivedChatIds = useMemo(
-    () => new Set(archivedChatItems.map((item) => item.id)),
-    [archivedChatItems]
+    () => new Set(archivedChatItems.map((item) => item.id).filter((id) => !running.has(id))),
+    [archivedChatItems, running]
   );
   // An archived chat's agent is shut down whenever the home lists it so, and again once the user leaves it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
   useEffect(() => {
-    manager
-      .shutDownChats(archivedChatIds)
-      .catch((error) => logWarn("[AgentMode] shutting down archived chats failed", error));
+    void manager.shutDownChats(archivedChatIds);
   }, [manager, archivedChatIds, chatData.openChatIds, sessionId]);
   const unarchiveChat = useCallback(
     (id: string) => safeAsyncHandler(setChatArchived)(id, false),
