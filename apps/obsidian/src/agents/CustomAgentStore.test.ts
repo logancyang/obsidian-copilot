@@ -248,6 +248,22 @@ describe("CustomAgentStore", () => {
       });
     });
 
+    describe("isLoaded()", () => {
+      it("reports loaded once the first scan of the teammates folder finishes, even when it holds none, and not after stop, telling listeners each time (https://github.com/Brevilabs/obsidian-copilot-private/issues/1138)", async () => {
+        const listener = jest.fn();
+        store.subscribe(listener);
+        expect(store.isLoaded()).toBe(false);
+
+        await store.start();
+        expect(store.isLoaded()).toBe(true);
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        store.stop();
+        expect(store.isLoaded()).toBe(false);
+        expect(listener).toHaveBeenCalledTimes(2);
+      });
+    });
+
     describe("getAgents()", () => {
       it("returns one frozen empty list while nothing is listed", async () => {
         const beforeStart = store.getAgents();

@@ -2,14 +2,18 @@ import {
   CopilotHomeFilter,
   filterHomeChats,
   NO_FILTER,
+  HOME_CHAT_FILTER_STORAGE_KEY,
   NO_PROJECT,
   useFilteredHome,
   useHomeChatFilter,
+  type FilterProject,
+  type FilterTeammate,
   type HomeChatFilter,
 } from "@/agentMode/ui/home/CopilotHomeFilter";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import type { App } from "obsidian";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1138";
@@ -42,6 +46,15 @@ const PLAIN = chat("plain");
 const GONE_PROJECT = chat("gone", { agent: "maya", projectId: "deleted-project" });
 const GLOBAL = chat("global", { agent: "coco", projectId: "__global__" });
 const ALL = [ANNOUNCEMENT, CUT, ROADMAP, PLAIN, GONE_PROJECT, GLOBAL];
+
+function fakeVaultStorage(saved?: unknown): Pick<App, "loadLocalStorage" | "saveLocalStorage"> {
+  const stored = new Map<string, unknown>();
+  if (saved !== undefined) stored.set(HOME_CHAT_FILTER_STORAGE_KEY, saved);
+  return {
+    loadLocalStorage: (key) => stored.get(key) ?? null,
+    saveLocalStorage: (key, value) => void stored.set(key, value),
+  };
+}
 
 function titles(items: readonly ChatHistoryItem[]): string[] {
   return items.map((item) => item.title);
@@ -118,26 +131,62 @@ describe("CopilotHomeFilter", () => {
   });
 
   describe("useHomeChatFilter()", () => {
-    it(`starts with no filter, keeps a picked filter while the home shows, and clears it once the user leaves the home (${ISSUE})`, () => {
-      const { result, rerender } = renderHook(
-        ({ onHome }) => useHomeChatFilter(onHome, TEAMMATES, PICKER_PROJECTS),
-        { initialProps: { onHome: true } }
+    it(`starts with no filter, saves each pick for this vault on this device, and keeps it on until the user changes it (${ISSUE})`, () => {
+      const app = fakeVaultStorage();
+      const { result, rerender } = renderHook(() =>
+        useHomeChatFilter(app, TEAMMATES, PICKER_PROJECTS)
       );
       expect(result.current[0]).toBe(NO_FILTER);
 
-      act(() => result.current[1]({ teammate: "maya", project: null }));
-      rerender({ onHome: true });
-      expect(result.current[0]).toEqual({ teammate: "maya", project: null });
+      act(() => result.current[1]({ teammate: "maya", project: NO_PROJECT }));
+      rerender();
 
-      rerender({ onHome: false });
-      expect(result.current[0]).toBe(NO_FILTER);
-      rerender({ onHome: true });
+      expect(result.current[0]).toEqual({ teammate: "maya", project: NO_PROJECT });
+      expect(app.loadLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY)).toEqual({
+        teammate: "maya",
+        project: false,
+      });
+    });
+
+    it(`restores the saved filter when the home mounts again, as after a restart (${ISSUE})`, () => {
+      const project = renderHook(() =>
+        useHomeChatFilter(
+          fakeVaultStorage({ teammate: "coco", project: "fall" }),
+          TEAMMATES,
+          PICKER_PROJECTS
+        )
+      );
+      const noProject = renderHook(() =>
+        useHomeChatFilter(
+          fakeVaultStorage({ teammate: null, project: false }),
+          TEAMMATES,
+          PICKER_PROJECTS
+        )
+      );
+
+      expect(project.result.current[0]).toEqual({ teammate: "coco", project: "fall" });
+      expect(noProject.result.current[0]).toEqual({ teammate: null, project: NO_PROJECT });
+    });
+
+    it.each([
+      ["a string", "maya"],
+      ["a number", 5],
+      ["a teammate that is not a name", { teammate: 3, project: null }],
+      ["a project that is not an id", { teammate: null, project: { id: "fall" } }],
+      ["a project that is true", { teammate: null, project: true }],
+      ["no pick at all", { teammate: null, project: null }],
+    ])(`starts with no filter when the saved value is %s (${ISSUE})`, (_name, saved) => {
+      const { result } = renderHook(() =>
+        useHomeChatFilter(fakeVaultStorage(saved), TEAMMATES, PICKER_PROJECTS)
+      );
+
       expect(result.current[0]).toBe(NO_FILTER);
     });
 
     it(`drops a teammate or a project the Filter list no longer offers, deleted or archived while filtered to, so the list never stays narrowed by a pick the user cannot see or undo (${ISSUE})`, () => {
+      const app = fakeVaultStorage();
       const { result, rerender } = renderHook(
-        ({ teammates, projects }) => useHomeChatFilter(true, teammates, projects),
+        ({ teammates, projects }) => useHomeChatFilter(app, teammates, projects),
         { initialProps: { teammates: TEAMMATES, projects: PICKER_PROJECTS } }
       );
       act(() => result.current[1]({ teammate: "maya", project: "fall" }));
@@ -147,10 +196,35 @@ describe("CopilotHomeFilter", () => {
 
       rerender({ teammates: [TEAMMATES[0]], projects: [PICKER_PROJECTS[0]] });
       expect(result.current[0]).toBe(NO_FILTER);
+      expect(app.loadLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY)).toEqual(NO_FILTER);
 
       act(() => result.current[1]({ teammate: "coco", project: NO_PROJECT }));
       rerender({ teammates: [], projects: [] });
       expect(result.current[0]).toEqual({ teammate: null, project: NO_PROJECT });
+    });
+
+    it(`keeps a saved pick while its list is still loading at startup, and drops it only once the loaded list lacks it (${ISSUE})`, () => {
+      const app = fakeVaultStorage({ teammate: "maya", project: "spring" });
+      const { result, rerender } = renderHook(
+        ({ teammates, projects }) => useHomeChatFilter(app, teammates, projects),
+        {
+          initialProps: {
+            teammates: null as readonly FilterTeammate[] | null,
+            projects: null as readonly FilterProject[] | null,
+          },
+        }
+      );
+      expect(result.current[0]).toEqual({ teammate: "maya", project: "spring" });
+
+      rerender({ teammates: TEAMMATES, projects: null });
+      expect(result.current[0]).toEqual({ teammate: "maya", project: "spring" });
+
+      rerender({ teammates: TEAMMATES, projects: PICKER_PROJECTS });
+      expect(result.current[0]).toEqual({ teammate: "maya", project: null });
+      expect(app.loadLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY)).toEqual({
+        teammate: "maya",
+        project: null,
+      });
     });
   });
 

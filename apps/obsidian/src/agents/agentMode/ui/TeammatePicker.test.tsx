@@ -2,7 +2,7 @@ import { TeammatePicker } from "@/agents/agentMode/ui/TeammatePicker";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { COCO, LEO, MAYA } from "@/agents/ui/testing/rosterFixtures";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
@@ -23,6 +23,7 @@ function teammates(overrides: Partial<AgentHomeTeammates> = {}): AgentHomeTeamma
     select: jest.fn(() => Promise.resolve()),
     switching: false,
     defaultSlug: "maya",
+    loaded: true,
     needsSetup: new Map(),
     gate: "full",
     newAgent: { onClick: jest.fn() },
@@ -151,7 +152,7 @@ describe("TeammatePicker", () => {
     });
 
     it(`offers Pin, Set as default and Edit profile under each row's More actions (${ISSUE})`, () => {
-      const { store, openProfile } = renderPicker();
+      const { store } = renderPicker();
       openMenu("Maya");
 
       const actions = openMoreActions("Coco");
@@ -164,12 +165,20 @@ describe("TeammatePicker", () => {
       expect(store?.updateAgent).toHaveBeenCalledWith("coco", {
         pinnedAt: expect.any(Number) as number,
       });
+    });
 
+    it(`opens a teammate's profile from Edit profile only once the menu has left the page, so the closing menu cannot take the keyboard from the profile (${ISSUE})`, async () => {
+      const menuOnPage: (Element | null)[] = [];
+      renderPicker({
+        openProfile: jest.fn(() => menuOnPage.push(document.querySelector("[role=menu]"))),
+      });
       openMenu("Maya");
+
       fireEvent.click(
         within(openMoreActions("Coco")).getByRole("menuitem", { name: "Edit profile" })
       );
-      expect(openProfile).toHaveBeenCalledWith("coco");
+
+      await waitFor(() => expect(menuOnPage).toEqual([null]));
     });
 
     it(`makes a teammate the default from its More actions, and leaves Set as default out of the default teammate's own (${DEFAULT_ISSUE})`, () => {
@@ -207,16 +216,20 @@ describe("TeammatePicker", () => {
       }
     });
 
-    it(`greys a teammate that needs setup with a lock and opens its profile instead of picking it (${ISSUE})`, () => {
-      const { teammates: home, openProfile } = renderPicker({
+    it(`greys a teammate that needs setup with a lock and opens its profile, once the menu has left the page, instead of picking it (${ISSUE})`, async () => {
+      const opened: [string, Element | null][] = [];
+      const { teammates: home } = renderPicker({
         teammates: teammates({ needsSetup: new Map([["coco", CLAUDE_NOT_SET_UP]]) }),
+        openProfile: jest.fn((slug: string) =>
+          opened.push([slug, document.querySelector("[role=menu]")])
+        ),
       });
       openMenu("Maya");
 
       expect(row("Coco").querySelector("[data-locked]")).not.toBeNull();
       fireEvent.click(row("Coco"));
 
-      expect(openProfile).toHaveBeenCalledWith("coco");
+      await waitFor(() => expect(opened).toEqual([["coco", null]]));
       expect(home.select).not.toHaveBeenCalled();
     });
 
