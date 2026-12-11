@@ -46,6 +46,7 @@ const mockTeammatePicker = jest.fn(
     <button type="button">Maya</button>
   )
 );
+let mockProfileAgent: { slug: string } | null = null;
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
@@ -56,6 +57,7 @@ const FEATURES: CopilotHomeFeatures = {
   useProfile: (options) => {
     mockProfileOptions(options);
     return {
+      agent: mockProfileAgent,
       open: mockOpenProfile,
       openChat: mockOpenChat,
       cover: (chat) => chat,
@@ -206,6 +208,7 @@ describe("CopilotHome", () => {
     mockRunning = NO_IDS;
     mockQuietMs = 48 * HOUR;
     jest.useFakeTimers({ now: NOW });
+    mockProfileAgent = null;
   });
 
   afterEach(() => {
@@ -642,6 +645,17 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
+    });
+
+    it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      mockProfileAgent = { slug: "leo" };
+      const { rerender } = renderHome(false);
+      expect(mockFocusInput).not.toHaveBeenCalled();
+
+      mockProfileAgent = null;
+      rerender(false);
+
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {

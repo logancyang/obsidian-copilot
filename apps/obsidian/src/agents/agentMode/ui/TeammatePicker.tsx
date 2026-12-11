@@ -60,7 +60,8 @@ export function TeammatePicker({
   focusInput,
 }: TeammatePickerProps): React.ReactElement | null {
   const handled = useRef(false);
-  const profileOnClose = useRef<string | null>(null);
+  const onMenuGone = useRef<(() => void) | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const { agents, newAgent, needsSetup } = teammates;
   if (agents.length === 0) {
     if (!newAgent) return null;
@@ -87,7 +88,7 @@ export function TeammatePicker({
     const lock = lockOf(slug);
     handled.current = true;
     if (lock === "license") locked?.onOpen(slug);
-    else if (lock === "setup") profileOnClose.current = slug;
+    else if (lock === "setup") onMenuGone.current = () => openProfile(slug);
     else {
       if (slug !== selected?.slug) void teammates.select(slug);
       focusInput();
@@ -102,6 +103,7 @@ export function TeammatePicker({
     >
       <DropdownMenuTrigger asChild>
         <button
+          ref={buttonRef}
           type="button"
           className={cn(LINE_BUTTON_CLASS, "-tw-ml-1 tw-h-7 tw-gap-1.5 tw-rounded-[6px] tw-px-1.5")}
         >
@@ -127,10 +129,13 @@ export function TeammatePicker({
         onCloseAutoFocus={(event) => {
           if (handled.current) event.preventDefault();
           // The closing menu shrinks away from the pointer and takes focus back, then leaves it on the page, so the
-          // profile opens only once the menu is gone. https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
-          const slug = profileOnClose.current;
-          profileOnClose.current = null;
-          if (slug) openProfile(slug);
+          // profile or dialog opens only once the menu is gone, from the teammate button a closing dialog hands focus
+          // back to. https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+          const open = onMenuGone.current;
+          onMenuGone.current = null;
+          if (!open) return;
+          buttonRef.current?.focus();
+          open();
         }}
         className="tw-max-h-[var(--radix-dropdown-menu-content-available-height)] tw-w-[292px] tw-max-w-[var(--radix-dropdown-menu-content-available-width)] tw-overflow-y-auto tw-shadow-[shadow:var(--menu-shadow)]"
       >
@@ -148,7 +153,7 @@ export function TeammatePicker({
             }}
             onEditProfile={() => {
               handled.current = true;
-              profileOnClose.current = agent.slug;
+              onMenuGone.current = () => openProfile(agent.slug);
             }}
           />
         ))}
@@ -158,7 +163,7 @@ export function TeammatePicker({
             <DropdownMenuItem
               onSelect={() => {
                 handled.current = true;
-                newAgent.onClick();
+                onMenuGone.current = newAgent.onClick;
               }}
               className={cn(MENU_ROW_CLASS, "tw-h-8 tw-py-0 tw-text-muted [&>svg]:tw-size-3.5")}
             >
