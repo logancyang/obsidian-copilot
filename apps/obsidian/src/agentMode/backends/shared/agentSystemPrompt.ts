@@ -64,7 +64,7 @@ export const COPILOT_PROMPT_BASE = `You work inside Obsidian Copilot, in the use
 
 // Obsidian percent-encodes the `|` in Gmail's viewUrl fragment, and Gmail opens no email for the encoded form.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1148
-export const COPILOT_GMAIL_LINK_FORMAT = `Link a Gmail email as https://mail.google.com/mail/?authuser=<account address>#all/<hex thread or message id>, not the Gmail tool's viewUrl, which breaks in Obsidian.`;
+const COPILOT_GMAIL_LINK_FORMAT = `Link a Gmail email as https://mail.google.com/mail/?authuser=<account address>#all/<hex thread or message id>, not the Gmail tool's viewUrl, which breaks in Obsidian.`;
 
 // Copilot diffs only edit-tool writes, so notes changed through the shell show no diff; scripts stay
 // allowed where retyping a large file is slow or drops entries.

@@ -12,7 +12,6 @@ import {
   COPILOT_MIYO_DOCUMENT_STEERING,
   COPILOT_MIYO_SEARCH_STEERING,
   COPILOT_FEEDBACK_POINTER,
-  COPILOT_GMAIL_LINK_FORMAT,
   COPILOT_OBSIDIAN_CLI_STEERING,
   COPILOT_PROMPT_BASE,
   COPILOT_SKILL_FIRST_LEAD,
@@ -191,7 +190,6 @@ describe("agentSystemPrompt", () => {
           `${COPILOT_PROMPT_BASE}\n\nLink a Gmail email as https://mail.google.com/mail/?authuser=<account address>#all/<hex thread or message id>, not the Gmail tool's viewUrl, which breaks in Obsidian.`
         );
       }
-      expect(COPILOT_GMAIL_LINK_FORMAT).not.toContain("|");
     });
 
     it(`tells every agent to keep backups and scratch files out of the vault or off .md, so they don't become duplicate notes (${ISSUE_3868})`, () => {
