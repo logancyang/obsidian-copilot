@@ -1,3 +1,4 @@
+import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
 import type { ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { TOP_LINE_BUTTON } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -10,14 +11,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { Check, Folder, Folders, ListFilter, Users } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 export const NO_PROJECT = Symbol("No project");
+export const HOME_CHAT_FILTER_STORAGE_KEY = "copilot:home-chat-filter:v1";
 
 export interface HomeChatFilter {
   teammate: string | null;
   project: string | typeof NO_PROJECT | null;
 }
+
+type VaultStorage = Pick<
+  AgentChatViewProps["plugin"]["app"],
+  "loadLocalStorage" | "saveLocalStorage"
+>;
 
 export interface FilterTeammate {
   slug: string;
@@ -63,33 +70,56 @@ export function filterHomeChats(
   return filtered.length === 0 ? NO_CHATS : filtered;
 }
 
-function keepOffered(
-  filter: HomeChatFilter,
-  teammates: readonly FilterTeammate[],
-  projects: readonly FilterProject[]
-): HomeChatFilter {
-  const teammate = teammates.some((offered) => offered.slug === filter.teammate)
-    ? filter.teammate
-    : null;
-  const project =
-    typeof filter.project !== "string" || projects.some((offered) => offered.id === filter.project)
-      ? filter.project
-      : null;
-  if (teammate === filter.teammate && project === filter.project) return filter;
+function isPick(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+function filterOf(teammate: string | null, project: HomeChatFilter["project"]): HomeChatFilter {
   return teammate === null && project === null ? NO_FILTER : { teammate, project };
 }
 
+function loadFilter(storage: VaultStorage): HomeChatFilter {
+  const saved: unknown = storage.loadLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY);
+  if (typeof saved !== "object" || saved === null) return NO_FILTER;
+  const { teammate, project } = saved as Record<string, unknown>;
+  if (!isPick(teammate) || !(isPick(project) || project === false)) return NO_FILTER;
+  return filterOf(teammate, project === false ? NO_PROJECT : project);
+}
+
+function keepOffered(
+  filter: HomeChatFilter,
+  teammates: readonly FilterTeammate[] | null,
+  projects: readonly FilterProject[] | null
+): HomeChatFilter {
+  const teammate =
+    teammates === null || teammates.some((offered) => offered.slug === filter.teammate)
+      ? filter.teammate
+      : null;
+  const project =
+    projects === null ||
+    typeof filter.project !== "string" ||
+    projects.some((offered) => offered.id === filter.project)
+      ? filter.project
+      : null;
+  if (teammate === filter.teammate && project === filter.project) return filter;
+  return filterOf(teammate, project);
+}
+
 export function useHomeChatFilter(
-  onHome: boolean,
-  teammates: readonly FilterTeammate[],
-  projects: readonly FilterProject[]
+  storage: VaultStorage,
+  teammates: readonly FilterTeammate[] | null,
+  projects: readonly FilterProject[] | null
 ): [HomeChatFilter, (filter: HomeChatFilter) => void] {
-  const [filter, setFilter] = useState(NO_FILTER);
-  // The filter belongs to the home alone, so a chat opened from it never carries one back, and it holds only what its
-  // list offers, so a teammate deleted or a project archived while filtered to never leaves an unseen pick behind.
+  const [filter, setFilter] = useState(() => loadFilter(storage));
+  // The filter stays on for this vault on this device until the user changes it, and holds only what its list offers once
+  // that list has loaded, so a teammate deleted or a project archived while filtered to never leaves an unseen pick behind.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
-  const kept = onHome ? keepOffered(filter, teammates, projects) : NO_FILTER;
+  const kept = keepOffered(filter, teammates, projects);
   if (kept !== filter) setFilter(kept);
+  useEffect(() => {
+    const project = kept.project === NO_PROJECT ? false : kept.project;
+    storage.saveLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY, { teammate: kept.teammate, project });
+  }, [storage, kept]);
   return [kept, setFilter];
 }
 

@@ -30,10 +30,15 @@ function MockChatView(props: Partial<AgentChatViewProps>) {
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
   AgentChatView: (props: Partial<AgentChatViewProps>) => MockChatView(props),
 }));
-const NO_TEAMMATES = { selected: null, agents: [] } as unknown as AgentChatViewProps["teammates"];
+const NO_TEAMMATES = {
+  selected: null,
+  agents: [],
+  loaded: true,
+} as unknown as AgentChatViewProps["teammates"];
 const WITH_TEAMMATES = {
   selected: { slug: "maya", name: "Maya" },
   agents: [{ slug: "maya", name: "Maya" }],
+  loaded: true,
 } as unknown as AgentChatViewProps["teammates"];
 let mockTeammates = NO_TEAMMATES;
 const mockUseTeammates = jest.fn(
@@ -65,13 +70,20 @@ const mockProjectPicker = jest.fn(
 );
 const mockPickProject = jest.fn();
 let mockNewChatProjectId = "global";
+let mockProjectsLoaded = true;
 const mockUseNewChatProject = jest.fn(
   (..._args: Parameters<CopilotHomeFeatures["useNewChatProject"]>) => ({
     projectId: mockNewChatProjectId,
     pick: mockPickProject,
     projects: [FALL_LAUNCH],
+    projectsLoaded: mockProjectsLoaded,
   })
 );
+const mockVaultStorage = new Map<string, unknown>();
+const VAULT_STORAGE = {
+  loadLocalStorage: (key: string) => mockVaultStorage.get(key) ?? null,
+  saveLocalStorage: (key: string, value: unknown) => void mockVaultStorage.set(key, value),
+};
 const mockChatProject = jest.fn(
   (_props: React.ComponentProps<CopilotHomeFeatures["ChatProject"]>) => (
     <button type="button">Chat project</button>
@@ -182,7 +194,7 @@ function renderHome(
     shutDownChats: mockShutDownChats,
   } as unknown as AgentSessionManager;
   const plugin = {
-    app,
+    app: Object.assign(app as object, VAULT_STORAGE),
     manifest: { version: "4.1.2" },
     openCopilotSettings: jest.fn(),
   };
@@ -266,6 +278,8 @@ describe("CopilotHome", () => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
     mockNewChatProjectId = "global";
+    mockProjectsLoaded = true;
+    mockVaultStorage.clear();
     mockLockedRoster = LOCKED_ROSTER;
     CHAT.label = "Pricing page copy";
     CHAT.agentSlug = null;
@@ -968,6 +982,7 @@ describe("CopilotHome", () => {
         { slug: "coco", name: "Coco", faceSrc: "app://coco" },
         { slug: "maya", name: "Maya", faceSrc: "app://maya" },
       ],
+      loaded: true,
     } as unknown as AgentChatViewProps["teammates"];
     function listTwoTeammatesChats(): void {
       mockTeammates = COCO_AND_MAYA;
@@ -1048,7 +1063,7 @@ describe("CopilotHome", () => {
       expect(filterIsBlue()).toBe(true);
     });
 
-    it(`clears the filter once the user leaves the home for a chat, whose Chats list is never narrowed (${ISSUE_1138})`, async () => {
+    it(`keeps the filter on after the user opens a chat or sends a message and comes back, and never narrows the Chats list inside a chat (${ISSUE_1138})`, async () => {
       listTwoTeammatesChats();
       CHAT.chatIds = ["chats/other.md"];
       const { rerender } = renderHome(false);
@@ -1059,13 +1074,40 @@ describe("CopilotHome", () => {
       closeChats();
 
       rerender(false);
-      expect(listedTitles()).toEqual([
-        "What to cut",
-        "Draft the announcement",
-        "Q1 roadmap",
-        "Pricing copy",
-      ]);
-      expect(filterIsBlue()).toBe(false);
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`restores the filter saved for this vault when the home mounts again, as after a restart (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+      pickFilter("Maya");
+      cleanup();
+
+      renderHome(false);
+
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`keeps a saved teammate and project while their lists are still loading at startup, and drops a pick only once its loaded list lacks it (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      mockVaultStorage.set("copilot:home-chat-filter:v1", { teammate: "maya", project: "spring" });
+      mockTeammates = { ...COCO_AND_MAYA, agents: [], loaded: false };
+      mockProjectsLoaded = false;
+
+      const { rerender } = renderHome(false);
+      expect(listedTitles()).toEqual([]);
+      expect(filterIsBlue()).toBe(true);
+
+      mockTeammates = COCO_AND_MAYA;
+      rerender(false);
+      expect(listedTitles()).toEqual([]);
+
+      mockProjectsLoaded = true;
+      rerender(false);
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(filterIsBlue()).toBe(true);
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
