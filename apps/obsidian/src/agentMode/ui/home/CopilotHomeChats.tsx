@@ -57,7 +57,8 @@ const STEP = 50;
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
 const TINTED_CARD_CLASS =
   "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
-const GROUP_LABEL_CLASS = "tw-px-1 tw-pb-1.5 tw-font-medium tw-text-faint";
+const GROUP_LABEL_CLASS = "tw-px-1 tw-pb-1.5 tw-text-ui-small tw-font-medium tw-text-faint";
+const SHORT_GROUP_LABEL_CLASS = "tw-pb-0.5 tw-pt-3";
 
 function needYouHeading(count: number): string {
   return `${count} ${count === 1 ? "needs" : "need"} you`;
@@ -312,7 +313,7 @@ export function CopilotHomeChats({
       isSessionOpen={openChatIds.has(item.id)}
       selection={selection}
       oneLine={row}
-      size={picks ? "home" : "list"}
+      size={picks ? (oneLine ? "home-short" : "home") : "list"}
     />
   );
   const trackFocus = (event: React.FocusEvent) => {
@@ -331,7 +332,7 @@ export function CopilotHomeChats({
     const rowGroup = (id: string, label: string, chats: readonly ChatHistoryItem[]) =>
       chats.length > 0 && (
         <section aria-labelledby={id} className="tw-flex tw-flex-col">
-          <div id={id} className={GROUP_LABEL_CLASS}>
+          <div id={id} className={cn(GROUP_LABEL_CLASS, oneLine && SHORT_GROUP_LABEL_CLASS)}>
             {label}
           </div>
           {chats.map((item) => renderCard(item, true))}
@@ -352,7 +353,10 @@ export function CopilotHomeChats({
             <section aria-labelledby={headingId} className="tw-flex tw-flex-col">
               <div
                 id={headingId}
-                className="tw-px-1 tw-pb-1.5 tw-font-semibold tw-text-[var(--color-blue)]"
+                className={cn(
+                  "tw-px-1 tw-pb-1.5 tw-text-sm tw-font-semibold tw-text-[var(--color-blue)]",
+                  oneLine && cn("tw-text-ui-small", SHORT_GROUP_LABEL_CLASS)
+                )}
               >
                 {needYouHeading(picks.needYouCount)}
               </div>

@@ -35,25 +35,33 @@ export interface CopilotHomeArchivedProps {
 }
 
 const SHOWN_PROJECTS = 2;
+// The archive's rows match the home's larger type in a tall pane. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+const TALL_ROW_CLASS = "tw-h-11 tw-text-ui-medium";
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
 const SECTION_CLASS =
   "tw-px-3 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
 
 interface ArchivedProjectRowProps {
+  tall: boolean;
   project: ArchivedProject;
   onUnarchive: (id: string) => void;
   onFocusLost: () => void;
 }
 
 function ArchivedProjectRow({
+  tall,
   project,
   onUnarchive,
   onFocusLost,
 }: ArchivedProjectRowProps): React.ReactElement {
   const rootRef = useFocusNeighborOnLeave(onFocusLost);
   return (
-    <div ref={rootRef} data-recent-chat-card="" className={cn(ROW_CLASS, "tw-text-normal")}>
+    <div
+      ref={rootRef}
+      data-recent-chat-card=""
+      className={cn(ROW_CLASS, tall && TALL_ROW_CLASS, "tw-text-normal")}
+    >
       <Folder aria-hidden="true" className="tw-size-3.5 tw-shrink-0" />
       <span className="tw-min-w-0 tw-flex-1 tw-truncate" title={project.name}>
         {project.name}
@@ -73,6 +81,7 @@ function ArchivedProjectRow({
 }
 
 interface ArchivedChatRowProps {
+  tall: boolean;
   item: ChatHistoryItem;
   teammate: RecentChatCardTeammate | undefined;
   onOpen: (id: string) => void;
@@ -81,6 +90,7 @@ interface ArchivedChatRowProps {
 }
 
 function ArchivedChatRow({
+  tall,
   item,
   teammate,
   onOpen,
@@ -100,10 +110,16 @@ function ArchivedChatRow({
         className={cn(
           PLAIN_BUTTON_CLASS,
           ROW_CLASS,
+          tall && TALL_ROW_CLASS,
           "tw-min-w-0 tw-flex-1 tw-text-normal hover:tw-text-normal"
         )}
       >
-        <ChatAvatar item={item} teammate={teammate} {...ONE_LINE_FACE} />
+        <ChatAvatar
+          item={item}
+          teammate={teammate}
+          {...ONE_LINE_FACE}
+          className={cn(ONE_LINE_FACE.className, tall && "tw-size-6")}
+        />
         <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-left" title={item.title}>
           {item.title}
         </span>
@@ -174,6 +190,7 @@ function ArchivedList({
             {shownProjects.map((project) => (
               <ArchivedProjectRow
                 key={project.id}
+                tall={!oneLine}
                 project={project}
                 onUnarchive={onUnarchiveProject}
                 onFocusLost={onFocusLost}
@@ -186,6 +203,7 @@ function ArchivedList({
                 className={cn(
                   PLAIN_BUTTON_CLASS,
                   ROW_CLASS,
+                  !oneLine && TALL_ROW_CLASS,
                   "tw-justify-start tw-text-ui-smaller tw-text-muted hover:tw-bg-modifier-hover"
                 )}
               >
@@ -202,6 +220,7 @@ function ArchivedList({
           renderCard={(item) => (
             <ArchivedChatRow
               key={item.id}
+              tall={!oneLine}
               item={item}
               teammate={getTeammate(item)}
               onOpen={onOpen}

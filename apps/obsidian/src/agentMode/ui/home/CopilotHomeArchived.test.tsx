@@ -179,6 +179,20 @@ describe("CopilotHomeArchived", () => {
       ).toContain("tw-px-2 tw-pb-0.5");
     });
 
+    it(`draws the archive's rows 44px tall with a 24px face and a 15px title in a tall pane, and 30px in a short one (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      openHistory();
+      const row = () => screen.getByRole("button", { name: /Roadmap pushback notes/ });
+      expect(row().className.split(" ")).toEqual(
+        expect.arrayContaining(["tw-h-11", "tw-text-ui-medium"])
+      );
+      expect(row().firstElementChild!.className.split(" ")).toContain("tw-size-6");
+
+      rerender({ oneLine: true });
+      expect(row().className.split(" ")).toContain("tw-h-[30px]");
+      expect(row().firstElementChild!.className.split(" ")).toContain("tw-size-5");
+    });
+
     it(`lets the list's place shrink to 78px in a short pane, the board's 120px less the top row above it, so a pane under 322px keeps the input below it whole (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
       const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
       const place = () => history().parentElement!.parentElement!;

@@ -195,6 +195,12 @@ type AllChatsReturn = "home";
 type HomePage = { page: "home" } | { page: "all" | "archive"; backTo: AllChatsReturn };
 const HOME_PAGE: HomePage = { page: "home" };
 const NO_CHAT_IDS: ReadonlySet<string> = new Set();
+// The home's input is larger than a chat's, in 16px type, so it styles the shared input through its own box.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+const HOME_COMPOSER_CLASS =
+  "[&>div]:tw-min-h-32 [&>div]:tw-gap-2.5 [&>div]:tw-rounded-xl [&>div]:tw-px-1.5 [&>div]:tw-pb-2.5 [&>div]:tw-pt-3 [&>div>div:first-child]:tw-flex-1 [&_[contenteditable]]:tw-text-text [&_[contenteditable]]:tw-leading-[1.4] [&_[contenteditable]~div]:tw-text-text [&_[contenteditable]~div]:tw-leading-[1.4]";
+const SHORT_HOME_COMPOSER_CLASS =
+  "[&>div]:tw-min-h-[84px] [&>div]:tw-px-1 [&>div]:tw-py-2.5 [&_[contenteditable]]:tw-min-h-0";
 
 function useChatLabel(session: ReturnType<Manager["getActiveSession"]>): string | null {
   const subscribe = useCallback(
@@ -508,7 +514,15 @@ function CopilotHomeInternal({
           }
           controls={chatControls}
           dropOverlayOnInputOnly={false}
-          composerClassName={cn(allChats && "tw-hidden")}
+          composerClassName={
+            isLanding
+              ? cn(
+                  HOME_COMPOSER_CLASS,
+                  oneLine && SHORT_HOME_COMPOSER_CLASS,
+                  allChats && "tw-hidden"
+                )
+              : "tw-mx-2 tw-mb-2"
+          }
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           topBar={(startNewChat, inputBoxRef) =>
             activeSession && (
@@ -588,10 +602,11 @@ function CopilotHomeInternal({
                           oneLine={oneLine}
                         />
                       )}
-                      <div className="tw-pt-2">
+                      <div className={oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"}>
                         <AllChatsLink
                           buttonRef={allChatsLinkRef}
                           onClick={() => setView({ page: "all", backTo: "home" })}
+                          short={oneLine}
                         />
                       </div>
                     </div>

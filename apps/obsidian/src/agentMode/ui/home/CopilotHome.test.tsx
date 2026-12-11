@@ -898,6 +898,25 @@ describe("CopilotHome", () => {
       }
     });
 
+    it(`gives the home's input 16px type in a box at least 128px tall with 12px corners, 84px in a pane shorter than 600px, and keeps a chat's input inset 8px from the pane's sides and bottom (${ISSUE_1146})`, () => {
+      renderHome(false);
+      const composer = () => screen.getByTestId("composer").className.split(" ");
+      expect(composer()).toEqual(
+        expect.arrayContaining([
+          "[&_[contenteditable]]:tw-text-text",
+          "[&>div]:tw-min-h-32",
+          "[&>div]:tw-rounded-xl",
+        ])
+      );
+
+      resizePane(414);
+      expect(composer()).toContain("[&>div]:tw-min-h-[84px]");
+      cleanup();
+
+      renderHome(true);
+      expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
+    });
+
     it(`gives every chat one line and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [
         listedChat({

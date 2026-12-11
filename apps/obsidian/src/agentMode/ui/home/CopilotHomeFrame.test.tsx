@@ -49,11 +49,11 @@ describe("CopilotHomeFrame", () => {
   });
 
   describe("CopilotHomeGreeting()", () => {
-    it(`asks What can I do for you? in semibold type at the column's left edge, with 14px under it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+    it(`asks What can I do for you? in 24px semibold type at the column's left edge, with 14px under it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
       render(<CopilotHomeGreeting />);
 
       const greeting = screen.getByText("What can I do for you?");
-      for (const name of ["tw-font-semibold", "tw-pb-3.5"]) {
+      for (const name of ["tw-text-2xl", "tw-font-semibold", "tw-pb-3.5"]) {
         expect(greeting.classList.contains(name)).toBe(true);
       }
       expect(greeting.classList.contains("tw-text-center")).toBe(false);

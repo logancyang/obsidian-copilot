@@ -33,7 +33,7 @@ export function CopilotHomeFrame({
 
 export function CopilotHomeGreeting(): React.ReactElement {
   return (
-    <div className="tw-px-1 tw-pb-3.5 tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal">
+    <div className="tw-px-1 tw-pb-3.5 tw-text-2xl tw-font-semibold tw-leading-[1.4] tw-text-normal">
       {HOME_GREETING}
     </div>
   );
