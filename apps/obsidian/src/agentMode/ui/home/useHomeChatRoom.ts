@@ -7,12 +7,18 @@ function chatBottom(card: Element): number {
 
 export function fittingChatCount(layout: HTMLElement): number {
   const cards = Array.from(layout.querySelectorAll("[data-recent-chat-card]"));
-  const overflow = layout.scrollHeight - layout.clientHeight;
+  // Chromium leaves the room kept under the column, an empty spacer, out of the scroll height, so its end is measured too.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const end = layout.lastElementChild?.getBoundingClientRect().bottom ?? 0;
+  const overflow = Math.max(
+    layout.scrollHeight - layout.clientHeight,
+    end - layout.getBoundingClientRect().bottom
+  );
   if (overflow <= 0 || cards.length === 0) return cards.length;
   const bottoms = cards.map(chatBottom);
-  const end = bottoms[bottoms.length - 1];
+  const lastBottom = bottoms[bottoms.length - 1];
   for (let count = cards.length - 1; count > 0; count--) {
-    if (end - bottoms[count - 1] >= overflow) return count;
+    if (lastBottom - bottoms[count - 1] >= overflow) return count;
   }
   return 0;
 }

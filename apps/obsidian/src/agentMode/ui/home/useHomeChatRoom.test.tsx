@@ -107,6 +107,17 @@ describe("useHomeChatRoom", () => {
       expect(fittingChatCount(layout)).toBe(1);
     });
 
+    it(`counts the room kept under the column, which the pane's scroll height leaves out, so the last chat never sits on the pane's edge (${ISSUE_1146})`, () => {
+      const height = 300 + 4 * 44 + BELOW_LIST;
+      const { layout } = layoutOf([44, 44, 44, 44], height);
+      const room = document.createElement("div");
+      room.getBoundingClientRect = () => rect(height - 16, height + 50);
+      layout.append(room);
+      layout.getBoundingClientRect = () => rect(0, height);
+
+      expect(fittingChatCount(layout)).toBe(2);
+    });
+
     it(`fits no chat when even the first does not fit, as in a very short pane (${ISSUE_1146})`, () => {
       const { layout } = layoutOf([44, 44], 310);
 
