@@ -1,3 +1,4 @@
+import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
 import {
   CopilotSearchDialog,
   type CopilotSearchDialogProps,
@@ -66,7 +67,7 @@ const CHAT: CopilotSearchEntry = {
   id: "Chats/launch.md",
   icon: <span data-testid="maya-face" />,
   title: "Launch email draft",
-  tags: ["Fall launch"],
+  project: "Fall launch",
   archived: true,
   time: "3d",
   meta: "Maya · 3 days ago",
@@ -77,7 +78,7 @@ const NEW_CHAT: CopilotSearchEntry = {
   id: "new-chat:launch",
   icon: null,
   title: "New chat: launch",
-  tags: [],
+  project: null,
   archived: false,
   time: null,
   meta: "Action",
@@ -323,12 +324,14 @@ describe("CopilotSearchDialog", () => {
       expect(scroller.scrollTop).toBe(0);
     });
 
-    it(`shows a chat or action as its icon, its title, then its tags and its time at the end of the row (${HOME_ISSUE})`, () => {
+    it(`shows a chat or action as its icon, its title, then its project in the tag the home's chat card shows, and its time at the end of the row (${HOME_ISSUE})`, () => {
       renderDialog({ groups: GROUPS });
 
       const chat = screen.getAllByRole("option")[0];
       expect(within(chat).getByTestId("maya-face")).toBeTruthy();
-      expect(within(chat).getByText("Fall launch").className).toContain("tw-border");
+      expect(within(chat).getByText("Fall launch").parentElement?.outerHTML).toBe(
+        render(<ChatProjectTag name="Fall launch" />).container.innerHTML
+      );
       expect(within(chat).getByText("3d").className).toContain("tw-ml-auto");
     });
 

@@ -200,11 +200,11 @@ describe("copilotSearchSources", () => {
         "Launch retro",
         "Launch email draft",
       ]);
-      expect(matches.map(({ tags, archived }) => ({ tags, archived }))).toEqual([
-        { tags: [], archived: false },
-        { tags: ["Fall launch"], archived: false },
-        { tags: ["Old launch"], archived: false },
-        { tags: [], archived: true },
+      expect(matches.map(({ project, archived }) => ({ project, archived }))).toEqual([
+        { project: null, archived: false },
+        { project: "Fall launch", archived: false },
+        { project: "Old launch", archived: false },
+        { project: null, archived: true },
       ]);
     });
 

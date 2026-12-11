@@ -206,12 +206,12 @@ async function scoreShown(aiScore: number): Promise<{ text: string; tone: string
 
 const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
 
-function entry(title: string, tags: readonly string[] = [], archived = false): CopilotSearchEntry {
+function entry(title: string, project: string | null = null, archived = false): CopilotSearchEntry {
   return {
     id: title,
     icon: null,
     title,
-    tags,
+    project,
     archived,
     time: null,
     meta: "Action",
@@ -228,8 +228,8 @@ const ACTIONS = [
   "Copilot settings",
 ].map((title) => entry(title));
 const CHATS = [
-  entry("Launch video plan", ["Fall launch"]),
-  entry("Launch email draft", [], true),
+  entry("Launch video plan", "Fall launch"),
+  entry("Launch email draft", null, true),
   entry("Pricing page copy"),
 ];
 

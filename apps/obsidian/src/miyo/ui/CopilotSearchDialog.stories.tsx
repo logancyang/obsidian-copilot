@@ -105,7 +105,7 @@ function actionEntry(title: string, icon: React.ReactNode, body: string): Copilo
     id: title,
     icon,
     title,
-    tags: [],
+    project: null,
     archived: false,
     time: null,
     meta: "Action",
@@ -117,7 +117,7 @@ function actionEntry(title: string, icon: React.ReactNode, body: string): Copilo
 function chatEntry(
   title: string,
   icon: React.ReactNode,
-  tags: readonly string[],
+  project: string | null,
   time: string,
   meta: string,
   archived = false
@@ -126,7 +126,7 @@ function chatEntry(
     id: title,
     icon,
     title,
-    tags,
+    project,
     archived,
     time,
     meta,
@@ -160,10 +160,10 @@ const ACTIONS: readonly CopilotSearchEntry[] = [
 ];
 
 const RECENT_CHATS: readonly CopilotSearchEntry[] = [
-  chatEntry("Draft the release announcement", CHEN, ["Fall launch"], "2m", "Chen · 2 minutes ago"),
-  chatEntry("What to cut from the launch video", MAYA, [], "12m", "Maya · 12 minutes ago"),
-  chatEntry("Summarize last week's user interviews", MAYA, [], "now", "Maya · 30 seconds ago"),
-  chatEntry("Pricing page copy", CHEN, ["Fall launch"], "1h", "Chen · 1 hour ago"),
+  chatEntry("Draft the release announcement", CHEN, "Fall launch", "2m", "Chen · 2 minutes ago"),
+  chatEntry("What to cut from the launch video", MAYA, null, "12m", "Maya · 12 minutes ago"),
+  chatEntry("Summarize last week's user interviews", MAYA, null, "now", "Maya · 30 seconds ago"),
+  chatEntry("Pricing page copy", CHEN, "Fall launch", "1h", "Chen · 1 hour ago"),
 ];
 
 const RECENTLY_EDITED: readonly CopilotSearchRow[] = [
@@ -194,13 +194,13 @@ const LAUNCH_CHATS: readonly CopilotSearchEntry[] = [
   chatEntry(
     "What to cut from the launch video",
     MAYA,
-    [],
+    null,
     "12m",
     "Maya · 12 minutes ago · needs you"
   ),
-  chatEntry("Launch video plan", CHEN, ["Fall launch"], "1d", "Chen · 1 day ago"),
-  chatEntry("Launch email draft", CHEN, [], "3d", "Chen · 3 days ago", true),
-  chatEntry("Launch risks review", MAYA, [], "1w", "Maya · 1 week ago", true),
+  chatEntry("Launch video plan", CHEN, "Fall launch", "1d", "Chen · 1 day ago"),
+  chatEntry("Launch email draft", CHEN, null, "3d", "Chen · 3 days ago", true),
+  chatEntry("Launch risks review", MAYA, null, "1w", "Maya · 1 week ago", true),
 ];
 
 const LAUNCH_ACTIONS: readonly CopilotSearchEntry[] = [

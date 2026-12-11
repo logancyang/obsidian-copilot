@@ -1,3 +1,4 @@
+import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
 import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { cn } from "@/lib/utils";
 import { Archive, CircleX, File, LoaderCircle, Search } from "lucide-react";
@@ -17,7 +18,7 @@ export interface CopilotSearchEntry {
   readonly id: string;
   readonly icon: React.ReactNode;
   readonly title: string;
-  readonly tags: readonly string[];
+  readonly project: string | null;
   readonly archived: boolean;
   readonly time: string | null;
   readonly meta: string;
@@ -171,11 +172,7 @@ function EntryRowText({ entry }: { entry: CopilotSearchEntry }) {
       <span className={ICON_BOX_CLASS}>{entry.icon}</span>
       <span className="tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-2">
         <span className="tw-truncate tw-text-normal">{entry.title}</span>
-        {entry.tags.map((tag) => (
-          <span key={tag} className={cn(BADGE_CLASS, "tw-rounded-[3px]")}>
-            {tag}
-          </span>
-        ))}
+        {entry.project && <ChatProjectTag name={entry.project} />}
         {entry.time && (
           <span className="tw-ml-auto tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-2 tw-text-ui-smaller tw-text-muted">
             {entry.archived && (

@@ -30,7 +30,6 @@ const RECENT_CHATS_SHOWN = 5;
 // A one-letter query can match thousands of chats and every listed row renders, so the window lists the newest matches only.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
 const MATCHING_CHATS_SHOWN = 20;
-const NO_TAGS: readonly string[] = Object.freeze([]);
 const ICON_CLASS = "tw-size-4";
 
 type SearchPlugin = Pick<
@@ -82,7 +81,7 @@ function action(
     id,
     icon,
     title,
-    tags: NO_TAGS,
+    project: null,
     archived: false,
     time: null,
     meta: "Action",
@@ -133,7 +132,7 @@ export async function createCopilotSearchHome(
         <CopilotBrandIcon className={ICON_CLASS} />
       ),
       title: chat.title,
-      tags: project ? [project] : NO_TAGS,
+      project: project || null,
       archived: isArchived(chat),
       time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
       meta: [
