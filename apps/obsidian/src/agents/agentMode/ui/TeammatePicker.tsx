@@ -59,6 +59,7 @@ export function TeammatePicker({
   focusInput,
 }: TeammatePickerProps): React.ReactElement | null {
   const handled = useRef(false);
+  const profileOnClose = useRef<string | null>(null);
   const { agents, newAgent, needsSetup } = teammates;
   if (agents.length === 0) {
     if (!newAgent) return null;
@@ -85,7 +86,7 @@ export function TeammatePicker({
     const lock = lockOf(slug);
     handled.current = true;
     if (lock === "license") locked?.onOpen(slug);
-    else if (lock === "setup") openProfile(slug);
+    else if (lock === "setup") profileOnClose.current = slug;
     else {
       if (slug !== selected?.slug) void teammates.select(slug);
       focusInput();
@@ -124,6 +125,11 @@ export function TeammatePicker({
         onFocusOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => {
           if (handled.current) event.preventDefault();
+          // The closing menu shrinks away from the pointer and takes focus back, then leaves it on the page, so the
+          // profile opens only once the menu is gone. https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+          const slug = profileOnClose.current;
+          profileOnClose.current = null;
+          if (slug) openProfile(slug);
         }}
         className="tw-max-h-[var(--radix-dropdown-menu-content-available-height)] tw-w-[292px] tw-max-w-[var(--radix-dropdown-menu-content-available-width)] tw-overflow-y-auto tw-shadow-[shadow:var(--menu-shadow)]"
       >
@@ -140,7 +146,7 @@ export function TeammatePicker({
             }}
             onEditProfile={() => {
               handled.current = true;
-              openProfile(agent.slug);
+              profileOnClose.current = agent.slug;
             }}
           />
         ))}
