@@ -92,6 +92,7 @@ export interface AgentChatViewProps {
   controls: AgentChatViewControls;
   dropOverlayOnInputOnly: boolean;
   composerClassName?: string;
+  transcriptClassName?: string;
   aboveChat?: React.ReactNode;
   topBar?: (
     startNewChat: () => Promise<void>,
@@ -122,6 +123,7 @@ export function AgentChatView({
   controls,
   dropOverlayOnInputOnly,
   composerClassName,
+  transcriptClassName,
   aboveChat,
   topBar,
   renderStartScreen,
@@ -505,6 +507,7 @@ export function AgentChatView({
                           isLoading={isLoading}
                           chatStates={chatStates}
                           onContinueFrom={handleContinueFrom}
+                          transcriptClassName={transcriptClassName}
                         />
                       </ChatRunsContext.Provider>
                     </ChatAgentsContext.Provider>

@@ -29,9 +29,13 @@ jest.mock("@/agentMode/ui/AgentChatControls", () => ({
     return <div data-testid="chat-controls" />;
   },
 }));
+const mockMessagesProps = jest.fn((_props: { transcriptClassName?: string }) => {});
 jest.mock("@/agentMode/ui/AgentChatMessages", () => ({
   __esModule: true,
-  default: () => <div data-testid="chat-messages" />,
+  default: (props: { transcriptClassName?: string }) => {
+    mockMessagesProps(props);
+    return <div data-testid="chat-messages" />;
+  },
 }));
 jest.mock("@/agentMode/ui/AgentModeStatus", () => ({ AgentModeStatus: () => null }));
 jest.mock("@/agentMode/ui/ConnectorsAttentionBanner", () => ({
@@ -254,6 +258,19 @@ describe("AgentChatView", () => {
       onNewChat();
 
       expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
+    });
+
+    it("hands the layout's transcript class to the chat's messages, and none for a layout that gives none", () => {
+      renderView(true);
+      expect(mockMessagesProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transcriptClassName: undefined })
+      );
+
+      renderView(true, { transcriptClassName: "tw-pt-3" });
+
+      expect(mockMessagesProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transcriptClassName: "tw-pt-3" })
+      );
     });
 
     it("hands the layout's top bar the New chat action and the chat's input box in a chat, and shows no top bar on the start screen, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {

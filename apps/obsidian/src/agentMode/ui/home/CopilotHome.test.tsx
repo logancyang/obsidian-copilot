@@ -299,6 +299,12 @@ describe("CopilotHome", () => {
       });
     });
 
+    it("starts a chat's messages 16px below its top bar, 12px of it above the first message's own margin, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", () => {
+      renderHome(true);
+
+      expect(chatViewProps().transcriptClassName).toBe("tw-pt-3");
+    });
+
     it("shows only the chat, without the home's top line, once the chat has messages, and the top line again when New chat returns to the home", () => {
       const { rerender } = renderHome(true);
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
