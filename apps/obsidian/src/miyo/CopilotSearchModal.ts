@@ -37,7 +37,7 @@ export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
 export const COPILOT_SEARCH_NO_RESULTS = "No results.";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
-// Under today's AI boost scorer, rows below this were unrelated to the search far more often than related; the number moves with the scorer.
+// Under today's AI boost scorer a row below this reads as unrelated; it is a first number to tune from real results, and it moves with the scorer.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
 export const NOTE_MATCH_MIN_PERCENT = 30;
 // With nothing typed, All is a starting point that shows a few of each kind above Copilot's actions.
