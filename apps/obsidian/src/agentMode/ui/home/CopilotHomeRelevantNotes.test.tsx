@@ -52,7 +52,7 @@ function renderListButton() {
   const onOpenPane = jest.fn();
   render(
     <div>
-      <RelevantNotesListButton onOpenPane={onOpenPane}>
+      <RelevantNotesListButton onOpenPane={onOpenPane} container={null}>
         <span>Pricing page</span>
       </RelevantNotesListButton>
       <button type="button">Copilot settings</button>
@@ -181,6 +181,7 @@ describe("CopilotHomeRelevantNotes", () => {
         <CopilotHomeRelevantNotes
           app={workspaceWithPane(false).app}
           onOpenPane={() => {}}
+          container={null}
           onAddToChat={onAddToChat}
         />
       );
@@ -200,6 +201,7 @@ describe("CopilotHomeRelevantNotes", () => {
         <CopilotHomeRelevantNotes
           app={workspace.app}
           onOpenPane={() => {}}
+          container={null}
           onAddToChat={() => {}}
         />
       );

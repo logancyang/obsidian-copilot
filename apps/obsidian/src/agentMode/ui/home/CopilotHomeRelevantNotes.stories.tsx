@@ -100,7 +100,7 @@ function RelevantNotesStory({ status, notes, open }: RelevantNotesStoryProps) {
         onOpenSettings={() => {}}
         {...HOME_TOP_ROW}
         relevantNotes={
-          <RelevantNotesListButton onOpenPane={() => {}}>
+          <RelevantNotesListButton onOpenPane={() => {}} container={null}>
             <RelevantNotesList status={status} notes={notes} />
           </RelevantNotesListButton>
         }

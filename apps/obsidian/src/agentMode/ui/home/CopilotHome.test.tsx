@@ -142,9 +142,12 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const mockRelevantNotes = jest.fn(
-  (_props: { app: unknown; onOpenPane: () => void; onAddToChat: (note: unknown) => void }) => (
-    <button type="button">Relevant notes</button>
-  )
+  (_props: {
+    app: unknown;
+    onOpenPane: () => void;
+    onAddToChat: (note: unknown) => void;
+    container: HTMLElement | null;
+  }) => <button type="button">Relevant notes</button>
 );
 jest.mock("@/agentMode/ui/home/CopilotHomeRelevantNotes", () => ({
   CopilotHomeRelevantNotes: (props: Parameters<typeof mockRelevantNotes>[0]) =>
@@ -312,7 +315,7 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
-    it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane and adding notes to the chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
+    it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane, adding notes to the chat and keeping its list inside the home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
       const { plugin } = renderHome(false);
       const note = { path: "Launch/Pricing page.md" };
 
@@ -326,6 +329,9 @@ describe("CopilotHome", () => {
       props?.onAddToChat(note);
 
       expect(props?.app).toBe(plugin.app);
+      expect(
+        props?.container?.contains(screen.getByRole("button", { name: "Copilot settings" }))
+      ).toBe(true);
       expect(plugin.activateRelevantNotesView).toHaveBeenCalledTimes(1);
       expect(plugin.addNoteToActiveChat).toHaveBeenCalledWith(note);
     });

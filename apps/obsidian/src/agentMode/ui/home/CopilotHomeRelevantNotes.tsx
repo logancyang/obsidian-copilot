@@ -8,11 +8,13 @@ import React, { useRef, useState } from "react";
 
 export interface RelevantNotesListButtonProps {
   onOpenPane: () => void;
+  container: HTMLElement | null;
   children: React.ReactNode;
 }
 
 export function RelevantNotesListButton({
   onOpenPane,
+  container,
   children,
 }: RelevantNotesListButtonProps): React.ReactElement {
   const [open, setOpen] = useState(false);
@@ -47,9 +49,7 @@ export function RelevantNotesListButton({
         align="start"
         sideOffset={0}
         avoidCollisions={false}
-        // The list is placed over the window, so its room is measured against the Copilot pane the anchor sits in, not the window.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
-        collisionBoundary={anchor?.offsetParent}
+        collisionBoundary={container}
         collisionPadding={8}
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close the list at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
@@ -92,12 +92,14 @@ export function RelevantNotesListButton({
 export interface CopilotHomeRelevantNotesProps {
   app: Parameters<typeof useRelevantNotesPaneOpen>[0];
   onOpenPane: () => void;
+  container: HTMLElement | null;
   onAddToChat: React.ComponentProps<typeof RelevantNotes>["onAddToChat"];
 }
 
 export function CopilotHomeRelevantNotes({
   app,
   onOpenPane,
+  container,
   onAddToChat,
 }: CopilotHomeRelevantNotesProps): React.ReactElement | null {
   // The Relevant Notes pane already shows the same notes, so the home hides its button while the pane is open.
@@ -105,7 +107,7 @@ export function CopilotHomeRelevantNotes({
   const paneOpen = useRelevantNotesPaneOpen(app);
   if (paneOpen) return null;
   return (
-    <RelevantNotesListButton onOpenPane={onOpenPane}>
+    <RelevantNotesListButton onOpenPane={onOpenPane} container={container}>
       <RelevantNotes
         // The shared list fills a fixed-height shelf or pane; over the home it takes the height of its notes, up to the list's cap.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139

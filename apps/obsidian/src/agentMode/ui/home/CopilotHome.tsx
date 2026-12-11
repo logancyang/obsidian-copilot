@@ -365,6 +365,7 @@ function CopilotHomeInternal({
             })
           }
           onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
+          container={rootEl}
         />
       }
     >

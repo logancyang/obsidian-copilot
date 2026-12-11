@@ -15,5 +15,9 @@ export const HOME_TOP_ROW: Pick<CopilotHomeFrameProps, "filter" | "relevantNotes
       container={null}
     />
   ),
-  relevantNotes: <RelevantNotesListButton onOpenPane={() => {}}>{null}</RelevantNotesListButton>,
+  relevantNotes: (
+    <RelevantNotesListButton onOpenPane={() => {}} container={null}>
+      {null}
+    </RelevantNotesListButton>
+  ),
 };
