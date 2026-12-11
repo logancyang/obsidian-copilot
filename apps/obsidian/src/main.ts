@@ -1069,7 +1069,9 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   }
 
   async activateRelevantNotesView(): Promise<WorkspaceLeaf | null> {
-    return this.openOrRevealView(RELEVANT_NOTES_VIEWTYPE);
+    const leaf = await this.openOrRevealView(RELEVANT_NOTES_VIEWTYPE);
+    if (leaf) this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    return leaf;
   }
 
   async addNoteToActiveChat(note: TFile): Promise<void> {

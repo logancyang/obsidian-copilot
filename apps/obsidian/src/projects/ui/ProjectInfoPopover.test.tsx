@@ -417,6 +417,13 @@ describe("ProjectInfoPopover", () => {
       jest.useRealTimers();
     });
 
+    it(`starts the project button at the chat controls' own inset, in line with the input, as board Ver2A-Chat-Project draws it (${ISSUE_1137})`, () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, []);
+
+      expect(screen.getByRole("button", { name: "Q4 Launch" }).className).not.toMatch(/-tw-ml-/);
+    });
+
     it(`names only the project while the chat has changed no file (${ISSUE_1137})`, () => {
       const { app } = makeApp([projectFolderFixture()]);
       renderButton(app, [turn("reply")]);
