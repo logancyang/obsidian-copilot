@@ -17,7 +17,7 @@ import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
@@ -46,6 +46,7 @@ export interface CopilotHomeFeatures {
     history: AgentHistoryControls;
     archivedPlace: string;
   }) => {
+    agent: object | null;
     open: (slug: string) => void;
     openChat: (id: string) => Promise<void>;
     cover: (chat: React.ReactNode) => React.ReactNode;
@@ -170,6 +171,14 @@ function CopilotHomeInternal({
     );
     return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
   }, [teammates.agents, teammateTitle]);
+  const profileOpen = profile.agent !== null;
+  const profileWasOpen = useRef(profileOpen);
+  // A profile that closes on its own, as when its teammate is deleted from it, takes the focused control with it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  useEffect(() => {
+    if (profileWasOpen.current && !profileOpen) focusInput();
+    profileWasOpen.current = profileOpen;
+  }, [profileOpen, focusInput]);
 
   return (
     <CopilotHomeFrame
