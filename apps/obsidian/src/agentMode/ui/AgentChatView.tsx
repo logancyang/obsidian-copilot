@@ -100,7 +100,6 @@ export interface AgentChatViewProps {
   ) => React.ReactNode;
   renderStartScreen?: (input: React.ReactNode) => React.ReactNode;
   startScreen?: React.ReactNode;
-  archivedChatIds?: ReadonlySet<string>;
 }
 
 export function AgentChatView({
@@ -128,7 +127,6 @@ export function AgentChatView({
   topBar,
   renderStartScreen,
   startScreen,
-  archivedChatIds,
 }: AgentChatViewProps) {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -381,11 +379,7 @@ export function AgentChatView({
     [getChatBookmarkState, manager, sessionId]
   );
   const activeSourcePath = manager.getSessionSourcePath(sessionId);
-  // The new home also archives a chat for its age, which leaves no mark in the chat's note.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-  const activeChatArchived =
-    useIsChatArchived(activeSourcePath) ||
-    manager.getSessionChatIds(sessionId).some((id) => archivedChatIds?.has(id));
+  const activeChatArchived = useIsChatArchived(activeSourcePath);
   const handleOpenChatNote = activeSourcePath ? () => openSourceFile(activeSourcePath) : undefined;
   const handleCopyChatLink = () =>
     plugin.copyChatLink(async () => {

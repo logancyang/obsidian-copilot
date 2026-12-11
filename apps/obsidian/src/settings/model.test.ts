@@ -16,11 +16,9 @@ import {
   settingsAtom,
   settingsStore,
   toVisibleCopilotFolder,
-  useAutoArchiveMs,
   validateCopilotFolder,
   CopilotSettings,
 } from "@/settings/model";
-import { act, renderHook } from "@testing-library/react";
 import { CustomModel } from "@/aiParams";
 
 function sanitizeClaudeSlice(autoModePermission: unknown): CopilotSettings {
@@ -129,8 +127,6 @@ describe("model", () => {
         offerFeedbackCards: true,
         notificationSound: true,
         notificationSoundId: "piano",
-        autoArchiveChats: true,
-        autoArchiveHours: 48,
         skills: {
           folder: "copilot/skills",
           builtinPreferences: {
@@ -228,26 +224,6 @@ describe("model", () => {
 
       expect(dismissed.agentMode.firstTeammateBannerDismissed).toBe(true);
       expect(untouched.agentMode).not.toHaveProperty("firstTeammateBannerDismissed");
-    });
-
-    it("auto-archives chats after 48 hours for settings saved before the choice existed, and keeps a saved choice (https://github.com/Brevilabs/obsidian-copilot-private/issues/1135)", () => {
-      const base = { byok: {}, activeBackend: "opencode", backends: {} };
-      const before = sanitizeSettings({
-        ...DEFAULT_SETTINGS,
-        agentMode: base,
-      } as unknown as CopilotSettings);
-      const chosen = sanitizeSettings({
-        ...DEFAULT_SETTINGS,
-        agentMode: { ...base, autoArchiveChats: false, autoArchiveHours: 168 },
-      } as unknown as CopilotSettings);
-      const broken = sanitizeSettings({
-        ...DEFAULT_SETTINGS,
-        agentMode: { ...base, autoArchiveChats: "no", autoArchiveHours: -1 },
-      } as unknown as CopilotSettings);
-
-      expect(before.agentMode).toMatchObject({ autoArchiveChats: true, autoArchiveHours: 48 });
-      expect(chosen.agentMode).toMatchObject({ autoArchiveChats: false, autoArchiveHours: 168 });
-      expect(broken.agentMode).toMatchObject({ autoArchiveChats: true, autoArchiveHours: 48 });
     });
 
     it("preserves an explicit notificationSound=false (a user who muted it stays muted)", () => {
@@ -1196,25 +1172,6 @@ describe("model", () => {
       expect(Object.isFrozen(fromMissing)).toBe(true);
       expect(normalizeMiyoFolderNames("Research")).toBe(fromMissing);
       expect(normalizeMiyoFolderNames(["", "a/b"])).toBe(fromMissing);
-    });
-  });
-
-  describe("useAutoArchiveMs()", () => {
-    it("ages chats after the chosen hours, never with Auto-archive chats off, and follows a change at once (https://github.com/Brevilabs/obsidian-copilot-private/issues/1135)", () => {
-      const agentMode = { ...DEFAULT_SETTINGS.agentMode, autoArchiveHours: 24 };
-      settingsStore.set(settingsAtom, { ...DEFAULT_SETTINGS, agentMode });
-      const { result } = renderHook(() => useAutoArchiveMs());
-      expect(result.current).toBe(24 * 60 * 60 * 1000);
-
-      act(() => {
-        settingsStore.set(settingsAtom, {
-          ...DEFAULT_SETTINGS,
-          agentMode: { ...agentMode, autoArchiveChats: false },
-        });
-      });
-
-      expect(result.current).toBe(Infinity);
-      settingsStore.set(settingsAtom, DEFAULT_SETTINGS);
     });
   });
 

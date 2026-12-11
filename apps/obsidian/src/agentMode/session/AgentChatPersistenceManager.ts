@@ -464,16 +464,12 @@ export class AgentChatPersistenceManager {
     }
   }
 
-  async setPinnedAt(fileId: string, pinnedAt: number | null, keptFrom?: number): Promise<void> {
-    await this.patchExistingNote(fileId, { pinnedAt, ...(keptFrom ? { keptFrom } : {}) });
+  async setPinnedAt(fileId: string, pinnedAt: number | null): Promise<void> {
+    await this.patchExistingNote(fileId, { pinnedAt });
   }
 
-  async setArchivedAt(fileId: string, archivedAt: number | null, keptFrom?: number): Promise<void> {
-    await this.patchExistingNote(fileId, { archivedAt, ...(keptFrom ? { keptFrom } : {}) });
-  }
-
-  async setKeptFrom(fileId: string, keptFrom: number): Promise<void> {
-    await this.patchExistingNote(fileId, { keptFrom });
+  async setArchivedAt(fileId: string, archivedAt: number | null): Promise<void> {
+    await this.patchExistingNote(fileId, { archivedAt });
   }
 
   async setAgent(fileId: string, backendId: BackendId, model?: ModelSelection): Promise<void> {
