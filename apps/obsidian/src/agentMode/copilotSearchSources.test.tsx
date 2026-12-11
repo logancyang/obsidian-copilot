@@ -4,6 +4,7 @@ import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { createCopilotSearchHome } from "@/agentMode/copilotSearchSources";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
@@ -91,7 +92,7 @@ function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDE
   const session = fakeSession();
   const manager = {
     getChatHistoryItems: jest.fn(async (scope?: string) =>
-      scope === ARCHIVED_PROJECT.project.id ? [OLD_PROJECT_CHAT] : chats
+      scope === EVERY_CHAT_SCOPE ? [...chats, OLD_PROJECT_CHAT] : []
     ),
     createSession: jest.fn().mockResolvedValue(session),
     getChatUIState: jest.fn(() => ({ sendMessage })),
@@ -168,6 +169,7 @@ describe("copilotSearchSources", () => {
       expect(titles(home.chats(""))).toEqual([
         "What to cut from the launch video",
         "Launch video plan",
+        "Launch retro",
         "Pricing page copy",
       ]);
     });
@@ -179,11 +181,13 @@ describe("copilotSearchSources", () => {
       expect(titles(home.chats(""))).toEqual(["Chat 0", "Chat 1", "Chat 2", "Chat 3", "Chat 4"]);
     });
 
-    it(`matches the typed words against every chat's title, archived chats and the chats of archived projects included and marked Archived, newest first (${ISSUE})`, async () => {
-      const home = await setUp().load();
+    it(`matches the typed words against every chat's title in one load of every chat, marking Archived only the chats the home lists under History, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
+      const { manager, load } = setUp();
+      const home = await load();
 
       const matches = home.chats("launch");
 
+      expect(manager.getChatHistoryItems.mock.calls).toEqual([[EVERY_CHAT_SCOPE]]);
       expect(titles(matches)).toEqual([
         "What to cut from the launch video",
         "Launch video plan",
@@ -193,7 +197,7 @@ describe("copilotSearchSources", () => {
       expect(matches.map(({ tags }) => tags)).toEqual([
         [],
         ["Fall launch"],
-        ["Old launch", "Archived"],
+        ["Old launch"],
         ["Archived"],
       ]);
     });
