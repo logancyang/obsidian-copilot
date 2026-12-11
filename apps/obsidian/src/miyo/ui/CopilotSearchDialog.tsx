@@ -322,6 +322,11 @@ export function CopilotSearchDialog({
         0
       )
     : rows.length;
+  const entryCount =
+    groups?.reduce(
+      (count, { content }) => count + ("entries" in content ? content.entries.length : 0),
+      0
+    ) ?? 0;
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
 
@@ -456,7 +461,9 @@ export function CopilotSearchDialog({
       <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">
         <KeyHint keys="↑↓" action="to navigate" />
         <KeyHint keys="↵" action="to open" />
-        <KeyHint keys={`${modKey}↵`} action="to open in new tab" />
+        {/* Chats and actions open in Copilot Chat rather than a workspace tab, so only a note offers a new tab.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1142 */}
+        {activeIndex >= entryCount && <KeyHint keys={`${modKey}↵`} action="to open in new tab" />}
         <KeyHint keys="esc" action="to dismiss" />
       </div>
     </div>

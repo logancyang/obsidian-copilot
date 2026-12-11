@@ -382,6 +382,15 @@ describe("CopilotSearchDialog", () => {
       expect(screen.getByText("to open in new tab").textContent).toBe("⌘↵ to open in new tab");
       expect(screen.getByText("to dismiss").textContent).toBe("esc to dismiss");
     });
+
+    it(`offers Cmd+Enter to open in a new tab only while a note is highlighted, since a chat or action opens in Copilot Chat (${HOME_ISSUE})`, () => {
+      const { rerender } = renderDialog({ groups: GROUPS, activeIndex: 0, modKey: "⌘" });
+      expect(screen.queryByText("to open in new tab")).toBeNull();
+
+      rerender({ groups: GROUPS, activeIndex: 2, modKey: "⌘" });
+
+      expect(screen.getByText("to open in new tab").textContent).toBe("⌘↵ to open in new tab");
+    });
   });
 
   describe("CopilotSearchSetupDialog()", () => {
