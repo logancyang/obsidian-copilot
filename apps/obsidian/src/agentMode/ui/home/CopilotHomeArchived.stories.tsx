@@ -1,4 +1,4 @@
-import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
+import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
@@ -86,12 +86,6 @@ const ARCHIVED_CHATS = [
   archived("Q3 retro notes", 32 * DAY, "maya"),
 ];
 
-const ARCHIVED_PROJECTS: ArchivedProject[] = [
-  { id: "spring", name: "Spring campaign", archivedAt: Date.now() - DAY },
-  { id: "website", name: "Website redesign", archivedAt: Date.now() - 2 * DAY },
-  { id: "trip", name: "Trip notes", archivedAt: Date.now() - 9 * DAY },
-];
-
 function ComposerFixture() {
   return (
     <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
@@ -116,19 +110,11 @@ interface ArchivedStoryProps {
   regular: readonly ChatHistoryItem[];
   waiting: readonly string[];
   chats: readonly ChatHistoryItem[];
-  projects: readonly ArchivedProject[];
   clicks: readonly string[];
   focusTitle?: string;
 }
 
-function ArchivedStory({
-  regular,
-  waiting,
-  chats,
-  projects,
-  clicks,
-  focusTitle,
-}: ArchivedStoryProps) {
+function ArchivedStory({ regular, waiting, chats, clicks, focusTitle }: ArchivedStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -180,11 +166,9 @@ function ArchivedStory({
               )
             }
             chats={chats}
-            projects={projects}
             getTeammate={getTeammate}
             onOpen={() => {}}
             onUnarchive={() => {}}
-            onUnarchiveProject={() => {}}
           />
           <TeammateLineFixture />
           <ComposerFixture />
@@ -197,7 +181,7 @@ function ArchivedStory({
 const meta = {
   title: "Agent Mode/Copilot Home/Archive",
   component: ArchivedStory,
-  args: { regular: REGULAR, waiting: [], chats: ARCHIVED_CHATS, projects: [], clicks: [] },
+  args: { regular: REGULAR, waiting: [], chats: ARCHIVED_CHATS, clicks: [] },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<ArchivedStoryProps>;
 export default meta;
@@ -214,15 +198,7 @@ export const MoreChatsThanFit: Story = {
   args: { regular: [...NEED_YOU, ...REGULAR, ...MANY], waiting: [NEED_YOU[0].id] },
 };
 
-export const OpenedWithThreeArchivedProjects: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["Archive"] },
-};
-
-export const OpenedWithEveryProjectShown: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["Archive", "Show more"] },
-};
-
-export const OpenedWithoutArchivedProjects: Story = {
+export const Opened: Story = {
   args: { clicks: ["Archive"] },
 };
 

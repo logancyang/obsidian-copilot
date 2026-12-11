@@ -22,20 +22,14 @@ function archivedChat(title: string, hoursAgo: number, overrides: Partial<ChatHi
   } satisfies ChatHistoryItem;
 }
 
-const SPRING = { id: "spring", name: "Spring campaign", archivedAt: NOW - HOUR };
-const WEBSITE = { id: "website", name: "Website redesign", archivedAt: NOW - 2 * HOUR };
-const TRIP = { id: "trip", name: "Trip notes", archivedAt: NOW - 3 * HOUR };
-
 function renderArchived(props: Partial<CopilotHomeArchivedProps> = {}) {
   const handlers = {
     onOpen: jest.fn(),
     onUnarchive: jest.fn(),
-    onUnarchiveProject: jest.fn(),
   };
   const all: CopilotHomeArchivedProps = {
     list: <button type="button">Regular chat</button>,
     chats: [],
-    projects: [],
     getTeammate: () => undefined,
     ...handlers,
     ...props,
@@ -195,41 +189,8 @@ describe("CopilotHomeArchived", () => {
       expect(document.activeElement).toBe(archiveRow());
     });
 
-    it(`lists archived projects first, the two most recently archived with Unarchive, and a plain Show more opens the rest with the keyboard on the first one revealed (${ISSUE_1134})`, () => {
-      const { onUnarchiveProject } = renderArchived({
-        projects: [TRIP, WEBSITE, SPRING],
-        chats: [archivedChat("Roadmap pushback notes", 48)],
-      });
-      openArchive();
-
-      expect(within(archivedView()).getByText("Projects")).toBeTruthy();
-      expect(screen.getByText("Spring campaign")).toBeTruthy();
-      expect(screen.getByText("Website redesign")).toBeTruthy();
-      expect(screen.queryByText("Trip notes")).toBeNull();
-      expect(buttonNames()).toEqual([
-        "Unarchive",
-        "Unarchive",
-        "Show more",
-        "Roadmap pushback notes2d",
-        "Unarchive",
-      ]);
-
-      const showMore = screen.getByRole("button", { name: "Show more" });
-      showMore.focus();
-      fireEvent.click(showMore);
-
-      expect(screen.getByText("Trip notes")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
-      const tripRow = screen.getByText("Trip notes").parentElement as HTMLElement;
-      expect(document.activeElement).toBe(within(tripRow).getByRole("button"));
-
-      fireEvent.click(within(tripRow).getByRole("button", { name: "Unarchive" }));
-      expect(onUnarchiveProject).toHaveBeenCalledWith("trip");
-    });
-
-    it(`lists archived chats as one-line rows after the projects, ordered by their last message, newest first, whoever they are with (${ISSUE_1134})`, () => {
+    it(`lists archived chats only, as one-line rows under no section heading, ordered by their last message, newest first, whoever they are with and whichever project they are in (${ISSUE_1134})`, () => {
       const { onOpen } = renderArchived({
-        projects: [SPRING],
         chats: [
           archivedChat("Draft the Q4 goals", 24 * 21),
           archivedChat("Pricing FAQ draft", 72, { agent: "coco", projectId: "spring" }),
@@ -240,8 +201,7 @@ describe("CopilotHomeArchived", () => {
       });
       openArchive();
 
-      const chatsHeading = within(archivedView()).getByText("Chats");
-      expect(buttonNames().slice(1)).toEqual([
+      expect(buttonNames()).toEqual([
         "Roadmap pushback notes2d",
         "Unarchive",
         "Pricing FAQ draft3d",
@@ -249,24 +209,15 @@ describe("CopilotHomeArchived", () => {
         "Draft the Q4 goals3w",
         "Unarchive",
       ]);
+      expect(within(archivedView()).queryByText("Chats")).toBeNull();
+      expect(within(archivedView()).queryByText("Projects")).toBeNull();
       const rows = ["Roadmap pushback notes", "Pricing FAQ draft"].map((title) =>
         screen.getByRole("button", { name: new RegExp(title) })
-      );
-      expect(chatsHeading.compareDocumentPosition(rows[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING
       );
       expect(rows[0].querySelector("img")?.getAttribute("src")).toBe("app://maya");
 
       fireEvent.click(rows[1]);
       expect(onOpen).toHaveBeenCalledWith("chats/Pricing FAQ draft.md");
-    });
-
-    it(`puts no section headings over the archived chats when no project is archived (${ISSUE_1134})`, () => {
-      renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
-      openArchive();
-
-      expect(within(archivedView()).queryByText("Chats")).toBeNull();
-      expect(within(archivedView()).queryByText("Projects")).toBeNull();
     });
 
     it(`offers Unarchive on every archived chat row, beside the title instead of over it, and hands the keyboard to the next row when the chat leaves (${ISSUE_1134})`, () => {

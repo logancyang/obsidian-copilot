@@ -10,65 +10,21 @@ import { HOME_ROW_BUTTON_CLASS, RowActionButton } from "@/agentMode/ui/RecentCha
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, Folder } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronLeft, ChevronRight } from "lucide-react";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-
-export interface ArchivedProject {
-  id: string;
-  name: string;
-  archivedAt?: number;
-}
 
 export interface CopilotHomeArchivedProps {
   list: React.ReactElement | false;
   chats: readonly ChatHistoryItem[];
-  projects: readonly ArchivedProject[];
   getTeammate: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
   onOpen: (id: string) => void;
   onUnarchive: (id: string) => void;
-  onUnarchiveProject: (id: string) => void;
 }
 
-const SHOWN_PROJECTS = 2;
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
 const ROW_CLASS =
   "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
-const SECTION_CLASS =
-  "tw-px-3 tw-pb-1 tw-pt-2 tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint";
-
-interface ArchivedProjectRowProps {
-  project: ArchivedProject;
-  onUnarchive: (id: string) => void;
-  onFocusLost: () => void;
-}
-
-function ArchivedProjectRow({
-  project,
-  onUnarchive,
-  onFocusLost,
-}: ArchivedProjectRowProps): React.ReactElement {
-  const rootRef = useFocusNeighborOnLeave(onFocusLost);
-  return (
-    <div ref={rootRef} data-recent-chat-card="" className={cn(ROW_CLASS, "tw-text-normal")}>
-      <Folder aria-hidden="true" className="tw-size-3.5 tw-shrink-0" />
-      <span className="tw-min-w-0 tw-flex-1 tw-truncate" title={project.name}>
-        {project.name}
-      </span>
-      <button
-        type="button"
-        onClick={() => onUnarchive(project.id)}
-        className={cn(
-          PLAIN_BUTTON_CLASS,
-          "tw-shrink-0 tw-rounded-sm tw-p-0 tw-text-ui-smaller tw-text-muted hover:tw-text-normal"
-        )}
-      >
-        Unarchive
-      </button>
-    </div>
-  );
-}
-
 interface ArchivedChatRowProps {
   item: ChatHistoryItem;
   teammate: RecentChatCardTeammate | undefined;
@@ -139,82 +95,35 @@ interface ArchivedListProps extends Omit<CopilotHomeArchivedProps, "list"> {
 
 function ArchivedList({
   chats,
-  projects,
   getTeammate,
   onOpen,
   onUnarchive,
-  onUnarchiveProject,
   onFocusLost,
 }: ArchivedListProps): React.ReactElement {
-  const [allProjects, setAllProjects] = useState(false);
-  const projectsRef = useRef<HTMLDivElement>(null);
-  const sortedProjects = useMemo(
-    () => [...projects].sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0)),
-    [projects]
-  );
   const sortedChats = useMemo(
     () => [...chats].sort((a, b) => chatLastMessageAt(b) - chatLastMessageAt(a)),
     [chats]
   );
-  const shownProjects = allProjects ? sortedProjects : sortedProjects.slice(0, SHOWN_PROJECTS);
-  useLayoutEffect(() => {
-    if (!allProjects) return;
-    const revealed = projectsRef.current?.querySelectorAll<HTMLElement>(
-      "[data-recent-chat-card] > button"
-    );
-    revealed?.[SHOWN_PROJECTS]?.focus();
-  }, [allProjects]);
-  if (projects.length === 0 && chats.length === 0) {
+  if (chats.length === 0) {
     return <div className="tw-px-3 tw-py-2 tw-text-ui-smaller tw-text-muted">Nothing archived</div>;
   }
   return (
-    <>
-      {projects.length > 0 && (
-        <>
-          <div className={SECTION_CLASS}>Projects</div>
-          <div ref={projectsRef} className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
-            {shownProjects.map((project) => (
-              <ArchivedProjectRow
-                key={project.id}
-                project={project}
-                onUnarchive={onUnarchiveProject}
-                onFocusLost={onFocusLost}
-              />
-            ))}
-            {shownProjects.length < sortedProjects.length && (
-              <button
-                type="button"
-                onClick={() => setAllProjects(true)}
-                className={cn(
-                  PLAIN_BUTTON_CLASS,
-                  ROW_CLASS,
-                  "tw-justify-start tw-text-ui-smaller tw-text-muted hover:tw-bg-modifier-hover"
-                )}
-              >
-                Show more
-              </button>
-            )}
-          </div>
-          {chats.length > 0 && <div className={SECTION_CLASS}>Chats</div>}
-        </>
-      )}
-      <div className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
-        <HomeChatSteps
-          items={sortedChats}
-          renderCard={(item) => (
-            <ArchivedChatRow
-              key={item.id}
-              item={item}
-              teammate={getTeammate(item)}
-              onOpen={onOpen}
-              onUnarchive={onUnarchive}
-              onFocusLost={onFocusLost}
-            />
-          )}
-          oneLine
-        />
-      </div>
-    </>
+    <div className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
+      <HomeChatSteps
+        items={sortedChats}
+        renderCard={(item) => (
+          <ArchivedChatRow
+            key={item.id}
+            item={item}
+            teammate={getTeammate(item)}
+            onOpen={onOpen}
+            onUnarchive={onUnarchive}
+            onFocusLost={onFocusLost}
+          />
+        )}
+        oneLine
+      />
+    </div>
   );
 }
 

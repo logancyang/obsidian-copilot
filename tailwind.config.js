@@ -249,7 +249,6 @@ module.exports = {
         smallest: "var(--font-smallest)",
         smaller: "var(--font-smaller)",
         small: "var(--font-small)",
-        "ui-smallest": "calc(var(--font-ui-smaller) - 1px)",
         "ui-smaller": "var(--font-ui-smaller)",
         "ui-small": "var(--font-ui-small)",
         "ui-medium": "var(--font-ui-medium)",

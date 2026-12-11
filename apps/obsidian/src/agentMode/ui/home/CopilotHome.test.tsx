@@ -71,7 +71,6 @@ const FEATURES: CopilotHomeFeatures = {
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
-  useArchivedProjects: () => mockArchivedProjects,
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
@@ -87,13 +86,6 @@ const HISTORY: {
   loadChatHistory: jest.fn(async () => {}),
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
 };
-let mockArchivedProjects: Array<{ id: string; name: string; archivedAt?: number }> = [];
-const mockSetProjectArchived = jest.fn(async (_id: string, _archived: boolean) => {});
-jest.mock("@/projects/ProjectFileManager", () => ({
-  ProjectFileManager: {
-    getInstance: () => ({ setProjectArchived: mockSetProjectArchived }),
-  },
-}));
 const mockUseHistory = jest.fn((..._args: unknown[]) => HISTORY);
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: (...args: unknown[]) => mockUseHistory(...args),
@@ -184,7 +176,6 @@ describe("CopilotHome", () => {
     mockTeammates = NO_TEAMMATES;
     HISTORY.chatHistoryItems = [];
     HISTORY.archivedChatItems = [];
-    mockArchivedProjects = [];
     HISTORY.historyLoaded = true;
     mockProfileAgent = null;
   });
@@ -333,8 +324,7 @@ describe("CopilotHome", () => {
       expect(screen.queryByText("What can I do for you?")).toBeNull();
     });
 
-    it(`greets and lists nothing on a home with no chats, with no Archive row even with an archived project (${ISSUE_1134})`, () => {
-      mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
+    it(`greets and lists nothing on a home with no chats, with no Archive row (${ISSUE_1134})`, () => {
       renderHome(false);
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
@@ -362,14 +352,19 @@ describe("CopilotHome", () => {
       expect(list.nextElementSibling).toBe(archiveRow);
     });
 
-    it(`opens Archive in the list's place with every archived project and chat, whichever teammate and project are picked, and unarchives from there (${ISSUE_1134})`, () => {
+    it(`opens Archive in the list's place with every archived chat, those of an archived project included, whichever teammate and project are picked, and unarchives a chat from there (${ISSUE_1134})`, () => {
       mockTeammates = WITH_TEAMMATES;
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       HISTORY.archivedChatItems = [
         listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
         listedChat({ id: "chats/coco.md", title: "Tagline options", agent: "coco", archivedAt: 1 }),
+        listedChat({
+          id: "chats/spring.md",
+          title: "Spring brief",
+          projectId: "spring",
+          archivedAt: 1,
+        }),
       ];
-      mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
       renderHome(false, "fall-launch");
 
       fireEvent.click(screen.getByRole("button", { name: "Archive" }));
@@ -377,14 +372,11 @@ describe("CopilotHome", () => {
       expect(
         screen.getByRole("button", { name: /Launch plan/ }).closest(".tw-invisible")
       ).not.toBeNull();
-      expect(screen.getByText("Spring campaign")).toBeTruthy();
-      const [projectUnarchive, chatUnarchive] = screen.getAllByRole("button", {
-        name: "Unarchive",
-      });
-      fireEvent.click(chatUnarchive);
-      fireEvent.click(projectUnarchive);
+      expect(screen.getByRole("button", { name: /Spring brief/ })).toBeTruthy();
+      const unarchive = screen.getAllByRole("button", { name: "Unarchive" });
+      expect(unarchive).toHaveLength(3);
+      fireEvent.click(unarchive[0]);
       expect(HISTORY.setChatArchived).toHaveBeenCalledWith("chats/old.md", false);
-      expect(mockSetProjectArchived).toHaveBeenCalledWith("spring", false);
       fireEvent.click(screen.getByRole("button", { name: /Tagline options/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
     });
