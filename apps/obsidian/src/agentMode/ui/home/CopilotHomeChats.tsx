@@ -15,6 +15,7 @@ import type { RecentChatActions } from "@/agentMode/ui/RecentChatMenu";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AGENT_CHAT_MODE } from "@/constants";
+import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
 import { debounce } from "@/utils/debounce";
 import { isNativeChatId } from "@/utils/nativeChatId";
@@ -58,6 +59,7 @@ interface HomeChatStepProps {
   items: readonly ChatHistoryItem[];
   renderCard: (item: ChatHistoryItem) => React.ReactElement;
   onNearView: (() => void) | undefined;
+  oneLine: boolean;
 }
 
 // Thousands of loaded cards make each scroll and each new step stall, so a step far out of view keeps only its height
@@ -65,7 +67,12 @@ interface HomeChatStepProps {
 // and Shift+Tab from a card the user scrolled away from still reach the next card. The last step loads the next one
 // while it is near the view, which a jump to the end can reach without ever leaving it.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-function HomeChatStep({ items, renderCard, onNearView }: HomeChatStepProps): React.ReactElement {
+function HomeChatStep({
+  items,
+  renderCard,
+  onNearView,
+  oneLine,
+}: HomeChatStepProps): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const [restHeight, setRestHeight] = useState<number | null>(null);
   const [nearView, setNearView] = useState(false);
@@ -93,11 +100,39 @@ function HomeChatStep({ items, renderCard, onNearView }: HomeChatStepProps): Rea
   return (
     <div
       ref={ref}
-      className="tw-flex tw-flex-col tw-gap-0.5"
+      className={cn("tw-flex tw-flex-col tw-gap-0.5", oneLine && "tw-gap-0")}
       style={restHeight === null ? undefined : { height: restHeight }}
     >
       {restHeight === null && items.map(renderCard)}
     </div>
+  );
+}
+
+type HomeChatStepsProps = Omit<HomeChatStepProps, "onNearView">;
+
+export function HomeChatSteps({
+  items,
+  renderCard,
+  oneLine,
+}: HomeChatStepsProps): React.ReactElement {
+  const [shownCount, setShownCount] = useState(STEP);
+  const showNextStep = useCallback(() => setShownCount((count) => count + STEP), []);
+  const shown = items.slice(0, shownCount);
+  const stepCount = Math.ceil(shown.length / STEP);
+  return (
+    <>
+      {Array.from({ length: stepCount }, (_, step) => (
+        <HomeChatStep
+          key={step}
+          items={shown.slice(step * STEP, (step + 1) * STEP)}
+          renderCard={renderCard}
+          onNearView={
+            step === stepCount - 1 && shown.length < items.length ? showNextStep : undefined
+          }
+          oneLine={oneLine}
+        />
+      ))}
+    </>
   );
 }
 
@@ -117,8 +152,6 @@ export function CopilotHomeChats({
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
-  const [shownCount, setShownCount] = useState(STEP);
-  const showNextStep = useCallback(() => setShownCount((count) => count + STEP), []);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
   const { onSetChatArchived } = actions;
@@ -153,8 +186,6 @@ export function CopilotHomeChats({
     []
   );
   if (listed.length === 0) return null;
-  const shownRegular = regular.slice(0, shownCount);
-  const stepCount = Math.ceil(shownRegular.length / STEP);
   const renderCard = (item: ChatHistoryItem) => (
     <RecentChatCard
       key={item.id}
@@ -207,18 +238,7 @@ export function CopilotHomeChats({
         )}
         {regular.length > 0 && (
           <div className="tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1">
-            {Array.from({ length: stepCount }, (_, step) => (
-              <HomeChatStep
-                key={step}
-                items={shownRegular.slice(step * STEP, (step + 1) * STEP)}
-                renderCard={renderCard}
-                onNearView={
-                  step === stepCount - 1 && shownRegular.length < regular.length
-                    ? showNextStep
-                    : undefined
-                }
-              />
-            ))}
+            <HomeChatSteps items={regular} renderCard={renderCard} oneLine={false} />
           </div>
         )}
       </div>
