@@ -79,7 +79,7 @@ export async function openCopilotSearch(
   // On the new home the window also finds chats, actions, teammates and projects, so without notes to search its Notes group holds Miyo's setup instead of the window being replaced; a license without Copilot search gets the same group, which needs no words of its own.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   if (home && (!unlocked || !miyoSetUp)) {
-    new CopilotSearchModal(app, "set-up-miyo", home, type).open();
+    new CopilotSearchModal(app, null, home, type).open();
     return;
   }
   if (!unlocked) {

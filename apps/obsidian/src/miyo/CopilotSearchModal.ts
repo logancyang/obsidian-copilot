@@ -57,8 +57,6 @@ export interface NoteSearch {
   readonly recentFiles: readonly NoteMatch[];
 }
 
-export type MissingNotes = "set-up-miyo";
-
 export interface CopilotSearchHome {
   chats(query: string): readonly CopilotSearchEntry[];
   actions(query: string): readonly CopilotSearchEntry[];
@@ -134,18 +132,13 @@ export class CopilotSearchModal extends Modal {
   private wake: () => void = ignore;
   private shown: ShownList;
 
-  private readonly noteSearch: NoteSearch | null;
-  private readonly missingNotes: MissingNotes | null;
-
   constructor(
     app: App,
-    notes: NoteSearch | MissingNotes,
+    private readonly noteSearch: NoteSearch | null,
     private readonly home: CopilotSearchHome | null = null,
     private type: CopilotSearchType = "all"
   ) {
     super(app);
-    this.noteSearch = typeof notes === "string" ? null : notes;
-    this.missingNotes = typeof notes === "string" ? notes : null;
     this.rows = this.recentFiles;
     this.rowViews = this.rows.map(toRow);
     this.shown = this.listShown();
@@ -259,14 +252,14 @@ export class CopilotSearchModal extends Modal {
     } else {
       // Notes lead All, but Miyo's setup opens nothing and is waited on by nothing, so it comes last.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-      if (!this.missingNotes) addNotes("Notes", query ? Infinity : ALL_RECENT_NOTES_SHOWN);
+      if (this.noteSearch) addNotes("Notes", query ? Infinity : ALL_RECENT_NOTES_SHOWN);
       if (query) {
         for (const [type, heading] of ENTRY_GROUPS) addEntries(heading, home[type](query));
       } else {
         addEntries("Recent chats", home.chats("").slice(0, ALL_RECENT_CHATS_SHOWN));
         addEntries("Actions", home.actions(""));
       }
-      if (this.missingNotes) addNotes("Notes");
+      if (!this.noteSearch) addNotes("Notes");
     }
     return { groups, options };
   }
@@ -275,7 +268,7 @@ export class CopilotSearchModal extends Modal {
     heading: string | null,
     shownCount: number
   ): { group: CopilotSearchGroup; notes: readonly NoteMatch[] } | null {
-    if (this.missingNotes === "set-up-miyo") {
+    if (!this.noteSearch) {
       return { group: { heading, content: { miyoSetup: this.miyoSetup() } }, notes: [] };
     }
     // Only a score says a note is unrelated, so a note AI boost failed to score stays listed as it is today.

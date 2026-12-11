@@ -232,7 +232,7 @@ describe("openCopilotSearch", () => {
 
       await openCopilotSearch(app, rerankClient, home, "chats");
 
-      expect(CopilotSearchModal).toHaveBeenCalledWith(app, "set-up-miyo", home, "chats");
+      expect(CopilotSearchModal).toHaveBeenCalledWith(app, null, home, "chats");
       expect(indexSearchableFiles).not.toHaveBeenCalled();
       expect(openedModals).toHaveLength(0);
     });
@@ -249,7 +249,7 @@ describe("openCopilotSearch", () => {
 
       await openCopilotSearch(app, rerankClient, home, "chats");
 
-      expect(CopilotSearchModal).toHaveBeenCalledWith(app, "set-up-miyo", home, "chats");
+      expect(CopilotSearchModal).toHaveBeenCalledWith(app, null, home, "chats");
       expect(indexSearchableFiles).not.toHaveBeenCalled();
       expect(openedModals).toHaveLength(0);
     });

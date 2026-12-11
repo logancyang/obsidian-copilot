@@ -272,7 +272,7 @@ function openOnHome(
 }
 
 function openOnHomeWithoutMiyo(home: CopilotSearchHome = homeWith()): CopilotSearchModal {
-  const modal = new CopilotSearchModal(appWithLeaf().app, "set-up-miyo", home);
+  const modal = new CopilotSearchModal(appWithLeaf().app, null, home);
   document.body.append(modal.containerEl);
   act(() => {
     CopilotSearchModal.prototype.onOpen.call(modal);
@@ -386,7 +386,7 @@ describe("CopilotSearchModal", () => {
         expect(modal.close).not.toHaveBeenCalled();
       });
       it(`on the new home, opens with the type its opener picked checked, its hint in the search box and its list, as Chats is picked when opened from a chat (${HOME_ISSUE})`, () => {
-        const modal = new CopilotSearchModal(appWithLeaf().app, "set-up-miyo", homeWith(), "chats");
+        const modal = new CopilotSearchModal(appWithLeaf().app, null, homeWith(), "chats");
         document.body.append(modal.containerEl);
         act(() => {
           CopilotSearchModal.prototype.onOpen.call(modal);
