@@ -57,7 +57,8 @@ const STEP = 50;
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
 const TINTED_CARD_CLASS =
   "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
-const GROUP_LABEL_CLASS = "tw-px-1 tw-pb-1.5 tw-text-ui-small tw-font-medium tw-text-faint";
+const GROUP_LABEL_CLASS =
+  "tw-px-1 tw-pb-1.5 tw-text-ui-small tw-font-medium tw-leading-[1.4] tw-text-faint";
 const SHORT_GROUP_LABEL_CLASS = "tw-pb-0.5 tw-pt-3";
 
 function needYouHeading(count: number): string {
@@ -253,7 +254,10 @@ export function CopilotHomeChats({
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
-  const oneLine = useLayoutKeepingPlace(listRef, paneIsShort);
+  const keptPlaceOneLine = useLayoutKeepingPlace(listRef, paneIsShort);
+  // The home never scrolls and counts the chats that fit as the pane resizes, so its rows change height at once.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const oneLine = picks ? paneIsShort : keptPlaceOneLine;
   const { onSetChatArchived } = actions;
   const archive = useCallback(
     (id: string) => void onSetChatArchived(id, true),

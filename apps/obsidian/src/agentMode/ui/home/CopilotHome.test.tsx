@@ -905,7 +905,7 @@ describe("CopilotHome", () => {
         expect.arrayContaining([
           "[&_[contenteditable]]:tw-text-text",
           "[&>div]:tw-min-h-32",
-          "[&>div]:tw-rounded-xl",
+          "[&>div]:tw-rounded-lg",
         ])
       );
 
@@ -915,6 +915,43 @@ describe("CopilotHome", () => {
 
       renderHome(true);
       expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
+    });
+
+    it(`counts the chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+      );
+      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      const rowHeight = (card: Element) =>
+        card.querySelector(":scope > button")!.className.split(" ").includes("tw-h-11") ? 100 : 50;
+      const bottom = (index: number) =>
+        cards()
+          .slice(0, index + 1)
+          .reduce((sum, card) => sum + rowHeight(card), 0);
+      const realRect = Element.prototype.getBoundingClientRect;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLElement) {
+          const inside = Array.from(this.querySelectorAll("[data-recent-chat-card]"));
+          return 500 + inside.reduce((sum, card) => sum + rowHeight(card), 0);
+        },
+      });
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const index = cards().indexOf(this);
+        return index === -1
+          ? realRect.call(this)
+          : ({ top: bottom(index) - rowHeight(this), bottom: bottom(index) } as DOMRect);
+      };
+      try {
+        paneHeight = 414;
+        renderHome(false);
+        resizePane(800);
+
+        expect(cards()).toHaveLength(3);
+      } finally {
+        Element.prototype.getBoundingClientRect = realRect;
+        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+      }
     });
 
     it(`gives every chat one line and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {

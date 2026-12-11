@@ -66,12 +66,12 @@ export type RecentChatCardSize = "list" | "home" | "home-short";
 const ROW_SIZE: Record<RecentChatCardSize, { row: string; face: string; title: string }> = {
   list: { row: "", face: ONE_LINE_FACE_CLASS, title: "" },
   home: {
-    row: "tw-h-11 tw-gap-2.5 tw-rounded-lg tw-px-1.5",
+    row: "tw-h-11 tw-gap-2.5 tw-rounded-md tw-px-1.5",
     face: "tw-size-[26px]",
     title: "tw-text-ui-medium tw-font-medium",
   },
   "home-short": {
-    row: "tw-h-9 tw-gap-2.5 tw-rounded-lg tw-px-1.5",
+    row: "tw-h-9 tw-gap-2.5 tw-rounded-md tw-px-1.5",
     face: "tw-size-[22px]",
     title: "tw-text-sm tw-font-medium",
   },
@@ -447,7 +447,7 @@ export const RecentChatCard = memo(function RecentChatCard({
       data-recent-chat-card={item.id}
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
-        oneLine && cn("tw-rounded-[6px]", onHome && "tw-rounded-lg"),
+        oneLine && !onHome && "tw-rounded-[6px]",
         menuOpen && "tw-bg-modifier-hover",
         selected && SELECTED_CHAT_ROW_CLASS
       )}
