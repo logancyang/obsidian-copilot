@@ -59,7 +59,7 @@ function renderNewChatProject(projects: Record<string, string>, chat: Chat) {
 
 const LANDING: Chat = { sessionId: "s1", chatInputId: "input-1", isLanding: true };
 
-describe("useNewChatProject", () => {
+describe("newChatProject", () => {
   beforeEach(() => {
     resetSettings();
     mockActiveProjects = [FALL_LAUNCH, KYOTO];
