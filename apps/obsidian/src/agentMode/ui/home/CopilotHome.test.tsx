@@ -387,6 +387,40 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tablist")).toBeNull();
     });
 
+    it("opens Copilot search on All from the home's search button and on Chats from Search chats on All chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
+      const { plugin } = renderHome(false);
+
+      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      openAllChats();
+      fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
+
+      expect(jest.mocked(plugin.openCopilotSearch).mock.calls).toEqual([["all"], ["chats"]]);
+    });
+
+    it.each([
+      ["All chats", openAllChats],
+      ["Archive", openArchive],
+    ])(
+      "returns from %s to the home when a new chat is shown there, as a teammate or project picked in Copilot search does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)",
+      (_page, openPage) => {
+        HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
+        const { showChat } = renderHome(false);
+        openPage();
+        expect(
+          screen.queryByRole("heading", { name: "All chats" }) ??
+            screen.queryByRole("heading", { name: "Archive" })
+        ).toBeTruthy();
+
+        showChat("session-2");
+
+        expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Archive" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+        expect(chatViewProps().sessionId).toBe("session-2");
+      }
+    );
+
     it(`gives All chats a header of its own, Back and the name All chats with no Relevant notes or settings, with the search field, which opens Copilot search, and the filter under it, and brings the home's header back on leaving it; a chat shows neither (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
       const { plugin, rerender } = renderHome(false);

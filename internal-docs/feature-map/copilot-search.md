@@ -5,7 +5,7 @@ The Copilot search window, opened over the workspace. On the [Copilot home](copi
 ## Sub-features
 
 - search-home-types: on the Copilot home, a row of types sits under the search box: `All`, `Notes`, `Chats`, `Actions`, `Teammates`, `Projects`. One is always picked. Picking another keeps the typed words. The box hint follows the type: "Search notes, chats and more...", "Search notes...", "Search chats...", "Search actions...", "Search teammates...", "Search projects...". There is no row of key hints.
-- search-home-opened-type: `Open Copilot search` opens on `All` on the home and on `Chats` while a chat is open; the home's search field opens on `All`.
+- search-home-opened-type: `Open Copilot search` opens on `All` on the home and on `Chats` while a chat is open; the home's search button opens on `All`, and the `Search chats` field on `All chats` opens on `Chats`.
 - search-home-nothing-typed: before anything is typed, `All` lists three `Recently edited` notes, four `Recent chats`, then `Actions` (`New chat`, `New teammate`, `New project`, `Open Relevant Notes`, `Copilot settings`). `Notes` lists every recently edited note newest first with how long ago it was edited; `Chats` lists every chat that is not archived under `Recent chats`, newest first; `Actions`, `Teammates` and `Projects` list everything they hold. `New chat` starts the chat the home would start next and its preview names its teammate and project.
 - search-home-groups: once something is typed, `All` lists `Notes`, `Chats`, `Actions`, `Teammates` and `Projects`, always in that order, with the first row highlighted. A group with nothing matching is left out, heading included; when nothing matches anywhere, the window says `No results.`. A single type lists its rows with no heading. No group has a limit on how many rows it shows.
 - search-home-notes: `Notes` lists the notes Miyo and AI boost find, with their score; a note AI boost scores under 30% is left out, and a note it did not score stays.
@@ -21,13 +21,14 @@ The Copilot search window, opened over the workspace. On the [Copilot home](copi
 ## How to get to it
 
 - Run `Open Copilot search` from the command palette.
-- On the Copilot home, choose `Search chats, notes, actions` at the start of the top row.
+- On the Copilot home, choose `Find notes with Copilot search` in the header.
+- On `All chats`, choose `Search chats`.
 - In the chat header, choose `Find notes with Copilot search` (notes only).
 
 ## Driving it
 
 - Types: on the Copilot home, open Copilot search and type `launch`. Pick each type in turn. The typed words stay, the hint changes, and only that type's matches show, with no heading.
-- Opened type: open a chat, then run `Open Copilot search`. `Chats` is picked and `Recent chats` lists the chats.
+- Opened type: open a chat, then run `Open Copilot search`. `Chats` is picked and `Recent chats` lists the chats. On the home, open `All chats` and choose `Search chats`: `Chats` is picked too.
 - Nothing typed: on the home, open Copilot search. `Recently edited`, `Recent chats` and `Actions` show; pick each type and see its whole list. Run each of the five actions once. Each does what its name says.
 - Groups: type a word that matches a note, a chat, a teammate and a project. The groups show in the order above.
 - Notes: type words that match a weakly related note. It is not listed under `Notes`.
