@@ -1383,6 +1383,35 @@ describe("main", () => {
       });
     });
 
+    describe("newAgentChat()", () => {
+      beforeEach(() => {
+        jest.clearAllMocks();
+        (isDesktopRuntime as jest.Mock).mockReturnValue(true);
+      });
+
+      it("asks Copilot Chat to focus the new chat's input before starting it, so the keyboard is not left on the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", async () => {
+        const plugin = createPluginUnderTest([]);
+        const eventTarget = { queueVisible: jest.fn(), queueNewChatFocus: jest.fn() };
+        class AgentView {
+          eventTarget = eventTarget;
+        }
+        const leaf = { view: new AgentView() } as unknown as WorkspaceLeaf;
+        const createSession = jest.fn().mockResolvedValue(undefined);
+        Object.assign(plugin, {
+          CopilotAgentView: AgentView,
+          agentSessionManager: { createSession },
+          app: { workspace: { getLeavesOfType: jest.fn(() => [leaf]), revealLeaf: jest.fn() } },
+        });
+
+        await plugin.newAgentChat();
+
+        expect(createSession).toHaveBeenCalledTimes(1);
+        expect(eventTarget.queueNewChatFocus.mock.invocationCallOrder[0]).toBeLessThan(
+          createSession.mock.invocationCallOrder[0]
+        );
+      });
+    });
+
     describe("newAgentChatWithDraft()", () => {
       beforeEach(() => {
         jest.clearAllMocks();

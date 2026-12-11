@@ -108,6 +108,7 @@ function TeammatePickerStory(props: TeammatePickerStoryProps) {
               locked={props.licenseLocked ? { onOpen: () => {} } : undefined}
               teammateTitle={(teammate) => teammate.title}
               focusInput={() => {}}
+              container={null}
             />
             <ProjectButtonFixture />
           </div>

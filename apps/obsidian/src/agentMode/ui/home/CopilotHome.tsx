@@ -33,7 +33,6 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { subscribeToMinute } from "@/hooks/useDayLabels";
 import { useIsShorterThan } from "@/hooks/useIsShorterThan";
-import { logWarn } from "@/logger";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -76,12 +75,14 @@ export interface CopilotHomeFeatures {
     locked: LockedTeammates | undefined;
     teammateTitle: (teammate: Teammate) => string;
     focusInput: () => void;
+    container: HTMLElement | null;
   }>;
   ProjectPicker: React.ComponentType<{
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
     projectId: string;
     onPick: (projectId: string | null) => void;
     focusInput: () => void;
+    container: HTMLElement | null;
   }>;
   useNewChatProject: (
     manager: Manager,
@@ -215,7 +216,7 @@ function CopilotHomeInternal({
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });
-  const chatProject = isLanding ? undefined : project.project;
+  const chatProject = project.project;
   const archivedProjects = useArchivedProjects();
   const { onUnarchiveProject } = useMemo(
     () => createProjectArchiveActions(plugin.app, manager),
@@ -233,24 +234,17 @@ function CopilotHomeInternal({
     () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),
     [archivedByHand, aged]
   );
-  const [chatFilter, setChatFilter] = useHomeChatFilter(isLanding);
-  const filtered = useFilteredHome(
-    chatFilter,
-    projectNamesById,
-    chatHistoryItems,
-    archivedChatItems,
-    archivedProjects
-  );
+  const { running } = chatData.live;
+  // A message sent in a chat archived by hand unarchives it in its note, which the list reads a moment later, and
+  // leaving the chat before then must not stop the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
   const archivedChatIds = useMemo(
-    () => new Set(archivedChatItems.map((item) => item.id)),
-    [archivedChatItems]
+    () => new Set(archivedChatItems.map((item) => item.id).filter((id) => !running.has(id))),
+    [archivedChatItems, running]
   );
   // An archived chat's agent is shut down whenever the home lists it so, and again once the user leaves it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
   useEffect(() => {
-    manager
-      .shutDownChats(archivedChatIds)
-      .catch((error) => logWarn("[AgentMode] shutting down archived chats failed", error));
+    void manager.shutDownChats(archivedChatIds);
   }, [manager, archivedChatIds, chatData.openChatIds, sessionId]);
   const unarchiveChat = useCallback(
     (id: string) => safeAsyncHandler(setChatArchived)(id, false),
@@ -284,6 +278,18 @@ function CopilotHomeInternal({
     history,
     archivedPlace: "History",
   });
+  const [chatFilter, setChatFilter] = useHomeChatFilter(
+    isLanding,
+    teammates.agents,
+    newChatProject.projects
+  );
+  const filtered = useFilteredHome(
+    chatFilter,
+    projectNamesById,
+    chatHistoryItems,
+    archivedChatItems,
+    archivedProjects
+  );
   const { openChat } = profile;
   // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -355,8 +361,8 @@ function CopilotHomeInternal({
           filter={chatFilter}
           onChange={setChatFilter}
           teammates={teammates.agents}
-          projectNamesById={projectNamesById}
-          archivedProjects={archivedProjects}
+          projects={newChatProject.projects}
+          container={rootEl}
         />
       }
       relevantNotes={
@@ -370,6 +376,7 @@ function CopilotHomeInternal({
             })
           }
           onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
+          container={rootEl}
         />
       }
     >
@@ -478,12 +485,14 @@ function CopilotHomeInternal({
                   locked={profile.lockedRoster}
                   teammateTitle={teammateTitle}
                   focusInput={focusInput}
+                  container={rootEl}
                 />
                 <ProjectPicker
                   projects={newChatProject.projects}
                   projectId={newChatProject.projectId}
                   onPick={newChatProject.pick}
                   focusInput={focusInput}
+                  container={rootEl}
                 />
               </div>
             </>

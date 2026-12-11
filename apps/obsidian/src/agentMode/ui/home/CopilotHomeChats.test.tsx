@@ -439,6 +439,18 @@ describe("CopilotHomeChats", () => {
       expect(list.scrollTop).toBe(630 + 140);
     });
 
+    it(`hands the keyboard to the chat itself when the pane turns short while one of its changed files holds it, so the keyboard never drops to the page (${ISSUE_1140})`, () => {
+      const { relayout } = renderList({
+        items: [chat("edited", { changedFiles: [{ path: "Plan.md", status: "modified" }] })],
+      });
+      screen.getByRole("button", { name: "Plan.md" }).focus();
+
+      relayout(true);
+
+      expect(screen.queryByRole("button", { name: "Plan.md" })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^edited/ }));
+    });
+
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
       const { container } = renderList({ items: [chat("gone", { archivedAt: NOW })] });
 

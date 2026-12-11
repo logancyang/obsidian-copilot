@@ -25,6 +25,7 @@ jest.mock("@/agents/agentMode/ui/AgentProfile", () => ({}));
 jest.mock("@/agents/ui/useAgentHomeSelection", () => ({}));
 jest.mock("@/agents/ui/useCustomAgents", () => ({ CustomAgentStoreContext: {} }));
 jest.mock("@/components/release-update/AgentHomeReleaseUpdate", () => ({}));
+jest.mock("@/projects/ui/ProjectInfoPopover", () => ({}));
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/miyo/MiyoClient", () => ({ MiyoClient: jest.fn() }));
 jest.mock("@/utils", () => ({ err2String: jest.fn() }));

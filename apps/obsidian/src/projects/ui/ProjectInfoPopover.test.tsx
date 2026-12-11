@@ -5,6 +5,7 @@ import {
   ProjectInfoPanel,
   ProjectInfoPopover,
 } from "@/projects/ui/ProjectInfoPopover";
+import { ProjectListInChatContext } from "@/projects/ui/ProjectFilesView";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import type { ProjectConfig } from "@/aiParams";
 import { AppContext } from "@/context";
@@ -153,6 +154,31 @@ describe("ProjectInfoPopover", () => {
         `timeline.md${PROJECT_FOLDER}/outputs/new+2−0`,
         `brief.md${PROJECT_FOLDER}/edited+2−1`,
         `draft.md${PROJECT_FOLDER}/deleted+0−1`,
+      ]);
+    });
+
+    it(`inside a chat on the Copilot home, lists each changed file by name with its change and only the line counts that are not zero, and shows a file's folder only when another changed file has the same name (${ISSUE_1137})`, () => {
+      render(
+        <ProjectListInChatContext.Provider value>
+          <ProjectInfoPanel
+            changes={[
+              change(`${PROJECT_FOLDER}/outputs/timeline.md`, null, "week 1\nweek 2\n"),
+              change(`${PROJECT_FOLDER}/brief.md`, "one\ntwo\n", "one\nTWO\nthree\n"),
+              change(`${PROJECT_FOLDER}/draft.md`, "old\n", null),
+              change(`${PROJECT_FOLDER}/outputs/brief.md`, "a\n", "a\nb\n"),
+            ]}
+            onOpenFile={() => {}}
+          >
+            {null}
+          </ProjectInfoPanel>
+        </ProjectListInChatContext.Provider>
+      );
+
+      expect(changedRows()).toEqual([
+        "timeline.mdnew+2",
+        `brief.md${PROJECT_FOLDER}/edited+2−1`,
+        "draft.mddeleted−1",
+        `brief.md${PROJECT_FOLDER}/outputs/edited+1`,
       ]);
     });
 
@@ -414,12 +440,43 @@ describe("ProjectInfoPopover", () => {
       ).toBeTruthy();
       expect(within(list).queryByText("Open project")).toBeNull();
       fireEvent.click(within(list).getByRole("button", { name: "Project settings" }));
-      expect(mockRowActions.edit).toHaveBeenCalled();
+      await waitFor(() => expect(mockRowActions.edit).toHaveBeenCalled());
       expect(screen.queryByRole("dialog")).toBeNull();
 
       openList(/Q4 Launch/);
       fireEvent.click(await screen.findByRole("button", { name: "Reveal in vault" }));
-      expect(mockRowActions.reveal).toHaveBeenCalled();
+      await waitFor(() => expect(mockRowActions.reveal).toHaveBeenCalled());
+    });
+
+    it(`opens Project settings only once the keyboard is back on the project button, where Obsidian returns it when the dialog closes (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("reply")]);
+      let focusedAtOpen: Element | null = null;
+      mockRowActions.edit.mockImplementationOnce(() => {
+        focusedAtOpen = document.activeElement;
+      });
+
+      openList(/Q4 Launch/);
+      fireEvent.click(await screen.findByRole("button", { name: "Project settings" }));
+
+      await waitFor(() => expect(focusedAtOpen).not.toBeNull());
+      expect(focusedAtOpen).toBe(screen.getByRole("button", { name: "Q4 Launch" }));
+    });
+
+    it(`puts the open list right after its button, so Tab from the button goes into the list and Shift+Tab from the list's first row goes back to the button (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+      const button = screen.getByRole("button", { name: /Q4 Launch/ });
+
+      openList(/Q4 Launch/);
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+      const first = within(list).getAllByRole("button")[0];
+      first.focus();
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+
+      expect(button.nextElementSibling?.contains(list)).toBe(true);
+      expect(document.activeElement).toBe(button);
+      expect(screen.getByRole("dialog")).toBeTruthy();
     });
   });
 });

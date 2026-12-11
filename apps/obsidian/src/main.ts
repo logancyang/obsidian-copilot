@@ -1030,11 +1030,15 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     }
   }
 
-  async activateAgentView(openInRightSidebar = false): Promise<WorkspaceLeaf | null> {
+  async activateAgentView(
+    openInRightSidebar = false,
+    startingNewChat = false
+  ): Promise<WorkspaceLeaf | null> {
     if (!this.requireAgentView()) return null;
     const leaf = await this.openOrRevealView(CHAT_AGENT_VIEWTYPE, openInRightSidebar);
     const view = leaf?.view;
     if (this.isCopilotAgentView(view)) {
+      if (startingNewChat) view.eventTarget.queueNewChatFocus();
       view.eventTarget.queueVisible();
     }
     return leaf;
@@ -1090,7 +1094,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   async newAgentChat(): Promise<void> {
     const manager = this.requireAgentView();
     if (!manager) return;
-    await this.activateAgentView();
+    await this.activateAgentView(false, true);
     try {
       await manager.createSession();
     } catch (error) {

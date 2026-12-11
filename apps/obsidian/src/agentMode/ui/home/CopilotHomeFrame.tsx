@@ -26,7 +26,11 @@ export function CopilotHomeFrame({
   children,
 }: CopilotHomeFrameProps): React.ReactElement {
   return (
-    <div ref={rootRef} className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
+    <div
+      ref={rootRef}
+      data-copilot-home=""
+      className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+    >
       {showTopLine && (
         <div className="tw-mb-1 tw-ml-2 tw-mr-1.5 tw-mt-1.5 tw-flex tw-h-8 tw-shrink-0 tw-items-center tw-justify-end tw-gap-0.5">
           {search}

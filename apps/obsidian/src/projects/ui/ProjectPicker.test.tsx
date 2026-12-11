@@ -38,6 +38,7 @@ function renderPicker(props: Partial<React.ComponentProps<typeof ProjectPicker>>
     projectId: "fall-launch",
     onPick: jest.fn(),
     focusInput: jest.fn(),
+    container: null,
     ...props,
   };
   render(<ProjectPicker {...all} />);

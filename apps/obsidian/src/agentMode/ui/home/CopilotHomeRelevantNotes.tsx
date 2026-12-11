@@ -8,11 +8,13 @@ import React, { useRef, useState } from "react";
 
 export interface RelevantNotesListButtonProps {
   onOpenPane: () => void;
+  container: HTMLElement | null;
   children: React.ReactNode;
 }
 
 export function RelevantNotesListButton({
   onOpenPane,
+  container,
   children,
 }: RelevantNotesListButtonProps): React.ReactElement {
   const [open, setOpen] = useState(false);
@@ -28,6 +30,9 @@ export function RelevantNotesListButton({
     >
       <PopoverTrigger asChild>
         <Button
+          // A press inside the home switches the list to the chat's context unless it lands on a marked Relevant Notes control.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+          data-relevant-notes
           variant="ghost2"
           size="icon"
           aria-label="Relevant notes"
@@ -38,15 +43,23 @@ export function RelevantNotesListButton({
       </PopoverTrigger>
       <PopoverAnchor ref={setAnchor} className="tw-absolute tw-inset-x-2 tw-top-[38px]" />
       <PopoverContent
+        data-relevant-notes
         container={anchor}
         side="bottom"
         align="start"
         sideOffset={0}
         avoidCollisions={false}
+        collisionBoundary={container}
         collisionPadding={8}
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close the list at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onFocusOutside={(event) => event.preventDefault()}
+        // Focus on the first control would draw its ring on a mouse open; on the list, Tab still reaches every control.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+        }}
         // The cursor can sit in the chat input while the list is open, and Esc there must only close the list.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onEscapeKeyDown={(event) => event.stopPropagation()}
@@ -55,7 +68,7 @@ export function RelevantNotesListButton({
         onCloseAutoFocus={(event) => {
           if (handedOff.current) event.preventDefault();
         }}
-        className="tw-flex tw-h-[min(400px,var(--radix-popover-content-available-height))] tw-w-[var(--radix-popover-trigger-width)] tw-flex-col tw-overflow-hidden tw-rounded-[8px] tw-p-0 tw-pb-1 tw-shadow-[shadow:var(--menu-shadow)]"
+        className="tw-flex tw-max-h-[min(400px,var(--radix-popover-content-available-height))] tw-w-[var(--radix-popover-trigger-width)] tw-flex-col tw-overflow-hidden tw-rounded-[8px] tw-p-0 tw-pb-1 tw-shadow-[shadow:var(--menu-shadow)]"
       >
         <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
         <div className="tw-my-1 tw-h-px tw-shrink-0 tw-bg-[var(--background-modifier-border)]" />
@@ -79,12 +92,14 @@ export function RelevantNotesListButton({
 export interface CopilotHomeRelevantNotesProps {
   app: Parameters<typeof useRelevantNotesPaneOpen>[0];
   onOpenPane: () => void;
+  container: HTMLElement | null;
   onAddToChat: React.ComponentProps<typeof RelevantNotes>["onAddToChat"];
 }
 
 export function CopilotHomeRelevantNotes({
   app,
   onOpenPane,
+  container,
   onAddToChat,
 }: CopilotHomeRelevantNotesProps): React.ReactElement | null {
   // The Relevant Notes pane already shows the same notes, so the home hides its button while the pane is open.
@@ -92,9 +107,11 @@ export function CopilotHomeRelevantNotes({
   const paneOpen = useRelevantNotesPaneOpen(app);
   if (paneOpen) return null;
   return (
-    <RelevantNotesListButton onOpenPane={onOpenPane}>
+    <RelevantNotesListButton onOpenPane={onOpenPane} container={container}>
       <RelevantNotes
-        className="[&>[data-relevant-notes-empty-state]]:tw-py-6"
+        // The shared list fills a fixed-height shelf or pane; over the home it takes the height of its notes, up to the list's cap.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+        className="[&>div:last-child>div]:tw-static [&>div:last-child]:tw-overflow-y-auto"
         onAddToChat={onAddToChat}
       />
     </RelevantNotesListButton>

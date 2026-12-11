@@ -1,4 +1,5 @@
 import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
+import { ChatViewEventTarget, EventTargetContext } from "@/context";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { act, renderHook } from "@testing-library/react";
 import React, { useEffect } from "react";
@@ -11,16 +12,18 @@ function FocusRegistrar({ onFocus }: { onFocus: () => void }) {
   return null;
 }
 
-function renderInChat(focus: () => void) {
+function renderInChat(focus: () => void, eventTarget?: EventTarget) {
   return renderHook(
     ({ sessionId }: { sessionId: string }) => useComposerFocusAfterNewChat(sessionId),
     {
       initialProps: { sessionId: "chat-1" },
       wrapper: ({ children }: { children: React.ReactNode }) => (
-        <ChatInputProvider>
-          <FocusRegistrar onFocus={focus} />
-          {children}
-        </ChatInputProvider>
+        <EventTargetContext.Provider value={eventTarget}>
+          <ChatInputProvider>
+            <FocusRegistrar onFocus={focus} />
+            {children}
+          </ChatInputProvider>
+        </EventTargetContext.Provider>
       ),
     }
   );
@@ -47,6 +50,19 @@ describe("useComposerFocusAfterNewChat", () => {
       rerender({ sessionId: "chat-1" });
 
       expect(focus).not.toHaveBeenCalled();
+    });
+
+    it("focuses the input once a chat started from outside the view, such as from Copilot search, is shown, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", () => {
+      const focus = jest.fn();
+      const eventTarget = new ChatViewEventTarget();
+      const { rerender } = renderInChat(focus, eventTarget);
+
+      eventTarget.queueNewChatFocus();
+      expect(focus).not.toHaveBeenCalled();
+      rerender({ sessionId: "chat-2" });
+      rerender({ sessionId: "chat-3" });
+
+      expect(focus).toHaveBeenCalledTimes(1);
     });
 
     it("focuses only once per New chat", () => {

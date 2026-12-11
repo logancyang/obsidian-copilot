@@ -89,6 +89,7 @@ function ProjectPickerStory(props: ProjectPickerStoryProps) {
             projectId={projectId}
             onPick={(picked) => setProjectId(picked ?? "__global__")}
             focusInput={() => {}}
+            container={null}
           />
         </div>
         <div className="tw-mx-2 tw-mb-2">
