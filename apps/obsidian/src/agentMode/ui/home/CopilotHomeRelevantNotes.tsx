@@ -28,6 +28,9 @@ export function RelevantNotesListButton({
     >
       <PopoverTrigger asChild>
         <Button
+          // A press inside the home switches the list to the chat's context unless it lands on a marked Relevant Notes control.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+          data-relevant-notes
           variant="ghost2"
           size="icon"
           aria-label="Relevant notes"
@@ -38,6 +41,7 @@ export function RelevantNotesListButton({
       </PopoverTrigger>
       <PopoverAnchor ref={setAnchor} className="tw-absolute tw-inset-x-2 tw-top-[38px]" />
       <PopoverContent
+        data-relevant-notes
         container={anchor}
         side="bottom"
         align="start"

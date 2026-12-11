@@ -81,6 +81,19 @@ describe("CopilotHomeRelevantNotes", () => {
       expect(button.getAttribute("aria-expanded")).toBe("true");
     });
 
+    it(`marks the button and the whole list as Relevant Notes controls, so pressing them keeps the list on the active note instead of switching it to the chat's context (${ISSUE})`, async () => {
+      const { button } = renderListButton();
+
+      await act(async () => fireEvent.click(button));
+
+      expect(button.closest("[data-relevant-notes]")).not.toBeNull();
+      expect(
+        screen
+          .getByRole("button", { name: "Open in separate pane" })
+          .closest("[data-relevant-notes]")
+      ).not.toBeNull();
+    });
+
     it("opens the Relevant Notes pane and closes the list from Open in separate pane", () => {
       const { button, onOpenPane } = renderListButton();
       fireEvent.click(button);
