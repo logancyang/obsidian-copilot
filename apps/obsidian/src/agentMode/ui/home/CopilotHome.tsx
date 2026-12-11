@@ -8,17 +8,14 @@ import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
 import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { splitQuietChats, type QuietChatSplit } from "@/agentMode/ui/home/homeChatGroups";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import { useBookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
 import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
-import { subscribeToMinute } from "@/hooks/useDayLabels";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -73,7 +70,6 @@ export interface CopilotHomeFeatures {
   useProjectNames: () => Readonly<Record<string, string>>;
   useArchivedProjects: () => readonly ArchivedProject[];
   teammateTitle: (teammate: Teammate) => string;
-  useAutoArchiveMs: () => number;
 }
 
 interface LockedTeammates {
@@ -96,36 +92,6 @@ type CopilotHomeProps = Pick<
 const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
 
-// A chat that turns quiet for the auto-archive duration while the home is open leaves the list; the clock moves only
-// when one does, or the duration changes, and is rechecked each minute because a timer set for that moment runs late
-// after the computer sleeps. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-function useQuietChats(
-  items: readonly ChatHistoryItem[],
-  responding: ReadonlySet<string>,
-  bookmarked: ReadonlySet<string>,
-  quietMs: number
-): QuietChatSplit {
-  const [now, setNow] = useState(() => Date.now());
-  const [nowQuietMs, setNowQuietMs] = useState(quietMs);
-  if (nowQuietMs !== quietMs) {
-    setNowQuietMs(quietMs);
-    setNow(Date.now());
-  }
-  const quiet = useMemo(
-    () => splitQuietChats(items, now, responding, bookmarked, quietMs),
-    [items, now, responding, bookmarked, quietMs]
-  );
-  const { agesNextAt } = quiet;
-  useEffect(
-    () =>
-      subscribeToMinute(() => {
-        if (Date.now() >= agesNextAt) setNow(Date.now());
-      }),
-    [agesNextAt]
-  );
-  return quiet;
-}
-
 function CopilotHomeInternal({
   backend,
   sessionId,
@@ -145,7 +111,6 @@ function CopilotHomeInternal({
     useProjectNames,
     useArchivedProjects,
     teammateTitle,
-    useAutoArchiveMs,
   },
 }: CopilotHomeProps) {
   const { focusInput } = useChatInput();
@@ -163,18 +128,7 @@ function CopilotHomeInternal({
     () => createProjectArchiveActions(plugin.app, manager),
     [plugin.app, manager]
   );
-  const { archivedChatItems: archivedByHand, setChatArchived } = history;
-  const bookmarkedChatIds = useBookmarkedChatIds(plugin.app, history.chatHistoryItems);
-  const { listed: chatHistoryItems, aged } = useQuietChats(
-    history.chatHistoryItems,
-    chatData.live.running,
-    bookmarkedChatIds,
-    useAutoArchiveMs()
-  );
-  const archivedChatItems = useMemo(
-    () => (aged.length === 0 ? archivedByHand : [...archivedByHand, ...aged]),
-    [archivedByHand, aged]
-  );
+  const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
   const { running } = chatData.live;
   // A message sent in a chat archived by hand unarchives it in its note, which the list reads a moment later, and
   // leaving the chat before then must not stop the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
@@ -182,7 +136,7 @@ function CopilotHomeInternal({
     () => new Set(archivedChatItems.map((item) => item.id).filter((id) => !running.has(id))),
     [archivedChatItems, running]
   );
-  // An archived chat's agent is shut down whenever the home lists it so, and again once the user leaves it.
+  // A chat archived by hand has its agent shut down once the home lists it so, and again once the user leaves it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
   useEffect(() => {
     void manager.shutDownChats(archivedChatIds);
@@ -276,7 +230,6 @@ function CopilotHomeInternal({
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
-          archivedChatIds={archivedChatIds}
           startScreen={
             <>
               {/* Until the chats are known the home cannot tell whether to greet or list, so it keeps the input in
