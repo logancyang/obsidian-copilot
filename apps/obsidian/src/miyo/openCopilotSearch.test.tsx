@@ -81,7 +81,7 @@ jest.mock("@/components/modals/ReactModal", () => {
 });
 
 const app = {} as App;
-const rerankClient = { rerank: jest.fn() };
+const rerankClient = { broca: jest.fn() };
 
 async function signIn(features: EntitlementFeature[] | null): Promise<void> {
   setSettings({

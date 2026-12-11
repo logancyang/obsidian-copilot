@@ -131,7 +131,12 @@ describe("searchNotesWithMiyo", () => {
       const search = createCopilotSearch(vaultWith([transcript, crm]));
 
       await expect(search("kowalcyk interview")).resolves.toEqual([
-        { file: transcript, miyoScore: 0.9, snippet: "…met Kowalczyk about the CRM" },
+        {
+          file: transcript,
+          miyoScore: 0.9,
+          snippet: "…met Kowalczyk about the CRM",
+          passage: "…met Kowalczyk about the CRM",
+        },
         { file: crm, miyoScore: null, snippet: null },
       ]);
     });
@@ -189,7 +194,7 @@ describe("searchNotesWithMiyo", () => {
       const search = createCopilotSearch(vaultWith([crm, log]));
 
       await expect(search("copilot log")).resolves.toEqual([
-        { file: crm, miyoScore: 0.5, snippet: null },
+        { file: crm, miyoScore: 0.5, snippet: null, passage: "" },
       ]);
     });
 
@@ -206,7 +211,7 @@ describe("searchNotesWithMiyo", () => {
       const search = createCopilotSearch(vaultWith([crm, diary], [diary.path]));
 
       await expect(search("kowalcyk")).resolves.toEqual([
-        { file: crm, miyoScore: 0.5, snippet: null },
+        { file: crm, miyoScore: 0.5, snippet: null, passage: "" },
       ]);
     });
 
@@ -395,17 +400,51 @@ describe("searchNotesWithMiyo", () => {
       });
 
       await expect(searchNotesWithMiyo(vaultWith([a, b]), "query", settings)).resolves.toEqual([
-        { file: a, miyoScore: 0.9, snippet: "best part of A" },
-        { file: b, miyoScore: 0.8, snippet: "best part of B" },
+        { file: a, miyoScore: 0.9, snippet: "best part of A", passage: "best part of A" },
+        { file: b, miyoScore: 0.8, snippet: "best part of B", passage: "best part of B" },
       ]);
     });
+
+    it("carries the best chunk's text without Miyo's title header, so AI boost can judge the part that matched (https://github.com/Brevilabs/obsidian-copilot-private/issues/1147)", async () => {
+      const note = vaultFile("Note.md");
+      mockSearch.mockResolvedValue({
+        results: [
+          {
+            ...chunk("Vault/Note.md", 0.9),
+            chunk_text: "\n\nNOTE TITLE: [[Note]]\n\nNOTE BLOCK CONTENT:\n\nThe best part.\n",
+          },
+          { ...chunk("Vault/Note.md", 0.4), chunk_text: "A weaker part." },
+        ],
+      });
+
+      const [match] = await searchNotesWithMiyo(vaultWith([note]), "best part", settings);
+
+      expect(match.passage).toBe("The best part.");
+    });
+
+    it.each([
+      ["no chunk text", null],
+      ["only its title header", "NOTE TITLE: [[Report]]\n\nNOTE BLOCK CONTENT:\n\n"],
+    ])(
+      "carries the snippet as the matching part when Miyo returns a chunk with %s, so AI boost does not judge a PDF on its name alone (https://github.com/Brevilabs/obsidian-copilot-private/issues/1147)",
+      async (_case, chunkText) => {
+        const report = vaultFile("Report.pdf");
+        mockSearch.mockResolvedValue({
+          results: [{ ...chunk("Vault/Report.pdf", 0.9, "…renewal terms"), chunk_text: chunkText }],
+        });
+
+        const [match] = await searchNotesWithMiyo(vaultWith([report]), "renewal", settings);
+
+        expect(match.passage).toBe("…renewal terms");
+      }
+    );
 
     it("leaves the snippet empty when Miyo returns a chunk without one", async () => {
       const note = vaultFile("Note.md");
       mockSearch.mockResolvedValue({ results: [chunk("Vault/Note.md", 0.5)] });
 
       await expect(searchNotesWithMiyo(vaultWith([note]), "query", settings)).resolves.toEqual([
-        { file: note, miyoScore: 0.5, snippet: null },
+        { file: note, miyoScore: 0.5, snippet: null, passage: "" },
       ]);
     });
 
