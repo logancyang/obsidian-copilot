@@ -328,7 +328,7 @@ describe("CopilotHomeArchived", () => {
       expect(within(archivedView()).getByText("Nothing archived")).toBeTruthy();
     });
 
-    it(`shows History as the one row, with the greeting under it, when every chat is archived, and stays closed until it is opened (${ISSUE_1134})`, () => {
+    it(`shows History as the one row, with the greeting under it, when every chat is archived, stays closed until it is opened, and draws no greeting while History is open, so nothing shows or is read through the archived rows (${ISSUE_1134})`, () => {
       renderArchived({ list: false, chats: [archivedChat("Roadmap pushback notes", 48)] });
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
@@ -338,7 +338,12 @@ describe("CopilotHomeArchived", () => {
       openHistory();
 
       expect(screen.getByText("Roadmap pushback notes")).toBeTruthy();
-      expect(unseen(screen.getByText("What can I do for you?"))).toBe(true);
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+
+      fireEvent.click(backRow());
+
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(history().nextElementSibling!.textContent).toBe("What can I do for you?");
     });
 
     it(`lists the first 50 archived chats and loads the next 50 as the end of History nears the view (${ISSUE_1134})`, () => {

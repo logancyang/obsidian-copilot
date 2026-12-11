@@ -264,7 +264,9 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
       >
         {list}
         <HistoryRow buttonRef={historyRef} onClick={() => setView("history")} />
-        {!list && <CopilotHomeGreeting />}
+        {/* The greeting keeps no place to come back to, so History drops it instead of hiding it, and nothing in it
+            can show through the archived rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+        {!list && view !== "history" && <CopilotHomeGreeting />}
       </div>
       {view === "history" && (
         <div
