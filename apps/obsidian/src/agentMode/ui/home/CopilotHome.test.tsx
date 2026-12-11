@@ -356,36 +356,36 @@ describe("CopilotHome", () => {
       expect(screen.queryByText("What can I do for you?")).toBeNull();
     });
 
-    it(`greets and lists nothing on a home with no chats, with no History row even with an archived project (${ISSUE_1134})`, () => {
+    it(`greets and lists nothing on a home with no chats, with no Archive row even with an archived project (${ISSUE_1134})`, () => {
       mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
       renderHome(false);
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     });
 
-    it(`puts History right after the last chat, outside the scrolling list, so it follows the chats when they fit and stays in view at the bottom while the chats above it scroll and load in steps (${ISSUE_1134})`, () => {
+    it(`puts Archive right after the last chat, outside the scrolling list, so it follows the chats when they fit and stays in view at the bottom while the chats above it scroll and load in steps (${ISSUE_1134})`, () => {
       HISTORY.chatHistoryItems = Array.from({ length: 60 }, (_, i) =>
         listedChat({ id: `chats/${i}.md`, title: `Chat ${i}` })
       );
       const { container } = renderHome(false);
       const list = container.querySelector<HTMLElement>("[data-recent-chat-list]")!;
-      const historyRow = screen.getByRole("button", { name: "History" });
+      const archiveRow = screen.getByRole("button", { name: "Archive" });
 
-      expect(list.nextElementSibling).toBe(historyRow);
+      expect(list.nextElementSibling).toBe(archiveRow);
       expect(list.className).toContain("tw-flex-initial");
       expect(list.className).toContain("tw-min-h-0");
-      expect(historyRow.className).toContain("tw-shrink-0");
+      expect(archiveRow.className).toContain("tw-shrink-0");
       expect(screen.getAllByRole("button", { name: /^Chat \d+/ })).toHaveLength(50);
 
       act(() => reachListEnd());
 
       expect(screen.getAllByRole("button", { name: /^Chat \d+/ })).toHaveLength(60);
-      expect(list.nextElementSibling).toBe(historyRow);
+      expect(list.nextElementSibling).toBe(archiveRow);
     });
 
-    it(`opens History in the list's place with every archived project and chat, whichever teammate and project are picked, and unarchives from there (${ISSUE_1134})`, () => {
+    it(`opens Archive in the list's place with every archived project and chat, whichever teammate and project are picked, and unarchives from there (${ISSUE_1134})`, () => {
       mockTeammates = WITH_TEAMMATES;
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       HISTORY.archivedChatItems = [
@@ -395,7 +395,7 @@ describe("CopilotHome", () => {
       mockArchivedProjects = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
       renderHome(false, "fall-launch");
 
-      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
       expect(
         screen.getByRole("button", { name: /Launch plan/ }).closest(".tw-invisible")
@@ -412,21 +412,21 @@ describe("CopilotHome", () => {
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
     });
 
-    it(`tells a teammate's profile that the chats its delete archives are found under History (${ISSUE_1134})`, () => {
+    it(`tells a teammate's profile that the chats its delete archives are found under Archive (${ISSUE_1134})`, () => {
       renderHome(false);
 
       expect(mockProfileOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ archivedPlace: "History" })
+        expect.objectContaining({ archivedPlace: "Archive" })
       );
     });
 
-    it(`shows History as the one row under the top row, with the greeting below it, when every chat is archived (${ISSUE_1134})`, () => {
+    it(`shows Archive as the one row under the top row, with the greeting below it, when every chat is archived (${ISSUE_1134})`, () => {
       HISTORY.archivedChatItems = [
         listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
       ];
       renderHome(false);
 
-      expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.queryByText("Old trip notes")).toBeNull();
       expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
@@ -448,7 +448,7 @@ describe("CopilotHome", () => {
       ).toBeTruthy();
     });
 
-    it(`lists a chat whose last reply is 48 hours old under History with the chats archived by hand, and not in the list (${ISSUE_1135})`, () => {
+    it(`lists a chat whose last reply is 48 hours old under Archive with the chats archived by hand, and not in the list (${ISSUE_1135})`, () => {
       HISTORY.chatHistoryItems = [
         repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
         repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR),
@@ -460,23 +460,23 @@ describe("CopilotHome", () => {
       expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
 
-      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
       expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
       expect(screen.getByRole("button", { name: /Tagline options/ })).toBeTruthy();
     });
 
-    it(`unarchives a chat archived for its age from History (${ISSUE_1135})`, () => {
+    it(`unarchives a chat archived for its age from Archive (${ISSUE_1135})`, () => {
       HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR)];
       renderHome(false);
-      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
       fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
 
       expect(HISTORY.setChatArchived).toHaveBeenCalledWith("chats/quiet.md", false);
     });
 
-    it(`moves a chat to History once its last reply turns 48 hours old while the home is open, without reloading the list (${ISSUE_1135})`, () => {
+    it(`moves a chat to Archive once its last reply turns 48 hours old while the home is open, without reloading the list (${ISSUE_1135})`, () => {
       HISTORY.chatHistoryItems = [
         repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
         repliedChat("chats/turning.md", "Old budget", NOW - 48 * HOUR + 30_000),
@@ -493,7 +493,7 @@ describe("CopilotHome", () => {
       expect(HISTORY.loadChatHistory.mock.calls.length).toBe(loads);
     });
 
-    it(`shuts down the agent of every chat under History, archived by hand or for its age, and of no listed chat (${ISSUE_1135})`, () => {
+    it(`shuts down the agent of every chat under Archive, archived by hand or for its age, and of no listed chat (${ISSUE_1135})`, () => {
       HISTORY.chatHistoryItems = [
         repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
         repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR),
@@ -566,7 +566,7 @@ describe("CopilotHome", () => {
       expect(screen.getByRole("button", { name: /Reading list/ })).toBeTruthy();
     });
 
-    it(`lists a bookmarked chat archived by hand under History and leaves its bookmark in place (${ISSUE_1135})`, () => {
+    it(`lists a bookmarked chat archived by hand under Archive and leaves its bookmark in place (${ISSUE_1135})`, () => {
       const { app, bookmarks } = makeBookmarksApp([chatBookmark(1_000)], {
         "chats/kept.md": 1_000,
       });
@@ -575,7 +575,7 @@ describe("CopilotHome", () => {
       ];
 
       renderHome(false, "global", app);
-      fireEvent.click(screen.getByRole("button", { name: "History" }));
+      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
       expect(screen.getByRole("button", { name: /Reading list/ })).toBeTruthy();
       expect(bookmarks.items).toEqual([chatBookmark(1_000)]);
@@ -637,13 +637,13 @@ describe("CopilotHome", () => {
       expect(chatViewProps().archivedChatIds).toEqual(new Set(["chats/quiet.md"]));
     });
 
-    it(`shows the greeting with History as the one row once every chat has aged out (${ISSUE_1135})`, () => {
+    it(`shows the greeting with Archive as the one row once every chat has aged out (${ISSUE_1135})`, () => {
       HISTORY.chatHistoryItems = [repliedChat("chats/quiet.md", "Old budget", NOW - 72 * HOUR)];
 
       renderHome(false);
 
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Old budget/ })).toBeNull();
     });
 

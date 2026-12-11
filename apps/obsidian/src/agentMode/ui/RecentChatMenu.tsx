@@ -132,9 +132,9 @@ function SelectedChatsMenuItems({
   const app = useApp();
   const ids = items.map((item) => item.id);
   const count = `${items.length} chats`;
-  // The new home lists archived chats under History; today's layout opens them from View archived.
+  // The new home lists archived chats under Archive; today's layout opens them from View archived.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const archivedPlace = home ? "History" : "View archived";
+  const archivedPlace = home ? "Archive" : "View archived";
   return (
     <>
       <DropdownMenuItem

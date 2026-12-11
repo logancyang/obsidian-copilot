@@ -195,7 +195,7 @@ function ArchivedStory({
 }
 
 const meta = {
-  title: "Agent Mode/Copilot Home/History",
+  title: "Agent Mode/Copilot Home/Archive",
   component: ArchivedStory,
   args: { regular: REGULAR, waiting: [], chats: ARCHIVED_CHATS, projects: [], clicks: [] },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
@@ -215,19 +215,19 @@ export const MoreChatsThanFit: Story = {
 };
 
 export const OpenedWithThreeArchivedProjects: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["History"] },
+  args: { projects: ARCHIVED_PROJECTS, clicks: ["Archive"] },
 };
 
 export const OpenedWithEveryProjectShown: Story = {
-  args: { projects: ARCHIVED_PROJECTS, clicks: ["History", "Show more"] },
+  args: { projects: ARCHIVED_PROJECTS, clicks: ["Archive", "Show more"] },
 };
 
 export const OpenedWithoutArchivedProjects: Story = {
-  args: { clicks: ["History"] },
+  args: { clicks: ["Archive"] },
 };
 
 export const ChatRowWithItsButtonShown: Story = {
-  args: { clicks: ["History"], focusTitle: "Interview guide for churned users" },
+  args: { clicks: ["Archive"], focusTitle: "Interview guide for churned users" },
 };
 
 export const EveryChatArchived: Story = {
@@ -235,5 +235,5 @@ export const EveryChatArchived: Story = {
 };
 
 export const EveryChatArchivedOpened: Story = {
-  args: { regular: [], clicks: ["History"] },
+  args: { regular: [], clicks: ["Archive"] },
 };

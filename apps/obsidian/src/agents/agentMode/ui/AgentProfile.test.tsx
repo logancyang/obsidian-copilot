@@ -531,7 +531,7 @@ describe("AgentProfile", () => {
     });
 
     it(`tells the delete dialog where the teammate's archived chats will be found (${ARCHIVED_ISSUE})`, async () => {
-      const { profile } = await setupHome({ archivedPlace: "History" });
+      const { profile } = await setupHome({ archivedPlace: "Archive" });
       await openCocoProfile(profile);
       jest.mocked(AgentDeleteModal).mockClear();
 
@@ -539,7 +539,7 @@ describe("AgentProfile", () => {
       await waitFor(() => expect(AgentDeleteModal).toHaveBeenCalledTimes(1));
 
       expect(jest.mocked(AgentDeleteModal).mock.calls[0][1]).toMatchObject({
-        archivedPlace: "History",
+        archivedPlace: "Archive",
       });
     });
 
@@ -580,7 +580,7 @@ describe("AgentProfile", () => {
       expect(profile().agent?.slug).toBe("coco");
     });
 
-    it(`opens the teammate's profile instead of an archived chat whose coding agent must be set up first, as the new home's History view opens it (${ARCHIVED_ISSUE})`, async () => {
+    it(`opens the teammate's profile instead of an archived chat whose coding agent must be set up first, as the new home's Archive view opens it (${ARCHIVED_ISSUE})`, async () => {
       const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
       const { profile, loadChat } = await setupHome({
         archivedChatItems: [chat],
