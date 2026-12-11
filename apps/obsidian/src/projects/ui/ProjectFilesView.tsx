@@ -117,6 +117,8 @@ const FILE_MENU_SOURCE = "copilot-project-files";
 // Inside a chat on the Copilot home the project's list reads as one menu, with small section labels and Link context beside Linked.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
 export const ProjectListInChatContext = createContext(false);
+const CHAT_FOCUS_RING =
+  "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
 
 export function buildProjectTree(
   folder: TFolder,
@@ -270,13 +272,17 @@ function ProjectRow({
 }: ProjectRowProps): React.ReactElement {
   const isFolder = expanded !== undefined;
   const startDrag = isFolder ? undefined : onDragFile;
+  const inChat = useContext(ProjectListInChatContext);
   return (
     <div
       role="button"
       tabIndex={0}
       aria-expanded={expanded}
       draggable={startDrag !== undefined}
-      className="tw-flex tw-min-w-0 tw-cursor-pointer tw-items-center tw-gap-1.5 tw-rounded tw-px-1.5 tw-py-1 tw-text-ui-small tw-text-normal hover:tw-bg-modifier-hover"
+      className={cn(
+        "tw-flex tw-min-w-0 tw-cursor-pointer tw-items-center tw-gap-1.5 tw-rounded tw-px-1.5 tw-py-1 tw-text-ui-small tw-text-normal hover:tw-bg-modifier-hover",
+        inChat && CHAT_FOCUS_RING
+      )}
       {...(isFolder ? { onClick: () => onActivate(false) } : openLinkClickProps(onActivate))}
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
@@ -545,7 +551,10 @@ function LinkContextMenu({ onLink, compact = false }: LinkContextMenuProps): Rea
           className={cn(
             "tw-shrink-0 tw-text-muted",
             compact
-              ? "tw-h-[22px] tw-gap-1 tw-rounded-[5px] tw-px-1.5 tw-text-ui-smaller [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal"
+              ? cn(
+                  "tw-h-[22px] tw-gap-1 tw-rounded-[5px] tw-px-1.5 tw-text-ui-smaller [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal",
+                  CHAT_FOCUS_RING
+                )
               : "tw-mt-1 tw-w-full"
           )}
         >

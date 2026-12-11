@@ -942,6 +942,25 @@ describe("ProjectFilesView", () => {
       await waitFor(() => expect(linkedNames()).toEqual(["Q3 retro.md"]));
     });
 
+    it("rings the keyboard's place on each row and on Link context inside a chat on the Copilot home, in the theme's accent — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
+      linkPatterns(["[[Q3 retro]]"]);
+      const { vault } = linkedFixture();
+      renderView(vault, { inChat: true });
+
+      const ringed = [
+        screen.getByRole("button", { name: "Link context" }),
+        ...within(screen.getByRole("region", { name: "Linked" })).getAllByRole("button", {
+          name: /^Q3 retro/,
+        }),
+      ];
+
+      for (const control of ringed) {
+        expect(control.className).toContain("focus-visible:tw-ring-2");
+        expect(control.className).toContain("focus-visible:tw-ring-ring");
+        expect(control.className).not.toContain("focus-visible:tw-ring-0");
+      }
+    });
+
     it("opens a picker from Link context inside a chat on the Copilot home only once the keyboard is back on Link context, where Obsidian returns it when the picker closes — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", async () => {
       const { vault } = linkedFixture();
       renderView(vault, { inChat: true });
