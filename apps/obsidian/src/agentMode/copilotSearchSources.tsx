@@ -215,7 +215,7 @@ export async function createCopilotSearchHome(
       `New chat: ${words}`,
       `Starts a chat with ${newChatWho} and sends “${words}”.`,
       async () => {
-        await plugin.activateAgentView();
+        await plugin.activateAgentView(false, true);
         const session = await manager.createSession();
         await session.ready;
         manager.getChatUIState(session.internalId)?.sendMessage(words);
@@ -229,7 +229,7 @@ export async function createCopilotSearchHome(
       `New chat in ${project.name}`,
       `Starts a chat with Copilot in ${project.name}.`,
       async () => {
-        await plugin.activateAgentView();
+        await plugin.activateAgentView(false, true);
         // The home moves a new chat to the project its next chat starts in, so the project is made that one first.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
         rememberLastProject(project.id);

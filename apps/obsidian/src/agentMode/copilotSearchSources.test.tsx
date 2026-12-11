@@ -324,25 +324,25 @@ describe("copilotSearchSources", () => {
       expect(titles(home.actions(""))).not.toContain("New teammate");
     });
 
-    it(`starts a chat from New chat with the typed words and sends them once the chat is ready (${ISSUE})`, async () => {
+    it(`starts a chat from New chat with the typed words, sends them once the chat is ready, and has Copilot Chat focus its input (${ISSUE})`, async () => {
       const { plugin, manager, sendMessage, load } = setUp();
       const home = await load();
 
       await run(named(home.actions("zebra crossing"), "New chat: zebra crossing"));
 
-      expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
       expect(manager.createSession).toHaveBeenCalled();
       expect(manager.getChatUIState).toHaveBeenCalledWith("new-session");
       expect(sendMessage).toHaveBeenCalledWith("zebra crossing");
     });
 
-    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing, after making it the project the home starts new chats in, so the home keeps the chat there (${ISSUE})`, async () => {
+    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing, after making it the project the home starts new chats in, so the home keeps the chat there, and has Copilot Chat focus its input (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp();
       const home = await load();
 
       await run(named(home.actions("fall"), "New chat in Fall launch"));
 
-      expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
       expect(rememberLastProject).toHaveBeenCalledWith("fall");
       expect(manager.openProjectLanding).toHaveBeenCalledWith("fall");
       expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(

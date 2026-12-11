@@ -11,7 +11,7 @@ The Copilot search window, opened over the workspace. On the [Copilot home](copi
 - search-home-notes-wait: chats and actions show as soon as a key is typed. Until the notes arrive, `Notes` shows three grey rows and the box shows a spinner. The notes then land in one step; the rows above and the highlight stay put.
 - search-home-miyo: without Miyo set up in Copilot, `Notes` says "Download Miyo, then connect it in Copilot settings to search notes by meaning." with `Download Miyo` and `Set up in Copilot`. When Miyo does not know the vault or cannot be reached, `Notes` says so in one line. Without a license that includes Copilot search, the window has no `Notes` group and the box says "Search chats and actions...".
 - search-notes: away from the Copilot home, the window lists `Recently edited`, then the notes that match what is typed, with no chats or actions.
-- search-keys: the arrow keys move the highlight across every group, skipping headings, placeholders and messages; `Enter` opens or runs the highlighted row; `Esc` closes the window. `Tab` reaches `Download Miyo` and `Set up in Copilot`, and `Enter` presses the focused one.
+- search-keys: the arrow keys move the highlight across every group, skipping headings, placeholders and messages; `Enter` opens or runs the highlighted row; `Esc` closes the window. After an action that starts a new chat, the keyboard is in that chat's input. `Tab` reaches `Download Miyo` and `Set up in Copilot`, and `Enter` presses the focused one.
 
 ## How to get to it
 
