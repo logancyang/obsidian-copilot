@@ -19,7 +19,7 @@ const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.topBar?.(mockStartNewChat, NO_INPUT_BOX)}
     {props.aboveChat}
-    {props.startScreen}
+    {props.renderStartScreen?.(<div data-testid="composer" className={props.composerClassName} />)}
   </div>
 ));
 function MockChatView(props: Partial<AgentChatViewProps>) {
@@ -483,11 +483,24 @@ describe("CopilotHome", () => {
       }
     );
 
-    it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+    it(`stacks the greeting What can I do for you?, the teammate and project pickers, the input, the chats and All chats in that order, with or without teammates (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      mockTeammates = WITH_TEAMMATES;
       renderHome(false);
+      const inOrder = [
+        screen.getByText("What can I do for you?"),
+        screen.getByRole("button", { name: "Maya" }),
+        screen.getByTestId("composer"),
+        screen.getByRole("button", { name: /Launch plan/ }),
+        allChatsLink(),
+      ];
 
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(chatViewProps().renderStartScreen).toBeUndefined();
+      inOrder.slice(1).forEach((element, index) => {
+        expect(
+          inOrder[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+      });
+      expect(chatViewProps().startScreen).toBeUndefined();
     });
 
     it("gives the chat view the picked teammate, the profile and no chat history controls", () => {
@@ -682,18 +695,18 @@ describe("CopilotHome", () => {
       expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
-    it(`draws nothing between the top line and the input until the chats are known, so neither a user with chats nor a new user sees the home change shape as it starts (${ISSUE_1134})`, () => {
+    it(`draws the greeting, the pickers and the input but no chats until the chats are known, so a new user never sees a list flash up (${ISSUE_1134})`, () => {
       HISTORY.historyLoaded = false;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       const { rerender } = renderHome(false);
-      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Maya" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Launch plan/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "All chats" })).toBeNull();
 
       HISTORY.historyLoaded = true;
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       rerender(false);
       expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
     });
 
     it(`greets and lists nothing on a home with no chats, with no All chats link or History row even with an archived project (${ISSUE_1146})`, () => {
@@ -906,6 +919,18 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
+    it(`keeps the same input, hidden, while All chats is open, so a draft and its cursor are there on coming back (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      renderHome(false);
+      const composer = screen.getByTestId("composer");
+
+      openAllChats();
+      expect(screen.getByTestId("composer")).toBe(composer);
+      leaveAllChats();
+
+      expect(screen.getByTestId("composer")).toBe(composer);
+    });
+
     it(`comes back to the home, not All chats, after a chat opened from All chats (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       const { rerender } = renderHome(false);
@@ -917,22 +942,6 @@ describe("CopilotHome", () => {
 
       expect(allChatsLink()).toBeTruthy();
       expect(screen.queryByRole("button", { name: "History" })).toBeNull();
-    });
-
-    it(`drops the greeting once a chat is listed, with or without teammates, and lists the chats above the teammate button (${ISSUE_1134})`, () => {
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
-      renderHome(false);
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
-      cleanup();
-
-      mockTeammates = WITH_TEAMMATES;
-      renderHome(false);
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
-      const chat = screen.getByRole("button", { name: /Launch plan/ });
-      expect(
-        chat.compareDocumentPosition(screen.getByRole("button", { name: "Maya" })) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
     });
 
     it(`lists a chat whose last reply is 48 hours old under History with the chats archived by hand, and not in the list (${ISSUE_1135})`, () => {

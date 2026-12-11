@@ -1,6 +1,6 @@
 import { AllChatsLink } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -9,7 +9,11 @@ import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
 import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
-import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
+import {
+  HomeComposerFixture,
+  LandingFixture,
+  ProjectButtonFixture,
+} from "@/agentMode/ui/testing/homeLine";
 
 const MINUTE = 60_000;
 const NONE: ReadonlySet<string> = new Set();
@@ -84,20 +88,9 @@ const ROUTE = chat("route", 60 * 26, {
   reply: { kind: "reply", text: "Here's the walking route for day two.", images: [] },
 });
 
-function ComposerFixture({ teammates }: { teammates: boolean }) {
+function TeammateFixture({ teammates }: { teammates: boolean }) {
   return (
-    <div className="tw-mx-2 tw-mb-2 tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-      <div className="tw-truncate tw-text-muted">
-        {teammates ? "Ask Maya anything" : "Ask anything"} • @ to add context • / for commands
-      </div>
-      <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
-    </div>
-  );
-}
-
-function TeammateLineFixture({ teammates }: { teammates: boolean }) {
-  return (
-    <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1 tw-text-ui-small tw-font-semibold">
+    <span className="tw-flex tw-items-center tw-gap-1.5 tw-text-ui-small tw-font-semibold">
       {teammates ? (
         <>
           <img src={TEAMMATES.maya.faceSrc} alt="" className="tw-size-5 tw-rounded-full" />
@@ -106,8 +99,7 @@ function TeammateLineFixture({ teammates }: { teammates: boolean }) {
       ) : (
         <span className="tw-text-muted">Add a teammate</span>
       )}
-      <ProjectButtonFixture />
-    </div>
+    </span>
   );
 }
 
@@ -174,20 +166,32 @@ function HomeStory({
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
         <CopilotHomeFrame header={homeHeader()}>
-          {items.length > 0 ? (
-            <div className="tw-flex tw-flex-1 tw-flex-col tw-justify-end tw-px-2">
-              <CopilotHomeChats {...props} />
-            </div>
-          ) : (
-            <CopilotHomeGreeting />
-          )}
-          {picks.showAllChats && (
-            <div className="tw-px-2">
-              <AllChatsLink buttonRef={null} onClick={() => {}} />
-            </div>
-          )}
-          <TeammateLineFixture teammates={teammates} />
-          <ComposerFixture teammates={teammates} />
+          <LandingFixture>
+            <CopilotHomeLayout
+              centered
+              who={
+                <>
+                  <TeammateFixture teammates={teammates} />
+                  <ProjectButtonFixture />
+                </>
+              }
+              input={
+                <HomeComposerFixture
+                  text={`${teammates ? "Ask Maya anything" : "Ask anything"} • @ to add context • / for commands`}
+                />
+              }
+              below={
+                picks.showAllChats && (
+                  <div className="tw-mt-9 tw-flex tw-flex-col">
+                    {items.length > 0 && <CopilotHomeChats {...props} />}
+                    <div className="tw-pt-2">
+                      <AllChatsLink buttonRef={null} onClick={() => {}} />
+                    </div>
+                  </div>
+                )
+              }
+            />
+          </LandingFixture>
         </CopilotHomeFrame>
       </div>
     </TooltipProvider>

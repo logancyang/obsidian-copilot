@@ -1,4 +1,5 @@
 import { HOME_GREETING } from "@/agentMode/ui/AgentHomeHeading";
+import { cn } from "@/lib/utils";
 import React from "react";
 
 export interface CopilotHomeFrameProps {
@@ -32,12 +33,49 @@ export function CopilotHomeFrame({
 
 export function CopilotHomeGreeting(): React.ReactElement {
   return (
-    // A short pane keeps the input at full size, so the greeting shows only where its whole line fits.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
-    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center tw-justify-center tw-overflow-hidden tw-px-5 tw-py-3.5 tw-text-base [container-type:size]">
-      <div className="tw-invisible tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal [@container(min-height:1.4em)]:tw-visible">
-        {HOME_GREETING}
+    <div className="tw-px-1 tw-pb-3.5 tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal">
+      {HOME_GREETING}
+    </div>
+  );
+}
+
+interface CopilotHomeLayoutProps {
+  who?: React.ReactNode;
+  input: React.ReactNode;
+  below: React.ReactNode;
+  centered?: boolean;
+}
+
+// The input keeps one place in the tree whichever page shows, so a draft and its cursor survive a visit to All chats.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+export function CopilotHomeLayout({
+  who,
+  input,
+  below,
+  centered = false,
+}: CopilotHomeLayoutProps): React.ReactElement {
+  const room = centered && <div aria-hidden="true" className="tw-min-h-2 tw-flex-1 tw-basis-0" />;
+  return (
+    // The column keeps the board's 12px from the pane's edges, so it takes back the chat view's landing padding.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+    <div className="-tw-mx-2 tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center">
+      {room}
+      <div
+        className={cn(
+          "tw-flex tw-w-full tw-max-w-[680px] tw-flex-col tw-px-3",
+          !centered && "tw-min-h-0 tw-flex-1"
+        )}
+      >
+        {centered && <CopilotHomeGreeting />}
+        {who && (
+          <div className="tw-flex tw-h-10 tw-shrink-0 tw-items-center tw-justify-between tw-px-0.5">
+            {who}
+          </div>
+        )}
+        {input}
+        {below}
       </div>
+      {room}
     </div>
   );
 }

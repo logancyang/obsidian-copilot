@@ -19,7 +19,7 @@ import {
   useFilteredHome,
   useHomeChatFilter,
 } from "@/agentMode/ui/home/CopilotHomeFilter";
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import {
@@ -504,7 +504,7 @@ function CopilotHomeInternal({
           }
           controls={chatControls}
           dropOverlayOnInputOnly={false}
-          composerClassName={cn("tw-mx-2 tw-mb-2", allChats && "tw-hidden")}
+          composerClassName={cn(allChats && "tw-hidden")}
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           topBar={(startNewChat, inputBoxRef) =>
             activeSession && (
@@ -540,105 +540,109 @@ function CopilotHomeInternal({
             )
           }
           archivedChatIds={archivedChatIds}
-          startScreen={
-            <>
-              {/* Until the chats are known the home cannot tell whether to greet or list, so it keeps the input in
-                  place and draws neither. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-              {!history.historyLoaded ? (
-                <div className="tw-flex-1" />
-              ) : view.page !== "home" ? (
-                <>
-                  <AllChatsSearchRow
-                    search={<CopilotHomeSearchField onOpen={openSearch} />}
-                    filter={
-                      <CopilotHomeFilter
-                        filter={chatFilter}
-                        onChange={setChatFilter}
-                        teammates={teammates.agents}
-                        projects={newChatProject.projects}
-                        container={rootEl}
-                      />
-                    }
-                  />
-                  {/* A filter that leaves nothing keeps History as the list's one row, as when every chat is archived.
-                      https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}
-                  <CopilotHomeArchived
-                    list={
-                      filtered.listed.length > 0 && (
-                        // A pick lists other chats, so the list starts over at its first step at the top instead of
-                        // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
+          renderStartScreen={(input) =>
+            view.page === "home" ? (
+              <CopilotHomeLayout
+                centered
+                who={
+                  <>
+                    <TeammatePicker
+                      teammates={teammates}
+                      store={customAgents}
+                      openProfile={profile.open}
+                      locked={profile.lockedRoster}
+                      teammateTitle={teammateTitle}
+                      focusInput={focusInput}
+                      container={rootEl}
+                    />
+                    <ProjectPicker
+                      projects={newChatProject.projects}
+                      projectId={newChatProject.projectId}
+                      onPick={newChatProject.pick}
+                      focusInput={focusInput}
+                      container={rootEl}
+                    />
+                  </>
+                }
+                input={input}
+                below={
+                  // Until the chats are known the home draws none, so a new user never sees a list flash up.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+                  history.historyLoaded &&
+                  picks.showAllChats && (
+                    <div className="tw-mt-9 tw-flex tw-flex-col">
+                      {homeChatCount > 0 && (
                         <CopilotHomeChats
-                          key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
                           {...chatData}
-                          items={filtered.listed}
+                          picks={picks}
                           getTeammate={getTeammate}
                           projectNamesById={projectNamesById}
                           onOpen={openListedChat}
-                          onFocusLost={focusBack}
+                          onFocusLost={focusAllChats}
                           oneLine={oneLine}
                         />
-                      )
-                    }
-                    chats={filtered.archived}
-                    projects={filtered.projects}
-                    getTeammate={getTeammate}
-                    onOpen={openListedChat}
-                    onUnarchive={unarchiveChat}
-                    onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
-                    opened={view.page === "archive"}
-                    onOpenArchive={() => setView({ page: "archive", backTo: view.backTo })}
-                    onFocusLost={focusBack}
-                    oneLine={oneLine}
-                  />
-                </>
-              ) : (
-                <>
-                  {homeChatCount > 0 ? (
-                    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-justify-end tw-px-2">
-                      <CopilotHomeChats
-                        {...chatData}
-                        picks={picks}
-                        getTeammate={getTeammate}
-                        projectNamesById={projectNamesById}
-                        onOpen={openListedChat}
-                        onFocusLost={focusAllChats}
-                        oneLine={oneLine}
-                      />
+                      )}
+                      <div className="tw-pt-2">
+                        <AllChatsLink
+                          buttonRef={allChatsLinkRef}
+                          onClick={() => setView({ page: "all", backTo: "home" })}
+                        />
+                      </div>
                     </div>
-                  ) : (
-                    <CopilotHomeGreeting />
-                  )}
-                  {picks.showAllChats && (
-                    <div className="tw-px-2">
-                      <AllChatsLink
-                        buttonRef={allChatsLinkRef}
-                        onClick={() => setView({ page: "all", backTo: "home" })}
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-              {!allChats && (
-                <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
-                  <TeammatePicker
-                    teammates={teammates}
-                    store={customAgents}
-                    openProfile={profile.open}
-                    locked={profile.lockedRoster}
-                    teammateTitle={teammateTitle}
-                    focusInput={focusInput}
-                    container={rootEl}
-                  />
-                  <ProjectPicker
-                    projects={newChatProject.projects}
-                    projectId={newChatProject.projectId}
-                    onPick={newChatProject.pick}
-                    focusInput={focusInput}
-                    container={rootEl}
-                  />
-                </div>
-              )}
-            </>
+                  )
+                }
+              />
+            ) : (
+              <CopilotHomeLayout
+                input={input}
+                below={
+                  <>
+                    <AllChatsSearchRow
+                      search={<CopilotHomeSearchField onOpen={openSearch} />}
+                      filter={
+                        <CopilotHomeFilter
+                          filter={chatFilter}
+                          onChange={setChatFilter}
+                          teammates={teammates.agents}
+                          projects={newChatProject.projects}
+                          container={rootEl}
+                        />
+                      }
+                    />
+                    {/* A filter that leaves nothing keeps History as the list's one row, as when every chat is archived.
+                        https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}
+                    <CopilotHomeArchived
+                      list={
+                        filtered.listed.length > 0 && (
+                          // A pick lists other chats, so the list starts over at its first step at the top instead of
+                          // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
+                          <CopilotHomeChats
+                            key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
+                            {...chatData}
+                            items={filtered.listed}
+                            getTeammate={getTeammate}
+                            projectNamesById={projectNamesById}
+                            onOpen={openListedChat}
+                            onFocusLost={focusBack}
+                            oneLine={oneLine}
+                          />
+                        )
+                      }
+                      chats={filtered.archived}
+                      projects={filtered.projects}
+                      getTeammate={getTeammate}
+                      onOpen={openListedChat}
+                      onUnarchive={unarchiveChat}
+                      onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
+                      opened={view.page === "archive"}
+                      onOpenArchive={() => setView({ page: "archive", backTo: view.backTo })}
+                      onFocusLost={focusBack}
+                      oneLine={oneLine}
+                    />
+                  </>
+                }
+              />
+            )
           }
         />
       )}

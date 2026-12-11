@@ -60,7 +60,7 @@ interface AllChatsSearchRowProps {
 
 export function AllChatsSearchRow({ search, filter }: AllChatsSearchRowProps): React.ReactElement {
   return (
-    <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-px-2 tw-pb-1 tw-pt-2">
+    <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-pb-1 tw-pt-2">
       {search}
       {filter}
     </div>
