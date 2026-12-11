@@ -16,7 +16,6 @@ import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/
 import type { ProjectFileRecord } from "@/projects/type";
 import { createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { getSettings, type CopilotSettings } from "@/settings/model";
-import { chatBookmark, makeBookmarksApp } from "@/utils/testing/fakeBookmarks";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { App } from "obsidian";
 import React, { type ReactElement } from "react";
@@ -70,7 +69,6 @@ const OWNER_WINDOW = window;
 
 const MAYA = { slug: "maya", name: "Maya", faceSrc: "app://maya.png" } as CustomAgent;
 const COCO = { slug: "coco", name: "Coco", faceSrc: "app://coco.png" } as CustomAgent;
-const AUTO_ARCHIVE_OFF = { autoArchiveChats: false, autoArchiveHours: 48 };
 
 function withAgentMode(agentMode: Partial<CopilotSettings["agentMode"]>): void {
   jest.mocked(getSettings).mockReturnValue({ agentMode } as CopilotSettings);
@@ -118,7 +116,7 @@ const OLD_PROJECT_CHAT = chat("Launch retro", 2 * DAY, { projectId: "old" });
 
 function setUp(
   chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDEO_PLAN],
-  { agents = [MAYA], app = {} as App }: { agents?: CustomAgent[]; app?: App } = {}
+  { agents = [MAYA] }: { agents?: CustomAgent[] } = {}
 ) {
   const session = fakeSession();
   jest.mocked(startCustomAgentChat).mockResolvedValue(session as never);
@@ -136,7 +134,7 @@ function setUp(
     getAttentionChatIds: jest.fn((): ReadonlySet<string> => new Set()),
   };
   const plugin = {
-    app,
+    app: {} as App,
     activateAgentView: jest.fn().mockResolvedValue(null),
     activateRelevantNotesView: jest.fn().mockResolvedValue(null),
     openCopilotSettings: jest.fn(),
@@ -175,7 +173,7 @@ describe("copilotSearchSources", () => {
     jest.mocked(getCustomAgentsGate).mockReturnValue("full");
     jest.mocked(agentSetupProblem).mockReturnValue(null);
     jest.mocked(agentBackend).mockReturnValue({ backendId: "claude" });
-    withAgentMode(AUTO_ARCHIVE_OFF);
+    withAgentMode({});
     jest.mocked(getCachedProjectRecords).mockReturnValue([FALL_LAUNCH, ARCHIVED_PROJECT]);
     jest
       .mocked(getCachedProjectRecordById)
@@ -217,7 +215,7 @@ describe("copilotSearchSources", () => {
       expect(titles(home.chats(""))).toEqual(["Chat 0", "Chat 1", "Chat 2", "Chat 3", "Chat 4"]);
     });
 
-    it(`matches the typed words against every chat's title in one load of every chat, marking as archived only the chats the home lists under History, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
+    it(`matches the typed words against every chat's title in one load of every chat, marking as archived only the chats the home lists under Archive, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
       const { manager, load } = setUp();
       const home = await load();
 
@@ -245,46 +243,6 @@ describe("copilotSearchSources", () => {
       const home = await setUp([justArchived, sameMomentB, sameMomentA]).load();
 
       expect(titles(home.chats("zebra"))).toEqual(["Zebra plan A", "Zebra plan B", "Zebra email"]);
-    });
-
-    it(`with Auto-archive chats on, marks a chat quiet for the chosen hours archived, lists it with the archived chats and leaves it out of Recent chats, as the home puts it under History (${ISSUE})`, async () => {
-      withAgentMode({ autoArchiveChats: true, autoArchiveHours: 48 });
-      const quiet = chat("Launch notes", 60 * 60 * MINUTE);
-      const fresh = chat("Launch budget", 47 * 60 * MINUTE);
-      const home = await setUp([quiet, EMAIL_DRAFT, fresh]).load();
-
-      const matches = home.chats("launch");
-
-      expect(titles(matches)).toEqual([
-        "Launch budget",
-        "Launch retro",
-        "Launch notes",
-        "Launch email draft",
-      ]);
-      expect(named(matches, "Launch notes")).toMatchObject({ project: null, archived: true });
-      expect(named(matches, "Launch budget")).toMatchObject({ project: null, archived: false });
-      expect(titles(home.chats(""))).toEqual(["Launch budget"]);
-    });
-
-    it(`keeps a quiet chat out of the archived ones while it is pinned, bookmarked or answering, or while Auto-archive chats is off, as the home does (${ISSUE})`, async () => {
-      withAgentMode({ autoArchiveChats: true, autoArchiveHours: 48 });
-      const pinned = chat("Pinned plan", 3 * DAY, { pinnedAt: NOW - 4 * DAY });
-      const bookmarked = chat("Bookmarked plan", 3 * DAY);
-      const answering = chat("Answering plan", 3 * DAY);
-      const { app } = makeBookmarksApp([chatBookmark(7)], { [bookmarked.id]: 7 });
-      const quietChats = [pinned, bookmarked, answering];
-      const kept = setUp(quietChats, { app });
-      kept.manager.getRunningChatIds.mockReturnValue(new Set([answering.id]));
-
-      expect((await kept.load()).chats("plan").map(({ archived }) => archived)).toEqual([
-        false,
-        false,
-        false,
-      ]);
-
-      withAgentMode(AUTO_ARCHIVE_OFF);
-      const off = await setUp([chat("Old plan", 30 * DAY)]).load();
-      expect(off.chats("plan")[0].archived).toBe(false);
     });
 
     it(`lists at most the 20 most recent matching chats, so a one-letter query never renders thousands of rows (${ISSUE})`, async () => {
@@ -369,7 +327,7 @@ describe("copilotSearchSources", () => {
     });
 
     it(`from inside a chat, names in New chat's preview and starts the chat where the home starts its next one: with the default teammate, in the project of the last chat started (${ISSUE})`, async () => {
-      withAgentMode({ ...AUTO_ARCHIVE_OFF, lastProject: "fall" });
+      withAgentMode({ lastProject: "fall" });
       const { manager, load } = setUp();
       const home = await load();
 
@@ -388,7 +346,7 @@ describe("copilotSearchSources", () => {
     });
 
     it(`from inside a chat, names no project when the last chat's project has since been archived (${ISSUE})`, async () => {
-      withAgentMode({ ...AUTO_ARCHIVE_OFF, lastProject: "old" });
+      withAgentMode({ lastProject: "old" });
       const home = await setUp().load();
 
       expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Maya.");
@@ -411,7 +369,7 @@ describe("copilotSearchSources", () => {
 
     it(`passes over a default teammate that cannot run on this device for the next teammate that can, as the home does (${ISSUE})`, async () => {
       const gone = { ...MAYA, model: { baseModelId: "gone" } } as CustomAgent;
-      withAgentMode({ ...AUTO_ARCHIVE_OFF, defaultTeammate: "maya" });
+      withAgentMode({ defaultTeammate: "maya" });
       jest
         .mocked(agentSetupProblem)
         .mockImplementation((_, model) =>
@@ -432,7 +390,7 @@ describe("copilotSearchSources", () => {
     });
 
     it(`names the default teammate, not the first one, in New chat's preview (${ISSUE})`, async () => {
-      withAgentMode({ ...AUTO_ARCHIVE_OFF, defaultTeammate: "maya" });
+      withAgentMode({ defaultTeammate: "maya" });
       const home = await setUp(undefined, { agents: [COCO, MAYA] }).load();
 
       expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Maya.");

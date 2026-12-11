@@ -88,6 +88,15 @@ describe("CopilotChatBar", () => {
       expect(title.textContent).toBe("Pricing page copy");
     });
 
+    it(`stands 42px tall with 12px at each end and a 14px title, so its controls have room around them on a large pane (${ISSUE})`, () => {
+      renderBar();
+
+      expect(bar().className).toMatch(/(^| )tw-h-\[42px\]( |$)/);
+      expect(bar().className).toMatch(/(^| )tw-px-3( |$)/);
+      expect(bar().className).toMatch(/(^| )tw-items-center( |$)/);
+      expect(screen.getByText("Pricing page copy").className).toMatch(/(^| )tw-text-sm( |$)/);
+    });
+
     it(`goes back to the home from Back (${ISSUE})`, () => {
       const { onBack } = renderBar();
 
