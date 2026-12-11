@@ -5,7 +5,9 @@ const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 
 interface LayoutFixture {
   layout: HTMLElement;
+  column: HTMLElement;
   setHeight: (height: number) => void;
+  growColumn: (height: number) => void;
   measured: () => number;
 }
 
@@ -37,7 +39,7 @@ function layoutOf(chatHeights: readonly number[], height: number, tiles = 0): La
       list.append(card);
     }
   }
-  const contentHeight = bottom + BELOW_LIST;
+  let contentHeight = bottom + BELOW_LIST;
   let current = height;
   let reads = 0;
   Object.defineProperty(layout, "clientHeight", { get: () => current });
@@ -49,8 +51,12 @@ function layoutOf(chatHeights: readonly number[], height: number, tiles = 0): La
   });
   return {
     layout,
+    column: list,
     setHeight: (next) => {
       current = next;
+    },
+    growColumn: (grown) => {
+      contentHeight += grown;
     },
     measured: () => reads,
   };
@@ -58,14 +64,27 @@ function layoutOf(chatHeights: readonly number[], height: number, tiles = 0): La
 
 const LIST_TOP = 300;
 const BELOW_LIST = 60;
-const observers: Array<() => void> = [];
+const observers: FakeResizeObserver[] = [];
 
 class FakeResizeObserver {
-  constructor(private callback: () => void) {
-    observers.push(() => this.callback());
+  readonly targets = new Set<Element>();
+  constructor(readonly callback: () => void) {
+    observers.push(this);
   }
-  observe(): void {}
-  disconnect(): void {}
+  observe(target: Element): void {
+    this.targets.add(target);
+  }
+  disconnect(): void {
+    this.targets.clear();
+  }
+}
+
+function resize(target: Element): void {
+  act(() => {
+    for (const observer of observers) {
+      if (observer.targets.has(target)) observer.callback();
+    }
+  });
 }
 
 describe("useHomeChatRoom", () => {
@@ -117,9 +136,21 @@ describe("useHomeChatRoom", () => {
       expect(result.current).toBe(2);
 
       fixture.setHeight(2000);
-      act(() => observers.forEach((observe) => observe()));
+      resize(fixture.layout);
 
       expect(result.current).toBe(4);
+    });
+
+    it(`measures again when the column grows in a pane of the same height, as when a long draft makes the input taller, so the home still never scrolls (${ISSUE_1146})`, () => {
+      const fixture = layoutOf([44, 44, 44, 44], 1000);
+      const { result } = renderHook(() => useHomeChatRoom(fixture.layout, "picks"));
+      resize(fixture.layout);
+      expect(result.current).toBe(4);
+
+      fixture.growColumn(500);
+      resize(fixture.column);
+
+      expect(result.current).toBe(3);
     });
 
     it(`keeps its count while the chats and the height stay the same, and measures again for other chats (${ISSUE_1146})`, () => {
