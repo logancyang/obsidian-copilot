@@ -10,7 +10,7 @@ import { HOME_ROW_BUTTON_CLASS, RowActionButton } from "@/agentMode/ui/RecentCha
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { ArchiveRestore, ChevronLeft, ChevronRight, Folder, History } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, Folder } from "lucide-react";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export interface ArchivedProject {
@@ -218,12 +218,12 @@ function ArchivedList({
   );
 }
 
-interface HistoryRowProps {
+interface ArchiveRowProps {
   buttonRef: React.Ref<HTMLButtonElement>;
   onClick: () => void;
 }
 
-function HistoryRow({ buttonRef, onClick }: HistoryRowProps): React.ReactElement {
+function ArchiveRow({ buttonRef, onClick }: ArchiveRowProps): React.ReactElement {
   return (
     <button
       ref={buttonRef}
@@ -235,40 +235,40 @@ function HistoryRow({ buttonRef, onClick }: HistoryRowProps): React.ReactElement
       )}
     >
       <span className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover">
-        <History aria-hidden="true" className="tw-size-3.5" />
+        <Archive aria-hidden="true" className="tw-size-3.5" />
       </span>
-      <span className="tw-flex-1 tw-text-left">History</span>
+      <span className="tw-flex-1 tw-text-left">Archive</span>
       <ChevronRight aria-hidden="true" className="tw-size-3.5 tw-shrink-0" />
     </button>
   );
 }
 
 export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedProps) {
-  const [view, setView] = useState<"list" | "history" | "back">("list");
-  const historyRef = useRef<HTMLButtonElement>(null);
+  const [view, setView] = useState<"list" | "archive" | "back">("list");
+  const archiveRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  // Coming back from History puts the keyboard on the row that opened it.
+  // Coming back from Archive puts the keyboard on the row that opened it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   useLayoutEffect(() => {
-    if (view === "back") historyRef.current?.focus();
+    if (view === "back") archiveRef.current?.focus();
   }, [view]);
   return (
     <div className="tw-relative tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col">
-      {/* The list stays laid out, unseen, under History, so going back finds it scrolled and loaded as the user left it.
+      {/* The list stays laid out, unseen, under Archive, so going back finds it scrolled and loaded as the user left it.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
       <div
         className={cn(
           "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col",
-          view === "history" && "tw-invisible"
+          view === "archive" && "tw-invisible"
         )}
       >
         {list}
-        <HistoryRow buttonRef={historyRef} onClick={() => setView("history")} />
-        {/* The greeting keeps no place to come back to, so History drops it instead of hiding it, and nothing in it
+        <ArchiveRow buttonRef={archiveRef} onClick={() => setView("archive")} />
+        {/* The greeting keeps no place to come back to, so Archive drops it instead of hiding it, and nothing in it
             can show through the archived rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-        {!list && view !== "history" && <CopilotHomeGreeting />}
+        {!list && view !== "archive" && <CopilotHomeGreeting />}
       </div>
-      {view === "history" && (
+      {view === "archive" && (
         <div
           className="tw-absolute tw-inset-0 tw-flex tw-flex-col"
           onKeyDown={(event) => {
@@ -289,7 +289,7 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
             )}
           >
             <ChevronLeft aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-muted" />
-            History
+            Archive
           </button>
           <div
             data-recent-chat-list=""
