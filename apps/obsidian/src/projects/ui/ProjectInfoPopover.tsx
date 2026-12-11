@@ -7,6 +7,7 @@ import {
   keepOpenUnderDialog,
 } from "@/agentMode/ui/home/CopilotChatBar";
 import {
+  EmptyRow,
   FileDetailRow,
   ProjectFilesSection,
   ProjectFilesView,
@@ -14,6 +15,7 @@ import {
 } from "@/projects/ui/ProjectFilesView";
 import { ProjectConfig } from "@/aiParams";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { useApp } from "@/context";
 import { logError } from "@/logger";
 import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
@@ -21,10 +23,10 @@ import { Folder, Link, Settings } from "lucide-react";
 import { openFileInTab, type OpenPane } from "@/utils/openVaultPath";
 import { App, TFile } from "obsidian";
 import { ProjectMenu } from "@/projects/ui/ProjectMenu";
-import React, { memo, useId, useMemo, useRef, useState } from "react";
+import React, { memo, useContext, useId, useMemo, useRef, useState } from "react";
 
 const CHAT_PROJECT_ROW_CLASS =
-  "clickable-icon tw-flex tw-h-8 tw-w-full tw-items-center tw-justify-start tw-gap-2 tw-rounded-none tw-px-3 tw-py-0 tw-text-ui-small tw-font-normal tw-text-normal tw-opacity-100 tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5 [&>svg]:tw-text-muted";
+  "clickable-icon tw-flex tw-h-8 tw-w-full tw-items-center tw-justify-start tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5 [&>svg]:tw-text-muted";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
   created: "new",
@@ -43,27 +45,40 @@ export function ProjectInfoPanel({
   onOpenFile,
   children,
 }: ProjectInfoPanelProps): React.ReactElement {
+  const inChat = useContext(ProjectListInChatContext);
+  const names = changes.map((change) => change.path.slice(change.path.lastIndexOf("/") + 1));
   return (
     <>
-      <div className="copilot-divider-b">
+      <div className={inChat ? undefined : "copilot-divider-b"}>
         <ProjectFilesSection title="Changed in this chat">
           {changes.length === 0 ? (
-            <div className="tw-px-1.5 tw-py-1 tw-text-ui-small tw-text-faint">
-              No files changed in this chat yet.
-            </div>
+            <EmptyRow>No files changed in this chat yet.</EmptyRow>
           ) : (
-            changes.map((change) => {
-              const folderEnd = change.path.lastIndexOf("/") + 1;
+            changes.map((change, index) => {
+              const name = names[index];
+              const folder = change.path.slice(0, change.path.length - name.length);
+              // Inside a chat a changed file shows its folder only when another changed file has the same name.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+              const sharesName = names.indexOf(name) !== names.lastIndexOf(name);
               return (
                 <FileDetailRow
                   key={change.path}
                   path={change.path}
-                  name={change.path.slice(folderEnd)}
-                  folder={change.path.slice(0, folderEnd)}
+                  name={name}
+                  folder={!inChat || sharesName ? folder : ""}
                   status={CHANGE_LABELS[change.status]}
                   onActivate={(pane) => onOpenFile(change.path, pane)}
                 >
-                  <FileChangeCounts additions={change.additions} deletions={change.deletions} />
+                  {inChat ? (
+                    <>
+                      {change.additions > 0 && <span>+{change.additions}</span>}
+                      {change.deletions > 0 && (
+                        <span className="tw-text-error">−{change.deletions}</span>
+                      )}
+                    </>
+                  ) : (
+                    <FileChangeCounts additions={change.additions} deletions={change.deletions} />
+                  )}
                 </FileDetailRow>
               );
             })
@@ -216,9 +231,10 @@ export function ChatProjectMenu({
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
     setPlacement({ width: pane.width - 16, alignOffset: pane.left + 8 - button.left });
   };
-  const runAndClose = (run: () => void) => () => {
+  const afterCloseRef = useRef<(() => void) | null>(null);
+  const runAfterClose = (run: () => void) => () => {
+    afterCloseRef.current = run;
     close();
-    run();
   };
   return (
     <Popover open={placement !== null} onOpenChange={setOpen}>
@@ -237,18 +253,38 @@ export function ChatProjectMenu({
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent
+      {/* Rendered in place rather than at the end of the pane, so Tab from the button goes into the list, not past it to the input.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1137 */}
+      <PopoverPrimitive.Content
         side="top"
         align="start"
-        sideOffset={8}
+        sideOffset={4}
         alignOffset={placement?.alignOffset}
         aria-labelledby={titleId}
-        container={container}
         collisionBoundary={container}
         collisionPadding={8}
         style={placement ? { width: placement.width } : undefined}
-        className="tw-max-h-[var(--radix-popover-content-available-height)] tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-px-0 tw-py-1 tw-shadow-[shadow:var(--menu-shadow)]"
+        className="tw-z-popover tw-max-h-[var(--radix-popover-content-available-height)] tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-py-1 tw-text-normal tw-shadow-[shadow:var(--menu-shadow)] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-zoom-in-95 data-[state=open]:tw-slide-in-from-bottom-2 motion-reduce:tw-animate-none"
         onOpenAutoFocus={(event) => event.preventDefault()}
+        // Radix loops focus inside the list, so Shift+Tab on its first row would wrap to its last one instead of going back to the button.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+        onKeyDown={(event) => {
+          const first = event.currentTarget.querySelector("button, [tabindex='0']");
+          if (event.key === "Tab" && event.shiftKey && event.target === first) {
+            event.preventDefault();
+            buttonRef.current?.focus();
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          const run = afterCloseRef.current;
+          if (!run) return;
+          afterCloseRef.current = null;
+          // Obsidian's dialogs return the keyboard to what held it when they opened, so a dialog opened from the closing list would leave it on the page body.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+          event.preventDefault();
+          buttonRef.current?.focus();
+          run();
+        }}
         onFocusOutside={keepOpenOnFocusMove}
         onPointerDownOutside={keepOpenUnderDialog}
         onEscapeKeyDown={closeListOnEscape}
@@ -263,7 +299,7 @@ export function ChatProjectMenu({
         <button
           type="button"
           className={CHAT_PROJECT_ROW_CLASS}
-          onClick={runAndClose(onOpenSettings)}
+          onClick={runAfterClose(onOpenSettings)}
         >
           <Settings />
           Project settings
@@ -271,12 +307,12 @@ export function ChatProjectMenu({
         <button
           type="button"
           className={CHAT_PROJECT_ROW_CLASS}
-          onClick={runAndClose(onRevealFolder)}
+          onClick={runAfterClose(onRevealFolder)}
         >
           <Link />
           Reveal in vault
         </button>
-      </PopoverContent>
+      </PopoverPrimitive.Content>
     </Popover>
   );
 }

@@ -145,7 +145,14 @@ type Story = StoryObj<ChatProjectMenuStoryProps>;
 export const Closed: Story = {};
 
 export const NothingChanged: Story = {
-  args: { changes: [] },
+  args: { changes: [], open: "list" },
+};
+
+export const SameNamedChanges: Story = {
+  args: {
+    changes: [...CHANGES, change(`${ROOT}/video/Announcement.md`, "created", 6, 0)],
+    open: "list",
+  },
 };
 
 export const ListOpen: Story = {

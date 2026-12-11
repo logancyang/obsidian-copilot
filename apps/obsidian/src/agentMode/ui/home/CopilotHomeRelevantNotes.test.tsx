@@ -52,7 +52,7 @@ function renderListButton() {
   const onOpenPane = jest.fn();
   render(
     <div>
-      <RelevantNotesListButton onOpenPane={onOpenPane}>
+      <RelevantNotesListButton onOpenPane={onOpenPane} container={null}>
         <span>Pricing page</span>
       </RelevantNotesListButton>
       <button type="button">Copilot settings</button>
@@ -79,6 +79,27 @@ describe("CopilotHomeRelevantNotes", () => {
       const list = screen.getByRole("dialog");
       expect(list.textContent).toBe("Pricing pageOpen in separate pane");
       expect(button.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it(`puts focus on the opened list itself, so no control in it shows a focus ring until the user moves to it (${ISSUE})`, async () => {
+      const { button } = renderListButton();
+
+      await act(async () => fireEvent.click(button));
+
+      expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    });
+
+    it(`marks the button and the whole list as Relevant Notes controls, so pressing them keeps the list on the active note instead of switching it to the chat's context (${ISSUE})`, async () => {
+      const { button } = renderListButton();
+
+      await act(async () => fireEvent.click(button));
+
+      expect(button.closest("[data-relevant-notes]")).not.toBeNull();
+      expect(
+        screen
+          .getByRole("button", { name: "Open in separate pane" })
+          .closest("[data-relevant-notes]")
+      ).not.toBeNull();
     });
 
     it("opens the Relevant Notes pane and closes the list from Open in separate pane", () => {
@@ -160,6 +181,7 @@ describe("CopilotHomeRelevantNotes", () => {
         <CopilotHomeRelevantNotes
           app={workspaceWithPane(false).app}
           onOpenPane={() => {}}
+          container={null}
           onAddToChat={onAddToChat}
         />
       );
@@ -179,6 +201,7 @@ describe("CopilotHomeRelevantNotes", () => {
         <CopilotHomeRelevantNotes
           app={workspace.app}
           onOpenPane={() => {}}
+          container={null}
           onAddToChat={() => {}}
         />
       );

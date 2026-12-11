@@ -3,7 +3,6 @@ import type { CopilotHomeFrameProps } from "@/agentMode/ui/home/CopilotHomeFrame
 import { RelevantNotesListButton } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import React from "react";
 
-const NO_PROJECT_NAMES: Readonly<Record<string, string>> = Object.freeze({});
 const NONE: readonly never[] = Object.freeze([]);
 
 export const HOME_TOP_ROW: Pick<CopilotHomeFrameProps, "filter" | "relevantNotes"> = {
@@ -12,9 +11,13 @@ export const HOME_TOP_ROW: Pick<CopilotHomeFrameProps, "filter" | "relevantNotes
       filter={NO_FILTER}
       onChange={() => {}}
       teammates={NONE}
-      projectNamesById={NO_PROJECT_NAMES}
-      archivedProjects={NONE}
+      projects={NONE}
+      container={null}
     />
   ),
-  relevantNotes: <RelevantNotesListButton onOpenPane={() => {}}>{null}</RelevantNotesListButton>,
+  relevantNotes: (
+    <RelevantNotesListButton onOpenPane={() => {}} container={null}>
+      {null}
+    </RelevantNotesListButton>
+  ),
 };

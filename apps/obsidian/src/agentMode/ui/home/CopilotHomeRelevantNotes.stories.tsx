@@ -47,8 +47,8 @@ function RelevantNotesList({ status, notes }: Omit<RelevantNotesStoryProps, "ope
         activeFileName="Launch plan"
         liveUpdate={{ enabled: true, onChange: () => undefined }}
       />
-      <div className="tw-relative tw-min-h-0 tw-flex-1">
-        <div className="tw-absolute tw-inset-0 tw-overflow-y-auto tw-p-2">
+      <div className="tw-min-h-0 tw-flex-1 tw-overflow-y-auto">
+        <div className="tw-p-2">
           <RelevantNotesPane
             status={status}
             noteRows={notes.map((note) => (
@@ -100,7 +100,7 @@ function RelevantNotesStory({ status, notes, open }: RelevantNotesStoryProps) {
         onOpenSettings={() => {}}
         {...HOME_TOP_ROW}
         relevantNotes={
-          <RelevantNotesListButton onOpenPane={() => {}}>
+          <RelevantNotesListButton onOpenPane={() => {}} container={null}>
             <RelevantNotesList status={status} notes={notes} />
           </RelevantNotesListButton>
         }
