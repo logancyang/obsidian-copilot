@@ -545,7 +545,7 @@ function LinkContextMenu({ onLink, compact = false }: LinkContextMenuProps): Rea
           className={cn(
             "tw-shrink-0 tw-text-muted",
             compact
-              ? "tw-h-[22px] tw-gap-1 tw-rounded-[5px] tw-px-1.5 tw-text-ui-smaller [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal"
+              ? "tw-h-[22px] tw-gap-1 tw-rounded-[5px] tw-px-1.5 tw-text-ui-smaller [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal"
               : "tw-mt-1 tw-w-full"
           )}
         >
