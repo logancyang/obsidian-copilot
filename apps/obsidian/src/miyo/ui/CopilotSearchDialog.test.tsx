@@ -75,14 +75,14 @@ const CHAT: CopilotSearchEntry = {
   run: jest.fn(),
 };
 const NEW_CHAT: CopilotSearchEntry = {
-  id: "new-chat:launch",
+  id: "new-chat-in:fall",
   icon: null,
-  title: "New chat: launch",
+  title: "New chat in Fall launch",
   project: null,
   archived: false,
   time: null,
   meta: "Action",
-  body: "Starts a chat and sends “launch”.",
+  body: "Starts a chat with Copilot in Fall launch.",
   run: jest.fn(),
 };
 const GROUPS: readonly CopilotSearchGroup[] = [
@@ -295,7 +295,7 @@ describe("CopilotSearchDialog", () => {
       const options = screen.getAllByRole("option");
       expect(options.map((option) => option.textContent)).toEqual([
         "Launch email draftFall launchArchived3d",
-        "New chat: launch",
+        "New chat in Fall launch",
         "Meeting with Kowalczyk86%Meetings",
         "Q3 freight invoicesPDF66%Docs",
       ]);

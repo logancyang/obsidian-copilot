@@ -139,7 +139,7 @@ const ACTIONS: readonly CopilotSearchEntry[] = [
   actionEntry(
     "New chat",
     <MessageSquarePlus className="tw-size-4" />,
-    "Starts a chat with Copilot. Type a message here to send it as the chat's first message."
+    "Starts a chat with Copilot."
   ),
   actionEntry(
     "New teammate",
@@ -204,11 +204,6 @@ const LAUNCH_CHATS: readonly CopilotSearchEntry[] = [
 ];
 
 const LAUNCH_ACTIONS: readonly CopilotSearchEntry[] = [
-  actionEntry(
-    "New chat: launch",
-    <MessageSquarePlus className="tw-size-4" />,
-    "Starts a chat with Copilot and sends “launch”."
-  ),
   actionEntry(
     "New chat in Fall launch",
     <Folder className="tw-size-4" />,
@@ -405,19 +400,8 @@ export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
   },
 };
 
-const NEW_CHAT_ZEBRA = actionEntry(
-  "New chat: zebra crossing",
-  <MessageSquarePlus className="tw-size-4" />,
-  "Starts a chat with Copilot and sends “zebra crossing”."
-);
-
 export const NewHomeNothingMatches: StoryObj<CopilotSearchDialogProps> = {
-  args: {
-    ...HOME_ARGS,
-    query: "zebra crossing",
-    groups: [{ heading: "Actions", content: { entries: [NEW_CHAT_ZEBRA] } }],
-    previewEntry: NEW_CHAT_ZEBRA,
-  },
+  args: { ...HOME_ARGS, query: "zebra crossing", groups: [], emptyText: "No results." },
 };
 
 export const NewHomeOnlyNotesMatch: StoryObj<CopilotSearchDialogProps> = {

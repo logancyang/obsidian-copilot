@@ -90,14 +90,12 @@ function fakeSession(messages = false) {
 const OLD_PROJECT_CHAT = chat("Launch retro", 2 * DAY, { projectId: "old" });
 
 function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDEO_PLAN]) {
-  const sendMessage = jest.fn();
   const session = fakeSession();
   const manager = {
     getChatHistoryItems: jest.fn(async (scope?: string) =>
       scope === EVERY_CHAT_SCOPE ? [...chats, OLD_PROJECT_CHAT] : []
     ),
     createSession: jest.fn().mockResolvedValue(session),
-    getChatUIState: jest.fn(() => ({ sendMessage })),
     openProjectLanding: jest.fn().mockResolvedValue(undefined),
     enterProject: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn(() => fakeSession()),
@@ -119,7 +117,6 @@ function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDE
     manager,
     plugin,
     teammates,
-    sendMessage,
     load: () =>
       createCopilotSearchHome(plugin, manager as unknown as AgentSessionManager, teammates),
   };
@@ -273,50 +270,38 @@ describe("copilotSearchSources", () => {
       expect(plugin.loadChatById).toHaveBeenCalledWith(EMAIL_DRAFT.id);
     });
 
-    it(`for typed words lists Copilot's actions whose names match, then New chat with the words, then New chat in each unarchived project whose name matches (${ISSUE})`, async () => {
+    it(`for typed words lists only the actions whose names match: Copilot's own, then New chat in each unarchived project whose name matches, and none built from the words themselves (${ISSUE})`, async () => {
       const home = await setUp().load();
 
-      expect(titles(home.actions("launch"))).toEqual([
-        "New chat: launch",
-        "New chat in Fall launch",
-      ]);
-      expect(titles(home.actions("new"))).toEqual([
-        "New chat",
-        "New teammate",
-        "New project",
-        "New chat: new",
-      ]);
+      expect(titles(home.actions("launch"))).toEqual(["New chat in Fall launch"]);
+      expect(titles(home.actions("new"))).toEqual(["New chat", "New teammate", "New project"]);
+      expect(home.actions("zebra crossing")).toEqual([]);
     });
 
-    it(`describes each action in its preview: who a new chat is with, and that typed words are sent as its first message (${ISSUE})`, async () => {
+    it(`describes each action in its preview, naming who a new chat is with (${ISSUE})`, async () => {
       const home = await setUp().load();
       const bodies = Object.fromEntries(
         [...home.actions(""), ...home.actions("fall")].map(({ title, body }) => [title, body])
       );
 
       expect(bodies).toEqual({
-        "New chat":
-          "Starts a chat with Copilot. Type a message here to send it as the chat's first message.",
+        "New chat": "Starts a chat with Copilot.",
         "New teammate":
           "Makes a teammate with its own name, face and instruction, then starts a chat with it.",
         "New project": "Makes a project and starts a chat in it.",
         "Open Relevant Notes": "Shows the notes related to the note you have open.",
         "Copilot settings": "Opens Copilot settings.",
-        "New chat: fall": "Starts a chat with Copilot and sends “fall”.",
         "New chat in Fall launch": "Starts a chat with Copilot in Fall launch.",
       });
     });
 
-    it(`names the open project in New chat's previews, since a new chat starts in the project the home has open (${ISSUE})`, async () => {
+    it(`names the open project in New chat's preview, since a new chat starts in the project the home has open (${ISSUE})`, async () => {
       const { manager, load } = setUp();
       manager.getActiveProjectId.mockReturnValue("fall");
       const home = await load();
 
       expect(named(home.actions(""), "New chat").body).toBe(
-        "Starts a chat with Copilot in Fall launch. Type a message here to send it as the chat's first message."
-      );
-      expect(named(home.actions("zebra"), "New chat: zebra").body).toBe(
-        "Starts a chat with Copilot in Fall launch and sends “zebra”."
+        "Starts a chat with Copilot in Fall launch."
       );
     });
 
@@ -334,18 +319,6 @@ describe("copilotSearchSources", () => {
       const home = await setUp().load();
 
       expect(titles(home.actions(""))).not.toContain("New teammate");
-    });
-
-    it(`starts a chat from New chat with the typed words, sends them once the chat is ready, and has Copilot Chat focus its input (${ISSUE})`, async () => {
-      const { plugin, manager, sendMessage, load } = setUp();
-      const home = await load();
-
-      await run(named(home.actions("zebra crossing"), "New chat: zebra crossing"));
-
-      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
-      expect(manager.createSession).toHaveBeenCalled();
-      expect(manager.getChatUIState).toHaveBeenCalledWith("new-session");
-      expect(sendMessage).toHaveBeenCalledWith("zebra crossing");
     });
 
     it(`opens the project's empty chat from New chat in a project, through the manager's own project landing, after making it the project the home starts new chats in, so the home keeps the chat there, and has Copilot Chat focus its input (${ISSUE})`, async () => {

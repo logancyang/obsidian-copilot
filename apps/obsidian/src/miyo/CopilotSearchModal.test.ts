@@ -227,6 +227,7 @@ const ACTIONS = [
   "Open Relevant Notes",
   "Copilot settings",
 ].map((title) => entry(title));
+const NEW_CHAT_IN_FALL_LAUNCH = entry("New chat in Fall launch");
 const CHATS = [
   entry("Launch video plan", "Fall launch"),
   entry("Launch email draft", null, true),
@@ -237,16 +238,12 @@ function titled(entries: readonly CopilotSearchEntry[], query: string) {
   return entries.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
 }
 
-function homeWith(
-  chats: readonly CopilotSearchEntry[] = CHATS,
-  actions: CopilotSearchHome["actions"] = (query) =>
-    query ? [entry(`New chat: ${query}`)] : ACTIONS
-): CopilotSearchHome {
-  return { chats: (query) => (query ? titled(chats, query) : chats), actions };
+function homeWith(chats: readonly CopilotSearchEntry[] = CHATS): CopilotSearchHome {
+  return {
+    chats: (query) => (query ? titled(chats, query) : chats),
+    actions: (query) => (query ? titled([...ACTIONS, NEW_CHAT_IN_FALL_LAUNCH], query) : ACTIONS),
+  };
 }
-
-const NAMED_ACTIONS_ONLY: CopilotSearchHome["actions"] = (query) =>
-  query ? titled(ACTIONS, query) : ACTIONS;
 
 function openOnHome(
   search: (query: string) => Promise<readonly NoteMatch[]>,
@@ -352,7 +349,7 @@ describe("CopilotSearchModal", () => {
         press(modal, "ArrowDown");
         expect(highlighted()).toBe("Launch email draft");
         press(modal, "ArrowDown");
-        expect(highlighted()).toBe("New chat: launch");
+        expect(highlighted()).toBe("New chat in Fall launch");
         press(modal, "ArrowDown");
         expect(highlighted()).toBe("Launch plan");
         expect(previewed(modal)).toBe("Launch plan.md");
@@ -468,7 +465,7 @@ describe("CopilotSearchModal", () => {
 
         expect(groups(modal)).toEqual([
           ["Chats", "Launch video planFall launch", "Launch email draft"],
-          ["Actions", "New chat: launch"],
+          ["Actions", "New chat in Fall launch"],
           [
             "Notes",
             "Download Miyo, then connect it in Copilot settings to search notes by meaning.Download MiyoSet up in Copilot",
@@ -561,7 +558,7 @@ describe("CopilotSearchModal", () => {
 
         expect(groups(modal)).toEqual([
           ["Chats", "Launch video planFall launch", "Launch email draft"],
-          ["Actions", "New chat: launch"],
+          ["Actions", "New chat in Fall launch"],
           ["Notes", "Launch planLaunch"],
         ]);
         expect(previewText(modal)).toBe("Launch video planActionAbout Launch video plan");
@@ -571,7 +568,7 @@ describe("CopilotSearchModal", () => {
         const modal = openOnHome(
           jest.fn().mockResolvedValue([match("Zebra.md"), match("Zebra crossing.md")]),
           EMPTY_MIYO_NOTE_MATCHES,
-          homeWith(CHATS, NAMED_ACTIONS_ONLY)
+          homeWith()
         );
 
         await searchAndWait(modal, "zebra");
@@ -600,14 +597,14 @@ describe("CopilotSearchModal", () => {
         const miyo = deferred();
         const modal = openOnHome(jest.fn().mockReturnValue(miyo.promise));
 
-        void type(modal, "pricing");
+        void type(modal, "launch");
 
         expect(groups(modal).slice(0, 2)).toEqual([
-          ["Chats", "Pricing page copy"],
-          ["Actions", "New chat: pricing"],
+          ["Chats", "Launch video planFall launch", "Launch email draft"],
+          ["Actions", "New chat in Fall launch"],
         ]);
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "Pricing page copy"
+          "Launch video planFall launch"
         );
       });
 
@@ -623,7 +620,7 @@ describe("CopilotSearchModal", () => {
         expect(isDimmed(modal)).toBe(false);
         press(modal, "ArrowUp");
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "New chat: launch"
+          "New chat in Fall launch"
         );
         expect(previewed(modal)).toBeNull();
       });
@@ -670,7 +667,7 @@ describe("CopilotSearchModal", () => {
         const modal = openOnHome(
           jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES),
           EMPTY_MIYO_NOTE_MATCHES,
-          homeWith(CHATS, NAMED_ACTIONS_ONLY)
+          homeWith()
         );
 
         await searchAndWait(modal, "zebra crossing");
@@ -701,7 +698,7 @@ describe("CopilotSearchModal", () => {
 
           expect(groups(modal)).toEqual([
             ["Chats", "Launch video planFall launch", "Launch email draft"],
-            ["Actions", "New chat: launch"],
+            ["Actions", "New chat in Fall launch"],
             ["Notes", message],
           ]);
         }

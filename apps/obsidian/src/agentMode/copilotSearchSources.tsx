@@ -110,7 +110,7 @@ export async function createCopilotSearchHome(
   const chats = [...(await manager.getChatHistoryItems(EVERY_CHAT_SCOPE))].sort(
     (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
   );
-  // A new chat starts in the project the home has open, so New chat's previews name it.
+  // A new chat starts in the project the home has open, so New chat's preview names it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const openProject = getCachedProjectRecordById(manager.getActiveProjectId())?.project.name;
   const newChatWho = openProject ? `Copilot in ${openProject}` : "Copilot";
@@ -168,7 +168,7 @@ export async function createCopilotSearchHome(
       "new-chat",
       <MessageSquarePlus className={ICON_CLASS} />,
       "New chat",
-      `Starts a chat with ${newChatWho}. Type a message here to send it as the chat's first message.`,
+      `Starts a chat with ${newChatWho}.`,
       () => plugin.newAgentChat()
     ),
     // A license without Copilot Teammates cannot make a teammate, so the window offers New teammate only when the feature is there.
@@ -215,20 +215,6 @@ export async function createCopilotSearchHome(
     ),
   ];
 
-  const newChatWith = (words: string) =>
-    action(
-      `new-chat:${words}`,
-      <MessageSquarePlus className={ICON_CLASS} />,
-      `New chat: ${words}`,
-      `Starts a chat with ${newChatWho} and sends “${words}”.`,
-      async () => {
-        await plugin.activateAgentView(false, true);
-        const session = await manager.createSession();
-        await session.ready;
-        manager.getChatUIState(session.internalId)?.sendMessage(words);
-      }
-    );
-
   const newChatIn = (project: ProjectConfig) =>
     action(
       `new-chat-in:${project.id}`,
@@ -259,7 +245,6 @@ export async function createCopilotSearchHome(
       query
         ? [
             ...ownActions.filter(({ title }) => includes(title, query)),
-            newChatWith(query),
             ...projects.filter(({ name }) => includes(name, query)).map(newChatIn),
           ]
         : ownActions,
