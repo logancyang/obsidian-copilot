@@ -4,6 +4,7 @@ import {
   AI_BOOST_SETTLE_MS,
   COPILOT_SEARCH_HOME_PLACEHOLDER,
   COPILOT_SEARCH_NO_MATCHES,
+  COPILOT_SEARCH_NO_RESULTS,
   COPILOT_SEARCH_NOT_REGISTERED,
   COPILOT_SEARCH_PROMPT,
   COPILOT_SEARCH_RECENTS_LABEL,
@@ -205,12 +206,13 @@ async function scoreShown(aiScore: number): Promise<{ text: string; tone: string
 
 const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
 
-function entry(title: string, tags: readonly string[] = []): CopilotSearchEntry {
+function entry(title: string, project: string | null = null, archived = false): CopilotSearchEntry {
   return {
     id: title,
     icon: null,
     title,
-    tags,
+    project,
+    archived,
     time: null,
     meta: "Action",
     body: `About ${title}`,
@@ -225,19 +227,21 @@ const ACTIONS = [
   "Open Relevant Notes",
   "Copilot settings",
 ].map((title) => entry(title));
+const NEW_CHAT_IN_FALL_LAUNCH = entry("New chat in Fall launch");
 const CHATS = [
-  entry("Launch video plan", ["Fall launch"]),
-  entry("Launch email draft", ["Archived"]),
+  entry("Launch video plan", "Fall launch"),
+  entry("Launch email draft", null, true),
   entry("Pricing page copy"),
 ];
 
+function titled(entries: readonly CopilotSearchEntry[], query: string) {
+  return entries.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
+}
+
 function homeWith(chats: readonly CopilotSearchEntry[] = CHATS): CopilotSearchHome {
   return {
-    chats: (query) =>
-      query
-        ? chats.filter((chat) => chat.title.toLowerCase().includes(query.toLowerCase()))
-        : chats,
-    actions: (query) => (query ? [entry(`New chat: ${query}`)] : ACTIONS),
+    chats: (query) => (query ? titled(chats, query) : chats),
+    actions: (query) => (query ? titled([...ACTIONS, NEW_CHAT_IN_FALL_LAUNCH], query) : ACTIONS),
   };
 }
 
@@ -343,9 +347,9 @@ describe("CopilotSearchModal", () => {
         const highlighted = () => dialog(modal).getByRole("option", { selected: true }).textContent;
         expect(highlighted()).toBe("Launch video planFall launch");
         press(modal, "ArrowDown");
-        expect(highlighted()).toBe("Launch email draftArchived");
+        expect(highlighted()).toBe("Launch email draft");
         press(modal, "ArrowDown");
-        expect(highlighted()).toBe("New chat: launch");
+        expect(highlighted()).toBe("New chat in Fall launch");
         press(modal, "ArrowDown");
         expect(highlighted()).toBe("Launch plan");
         expect(previewed(modal)).toBe("Launch plan.md");
@@ -437,7 +441,7 @@ describe("CopilotSearchModal", () => {
           [
             "Recent chats",
             "Launch video planFall launch",
-            "Launch email draftArchived",
+            "Launch email draft",
             "Pricing page copy",
           ],
           ["Recently edited", "Inbox"],
@@ -460,8 +464,8 @@ describe("CopilotSearchModal", () => {
         await typeAndWait(modal, "launch");
 
         expect(groups(modal)).toEqual([
-          ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
-          ["Actions", "New chat: launch"],
+          ["Chats", "Launch video planFall launch", "Launch email draft"],
+          ["Actions", "New chat in Fall launch"],
           [
             "Notes",
             "Download Miyo, then connect it in Copilot settings to search notes by meaning.Download MiyoSet up in Copilot",
@@ -553,37 +557,54 @@ describe("CopilotSearchModal", () => {
         await searchAndWait(modal, "launch");
 
         expect(groups(modal)).toEqual([
-          ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
-          ["Actions", "New chat: launch"],
+          ["Chats", "Launch video planFall launch", "Launch email draft"],
+          ["Actions", "New chat in Fall launch"],
           ["Notes", "Launch planLaunch"],
         ]);
         expect(previewText(modal)).toBe("Launch video planActionAbout Launch video plan");
       });
 
-      it(`on the new home, keeps Chats, Actions and Notes in place with a line saying a group is empty, whichever group has nothing (${HOME_ISSUE})`, async () => {
-        const modal = openOnHome(jest.fn().mockResolvedValue([match("Zebra.md")]));
+      it(`on the new home, leaves out every section with nothing matching the typed words, heading included, highlights the first row shown, and moves the arrow keys only through the rows shown (${HOME_ISSUE})`, async () => {
+        const modal = openOnHome(
+          jest.fn().mockResolvedValue([match("Zebra.md"), match("Zebra crossing.md")]),
+          EMPTY_MIYO_NOTE_MATCHES,
+          homeWith()
+        );
 
         await searchAndWait(modal, "zebra");
 
-        expect(groups(modal)).toEqual([
-          ["Chats", "No chats match."],
-          ["Actions", "New chat: zebra"],
-          ["Notes", "Zebra"],
-        ]);
+        const highlighted = () => dialog(modal).getByRole("option", { selected: true }).textContent;
+        expect(groups(modal)).toEqual([["Notes", "Zebra", "Zebra crossing"]]);
+        expect(highlighted()).toBe("Zebra");
+        expect(previewed(modal)).toBe("Zebra.md");
+        press(modal, "ArrowDown");
+        expect(highlighted()).toBe("Zebra crossing");
+        press(modal, "ArrowDown");
+        expect(highlighted()).toBe("Zebra");
+        press(modal, "ArrowUp");
+        expect(highlighted()).toBe("Zebra crossing");
+      });
+
+      it(`on the new home, leaves out Notes once Miyo finds no note for the typed words, keeping the chats and actions (${HOME_ISSUE})`, async () => {
+        const modal = openOnHome(jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES));
+
+        await searchAndWait(modal, "launch");
+
+        expect(groups(modal).map(([heading]) => heading)).toEqual(["Chats", "Actions"]);
       });
 
       it(`on the new home, shows a typed query's chats and actions at once, while Miyo has not answered yet (${HOME_ISSUE})`, () => {
         const miyo = deferred();
         const modal = openOnHome(jest.fn().mockReturnValue(miyo.promise));
 
-        void type(modal, "pricing");
+        void type(modal, "launch");
 
         expect(groups(modal).slice(0, 2)).toEqual([
-          ["Chats", "Pricing page copy"],
-          ["Actions", "New chat: pricing"],
+          ["Chats", "Launch video planFall launch", "Launch email draft"],
+          ["Actions", "New chat in Fall launch"],
         ]);
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "Pricing page copy"
+          "Launch video planFall launch"
         );
       });
 
@@ -599,7 +620,7 @@ describe("CopilotSearchModal", () => {
         expect(isDimmed(modal)).toBe(false);
         press(modal, "ArrowUp");
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "New chat: launch"
+          "New chat in Fall launch"
         );
         expect(previewed(modal)).toBeNull();
       });
@@ -618,7 +639,7 @@ describe("CopilotSearchModal", () => {
         expect(groups(modal)).toEqual([...above, ["Notes", "Launch plan", "Shot list"]]);
         expect(placeholderRows(modal)).toBe(0);
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "Launch email draftArchived"
+          "Launch email draft"
         );
       });
 
@@ -642,20 +663,19 @@ describe("CopilotSearchModal", () => {
         expect(groups(modal)[2]).toEqual(["Notes", "Launch plan"]);
       });
 
-      it(`on the new home, says no chats and no notes match and highlights New chat with the typed words, which Enter starts (${HOME_ISSUE})`, async () => {
-        const home = homeWith();
-        const modal = openOnHome(jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES), [], home);
+      it(`on the new home, shows one No results. line and no section when nothing matches the typed words anywhere, and Enter opens nothing (${HOME_ISSUE})`, async () => {
+        const modal = openOnHome(
+          jest.fn().mockResolvedValue(EMPTY_MIYO_NOTE_MATCHES),
+          EMPTY_MIYO_NOTE_MATCHES,
+          homeWith()
+        );
 
         await searchAndWait(modal, "zebra crossing");
+        press(modal, "Enter");
 
-        expect(groups(modal)).toEqual([
-          ["Chats", "No chats match."],
-          ["Actions", "New chat: zebra crossing"],
-          ["Notes", "No matching notes."],
-        ]);
-        expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe(
-          "New chat: zebra crossing"
-        );
+        expect(dialog(modal).queryAllByRole("group")).toHaveLength(0);
+        expect(emptyText(modal)).toBe(COPILOT_SEARCH_NO_RESULTS);
+        expect(modal.close).not.toHaveBeenCalled();
       });
 
       it.each([
@@ -677,8 +697,8 @@ describe("CopilotSearchModal", () => {
           await searchAndWait(modal, "launch");
 
           expect(groups(modal)).toEqual([
-            ["Chats", "Launch video planFall launch", "Launch email draftArchived"],
-            ["Actions", "New chat: launch"],
+            ["Chats", "Launch video planFall launch", "Launch email draft"],
+            ["Actions", "New chat in Fall launch"],
             ["Notes", message],
           ]);
         }

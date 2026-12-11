@@ -14,7 +14,7 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { splitQuietChats } from "@/agentMode/ui/home/homeChatGroups";
+import { needsYou, splitQuietChats } from "@/agentMode/ui/home/homeChatGroups";
 import { bookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
 import type { ProjectConfig } from "@/aiParams";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -26,10 +26,7 @@ import type { CopilotSearchHome } from "@/miyo/CopilotSearchModal";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
 import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
-import {
-  AgentProjectCreateForm,
-  createProjectAndEnter,
-} from "@/projects/ui/AgentProjectCreateForm";
+import { AgentProjectCreateForm, createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { autoArchiveMs, getSettings } from "@/settings/model";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
@@ -37,12 +34,10 @@ import { DateTime } from "luxon";
 import { type App, Notice } from "obsidian";
 import React, { type ReactElement } from "react";
 
-export const ARCHIVED_CHAT_TAG = "Archived";
 const RECENT_CHATS_SHOWN = 5;
 // A one-letter query can match thousands of chats and every listed row renders, so the window lists the newest matches only.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
 const MATCHING_CHATS_SHOWN = 20;
-const NO_TAGS: readonly string[] = Object.freeze([]);
 const ICON_CLASS = "tw-size-4";
 
 type SearchPlugin = Pick<
@@ -89,7 +84,8 @@ function action(
     id,
     icon,
     title,
-    tags: NO_TAGS,
+    project: null,
+    archived: false,
     time: null,
     meta: "Action",
     body,
@@ -163,6 +159,11 @@ export async function createCopilotSearchHome(
   const newChatWhere = homeChat
     ? newChatWho(teammateBySlug.get(homeChat.agentSlug ?? ""), homeChat.projectId)
     : newChatWho(homeTeammate, homeProjectId);
+  const live = {
+    waiting: manager.getWaitingChatIds(),
+    running: manager.getRunningChatIds(),
+    attention: manager.getAttentionChatIds(),
+  };
 
   const chatEntry = (chat: ChatHistoryItem): CopilotSearchEntry => {
     const teammate = chat.agent ? teammateBySlug.get(chat.agent) : undefined;
@@ -175,12 +176,13 @@ export async function createCopilotSearchHome(
         <CopilotBrandIcon className={ICON_CLASS} />
       ),
       title: chat.title,
-      tags: [...(project ? [project] : []), ...(isArchived(chat) ? [ARCHIVED_CHAT_TAG] : [])],
+      project: project || null,
+      archived: isArchived(chat),
       time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
       meta: [
         teammate?.name ?? "Copilot",
         DateTime.fromJSDate(chat.lastAccessedAt).toRelative(),
-        ...(chat.needsAttention ? ["needs you"] : []),
+        ...(needsYou(chat, live) ? ["needs you"] : []),
       ].join(" · "),
       body: chat.reply?.text || null,
       run: () => void plugin.loadChatById(chat.id).catch(reportFailure("open the chat")),
@@ -210,7 +212,7 @@ export async function createCopilotSearchHome(
       "new-chat",
       <MessageSquarePlus className={ICON_CLASS} />,
       "New chat",
-      `Starts a chat with ${newChatWhere}. Type a message here to send it as the chat's first message.`,
+      `Starts a chat with ${newChatWhere}.`,
       startNewChat
     ),
     // A license without Copilot Teammates cannot make a teammate, so the window offers New teammate only when the feature is there.
@@ -233,7 +235,11 @@ export async function createCopilotSearchHome(
       "Makes a project and starts a chat in it.",
       () =>
         new NewProjectModal(plugin.app, async (name) => {
-          await createProjectAndEnter(plugin.app, manager, name);
+          const projectId = await createNamedProject(plugin.app, name);
+          // The home moves its empty chat to the project its next chat starts in, so the new project is made that one first.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+          rememberLastProject(projectId);
+          await manager.enterProject(projectId);
           await plugin.activateAgentView();
         }).open()
     ),
@@ -252,19 +258,6 @@ export async function createCopilotSearchHome(
       (ownerWindow) => plugin.openCopilotSettings(ownerWindow)
     ),
   ];
-
-  const newChatWith = (words: string) =>
-    action(
-      `new-chat:${words}`,
-      <MessageSquarePlus className={ICON_CLASS} />,
-      `New chat: ${words}`,
-      `Starts a chat with ${newChatWhere} and sends “${words}”.`,
-      async () => {
-        const session = await startNewChat();
-        await session.ready;
-        manager.getChatUIState(session.internalId)?.sendMessage(words);
-      }
-    );
 
   const newChatIn = (project: ProjectConfig) =>
     action(
@@ -296,7 +289,6 @@ export async function createCopilotSearchHome(
       query
         ? [
             ...ownActions.filter(({ title }) => includes(title, query)),
-            newChatWith(query),
             ...projects.filter(({ name }) => includes(name, query)).map(newChatIn),
           ]
         : ownActions,

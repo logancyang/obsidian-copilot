@@ -90,6 +90,7 @@ const mockChatProject = jest.fn(
   )
 );
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
+let mockProfileAgent: { slug: string } | null = null;
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as NonNullable<
@@ -102,6 +103,7 @@ const FEATURES: CopilotHomeFeatures = {
   useProfile: (options) => {
     mockProfileOptions(options);
     return {
+      agent: mockProfileAgent,
       open: mockOpenProfile,
       openChat: mockOpenChat,
       cover: (chat) => chat,
@@ -331,6 +333,7 @@ describe("CopilotHome", () => {
     mockWaiting = NO_IDS;
     mockQuietMs = 48 * HOUR;
     jest.useFakeTimers({ now: NOW });
+    mockProfileAgent = null;
   });
 
   afterEach(() => {
@@ -421,6 +424,12 @@ describe("CopilotHome", () => {
       });
       expect(chatViewProps().controls).not.toHaveProperty("chatHistoryItems");
       expect(chatViewProps().controls).not.toHaveProperty("onLoadChat");
+    });
+
+    it(`ends the chat controls 8 px in from the pane's right edge, in line with the input, as board Ver2A-Chat-Project draws them (${ISSUE_1137})`, () => {
+      renderHome(true);
+
+      expect(chatViewProps().controls?.className).toBe("tw-pr-2");
     });
 
     it("hands the chat view the open chat's project and its folder, so a file attached in a project chat is kept with the project, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
@@ -1249,6 +1258,72 @@ describe("CopilotHome", () => {
       rerender(false);
       expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
       expect(filterIsBlue()).toBe(true);
+    });
+
+    function listManyChats(): void {
+      mockTeammates = COCO_AND_MAYA;
+      HISTORY.chatHistoryItems = Array.from({ length: 200 }, (_, i) =>
+        listedChat({
+          id: `chats/many-${i}.md`,
+          title: `Chat ${i}`,
+          agent: i % 2 ? "coco" : "maya",
+          lastAccessedAt: new Date(NOW - i * 60_000),
+        })
+      );
+    }
+    const homeList = () => document.querySelector("[data-recent-chat-list]") as HTMLElement;
+    const mountedCards = () => homeList().querySelectorAll("[data-recent-chat-card]").length;
+
+    it(`starts the list from its first step at the top when the filter changes, so a pick made deep in a long list mounts one step of chats instead of every step the last list had loaded (${ISSUE_1138})`, () => {
+      listManyChats();
+      renderHome(false);
+      act(() => reachListEnd());
+      act(() => reachListEnd());
+      expect(mountedCards()).toBe(150);
+      homeList().scrollTop = 4000;
+
+      pickFilter("Maya");
+
+      expect(mountedCards()).toBe(50);
+      expect(homeList().scrollTop).toBe(0);
+      expect(homeList().querySelector("[data-recent-chat-card]")?.textContent).toMatch(/^Chat 0/);
+    });
+
+    it(`keeps the list's loaded steps and place when a chat arrives, a reply lands or the saved filter is restored at startup, since only a change of the filter starts the list over (${ISSUE_1138})`, () => {
+      listManyChats();
+      mockVaultStorage.set("copilot:home-chat-filter:v1", { teammate: "maya", project: null });
+      const { rerender } = renderHome(false);
+      act(() => reachListEnd());
+      const list = homeList();
+      list.scrollTop = 1200;
+      expect(mountedCards()).toBe(100);
+
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          id: "chats/new.md",
+          title: "New chat",
+          agent: "maya",
+          lastAccessedAt: new Date(NOW),
+        }),
+        ...HISTORY.chatHistoryItems,
+      ];
+      mockRunning = new Set(["chats/many-0.md"]);
+      rerender(false);
+
+      expect(homeList()).toBe(list);
+      expect(list.scrollTop).toBe(1200);
+      expect(mountedCards()).toBe(100);
+    });
+
+    it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      mockProfileAgent = { slug: "leo" };
+      const { rerender } = renderHome(false);
+      expect(mockFocusInput).not.toHaveBeenCalled();
+
+      mockProfileAgent = null;
+      rerender(false);
+
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {

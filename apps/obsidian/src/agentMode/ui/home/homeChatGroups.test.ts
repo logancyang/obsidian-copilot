@@ -3,6 +3,7 @@ import {
   chatLastMessageAt,
   groupHomeChats,
   homeChatStatus,
+  needsYou,
   splitQuietChats,
   type LiveChatIds,
 } from "@/agentMode/ui/home/homeChatGroups";
@@ -57,6 +58,18 @@ describe("homeChatGroups", () => {
 
     it("reads a read chat that is neither running nor waiting as idle", () => {
       expect(homeChatStatus(chat("a"), live())).toBe("idle");
+    });
+  });
+
+  describe("needsYou()", () => {
+    it("says a chat waiting on the user or holding an unread reply needs them", () => {
+      expect(needsYou(chat("a"), live({ waiting: new Set(["a"]) }))).toBe(true);
+      expect(needsYou(chat("a", { unread: true }), live())).toBe(true);
+    });
+
+    it("says a running chat or a read idle chat does not need the user", () => {
+      expect(needsYou(chat("a", { unread: true }), live({ running: new Set(["a"]) }))).toBe(false);
+      expect(needsYou(chat("a"), live())).toBe(false);
     });
   });
 

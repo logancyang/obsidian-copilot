@@ -1,6 +1,7 @@
+import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
 import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { cn } from "@/lib/utils";
-import { CircleX, File, LoaderCircle, Search } from "lucide-react";
+import { Archive, CircleX, File, LoaderCircle, Search } from "lucide-react";
 import React, { useEffect, useId, useRef } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
@@ -17,7 +18,8 @@ export interface CopilotSearchEntry {
   readonly id: string;
   readonly icon: React.ReactNode;
   readonly title: string;
-  readonly tags: readonly string[];
+  readonly project: string | null;
+  readonly archived: boolean;
   readonly time: string | null;
   readonly meta: string;
   readonly body: string | null;
@@ -170,13 +172,15 @@ function EntryRowText({ entry }: { entry: CopilotSearchEntry }) {
       <span className={ICON_BOX_CLASS}>{entry.icon}</span>
       <span className="tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-2">
         <span className="tw-truncate tw-text-normal">{entry.title}</span>
-        {entry.tags.map((tag) => (
-          <span key={tag} className={cn(BADGE_CLASS, "tw-rounded-[3px]")}>
-            {tag}
-          </span>
-        ))}
+        {entry.project && <ChatProjectTag name={entry.project} />}
         {entry.time && (
-          <span className="tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted">
+          <span className="tw-ml-auto tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-2 tw-text-ui-smaller tw-text-muted">
+            {entry.archived && (
+              <span className="tw-flex tw-text-faint tw-opacity-60">
+                <Archive aria-hidden="true" className="tw-size-3" />
+                <span className="tw-sr-only">Archived</span>
+              </span>
+            )}
             {entry.time}
           </span>
         )}
@@ -318,6 +322,11 @@ export function CopilotSearchDialog({
         0
       )
     : rows.length;
+  const entryCount =
+    groups?.reduce(
+      (count, { content }) => count + ("entries" in content ? content.entries.length : 0),
+      0
+    ) ?? 0;
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
 
@@ -415,7 +424,9 @@ export function CopilotSearchDialog({
               loading && !groups && "tw-opacity-60"
             )}
           >
-            {groups ? (
+            {(groups ? groups.length === 0 : rows.length === 0) ? (
+              <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
+            ) : groups ? (
               <SearchGroups
                 id={id}
                 groups={groups}
@@ -423,8 +434,6 @@ export function CopilotSearchDialog({
                 onHighlight={onHighlight}
                 onChoose={onChoose}
               />
-            ) : rows.length === 0 ? (
-              <div className="tw-px-3 tw-py-6 tw-text-muted">{emptyText}</div>
             ) : (
               rows.map((row, index) => (
                 <SearchOption
@@ -452,7 +461,9 @@ export function CopilotSearchDialog({
       <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">
         <KeyHint keys="↑↓" action="to navigate" />
         <KeyHint keys="↵" action="to open" />
-        <KeyHint keys={`${modKey}↵`} action="to open in new tab" />
+        {/* Chats and actions open in Copilot Chat rather than a workspace tab, so only a note offers a new tab.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1142 */}
+        {activeIndex >= entryCount && <KeyHint keys={`${modKey}↵`} action="to open in new tab" />}
         <KeyHint keys="esc" action="to dismiss" />
       </div>
     </div>

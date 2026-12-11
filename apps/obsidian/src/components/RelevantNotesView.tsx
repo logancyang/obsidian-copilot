@@ -36,10 +36,24 @@ export default class RelevantNotesView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    this.root = createPluginRoot(this.containerEl.children[1], this.app);
+    this.content().tabIndex = -1;
+    this.root = createPluginRoot(this.content(), this.app);
     this.renderView();
 
     registerActiveLeafChangeBridge(this, this.eventTarget);
+  }
+
+  // Obsidian activates the pane with focus, yet with no note open the pane has no control to take it, so the keyboard
+  // stayed on the page: https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+  setEphemeralState(state: unknown): void {
+    super.setEphemeralState(state);
+    if ((state as { focus?: unknown } | null)?.focus === true) {
+      this.content().focus({ preventScroll: true });
+    }
+  }
+
+  private content(): HTMLElement {
+    return this.containerEl.children[1] as HTMLElement;
   }
 
   private renderView(): void {

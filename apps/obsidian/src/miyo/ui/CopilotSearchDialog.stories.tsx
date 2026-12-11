@@ -105,7 +105,8 @@ function actionEntry(title: string, icon: React.ReactNode, body: string): Copilo
     id: title,
     icon,
     title,
-    tags: [],
+    project: null,
+    archived: false,
     time: null,
     meta: "Action",
     body,
@@ -116,15 +117,17 @@ function actionEntry(title: string, icon: React.ReactNode, body: string): Copilo
 function chatEntry(
   title: string,
   icon: React.ReactNode,
-  tags: readonly string[],
+  project: string | null,
   time: string,
-  meta: string
+  meta: string,
+  archived = false
 ): CopilotSearchEntry {
   return {
     id: title,
     icon,
     title,
-    tags,
+    project,
+    archived,
     time,
     meta,
     body: "Cut the settings tour and the second demo. That lands at 84 seconds, and the opening still has room for the before and after shot.",
@@ -136,7 +139,7 @@ const ACTIONS: readonly CopilotSearchEntry[] = [
   actionEntry(
     "New chat",
     <MessageSquarePlus className="tw-size-4" />,
-    "Starts a chat with Copilot. Type a message here to send it as the chat's first message."
+    "Starts a chat with Copilot."
   ),
   actionEntry(
     "New teammate",
@@ -157,10 +160,10 @@ const ACTIONS: readonly CopilotSearchEntry[] = [
 ];
 
 const RECENT_CHATS: readonly CopilotSearchEntry[] = [
-  chatEntry("Draft the release announcement", CHEN, ["Fall launch"], "2m", "Chen · 2 minutes ago"),
-  chatEntry("What to cut from the launch video", MAYA, [], "12m", "Maya · 12 minutes ago"),
-  chatEntry("Summarize last week's user interviews", MAYA, [], "now", "Maya · 30 seconds ago"),
-  chatEntry("Pricing page copy", CHEN, ["Fall launch"], "1h", "Chen · 1 hour ago"),
+  chatEntry("Draft the release announcement", CHEN, "Fall launch", "2m", "Chen · 2 minutes ago"),
+  chatEntry("What to cut from the launch video", MAYA, null, "12m", "Maya · 12 minutes ago"),
+  chatEntry("Summarize last week's user interviews", MAYA, null, "now", "Maya · 30 seconds ago"),
+  chatEntry("Pricing page copy", CHEN, "Fall launch", "1h", "Chen · 1 hour ago"),
 ];
 
 const RECENTLY_EDITED: readonly CopilotSearchRow[] = [
@@ -191,21 +194,16 @@ const LAUNCH_CHATS: readonly CopilotSearchEntry[] = [
   chatEntry(
     "What to cut from the launch video",
     MAYA,
-    [],
+    null,
     "12m",
     "Maya · 12 minutes ago · needs you"
   ),
-  chatEntry("Launch video plan", CHEN, ["Fall launch"], "1d", "Chen · 1 day ago"),
-  chatEntry("Launch email draft", CHEN, ["Archived"], "3d", "Chen · 3 days ago"),
-  chatEntry("Launch risks review", MAYA, ["Archived"], "1w", "Maya · 1 week ago"),
+  chatEntry("Launch video plan", CHEN, "Fall launch", "1d", "Chen · 1 day ago"),
+  chatEntry("Launch email draft", CHEN, null, "3d", "Chen · 3 days ago", true),
+  chatEntry("Launch risks review", MAYA, null, "1w", "Maya · 1 week ago", true),
 ];
 
 const LAUNCH_ACTIONS: readonly CopilotSearchEntry[] = [
-  actionEntry(
-    "New chat: launch",
-    <MessageSquarePlus className="tw-size-4" />,
-    "Starts a chat with Copilot and sends “launch”."
-  ),
   actionEntry(
     "New chat in Fall launch",
     <Folder className="tw-size-4" />,
@@ -402,21 +400,14 @@ export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
   },
 };
 
-const NEW_CHAT_ZEBRA = actionEntry(
-  "New chat: zebra crossing",
-  <MessageSquarePlus className="tw-size-4" />,
-  "Starts a chat with Copilot and sends “zebra crossing”."
-);
-
 export const NewHomeNothingMatches: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...HOME_ARGS, query: "zebra crossing", groups: [], emptyText: "No results." },
+};
+
+export const NewHomeOnlyNotesMatch: StoryObj<CopilotSearchDialogProps> = {
   args: {
     ...HOME_ARGS,
-    query: "zebra crossing",
-    groups: [
-      { heading: "Chats", content: { message: "No chats match." } },
-      { heading: "Actions", content: { entries: [NEW_CHAT_ZEBRA] } },
-      { heading: "Notes", content: { message: "No matching notes." } },
-    ],
-    previewEntry: NEW_CHAT_ZEBRA,
+    query: "shot list",
+    groups: [{ heading: "Notes", content: { notes: LAUNCH_NOTES.slice(2) } }],
   },
 };

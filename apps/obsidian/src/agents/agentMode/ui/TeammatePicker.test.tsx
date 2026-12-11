@@ -142,13 +142,24 @@ describe("TeammatePicker", () => {
       expect(screen.queryByRole("menu")).toBeNull();
     });
 
-    it(`opens the New teammate dialog from the menu's last row (${ISSUE})`, () => {
-      const { teammates: home } = renderPicker();
+    it(`opens the New teammate dialog from the menu's last row once the menu has left the page, with the keyboard on the teammate button so closing the dialog hands it back there (${ISSUE})`, async () => {
+      const opened: [Element | null, Element | null][] = [];
+      renderPicker({
+        teammates: teammates({
+          newAgent: {
+            onClick: jest.fn(() =>
+              opened.push([document.querySelector("[role=menu]"), document.activeElement])
+            ),
+          },
+        }),
+      });
       openMenu("Maya");
 
       fireEvent.click(screen.getByRole("menuitem", { name: "New teammate" }));
 
-      expect(home.newAgent?.onClick).toHaveBeenCalled();
+      await waitFor(() =>
+        expect(opened).toEqual([[null, screen.getByRole("button", { name: "Maya" })]])
+      );
     });
 
     it(`offers Pin, Set as default and Edit profile under each row's More actions (${ISSUE})`, () => {

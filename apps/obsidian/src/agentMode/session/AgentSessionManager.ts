@@ -383,6 +383,15 @@ export class AgentSessionManager {
     if (this.disposed) return;
     const prevRecords = this.previousProjectRecords;
     this.previousProjectRecords = nextRecords;
+    // The new home lists only chats whose project exists, so a project added or deleted reloads its lists:
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1145
+    const prevIds = new Set(prevRecords.map((record) => record.project.id));
+    if (
+      nextRecords.length !== prevRecords.length ||
+      nextRecords.some((record) => !prevIds.has(record.project.id))
+    ) {
+      this.markHistoryChanged();
+    }
 
     for (const nextRecord of nextRecords) {
       const prevRecord = prevRecords.find((r) => r.project.id === nextRecord.project.id);
@@ -492,7 +501,10 @@ export class AgentSessionManager {
       ? mergeChatHistoryItems(markdownEntries, await index.getEntries())
       : markdownEntries.map((e) => e.item);
     // The new home lists archived projects' chats like any other: https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-    return scope === EVERY_CHAT_SCOPE ? merged : this.hideArchivedProjectChats(merged);
+    if (scope !== EVERY_CHAT_SCOPE) return this.hideArchivedProjectChats(merged);
+    // A chat whose project was deleted cannot be opened, so the new home leaves it out of every list:
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1145
+    return merged.filter((item) => !item.projectId || getCachedProjectRecordById(item.projectId));
   }
 
   // The global view drops every chat of an archived project; the project's own view still lists them.
