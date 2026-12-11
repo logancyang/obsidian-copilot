@@ -4,8 +4,10 @@ import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { createCopilotSearchHome } from "@/agentMode/copilotSearchSources";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
+import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import type { ProjectFileRecord } from "@/projects/type";
 import { createProjectAndEnter } from "@/projects/ui/AgentProjectCreateForm";
@@ -33,6 +35,7 @@ jest.mock("@/projects/state", () => ({
   getCachedProjectRecords: jest.fn(),
   getCachedProjectRecordById: jest.fn(),
 }));
+jest.mock("@/projects/newChatProject", () => ({ rememberLastProject: jest.fn() }));
 jest.mock("@/projects/ui/AgentProjectCreateForm", () => ({
   ...jest.requireActual("@/projects/ui/AgentProjectCreateForm"),
   createProjectAndEnter: jest.fn().mockResolvedValue(undefined),
@@ -106,11 +109,11 @@ function setUp(
   jest.mocked(startCustomAgentChat).mockResolvedValue(session as never);
   const manager = {
     getChatHistoryItems: jest.fn(async (scope?: string) =>
-      scope === ARCHIVED_PROJECT.project.id ? [OLD_PROJECT_CHAT] : chats
+      scope === EVERY_CHAT_SCOPE ? [...chats, OLD_PROJECT_CHAT] : []
     ),
     createSession: jest.fn().mockResolvedValue(session),
     getChatUIState: jest.fn(() => ({ sendMessage })),
-    enterProject: jest.fn().mockResolvedValue(undefined),
+    openProjectLanding: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn(() => fakeSession()),
     getActiveProjectId: jest.fn(() => "__global__"),
     getRunningChatIds: jest.fn((): ReadonlySet<string> => new Set()),
@@ -184,6 +187,7 @@ describe("copilotSearchSources", () => {
       expect(titles(home.chats(""))).toEqual([
         "What to cut from the launch video",
         "Launch video plan",
+        "Launch retro",
         "Pricing page copy",
       ]);
     });
@@ -195,11 +199,13 @@ describe("copilotSearchSources", () => {
       expect(titles(home.chats(""))).toEqual(["Chat 0", "Chat 1", "Chat 2", "Chat 3", "Chat 4"]);
     });
 
-    it(`matches the typed words against every chat's title, archived chats and the chats of archived projects included and marked Archived, newest first (${ISSUE})`, async () => {
-      const home = await setUp().load();
+    it(`matches the typed words against every chat's title in one load of every chat, marking Archived only the chats the home lists under History, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
+      const { manager, load } = setUp();
+      const home = await load();
 
       const matches = home.chats("launch");
 
+      expect(manager.getChatHistoryItems.mock.calls).toEqual([[EVERY_CHAT_SCOPE]]);
       expect(titles(matches)).toEqual([
         "What to cut from the launch video",
         "Launch video plan",
@@ -209,7 +215,7 @@ describe("copilotSearchSources", () => {
       expect(matches.map(({ tags }) => tags)).toEqual([
         [],
         ["Fall launch"],
-        ["Old launch", "Archived"],
+        ["Old launch"],
         ["Archived"],
       ]);
     });
@@ -418,19 +424,19 @@ describe("copilotSearchSources", () => {
       expect(alone.sendMessage).toHaveBeenCalledWith("zebra");
     });
 
-    it(`enters the project from New chat in a project, and starts another chat there when the project's open chat already has messages (${ISSUE})`, async () => {
+    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing, after making it the project the home starts new chats in, so the home keeps the chat there (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp();
       const home = await load();
-      const newChatInFall = named(home.actions("fall"), "New chat in Fall launch");
 
-      await run(newChatInFall);
-      expect(manager.enterProject).toHaveBeenCalledWith("fall");
+      await run(named(home.actions("fall"), "New chat in Fall launch"));
+
       expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(rememberLastProject).toHaveBeenCalledWith("fall");
+      expect(manager.openProjectLanding).toHaveBeenCalledWith("fall");
+      expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
+        manager.openProjectLanding.mock.invocationCallOrder[0]
+      );
       expect(manager.createSession).not.toHaveBeenCalled();
-
-      manager.getActiveSession.mockReturnValue(fakeSession(true));
-      await run(newChatInFall);
-      expect(manager.createSession).toHaveBeenCalledTimes(1);
     });
 
     it("runs Open Relevant Notes and Copilot settings through Copilot's own commands, opening settings in the window the search was in", async () => {

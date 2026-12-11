@@ -6,6 +6,7 @@ import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { defaultTeammate } from "@/agents/ui/useAgentHomeSelection";
 import { listBackendDescriptors } from "@/agentMode/backends/registry";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { isChatArchived } from "@/agentMode/ui/chatSearch";
 import { splitQuietChats } from "@/agentMode/ui/home/homeChatGroups";
@@ -18,6 +19,7 @@ import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import type { CopilotSearchHome } from "@/miyo/CopilotSearchModal";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
+import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import {
   AgentProjectCreateForm,
@@ -100,20 +102,10 @@ export async function createCopilotSearchHome(
   manager: AgentSessionManager,
   teammates: CustomAgentStore
 ): Promise<CopilotSearchHome> {
-  const allProjects = getCachedProjectRecords().map(({ project }) => project);
-  const projects = allProjects.filter((project) => project.archivedAt === undefined);
-  const archivedProjects = allProjects.filter((project) => project.archivedAt !== undefined);
-  // Every chat is searchable, and the all-chats list leaves out an archived project's chats, so they are loaded per project and count as archived.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const archivedProjectChats = await Promise.all(
-    archivedProjects.map(async (project) =>
-      (await manager.getChatHistoryItems(project.id)).map((chat) => ({
-        ...chat,
-        archivedAt: chat.archivedAt ?? project.archivedAt,
-      }))
-    )
-  );
-  const chats = [...(await manager.getChatHistoryItems()), ...archivedProjectChats.flat()].sort(
+  const projects = getCachedProjectRecords()
+    .map(({ project }) => project)
+    .filter((project) => project.archivedAt === undefined);
+  const chats = [...(await manager.getChatHistoryItems(EVERY_CHAT_SCOPE))].sort(
     (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
   );
   const { agentMode } = getSettings();
@@ -257,10 +249,10 @@ export async function createCopilotSearchHome(
       `Starts a chat with Copilot in ${project.name}.`,
       async () => {
         await plugin.activateAgentView();
-        await manager.enterProject(project.id);
-        // Entering the project already open keeps its chat, so a chat that already has messages gets a new chat beside it.
+        // The home moves a new chat to the project its next chat starts in, so the project is made that one first.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-        if (manager.getActiveSession()?.hasUserVisibleMessages()) await manager.createSession();
+        rememberLastProject(project.id);
+        await manager.openProjectLanding(project.id);
       }
     );
 
