@@ -636,6 +636,17 @@ describe("CopilotHome", () => {
       expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
     });
 
+    it(`keeps the agent of a chat archived by hand running while it answers a message just sent in it, before the list learns the message unarchived it, so leaving at once cannot stop the reply (${ISSUE_1135})`, () => {
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+      mockRunning = new Set(["chats/hand.md"]);
+
+      renderHome(false);
+
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+    });
+
     it(`keeps a chat whose note is in Obsidian's Bookmarks listed with a week-old reply, and its agent running, beside an unbookmarked one that ages out (${ISSUE_1135})`, () => {
       const { app } = makeBookmarksApp([chatBookmark(1_000)], {
         "chats/kept.md": 1_000,
