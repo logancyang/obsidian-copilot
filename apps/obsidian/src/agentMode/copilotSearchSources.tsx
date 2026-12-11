@@ -7,7 +7,6 @@ import { listBackendDescriptors } from "@/agentMode/backends/registry";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { isChatArchived } from "@/agentMode/ui/chatSearch";
 import type { ProjectConfig } from "@/aiParams";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ReactModal } from "@/components/modals/ReactModal";
@@ -95,6 +94,10 @@ function action(
   };
 }
 
+function isArchived(chat: ChatHistoryItem): boolean {
+  return chat.archivedAt !== undefined;
+}
+
 function includes(name: string, query: string): boolean {
   return name.toLowerCase().includes(query.toLowerCase());
 }
@@ -127,7 +130,7 @@ export async function createCopilotSearchHome(
         <CopilotBrandIcon className={ICON_CLASS} />
       ),
       title: chat.title,
-      tags: [...(project ? [project] : []), ...(isChatArchived(chat) ? [ARCHIVED_CHAT_TAG] : [])],
+      tags: [...(project ? [project] : []), ...(isArchived(chat) ? [ARCHIVED_CHAT_TAG] : [])],
       time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
       meta: [
         teammate?.name ?? "Copilot",
@@ -234,8 +237,8 @@ export async function createCopilotSearchHome(
       }
     );
 
-  const current = chats.filter((chat) => !isChatArchived(chat));
-  const archived = chats.filter(isChatArchived);
+  const current = chats.filter((chat) => !isArchived(chat));
+  const archived = chats.filter(isArchived);
   const matching = (query: string) =>
     [...current, ...archived].filter(({ title }) => includes(title, query));
 
