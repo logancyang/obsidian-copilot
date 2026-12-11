@@ -10,7 +10,7 @@ import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
 import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import type { ProjectFileRecord } from "@/projects/type";
-import { createProjectAndEnter } from "@/projects/ui/AgentProjectCreateForm";
+import { createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { App } from "obsidian";
 import React, { type ReactElement } from "react";
@@ -33,7 +33,7 @@ jest.mock("@/projects/state", () => ({
 jest.mock("@/projects/newChatProject", () => ({ rememberLastProject: jest.fn() }));
 jest.mock("@/projects/ui/AgentProjectCreateForm", () => ({
   ...jest.requireActual("@/projects/ui/AgentProjectCreateForm"),
-  createProjectAndEnter: jest.fn().mockResolvedValue(undefined),
+  createNamedProject: jest.fn().mockResolvedValue("spring"),
 }));
 
 const openedModals: Array<{ renderContent: (close: () => void) => ReactElement }> = [];
@@ -99,6 +99,7 @@ function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDE
     createSession: jest.fn().mockResolvedValue(session),
     getChatUIState: jest.fn(() => ({ sendMessage })),
     openProjectLanding: jest.fn().mockResolvedValue(undefined),
+    enterProject: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn(() => fakeSession()),
     getActiveProjectId: jest.fn(() => "__global__"),
   };
@@ -377,7 +378,7 @@ describe("copilotSearchSources", () => {
       expect(startCustomAgentChat).toHaveBeenCalledWith(expect.anything(), MAYA);
     });
 
-    it("asks for a project name from New project, then creates the project, enters it and shows Copilot Chat", async () => {
+    it(`asks for a project name from New project, then creates the project, makes it the project the home starts new chats in, enters it and shows Copilot Chat (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp();
 
       await run(named((await load()).actions(""), "New project"));
@@ -389,7 +390,12 @@ describe("copilotSearchSources", () => {
       fireEvent.click(screen.getByRole("button", { name: "Create" }));
       await act(() => jest.runAllTimersAsync());
 
-      expect(createProjectAndEnter).toHaveBeenCalledWith(plugin.app, manager, "Spring launch");
+      expect(createNamedProject).toHaveBeenCalledWith(plugin.app, "Spring launch");
+      expect(rememberLastProject).toHaveBeenCalledWith("spring");
+      expect(manager.enterProject).toHaveBeenCalledWith("spring");
+      expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
+        manager.enterProject.mock.invocationCallOrder[0]
+      );
       expect(plugin.activateAgentView).toHaveBeenCalled();
       expect(close).toHaveBeenCalled();
     });

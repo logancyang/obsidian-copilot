@@ -17,10 +17,7 @@ import type { CopilotSearchHome } from "@/miyo/CopilotSearchModal";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
 import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
-import {
-  AgentProjectCreateForm,
-  createProjectAndEnter,
-} from "@/projects/ui/AgentProjectCreateForm";
+import { AgentProjectCreateForm, createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { getSettings } from "@/settings/model";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
@@ -188,7 +185,11 @@ export async function createCopilotSearchHome(
       "Makes a project and starts a chat in it.",
       () =>
         new NewProjectModal(plugin.app, async (name) => {
-          await createProjectAndEnter(plugin.app, manager, name);
+          const projectId = await createNamedProject(plugin.app, name);
+          // The home moves its empty chat to the project its next chat starts in, so the new project is made that one first.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+          rememberLastProject(projectId);
+          await manager.enterProject(projectId);
           await plugin.activateAgentView();
         }).open()
     ),
