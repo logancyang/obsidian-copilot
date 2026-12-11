@@ -142,9 +142,18 @@ export function CopilotChatBar({
               // bar, and only its card takes clicks. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
               className="tw-pointer-events-none tw-z-popover tw-h-[var(--radix-popover-content-available-height)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
             >
-              <div className="tw-pointer-events-auto tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
-                {chats(closeList, roomEl)}
+              {/* The room counts its chats again whenever what it directly holds resizes, so the card sits in a
+                  full-height box and an empty mark as tall as 1rem plus the UI text size stands in for the font sizes,
+                  which re-count without a loop. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
+              <div className="tw-h-full">
+                <div className="tw-pointer-events-auto tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
+                  {chats(closeList, roomEl)}
+                </div>
               </div>
+              <span
+                aria-hidden
+                className="tw-invisible tw-absolute tw-left-0 tw-top-0 tw-h-[calc(1rem+var(--font-ui-medium))] tw-w-0"
+              />
             </PopoverPrimitive.Content>
           </div>
         </PopoverPrimitive.Anchor>
