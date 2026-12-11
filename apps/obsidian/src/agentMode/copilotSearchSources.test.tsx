@@ -1,4 +1,8 @@
-import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
+import {
+  agentBackend,
+  agentSetupProblem,
+  startCustomAgentChat,
+} from "@/agents/agentMode/agentChats";
 import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
@@ -18,7 +22,11 @@ import type { App } from "obsidian";
 import React, { type ReactElement } from "react";
 
 jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn() }));
-jest.mock("@/agents/agentMode/agentChats", () => ({ startCustomAgentChat: jest.fn() }));
+jest.mock("@/agents/agentMode/agentChats", () => ({
+  agentBackend: jest.fn(),
+  agentSetupProblem: jest.fn(),
+  startCustomAgentChat: jest.fn(),
+}));
 jest.mock("@/agents/customAgentsGate", () => ({ getCustomAgentsGate: jest.fn() }));
 jest.mock("@/agents/ui/CreateAgentModal", () => ({
   CreateAgentModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
@@ -98,6 +106,14 @@ function fakeSession(messages = false) {
   };
 }
 
+const HOME_EMPTY_CHAT = {
+  internalId: "home-chat",
+  projectId: "fall",
+  agentSlug: "coco",
+  ready: Promise.resolve(),
+  hasUserVisibleMessages: () => false,
+};
+
 const OLD_PROJECT_CHAT = chat("Launch retro", 2 * DAY, { projectId: "old" });
 
 function setUp(
@@ -114,8 +130,8 @@ function setUp(
     createSession: jest.fn().mockResolvedValue(session),
     getChatUIState: jest.fn(() => ({ sendMessage })),
     openProjectLanding: jest.fn().mockResolvedValue(undefined),
-    getActiveSession: jest.fn(() => fakeSession()),
-    getActiveProjectId: jest.fn(() => "__global__"),
+    getActiveSession: jest.fn((): object | null => fakeSession(true)),
+    setActiveSession: jest.fn(),
     getRunningChatIds: jest.fn((): ReadonlySet<string> => new Set()),
   };
   const plugin = {
@@ -157,6 +173,8 @@ describe("copilotSearchSources", () => {
     openedModals.length = 0;
     jest.useFakeTimers({ now: NOW });
     jest.mocked(getCustomAgentsGate).mockReturnValue("full");
+    jest.mocked(agentSetupProblem).mockReturnValue(null);
+    jest.mocked(agentBackend).mockReturnValue({ backendId: "claude" });
     withAgentMode(AUTO_ARCHIVE_OFF);
     jest.mocked(getCachedProjectRecords).mockReturnValue([FALL_LAUNCH, ARCHIVED_PROJECT]);
     jest
@@ -343,13 +361,13 @@ describe("copilotSearchSources", () => {
         "Open Relevant Notes": "Shows the notes related to the note you have open.",
         "Copilot settings": "Opens Copilot settings.",
         "New chat: fall": "Starts a chat with Maya and sends “fall”.",
-        "New chat in Fall launch": "Starts a chat with Copilot in Fall launch.",
+        "New chat in Fall launch": "Starts a chat with Maya in Fall launch.",
       });
     });
 
-    it(`names the open project in New chat's previews, since a new chat starts in the project the home has open (${ISSUE})`, async () => {
-      const { manager, load } = setUp();
-      manager.getActiveProjectId.mockReturnValue("fall");
+    it(`from inside a chat, names in New chat's previews and starts the chat where the home starts its next one: with the default teammate, in the project of the last chat started (${ISSUE})`, async () => {
+      withAgentMode({ ...AUTO_ARCHIVE_OFF, lastProject: "fall" });
+      const { manager, sendMessage, load } = setUp();
       const home = await load();
 
       expect(named(home.actions(""), "New chat").body).toBe(
@@ -357,6 +375,66 @@ describe("copilotSearchSources", () => {
       );
       expect(named(home.actions("zebra"), "New chat: zebra").body).toBe(
         "Starts a chat with Maya in Fall launch and sends “zebra”."
+      );
+      await run(named(home.actions("zebra"), "New chat: zebra"));
+      expect(manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "fall",
+        undefined,
+        undefined,
+        "maya"
+      );
+      expect(manager.setActiveSession).toHaveBeenCalledWith("new-session");
+      expect(sendMessage).toHaveBeenCalledWith("zebra");
+    });
+
+    it(`from inside a chat, names no project when the last chat's project has since been archived (${ISSUE})`, async () => {
+      withAgentMode({ ...AUTO_ARCHIVE_OFF, lastProject: "old" });
+      const home = await setUp().load();
+
+      expect(named(home.actions("zebra"), "New chat: zebra").body).toBe(
+        "Starts a chat with Maya and sends “zebra”."
+      );
+    });
+
+    it(`on the home's empty chat, names its teammate and project in New chat's previews, keeps that chat for New chat, and sends New chat's words from it (${ISSUE})`, async () => {
+      const { plugin, manager, sendMessage, load } = setUp(undefined, { agents: [MAYA, COCO] });
+      manager.getActiveSession.mockReturnValue(HOME_EMPTY_CHAT);
+      const home = await load();
+
+      expect(named(home.actions(""), "New chat").body).toBe(
+        "Starts a chat with Coco in Fall launch. Type a message here to send it as the chat's first message."
+      );
+      await run(named(home.actions(""), "New chat"));
+      await run(named(home.actions("zebra"), "New chat: zebra"));
+
+      expect(plugin.activateAgentView).toHaveBeenCalledTimes(2);
+      expect(manager.createSession).not.toHaveBeenCalled();
+      expect(manager.getChatUIState).toHaveBeenCalledWith("home-chat");
+      expect(sendMessage).toHaveBeenCalledWith("zebra");
+    });
+
+    it(`passes over a default teammate that cannot run on this device for the next teammate that can, as the home does (${ISSUE})`, async () => {
+      const gone = { ...MAYA, model: { baseModelId: "gone" } } as CustomAgent;
+      withAgentMode({ ...AUTO_ARCHIVE_OFF, defaultTeammate: "maya" });
+      jest
+        .mocked(agentSetupProblem)
+        .mockImplementation((_, model) =>
+          model === gone.model ? { kind: "model", modelName: "gone" } : null
+        );
+      const { manager, load } = setUp(undefined, { agents: [gone, COCO] });
+      const home = await load();
+
+      expect(named(home.actions("zebra"), "New chat: zebra").body).toBe(
+        "Starts a chat with Coco and sends “zebra”."
+      );
+      await run(named(home.actions("zebra"), "New chat: zebra"));
+      expect(manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "__global__",
+        undefined,
+        undefined,
+        "coco"
       );
     });
 
@@ -405,8 +483,13 @@ describe("copilotSearchSources", () => {
       await run(named(home.actions("zebra crossing"), "New chat: zebra crossing"));
 
       expect(plugin.activateAgentView).toHaveBeenCalled();
-      expect(startCustomAgentChat).toHaveBeenCalledWith(manager, MAYA);
-      expect(manager.createSession).not.toHaveBeenCalled();
+      expect(manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "__global__",
+        undefined,
+        undefined,
+        "maya"
+      );
       expect(manager.getChatUIState).toHaveBeenCalledWith("new-session");
       expect(sendMessage).toHaveBeenCalledWith("zebra crossing");
     });
@@ -415,12 +498,23 @@ describe("copilotSearchSources", () => {
       const withMaya = setUp();
       await run(named((await withMaya.load()).actions(""), "New chat"));
       expect(withMaya.plugin.activateAgentView).toHaveBeenCalled();
-      expect(startCustomAgentChat).toHaveBeenCalledWith(withMaya.manager, MAYA);
-      expect(withMaya.manager.createSession).not.toHaveBeenCalled();
+      expect(withMaya.manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "__global__",
+        undefined,
+        undefined,
+        "maya"
+      );
 
       const alone = setUp(undefined, { agents: [] });
       await run(named((await alone.load()).actions("zebra"), "New chat: zebra"));
-      expect(alone.manager.createSession).toHaveBeenCalledTimes(1);
+      expect(alone.manager.createSession).toHaveBeenCalledWith(
+        undefined,
+        "__global__",
+        undefined,
+        undefined,
+        undefined
+      );
       expect(alone.sendMessage).toHaveBeenCalledWith("zebra");
     });
 

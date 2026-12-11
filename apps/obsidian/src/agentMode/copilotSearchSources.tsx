@@ -1,11 +1,17 @@
-import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
-import type { CustomAgentStore } from "@/agents/CustomAgentStore";
+import {
+  agentBackend,
+  agentSetupProblem,
+  startCustomAgentChat,
+} from "@/agents/agentMode/agentChats";
+import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { defaultTeammate } from "@/agents/ui/useAgentHomeSelection";
 import { listBackendDescriptors } from "@/agentMode/backends/registry";
+import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { isChatArchived } from "@/agentMode/ui/chatSearch";
@@ -108,7 +114,8 @@ export async function createCopilotSearchHome(
   const chats = [...(await manager.getChatHistoryItems(EVERY_CHAT_SCOPE))].sort(
     (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
   );
-  const { agentMode } = getSettings();
+  const settings = getSettings();
+  const { agentMode } = settings;
   // A chat counts as archived wherever the home lists it under History, so one quiet for the auto-archive duration does too.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const aged = new Set(
@@ -123,21 +130,40 @@ export async function createCopilotSearchHome(
   const archived = (chat: ChatHistoryItem) => isChatArchived(chat, aged);
   const agents = teammates.getAgents();
   const teammateBySlug = new Map(agents.map((agent) => [agent.slug, agent]));
-  // A new chat from the window starts as one from the home does: with the default teammate when there is one, else Copilot.
+  // A new chat from the window starts where the home starts its next one: with the default teammate, or the next that can run here, in the project of the last chat started.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const newChatSlug = getCustomAgentsGate() === "full" ? defaultTeammate(agentMode, agents) : null;
-  const newChatTeammate = newChatSlug === null ? undefined : teammateBySlug.get(newChatSlug);
-  const startNewChat = async () => {
+  const homeTeammate =
+    getCustomAgentsGate() === "full"
+      ? [teammateBySlug.get(defaultTeammate(agentMode, agents) ?? ""), ...agents].find(
+          (agent) => agent && !agentSetupProblem(settings, agent.model)
+        )
+      : undefined;
+  const homeProjectId = projects.find(({ id }) => id === agentMode.lastProject)?.id ?? GLOBAL_SCOPE;
+  // On the home's empty chat the teammate and project above its input are already picked, so the window keeps that chat.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const active = manager.getActiveSession();
+  const homeChat = active?.hasUserVisibleMessages() === false ? active : null;
+  const startNewChat = async (): Promise<AgentSession> => {
     await plugin.activateAgentView();
-    return newChatTeammate
-      ? startCustomAgentChat(manager, newChatTeammate)
-      : manager.createSession();
+    if (homeChat) return homeChat;
+    const { backendId, seed } = homeTeammate ? agentBackend(manager, homeTeammate) : {};
+    const session = await manager.createSession(
+      backendId,
+      homeProjectId,
+      seed,
+      undefined,
+      homeTeammate?.slug
+    );
+    manager.setActiveSession(session.internalId);
+    return session;
   };
-  // A new chat starts in the project the home has open, so New chat's previews name it.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const openProject = getCachedProjectRecordById(manager.getActiveProjectId())?.project.name;
-  const newChatWith = newChatTeammate?.name ?? "Copilot";
-  const newChatWho = openProject ? `${newChatWith} in ${openProject}` : newChatWith;
+  const newChatWho = (teammate: CustomAgent | undefined, projectId: string) => {
+    const project = getCachedProjectRecordById(projectId)?.project.name;
+    return `${teammate?.name ?? "Copilot"}${project ? ` in ${project}` : ""}`;
+  };
+  const newChatWhere = homeChat
+    ? newChatWho(teammateBySlug.get(homeChat.agentSlug ?? ""), homeChat.projectId)
+    : newChatWho(homeTeammate, homeProjectId);
 
   const chatEntry = (chat: ChatHistoryItem): CopilotSearchEntry => {
     const teammate = chat.agent ? teammateBySlug.get(chat.agent) : undefined;
@@ -185,7 +211,7 @@ export async function createCopilotSearchHome(
       "new-chat",
       <MessageSquarePlus className={ICON_CLASS} />,
       "New chat",
-      `Starts a chat with ${newChatWho}. Type a message here to send it as the chat's first message.`,
+      `Starts a chat with ${newChatWhere}. Type a message here to send it as the chat's first message.`,
       startNewChat
     ),
     // A license without Copilot Teammates cannot make a teammate, so the window offers New teammate only when the feature is there.
@@ -233,7 +259,7 @@ export async function createCopilotSearchHome(
       `new-chat:${words}`,
       <MessageSquarePlus className={ICON_CLASS} />,
       `New chat: ${words}`,
-      `Starts a chat with ${newChatWho} and sends “${words}”.`,
+      `Starts a chat with ${newChatWhere} and sends “${words}”.`,
       async () => {
         const session = await startNewChat();
         await session.ready;
@@ -246,7 +272,7 @@ export async function createCopilotSearchHome(
       `new-chat-in:${project.id}`,
       <Folder className={ICON_CLASS} />,
       `New chat in ${project.name}`,
-      `Starts a chat with Copilot in ${project.name}.`,
+      `Starts a chat with ${newChatWho(homeTeammate, project.id)}.`,
       async () => {
         await plugin.activateAgentView();
         // The home moves a new chat to the project its next chat starts in, so the project is made that one first.
