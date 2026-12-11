@@ -931,6 +931,7 @@ describe("ProjectFilesView", () => {
       expect(document.querySelector("[data-copilot-drop-zone]")).toBeNull();
 
       chooseLinkKind("Folders");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
       act(() => {
         mockOpenPicker.mock.calls[0][1]("Work/Notes");
       });
@@ -939,6 +940,22 @@ describe("ProjectFilesView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Unlink Notes" }));
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Link context" }));
       await waitFor(() => expect(linkedNames()).toEqual(["Q3 retro.md"]));
+    });
+
+    it("opens a picker from Link context inside a chat on the Copilot home only once the keyboard is back on Link context, where Obsidian returns it when the picker closes — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", async () => {
+      const { vault } = linkedFixture();
+      renderView(vault, { inChat: true });
+      let focusedAtOpen: Element | null = null;
+      mockOpenPicker.mockImplementationOnce(() => {
+        focusedAtOpen = document.activeElement;
+      });
+
+      chooseLinkKind("Folders");
+
+      await waitFor(() =>
+        expect(mockOpenPicker).toHaveBeenCalledWith("folders", expect.anything())
+      );
+      expect(focusedAtOpen).toBe(screen.getByRole("button", { name: "Link context" }));
     });
 
     it("unlinks an item and leaves the original in the vault", async () => {

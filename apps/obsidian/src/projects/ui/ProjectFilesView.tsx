@@ -53,7 +53,15 @@ import {
   X,
 } from "lucide-react";
 import { App, Menu, Notice, TAbstractFile, TFile, TFolder } from "obsidian";
-import React, { createContext, useContext, useEffect, useId, useReducer, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 
 interface ProjectFileNode {
   kind: "file";
@@ -523,10 +531,13 @@ interface LinkContextMenuProps {
 }
 
 function LinkContextMenu({ onLink, compact = false }: LinkContextMenuProps): React.ReactElement {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const pickedRef = useRef<LinkKind | null>(null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={triggerRef}
           type="button"
           variant="ghost2"
           size="sm"
@@ -542,9 +553,26 @@ function LinkContextMenu({ onLink, compact = false }: LinkContextMenuProps): Rea
           Link context
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent
+        onCloseAutoFocus={(event) => {
+          const kind = pickedRef.current;
+          if (!kind) return;
+          pickedRef.current = null;
+          // Obsidian's pickers return the keyboard to what held it when they opened, so a picker opened from the closing menu would leave it on the page body.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+          event.preventDefault();
+          triggerRef.current?.focus();
+          onLink(kind);
+        }}
+      >
         {LINK_KINDS.map(({ kind, label, icon: Icon }) => (
-          <DropdownMenuItem key={kind} onSelect={() => onLink(kind)}>
+          <DropdownMenuItem
+            key={kind}
+            onSelect={() => {
+              if (compact) pickedRef.current = kind;
+              else onLink(kind);
+            }}
+          >
             <Icon />
             {label}
           </DropdownMenuItem>
