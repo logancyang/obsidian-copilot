@@ -245,6 +245,13 @@ function CopilotHomeInternal({
   // A chat opened from All chats replaces the home, and coming back from it starts at the home.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   if (!isLanding && view.page !== "home" && view.backTo === "home") setView(HOME_PAGE);
+  const [pageSessionId, setPageSessionId] = useState(sessionId);
+  // New chat, a teammate or a project picked in Copilot search shows its new chat on the home, from All chats and Archive too.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  if (pageSessionId !== sessionId) {
+    setPageSessionId(sessionId);
+    setView(HOME_PAGE);
+  }
   const allChats = view.page !== "home";
   const chatCovered = !isLanding && allChats;
   const chatLabel = useChatLabel(activeSession);
@@ -416,7 +423,8 @@ function CopilotHomeInternal({
     />
   );
   const openSettings = (ownerWindow: Window) => plugin.openCopilotSettings(ownerWindow);
-  const openSearch = safeAsyncHandler(() => plugin.openCopilotSearch());
+  const openSearch = safeAsyncHandler(() => plugin.openCopilotSearch("all"));
+  const searchChats = safeAsyncHandler(() => plugin.openCopilotSearch("chats"));
   const allChatsBackTo = view.page === "home" ? "home" : view.backTo;
   const allChatsPage = (input: React.ReactNode) => (
     <CopilotHomeLayout
@@ -424,7 +432,7 @@ function CopilotHomeInternal({
       below={
         <>
           <AllChatsSearchRow
-            search={<CopilotHomeSearchField onOpen={openSearch} />}
+            search={<CopilotHomeSearchField onOpen={searchChats} />}
             filter={
               <CopilotHomeFilter
                 filter={chatFilter}

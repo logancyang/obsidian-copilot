@@ -9,13 +9,11 @@ import { AgentFace } from "@/agents/ui/AgentFace";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { defaultTeammate } from "@/agents/ui/useAgentHomeSelection";
 import { listBackendDescriptors } from "@/agentMode/backends/registry";
-import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { needsYou } from "@/agentMode/ui/home/homeChatGroups";
-import type { ProjectConfig } from "@/aiParams";
+import { chatLastMessageAt, homeChatStatus, needsYou } from "@/agentMode/ui/home/homeChatGroups";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ReactModal } from "@/components/modals/ReactModal";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
@@ -33,10 +31,8 @@ import { DateTime } from "luxon";
 import { type App, Notice } from "obsidian";
 import React, { type ReactElement } from "react";
 
-const RECENT_CHATS_SHOWN = 5;
-// A one-letter query can match thousands of chats and every listed row renders, so the window lists the newest matches only.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-const MATCHING_CHATS_SHOWN = 20;
+export const NO_CHAT_PREVIEW =
+  "No preview for this chat. It was last answered in an older version of Copilot.";
 const ICON_CLASS = "tw-size-4";
 
 type SearchPlugin = Pick<
@@ -72,6 +68,13 @@ function reportFailure(what: string): (error: unknown) => void {
   };
 }
 
+function reported(
+  what: string,
+  run: (ownerWindow: Window) => unknown
+): (ownerWindow: Window) => void {
+  return (ownerWindow) => void (async () => run(ownerWindow))().catch(reportFailure(what));
+}
+
 function action(
   id: string,
   icon: React.ReactNode,
@@ -88,8 +91,7 @@ function action(
     time: null,
     meta: "Action",
     body,
-    run: (ownerWindow) =>
-      void (async () => run(ownerWindow))().catch(reportFailure(`run ${title}`)),
+    run: reported(`run ${title}`, run),
   };
 }
 
@@ -109,8 +111,13 @@ export async function createCopilotSearchHome(
   const projects = getCachedProjectRecords()
     .map(({ project }) => project)
     .filter((project) => project.archivedAt === undefined);
+  // Archived chats are listed in time order with the others, and only a tie in time puts the archived one after.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const chats = [...(await manager.getChatHistoryItems(EVERY_CHAT_SCOPE))].sort(
-    (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
+    (a, b) =>
+      chatLastMessageAt(b) - chatLastMessageAt(a) ||
+      Number(isArchived(a)) - Number(isArchived(b)) ||
+      a.id.localeCompare(b.id)
   );
   const settings = getSettings();
   const { agentMode } = settings;
@@ -125,31 +132,32 @@ export async function createCopilotSearchHome(
         )
       : undefined;
   const homeProjectId = projects.find(({ id }) => id === agentMode.lastProject)?.id ?? GLOBAL_SCOPE;
-  // On the home's empty chat the teammate and project above its input are already picked, so the window keeps that chat.
+  // On the home's empty chat the teammate and project above its input are already picked, so a new chat from the window starts with them.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const active = manager.getActiveSession();
   const homeChat = active?.hasUserVisibleMessages() === false ? active : null;
-  const startNewChat = async (): Promise<AgentSession> => {
-    await plugin.activateAgentView(false, !homeChat);
-    if (homeChat) return homeChat;
-    const { backendId, seed } = homeTeammate ? agentBackend(manager, homeTeammate) : {};
+  const homeWho = homeChat ? teammateBySlug.get(homeChat.agentSlug ?? "") : homeTeammate;
+  const homeWhere = homeChat?.projectId ?? homeProjectId;
+  // New chat and a teammate or project pick show a new chat on the home, from All chats too, with the cursor in its input, and the home's own empty chat gives way to it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const startOnHome = async (teammate: CustomAgent | undefined, projectId: string) => {
+    await plugin.activateAgentView(false, true);
+    const { backendId, seed } = teammate ? agentBackend(manager, teammate) : {};
     const session = await manager.createSession(
       backendId,
-      homeProjectId,
+      projectId,
       seed,
       undefined,
-      homeTeammate?.slug
+      teammate?.slug
     );
+    // The home moves the new chat it shows to the remembered project, so the project is remembered in the same step the new chat is shown, after the home's previous chat stops being shown.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    rememberLastProject(projectId);
     manager.setActiveSession(session.internalId);
-    return session;
+    if (homeChat) await manager.closeSession(homeChat.internalId);
   };
-  const newChatWho = (teammate: CustomAgent | undefined, projectId: string) => {
-    const project = getCachedProjectRecordById(projectId)?.project.name;
-    return `${teammate?.name ?? "Copilot"}${project ? ` in ${project}` : ""}`;
-  };
-  const newChatWhere = homeChat
-    ? newChatWho(teammateBySlug.get(homeChat.agentSlug ?? ""), homeChat.projectId)
-    : newChatWho(homeTeammate, homeProjectId);
+  const homeWhereProject = getCachedProjectRecordById(homeWhere)?.project.name;
+  const newChatWhere = `${homeWho?.name ?? "Copilot"}${homeWhereProject ? ` in ${homeWhereProject}` : ""}`;
   const live = {
     waiting: manager.getWaitingChatIds(),
     running: manager.getRunningChatIds(),
@@ -159,6 +167,11 @@ export async function createCopilotSearchHome(
   const chatEntry = (chat: ChatHistoryItem): CopilotSearchEntry => {
     const teammate = chat.agent ? teammateBySlug.get(chat.agent) : undefined;
     const project = chat.projectId && getCachedProjectRecordById(chat.projectId)?.project.name;
+    const lastMessageAt = chatLastMessageAt(chat);
+    const status = homeChatStatus(chat, live);
+    // A saved request outlives the agent that asked it, so as on the home's chat card it shows only while the chat still waits.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    const reply = chat.reply?.kind === "waiting" && status !== "waiting" ? undefined : chat.reply;
     return {
       id: chat.id,
       icon: teammate ? (
@@ -169,13 +182,17 @@ export async function createCopilotSearchHome(
       title: chat.title,
       project: project || null,
       archived: isArchived(chat),
-      time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
+      time: formatCompactRelativeTime(lastMessageAt),
       meta: [
         teammate?.name ?? "Copilot",
-        DateTime.fromJSDate(chat.lastAccessedAt).toRelative(),
+        ...(project ? [project] : []),
+        DateTime.fromMillis(lastMessageAt).toRelative(),
         ...(needsYou(chat, live) ? ["needs you"] : []),
       ].join(" · "),
-      body: chat.reply?.text || null,
+      // A chat last answered before Copilot saved each chat's last message has none to show, and the window never loads the chat to find one.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+      body: chat.reply ? reply?.text || null : NO_CHAT_PREVIEW,
+      bodyFaded: !chat.reply,
       run: () => void plugin.loadChatById(chat.id).catch(reportFailure("open the chat")),
     };
   };
@@ -204,7 +221,7 @@ export async function createCopilotSearchHome(
       <MessageSquarePlus className={ICON_CLASS} />,
       "New chat",
       `Starts a chat with ${newChatWhere}.`,
-      startNewChat
+      () => startOnHome(homeWho, homeWhere)
     ),
     // A license without Copilot Teammates cannot make a teammate, so the window offers New teammate only when the feature is there.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
@@ -250,38 +267,43 @@ export async function createCopilotSearchHome(
     ),
   ];
 
-  const newChatIn = (project: ProjectConfig) =>
-    action(
-      `new-chat-in:${project.id}`,
-      <Folder className={ICON_CLASS} />,
-      `New chat in ${project.name}`,
-      `Starts a chat with ${newChatWho(homeTeammate, project.id)}.`,
-      async () => {
-        await plugin.activateAgentView(false, true);
-        // The home moves a new chat to the project its next chat starts in, so the project is made that one first.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-        rememberLastProject(project.id);
-        await manager.openProjectLanding(project.id);
-      }
+  const teammateEntries = (getCustomAgentsGate() === "full" ? agents : []).map(
+    (agent): CopilotSearchEntry => ({
+      id: `teammate:${agent.slug}`,
+      icon: <AgentFace src={agent.faceSrc} size="s" />,
+      title: agent.name,
+      subtitle: agent.title || undefined,
+      project: null,
+      archived: false,
+      time: null,
+      meta: ["Teammate", agent.title].filter(Boolean).join(" · "),
+      body: `Starts a new chat with ${agent.name}.`,
+      run: reported(`start a chat with ${agent.name}`, () => startOnHome(agent, homeWhere)),
+    })
+  );
+  const projectEntries = [...projects]
+    .sort((a, b) => a.created - b.created)
+    .map(
+      (project): CopilotSearchEntry => ({
+        id: `project:${project.id}`,
+        icon: <Folder className={ICON_CLASS} />,
+        title: project.name,
+        project: null,
+        archived: false,
+        time: null,
+        meta: "Project",
+        body: `Starts a new chat in ${project.name} with ${homeWho?.name ?? "Copilot"}.`,
+        run: reported(`start a chat in ${project.name}`, () => startOnHome(homeWho, project.id)),
+      })
     );
 
-  const current = chats.filter((chat) => !isArchived(chat));
-  const archived = chats.filter(isArchived);
-  const matching = (query: string) =>
-    [...current, ...archived].filter(({ title }) => includes(title, query));
+  const chatEntries = chats.map(chatEntry);
 
   return {
     chats: (query) =>
-      (query
-        ? matching(query).slice(0, MATCHING_CHATS_SHOWN)
-        : current.slice(0, RECENT_CHATS_SHOWN)
-      ).map(chatEntry),
-    actions: (query) =>
-      query
-        ? [
-            ...ownActions.filter(({ title }) => includes(title, query)),
-            ...projects.filter(({ name }) => includes(name, query)).map(newChatIn),
-          ]
-        : ownActions,
+      chatEntries.filter((entry) => (query ? includes(entry.title, query) : !entry.archived)),
+    actions: (query) => ownActions.filter(({ title }) => includes(title, query)),
+    teammates: (query) => teammateEntries.filter(({ title }) => includes(title, query)),
+    projects: (query) => projectEntries.filter(({ title }) => includes(title, query)),
   };
 }

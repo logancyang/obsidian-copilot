@@ -6,23 +6,37 @@ import React, { useEffect, useId, useRef } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
 
+export type CopilotSearchType = "all" | "notes" | "chats" | "actions" | "teammates" | "projects";
+
+export const COPILOT_SEARCH_TYPES: readonly { type: CopilotSearchType; label: string }[] = [
+  { type: "all", label: "All" },
+  { type: "notes", label: "Notes" },
+  { type: "chats", label: "Chats" },
+  { type: "actions", label: "Actions" },
+  { type: "teammates", label: "Teammates" },
+  { type: "projects", label: "Projects" },
+];
+
 export interface CopilotSearchRow {
   readonly id: string;
   readonly name: string;
   readonly badge: string | null;
   readonly folder: string;
   readonly score: { readonly percent: number; readonly tone: AiScoreTone } | null;
+  readonly time?: string;
 }
 
 export interface CopilotSearchEntry {
   readonly id: string;
   readonly icon: React.ReactNode;
   readonly title: string;
+  readonly subtitle?: string;
   readonly project: string | null;
   readonly archived: boolean;
   readonly time: string | null;
   readonly meta: string;
   readonly body: string | null;
+  readonly bodyFaded?: boolean;
   run(ownerWindow: Window): void;
 }
 
@@ -30,7 +44,6 @@ export type CopilotSearchGroupContent =
   | { readonly entries: readonly CopilotSearchEntry[] }
   | { readonly notes: readonly CopilotSearchRow[] }
   | { readonly message: string }
-  | { readonly loading: true }
   | { readonly miyoSetup: MiyoSetup };
 
 export interface MiyoSetup {
@@ -48,7 +61,7 @@ function miyoSetupDescription(remote: boolean): string {
 }
 
 export interface CopilotSearchGroup {
-  readonly heading: string;
+  readonly heading: string | null;
   readonly content: CopilotSearchGroupContent;
 }
 
@@ -68,6 +81,8 @@ export interface CopilotSearchDialogProps {
   onChoose: (index: number, event: React.MouseEvent) => void;
   groups?: readonly CopilotSearchGroup[];
   previewEntry?: CopilotSearchEntry | null;
+  type?: CopilotSearchType;
+  onTypeChange?: (type: CopilotSearchType) => void;
 }
 
 // Obsidian's light-theme green and yellow read at about 2:1 on white, so the light theme darkens them toward the text color.
@@ -158,6 +173,11 @@ function NoteRowText({ row }: { row: CopilotSearchRow }) {
             {row.score.percent}%
           </span>
         )}
+        {row.time && (
+          <span className="tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted">
+            {row.time}
+          </span>
+        )}
       </div>
       {row.folder && (
         <div className="tw-truncate tw-text-ui-smaller tw-text-faint">{row.folder}</div>
@@ -167,31 +187,39 @@ function NoteRowText({ row }: { row: CopilotSearchRow }) {
 }
 
 function EntryRowText({ entry }: { entry: CopilotSearchEntry }) {
+  const line = (
+    <span className="tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-2">
+      <span className="tw-truncate tw-text-normal">{entry.title}</span>
+      {entry.project && <ChatProjectTag name={entry.project} />}
+      {entry.time && (
+        <span className="tw-ml-auto tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-2 tw-text-ui-smaller tw-text-muted">
+          {entry.archived && (
+            <span className="tw-flex tw-text-faint tw-opacity-60">
+              <Archive aria-hidden="true" className="tw-size-3" />
+              <span className="tw-sr-only">Archived</span>
+            </span>
+          )}
+          {entry.time}
+        </span>
+      )}
+    </span>
+  );
   return (
     <>
       <span className={ICON_BOX_CLASS}>{entry.icon}</span>
-      <span className="tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-2">
-        <span className="tw-truncate tw-text-normal">{entry.title}</span>
-        {entry.project && <ChatProjectTag name={entry.project} />}
-        {entry.time && (
-          <span className="tw-ml-auto tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-2 tw-text-ui-smaller tw-text-muted">
-            {entry.archived && (
-              <span className="tw-flex tw-text-faint tw-opacity-60">
-                <Archive aria-hidden="true" className="tw-size-3" />
-                <span className="tw-sr-only">Archived</span>
-              </span>
-            )}
-            {entry.time}
-          </span>
-        )}
-      </span>
+      {entry.subtitle ? (
+        <span className="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-px">
+          {line}
+          <span className="tw-truncate tw-text-ui-smaller tw-text-faint">{entry.subtitle}</span>
+        </span>
+      ) : (
+        line
+      )}
     </>
   );
 }
 
 const ROW_LINE_CLASS = "tw-items-center tw-gap-2.5 tw-rounded-[6px] tw-py-[7px]";
-const PLACEHOLDER_CLASS = "tw-block tw-rounded-[5px] tw-bg-modifier-hover";
-const PLACEHOLDER_WIDTHS = ["tw-w-[150px]", "tw-w-[110px]", "tw-w-[130px]"];
 
 interface SearchGroupsProps {
   id: string;
@@ -210,15 +238,16 @@ function SearchGroups({ id, groups, activeIndex, onHighlight, onChoose }: Search
     next += "notes" in content ? content.notes.length : 0;
     return (
       <div
-        key={heading}
+        key={heading ?? groupIndex}
         role="group"
-        aria-labelledby={`${id}-group-${groupIndex}`}
-        aria-busy={"loading" in content}
+        aria-labelledby={heading === null ? undefined : `${id}-group-${groupIndex}`}
         className="tw-flex tw-flex-col tw-gap-0.5"
       >
-        <div id={`${id}-group-${groupIndex}`} className={HEADING_CLASS}>
-          {heading}
-        </div>
+        {heading !== null && (
+          <div id={`${id}-group-${groupIndex}`} className={HEADING_CLASS}>
+            {heading}
+          </div>
+        )}
         {"entries" in content &&
           content.entries.map((entry, index) => (
             <SearchOption
@@ -244,16 +273,6 @@ function SearchGroups({ id, groups, activeIndex, onHighlight, onChoose }: Search
         {"message" in content && (
           <div className="tw-px-3 tw-pb-2 tw-pt-1.5 tw-text-muted">{content.message}</div>
         )}
-        {"loading" in content &&
-          PLACEHOLDER_WIDTHS.map((width) => (
-            <div key={width} className={cn("tw-flex tw-px-3", ROW_LINE_CLASS)}>
-              <span className={cn(PLACEHOLDER_CLASS, "tw-size-5 tw-shrink-0")} />
-              <span className="tw-flex tw-flex-col tw-gap-1.5">
-                <span className={cn(PLACEHOLDER_CLASS, "tw-h-2.5", width)} />
-                <span className={cn(PLACEHOLDER_CLASS, "tw-h-2 tw-w-16")} />
-              </span>
-            </div>
-          ))}
         {"miyoSetup" in content && (
           <div className="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-2 tw-pt-1.5 tw-leading-normal tw-text-muted">
             <span>{miyoSetupDescription(content.miyoSetup.remote)}</span>
@@ -279,7 +298,72 @@ function EntryPreview({ entry }: { entry: CopilotSearchEntry }) {
         <span className="tw-min-w-0">{entry.title}</span>
       </div>
       <div className="tw-mt-1 tw-text-ui-smaller tw-text-muted">{entry.meta}</div>
-      {entry.body && <p className="tw-mb-0 tw-mt-3 tw-whitespace-pre-wrap">{entry.body}</p>}
+      {entry.body && (
+        <p
+          className={cn(
+            "tw-mb-0 tw-mt-3 tw-whitespace-pre-wrap",
+            entry.bodyFaded && "tw-text-faint"
+          )}
+        >
+          {entry.body}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface TypeRowProps {
+  type: CopilotSearchType;
+  onTypeChange: (type: CopilotSearchType) => void;
+}
+
+function TypeRow({ type, onTypeChange }: TypeRowProps) {
+  const labelId = useId();
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const pickBeside = (index: number, step: number) => {
+    const next = (index + step + COPILOT_SEARCH_TYPES.length) % COPILOT_SEARCH_TYPES.length;
+    buttons.current[next]?.focus();
+    onTypeChange(COPILOT_SEARCH_TYPES[next].type);
+  };
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={labelId}
+      className="copilot-divider-b tw-flex tw-shrink-0 tw-gap-1 tw-px-3 tw-py-2"
+    >
+      <span id={labelId} className="tw-sr-only">
+        Search in
+      </span>
+      {COPILOT_SEARCH_TYPES.map((option, index) => (
+        <button
+          key={option.type}
+          ref={(button) => {
+            buttons.current[index] = button;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={option.type === type}
+          tabIndex={option.type === type ? 0 : -1}
+          // A click on a type keeps the cursor in the search box, so the user goes on typing without clicking back into it.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onTypeChange(option.type)}
+          onKeyDown={(event) => {
+            const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+            if (step === 0) return;
+            event.preventDefault();
+            pickBeside(index, step);
+          }}
+          className={cn(
+            "clickable-icon tw-h-[26px] tw-rounded-full tw-px-2.5 tw-py-0 tw-text-ui-small focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
+            option.type === type
+              ? "tw-bg-modifier-hover tw-font-medium tw-text-normal"
+              : "tw-text-muted"
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -308,6 +392,8 @@ export function CopilotSearchDialog({
   onChoose,
   groups,
   previewEntry = null,
+  type,
+  onTypeChange,
 }: CopilotSearchDialogProps) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -322,17 +408,10 @@ export function CopilotSearchDialog({
         0
       )
     : rows.length;
-  const entryCount =
-    groups?.reduce(
-      (count, { content }) => count + ("entries" in content ? content.entries.length : 0),
-      0
-    ) ?? 0;
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
 
-  // On the new home the notes land under rows the user may be reading, so only a newly typed query brings the list back into place.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const shownList = groups ? query : rows;
+  const shownList = groups ?? rows;
 
   // A new list keeps the old list's scroll offset, so with the first row still highlighted it could sit out of view while Enter opens it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1109
@@ -397,6 +476,7 @@ export function CopilotSearchDialog({
           </button>
         )}
       </SearchBar>
+      {type && onTypeChange && <TypeRow type={type} onTypeChange={onTypeChange} />}
       <div className="tw-flex tw-min-h-0 tw-flex-1">
         <div
           className={cn(
@@ -458,14 +538,14 @@ export function CopilotSearchDialog({
           {previewEntry && <EntryPreview entry={previewEntry} />}
         </div>
       </div>
-      <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">
-        <KeyHint keys="↑↓" action="to navigate" />
-        <KeyHint keys="↵" action="to open" />
-        {/* Chats and actions open in Copilot Chat rather than a workspace tab, so only a note offers a new tab.
-            https://github.com/Brevilabs/obsidian-copilot-private/issues/1142 */}
-        {activeIndex >= entryCount && <KeyHint keys={`${modKey}↵`} action="to open in new tab" />}
-        <KeyHint keys="esc" action="to dismiss" />
-      </div>
+      {!groups && (
+        <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">
+          <KeyHint keys="↑↓" action="to navigate" />
+          <KeyHint keys="↵" action="to open" />
+          <KeyHint keys={`${modKey}↵`} action="to open in new tab" />
+          <KeyHint keys="esc" action="to dismiss" />
+        </div>
+      )}
     </div>
   );
 }

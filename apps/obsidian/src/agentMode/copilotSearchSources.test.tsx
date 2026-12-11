@@ -67,13 +67,26 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const OWNER_WINDOW = window;
 
-const MAYA = { slug: "maya", name: "Maya", faceSrc: "app://maya.png" } as CustomAgent;
-const COCO = { slug: "coco", name: "Coco", faceSrc: "app://coco.png" } as CustomAgent;
+const MAYA = {
+  slug: "maya",
+  name: "Maya",
+  title: "Plans launches",
+  faceSrc: "app://maya.png",
+} as CustomAgent;
+const COCO = {
+  slug: "coco",
+  name: "Coco",
+  title: "Writes launch posts and the newsletter",
+  faceSrc: "app://coco.png",
+} as CustomAgent;
 
 function withAgentMode(agentMode: Partial<CopilotSettings["agentMode"]>): void {
   jest.mocked(getSettings).mockReturnValue({ agentMode } as CopilotSettings);
 }
-const FALL_LAUNCH = { project: { id: "fall", name: "Fall launch" } } as ProjectFileRecord;
+const FALL_LAUNCH = {
+  project: { id: "fall", name: "Fall launch", created: 2 },
+} as ProjectFileRecord;
+const KYOTO = { project: { id: "kyoto", name: "Trip to Kyoto", created: 1 } } as ProjectFileRecord;
 const ARCHIVED_PROJECT = {
   project: { id: "old", name: "Old launch", archivedAt: 1 },
 } as ProjectFileRecord;
@@ -128,6 +141,7 @@ function setUp(
     openProjectLanding: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn((): object | null => fakeSession(true)),
     setActiveSession: jest.fn(),
+    closeSession: jest.fn().mockResolvedValue(undefined),
     enterProject: jest.fn().mockResolvedValue(undefined),
     getWaitingChatIds: jest.fn((): ReadonlySet<string> => new Set()),
     getRunningChatIds: jest.fn((): ReadonlySet<string> => new Set()),
@@ -174,10 +188,12 @@ describe("copilotSearchSources", () => {
     jest.mocked(agentSetupProblem).mockReturnValue(null);
     jest.mocked(agentBackend).mockReturnValue({ backendId: "claude" });
     withAgentMode({});
-    jest.mocked(getCachedProjectRecords).mockReturnValue([FALL_LAUNCH, ARCHIVED_PROJECT]);
+    jest.mocked(getCachedProjectRecords).mockReturnValue([FALL_LAUNCH, ARCHIVED_PROJECT, KYOTO]);
     jest
       .mocked(getCachedProjectRecordById)
-      .mockImplementation((id) => [FALL_LAUNCH, ARCHIVED_PROJECT].find((r) => r.project.id === id));
+      .mockImplementation((id) =>
+        [FALL_LAUNCH, ARCHIVED_PROJECT, KYOTO].find((r) => r.project.id === id)
+      );
   });
   afterEach(() => {
     jest.useRealTimers();
@@ -197,7 +213,7 @@ describe("copilotSearchSources", () => {
       expect(home.actions("")[0].meta).toBe("Action");
     });
 
-    it(`lists the most recently active chats with nothing typed, newest first, leaving out archived ones (${ISSUE})`, async () => {
+    it(`lists every chat that is not archived with nothing typed, newest last message first, with no limit on how many (${ISSUE})`, async () => {
       const home = await setUp().load();
 
       expect(titles(home.chats(""))).toEqual([
@@ -208,14 +224,15 @@ describe("copilotSearchSources", () => {
       ]);
     });
 
-    it(`lists at most five recent chats with nothing typed (${ISSUE})`, async () => {
-      const many = Array.from({ length: 7 }, (_, i) => chat(`Chat ${i}`, i * MINUTE));
+    it(`lists every matching chat and every chat with nothing typed, however many there are (${ISSUE})`, async () => {
+      const many = Array.from({ length: 30 }, (_, i) => chat(`Note ${i}`, (i + 1) * MINUTE));
       const home = await setUp(many).load();
 
-      expect(titles(home.chats(""))).toEqual(["Chat 0", "Chat 1", "Chat 2", "Chat 3", "Chat 4"]);
+      expect(home.chats("note")).toHaveLength(30);
+      expect(home.chats("")).toHaveLength(31);
     });
 
-    it(`matches the typed words against every chat's title in one load of every chat, marking as archived only the chats the home lists under Archive, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
+    it(`matches the typed words against every chat's title in one load of every chat, archived ones included, marking as archived only the chats the home lists under Archive, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
       const { manager, load } = setUp();
       const home = await load();
 
@@ -236,36 +253,42 @@ describe("copilotSearchSources", () => {
       ]);
     });
 
-    it(`lists matching archived chats after every other matching chat, however recent, and orders chats active at the same moment the same way every time (${ISSUE})`, async () => {
-      const justArchived = chat("Zebra email", MINUTE, { archivedAt: NOW });
+    it(`orders matching chats by their last message from either side, newest first, with archived chats in time order among the others rather than after them, not by when a chat was last opened (${ISSUE})`, async () => {
+      const recentArchived = chat("Zebra email", 3 * DAY, {
+        archivedAt: NOW - DAY,
+        lastMessageAt: NOW - MINUTE,
+      });
+      const openedToday = chat("Zebra notes", 5 * DAY, { lastAccessedAt: new Date(NOW) });
+      const answered = chat("Zebra plan", 5 * DAY, { lastReplyAt: NOW - DAY });
+      const home = await setUp([openedToday, answered, recentArchived]).load();
+
+      expect(titles(home.chats("zebra"))).toEqual(["Zebra email", "Zebra plan", "Zebra notes"]);
+    });
+
+    it(`puts an archived chat after the other chats whose last message has the same time, and orders chats of the same time the same way every time (${ISSUE})`, async () => {
+      const archived = chat("Zebra email", DAY, { archivedAt: NOW });
       const sameMomentB = chat("Zebra plan B", DAY);
       const sameMomentA = chat("Zebra plan A", DAY);
-      const home = await setUp([justArchived, sameMomentB, sameMomentA]).load();
+      const home = await setUp([archived, sameMomentB, sameMomentA]).load();
 
       expect(titles(home.chats("zebra"))).toEqual(["Zebra plan A", "Zebra plan B", "Zebra email"]);
     });
 
-    it(`lists at most the 20 most recent matching chats, so a one-letter query never renders thousands of rows (${ISSUE})`, async () => {
-      const many = Array.from({ length: 30 }, (_, i) => chat(`Note ${i}`, i * MINUTE));
-      const home = await setUp(many).load();
-
-      const matches = home.chats("note");
-
-      expect(matches).toHaveLength(20);
-      expect(matches[0].title).toBe("Note 0");
-      expect(matches[19].title).toBe("Note 19");
-    });
-
-    it(`shows a chat with its teammate's face, its project, how long ago it was last active, and a preview naming the teammate over its last reply (${ISSUE})`, async () => {
-      const home = await setUp().load();
+    it(`shows a chat with its teammate's face, its project, how long ago its last message was, and a preview naming the teammate, the project and that time over its saved last message (${ISSUE})`, async () => {
+      const cutInFall = { ...CUT_VIDEO, projectId: "fall", lastMessageAt: NOW - 2 * MINUTE };
+      const home = await setUp([cutInFall]).load();
 
       const [cut] = home.chats("cut");
       render(<>{cut.icon}</>);
 
       expect(screen.getByRole("img", { hidden: true }).getAttribute("src")).toBe(MAYA.faceSrc);
-      expect(cut.time).toBe("12m");
-      expect(cut.meta).toBe("Maya · 12 minutes ago");
-      expect(cut.body).toBe("Cut the settings tour and the second demo.");
+      expect(cut).toMatchObject({
+        project: "Fall launch",
+        time: "2m",
+        meta: "Maya · Fall launch · 2 minutes ago",
+        body: "Cut the settings tour and the second demo.",
+        bodyFaded: false,
+      });
     });
 
     it(`says a chat needs the user in its preview while it waits for them (${ISSUE})`, async () => {
@@ -283,13 +306,33 @@ describe("copilotSearchSources", () => {
       expect(home.chats("ready")[0].meta).toBe("Copilot · 1 minute ago · needs you");
     });
 
-    it("names Copilot in the preview of a chat with no teammate, and shows no text when the chat has no reply yet", async () => {
+    it(`names Copilot in the preview of a chat with no teammate, and for a chat with no saved last message says in a faded line that an older version of Copilot answered it last (${ISSUE})`, async () => {
       const home = await setUp().load();
 
       const [pricing] = home.chats("pricing");
 
       expect(pricing.meta).toBe("Copilot · 2 days ago");
-      expect(pricing.body).toBeNull();
+      expect(pricing).toMatchObject({
+        body: "No preview for this chat. It was last answered in an older version of Copilot.",
+        bodyFaded: true,
+      });
+    });
+
+    it(`shows a saved request for the user as the last message only while the chat still waits for them, as the home's chat card does, and no older-version line once it stops waiting (${ISSUE})`, async () => {
+      const request = { kind: "waiting" as const, text: "May I edit Plan.md?", images: [] };
+      const asked = chat("Approve the edit", MINUTE, { reply: request });
+      const { manager, load } = setUp([asked]);
+
+      expect((await load()).chats("approve")[0].body).toBeNull();
+      manager.getWaitingChatIds.mockReturnValue(new Set([asked.id]));
+      expect((await load()).chats("approve")[0].body).toBe("May I edit Plan.md?");
+    });
+
+    it(`shows no older-version line for a chat whose saved last message has no text, as a reply of images only (${ISSUE})`, async () => {
+      const images = { kind: "reply" as const, text: "", images: ["Pictures/chart.png"] };
+      const home = await setUp([chat("Draw the chart", MINUTE, { reply: images })]).load();
+
+      expect(home.chats("chart")[0].body).toBeNull();
     });
 
     it(`opens a chosen chat in Copilot Chat (${ISSUE})`, async () => {
@@ -301,19 +344,17 @@ describe("copilotSearchSources", () => {
       expect(plugin.loadChatById).toHaveBeenCalledWith(EMAIL_DRAFT.id);
     });
 
-    it(`for typed words lists only the actions whose names match: Copilot's own, then New chat in each unarchived project whose name matches, and none built from the words themselves (${ISSUE})`, async () => {
+    it(`for typed words lists only Copilot's own actions whose names match, with no action built from the words or from a project (${ISSUE})`, async () => {
       const home = await setUp().load();
 
-      expect(titles(home.actions("launch"))).toEqual(["New chat in Fall launch"]);
+      expect(home.actions("launch")).toEqual([]);
       expect(titles(home.actions("new"))).toEqual(["New chat", "New teammate", "New project"]);
       expect(home.actions("zebra crossing")).toEqual([]);
     });
 
     it(`describes each action in its preview, naming who a new chat is with: the default teammate for New chat (${ISSUE})`, async () => {
       const home = await setUp().load();
-      const bodies = Object.fromEntries(
-        [...home.actions(""), ...home.actions("fall")].map(({ title, body }) => [title, body])
-      );
+      const bodies = Object.fromEntries(home.actions("").map(({ title, body }) => [title, body]));
 
       expect(bodies).toEqual({
         "New chat": "Starts a chat with Maya.",
@@ -322,7 +363,6 @@ describe("copilotSearchSources", () => {
         "New project": "Makes a project and starts a chat in it.",
         "Open Relevant Notes": "Shows the notes related to the note you have open.",
         "Copilot settings": "Opens Copilot settings.",
-        "New chat in Fall launch": "Starts a chat with Maya in Fall launch.",
       });
     });
 
@@ -352,7 +392,7 @@ describe("copilotSearchSources", () => {
       expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Maya.");
     });
 
-    it(`on the home's empty chat, names its teammate and project in New chat's preview and keeps that chat for New chat (${ISSUE})`, async () => {
+    it(`on the home's empty chat, names its teammate and project in New chat's preview and starts New chat there as a new chat shown in the empty chat's place, so the home shows it with the cursor in its input even from All chats (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp(undefined, { agents: [MAYA, COCO] });
       manager.getActiveSession.mockReturnValue(HOME_EMPTY_CHAT);
       const home = await load();
@@ -362,9 +402,16 @@ describe("copilotSearchSources", () => {
       );
       await run(named(home.actions(""), "New chat"));
 
-      expect(plugin.activateAgentView).toHaveBeenCalledTimes(1);
-      expect(plugin.activateAgentView).not.toHaveBeenCalledWith(false, true);
-      expect(manager.createSession).not.toHaveBeenCalled();
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
+      expect(manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "fall",
+        undefined,
+        undefined,
+        "coco"
+      );
+      expect(manager.setActiveSession).toHaveBeenCalledWith("new-session");
+      expect(manager.closeSession).toHaveBeenCalledWith("home-chat");
     });
 
     it(`passes over a default teammate that cannot run on this device for the next teammate that can, as the home does (${ISSUE})`, async () => {
@@ -444,19 +491,83 @@ describe("copilotSearchSources", () => {
       );
     });
 
-    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing, after making it the project the home starts new chats in, so the home keeps the chat there, and has Copilot Chat focus its input (${ISSUE})`, async () => {
-      const { plugin, manager, load } = setUp();
+    it(`lists every teammate with nothing typed and the teammates whose names match typed words, each as its face, its name and its description (${ISSUE})`, async () => {
+      const home = await setUp(undefined, { agents: [MAYA, COCO] }).load();
+
+      expect(titles(home.teammates(""))).toEqual(["Maya", "Coco"]);
+      const [coco] = home.teammates("co");
+      render(<>{coco.icon}</>);
+      expect(screen.getByRole("img", { hidden: true }).getAttribute("src")).toBe(COCO.faceSrc);
+      expect(coco).toMatchObject({
+        title: "Coco",
+        subtitle: "Writes launch posts and the newsletter",
+        meta: "Teammate · Writes launch posts and the newsletter",
+        body: "Starts a new chat with Coco.",
+      });
+    });
+
+    it(`lists no teammates while Copilot Teammates is not available to this license (${ISSUE})`, async () => {
+      jest.mocked(getCustomAgentsGate).mockReturnValue("locked");
+
+      expect((await setUp(undefined, { agents: [MAYA, COCO] }).load()).teammates("")).toEqual([]);
+    });
+
+    it(`lists every active project, oldest first as the project picker does, and the projects whose names match typed words, naming in each preview the teammate a new chat there starts with (${ISSUE})`, async () => {
+      const home = await setUp().load();
+
+      expect(titles(home.projects(""))).toEqual(["Trip to Kyoto", "Fall launch"]);
+      expect(home.projects("fall")).toEqual([
+        expect.objectContaining({
+          title: "Fall launch",
+          meta: "Project",
+          body: "Starts a new chat in Fall launch with Maya.",
+        }),
+      ]);
+    });
+
+    it(`starts a new chat with a picked teammate on the home, in the project the home starts chats in, and has Copilot Chat focus its input (${ISSUE})`, async () => {
+      withAgentMode({ lastProject: "fall" });
+      const { plugin, manager, load } = setUp(undefined, { agents: [MAYA, COCO] });
       const home = await load();
 
-      await run(named(home.actions("fall"), "New chat in Fall launch"));
+      await run(named(home.teammates(""), "Coco"));
 
       expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
       expect(rememberLastProject).toHaveBeenCalledWith("fall");
-      expect(manager.openProjectLanding).toHaveBeenCalledWith("fall");
-      expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
-        manager.openProjectLanding.mock.invocationCallOrder[0]
+      expect(manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "fall",
+        undefined,
+        undefined,
+        "coco"
       );
-      expect(manager.createSession).not.toHaveBeenCalled();
+      expect(manager.setActiveSession).toHaveBeenCalledWith("new-session");
+      expect(manager.closeSession).not.toHaveBeenCalled();
+    });
+
+    it(`starts a new chat in a picked project with the teammate the home has picked, makes it the project the home starts new chats in only once the new chat is the one shown, so the home does not move its previous empty chat there too, and lets that chat go (${ISSUE})`, async () => {
+      const { plugin, manager, load } = setUp(undefined, { agents: [MAYA, COCO] });
+      manager.getActiveSession.mockReturnValue(HOME_EMPTY_CHAT);
+      const home = await load();
+
+      expect(named(home.projects(""), "Trip to Kyoto").body).toBe(
+        "Starts a new chat in Trip to Kyoto with Coco."
+      );
+      await run(named(home.projects(""), "Trip to Kyoto"));
+
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
+      expect(rememberLastProject).toHaveBeenCalledWith("kyoto");
+      expect(manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "kyoto",
+        undefined,
+        undefined,
+        "coco"
+      );
+      const order = (mock: jest.Mock) => mock.mock.invocationCallOrder[0];
+      expect(order(manager.createSession)).toBeLessThan(order(jest.mocked(rememberLastProject)));
+      expect(order(jest.mocked(rememberLastProject))).toBeLessThan(order(manager.setActiveSession));
+      expect(manager.closeSession).toHaveBeenCalledWith("home-chat");
     });
 
     it("runs Open Relevant Notes and Copilot settings through Copilot's own commands, opening settings in the window the search was in", async () => {

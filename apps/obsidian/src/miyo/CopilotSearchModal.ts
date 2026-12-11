@@ -7,19 +7,27 @@ import {
   type CopilotSearchEntry,
   type CopilotSearchGroup,
   type CopilotSearchRow,
+  type CopilotSearchType,
 } from "@/miyo/ui/CopilotSearchDialog";
 import { renderCopilotSearchPreview } from "@/miyo/copilotSearchPreview";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
+import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { createPluginRoot } from "@/utils/react/createPluginRoot";
 import { type App, Keymap, Modal, Platform, type TFile } from "obsidian";
 import { createElement } from "react";
 import type { Root } from "react-dom/client";
 
 export const COPILOT_SEARCH_PLACEHOLDER = "Search notes by meaning...";
-export const COPILOT_SEARCH_HOME_PLACEHOLDER = "Search chats, notes and actions...";
-const COPILOT_SEARCH_HOME_NO_NOTES_PLACEHOLDER = "Search chats and actions...";
+export const COPILOT_SEARCH_TYPE_PLACEHOLDERS: Record<CopilotSearchType, string> = {
+  all: "Search notes, chats and more...",
+  notes: "Search notes...",
+  chats: "Search chats...",
+  actions: "Search actions...",
+  teammates: "Search teammates...",
+  projects: "Search projects...",
+};
 export const COPILOT_SEARCH_PROMPT = "Type what the note is about.";
 export const COPILOT_SEARCH_NO_MATCHES = "No matching notes.";
 export const COPILOT_SEARCH_NOT_REGISTERED =
@@ -29,6 +37,13 @@ export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
 export const COPILOT_SEARCH_NO_RESULTS = "No results.";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
+// Under today's AI boost scorer a row below this reads as unrelated; it is a first number to tune from real results, and it moves with the scorer.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+export const NOTE_MATCH_MIN_PERCENT = 30;
+// With nothing typed, All is a starting point that shows a few of each kind above Copilot's actions.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+const ALL_RECENT_NOTES_SHOWN = 3;
+const ALL_RECENT_CHATS_SHOWN = 4;
 
 export interface NoteBooster {
   rerank(query: string, rows: readonly NoteMatch[]): Promise<readonly NoteMatch[] | null>;
@@ -42,16 +57,36 @@ export interface NoteSearch {
   readonly recentFiles: readonly NoteMatch[];
 }
 
-export type MissingNotes = "set-up-miyo" | "hidden";
-
 export interface CopilotSearchHome {
   chats(query: string): readonly CopilotSearchEntry[];
   actions(query: string): readonly CopilotSearchEntry[];
+  teammates(query: string): readonly CopilotSearchEntry[];
+  projects(query: string): readonly CopilotSearchEntry[];
 }
+
+type SearchOption = CopilotSearchEntry | NoteMatch;
+
+interface ShownList {
+  readonly groups: readonly CopilotSearchGroup[];
+  readonly options: readonly SearchOption[];
+}
+
+const ENTRY_GROUPS = [
+  ["chats", "Chats"],
+  ["actions", "Actions"],
+  ["teammates", "Teammates"],
+  ["projects", "Projects"],
+] as const;
 
 function ignore(): void {}
 
-const EMPTY_ENTRIES: readonly CopilotSearchEntry[] = Object.freeze([]);
+function isEntry(option: SearchOption): option is CopilotSearchEntry {
+  return "run" in option;
+}
+
+function scoredUnderCut({ aiScore }: NoteMatch): boolean {
+  return aiScore !== undefined && Math.round(aiScore * 100) < NOTE_MATCH_MIN_PERCENT;
+}
 
 // In the eval sending 1,000 characters of each note, rows at 78%+ were the searched file 74% (personal vault) / 83% (test vault) of the time; 60–77% marks possible matches.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
@@ -95,24 +130,18 @@ export class CopilotSearchModal extends Modal {
   private settleTimer: number | undefined;
   private settled: Promise<void> = Promise.resolve();
   private wake: () => void = ignore;
-  private chats = EMPTY_ENTRIES;
-  private actions = EMPTY_ENTRIES;
-  private entries = EMPTY_ENTRIES;
-
-  private readonly noteSearch: NoteSearch | null;
-  private readonly missingNotes: MissingNotes | null;
+  private shown: ShownList;
 
   constructor(
     app: App,
-    notes: NoteSearch | MissingNotes,
-    private readonly home: CopilotSearchHome | null = null
+    private readonly noteSearch: NoteSearch | null,
+    private readonly home: CopilotSearchHome | null = null,
+    private type: CopilotSearchType = "all"
   ) {
     super(app);
-    this.noteSearch = typeof notes === "string" ? null : notes;
-    this.missingNotes = typeof notes === "string" ? notes : null;
-    this.showEntries("");
     this.rows = this.recentFiles;
     this.rowViews = this.rows.map(toRow);
+    this.shown = this.listShown();
     this.modalEl.addClass(FULL_BLEED_MODAL_CLASS, "copilot-search-dialog");
     this.scope.register([], "ArrowDown", () => this.moveHighlight(1));
     this.scope.register([], "ArrowUp", () => this.moveHighlight(-1));
@@ -146,20 +175,27 @@ export class CopilotSearchModal extends Modal {
     this.wantedQuery = wanted;
     this.shownQuery = null;
     this.dropPendingWork();
-    this.showEntries(wanted);
-    const noteSearch = this.noteSearch;
-    if (!wanted || !noteSearch) {
-      this.show(this.recentFiles, COPILOT_SEARCH_PROMPT, COPILOT_SEARCH_RECENTS_LABEL);
-      return Promise.resolve();
-    }
-    // On the new home the previous query's notes would sit under this query's chats and could be opened by mistake, so placeholders stand in until this query's notes land.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-    if (this.home) this.setRows(EMPTY_MIYO_NOTE_MATCHES);
     // A keystroke that returned to the query Miyo was still answering cancelled that query's pause and left its list loading, so the pause restarts with every keystroke.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
     this.settled = new Promise((done) => {
       this.settleTimer = window.setTimeout(done, AI_BOOST_SETTLE_MS);
     });
+    return this.searchWantedQuery();
+  }
+
+  private searchWantedQuery(): Promise<void> {
+    const noteSearch = this.noteSearch;
+    if (!this.wantedQuery || !noteSearch) {
+      this.keepNotes(this.recentFiles, COPILOT_SEARCH_PROMPT, COPILOT_SEARCH_RECENTS_LABEL);
+      this.showList();
+      return Promise.resolve();
+    }
+    // A type that does not search notes answers from the device on every keystroke, and a type picked again shows the notes already found for the words.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    if (!this.searchesNotes || this.wantedQuery === this.shownQuery) {
+      this.showList();
+      return Promise.resolve();
+    }
     // Rows render whichever search settles last, so one search runs at a time and every caller waits for the newest query's results.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     this.running ??= this.searchNewestQuery(noteSearch);
@@ -167,84 +203,114 @@ export class CopilotSearchModal extends Modal {
     return this.running;
   }
 
+  private pickType(type: CopilotSearchType): void {
+    if (type === this.type) return;
+    this.type = type;
+    void this.searchWantedQuery();
+  }
+
   private get recentFiles(): readonly NoteMatch[] {
     return this.noteSearch?.recentFiles ?? EMPTY_MIYO_NOTE_MATCHES;
   }
 
-  private get placeholder(): string {
-    if (!this.home) return COPILOT_SEARCH_PLACEHOLDER;
-    // A license without Copilot search gets no Notes group, so the search box does not offer notes either.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-    return this.missingNotes === "hidden"
-      ? COPILOT_SEARCH_HOME_NO_NOTES_PLACEHOLDER
-      : COPILOT_SEARCH_HOME_PLACEHOLDER;
+  private get searchesNotes(): boolean {
+    return !this.home || this.type === "all" || this.type === "notes";
   }
 
   private get loading(): boolean {
-    return this.running !== null && this.wantedQuery !== "";
+    return this.running !== null && this.wantedQuery !== "" && this.searchesNotes;
   }
 
-  private showEntries(query: string): void {
-    if (!this.home) return;
-    this.chats = this.home.chats(query);
-    this.actions = this.home.actions(query);
-    this.entries = query ? [...this.chats, ...this.actions] : [...this.actions, ...this.chats];
-    this.activeIndex = 0;
+  private get options(): readonly SearchOption[] {
+    return this.home ? this.shown.options : this.rows;
   }
 
-  private groups(): readonly CopilotSearchGroup[] | undefined {
-    if (!this.home) return undefined;
-    const typed = this.wantedQuery !== "";
-    // A section with nothing for the typed words would make the arrow keys and the eye pass over it, so it is left out.
+  private listShown(): ShownList {
+    const home = this.home;
+    if (!home) return { groups: [], options: [] };
+    const query = this.wantedQuery;
+    const groups: CopilotSearchGroup[] = [];
+    const options: SearchOption[] = [];
+    const addEntries = (heading: string | null, entries: readonly CopilotSearchEntry[]) => {
+      if (entries.length === 0) return;
+      groups.push({ heading, content: { entries } });
+      options.push(...entries);
+    };
+    const addNotes = (heading: string | null, shownCount = Infinity) => {
+      const group = this.notesGroup(heading, shownCount);
+      if (!group) return;
+      groups.push(group.group);
+      options.push(...group.notes);
+    };
+    if (this.type === "notes") {
+      addNotes(null);
+    } else if (this.type !== "all") {
+      addEntries(
+        query ? null : this.type === "chats" ? "Recent chats" : null,
+        home[this.type](query)
+      );
+    } else {
+      // Notes lead All, but Miyo's setup opens nothing and is waited on by nothing, so it comes last.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+      if (this.noteSearch) addNotes("Notes", query ? Infinity : ALL_RECENT_NOTES_SHOWN);
+      if (query) {
+        for (const [type, heading] of ENTRY_GROUPS) addEntries(heading, home[type](query));
+      } else {
+        addEntries("Recent chats", home.chats("").slice(0, ALL_RECENT_CHATS_SHOWN));
+        addEntries("Actions", home.actions(""));
+      }
+      if (!this.noteSearch) addNotes("Notes");
+    }
+    return { groups, options };
+  }
+
+  private notesGroup(
+    heading: string | null,
+    shownCount: number
+  ): { group: CopilotSearchGroup; notes: readonly NoteMatch[] } | null {
+    if (!this.noteSearch) {
+      return { group: { heading, content: { miyoSetup: this.miyoSetup() } }, notes: [] };
+    }
+    // Only a score says a note is unrelated, so a note AI boost failed to score stays listed as it is today.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-    const actions: CopilotSearchGroup | null =
-      this.actions.length > 0 ? { heading: "Actions", content: { entries: this.actions } } : null;
-    const chats: CopilotSearchGroup | null =
-      this.chats.length > 0
-        ? { heading: typed ? "Chats" : "Recent chats", content: { entries: this.chats } }
+    const notes = this.rows.filter((row) => !scoredUnderCut(row)).slice(0, shownCount);
+    if (notes.length === 0) {
+      return this.wantedQuery && this.emptyText !== COPILOT_SEARCH_NO_MATCHES
+        ? { group: { heading, content: { message: this.emptyText } }, notes }
         : null;
-    const groups = typed
-      ? [chats, actions, this.notesGroup(typed)]
-      : [actions, chats, this.notesGroup(typed)];
-    return groups.filter((group): group is CopilotSearchGroup => group !== null);
+    }
+    // Notes alone with nothing typed lists the recently edited notes newest first, so each row says when it was edited.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    const edited = this.type === "notes" && !this.wantedQuery;
+    const rows = notes.map((note) =>
+      edited
+        ? { ...toRow(note), time: formatCompactRelativeTime(note.file.stat.mtime) }
+        : toRow(note)
+    );
+    return { group: { heading: this.heading ?? heading, content: { notes: rows } }, notes };
   }
 
-  private notesGroup(typed: boolean): CopilotSearchGroup | null {
-    // A license without Copilot search still finds chats and actions on the new home; a Notes group it could never fill would only be noise.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-    if (this.missingNotes === "hidden") return null;
-    if (this.missingNotes === "set-up-miyo") {
-      return {
-        heading: "Notes",
-        content: {
-          miyoSetup: {
-            remote: Platform.isMobile,
-            downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
-            onSetUp: (event) => {
-              const ownerWindow = event.currentTarget.win;
-              this.close();
-              openCopilotSettings(this.app, ownerWindow, "miyo");
-            },
-          },
-        },
-      };
-    }
-    if (this.loading) return { heading: "Notes", content: { loading: true } };
-    if (this.rowViews.length > 0) {
-      return { heading: this.heading ?? "Notes", content: { notes: this.rowViews } };
-    }
-    return typed && this.emptyText !== COPILOT_SEARCH_NO_MATCHES
-      ? { heading: "Notes", content: { message: this.emptyText } }
-      : null;
+  private miyoSetup() {
+    return {
+      remote: Platform.isMobile,
+      downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
+      onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => {
+        const ownerWindow = event.currentTarget.win;
+        this.close();
+        openCopilotSettings(this.app, ownerWindow, "miyo");
+      },
+    };
   }
 
   private render(): void {
-    const entry = this.entries[this.activeIndex] ?? null;
-    this.updatePreview(entry ? null : (this.rows[this.activeIndex - this.entries.length] ?? null));
+    const option = this.options[this.activeIndex] ?? null;
+    this.updatePreview(option && !isEntry(option) ? option : null);
     this.root?.render(
       createElement(CopilotSearchDialog, {
         query: this.query,
-        placeholder: this.placeholder,
+        placeholder: this.home
+          ? COPILOT_SEARCH_TYPE_PLACEHOLDERS[this.type]
+          : COPILOT_SEARCH_PLACEHOLDER,
         rows: this.rowViews,
         heading: this.heading,
         activeIndex: this.activeIndex,
@@ -256,8 +322,10 @@ export class CopilotSearchModal extends Modal {
         onClear: () => void this.search(""),
         onHighlight: (index) => this.highlight(index),
         onChoose: (index, event) => this.choose(index, event.nativeEvent),
-        groups: this.groups(),
-        previewEntry: entry,
+        groups: this.home ? this.shown.groups : undefined,
+        previewEntry: option && isEntry(option) ? option : null,
+        type: this.home ? this.type : undefined,
+        onTypeChange: (type) => this.pickType(type),
       })
     );
   }
@@ -282,7 +350,7 @@ export class CopilotSearchModal extends Modal {
   }
 
   private moveHighlight(step: number): false {
-    const count = this.entries.length + this.rows.length;
+    const count = this.options.length;
     if (count > 0) this.highlight((this.activeIndex + step + count) % count);
     return false;
   }
@@ -291,22 +359,20 @@ export class CopilotSearchModal extends Modal {
     // The Miyo setup buttons are reached with Tab, and Enter on one of them must press it rather than run the highlighted row.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
     if ((evt.target as Element).closest("a, button")) return true;
-    // While the typed query loads, the dimmed list still holds the previous query's rows, and Enter would open one of them; the new home's list holds only this query's rows.
+    // While the typed query loads, the list still holds the previous query's rows, and Enter would open one of them.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    if (!this.loading || this.home) this.choose(this.activeIndex, evt);
+    if (!this.loading) this.choose(this.activeIndex, evt);
     return false;
   }
 
   private choose(index: number, evt: MouseEvent | KeyboardEvent): void {
-    const entry = this.entries[index];
-    if (entry) {
-      this.close();
-      entry.run(this.containerEl.win);
-      return;
-    }
-    const row = this.rows[index - this.entries.length];
+    const row = this.options[index];
     if (!row) return;
     this.close();
+    if (isEntry(row)) {
+      row.run(this.containerEl.win);
+      return;
+    }
     this.noteSearch?.booster.logOpened(row.file);
     this.app.workspace
       .getLeaf(Keymap.isModEvent(evt))
@@ -319,13 +385,28 @@ export class CopilotSearchModal extends Modal {
     this.rowViews = rows.map(toRow);
   }
 
-  private show(rows: readonly NoteMatch[], emptyText: string, heading: string | null = null): void {
+  private keepNotes(
+    rows: readonly NoteMatch[],
+    emptyText: string,
+    heading: string | null = null
+  ): void {
     this.setRows(rows);
     this.emptyText = emptyText;
     this.heading = heading;
-    // On the new home the notes land below rows the user may already be on, so the highlight stays where it was.
+  }
+
+  private show(rows: readonly NoteMatch[], emptyText: string): void {
+    this.keepNotes(rows, emptyText);
+    // A note search that lands after the user picked a type without notes is kept for the typed words, not shown.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-    if (!this.home) this.activeIndex = 0;
+    if (this.searchesNotes) this.showList();
+  }
+
+  private showList(): void {
+    this.activeIndex = 0;
+    // On the new home the list is replaced in one step once every searched type has answered, so nothing moves while the user reads it.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    this.shown = this.listShown();
     this.render();
   }
 
@@ -333,7 +414,7 @@ export class CopilotSearchModal extends Modal {
     try {
       for (;;) {
         const query = this.wantedQuery;
-        if (!query) return;
+        if (!query || !this.searchesNotes) return;
         try {
           const rows = await this.rankNotes(noteSearch, query);
           if (query !== this.wantedQuery) continue;

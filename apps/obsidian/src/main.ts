@@ -84,6 +84,7 @@ import {
 import { watchMiyoFolderName } from "@/miyo/miyoUtils";
 import type { CopilotSearchHome } from "@/miyo/CopilotSearchModal";
 import { openCopilotSearch } from "@/miyo/openCopilotSearch";
+import type { CopilotSearchType } from "@/miyo/ui/CopilotSearchDialog";
 import { clearRecordedPromptPayload } from "@/LLMProviders/chainRunner/utils/promptPayloadRecorder";
 import {
   checkIsPaidUser,
@@ -1063,9 +1064,19 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     openCopilotSettings(this.app, ownerWindow, "basic");
   }
 
-  async openCopilotSearch(): Promise<void> {
+  async openCopilotSearch(type?: CopilotSearchType): Promise<void> {
     const home = this.homeLayout.isNewHome() ? await this.loadCopilotSearchHome?.() : undefined;
-    return openCopilotSearch(this.app, this.brevilabsClient, home ?? null);
+    // Search opened while a chat is open is most often for another chat, so the command picks Chats there and All elsewhere.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    const chatOpen =
+      this.app.workspace.getLeavesOfType(CHAT_AGENT_VIEWTYPE).length > 0 &&
+      this.agentSessionManager?.getActiveSession()?.hasUserVisibleMessages() === true;
+    return openCopilotSearch(
+      this.app,
+      this.brevilabsClient,
+      home ?? null,
+      type ?? (chatOpen ? "chats" : "all")
+    );
   }
 
   async activateRelevantNotesView(): Promise<WorkspaceLeaf | null> {

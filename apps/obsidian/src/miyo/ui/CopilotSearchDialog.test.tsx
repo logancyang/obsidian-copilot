@@ -75,20 +75,20 @@ const CHAT: CopilotSearchEntry = {
   run: jest.fn(),
 };
 const NEW_CHAT: CopilotSearchEntry = {
-  id: "new-chat-in:fall",
+  id: "new-chat",
   icon: null,
-  title: "New chat in Fall launch",
+  title: "New chat",
   project: null,
   archived: false,
   time: null,
   meta: "Action",
-  body: "Starts a chat with Copilot in Fall launch.",
+  body: "Starts a chat with Maya in Fall launch.",
   run: jest.fn(),
 };
 const GROUPS: readonly CopilotSearchGroup[] = [
+  { heading: "Notes", content: { notes: ROWS.slice(0, 2) } },
   { heading: "Chats", content: { entries: [CHAT] } },
   { heading: "Actions", content: { entries: [NEW_CHAT] } },
-  { heading: "Notes", content: { notes: ROWS.slice(0, 2) } },
 ];
 
 describe("CopilotSearchDialog", () => {
@@ -287,47 +287,64 @@ describe("CopilotSearchDialog", () => {
 
       const groups = screen.getAllByRole("group");
       expect(groups.map((group) => group.firstElementChild?.textContent)).toEqual([
+        "Notes",
         "Chats",
         "Actions",
-        "Notes",
       ]);
-      expect(screen.getByRole("group", { name: "Notes" })).toBe(groups[2]);
+      expect(screen.getByRole("group", { name: "Chats" })).toBe(groups[1]);
       const options = screen.getAllByRole("option");
       expect(options.map((option) => option.textContent)).toEqual([
-        "Launch email draftFall launchArchived3d",
-        "New chat in Fall launch",
         "Meeting with Kowalczyk86%Meetings",
         "Q3 freight invoicesPDF66%Docs",
+        "Launch email draftFall launchArchived3d",
+        "New chat",
       ]);
       expect(screen.getByRole("option", { selected: true })).toBe(options[2]);
       fireEvent.mouseMove(options[3]);
       expect(onHighlight).toHaveBeenCalledWith(3);
     });
 
-    it(`leaves the grouped list's scroll where the user put it when the notes land, and scrolls back to the top for a newly typed query (${HOME_ISSUE})`, () => {
-      const loading: readonly CopilotSearchGroup[] = [
-        ...GROUPS.slice(0, 2),
-        { heading: "Notes", content: { loading: true } },
-      ];
-      const { rerender } = renderDialog({ groups: loading, rows: [], activeIndex: 0 });
+    it(`scrolls the grouped list back to its top when a new list replaces it, and leaves the scroll alone while the same list renders again (${HOME_ISSUE})`, () => {
+      const { rerender } = renderDialog({ groups: GROUPS, rows: [], activeIndex: 0 });
       const scroller = screen.getByRole("listbox").parentElement as HTMLElement;
       scroller.scrollTop = 48;
-      jest.mocked(Element.prototype.scrollIntoView).mockClear();
 
-      rerender({ groups: [...GROUPS], rows: ROWS.slice(0, 2), activeIndex: 0 });
+      rerender({ groups: GROUPS, rows: [], activeIndex: 0, loading: true });
       expect(scroller.scrollTop).toBe(48);
-      rerender({ groups: [...GROUPS], rows: ROWS.slice(0, 2), activeIndex: 1 });
-      rerender({ groups: [...GROUPS], rows: ROWS.slice(0, 2), activeIndex: 1 });
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      rerender({ groups: [...GROUPS], rows: [], activeIndex: 0 });
 
-      rerender({ query: "kowalczyk invoices", groups: loading, rows: [], activeIndex: 0 });
       expect(scroller.scrollTop).toBe(0);
+    });
+
+    it(`shows a group with no heading as its rows alone, as a single type lists them (${HOME_ISSUE})`, () => {
+      renderDialog({ groups: [{ heading: null, content: { entries: [CHAT, NEW_CHAT] } }] });
+
+      const group = screen.getByRole("group");
+      expect([...group.children].map((line) => line.getAttribute("role"))).toEqual([
+        "option",
+        "option",
+      ]);
+      expect(group.hasAttribute("aria-labelledby")).toBe(false);
+    });
+
+    it(`shows an entry's subtitle on a second, faint line under its title, as a teammate's row shows its description (${HOME_ISSUE})`, () => {
+      const coco = {
+        ...NEW_CHAT,
+        id: "teammate:coco",
+        title: "Coco",
+        subtitle: "Writes launch posts",
+      };
+      renderDialog({ groups: [{ heading: null, content: { entries: [coco] } }] });
+
+      const subtitle = screen.getByText("Writes launch posts");
+      expect(subtitle.className).toContain("tw-text-faint");
+      expect(subtitle.previousElementSibling?.textContent).toBe("Coco");
     });
 
     it(`shows a chat or action as its icon, its title, then its project in the tag the home's chat card shows, and its time at the end of the row (${HOME_ISSUE})`, () => {
       renderDialog({ groups: GROUPS });
 
-      const chat = screen.getAllByRole("option")[0];
+      const chat = screen.getAllByRole("option")[2];
       expect(within(chat).getByTestId("maya-face")).toBeTruthy();
       expect(within(chat).getByText("Fall launch").parentElement?.outerHTML).toBe(
         render(<ChatProjectTag name="Fall launch" />).container.innerHTML
@@ -338,7 +355,7 @@ describe("CopilotSearchDialog", () => {
     it(`marks an archived chat with a small, faded archive icon beside its time that screen readers read as Archived, instead of a badge (${HOME_ISSUE})`, () => {
       renderDialog({ groups: GROUPS });
 
-      const [archivedChat, action] = screen.getAllByRole("option");
+      const [, , archivedChat, action] = screen.getAllByRole("option");
       const name = within(archivedChat).getByText("Archived");
       const marker = name.parentElement as HTMLElement;
       expect(name.className).toBe("tw-sr-only");
@@ -374,6 +391,18 @@ describe("CopilotSearchDialog", () => {
       expect(within(preview as HTMLElement).getByTestId("maya-face")).toBeTruthy();
     });
 
+    it(`shows a faded body in the preview, as for a chat with no saved last message (${HOME_ISSUE})`, () => {
+      const older = { ...CHAT, body: "No preview for this chat.", bodyFaded: true };
+      const { rerender } = renderDialog({ groups: GROUPS, previewEntry: older });
+      expect(screen.getByText("No preview for this chat.").className).toContain("tw-text-faint");
+
+      rerender({ groups: GROUPS, previewEntry: CHAT });
+
+      expect(
+        screen.getByText("Here is a tighter draft of the launch email.").className
+      ).not.toContain("tw-text-faint");
+    });
+
     it("lists the keys for navigating, opening, opening in a new tab with the given modifier key, and dismissing", () => {
       renderDialog({ modKey: "⌘" });
 
@@ -383,13 +412,52 @@ describe("CopilotSearchDialog", () => {
       expect(screen.getByText("to dismiss").textContent).toBe("esc to dismiss");
     });
 
-    it(`offers Cmd+Enter to open in a new tab only while a note is highlighted, since a chat or action opens in Copilot Chat (${HOME_ISSUE})`, () => {
-      const { rerender } = renderDialog({ groups: GROUPS, activeIndex: 0, modKey: "⌘" });
-      expect(screen.queryByText("to open in new tab")).toBeNull();
+    it(`shows no row of key hints on the new home's window, which offers its row of types instead (${HOME_ISSUE})`, () => {
+      renderDialog({ groups: GROUPS, type: "all", onTypeChange: jest.fn() });
 
-      rerender({ groups: GROUPS, activeIndex: 2, modKey: "⌘" });
+      expect(screen.queryByText("to navigate")).toBeNull();
+      expect(screen.queryByText("to dismiss")).toBeNull();
+    });
 
-      expect(screen.getByText("to open in new tab").textContent).toBe("⌘↵ to open in new tab");
+    it(`shows the types All, Notes, Chats, Actions, Teammates and Projects under the search box, with the picked one checked, and no row of types without a type (${HOME_ISSUE})`, () => {
+      const { rerender } = renderDialog({ groups: GROUPS, type: "chats", onTypeChange: jest.fn() });
+
+      const types = screen.getByRole("radiogroup", { name: "Search in" });
+      expect(
+        within(types)
+          .getAllByRole("radio")
+          .map((radio) => radio.textContent)
+      ).toEqual(["All", "Notes", "Chats", "Actions", "Teammates", "Projects"]);
+      expect(within(types).getByRole("radio", { checked: true }).textContent).toBe("Chats");
+      rerender({ groups: undefined, type: undefined, onTypeChange: undefined });
+      expect(screen.queryByRole("radiogroup")).toBeNull();
+    });
+
+    it(`reports a clicked type and keeps the cursor in the search box, so the typed words stay ready for more typing (${HOME_ISSUE})`, () => {
+      const onTypeChange = jest.fn();
+      renderDialog({ groups: GROUPS, type: "all", onTypeChange });
+      const notes = screen.getByRole("radio", { name: "Notes" });
+
+      expect(fireEvent.mouseDown(notes)).toBe(false);
+      fireEvent.click(notes);
+
+      expect(onTypeChange).toHaveBeenCalledWith("notes");
+    });
+
+    it(`puts only the picked type in the Tab order and picks the type beside it with the Left and Right arrow keys, wrapping at either end (${HOME_ISSUE})`, () => {
+      const onTypeChange = jest.fn();
+      renderDialog({ groups: GROUPS, type: "all", onTypeChange });
+      const radios = screen.getAllByRole("radio");
+      expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+
+      fireEvent.keyDown(radios[0], { key: "ArrowRight" });
+      expect(onTypeChange).toHaveBeenLastCalledWith("notes");
+      expect(document.activeElement).toBe(radios[1]);
+      fireEvent.keyDown(radios[0], { key: "ArrowLeft" });
+      expect(onTypeChange).toHaveBeenLastCalledWith("projects");
+      expect(document.activeElement).toBe(radios[5]);
+      fireEvent.keyDown(radios[0], { key: "ArrowDown" });
+      expect(onTypeChange).toHaveBeenCalledTimes(2);
     });
   });
 
