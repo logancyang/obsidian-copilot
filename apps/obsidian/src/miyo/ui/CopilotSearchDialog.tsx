@@ -36,6 +36,7 @@ export interface CopilotSearchEntry {
   readonly time: string | null;
   readonly meta: string;
   readonly body: string | null;
+  readonly bodyFaded?: boolean;
   run(ownerWindow: Window): void;
 }
 
@@ -297,7 +298,16 @@ function EntryPreview({ entry }: { entry: CopilotSearchEntry }) {
         <span className="tw-min-w-0">{entry.title}</span>
       </div>
       <div className="tw-mt-1 tw-text-ui-smaller tw-text-muted">{entry.meta}</div>
-      {entry.body && <p className="tw-mb-0 tw-mt-3 tw-whitespace-pre-wrap">{entry.body}</p>}
+      {entry.body && (
+        <p
+          className={cn(
+            "tw-mb-0 tw-mt-3 tw-whitespace-pre-wrap",
+            entry.bodyFaded && "tw-text-faint"
+          )}
+        >
+          {entry.body}
+        </p>
+      )}
     </div>
   );
 }

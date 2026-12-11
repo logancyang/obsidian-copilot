@@ -14,8 +14,7 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { needsYou, splitQuietChats } from "@/agentMode/ui/home/homeChatGroups";
-import { bookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
+import { chatLastMessageAt, homeChatStatus } from "@/agentMode/ui/home/homeChatGroups";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ReactModal } from "@/components/modals/ReactModal";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
@@ -26,17 +25,15 @@ import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
 import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import { AgentProjectCreateForm, createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
-import { autoArchiveMs, getSettings } from "@/settings/model";
+import { getSettings } from "@/settings/model";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
 import { DateTime } from "luxon";
 import { type App, Notice } from "obsidian";
 import React, { type ReactElement } from "react";
 
-const RECENT_CHATS_SHOWN = 5;
-// A one-letter query can match thousands of chats and every listed row renders, so the window lists the newest matches only.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-const MATCHING_CHATS_SHOWN = 20;
+export const NO_CHAT_PREVIEW =
+  "No preview for this chat. It was last answered in an older version of Copilot.";
 const ICON_CLASS = "tw-size-4";
 
 type SearchPlugin = Pick<
@@ -111,23 +108,17 @@ export async function createCopilotSearchHome(
   const projects = getCachedProjectRecords()
     .map(({ project }) => project)
     .filter((project) => project.archivedAt === undefined);
+  const isArchived = (chat: ChatHistoryItem) => chat.archivedAt !== undefined;
+  // Archived chats are listed in time order with the others, and only a tie in time puts the archived one after.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const chats = [...(await manager.getChatHistoryItems(EVERY_CHAT_SCOPE))].sort(
-    (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
+    (a, b) =>
+      chatLastMessageAt(b) - chatLastMessageAt(a) ||
+      Number(isArchived(a)) - Number(isArchived(b)) ||
+      a.id.localeCompare(b.id)
   );
   const settings = getSettings();
   const { agentMode } = settings;
-  // A chat counts as archived wherever the home lists it under History, so one quiet for the auto-archive duration does too.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const aged = new Set(
-    splitQuietChats(
-      chats,
-      Date.now(),
-      manager.getRunningChatIds(),
-      bookmarkedChatIds(plugin.app, chats),
-      autoArchiveMs(agentMode)
-    ).aged.map(({ id }) => id)
-  );
-  const isArchived = (chat: ChatHistoryItem) => chat.archivedAt !== undefined || aged.has(chat.id);
   const agents = teammates.getAgents();
   const teammateBySlug = new Map(agents.map((agent) => [agent.slug, agent]));
   // A new chat from the window starts where the home starts its next one: with the default teammate, or the next that can run here, in the project of the last chat started.
@@ -189,6 +180,11 @@ export async function createCopilotSearchHome(
   const chatEntry = (chat: ChatHistoryItem): CopilotSearchEntry => {
     const teammate = chat.agent ? teammateBySlug.get(chat.agent) : undefined;
     const project = chat.projectId && getCachedProjectRecordById(chat.projectId)?.project.name;
+    const lastMessageAt = chatLastMessageAt(chat);
+    const status = homeChatStatus(chat, live);
+    // A saved request outlives the agent that asked it, so as on the home's chat card it shows only while the chat still waits.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+    const reply = chat.reply?.kind === "waiting" && status !== "waiting" ? undefined : chat.reply;
     return {
       id: chat.id,
       icon: teammate ? (
@@ -199,13 +195,17 @@ export async function createCopilotSearchHome(
       title: chat.title,
       project: project || null,
       archived: isArchived(chat),
-      time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
+      time: formatCompactRelativeTime(lastMessageAt),
       meta: [
         teammate?.name ?? "Copilot",
-        DateTime.fromJSDate(chat.lastAccessedAt).toRelative(),
-        ...(needsYou(chat, live) ? ["needs you"] : []),
+        ...(project ? [project] : []),
+        DateTime.fromMillis(lastMessageAt).toRelative(),
+        ...(status === "waiting" || status === "unread" ? ["needs you"] : []),
       ].join(" · "),
-      body: chat.reply?.text || null,
+      // A chat last answered before Copilot saved each chat's last message has none to show, and the window never loads the chat to find one.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+      body: reply?.text || NO_CHAT_PREVIEW,
+      bodyFaded: !reply?.text,
       run: () => void plugin.loadChatById(chat.id).catch(reportFailure("open the chat")),
     };
   };
@@ -310,17 +310,11 @@ export async function createCopilotSearchHome(
       })
     );
 
-  const current = chats.filter((chat) => !isArchived(chat));
-  const archived = chats.filter(isArchived);
-  const matching = (query: string) =>
-    [...current, ...archived].filter(({ title }) => includes(title, query));
+  const chatEntries = chats.map(chatEntry);
 
   return {
     chats: (query) =>
-      (query
-        ? matching(query).slice(0, MATCHING_CHATS_SHOWN)
-        : current.slice(0, RECENT_CHATS_SHOWN)
-      ).map(chatEntry),
+      chatEntries.filter((entry) => (query ? includes(entry.title, query) : !entry.archived)),
     actions: (query) => ownActions.filter(({ title }) => includes(title, query)),
     teammates: (query) => teammateEntries.filter(({ title }) => includes(title, query)),
     projects: (query) => projectEntries.filter(({ title }) => includes(title, query)),

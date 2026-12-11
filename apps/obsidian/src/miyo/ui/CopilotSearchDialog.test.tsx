@@ -391,6 +391,18 @@ describe("CopilotSearchDialog", () => {
       expect(within(preview as HTMLElement).getByTestId("maya-face")).toBeTruthy();
     });
 
+    it(`shows a faded body in the preview, as for a chat with no saved last message (${HOME_ISSUE})`, () => {
+      const older = { ...CHAT, body: "No preview for this chat.", bodyFaded: true };
+      const { rerender } = renderDialog({ groups: GROUPS, previewEntry: older });
+      expect(screen.getByText("No preview for this chat.").className).toContain("tw-text-faint");
+
+      rerender({ groups: GROUPS, previewEntry: CHAT });
+
+      expect(
+        screen.getByText("Here is a tighter draft of the launch email.").className
+      ).not.toContain("tw-text-faint");
+    });
+
     it("lists the keys for navigating, opening, opening in a new tab with the given modifier key, and dismissing", () => {
       renderDialog({ modKey: "⌘" });
 

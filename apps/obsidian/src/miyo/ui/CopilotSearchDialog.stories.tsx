@@ -186,11 +186,11 @@ const RECENT_CHATS: readonly CopilotSearchEntry[] = [
     CHEN,
     "Fall launch",
     "2m",
-    "Chen · 2 minutes ago · needs you"
+    "Chen · Fall launch · 2 minutes ago · needs you"
   ),
   chatEntry("What to cut from the launch video", MAYA, null, "12m", "Maya · 12 minutes ago"),
   chatEntry("Summarize last week's user interviews", MAYA, null, "1h", "Maya · 1 hour ago"),
-  chatEntry("Pricing page copy", CHEN, "Fall launch", "3h", "Chen · 3 hours ago"),
+  chatEntry("Pricing page copy", CHEN, "Fall launch", "3h", "Chen · Fall launch · 3 hours ago"),
   chatEntry("Offsite agenda", MAYA, null, "1d", "Maya · 1 day ago"),
   chatEntry("Q1 roadmap review", CHEN, null, "2d", "Chen · 2 days ago"),
 ];
@@ -233,10 +233,16 @@ const LAUNCH_CHATS: readonly CopilotSearchEntry[] = [
     "12m",
     "Maya · 12 minutes ago · needs you"
   ),
-  chatEntry("Launch video plan", CHEN, "Fall launch", "1d", "Chen · 1 day ago"),
+  chatEntry("Launch video plan", CHEN, "Fall launch", "1d", "Chen · Fall launch · 1 day ago"),
   chatEntry("Launch email draft", CHEN, null, "3d", "Chen · 3 days ago", true),
   chatEntry("Launch risks review", MAYA, null, "1w", "Maya · 1 week ago"),
 ];
+
+const OLDER_CHAT: CopilotSearchEntry = {
+  ...chatEntry("Launch budget", MAYA, null, "2mo", "Maya · 2 months ago", true),
+  body: "No preview for this chat. It was last answered in an older version of Copilot.",
+  bodyFaded: true,
+};
 
 const TEAMMATES: readonly CopilotSearchEntry[] = [
   teammateEntry("Maya", MAYA, "Plans launches and keeps the schedule"),
@@ -472,12 +478,15 @@ export const NewHomeActions: StoryObj<CopilotSearchDialogProps> = {
 };
 
 export const NewHomeTeammates: StoryObj<CopilotSearchDialogProps> = {
-  args: homeArgs(
-    "teammates",
-    "",
-    [{ heading: null, content: { entries: TEAMMATES } }],
-    TEAMMATES[1]
-  ),
+  args: {
+    ...homeArgs(
+      "teammates",
+      "",
+      [{ heading: null, content: { entries: TEAMMATES } }],
+      TEAMMATES[1]
+    ),
+    activeIndex: 1,
+  },
 };
 
 export const NewHomeProjects: StoryObj<CopilotSearchDialogProps> = {
@@ -517,4 +526,16 @@ export const NewHomeMiyoUnavailable: StoryObj<CopilotSearchDialogProps> = {
 
 export const NewHomeNothingMatches: StoryObj<CopilotSearchDialogProps> = {
   args: { ...homeArgs("all", "zebra crossing", []), mountPreview: null },
+};
+
+export const NewHomeChatWithoutPreview: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...homeArgs(
+      "chats",
+      "launch",
+      [{ heading: null, content: { entries: [...LAUNCH_CHATS, OLDER_CHAT] } }],
+      OLDER_CHAT
+    ),
+    activeIndex: 4,
+  },
 };
