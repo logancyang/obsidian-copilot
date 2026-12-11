@@ -7,6 +7,7 @@ import { listBackendDescriptors } from "@/agentMode/backends/registry";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
+import { needsYou } from "@/agentMode/ui/home/homeChatGroups";
 import type { ProjectConfig } from "@/aiParams";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ReactModal } from "@/components/modals/ReactModal";
@@ -115,6 +116,11 @@ export async function createCopilotSearchHome(
   const openProject = getCachedProjectRecordById(manager.getActiveProjectId())?.project.name;
   const newChatWho = openProject ? `Copilot in ${openProject}` : "Copilot";
   const teammateBySlug = new Map(teammates.getAgents().map((agent) => [agent.slug, agent]));
+  const live = {
+    waiting: manager.getWaitingChatIds(),
+    running: manager.getRunningChatIds(),
+    attention: manager.getAttentionChatIds(),
+  };
 
   const chatEntry = (chat: ChatHistoryItem): CopilotSearchEntry => {
     const teammate = chat.agent ? teammateBySlug.get(chat.agent) : undefined;
@@ -132,7 +138,7 @@ export async function createCopilotSearchHome(
       meta: [
         teammate?.name ?? "Copilot",
         DateTime.fromJSDate(chat.lastAccessedAt).toRelative(),
-        ...(chat.needsAttention ? ["needs you"] : []),
+        ...(needsYou(chat, live) ? ["needs you"] : []),
       ].join(" · "),
       body: chat.reply?.text || null,
       run: () => void plugin.loadChatById(chat.id).catch(reportFailure("open the chat")),

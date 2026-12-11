@@ -102,6 +102,9 @@ function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDE
     enterProject: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn(() => fakeSession()),
     getActiveProjectId: jest.fn(() => "__global__"),
+    getWaitingChatIds: jest.fn((): ReadonlySet<string> => new Set()),
+    getRunningChatIds: jest.fn((): ReadonlySet<string> => new Set()),
+    getAttentionChatIds: jest.fn((): ReadonlySet<string> => new Set()),
   };
   const plugin = {
     app: {} as App,
@@ -238,10 +241,18 @@ describe("copilotSearchSources", () => {
     });
 
     it(`says a chat needs the user in its preview while it waits for them (${ISSUE})`, async () => {
-      const waiting = chat("Approve the edit", MINUTE, { needsAttention: true });
-      const home = await setUp([waiting]).load();
+      const waiting = chat("Approve the edit", MINUTE);
+      const { manager, load } = setUp([waiting]);
+      manager.getWaitingChatIds.mockReturnValue(new Set([waiting.id]));
 
-      expect(home.chats("approve")[0].meta).toBe("Copilot · 1 minute ago · needs you");
+      expect((await load()).chats("approve")[0].meta).toBe("Copilot · 1 minute ago · needs you");
+    });
+
+    it(`says a chat that replied while the user was elsewhere needs them in its preview, as the home groups it (${ISSUE})`, async () => {
+      const replied = chat("Ready reply check", MINUTE, { unread: true });
+      const home = await setUp([replied]).load();
+
+      expect(home.chats("ready")[0].meta).toBe("Copilot · 1 minute ago · needs you");
     });
 
     it("names Copilot in the preview of a chat with no teammate, and shows no text when the chat has no reply yet", async () => {
