@@ -6,6 +6,7 @@ export function useIsShorterThan(element: HTMLElement | null, maxHeight: number)
     if (!element) return;
     const measure = () => setShorter(element.clientHeight < maxHeight);
     measure();
+    const { ResizeObserver } = element.win as typeof window;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
