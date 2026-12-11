@@ -20,6 +20,10 @@ const TEAMMATES = [
 ];
 const PROJECT_NAMES = { fall: "Fall launch", kyoto: "Trip to Kyoto", spring: "Spring campaign" };
 const ARCHIVED_PROJECTS = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
+const PICKER_PROJECTS = [
+  { id: "kyoto", name: "Trip to Kyoto" },
+  { id: "fall", name: "Fall launch" },
+];
 
 function chat(id: string, overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -50,8 +54,7 @@ function renderFilter(filter: HomeChatFilter = NO_FILTER, teammates = TEAMMATES)
       filter={filter}
       onChange={onChange}
       teammates={teammates}
-      projectNamesById={PROJECT_NAMES}
-      archivedProjects={ARCHIVED_PROJECTS}
+      projects={PICKER_PROJECTS}
     />
   );
   return { onChange };
@@ -165,7 +168,7 @@ describe("CopilotHomeFilter", () => {
   });
 
   describe("CopilotHomeFilter()", () => {
-    it(`is an icon-only Filter chats button that opens a Teammate list and a Project list, each row with an icon, with Everyone and All projects checked and archived projects left out (${ISSUE})`, () => {
+    it(`is an icon-only Filter chats button that opens a Teammate list and a Project list, each row with an icon, with Everyone and All projects checked and the project picker's projects in its order (${ISSUE})`, () => {
       renderFilter();
       expect(filterButton().textContent).toBe("");
       expect(filterButton().className).not.toContain("tw-text-[color:var(--color-blue)]");
@@ -180,8 +183,8 @@ describe("CopilotHomeFilter", () => {
         "Maya",
         "All projects",
         "No project",
-        "Fall launch",
         "Trip to Kyoto",
+        "Fall launch",
       ]);
       for (const row of screen.getAllByRole("menuitemradio")) {
         expect(row.firstElementChild?.matches("svg, img, span")).toBe(true);

@@ -345,8 +345,7 @@ function CopilotHomeInternal({
           filter={chatFilter}
           onChange={setChatFilter}
           teammates={teammates.agents}
-          projectNamesById={projectNamesById}
-          archivedProjects={archivedProjects}
+          projects={newChatProject.projects}
         />
       }
     >

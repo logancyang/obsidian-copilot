@@ -25,12 +25,16 @@ export interface FilterTeammate {
   faceSrc: string;
 }
 
+export interface FilterProject {
+  id: string;
+  name: string;
+}
+
 export interface CopilotHomeFilterProps {
   filter: HomeChatFilter;
   onChange: (filter: HomeChatFilter) => void;
   teammates: readonly FilterTeammate[];
-  projectNamesById: Readonly<Record<string, string>>;
-  archivedProjects: readonly Pick<ArchivedProject, "id">[];
+  projects: readonly FilterProject[];
 }
 
 export const NO_FILTER: HomeChatFilter = Object.freeze({ teammate: null, project: null });
@@ -118,13 +122,8 @@ export function CopilotHomeFilter({
   filter,
   onChange,
   teammates,
-  projectNamesById,
-  archivedProjects,
+  projects,
 }: CopilotHomeFilterProps): React.ReactElement {
-  const projects = useMemo(() => {
-    const archived = new Set(archivedProjects.map((project) => project.id));
-    return Object.entries(projectNamesById).filter(([id]) => !archived.has(id));
-  }, [projectNamesById, archivedProjects]);
   const pickTeammate = (teammate: string | null) => onChange({ ...filter, teammate });
   const pickProject = (project: HomeChatFilter["project"]) => onChange({ ...filter, project });
   return (
@@ -196,13 +195,13 @@ export function CopilotHomeFilter({
           picked={filter.project === NO_PROJECT}
           onSelect={() => pickProject(NO_PROJECT)}
         />
-        {projects.map(([id, name]) => (
+        {projects.map((project) => (
           <FilterRow
-            key={id}
+            key={project.id}
             icon={<Folder />}
-            label={name}
-            picked={filter.project === id}
-            onSelect={() => pickProject(id)}
+            label={project.name}
+            picked={filter.project === project.id}
+            onSelect={() => pickProject(project.id)}
           />
         ))}
       </DropdownMenuContent>

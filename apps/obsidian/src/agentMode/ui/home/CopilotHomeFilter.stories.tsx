@@ -30,6 +30,7 @@ const MAYA = face("maya", "Maya", "#c99a76", "#b4531c", "#4a3433");
 const TEAMMATES = [COCO, MAYA];
 const TEAMMATE_BY_SLUG: Record<string, RecentChatCardTeammate> = { coco: COCO, maya: MAYA };
 const PROJECT_NAMES = { fall: "Fall launch", kyoto: "Trip to Kyoto", reading: "Reading notes" };
+const PROJECTS = Object.entries(PROJECT_NAMES).map(([id, name]) => ({ id, name }));
 const NO_PROJECTS: readonly { id: string; name: string }[] = [];
 
 function chat(id: string, minutesAgo: number, overrides: Partial<ChatHistoryItem>) {
@@ -141,8 +142,7 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
               filter={filter}
               onChange={setFilter}
               teammates={withTeammates ? TEAMMATES : []}
-              projectNamesById={PROJECT_NAMES}
-              archivedProjects={NO_PROJECTS}
+              projects={PROJECTS}
             />
           }
         >
