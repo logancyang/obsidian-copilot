@@ -16,6 +16,7 @@ import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import type { CopilotSearchHome } from "@/miyo/CopilotSearchModal";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
+import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import {
   AgentProjectCreateForm,
@@ -226,6 +227,9 @@ export async function createCopilotSearchHome(
       `Starts a chat with Copilot in ${project.name}.`,
       async () => {
         await plugin.activateAgentView();
+        // The home moves a new chat to the project its next chat starts in, so the project is made that one first.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+        rememberLastProject(project.id);
         await manager.openProjectLanding(project.id);
       }
     );

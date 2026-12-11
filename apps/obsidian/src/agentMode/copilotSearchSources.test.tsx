@@ -7,6 +7,7 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
+import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import type { ProjectFileRecord } from "@/projects/type";
 import { createProjectAndEnter } from "@/projects/ui/AgentProjectCreateForm";
@@ -29,6 +30,7 @@ jest.mock("@/projects/state", () => ({
   getCachedProjectRecords: jest.fn(),
   getCachedProjectRecordById: jest.fn(),
 }));
+jest.mock("@/projects/newChatProject", () => ({ rememberLastProject: jest.fn() }));
 jest.mock("@/projects/ui/AgentProjectCreateForm", () => ({
   ...jest.requireActual("@/projects/ui/AgentProjectCreateForm"),
   createProjectAndEnter: jest.fn().mockResolvedValue(undefined),
@@ -334,14 +336,18 @@ describe("copilotSearchSources", () => {
       expect(sendMessage).toHaveBeenCalledWith("zebra crossing");
     });
 
-    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing (${ISSUE})`, async () => {
+    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing, after making it the project the home starts new chats in, so the home keeps the chat there (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp();
       const home = await load();
 
       await run(named(home.actions("fall"), "New chat in Fall launch"));
 
       expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(rememberLastProject).toHaveBeenCalledWith("fall");
       expect(manager.openProjectLanding).toHaveBeenCalledWith("fall");
+      expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
+        manager.openProjectLanding.mock.invocationCallOrder[0]
+      );
       expect(manager.createSession).not.toHaveBeenCalled();
     });
 
