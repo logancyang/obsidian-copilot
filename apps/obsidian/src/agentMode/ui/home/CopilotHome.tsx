@@ -227,13 +227,18 @@ function CopilotHomeInternal({
   }, [focusInput]);
   // Opening All chats or the archive puts the keyboard on Back, and leaving All chats puts it back on the link that
   // opened it, or in the input of the chat it was opened from. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+  // A new chat shown in its place, as from New chat in Copilot search, takes the keyboard in its input instead.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const shownSessionId = useRef(sessionId);
   useLayoutEffect(() => {
     const was = shownPage.current;
+    const newChat = shownSessionId.current !== sessionId;
     shownPage.current = view.page;
+    shownSessionId.current = sessionId;
     if (was === view.page) return;
-    if (view.page === "home") focusAllChats();
+    if (view.page === "home") (newChat ? focusInput : focusAllChats)();
     else if (was === "home" || view.page === "archive") backRef.current?.focus();
-  }, [view.page, focusAllChats]);
+  }, [view.page, sessionId, focusAllChats, focusInput]);
   const goBack = () => {
     if (view.page === "archive") setView({ page: "all", backTo: view.backTo });
     else setView(HOME_PAGE);

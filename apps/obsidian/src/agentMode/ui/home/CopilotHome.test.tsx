@@ -231,7 +231,10 @@ function renderHome(hasMessages: boolean, projectId = "global") {
       hasMessages = next;
       rerender(<CopilotHome {...props} />);
     },
-    showChat: (sessionId: string) => rerender(<CopilotHome {...props} sessionId={sessionId} />),
+    showChat: (sessionId: string, next = hasMessages) => {
+      hasMessages = next;
+      rerender(<CopilotHome {...props} sessionId={sessionId} />);
+    },
   };
 }
 
@@ -1373,6 +1376,24 @@ describe("CopilotHome", () => {
         expect(heading()).toBeTruthy();
         fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
         expect(jest.mocked(plugin.openCopilotSearch).mock.calls).toEqual([["chats"]]);
+      }
+    );
+
+    it.each(["All chats", "Archive"] as const)(
+      "lands on the home with the cursor in the input when a new chat is shown while %s covers a chat, as New chat or a teammate or project picked in Copilot search does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)",
+      async (name) => {
+        listOtherChats();
+        const { showChat } = renderHome(true);
+        const heading = await openPageOverChat(name);
+        mockFocusInput.mockClear();
+
+        showChat("session-2", false);
+
+        expect(heading()).toBeNull();
+        expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+        expect(chatViewProps().sessionId).toBe("session-2");
+        expect(mockFocusInput).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).not.toBe(allChatsLink());
       }
     );
 
