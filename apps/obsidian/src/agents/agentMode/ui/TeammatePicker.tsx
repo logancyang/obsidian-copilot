@@ -106,7 +106,7 @@ export function TeammatePicker({
           type="button"
           className={cn(
             LINE_BUTTON_CLASS,
-            "-tw-ml-1 tw-h-7 tw-min-w-0 tw-max-w-[45%] tw-shrink tw-gap-1.5 tw-rounded-[6px] tw-px-1.5"
+            "-tw-ml-1 tw-h-7 tw-max-w-[45%] tw-gap-1.5 tw-rounded-[6px] tw-px-1.5"
           )}
         >
           {selected ? (

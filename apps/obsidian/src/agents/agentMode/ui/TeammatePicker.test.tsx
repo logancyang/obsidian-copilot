@@ -84,11 +84,12 @@ describe("TeammatePicker", () => {
       expect(button.querySelector("svg")).not.toBeNull();
     });
 
-    it(`keeps the name whole until it would crowd the project button sharing the line, then cuts it off at under half the line with the full name on hover (${ISSUE_1137})`, () => {
+    it(`keeps a name that fits in under half the line whole, however long the project name beside it, and cuts off a longer one at 45% of the line with the full name on hover (${ISSUE_1137})`, () => {
       renderPicker();
 
       const button = screen.getByRole("button", { name: "Maya" });
       const name = screen.getByText("Maya");
+      expect(button.classList.contains("tw-shrink-0")).toBe(true);
       expect(button.classList.contains("tw-max-w-[45%]")).toBe(true);
       expect(name.classList.contains("tw-truncate")).toBe(true);
       expect(name.getAttribute("title")).toBe("Maya");
