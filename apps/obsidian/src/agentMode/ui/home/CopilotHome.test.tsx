@@ -402,7 +402,7 @@ describe("CopilotHome", () => {
       ["All chats", openAllChats],
       ["Archive", openArchive],
     ])(
-      "returns from %s to the home when a new chat is shown there, as a teammate or project picked in Copilot search does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)",
+      "returns from %s to the home when a new chat is shown there, as New chat or a teammate or project picked in Copilot search does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)",
       (_page, openPage) => {
         HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
         const { showChat } = renderHome(false);

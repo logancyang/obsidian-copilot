@@ -9,7 +9,6 @@ import { AgentFace } from "@/agents/ui/AgentFace";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
 import { defaultTeammate } from "@/agents/ui/useAgentHomeSelection";
 import { listBackendDescriptors } from "@/agentMode/backends/registry";
-import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
@@ -133,14 +132,15 @@ export async function createCopilotSearchHome(
         )
       : undefined;
   const homeProjectId = projects.find(({ id }) => id === agentMode.lastProject)?.id ?? GLOBAL_SCOPE;
-  // On the home's empty chat the teammate and project above its input are already picked, so the window keeps that chat.
+  // On the home's empty chat the teammate and project above its input are already picked, so a new chat from the window starts with them.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   const active = manager.getActiveSession();
   const homeChat = active?.hasUserVisibleMessages() === false ? active : null;
-  const startChat = async (
-    teammate: CustomAgent | undefined,
-    projectId: string
-  ): Promise<AgentSession> => {
+  const homeWho = homeChat ? teammateBySlug.get(homeChat.agentSlug ?? "") : homeTeammate;
+  const homeWhere = homeChat?.projectId ?? homeProjectId;
+  // New chat and a teammate or project pick show a new chat on the home, from All chats too, with the cursor in its input, and the home's own empty chat gives way to it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const startOnHome = async (teammate: CustomAgent | undefined, projectId: string) => {
     await plugin.activateAgentView(false, true);
     const { backendId, seed } = teammate ? agentBackend(manager, teammate) : {};
     const session = await manager.createSession(
@@ -154,28 +154,10 @@ export async function createCopilotSearchHome(
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
     rememberLastProject(projectId);
     manager.setActiveSession(session.internalId);
-    return session;
-  };
-  const startNewChat = async (): Promise<AgentSession> => {
-    if (!homeChat) return startChat(homeTeammate, homeProjectId);
-    await plugin.activateAgentView();
-    return homeChat;
-  };
-  // A pick from the window opens the home on a new chat with that teammate or in that project, and the home's own empty chat gives way to it.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const homeWho = homeChat ? teammateBySlug.get(homeChat.agentSlug ?? "") : homeTeammate;
-  const homeWhere = homeChat?.projectId ?? homeProjectId;
-  const startOnHome = async (teammate: CustomAgent | undefined, projectId: string) => {
-    await startChat(teammate, projectId);
     if (homeChat) await manager.closeSession(homeChat.internalId);
   };
-  const newChatWho = (teammate: CustomAgent | undefined, projectId: string) => {
-    const project = getCachedProjectRecordById(projectId)?.project.name;
-    return `${teammate?.name ?? "Copilot"}${project ? ` in ${project}` : ""}`;
-  };
-  const newChatWhere = homeChat
-    ? newChatWho(teammateBySlug.get(homeChat.agentSlug ?? ""), homeChat.projectId)
-    : newChatWho(homeTeammate, homeProjectId);
+  const homeWhereProject = getCachedProjectRecordById(homeWhere)?.project.name;
+  const newChatWhere = `${homeWho?.name ?? "Copilot"}${homeWhereProject ? ` in ${homeWhereProject}` : ""}`;
   const live = {
     waiting: manager.getWaitingChatIds(),
     running: manager.getRunningChatIds(),
@@ -239,7 +221,7 @@ export async function createCopilotSearchHome(
       <MessageSquarePlus className={ICON_CLASS} />,
       "New chat",
       `Starts a chat with ${newChatWhere}.`,
-      startNewChat
+      () => startOnHome(homeWho, homeWhere)
     ),
     // A license without Copilot Teammates cannot make a teammate, so the window offers New teammate only when the feature is there.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142

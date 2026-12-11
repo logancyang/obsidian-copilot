@@ -244,7 +244,7 @@ function CopilotHomeInternal({
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   if (!isLanding && view.page !== "home") setView(HOME_PAGE);
   const [pageSessionId, setPageSessionId] = useState(sessionId);
-  // A teammate or project picked in Copilot search shows its new chat on the home, from All chats and Archive too.
+  // New chat, a teammate or a project picked in Copilot search shows its new chat on the home, from All chats and Archive too.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
   if (pageSessionId !== sessionId) {
     setPageSessionId(sessionId);

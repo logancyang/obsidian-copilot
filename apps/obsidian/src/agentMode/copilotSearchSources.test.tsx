@@ -385,7 +385,7 @@ describe("copilotSearchSources", () => {
       expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Maya.");
     });
 
-    it(`on the home's empty chat, names its teammate and project in New chat's preview and keeps that chat for New chat (${ISSUE})`, async () => {
+    it(`on the home's empty chat, names its teammate and project in New chat's preview and starts New chat there as a new chat shown in the empty chat's place, so the home shows it with the cursor in its input even from All chats (${ISSUE})`, async () => {
       const { plugin, manager, load } = setUp(undefined, { agents: [MAYA, COCO] });
       manager.getActiveSession.mockReturnValue(HOME_EMPTY_CHAT);
       const home = await load();
@@ -395,9 +395,16 @@ describe("copilotSearchSources", () => {
       );
       await run(named(home.actions(""), "New chat"));
 
-      expect(plugin.activateAgentView).toHaveBeenCalledTimes(1);
-      expect(plugin.activateAgentView).not.toHaveBeenCalledWith(false, true);
-      expect(manager.createSession).not.toHaveBeenCalled();
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
+      expect(manager.createSession).toHaveBeenCalledWith(
+        "claude",
+        "fall",
+        undefined,
+        undefined,
+        "coco"
+      );
+      expect(manager.setActiveSession).toHaveBeenCalledWith("new-session");
+      expect(manager.closeSession).toHaveBeenCalledWith("home-chat");
     });
 
     it(`passes over a default teammate that cannot run on this device for the next teammate that can, as the home does (${ISSUE})`, async () => {
