@@ -75,20 +75,20 @@ const CHAT: CopilotSearchEntry = {
   run: jest.fn(),
 };
 const NEW_CHAT: CopilotSearchEntry = {
-  id: "new-chat-in:fall",
+  id: "new-chat",
   icon: null,
-  title: "New chat in Fall launch",
+  title: "New chat",
   project: null,
   archived: false,
   time: null,
   meta: "Action",
-  body: "Starts a chat with Copilot in Fall launch.",
+  body: "Starts a chat with Maya in Fall launch.",
   run: jest.fn(),
 };
 const GROUPS: readonly CopilotSearchGroup[] = [
+  { heading: "Notes", content: { notes: ROWS.slice(0, 2) } },
   { heading: "Chats", content: { entries: [CHAT] } },
   { heading: "Actions", content: { entries: [NEW_CHAT] } },
-  { heading: "Notes", content: { notes: ROWS.slice(0, 2) } },
 ];
 
 describe("CopilotSearchDialog", () => {
@@ -287,17 +287,17 @@ describe("CopilotSearchDialog", () => {
 
       const groups = screen.getAllByRole("group");
       expect(groups.map((group) => group.firstElementChild?.textContent)).toEqual([
+        "Notes",
         "Chats",
         "Actions",
-        "Notes",
       ]);
-      expect(screen.getByRole("group", { name: "Notes" })).toBe(groups[2]);
+      expect(screen.getByRole("group", { name: "Chats" })).toBe(groups[1]);
       const options = screen.getAllByRole("option");
       expect(options.map((option) => option.textContent)).toEqual([
-        "Launch email draftFall launchArchived3d",
-        "New chat in Fall launch",
         "Meeting with Kowalczyk86%Meetings",
         "Q3 freight invoicesPDF66%Docs",
+        "Launch email draftFall launchArchived3d",
+        "New chat",
       ]);
       expect(screen.getByRole("option", { selected: true })).toBe(options[2]);
       fireEvent.mouseMove(options[3]);
@@ -344,7 +344,7 @@ describe("CopilotSearchDialog", () => {
     it(`shows a chat or action as its icon, its title, then its project in the tag the home's chat card shows, and its time at the end of the row (${HOME_ISSUE})`, () => {
       renderDialog({ groups: GROUPS });
 
-      const chat = screen.getAllByRole("option")[0];
+      const chat = screen.getAllByRole("option")[2];
       expect(within(chat).getByTestId("maya-face")).toBeTruthy();
       expect(within(chat).getByText("Fall launch").parentElement?.outerHTML).toBe(
         render(<ChatProjectTag name="Fall launch" />).container.innerHTML
@@ -355,7 +355,7 @@ describe("CopilotSearchDialog", () => {
     it(`marks an archived chat with a small, faded archive icon beside its time that screen readers read as Archived, instead of a badge (${HOME_ISSUE})`, () => {
       renderDialog({ groups: GROUPS });
 
-      const [archivedChat, action] = screen.getAllByRole("option");
+      const [, , archivedChat, action] = screen.getAllByRole("option");
       const name = within(archivedChat).getByText("Archived");
       const marker = name.parentElement as HTMLElement;
       expect(name.className).toBe("tw-sr-only");
