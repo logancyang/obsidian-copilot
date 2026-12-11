@@ -4,8 +4,7 @@ import {
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
-import { createProjectArchiveActions } from "@/agentMode/ui/ArchivedChatsModal";
-import { CopilotHomeArchived, type ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
+import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import {
@@ -68,7 +67,6 @@ export interface CopilotHomeFeatures {
     folderPath: string | undefined;
   };
   useProjectNames: () => Readonly<Record<string, string>>;
-  useArchivedProjects: () => readonly ArchivedProject[];
   teammateTitle: (teammate: Teammate) => string;
 }
 
@@ -109,7 +107,6 @@ function CopilotHomeInternal({
     ReleaseUpdate,
     useProject,
     useProjectNames,
-    useArchivedProjects,
     teammateTitle,
   },
 }: CopilotHomeProps) {
@@ -123,11 +120,6 @@ function CopilotHomeInternal({
   const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
-  const archivedProjects = useArchivedProjects();
-  const { onUnarchiveProject } = useMemo(
-    () => createProjectArchiveActions(plugin.app, manager),
-    [plugin.app, manager]
-  );
   const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
   const { running } = chatData.live;
   // A message sent in a chat archived by hand unarchives it in its note, which the list reads a moment later, and
@@ -251,11 +243,9 @@ function CopilotHomeInternal({
                     )
                   }
                   chats={archivedChatItems}
-                  projects={archivedProjects}
                   getTeammate={getTeammate}
                   onOpen={openListedChat}
                   onUnarchive={unarchiveChat}
-                  onUnarchiveProject={safeAsyncHandler(onUnarchiveProject)}
                 />
               ) : (
                 <CopilotHomeGreeting />
