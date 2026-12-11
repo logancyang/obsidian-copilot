@@ -824,6 +824,28 @@ describe("CopilotSearchModal", () => {
         expect(search).toHaveBeenCalledWith("launch");
       });
 
+      it(`on the new home, leaves a type that does not search notes and its highlight unchanged when the notes searched under All land, and shows them at once when All is picked again (${HOME_ISSUE})`, async () => {
+        const miyo = deferred();
+        const search = jest.fn().mockReturnValue(miyo.promise);
+        const modal = openOnHome(search);
+        const typed = type(modal, "launch");
+        pickType(modal, "Chats");
+        press(modal, "ArrowDown");
+        const chats = groups(modal);
+        expect(highlighted(modal)).toBe("Launch email draftArchived2mo");
+        expect(hasSpinner(modal)).toBe(false);
+
+        miyo.resolve([match("Launch plan.md")]);
+        await settle();
+        await act(() => typed);
+        expect(groups(modal)).toEqual(chats);
+        expect(highlighted(modal)).toBe("Launch email draftArchived2mo");
+
+        pickType(modal, "All");
+        expect(groups(modal)[0]).toEqual(["Notes", "Launch plan"]);
+        expect(search).toHaveBeenCalledTimes(1);
+      });
+
       it(`on the new home, leaves out a note AI boost scored under ${NOTE_MATCH_MIN_PERCENT}%, in All and in Notes (${HOME_ISSUE})`, async () => {
         const rows = [scored("Launch plan.md", 0.92), scored("Laundry.md", 0.29)];
         const modal = openOnHome(
