@@ -85,7 +85,7 @@ export function CopilotChatBar({
         <PopoverPrimitive.Anchor asChild>
           <div
             ref={setBarEl}
-            className="tw-flex tw-h-[34px] tw-shrink-0 tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-pl-3 tw-pr-2 tw-text-ui-small tw-text-normal"
+            className="tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-px-3 tw-text-ui-small tw-text-normal"
           >
             <Button
               variant="ghost2"
@@ -106,7 +106,7 @@ export function CopilotChatBar({
             ) : (
               <AgentIcon className="tw-size-3.5 tw-shrink-0" />
             )}
-            <span className="tw-min-w-0 tw-flex-1 tw-truncate" title={title}>
+            <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-sm" title={title}>
               {title}
             </span>
             <PopoverPrimitive.Trigger asChild>

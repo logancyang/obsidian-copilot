@@ -29,9 +29,13 @@ jest.mock("@/agentMode/ui/AgentChatControls", () => ({
     return <div data-testid="chat-controls" />;
   },
 }));
+const mockMessagesProps = jest.fn((_props: { transcriptClassName?: string }) => {});
 jest.mock("@/agentMode/ui/AgentChatMessages", () => ({
   __esModule: true,
-  default: () => <div data-testid="chat-messages" />,
+  default: (props: { transcriptClassName?: string }) => {
+    mockMessagesProps(props);
+    return <div data-testid="chat-messages" />;
+  },
 }));
 jest.mock("@/agentMode/ui/AgentModeStatus", () => ({ AgentModeStatus: () => null }));
 jest.mock("@/agentMode/ui/ConnectorsAttentionBanner", () => ({
@@ -124,7 +128,6 @@ function chatManager(hasMessages: boolean | (() => boolean)): AgentSessionManage
     getActiveSession: () => session,
     getSession: () => session,
     getSessionSourcePath: () => "chats/a.md",
-    getSessionChatIds: () => ["chats/a.md", "claude:native-a"],
     getActiveChatUIState: () => null,
     getIsStarting: () => false,
     startNewChatInPlace: jest.fn(async () => session),
@@ -256,6 +259,19 @@ describe("AgentChatView", () => {
       expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
     });
 
+    it("hands the layout's transcript class to the chat's messages, and none for a layout that gives none", () => {
+      renderView(true);
+      expect(mockMessagesProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transcriptClassName: undefined })
+      );
+
+      renderView(true, { transcriptClassName: "tw-pt-3" });
+
+      expect(mockMessagesProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transcriptClassName: "tw-pt-3" })
+      );
+    });
+
     it("hands the layout's top bar the New chat action and the chat's input box in a chat, and shows no top bar on the start screen, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {
       const topBar = jest.fn((startNewChat: () => Promise<void>, _inputBox: unknown) => (
         <button type="button" onClick={() => void startNewChat()}>
@@ -311,21 +327,6 @@ describe("AgentChatView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
 
       expect(history.setActiveChatArchived).toHaveBeenCalledWith(false);
-    });
-
-    it("says an open chat that the new home lists under Archived for its age is archived, with no mark in its note, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1135", () => {
-      const { history } = renderView(true, { archivedChatIds: new Set(["claude:native-a"]) });
-
-      expect(screen.getByText("This chat is archived.")).not.toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Unarchive" }));
-
-      expect(history.setActiveChatArchived).toHaveBeenCalledWith(false);
-    });
-
-    it("shows no archived banner in a chat the new home lists, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1135", () => {
-      renderView(true, { archivedChatIds: new Set(["chats/other.md"]) });
-
-      expect(screen.queryByText("This chat is archived.")).toBeNull();
     });
 
     it(`shows no archived banner on the start screen (${ARCHIVE_ISSUE})`, () => {
