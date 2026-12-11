@@ -308,5 +308,26 @@ describe("CopilotChatBar", () => {
       fireEvent.keyDown(chatsButton(), { key: "Escape" });
       act(() => jest.runOnlyPendingTimers());
     });
+
+    it(`keeps the list open under a dialog whose elements belong to another window, as in a popout window, so its clicks still return to that chat (${ISSUE})`, async () => {
+      jest.useFakeTimers();
+      renderBar();
+      const popout = document.body.appendChild(document.createElement("iframe"));
+      const popoutDocument = popout.contentDocument!;
+      const dialog = document.body.appendChild(popoutDocument.createElement("div"));
+      dialog.className = "modal-container";
+      const cancel = dialog.appendChild(popoutDocument.createElement("button"));
+      await openChats();
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(cancel);
+      act(() => jest.runOnlyPendingTimers());
+
+      expect(screen.getByRole("button", { name: "Launch plan" })).toBeTruthy();
+      dialog.remove();
+      popout.remove();
+      fireEvent.keyDown(chatsButton(), { key: "Escape" });
+      act(() => jest.runOnlyPendingTimers());
+    });
   });
 });

@@ -15,7 +15,8 @@ export function keepOpenOnFocusMove(event: Event): void {
 // Rename and Delete open from a chat in the list as Obsidian dialogs outside it, and must return to that chat when cancelled.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
 export function keepOpenUnderDialog(event: Event): void {
-  if (event.target instanceof Element && event.target.closest(".modal-container")) {
+  const target = event.target as Element | null;
+  if (target?.nodeType === Node.ELEMENT_NODE && target.closest(".modal-container")) {
     event.preventDefault();
   }
 }
