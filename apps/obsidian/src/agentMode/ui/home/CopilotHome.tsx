@@ -203,7 +203,7 @@ function CopilotHomeInternal({
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });
-  const chatProject = isLanding ? undefined : project.project;
+  const chatProject = project.project;
   const archivedProjects = useArchivedProjects();
   const { onUnarchiveProject } = useMemo(
     () => createProjectArchiveActions(plugin.app, manager),

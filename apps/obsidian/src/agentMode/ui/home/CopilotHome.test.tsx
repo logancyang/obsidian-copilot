@@ -393,7 +393,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().hintProjectName).toBeUndefined();
     });
 
-    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project or the home (${ISSUE_1137})`, () => {
+    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project (${ISSUE_1137})`, () => {
       const messages = [{ id: "m1" }] as unknown as Parameters<
         NonNullable<AgentChatViewProps["projectControl"]>
       >[0];
@@ -409,10 +409,6 @@ describe("CopilotHome", () => {
       cleanup();
 
       renderHome(true);
-      expect(chatViewProps().projectControl).toBeUndefined();
-      cleanup();
-
-      renderHome(false, "fall-launch");
       expect(chatViewProps().projectControl).toBeUndefined();
     });
 
