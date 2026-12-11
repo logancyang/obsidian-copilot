@@ -147,8 +147,6 @@ export interface CopilotSettings {
     offerFeedbackCards: boolean;
     notificationSound: boolean;
     notificationSoundId: NotificationSoundId;
-    autoArchiveChats: boolean;
-    autoArchiveHours: number;
     lastTeammate?: string;
     lastProject?: string;
     defaultTeammate?: string;
@@ -459,19 +457,6 @@ export function useSettingsValue(): Readonly<CopilotSettings> {
   return useAtomValue(settingsAtom, {
     store: settingsStore,
   });
-}
-
-// With Auto-archive chats off the new home ages no chat, so the duration it ages by is endless.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-export function autoArchiveMs({
-  autoArchiveChats,
-  autoArchiveHours,
-}: Pick<CopilotSettings["agentMode"], "autoArchiveChats" | "autoArchiveHours">): number {
-  return autoArchiveChats ? autoArchiveHours * 60 * 60 * 1000 : Infinity;
-}
-
-export function useAutoArchiveMs(): number {
-  return autoArchiveMs(useSettingsValue().agentMode);
 }
 
 export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
@@ -843,16 +828,6 @@ function sanitizeAgentMode(raw: unknown): CopilotSettings["agentMode"] {
     ? r.notificationSoundId
     : DEFAULT_SETTINGS.agentMode.notificationSoundId;
 
-  const autoArchiveChats =
-    typeof r.autoArchiveChats === "boolean"
-      ? r.autoArchiveChats
-      : DEFAULT_SETTINGS.agentMode.autoArchiveChats;
-
-  const autoArchiveHours =
-    typeof r.autoArchiveHours === "number" && r.autoArchiveHours > 0
-      ? r.autoArchiveHours
-      : DEFAULT_SETTINGS.agentMode.autoArchiveHours;
-
   const claudeCliRaw =
     r.claudeCli && typeof r.claudeCli === "object"
       ? (r.claudeCli as Record<string, unknown>)
@@ -887,8 +862,6 @@ function sanitizeAgentMode(raw: unknown): CopilotSettings["agentMode"] {
     offerFeedbackCards,
     notificationSound,
     notificationSoundId,
-    autoArchiveChats,
-    autoArchiveHours,
     skills,
     ...(typeof r.lastTeammate === "string" ? { lastTeammate: r.lastTeammate } : {}),
     ...(typeof r.lastProject === "string" ? { lastProject: r.lastProject } : {}),

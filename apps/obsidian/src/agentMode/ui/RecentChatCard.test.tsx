@@ -575,7 +575,7 @@ describe("RecentChatCard", () => {
       expect(openCard().parentElement!.className).toContain("tw-ring-1");
     });
 
-    it(`asks to archive the selected chats and names History, where the new home lists archived chats (${ISSUE_1134})`, () => {
+    it(`asks to archive the selected chats and names Archive, where the new home lists archived chats (${ISSUE_1134})`, () => {
       const selected = [chat(), chat({ id: "Copilot/Chats/b.md", title: "B" })];
       renderCard({ selection: fixedSelection(selected) });
       fireEvent.contextMenu(openCard());
@@ -583,7 +583,7 @@ describe("RecentChatCard", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Archive 2 chats" }));
 
       expect(jest.mocked(ConfirmModal).mock.lastCall?.[2]).toBe(
-        "Archive 2 chats? You can find them under History."
+        "Archive 2 chats? You can find them under Archive."
       );
     });
 

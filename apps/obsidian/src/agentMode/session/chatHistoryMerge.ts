@@ -82,7 +82,6 @@ export function mergeChatHistoryItems(
         // The note carries the reply time another device recorded, and this device's index the one it recorded.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
         lastReplyAt: Math.max(item.lastReplyAt ?? 0, twin.lastReplyAtMs ?? 0) || undefined,
-        keptFrom: Math.max(item.keptFrom ?? 0, twin.keptFromMs ?? 0) || undefined,
       });
       continue;
     }
@@ -108,15 +107,11 @@ export function mergeChatHistoryItems(
 
 function replyState(
   entry: AgentSessionIndexEntry
-): Pick<
-  ChatHistoryItem,
-  "unread" | "lastReplyAt" | "lastMessageAt" | "keptFrom" | "reply" | "changedFiles"
-> {
+): Pick<ChatHistoryItem, "unread" | "lastReplyAt" | "lastMessageAt" | "reply" | "changedFiles"> {
   return {
     unread: entry.unread,
     lastReplyAt: entry.lastReplyAtMs,
     lastMessageAt: entry.lastMessageAtMs,
-    keptFrom: entry.keptFromMs,
     reply: entry.reply,
     changedFiles: entry.changedFiles,
   };

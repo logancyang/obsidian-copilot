@@ -55,6 +55,7 @@ interface AgentChatMessagesProps {
   isLoading: boolean;
   chatStates: ChatStates;
   onContinueFrom?: (messageId: string) => Promise<unknown>;
+  transcriptClassName?: string;
 }
 
 function toChatMessageView(m: AgentChatMessage): ChatMessage {
@@ -231,6 +232,7 @@ const AgentChatMessages = memo(
     isLoading,
     chatStates,
     onContinueFrom,
+    transcriptClassName,
   }: AgentChatMessagesProps) => {
     const { app } = plugin;
     const actionRailLabelId = useId();
@@ -348,6 +350,7 @@ const AgentChatMessages = memo(
           onScroll={onScroll}
           isScrollPaused={isScrollPaused}
           scrollToEnd={scrollToEnd}
+          contentClassName={transcriptClassName}
         >
           {first > 0 ? (
             // The marker must not be the scroll anchor, or the view jumps when earlier turns load above it. https://github.com/logancyang/obsidian-copilot/issues/4248

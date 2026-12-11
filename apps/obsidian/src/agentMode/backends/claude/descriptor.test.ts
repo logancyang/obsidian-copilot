@@ -517,8 +517,6 @@ describe("descriptor", () => {
           offerFeedbackCards: true,
           notificationSound: false,
           notificationSoundId: "piano",
-          autoArchiveChats: true,
-          autoArchiveHours: 48,
           skills: { folder: "copilot/skills" },
           backends: {},
         },
