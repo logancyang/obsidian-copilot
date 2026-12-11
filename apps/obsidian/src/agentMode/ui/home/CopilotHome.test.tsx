@@ -863,6 +863,60 @@ describe("CopilotHome", () => {
       expect(listed()).toHaveLength(5);
     });
 
+    it(`shows on the home only the chats that fit under the input, in priority order, so the home never scrolls, and lets more in as the pane grows (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+      );
+      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      const realRect = Element.prototype.getBoundingClientRect;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLElement) {
+          return 500 + 100 * this.querySelectorAll("[data-recent-chat-card]").length;
+        },
+      });
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const index = cards().indexOf(this);
+        return index === -1
+          ? realRect.call(this)
+          : ({ top: 100 * index, bottom: 100 * (index + 1) } as DOMRect);
+      };
+      try {
+        renderHome(false);
+        expect(cards().map((card) => card.getAttribute("data-recent-chat-card"))).toEqual([
+          "chats/a.md",
+          "chats/b.md",
+          "chats/c.md",
+        ]);
+        expect(allChatsLink()).toBeTruthy();
+
+        resizePane(2000);
+        expect(cards()).toHaveLength(5);
+      } finally {
+        Element.prototype.getBoundingClientRect = realRect;
+        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+      }
+    });
+
+    it(`gives every chat one line and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          ...repliedChat("chats/waiting.md", "Reply waiting", NOW - HOUR),
+          unread: true,
+          reply: { kind: "reply", text: "Two headlines.", images: [] },
+        }),
+      ];
+      renderHome(false);
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.getByText("Two headlines.")).toBeTruthy();
+
+      resizePane(414);
+
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(screen.getByRole("button", { name: /Reply waiting/ })).toBeTruthy();
+    });
+
     it(`takes a chat off the home once its last message turns 48 hours old while the home is open, and keeps it in All chats (${ISSUE_1146})`, () => {
       mockQuietMs = Infinity;
       HISTORY.chatHistoryItems = [

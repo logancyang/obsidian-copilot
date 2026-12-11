@@ -6,9 +6,11 @@ import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
+import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
+import { cn } from "@/lib/utils";
 import {
   HomeComposerFixture,
   LandingFixture,
@@ -139,15 +141,20 @@ function HomeStory({
     clickNext();
     return () => observer.disconnect();
   }, [selectByClick]);
-  const live = { waiting: new Set(waiting), running: new Set(running), attention: NONE };
-  const picks = pickHomeChats({
-    items,
-    live,
-    nowMs: Date.now(),
-    room: Number.POSITIVE_INFINITY,
-    leaveOut: NONE,
-    archivedCount: archived,
-  });
+  const [layout, setLayout] = useState<HTMLDivElement | null>(null);
+  const candidates = useMemo(
+    () => ({
+      items,
+      live: { waiting: new Set(waiting), running: new Set(running), attention: NONE },
+      nowMs: Date.now(),
+      leaveOut: NONE,
+      archivedCount: archived,
+    }),
+    [items, waiting, running, archived]
+  );
+  const room = useHomeChatRoom(layout, candidates);
+  const picks = pickHomeChats({ ...candidates, room });
+  const { live } = candidates;
   const props: CopilotHomeChatsProps = {
     picks,
     live,
@@ -168,7 +175,9 @@ function HomeStory({
         <CopilotHomeFrame header={homeHeader()}>
           <LandingFixture>
             <CopilotHomeLayout
+              rootRef={setLayout}
               centered
+              compact={oneLine}
               who={
                 <>
                   <TeammateFixture teammates={teammates} />
@@ -182,7 +191,7 @@ function HomeStory({
               }
               below={
                 picks.showAllChats && (
-                  <div className="tw-mt-9 tw-flex tw-flex-col">
+                  <div className={cn("tw-flex tw-flex-col", !oneLine && "tw-mt-9")}>
                     {items.length > 0 && <CopilotHomeChats {...props} />}
                     <div className="tw-pt-2">
                       <AllChatsLink buttonRef={null} onClick={() => {}} />
@@ -245,6 +254,21 @@ export const ShortPaneTwoNeedYou: Story = {
     oneLine: true,
     items: [LISBON, READING, WEEKLY, GROCERY],
     waiting: [LISBON.id],
+  },
+};
+
+export const SixNeedYou: Story = {
+  args: {
+    items: [
+      LISBON,
+      READING,
+      WEEKLY,
+      GROCERY,
+      EMBEDS,
+      ROUTE,
+      { ...WEEKLY, id: "weekly-copy", pinnedAt: Date.now() },
+    ],
+    waiting: [LISBON.id, READING.id, WEEKLY.id, GROCERY.id, EMBEDS.id, ROUTE.id],
   },
 };
 

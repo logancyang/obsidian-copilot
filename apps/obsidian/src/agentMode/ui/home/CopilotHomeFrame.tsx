@@ -40,6 +40,8 @@ export function CopilotHomeGreeting(): React.ReactElement {
 }
 
 interface CopilotHomeLayoutProps {
+  rootRef?: React.Ref<HTMLDivElement>;
+  compact?: boolean;
   who?: React.ReactNode;
   input: React.ReactNode;
   below: React.ReactNode;
@@ -49,26 +51,39 @@ interface CopilotHomeLayoutProps {
 // The input keeps one place in the tree whichever page shows, so a draft and its cursor survive a visit to All chats.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 export function CopilotHomeLayout({
+  rootRef,
+  compact = false,
   who,
   input,
   below,
   centered = false,
 }: CopilotHomeLayoutProps): React.ReactElement {
   const room = centered && <div aria-hidden="true" className="tw-min-h-2 tw-flex-1 tw-basis-0" />;
+  // A short pane keeps the input up under the header and gives the chats every line below it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const top = compact ? <div aria-hidden="true" className="tw-h-3.5 tw-shrink-0" /> : room;
   return (
     // The column keeps the board's 12px from the pane's edges, so it takes back the chat view's landing padding.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-    <div className="-tw-mx-2 tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center">
-      {room}
+    <div
+      ref={rootRef}
+      className="-tw-mx-2 tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center"
+    >
+      {top}
       <div
         className={cn(
           "tw-flex tw-w-full tw-max-w-[680px] tw-flex-col tw-px-3",
           !centered && "tw-min-h-0 tw-flex-1"
         )}
       >
-        {centered && <CopilotHomeGreeting />}
+        {centered && !compact && <CopilotHomeGreeting />}
         {who && (
-          <div className="tw-flex tw-h-10 tw-shrink-0 tw-items-center tw-justify-between tw-px-0.5">
+          <div
+            className={cn(
+              "tw-flex tw-h-10 tw-shrink-0 tw-items-center tw-justify-between tw-px-0.5",
+              compact && "tw-h-[38px]"
+            )}
+          >
             {who}
           </div>
         )}

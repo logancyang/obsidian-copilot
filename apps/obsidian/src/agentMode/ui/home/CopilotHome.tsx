@@ -28,6 +28,7 @@ import {
   type QuietChatSplit,
 } from "@/agentMode/ui/home/homeChatGroups";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
+import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -388,18 +389,20 @@ function CopilotHomeInternal({
     return chatHistoryItems.filter((item) => !openChat.has(item.id));
   }, [chatHistoryItems, openChatIdsKey]);
   const now = useMinuteNow();
-  const picks = useMemo(
-    () =>
-      pickHomeChats({
-        items: chatHistoryItems,
-        live: chatData.live,
-        nowMs: now,
-        room: Number.POSITIVE_INFINITY,
-        leaveOut: NO_CHAT_IDS,
-        archivedCount: archivedChatItems.length,
-      }),
+  const [homeLayoutEl, setHomeLayoutEl] = useState<HTMLDivElement | null>(null);
+  const candidates = useMemo(
+    () => ({
+      items: chatHistoryItems,
+      live: chatData.live,
+      nowMs: now,
+      leaveOut: NO_CHAT_IDS,
+      archivedCount: archivedChatItems.length,
+    }),
     [chatHistoryItems, chatData.live, now, archivedChatItems.length]
   );
+  const laidOut = useMemo(() => ({ candidates, oneLine }), [candidates, oneLine]);
+  const room = useHomeChatRoom(homeLayoutEl, history.historyLoaded && laidOut);
+  const picks = useMemo(() => pickHomeChats({ ...candidates, room }), [candidates, room]);
   const homeChatCount = picks.needYou.length + picks.pinned.length + picks.recent.length;
   const needYouCount = useMemo(
     () => groupHomeChats(otherChats, chatData.live).needYou.length,
@@ -544,7 +547,9 @@ function CopilotHomeInternal({
           renderStartScreen={(input) =>
             view.page === "home" ? (
               <CopilotHomeLayout
+                rootRef={setHomeLayoutEl}
                 centered
+                compact={oneLine}
                 who={
                   <>
                     <TeammatePicker
@@ -571,7 +576,7 @@ function CopilotHomeInternal({
                   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
                   history.historyLoaded &&
                   picks.showAllChats && (
-                    <div className="tw-mt-9 tw-flex tw-flex-col">
+                    <div className={cn("tw-flex tw-flex-col", !oneLine && "tw-mt-9")}>
                       {homeChatCount > 0 && (
                         <CopilotHomeChats
                           {...chatData}

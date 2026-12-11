@@ -96,6 +96,25 @@ describe("CopilotHomeFrame", () => {
       expect(column.nextElementSibling!.className).toContain("tw-flex-1");
     });
 
+    it(`in a short pane drops the greeting and keeps the teammate line 14px under the header, with the chats taking every line below the input (${ISSUE_1146})`, () => {
+      render(
+        <CopilotHomeLayout
+          compact
+          centered
+          who={<div data-testid="teammate" />}
+          input={<div data-testid="input" />}
+          below={null}
+        />
+      );
+      const column = screen.getByTestId("input").parentElement!;
+
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(column.previousElementSibling!.className).toContain("tw-h-3.5");
+      expect(column.previousElementSibling!.className).not.toContain("tw-flex-1");
+      expect(column.nextElementSibling!.className).toContain("tw-flex-1");
+      expect(screen.getByTestId("teammate").parentElement!.className).toContain("tw-h-[38px]");
+    });
+
     it(`lets the column fill the height with no greeting and no room above or below it when not centred, as All chats whose list scrolls inside it (${ISSUE_1146})`, () => {
       render(<CopilotHomeLayout input={<div data-testid="input" />} below={null} />);
       const column = screen.getByTestId("input").parentElement!;

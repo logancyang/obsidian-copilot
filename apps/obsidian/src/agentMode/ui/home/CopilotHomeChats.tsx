@@ -323,7 +323,7 @@ export function CopilotHomeChats({
     }
   };
   const tinted = (item: ChatHistoryItem) => (
-    <div key={item.id} className={TINTED_CARD_CLASS}>
+    <div key={item.id} data-chat-tile="" className={TINTED_CARD_CLASS}>
       {renderCard(item)}
     </div>
   );
