@@ -942,6 +942,18 @@ describe("ProjectFilesView", () => {
       await waitFor(() => expect(linkedNames()).toEqual(["Q3 retro.md"]));
     });
 
+    it("inside a chat on the Copilot home, titles Project folder without its path and shows a folder by its chevron alone, with no folder icon — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
+      const { root } = makeProjectFolder();
+      renderView(makeFakeVault(root), { inChat: true });
+
+      const tree = screen.getByRole("region", { name: "Project folder" });
+      expect(within(tree).queryByText(PROJECT_FOLDER)).toBeNull();
+      const outputs = within(tree).getByRole("button", { name: /^outputs/ });
+      expect(outputs.querySelector(".lucide-chevron-right")).not.toBeNull();
+      expect(outputs.querySelector(".lucide-folder")).toBeNull();
+      expect(rowNames()).toEqual(["outputs", "AGENTS.md"]);
+    });
+
     it("rings the keyboard's place on each row and on Link context inside a chat on the Copilot home, in the theme's accent — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
       linkPatterns(["[[Q3 retro]]"]);
       const { vault } = linkedFixture();

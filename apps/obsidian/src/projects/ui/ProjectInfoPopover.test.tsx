@@ -5,6 +5,7 @@ import {
   ProjectInfoPanel,
   ProjectInfoPopover,
 } from "@/projects/ui/ProjectInfoPopover";
+import { ProjectListInChatContext } from "@/projects/ui/ProjectFilesView";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import type { ProjectConfig } from "@/aiParams";
 import { AppContext } from "@/context";
@@ -153,6 +154,31 @@ describe("ProjectInfoPopover", () => {
         `timeline.md${PROJECT_FOLDER}/outputs/new+2−0`,
         `brief.md${PROJECT_FOLDER}/edited+2−1`,
         `draft.md${PROJECT_FOLDER}/deleted+0−1`,
+      ]);
+    });
+
+    it(`inside a chat on the Copilot home, lists each changed file by name with its change and only the line counts that are not zero, and shows a file's folder only when another changed file has the same name (${ISSUE_1137})`, () => {
+      render(
+        <ProjectListInChatContext.Provider value>
+          <ProjectInfoPanel
+            changes={[
+              change(`${PROJECT_FOLDER}/outputs/timeline.md`, null, "week 1\nweek 2\n"),
+              change(`${PROJECT_FOLDER}/brief.md`, "one\ntwo\n", "one\nTWO\nthree\n"),
+              change(`${PROJECT_FOLDER}/draft.md`, "old\n", null),
+              change(`${PROJECT_FOLDER}/outputs/brief.md`, "a\n", "a\nb\n"),
+            ]}
+            onOpenFile={() => {}}
+          >
+            {null}
+          </ProjectInfoPanel>
+        </ProjectListInChatContext.Provider>
+      );
+
+      expect(changedRows()).toEqual([
+        "timeline.mdnew+2",
+        `brief.md${PROJECT_FOLDER}/edited+2−1`,
+        "draft.mddeleted−1",
+        `brief.md${PROJECT_FOLDER}/outputs/edited+1`,
       ]);
     });
 
