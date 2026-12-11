@@ -166,13 +166,11 @@ export type DescriptorResolver = (id: BackendId) => BackendDescriptor | undefine
 export interface PinnedChat {
   id: string;
   pinnedAt?: number;
-  keptFrom?: number;
 }
 
 export interface ArchivedChat {
   id: string;
   archivedAt?: number;
-  keptFrom?: number;
 }
 
 export interface ReplaceSessionOptions {
@@ -464,12 +462,11 @@ export class AgentSessionManager {
               sessionId: ref?.sessionId,
               pinnedAt: parseChatTimestamp(frontmatter?.pinnedAt),
               archivedAt: parseChatTimestamp(frontmatter?.archivedAt),
-              // A chat answered before its note kept a reply time ages from the note's last-active time; opening it
+              // A chat answered before its note kept a reply time is listed by the note's last-active time; opening it
               // writes that time as its reply time first. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
               lastReplyAt:
                 parseChatTimestamp(frontmatter?.lastReplyAt) ??
                 parseChatTimestamp(frontmatter?.lastAccessedAt),
-              keptFrom: parseChatTimestamp(frontmatter?.keptFrom),
               ...(liveAttentionPaths.has(item.id) ? { needsAttention: true } : {}),
             },
             backendId: ref?.backendId,
@@ -554,8 +551,8 @@ export class AgentSessionManager {
     return session ? this.recentChatIdsForSession(internalId, session) : NO_CHAT_IDS;
   }
 
-  // Archiving a chat, by hand or for its age on the new home, shuts its agent down, so a request it waited on is gone;
-  // the chat on screen keeps its agent while the user is in it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  // Archiving a chat on the new home shuts its agent down, so a request it waited on is gone; the chat on screen keeps
+  // its agent while the user is in it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
   async shutDownChats(ids: ReadonlySet<string>): Promise<void> {
     for (const [internalId, session] of Array.from(this.sessions)) {
       if (internalId === this.activeSessionId || !session.getBackendSessionId()) continue;
@@ -757,43 +754,20 @@ export class AgentSessionManager {
     // The pin lives in the chat's note, so a chat that has none is saved as one first.
     // https://github.com/logancyang/obsidian-copilot/issues/3195
     const path = await this.ensureChatNote(id);
-    // An unpinned chat stays listed for 48 hours however old its last reply is.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-    const keptFrom = pinned ? undefined : Date.now();
-    await persistence.setPinnedAt(path, pinned ? pinnedAt : null, keptFrom);
-    return { id: path, pinnedAt: pinned ? pinnedAt : undefined, keptFrom };
-  }
-
-  async keepChatListed(path: string): Promise<number> {
-    const persistence = this.opts.persistenceManager;
-    if (!persistence) throw new Error("Agent chat persistence is not configured.");
-    const keptFrom = Date.now();
-    await persistence.setKeptFrom(path, keptFrom);
-    return keptFrom;
+    await persistence.setPinnedAt(path, pinned ? pinnedAt : null);
+    return { id: path, pinnedAt: pinned ? pinnedAt : undefined };
   }
 
   async setChatArchived(id: string, archived: boolean): Promise<ArchivedChat> {
-    const native = parseNativeChatId(id);
-    // Only a chat's age archives a chat with no note, and unarchiving it must not save one.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-    if (native && !archived && this.opts.sessionIndex) {
-      const keptFrom = Date.now();
-      await this.opts.sessionIndex.setKeptFrom(native.backendId, native.sessionId, keptFrom);
-      this.markHistoryChanged();
-      return { id, keptFrom };
-    }
     const persistence = this.opts.persistenceManager;
     if (!persistence) throw new Error("Agent chat persistence is not configured.");
     // The archive flag lives in the chat's note, so a chat that has none is saved as one first.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/805
     const path = await this.ensureChatNote(id);
     const archivedAt = archived ? Date.now() : null;
-    // An unarchived chat stays listed for 48 hours however old its last reply is.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-    const keptFrom = archived ? undefined : Date.now();
-    await persistence.setArchivedAt(path, archivedAt, keptFrom);
+    await persistence.setArchivedAt(path, archivedAt);
     this.markHistoryChanged();
-    return { id: path, archivedAt: archivedAt ?? undefined, keptFrom };
+    return { id: path, archivedAt: archivedAt ?? undefined };
   }
 
   async ensureChatNote(id: string): Promise<string> {

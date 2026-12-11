@@ -31,13 +31,16 @@ function project(id: string, name: string): ProjectConfig {
 const FALL_LAUNCH = project("fall-launch", "Fall launch");
 const KYOTO = project("kyoto", "Trip to Kyoto");
 const READING = project("reading", "Reading notes");
+const SPRING = project("spring", "Spring campaign");
 
 function renderPicker(props: Partial<React.ComponentProps<typeof ProjectPicker>> = {}) {
   const all = {
     projects: [FALL_LAUNCH, KYOTO, READING],
+    archivedProjects: [],
     projectId: "fall-launch",
     onPick: jest.fn(),
     focusInput: jest.fn(),
+    onViewArchived: jest.fn(),
     ...props,
   };
   render(<ProjectPicker {...all} />);
@@ -72,6 +75,10 @@ describe("ProjectPicker", () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   describe("ProjectPicker()", () => {
     it(`names the picked project on a folder button with a chevron (${ISSUE})`, () => {
       renderPicker();
@@ -85,7 +92,7 @@ describe("ProjectPicker", () => {
       expect(screen.getByRole("button", { name: "No project" })).toBeTruthy();
     });
 
-    it(`lists the projects in the order given, then No project and New project, with a check on the picked one (${ISSUE})`, () => {
+    it(`lists the projects in the order given, then No project and New project, with a check on the picked one and no View archived while no project is archived (${ISSUE})`, () => {
       renderPicker();
 
       const menu = openMenu("Fall launch");
@@ -239,6 +246,52 @@ describe("ProjectPicker", () => {
       );
       fireEvent.click(within(actions).getByRole("menuitem", { name: "Archive" }));
       expect(mockRowActions.archive).toHaveBeenCalled();
+    });
+
+    it(`ends the list with View archived after New project while a project is archived (${ISSUE})`, () => {
+      renderPicker({ archivedProjects: [SPRING] });
+
+      expect(rowNames(openMenu("Fall launch"))).toEqual([
+        "Fall launch",
+        "Trip to Kyoto",
+        "Reading notes",
+        "No project",
+        "New project",
+        "View archived",
+      ]);
+    });
+
+    it(`opens Archived projects from View archived, reached with the arrow keys and Enter, only once the menu has closed and the project button has the keyboard, and gives the keyboard back to the project button when the dialog closes (${ISSUE})`, () => {
+      jest.useFakeTimers();
+      let menuWhenOpened: HTMLElement | null = null;
+      let focusWhenOpened: Element | null = null;
+      let dialogClosed: (() => void) | undefined;
+      const onViewArchived = jest.fn((onClosed: () => void) => {
+        menuWhenOpened = screen.queryByRole("menu");
+        focusWhenOpened = document.activeElement;
+        dialogClosed = onClosed;
+      });
+      const { onPick, focusInput } = renderPicker({ archivedProjects: [SPRING], onViewArchived });
+      const button = screen.getByRole("button", { name: "Fall launch" });
+      openMenu("Fall launch");
+
+      const newProject = row("New project");
+      newProject.focus();
+      fireEvent.keyDown(newProject, { key: "ArrowDown" });
+      act(() => jest.runAllTimers());
+      const viewArchived = row("View archived");
+      expect(document.activeElement).toBe(viewArchived);
+      fireEvent.keyDown(viewArchived, { key: "Enter" });
+      act(() => jest.runAllTimers());
+
+      expect(onViewArchived).toHaveBeenCalledTimes(1);
+      expect(menuWhenOpened).toBeNull();
+      expect(focusWhenOpened).toBe(button);
+      expect(onPick).not.toHaveBeenCalled();
+      expect(focusInput).not.toHaveBeenCalled();
+      act(() => (document.activeElement as HTMLElement | null)?.blur());
+      act(() => dialogClosed?.());
+      expect(document.activeElement).toBe(button);
     });
   });
 });
