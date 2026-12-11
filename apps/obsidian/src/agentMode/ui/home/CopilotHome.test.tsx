@@ -1,14 +1,26 @@
 import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
 import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { useChatInput } from "@/context/ChatInputContext";
 import type CopilotPlugin from "@/main";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import React, { useEffect, useRef } from "react";
+
+function ChatInput() {
+  const { registerFocusHandler } = useChatInput();
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    registerFocusHandler(() => input.current?.focus());
+    return () => registerFocusHandler(null);
+  }, [registerFocusHandler]);
+  return <textarea ref={input} aria-label="Chat input" />;
+}
 
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
     {props.startScreen}
+    <ChatInput />
   </div>
 ));
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
@@ -30,6 +42,7 @@ const mockTeammatePicker = jest.fn(
     <button type="button">Maya</button>
   )
 );
+let mockProfileAgent: { slug: string } | null = null;
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
@@ -37,7 +50,12 @@ const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewP
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
   useTeammates: (...args) => mockUseTeammates(...args),
-  useProfile: () => ({ open: mockOpenProfile, cover: (chat) => chat, lockedRoster: LOCKED_ROSTER }),
+  useProfile: () => ({
+    agent: mockProfileAgent,
+    open: mockOpenProfile,
+    cover: (chat) => chat,
+    lockedRoster: LOCKED_ROSTER,
+  }),
   TeammatePicker: (props) => mockTeammatePicker(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   teammateTitle: (teammate) => teammate.title,
@@ -91,6 +109,7 @@ describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    mockProfileAgent = null;
   });
 
   describe("CopilotHome()", () => {
@@ -176,6 +195,17 @@ describe("CopilotHome", () => {
       mockTeammates = WITH_TEAMMATES;
       renderHome(false);
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
+    });
+
+    it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      mockProfileAgent = { slug: "leo" };
+      const { rerender } = renderHome(false);
+      expect(document.activeElement).toBe(document.body);
+
+      mockProfileAgent = null;
+      rerender(false);
+
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Chat input" }));
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
