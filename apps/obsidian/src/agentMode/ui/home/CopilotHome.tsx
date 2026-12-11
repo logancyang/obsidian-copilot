@@ -456,6 +456,7 @@ function CopilotHomeInternal({
         isLanding &&
         (view.page === "home" ? (
           <AgentChatHeader
+            plainSearchIcon
             onOpenCopilotSearch={openSearch}
             onOpenSettings={openSettings}
             actions={relevantNotes}

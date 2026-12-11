@@ -15,9 +15,7 @@ export function CopilotHomeSearchField({
       onClick={onOpen}
     >
       <Search className="tw-size-3.5 tw-shrink-0" />
-      <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-left">
-        Search chats, notes, actions
-      </span>
+      <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-left">Search chats</span>
     </button>
   );
 }

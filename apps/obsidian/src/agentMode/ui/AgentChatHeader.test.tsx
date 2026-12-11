@@ -1,5 +1,5 @@
 import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1103";
@@ -37,6 +37,16 @@ describe("AgentChatHeader", () => {
         "Relevant notes",
         "Copilot settings",
       ]);
+    });
+
+    it(`shows the plain search icon on its search button when asked, as on the new home, and the Copilot search icon otherwise (${HOME_ISSUE})`, () => {
+      renderHeader({ plainSearchIcon: true });
+      const search = () => screen.getByRole("button", { name: "Find notes with Copilot search" });
+      expect(search().querySelector("svg")!.classList.contains("lucide-search")).toBe(true);
+      cleanup();
+
+      renderHeader();
+      expect(search().querySelector("svg")!.classList.contains("lucide-search")).toBe(false);
     });
 
     it(`has no Copilot Navigator button and no attention dot (${REMOVE_NAVIGATOR_ISSUE})`, () => {

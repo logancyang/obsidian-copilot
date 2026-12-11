@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { CopilotSearchIcon } from "@/components/ui/CopilotSearchIcon";
 import { cn } from "@/lib/utils";
-import { Settings } from "lucide-react";
+import { Search, Settings } from "lucide-react";
 import React from "react";
 
 export const CHAT_HEADER_CLASS =
@@ -14,6 +14,7 @@ export interface AgentChatHeaderProps {
   onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
   actions?: React.ReactNode;
+  plainSearchIcon?: boolean;
 }
 
 export function AgentChatHeader({
@@ -22,6 +23,7 @@ export function AgentChatHeader({
   onOpenCopilotSearch,
   onOpenSettings,
   actions,
+  plainSearchIcon = false,
 }: AgentChatHeaderProps): React.ReactElement {
   const brandName = (
     <span
@@ -74,7 +76,11 @@ export function AgentChatHeader({
         )}
         onClick={onOpenCopilotSearch}
       >
-        <CopilotSearchIcon className="tw-size-4" />
+        {plainSearchIcon ? (
+          <Search className="tw-size-4" />
+        ) : (
+          <CopilotSearchIcon className="tw-size-4" />
+        )}
       </Button>
       {actions}
       <Button
