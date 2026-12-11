@@ -118,9 +118,10 @@ describe("CopilotHomeFilter", () => {
 
   describe("useHomeChatFilter()", () => {
     it(`starts with no filter, keeps a picked filter while the home shows, and clears it once the user leaves the home (${ISSUE})`, () => {
-      const { result, rerender } = renderHook(({ onHome }) => useHomeChatFilter(onHome), {
-        initialProps: { onHome: true },
-      });
+      const { result, rerender } = renderHook(
+        ({ onHome }) => useHomeChatFilter(onHome, TEAMMATES, PICKER_PROJECTS),
+        { initialProps: { onHome: true } }
+      );
       expect(result.current[0]).toBe(NO_FILTER);
 
       act(() => result.current[1]({ teammate: "maya", project: null }));
@@ -131,6 +132,24 @@ describe("CopilotHomeFilter", () => {
       expect(result.current[0]).toBe(NO_FILTER);
       rerender({ onHome: true });
       expect(result.current[0]).toBe(NO_FILTER);
+    });
+
+    it(`drops a teammate or a project the Filter list no longer offers, deleted or archived while filtered to, so the list never stays narrowed by a pick the user cannot see or undo (${ISSUE})`, () => {
+      const { result, rerender } = renderHook(
+        ({ teammates, projects }) => useHomeChatFilter(true, teammates, projects),
+        { initialProps: { teammates: TEAMMATES, projects: PICKER_PROJECTS } }
+      );
+      act(() => result.current[1]({ teammate: "maya", project: "fall" }));
+
+      rerender({ teammates: [TEAMMATES[0]], projects: PICKER_PROJECTS });
+      expect(result.current[0]).toEqual({ teammate: null, project: "fall" });
+
+      rerender({ teammates: [TEAMMATES[0]], projects: [PICKER_PROJECTS[0]] });
+      expect(result.current[0]).toBe(NO_FILTER);
+
+      act(() => result.current[1]({ teammate: "coco", project: NO_PROJECT }));
+      rerender({ teammates: [], projects: [] });
+      expect(result.current[0]).toEqual({ teammate: null, project: NO_PROJECT });
     });
   });
 
