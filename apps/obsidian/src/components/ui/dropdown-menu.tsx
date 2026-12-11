@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Platform } from "obsidian";
 
+import { usePortalContainer } from "@/lib/portalContainer";
 import { cn } from "@/lib/utils";
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
@@ -19,7 +20,7 @@ const DropdownMenuContent = React.forwardRef<
     container?: HTMLElement | null;
   }
 >(({ className, sideOffset = 4, container, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal container={container ?? activeDocument.body}>
+  <DropdownMenuPrimitive.Portal container={usePortalContainer(container)}>
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
