@@ -87,6 +87,7 @@ export interface CopilotHomeFeatures {
     projectId: string;
     pick: (projectId: string | null) => void;
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    projectsLoaded: boolean;
   };
   ChatProject: React.ComponentType<{
     project: NonNullable<AgentChatViewProps["project"]>;
@@ -271,9 +272,9 @@ function CopilotHomeInternal({
     archivedPlace: "History",
   });
   const [chatFilter, setChatFilter] = useHomeChatFilter(
-    isLanding,
-    teammates.agents,
-    newChatProject.projects
+    plugin.app,
+    teammates.loaded ? teammates.agents : null,
+    newChatProject.projectsLoaded ? newChatProject.projects : null
   );
   const filtered = useFilteredHome(
     chatFilter,

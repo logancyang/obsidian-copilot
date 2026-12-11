@@ -38,6 +38,7 @@ function homeTeammates({
     select: () => Promise.resolve(),
     switching: false,
     defaultSlug: selected?.slug ?? null,
+    loaded: true,
     needsSetup: new Map(needsSetup.map((slug) => [slug, CLAUDE_NOT_SET_UP])),
     gate: "full",
     newAgent: { onClick: () => {} },
