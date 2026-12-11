@@ -56,6 +56,7 @@ const EMPTY_AGENTS: readonly CustomAgent[] = Object.freeze([]);
 
 export class CustomAgentStore {
   private agents = EMPTY_AGENTS;
+  private loaded = false;
   private readonly listeners = new Set<() => void>();
   private eventRefs: EventRef[] | null = null;
   private scan: Promise<void> | null = null;
@@ -71,6 +72,8 @@ export class CustomAgentStore {
   };
 
   readonly getAgents = (): readonly CustomAgent[] => this.agents;
+
+  readonly isLoaded = (): boolean => this.loaded;
 
   start(): Promise<void> {
     if (this.eventRefs) return this.scan ?? Promise.resolve();
@@ -93,7 +96,7 @@ export class CustomAgentStore {
     if (!this.eventRefs) return;
     this.eventRefs.forEach((ref) => this.app.vault.offref(ref));
     this.eventRefs = null;
-    this.publish(EMPTY_AGENTS);
+    this.publish(EMPTY_AGENTS, false);
   }
 
   private refresh(): Promise<void> {
@@ -179,7 +182,7 @@ export class CustomAgentStore {
       do {
         this.rescanRequested = false;
         const agents = await this.readAgents();
-        if (this.eventRefs) this.publish(agents);
+        if (this.eventRefs) this.publish(agents, true);
       } while (this.rescanRequested && this.eventRefs);
     } finally {
       this.scan = null;
@@ -222,8 +225,9 @@ export class CustomAgentStore {
     };
   }
 
-  private publish(agents: readonly CustomAgent[]): void {
-    if (JSON.stringify(agents) === JSON.stringify(this.agents)) return;
+  private publish(agents: readonly CustomAgent[], loaded: boolean): void {
+    if (loaded === this.loaded && JSON.stringify(agents) === JSON.stringify(this.agents)) return;
+    this.loaded = loaded;
     this.agents = agents.length > 0 ? Object.freeze(agents) : EMPTY_AGENTS;
     this.listeners.forEach((listener) => listener());
   }
