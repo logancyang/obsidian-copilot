@@ -243,7 +243,8 @@ export function useAgentHomeProfile({
   const { chatHistoryItems, archivedChatItems, loadChat } = history;
   const openChat = useCallback(
     async (id: string) => {
-      const chat = [...chatHistoryItems, ...archivedChatItems].find((item) => item.id === id);
+      const isChat = (item: { id: string }) => item.id === id;
+      const chat = chatHistoryItems.find(isChat) ?? archivedChatItems.find(isChat);
       const slug = chat && agentToSetUpBeforeChat(chat, needsSetup);
       if (slug) open(slug);
       else await loadChat(id);
