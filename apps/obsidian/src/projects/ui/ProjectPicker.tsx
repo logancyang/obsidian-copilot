@@ -251,6 +251,7 @@ function ProjectRow({ project, picked, onChoose, onAction }: ProjectRowProps) {
         <DropdownMenuSubContent
           sideOffset={-173}
           alignOffset={29}
+          sticky="always"
           className="tw-w-[180px] tw-shadow-[shadow:var(--menu-shadow)]"
         >
           <DropdownMenuItem onSelect={act(actions.reveal)} className={ACTIONS_MENU_ITEM_CLASS}>
