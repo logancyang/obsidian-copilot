@@ -19,7 +19,6 @@ import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { subscribeToMinute } from "@/hooks/useDayLabels";
-import { logWarn } from "@/logger";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -185,9 +184,7 @@ function CopilotHomeInternal({
   // An archived chat's agent is shut down whenever the home lists it so, and again once the user leaves it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
   useEffect(() => {
-    manager
-      .shutDownChats(archivedChatIds)
-      .catch((error) => logWarn("[AgentMode] shutting down archived chats failed", error));
+    void manager.shutDownChats(archivedChatIds);
   }, [manager, archivedChatIds, chatData.openChatIds, sessionId]);
   const unarchiveChat = useCallback(
     (id: string) => safeAsyncHandler(setChatArchived)(id, false),

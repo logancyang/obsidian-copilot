@@ -547,7 +547,11 @@ export class AgentSessionManager {
     for (const [internalId, session] of Array.from(this.sessions)) {
       if (internalId === this.activeSessionId || !session.getBackendSessionId()) continue;
       if (this.recentChatIdsForSession(internalId, session).some((id) => ids.has(id))) {
-        await this.closeSession(internalId, { releaseBackend: true });
+        // An agent that cannot close one chat must not keep the other archived chats running.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+        await this.closeSession(internalId, { releaseBackend: true }).catch((error) =>
+          logWarn(`[AgentMode] shutting down archived chat ${internalId} failed`, error)
+        );
       }
     }
   }

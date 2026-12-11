@@ -3870,6 +3870,23 @@ describe("AgentSessionManager", () => {
 
         expect(mgr.getSessions()).toEqual([onScreen]);
       });
+
+      it(`goes on to shut down the other given chats when one chat's agent fails to close it, and keeps that one (${ISSUE_1135})`, async () => {
+        const mgr = buildManager();
+        const active = await createWorkedSession(mgr);
+        const failing = await createWorkedSession(mgr);
+        const other = await createWorkedSession(mgr);
+        mgr.setActiveSession(active.internalId);
+        const proc = mgr.getBackendProcess(failing.backendId)!;
+        jest.mocked(proc.closeSession!).mockImplementation(async ({ sessionId }) => {
+          if (sessionId === failing.getBackendSessionId()) throw new Error("session/close failed");
+        });
+
+        await mgr.shutDownChats(new Set([nativeIdOf(failing), nativeIdOf(other)]));
+
+        expect(proc.closeSession).toHaveBeenCalledWith({ sessionId: other.getBackendSessionId() });
+        expect(mgr.getSessions()).toEqual([active, failing]);
+      });
     });
 
     describe("getSessionChatIds()", () => {
