@@ -126,7 +126,7 @@ export async function createCopilotSearchHome(
       autoArchiveMs(agentMode)
     ).aged.map(({ id }) => id)
   );
-  const archived = (chat: ChatHistoryItem) => chat.archivedAt !== undefined || aged.has(chat.id);
+  const isArchived = (chat: ChatHistoryItem) => chat.archivedAt !== undefined || aged.has(chat.id);
   const agents = teammates.getAgents();
   const teammateBySlug = new Map(agents.map((agent) => [agent.slug, agent]));
   // A new chat from the window starts where the home starts its next one: with the default teammate, or the next that can run here, in the project of the last chat started.
@@ -175,7 +175,7 @@ export async function createCopilotSearchHome(
         <CopilotBrandIcon className={ICON_CLASS} />
       ),
       title: chat.title,
-      tags: [...(project ? [project] : []), ...(archived(chat) ? [ARCHIVED_CHAT_TAG] : [])],
+      tags: [...(project ? [project] : []), ...(isArchived(chat) ? [ARCHIVED_CHAT_TAG] : [])],
       time: formatCompactRelativeTime(chat.lastAccessedAt.getTime()),
       meta: [
         teammate?.name ?? "Copilot",
@@ -253,7 +253,7 @@ export async function createCopilotSearchHome(
     ),
   ];
 
-  const newChatSending = (words: string) =>
+  const newChatWith = (words: string) =>
     action(
       `new-chat:${words}`,
       <MessageSquarePlus className={ICON_CLASS} />,
@@ -281,9 +281,10 @@ export async function createCopilotSearchHome(
       }
     );
 
-  const current = chats.filter((chat) => !archived(chat));
+  const current = chats.filter((chat) => !isArchived(chat));
+  const archived = chats.filter(isArchived);
   const matching = (query: string) =>
-    [...current, ...chats.filter(archived)].filter(({ title }) => includes(title, query));
+    [...current, ...archived].filter(({ title }) => includes(title, query));
 
   return {
     chats: (query) =>
@@ -295,7 +296,7 @@ export async function createCopilotSearchHome(
       query
         ? [
             ...ownActions.filter(({ title }) => includes(title, query)),
-            newChatSending(query),
+            newChatWith(query),
             ...projects.filter(({ name }) => includes(name, query)).map(newChatIn),
           ]
         : ownActions,
