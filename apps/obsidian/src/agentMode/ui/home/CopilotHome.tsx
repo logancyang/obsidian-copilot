@@ -318,6 +318,7 @@ function CopilotHomeInternal({
           focusInput
         ).open(),
       onShutDownChat: () => void closeSession(chatId),
+      className: "tw-pr-2",
     }),
     [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
   );

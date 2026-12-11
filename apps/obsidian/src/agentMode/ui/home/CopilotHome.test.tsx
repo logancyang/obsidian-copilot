@@ -313,6 +313,12 @@ describe("CopilotHome", () => {
       expect(chatViewProps().controls).not.toHaveProperty("onLoadChat");
     });
 
+    it(`ends the chat controls 8 px in from the pane's right edge, in line with the input, as board Ver2A-Chat-Project draws them (${ISSUE_1137})`, () => {
+      renderHome(true);
+
+      expect(chatViewProps().controls?.className).toBe("tw-pr-2");
+    });
+
     it("hands the chat view the open chat's project and its folder, so a file attached in a project chat is kept with the project, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(true, "fall-launch");
 
