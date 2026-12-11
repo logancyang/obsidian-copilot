@@ -32,7 +32,6 @@ const TEAMMATES = [COCO, MAYA];
 const TEAMMATE_BY_SLUG: Record<string, RecentChatCardTeammate> = { coco: COCO, maya: MAYA };
 const PROJECT_NAMES = { fall: "Fall launch", kyoto: "Trip to Kyoto", reading: "Reading notes" };
 const PROJECTS = Object.entries(PROJECT_NAMES).map(([id, name]) => ({ id, name }));
-const NO_PROJECTS: readonly { id: string; name: string }[] = [];
 
 function chat(id: string, minutesAgo: number, overrides: Partial<ChatHistoryItem>) {
   const at = Date.now() - minutesAgo * MINUTE;
@@ -168,11 +167,9 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
               )
             }
             chats={[]}
-            projects={NO_PROJECTS}
             getTeammate={getTeammate}
             onOpen={() => {}}
             onUnarchive={() => {}}
-            onUnarchiveProject={() => {}}
           />
           <TeammateLineFixture picked={pickedTeammate} />
           <ComposerFixture picked={pickedTeammate} />

@@ -23,7 +23,6 @@ const TEAMMATES = [
   { slug: "maya", name: "Maya", faceSrc: "app://maya" },
 ];
 const PROJECT_NAMES = { fall: "Fall launch", kyoto: "Trip to Kyoto", spring: "Spring campaign" };
-const ARCHIVED_PROJECTS = [{ id: "spring", name: "Spring campaign", archivedAt: 1 }];
 const PICKER_PROJECTS = [
   { id: "kyoto", name: "Trip to Kyoto" },
   { id: "fall", name: "Fall launch" },
@@ -231,33 +230,23 @@ describe("CopilotHomeFilter", () => {
   describe("useFilteredHome()", () => {
     it("hands back the home's own lists while no filter is on", () => {
       const archived = [chat("old", { archivedAt: 1 })];
-      const { result } = renderHook(() =>
-        useFilteredHome(NO_FILTER, PROJECT_NAMES, ALL, archived, ARCHIVED_PROJECTS)
-      );
+      const { result } = renderHook(() => useFilteredHome(NO_FILTER, PROJECT_NAMES, ALL, archived));
 
       expect(result.current.listed).toBe(ALL);
       expect(result.current.archived).toBe(archived);
-      expect(result.current.projects).toBe(ARCHIVED_PROJECTS);
     });
 
-    it(`narrows the listed and the archived chats alike, and shows no archived project, since a project has no teammate and is never a filtered project, while a filter is on (${ISSUE})`, () => {
+    it(`narrows the listed and the archived chats alike while a filter is on (${ISSUE})`, () => {
       const archived = [
         chat("old maya", { agent: "maya", archivedAt: 1 }),
         chat("old coco", { agent: "coco", archivedAt: 1 }),
       ];
       const { result } = renderHook(() =>
-        useFilteredHome(
-          { teammate: "maya", project: null },
-          PROJECT_NAMES,
-          ALL,
-          archived,
-          ARCHIVED_PROJECTS
-        )
+        useFilteredHome({ teammate: "maya", project: null }, PROJECT_NAMES, ALL, archived)
       );
 
       expect(titles(result.current.listed)).toEqual(["cut", "roadmap", "gone"]);
       expect(titles(result.current.archived)).toEqual(["old maya"]);
-      expect(result.current.projects).toEqual([]);
     });
   });
 

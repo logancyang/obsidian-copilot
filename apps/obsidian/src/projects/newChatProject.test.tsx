@@ -8,10 +8,12 @@ import { Notice } from "obsidian";
 
 let mockActiveProjects: ProjectConfig[] = [];
 let mockProjectsLoaded = true;
+let mockArchivedProjects: ProjectConfig[] = [];
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 jest.mock("@/projects/state", () => ({
   useActiveProjects: () => mockActiveProjects,
   useProjectsLoaded: () => mockProjectsLoaded,
+  useArchivedProjects: () => mockArchivedProjects,
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
@@ -68,6 +70,7 @@ describe("newChatProject", () => {
     resetSettings();
     mockActiveProjects = [FALL_LAUNCH, KYOTO];
     mockProjectsLoaded = true;
+    mockArchivedProjects = [];
     jest.clearAllMocks();
   });
 
@@ -98,6 +101,15 @@ describe("newChatProject", () => {
       rerender(LANDING);
 
       expect(result.current.projectsLoaded).toBe(true);
+    });
+
+    it(`offers the archived projects, which the picker's View archived opens (${ISSUE})`, () => {
+      const spring = project("spring", "Spring campaign", 3);
+      mockArchivedProjects = [spring];
+
+      const { result } = renderNewChatProject({ s1: GLOBAL_SCOPE }, LANDING);
+
+      expect(result.current.archivedProjects).toEqual([spring]);
     });
 
     it(`starts a new chat with no project when no chat was started in one (${ISSUE})`, () => {

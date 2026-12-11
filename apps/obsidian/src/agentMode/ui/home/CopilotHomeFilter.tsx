@@ -1,5 +1,4 @@
 import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
-import type { ArchivedProject } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { TOP_LINE_BUTTON } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { Button } from "@/components/ui/button";
@@ -47,7 +46,6 @@ export interface CopilotHomeFilterProps {
 
 export const NO_FILTER: HomeChatFilter = Object.freeze({ teammate: null, project: null });
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
-const NO_ARCHIVED_PROJECTS: readonly ArchivedProject[] = Object.freeze([]);
 
 function isFilterOn(filter: HomeChatFilter): boolean {
   return filter.teammate !== null || filter.project !== null;
@@ -127,18 +125,14 @@ export function useFilteredHome(
   filter: HomeChatFilter,
   projectNamesById: Readonly<Record<string, string>>,
   listed: readonly ChatHistoryItem[],
-  archived: readonly ChatHistoryItem[],
-  projects: readonly ArchivedProject[]
+  archived: readonly ChatHistoryItem[]
 ) {
   return useMemo(
     () => ({
       listed: filterHomeChats(listed, filter, projectNamesById),
       archived: filterHomeChats(archived, filter, projectNamesById),
-      // An archived project has no teammate and is never in the Project list, so no filter keeps it.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
-      projects: isFilterOn(filter) ? NO_ARCHIVED_PROJECTS : projects,
     }),
-    [filter, projectNamesById, listed, archived, projects]
+    [filter, projectNamesById, listed, archived]
   );
 }
 

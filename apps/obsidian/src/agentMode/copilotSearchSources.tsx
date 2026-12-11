@@ -14,8 +14,7 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
-import { needsYou, splitQuietChats } from "@/agentMode/ui/home/homeChatGroups";
-import { bookmarkedChatIds } from "@/agentMode/ui/hooks/useBookmarkedChatIds";
+import { needsYou } from "@/agentMode/ui/home/homeChatGroups";
 import type { ProjectConfig } from "@/aiParams";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ReactModal } from "@/components/modals/ReactModal";
@@ -27,7 +26,7 @@ import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
 import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import { AgentProjectCreateForm, createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
-import { autoArchiveMs, getSettings } from "@/settings/model";
+import { getSettings } from "@/settings/model";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
 import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
 import { DateTime } from "luxon";
@@ -94,6 +93,10 @@ function action(
   };
 }
 
+function isArchived(chat: ChatHistoryItem): boolean {
+  return chat.archivedAt !== undefined;
+}
+
 function includes(name: string, query: string): boolean {
   return name.toLowerCase().includes(query.toLowerCase());
 }
@@ -111,18 +114,6 @@ export async function createCopilotSearchHome(
   );
   const settings = getSettings();
   const { agentMode } = settings;
-  // A chat counts as archived wherever the home lists it under History, so one quiet for the auto-archive duration does too.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const aged = new Set(
-    splitQuietChats(
-      chats,
-      Date.now(),
-      manager.getRunningChatIds(),
-      bookmarkedChatIds(plugin.app, chats),
-      autoArchiveMs(agentMode)
-    ).aged.map(({ id }) => id)
-  );
-  const isArchived = (chat: ChatHistoryItem) => chat.archivedAt !== undefined || aged.has(chat.id);
   const agents = teammates.getAgents();
   const teammateBySlug = new Map(agents.map((agent) => [agent.slug, agent]));
   // A new chat from the window starts where the home starts its next one: with the default teammate, or the next that can run here, in the project of the last chat started.
