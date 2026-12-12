@@ -77,6 +77,18 @@ describe("copilotSearchPreview", () => {
   });
 
   describe("renderCopilotSearchPreview()", () => {
+    it("gives a note's age by the rule its Recently edited row uses, so 60 days reads 2 months ago beside the row's 2mo (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+      const pane = document.createElement("div");
+      const old = result("Archive/Old plan.md");
+      old.file.stat.mtime = Date.now() - 60 * 86_400_000;
+
+      await preview(appReading(), pane, old).done;
+
+      expect(pane.firstElementChild!.textContent).toBe(
+        "Archive/Old plan.md · Modified 2 months ago"
+      );
+    });
+
     it("renders a Markdown note the way Obsidian renders it, from the note's own path with its Dataview queries, under a loaded component, below the note's path and age", async () => {
       const load = jest.spyOn(Component.prototype, "load");
       const pane = document.createElement("div");

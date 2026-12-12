@@ -25,9 +25,8 @@ import { rememberLastProject } from "@/projects/newChatProject";
 import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import { AgentProjectCreateForm, createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { getSettings } from "@/settings/model";
-import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
+import { formatCompactRelativeTime, formatRelativeTime } from "@/utils/formatRelativeTime";
 import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
-import { DateTime } from "luxon";
 import { type App, Notice } from "obsidian";
 import React, { type ReactElement } from "react";
 
@@ -186,7 +185,9 @@ export async function createCopilotSearchHome(
       meta: [
         teammate?.name ?? "Copilot",
         ...(project ? [project] : []),
-        DateTime.fromMillis(lastMessageAt).toRelative(),
+        // The row's short age and the preview's long one read the same number, so a 60-day-old chat is not 2mo and 1 month ago at once.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+        formatRelativeTime(lastMessageAt),
         ...(needsYou(chat, live) ? ["needs you"] : []),
       ].join(" · "),
       // A chat last answered before Copilot saved each chat's last message has none to show, and the window never loads the chat to find one.

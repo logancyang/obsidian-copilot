@@ -291,6 +291,14 @@ describe("copilotSearchSources", () => {
       });
     });
 
+    it(`gives a chat's age by one rule on its row and in its preview, so 60 days reads 2mo and 2 months ago (${ISSUE})`, async () => {
+      const old = chat("What to cut from the launch video", 60 * DAY, { agent: "maya" });
+      const [cut] = (await setUp([old]).load()).chats("cut");
+
+      expect(cut.time).toBe("2mo");
+      expect(cut.meta).toBe("Maya · 2 months ago");
+    });
+
     it(`says a chat needs the user in its preview while it waits for them (${ISSUE})`, async () => {
       const waiting = chat("Approve the edit", MINUTE);
       const { manager, load } = setUp([waiting]);
