@@ -304,6 +304,32 @@ describe("CopilotSearchDialog", () => {
       expect(onHighlight).toHaveBeenCalledWith(3);
     });
 
+    it(`draws the first 50 options of a long list, 50 more each time the list is scrolled to its end and every option up to the highlighted one, and starts again from 50 for a new list, so thousands of matching chats never stall the window (${HOME_ISSUE})`, () => {
+      const chats = Array.from({ length: 120 }, (_, index) => ({
+        ...CHAT,
+        id: `Chats/${index}.md`,
+        title: `Chat ${index}`,
+      }));
+      const long: readonly CopilotSearchGroup[] = [
+        { heading: "Chats", content: { entries: chats } },
+        { heading: "Actions", content: { entries: [NEW_CHAT] } },
+      ];
+      const { rerender } = renderDialog({ groups: long, rows: [], activeIndex: 0 });
+      const scroller = screen.getByRole("listbox").parentElement as HTMLElement;
+      expect(screen.getAllByRole("option")).toHaveLength(50);
+      expect(screen.queryByRole("group", { name: "Actions" })).toBeNull();
+
+      fireEvent.scroll(scroller);
+      expect(screen.getAllByRole("option")).toHaveLength(100);
+
+      rerender({ groups: long, rows: [], activeIndex: 120 });
+      expect(screen.getAllByRole("option")).toHaveLength(121);
+      expect(screen.getByRole("option", { selected: true }).textContent).toBe("New chat");
+
+      rerender({ groups: [...long], rows: [], activeIndex: 0 });
+      expect(screen.getAllByRole("option")).toHaveLength(50);
+    });
+
     it(`scrolls the grouped list back to its top when a new list replaces it, and leaves the scroll alone while the same list renders again (${HOME_ISSUE})`, () => {
       const { rerender } = renderDialog({ groups: GROUPS, rows: [], activeIndex: 0 });
       const scroller = screen.getByRole("listbox").parentElement as HTMLElement;

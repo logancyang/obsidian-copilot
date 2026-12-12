@@ -2,7 +2,7 @@ import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
 import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { cn } from "@/lib/utils";
 import { Archive, CircleX, File, LoaderCircle, Search } from "lucide-react";
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
 
@@ -220,22 +220,39 @@ function EntryRowText({ entry }: { entry: CopilotSearchEntry }) {
 }
 
 const ROW_LINE_CLASS = "tw-items-center tw-gap-2.5 tw-rounded-[6px] tw-py-[7px]";
+const OPTION_STEP = 50;
+
+function optionsIn(content: CopilotSearchGroupContent): number {
+  return (
+    ("entries" in content ? content.entries.length : 0) +
+    ("notes" in content ? content.notes.length : 0)
+  );
+}
 
 interface SearchGroupsProps {
   id: string;
   groups: readonly CopilotSearchGroup[];
+  limit: number;
   activeIndex: number;
   onHighlight: (index: number) => void;
   onChoose: (index: number, event: React.MouseEvent) => void;
 }
 
-function SearchGroups({ id, groups, activeIndex, onHighlight, onChoose }: SearchGroupsProps) {
+function SearchGroups({
+  id,
+  groups,
+  limit,
+  activeIndex,
+  onHighlight,
+  onChoose,
+}: SearchGroupsProps) {
   const option = { id, activeIndex, onHighlight, onChoose };
   let next = 0;
   const rendered = groups.map(({ heading, content }, groupIndex) => {
     const first = next;
-    next += "entries" in content ? content.entries.length : 0;
-    next += "notes" in content ? content.notes.length : 0;
+    next += optionsIn(content);
+    if (first >= limit) return null;
+    const shown = limit - first;
     return (
       <div
         key={heading ?? groupIndex}
@@ -249,7 +266,7 @@ function SearchGroups({ id, groups, activeIndex, onHighlight, onChoose }: Search
           </div>
         )}
         {"entries" in content &&
-          content.entries.map((entry, index) => (
+          content.entries.slice(0, shown).map((entry, index) => (
             <SearchOption
               key={entry.id}
               {...option}
@@ -260,7 +277,7 @@ function SearchGroups({ id, groups, activeIndex, onHighlight, onChoose }: Search
             </SearchOption>
           ))}
         {"notes" in content &&
-          content.notes.map((row, index) => (
+          content.notes.slice(0, shown).map((row, index) => (
             <SearchOption key={row.id} {...option} index={first + index} className={ROW_LINE_CLASS}>
               <span className={ICON_BOX_CLASS}>
                 <File aria-hidden="true" className="tw-size-4" />
@@ -400,18 +417,17 @@ export function CopilotSearchDialog({
   const listRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const optionCount = groups
-    ? groups.reduce(
-        (count, { content }) =>
-          count +
-          ("entries" in content ? content.entries.length : 0) +
-          ("notes" in content ? content.notes.length : 0),
-        0
-      )
+    ? groups.reduce((count, { content }) => count + optionsIn(content), 0)
     : rows.length;
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
 
   const shownList = groups ?? rows;
+  // Thousands of matching chats drawn at once froze Obsidian for most of a second, so a list draws 50 options at a
+  // time as it is scrolled, and always every option up to the highlighted one. https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const [drawn, setDrawn] = useState({ list: shownList, count: OPTION_STEP });
+  if (drawn.list !== shownList) setDrawn({ list: shownList, count: OPTION_STEP });
+  const limit = Math.max(drawn.count, activeIndex + 1);
 
   // A new list keeps the old list's scroll offset, so with the first row still highlighted it could sit out of view while Enter opens it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1109
@@ -479,6 +495,16 @@ export function CopilotSearchDialog({
       {type && onTypeChange && <TypeRow type={type} onTypeChange={onTypeChange} />}
       <div className="tw-flex tw-min-h-0 tw-flex-1">
         <div
+          onScroll={(event) => {
+            const scroller = event.currentTarget;
+            if (limit >= optionCount) return;
+            if (
+              scroller.scrollTop + scroller.clientHeight >=
+              scroller.scrollHeight - scroller.clientHeight
+            ) {
+              setDrawn({ list: shownList, count: limit + OPTION_STEP });
+            }
+          }}
           className={cn(
             "tw-w-full tw-overflow-y-auto tw-p-2",
             "@[40rem]/search:tw-w-96 @[40rem]/search:tw-shrink-0",
@@ -510,6 +536,7 @@ export function CopilotSearchDialog({
               <SearchGroups
                 id={id}
                 groups={groups}
+                limit={limit < optionCount ? limit : Infinity}
                 activeIndex={activeIndex}
                 onHighlight={onHighlight}
                 onChoose={onChoose}

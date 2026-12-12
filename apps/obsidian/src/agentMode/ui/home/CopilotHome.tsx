@@ -165,10 +165,11 @@ const NO_CHAT_IDS: ReadonlySet<string> = new Set();
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 const HOME_COMPOSER_CLASS =
   "[&>div]:tw-min-h-32 [&>div]:tw-gap-2.5 [&>div]:tw-rounded-lg [&>div]:tw-bg-primary [&>div]:tw-shadow-[shadow:var(--shadow-s)] [&>div]:tw-px-1.5 [&>div]:tw-pb-2.5 [&>div]:tw-pt-3 [&>div>div:first-child]:tw-flex-1 [&_[contenteditable]]:tw-text-text [&_[contenteditable]]:tw-leading-[1.4] [&_[contenteditable]~div]:tw-text-text [&_[contenteditable]~div]:tw-leading-[1.4]";
-// A short pane's input holds one line, so its hint ends in an ellipsis instead of running into the controls below it.
+// A short pane's input holds one line, so its hint ends in an ellipsis instead of running into the controls below it,
+// and a long draft scrolls inside it instead of pushing All chats off a home that never scrolls.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 const SHORT_HOME_COMPOSER_CLASS =
-  "[&>div]:tw-min-h-[84px] [&>div]:tw-px-1 [&>div]:tw-py-2.5 [&_[contenteditable]]:tw-min-h-0 [&_[contenteditable]~div]:tw-line-clamp-1";
+  "[&>div]:tw-min-h-[84px] [&>div]:tw-px-1 [&>div]:tw-py-2.5 [&_[contenteditable]]:tw-min-h-0 [&_[contenteditable]]:tw-max-h-24 [&_[contenteditable]~div]:tw-line-clamp-1";
 
 function useChatLabel(session: ReturnType<Manager["getActiveSession"]>): string | null {
   const subscribe = useCallback(
@@ -484,12 +485,13 @@ function CopilotHomeInternal({
         ))
       }
       onKeyDown={(event) => {
-        // A menu inside the page closes on Escape first and marks the key handled, so only a free Escape goes back.
+        // A menu inside the page closes on Escape first and marks the key handled, so only a free Escape goes back. On the
+        // home it goes nowhere: Obsidian's own Escape would hand the keyboard to the page.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-        if (event.key !== "Escape" || event.defaultPrevented || view === "home") return;
+        if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
-        goBack();
+        if (view !== "home") goBack();
       }}
     >
       {chatCovered && (

@@ -202,7 +202,7 @@ describe("CopilotChatBarChats", () => {
       expect(cardTitles()).toEqual(["first", "second", "pinned"]);
 
       cardPx = 150;
-      resize(room.firstElementChild!);
+      resize(room);
 
       expect(cardTitles()).toEqual(["first", "second"]);
       expect(screen.getByRole("region", { name: "2 need you" })).toBeTruthy();

@@ -6,6 +6,7 @@ const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 interface LayoutFixture {
   layout: HTMLElement;
   column: HTMLElement;
+  input: HTMLElement;
   setHeight: (height: number) => void;
   growColumn: (height: number) => void;
   measured: () => number;
@@ -17,9 +18,11 @@ function rect(top: number, bottom: number): DOMRect {
 
 function layoutOf(chatHeights: readonly number[], height: number, tiles = 0): LayoutFixture {
   const layout = document.createElement("div");
+  const input = document.createElement("div");
+  input.setAttribute("data-chat-room-watch", "");
   const list = document.createElement("div");
   list.setAttribute("data-recent-chat-list", "");
-  layout.append(list);
+  layout.append(input, list);
   let bottom = LIST_TOP;
   for (const [index, chatHeight] of chatHeights.entries()) {
     const tiled = index < tiles;
@@ -52,6 +55,7 @@ function layoutOf(chatHeights: readonly number[], height: number, tiles = 0): La
   return {
     layout,
     column: list,
+    input,
     setHeight: (next) => {
       current = next;
     },
@@ -159,9 +163,19 @@ describe("useHomeChatRoom", () => {
       expect(result.current).toBe(4);
 
       fixture.growColumn(500);
-      resize(fixture.column);
+      resize(fixture.input);
 
       expect(result.current).toBe(3);
+    });
+
+    it(`watches only the pane and what is marked for watching, never the column or the room around it, which its own count resizes, so a re-count settles in one pass with no ResizeObserver loop (${ISSUE_1146})`, () => {
+      const fixture = layoutOf([44, 44, 44, 44], 1000);
+      renderHook(() => useHomeChatRoom(fixture.layout, "picks"));
+
+      expect([...observers.flatMap((observer) => [...observer.targets])]).toEqual([
+        fixture.layout,
+        fixture.input,
+      ]);
     });
 
     it(`watches the pane with the ResizeObserver of the window it is in, so a home moved to a popout window measures again as that window resizes (${ISSUE_1146})`, () => {

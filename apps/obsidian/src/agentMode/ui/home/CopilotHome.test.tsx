@@ -367,7 +367,7 @@ describe("CopilotHome", () => {
   });
 
   describe("CopilotHome()", () => {
-    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Find notes with Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
+    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Open Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
       const { plugin } = renderHome(false);
 
       expect(screen.getByText("Copilot")).toBeTruthy();
@@ -376,15 +376,15 @@ describe("CopilotHome", () => {
           .getAllByRole("button")
           .slice(0, 3)
           .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Find notes with Copilot search", "Relevant notes", "Copilot settings"]);
+      ).toEqual(["Open Copilot search", "Relevant notes", "Copilot settings"]);
       expect(
         screen
-          .getByRole("button", { name: "Find notes with Copilot search" })
+          .getByRole("button", { name: "Open Copilot search" })
           .querySelector("svg.lucide-search")
       ).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open Copilot search" }));
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
@@ -397,7 +397,7 @@ describe("CopilotHome", () => {
       HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
       const { plugin } = renderHome(false);
 
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open Copilot search" }));
       openAllChats();
       fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
 
@@ -422,7 +422,7 @@ describe("CopilotHome", () => {
 
         expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
         expect(screen.queryByRole("heading", { name: "Archive" })).toBeNull();
-        expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
         expect(chatViewProps().sessionId).toBe("session-2");
       }
     );
@@ -448,11 +448,11 @@ describe("CopilotHome", () => {
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
 
       leaveAllChats();
-      expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
 
       rerender(true);
-      expect(screen.queryByRole("button", { name: "Find notes with Copilot search" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open Copilot search" })).toBeNull();
       expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
     });
 
@@ -963,6 +963,17 @@ describe("CopilotHome", () => {
       expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
     });
 
+    it(`in a short pane, holds a long draft to 96px that scrolls inside the input, so All chats and the chats keep their place on a home that never scrolls, while a tall pane keeps the input's own growth (${ISSUE_1146})`, () => {
+      renderHome(false);
+      const composer = () => screen.getByTestId("composer").className.split(" ");
+      expect(composer().some((name) => name.startsWith("[&_[contenteditable]]:tw-max-h"))).toBe(
+        false
+      );
+
+      resizePane(414);
+      expect(composer()).toContain("[&_[contenteditable]]:tw-max-h-24");
+    });
+
     it(`counts the chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
         repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
@@ -1055,6 +1066,25 @@ describe("CopilotHome", () => {
       openAllChats();
       fireEvent.keyDown(backButton(), { key: "Escape" });
       expect(document.activeElement).toBe(allChatsLink());
+    });
+
+    it(`keeps Escape on the home's chats and the All chats link from Obsidian, which would hand the keyboard to the page, and stays on the home (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      renderHome(false);
+      const obsidianKeys = jest.fn();
+      document.addEventListener("keydown", obsidianKeys);
+      const card = screen.getByRole("button", { name: /Launch plan/ });
+      const moreActions = screen.getByRole("button", { name: "More actions" });
+
+      for (const control of [card, moreActions, allChatsLink()]) {
+        control.focus();
+        fireEvent.keyDown(control, { key: "Escape" });
+      }
+      document.removeEventListener("keydown", obsidianKeys);
+
+      expect(obsidianKeys).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(allChatsLink());
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBe(card);
     });
 
     it(`lets the next chat by the rule take an archived chat's place on the home with the keyboard on it, and puts the keyboard on All chats once no chat is left to list (${ISSUE_1146})`, () => {
@@ -1392,7 +1422,7 @@ describe("CopilotHome", () => {
         showChat("session-2", false);
 
         expect(heading()).toBeNull();
-        expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
         expect(chatViewProps().sessionId).toBe("session-2");
         expect(mockFocusInput).toHaveBeenCalledTimes(1);
         expect(document.activeElement).not.toBe(allChatsLink());

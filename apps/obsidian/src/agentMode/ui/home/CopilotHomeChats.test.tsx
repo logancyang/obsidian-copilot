@@ -61,6 +61,7 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
     onOpen,
     onMarkRead,
     relayout: (oneLine: boolean) => view.rerender(list({ ...props, oneLine })),
+    update: (next: Partial<CopilotHomeChatsProps>) => view.rerender(list({ ...props, ...next })),
   };
 }
 
@@ -472,6 +473,26 @@ describe("CopilotHomeChats", () => {
       expect(container.querySelector("[data-recent-chat-list]")!.className).not.toContain(
         "tw-overflow-y-auto"
       );
+    });
+
+    it(`on the home, keeps the keyboard on the same control of a chat that moves to another group, as Mark as read, Pin chat and Unpin chat move it, and on the chat itself when that control is gone (${ISSUE_1146})`, () => {
+      const unread = chat("unread", { unread: true });
+      const read = chat("unread");
+      const pinned = chat("unread", { pinnedAt: NOW });
+      const { update } = renderList({ picks: picks({ needYou: [unread], needYouCount: 1 }) });
+      const card = () => document.querySelector<HTMLElement>("[data-recent-chat-card]")!;
+      const moreActions = () => within(card()).getByRole("button", { name: "More actions" });
+
+      fireEvent.click(within(card()).getByRole("button", { name: "Mark as read" }));
+      update({ picks: picks({ recent: [read] }) });
+      expect(document.activeElement).toBe(card().querySelector(":scope > button"));
+
+      moreActions().focus();
+      update({ picks: picks({ pinned: [pinned] }) });
+      expect(document.activeElement).toBe(moreActions());
+
+      update({ picks: picks({ recent: [read] }) });
+      expect(document.activeElement).toBe(moreActions());
     });
 
     it(`on the home, draws no heading for a group with no chat (${ISSUE_1146})`, () => {
