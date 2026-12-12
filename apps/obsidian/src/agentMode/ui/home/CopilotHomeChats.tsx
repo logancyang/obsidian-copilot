@@ -49,7 +49,6 @@ export interface CopilotHomeChatsProps {
   onOpenFile: (path: string) => void;
   onMarkRead: (id: string) => void;
   onFocusLost: () => void;
-  overChat?: boolean;
   oneLine?: boolean;
 }
 
@@ -249,7 +248,6 @@ export function CopilotHomeChats({
   onOpenFile,
   onMarkRead,
   onFocusLost,
-  overChat = false,
   oneLine: paneIsShort = false,
 }: CopilotHomeChatsProps): React.ReactElement | null {
   const headingId = useId();
@@ -412,17 +410,13 @@ export function CopilotHomeChats({
         onKeyDown={selection.handleKeyDown}
         onFocus={trackFocus}
       >
-        {/* Over a chat the list sits in a narrower overlay, so its groups take the overlay's tighter 6px inset.
-            https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
         {needYou.length > 0 && (
           <section
             aria-labelledby={headingId}
             className={cn(
               "tw-mx-2 tw-my-1 tw-flex tw-shrink-0 tw-flex-col",
-              (overChat || oneLine) &&
-                "tw-mb-0.5 tw-rounded-[10px] tw-bg-modifier-hover tw-py-0.5 [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]",
-              overChat && "tw-mx-1.5 tw-mt-1.5",
-              oneLine && "tw-mb-0 tw-py-0"
+              oneLine &&
+                "tw-mb-0 tw-rounded-[10px] tw-bg-modifier-hover tw-py-0 [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]"
             )}
           >
             <div
@@ -431,16 +425,10 @@ export function CopilotHomeChats({
             >
               {needYouHeading(needYou.length)}
             </div>
-            {/* All chats tints each card that needs the user as the home does; its one-line rows and the list over a
-                chat keep them in one shaded group. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
-            <div
-              className={cn(
-                "tw-flex tw-flex-col",
-                overChat ? "tw-gap-0.5" : "tw-gap-2",
-                oneLine && "tw-gap-0 tw-pb-0.5"
-              )}
-            >
-              {needYou.map((item) => (overChat || oneLine ? renderCard(item) : tinted(item)))}
+            {/* All chats tints each card that needs the user as the home does; its one-line rows keep them in one shaded
+                group. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
+            <div className={cn("tw-flex tw-flex-col tw-gap-2", oneLine && "tw-gap-0 tw-pb-0.5")}>
+              {needYou.map((item) => (oneLine ? renderCard(item) : tinted(item)))}
             </div>
           </section>
         )}
@@ -448,7 +436,6 @@ export function CopilotHomeChats({
           <div
             className={cn(
               "tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1",
-              overChat && "tw-px-1.5",
               oneLine && "tw-gap-0 tw-pb-0.5 tw-pt-0"
             )}
           >

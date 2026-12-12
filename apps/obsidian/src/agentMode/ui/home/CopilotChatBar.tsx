@@ -29,16 +29,7 @@ export function closeListOnEscape(event: KeyboardEvent): void {
 }
 
 const LIST_INSET = 8;
-
-// The list ends 8px above the chat's input box, so a long list never covers what the user types; a locked teammate's chat has no input box and keeps 8px from the pane's bottom.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-function listBottomPadding(bar: HTMLElement | null, inputBox: HTMLElement | null): number {
-  const boundary = bar?.parentElement;
-  if (!boundary || !inputBox) return LIST_INSET;
-  return (
-    boundary.getBoundingClientRect().bottom - inputBox.getBoundingClientRect().top + LIST_INSET
-  );
-}
+const LIST_GAP = 6;
 
 export interface CopilotChatBarProps {
   title: string;
@@ -47,8 +38,7 @@ export interface CopilotChatBarProps {
   onBack: () => void;
   onOpenProfile: () => void;
   needYouCount: number;
-  chats: (closeList: () => void) => React.ReactNode;
-  inputBoxRef: React.RefObject<HTMLElement>;
+  chats: (closeList: () => void, room: HTMLElement | null) => React.ReactNode;
 }
 
 export function CopilotChatBar({
@@ -59,29 +49,20 @@ export function CopilotChatBar({
   onOpenProfile,
   needYouCount,
   chats,
-  inputBoxRef,
 }: CopilotChatBarProps): React.ReactElement {
   const AgentIcon = chatBackendIcon({ backendId });
   const [chatsOpen, setChatsOpen] = useState(false);
   const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
-  const [listBottom, setListBottom] = useState(LIST_INSET);
+  const [roomEl, setRoomEl] = useState<HTMLDivElement | null>(null);
   const chatPickedRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const list = chatsOpen
-    ? chats(() => {
-        chatPickedRef.current = true;
-        setChatsOpen(false);
-      })
-    : null;
+  const closeList = () => {
+    chatPickedRef.current = true;
+    setChatsOpen(false);
+  };
   return (
     <TooltipProvider>
-      <PopoverPrimitive.Root
-        open={chatsOpen}
-        onOpenChange={(open) => {
-          if (open) setListBottom(listBottomPadding(barEl, inputBoxRef.current));
-          setChatsOpen(open);
-        }}
-      >
+      <PopoverPrimitive.Root open={chatsOpen} onOpenChange={setChatsOpen}>
         <PopoverPrimitive.Anchor asChild>
           <div
             ref={setBarEl}
@@ -128,18 +109,14 @@ export function CopilotChatBar({
               </Button>
             </PopoverPrimitive.Trigger>
             <PopoverPrimitive.Content
+              ref={setRoomEl}
               side="bottom"
-              align="start"
-              sideOffset={2}
-              alignOffset={8}
+              align="end"
+              sideOffset={LIST_GAP}
+              alignOffset={LIST_INSET}
               avoidCollisions={false}
               collisionBoundary={barEl?.parentElement}
-              collisionPadding={{
-                top: LIST_INSET,
-                right: LIST_INSET,
-                bottom: listBottom,
-                left: LIST_INSET,
-              }}
+              collisionPadding={LIST_INSET}
               // Focus stays on Chats, so Tab enters the list as Shift+Tab leaves it and a click shows no card's buttons.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
               onOpenAutoFocus={(event) => event.preventDefault()}
@@ -161,13 +138,23 @@ export function CopilotChatBar({
               onFocusOutside={keepOpenOnFocusMove}
               onPointerDownOutside={keepOpenUnderDialog}
               onEscapeKeyDown={closeListOnEscape}
-              className="tw-z-popover tw-flex tw-max-h-[var(--radix-popover-content-available-height)] tw-w-[calc(var(--radix-popover-trigger-width)-16px)] tw-flex-col tw-overflow-hidden tw-rounded-md tw-bg-primary tw-text-normal tw-shadow-[shadow:var(--menu-shadow)] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
+              // The list shows only the chats that fit, so it is laid out in a room as tall as the pane allows under the
+              // bar, and only its card takes clicks. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+              className="tw-pointer-events-none tw-z-popover tw-h-[var(--radix-popover-content-available-height)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
             >
-              {list ?? (
-                <p className="tw-m-0 tw-px-3 tw-py-2.5 tw-text-ui-small tw-text-muted">
-                  No other chats
-                </p>
-              )}
+              {/* The room counts its chats again only when what is marked for watching resizes, so the card sits in a
+                  full-height box and an empty mark as tall as 1rem plus the UI text size stands in for the font sizes,
+                  which re-count without a loop. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
+              <div data-chat-room-watch="" className="tw-h-full">
+                <div className="tw-pointer-events-auto tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
+                  {chats(closeList, roomEl)}
+                </div>
+              </div>
+              <span
+                aria-hidden
+                data-chat-room-watch=""
+                className="tw-invisible tw-absolute tw-left-0 tw-top-0 tw-h-[calc(1rem+var(--font-ui-medium))] tw-w-0"
+              />
             </PopoverPrimitive.Content>
           </div>
         </PopoverPrimitive.Anchor>
