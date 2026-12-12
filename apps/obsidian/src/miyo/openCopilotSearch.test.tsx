@@ -193,34 +193,46 @@ describe("openCopilotSearch", () => {
       expect(CopilotSearchModal).toHaveBeenCalledWith(
         app,
         { search: mockCopilotSearch, booster: mockBooster, recentFiles: mockRecentFiles },
-        null
+        null,
+        "all"
       );
       expect(mockOpenSearch).toHaveBeenCalled();
       expect(mockValidateLicenseKey).toHaveBeenCalledWith(app, { trigger: "miyo_note_search" });
       expect(openedModals).toHaveLength(0);
     });
 
-    it("on the new home, opens the search window with the home's chats and actions beside the notes (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+    it("on the new home, opens the search window with the home's chats, actions, teammates and projects beside the notes, with the type its caller picked (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
       await signIn(["miyo_note_search", "navigation_v2"]);
-      const home = { chats: jest.fn(), actions: jest.fn() };
+      const home = {
+        chats: jest.fn(),
+        actions: jest.fn(),
+        teammates: jest.fn(),
+        projects: jest.fn(),
+      };
 
-      await openCopilotSearch(app, rerankClient, home);
+      await openCopilotSearch(app, rerankClient, home, "chats");
 
       expect(CopilotSearchModal).toHaveBeenCalledWith(
         app,
         { search: mockCopilotSearch, booster: mockBooster, recentFiles: mockRecentFiles },
-        home
+        home,
+        "chats"
       );
       expect(mockOpenSearch).toHaveBeenCalled();
     });
 
-    it("on the new home, opens the window with chats and actions and no notes for a license without Copilot search, instead of the upsell (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+    it("on the new home, opens the window with Miyo's setup under Notes for a license without Copilot search, instead of the upsell, as when Miyo is not set up (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
       await signIn(["navigation_v2"]);
-      const home = { chats: jest.fn(), actions: jest.fn() };
+      const home = {
+        chats: jest.fn(),
+        actions: jest.fn(),
+        teammates: jest.fn(),
+        projects: jest.fn(),
+      };
 
-      await openCopilotSearch(app, rerankClient, home);
+      await openCopilotSearch(app, rerankClient, home, "chats");
 
-      expect(CopilotSearchModal).toHaveBeenCalledWith(app, "hidden", home);
+      expect(CopilotSearchModal).toHaveBeenCalledWith(app, null, home, "chats");
       expect(indexSearchableFiles).not.toHaveBeenCalled();
       expect(openedModals).toHaveLength(0);
     });
@@ -228,11 +240,16 @@ describe("openCopilotSearch", () => {
     it("on the new home, opens the window with Miyo's setup under Notes, without indexing files, when Miyo is not set up in Copilot (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
       await signIn(["miyo_note_search", "navigation_v2"]);
       setSettings({ enableMiyo: false });
-      const home = { chats: jest.fn(), actions: jest.fn() };
+      const home = {
+        chats: jest.fn(),
+        actions: jest.fn(),
+        teammates: jest.fn(),
+        projects: jest.fn(),
+      };
 
-      await openCopilotSearch(app, rerankClient, home);
+      await openCopilotSearch(app, rerankClient, home, "chats");
 
-      expect(CopilotSearchModal).toHaveBeenCalledWith(app, "set-up-miyo", home);
+      expect(CopilotSearchModal).toHaveBeenCalledWith(app, null, home, "chats");
       expect(indexSearchableFiles).not.toHaveBeenCalled();
       expect(openedModals).toHaveLength(0);
     });

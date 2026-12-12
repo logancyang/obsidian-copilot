@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { CopilotSearchIcon } from "@/components/ui/CopilotSearchIcon";
+import { COMMAND_IDS, COMMAND_NAMES } from "@/constants";
 import { cn } from "@/lib/utils";
 import { Search, Settings } from "lucide-react";
 import React from "react";
@@ -67,14 +68,25 @@ export function AgentChatHeader({
       <Button
         variant="ghost2"
         size="icon"
-        aria-label="Find notes with Copilot search"
+        // The new home's search finds chats, actions, teammates and projects too, so it takes the command's name.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+        aria-label={
+          plainSearchIcon
+            ? COMMAND_NAMES[COMMAND_IDS.OPEN_COPILOT_SEARCH]
+            : "Find notes with Copilot search"
+        }
         className={cn(
           "tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
           // In a narrow sidebar the project name would shrink to nothing, so search stays in the command palette there.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1110
           breadcrumb && "tw-hidden @[240px]/chat-header:tw-inline-flex"
         )}
-        onClick={onOpenCopilotSearch}
+        onClick={(event) => {
+          // A click that makes Copilot Chat the active pane moves the cursor into its input before the click lands, and
+          // the search hands the keyboard back to what held it when it opened. https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+          event.currentTarget.focus();
+          onOpenCopilotSearch();
+        }}
       >
         {plainSearchIcon ? (
           <Search className="tw-size-4" />

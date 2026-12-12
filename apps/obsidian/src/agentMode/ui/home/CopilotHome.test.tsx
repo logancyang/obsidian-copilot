@@ -370,7 +370,7 @@ describe("CopilotHome", () => {
   });
 
   describe("CopilotHome()", () => {
-    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Find notes with Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
+    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Open Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
       const { plugin } = renderHome(false);
 
       expect(screen.getByText("Copilot")).toBeTruthy();
@@ -379,15 +379,15 @@ describe("CopilotHome", () => {
           .getAllByRole("button")
           .slice(0, 3)
           .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Find notes with Copilot search", "Relevant notes", "Copilot settings"]);
+      ).toEqual(["Open Copilot search", "Relevant notes", "Copilot settings"]);
       expect(
         screen
-          .getByRole("button", { name: "Find notes with Copilot search" })
+          .getByRole("button", { name: "Open Copilot search" })
           .querySelector("svg.lucide-search")
       ).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open Copilot search" }));
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
@@ -395,6 +395,40 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tab")).toBeNull();
       expect(screen.queryByRole("tablist")).toBeNull();
     });
+
+    it("opens Copilot search on All from the home's search button and on Chats from Search chats on All chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", () => {
+      HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
+      const { plugin } = renderHome(false);
+
+      fireEvent.click(screen.getByRole("button", { name: "Open Copilot search" }));
+      openAllChats();
+      fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
+
+      expect(jest.mocked(plugin.openCopilotSearch).mock.calls).toEqual([["all"], ["chats"]]);
+    });
+
+    it.each([
+      ["All chats", openAllChats],
+      ["Archive", openArchive],
+    ])(
+      "returns from %s to the home when a new chat is shown there, as New chat or a teammate or project picked in Copilot search does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)",
+      (_page, openPage) => {
+        HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
+        const { showChat } = renderHome(false);
+        openPage();
+        expect(
+          screen.queryByRole("heading", { name: "All chats" }) ??
+            screen.queryByRole("heading", { name: "Archive" })
+        ).toBeTruthy();
+
+        showChat("session-2");
+
+        expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Archive" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
+        expect(chatViewProps().sessionId).toBe("session-2");
+      }
+    );
 
     it(`gives All chats a header of its own, Back and the name All chats with no Relevant notes or settings, with the search field, which opens Copilot search, and the filter under it, and brings the home's header back on leaving it; a chat shows neither (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
@@ -417,11 +451,11 @@ describe("CopilotHome", () => {
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
 
       leaveAllChats();
-      expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
 
       rerender(true);
-      expect(screen.queryByRole("button", { name: "Find notes with Copilot search" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open Copilot search" })).toBeNull();
       expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
     });
 
