@@ -1,10 +1,11 @@
 import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeFrame } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
 import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
@@ -115,9 +116,17 @@ interface ArchivedStoryProps {
   chats: readonly ChatHistoryItem[];
   clicks: readonly string[];
   focusTitle?: string;
+  halfHeight?: boolean;
 }
 
-function ArchivedStory({ regular, waiting, chats, clicks, focusTitle }: ArchivedStoryProps) {
+function ArchivedStory({
+  regular,
+  waiting,
+  chats,
+  clicks,
+  focusTitle,
+  halfHeight = false,
+}: ArchivedStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -148,31 +157,37 @@ function ArchivedStory({ regular, waiting, chats, clicks, focusTitle }: Archived
   const getTeammate = (item: ChatHistoryItem) => (item.agent ? TEAMMATES[item.agent] : undefined);
   return (
     <TooltipProvider>
-      <div ref={ref} className="tw-size-full">
+      <div ref={ref} className={cn("tw-w-full", halfHeight ? "tw-h-[315px]" : "tw-h-full")}>
         <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
-          <CopilotHomeArchived
-            list={
-              regular.length > 0 && (
-                <CopilotHomeChats
-                  items={regular}
-                  live={{ waiting: new Set(waiting), running: NONE, attention: NONE }}
-                  openChatIds={NONE}
-                  getTeammate={getTeammate}
-                  projectNamesById={{}}
-                  actions={inertChatActions()}
-                  resolveImageSrc={() => undefined}
-                  onOpen={() => {}}
-                  onOpenFile={() => {}}
-                  onMarkRead={() => {}}
-                  onFocusLost={() => {}}
-                />
-              )
-            }
-            chats={chats}
-            getTeammate={getTeammate}
-            onOpen={() => {}}
-            onUnarchive={() => {}}
-          />
+          {regular.length === 0 && chats.length === 0 ? (
+            <CopilotHomeGreeting />
+          ) : (
+            <CopilotHomeArchived
+              list={
+                regular.length > 0 && (
+                  <CopilotHomeChats
+                    items={regular}
+                    live={{ waiting: new Set(waiting), running: NONE, attention: NONE }}
+                    openChatIds={NONE}
+                    getTeammate={getTeammate}
+                    projectNamesById={{}}
+                    actions={inertChatActions()}
+                    resolveImageSrc={() => undefined}
+                    onOpen={() => {}}
+                    onOpenFile={() => {}}
+                    onMarkRead={() => {}}
+                    onFocusLost={() => {}}
+                    oneLine={halfHeight}
+                  />
+                )
+              }
+              chats={chats}
+              getTeammate={getTeammate}
+              onOpen={() => {}}
+              onUnarchive={() => {}}
+              oneLine={halfHeight}
+            />
+          )}
           <TeammateLineFixture />
           <ComposerFixture />
         </CopilotHomeFrame>
@@ -215,4 +230,24 @@ export const EveryChatArchived: Story = {
 
 export const EveryChatArchivedOpened: Story = {
   args: { regular: [], clicks: ["Archive"] },
+};
+
+export const HalfHeightTwoNeedYou: Story = {
+  args: {
+    regular: [...NEED_YOU, ...REGULAR, ...MANY],
+    waiting: [NEED_YOU[0].id],
+    halfHeight: true,
+  },
+};
+
+export const HalfHeightNothingNeedsYou: Story = {
+  args: { regular: [...REGULAR, ...MANY], halfHeight: true },
+};
+
+export const HalfHeightNoChats: Story = {
+  args: { regular: [], chats: [], halfHeight: true },
+};
+
+export const HalfHeightArchiveOpened: Story = {
+  args: { regular: [...NEED_YOU, ...REGULAR], clicks: ["Archive"], halfHeight: true },
 };

@@ -16,6 +16,7 @@ import { App } from "obsidian";
 import React from "react";
 
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
 const NONE: ReadonlySet<string> = new Set();
 const NO_LIVE = { waiting: NONE, running: NONE, attention: NONE };
 const HOUR = 3_600_000;
@@ -34,7 +35,7 @@ function chat(id: string, overrides: Partial<ChatHistoryItem> = {}): ChatHistory
 function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
   const onOpen = jest.fn();
   const onMarkRead = jest.fn();
-  const view = render(
+  const list = (next: Partial<CopilotHomeChatsProps>) => (
     <AppContext.Provider value={new App()}>
       <CopilotHomeChats
         items={[]}
@@ -48,11 +49,17 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
         onOpenFile={jest.fn()}
         onMarkRead={onMarkRead}
         onFocusLost={jest.fn()}
-        {...props}
+        {...next}
       />
     </AppContext.Provider>
   );
-  return { ...view, onOpen, onMarkRead };
+  const view = render(list(props));
+  return {
+    ...view,
+    onOpen,
+    onMarkRead,
+    relayout: (oneLine: boolean) => view.rerender(list({ ...props, oneLine })),
+  };
 }
 
 function cardTitles(container: HTMLElement): string[] {
@@ -336,6 +343,113 @@ describe("CopilotHomeChats", () => {
       );
 
       expect(document.activeElement).toBe(screen.getByRole("button", { name: /^read 50/ }));
+    });
+
+    it(`lists one-line rows in a short pane, the needs-you group still first and set apart, with no gap between rows and no space under the group (${ISSUE_1140})`, () => {
+      const { container } = renderList({
+        items: [chat("unread", { unread: true }), chat("read")],
+        oneLine: true,
+      });
+      const group = screen.getByRole("region", { name: "1 needs you" });
+      const regular = container.querySelector("[data-recent-chat-list] > div")!;
+
+      expect(cardTitles(container)).toEqual(["unread", "read"]);
+      expect(group.className).toEqual(
+        expect.stringMatching(/tw-bg-modifier-hover.*tw-mb-0 tw-py-0/)
+      );
+      expect(group.lastElementChild!.className).toContain("tw-gap-0 tw-pb-0.5");
+      expect(regular.className).toContain("tw-gap-0 tw-pb-0.5 tw-pt-0");
+      expect(regular.firstElementChild!.className).toContain("tw-gap-0");
+      expect(
+        Array.from(container.querySelectorAll("[data-recent-chat-card] > button")).map((row) =>
+          row.className.includes("tw-h-[30px]")
+        )
+      ).toEqual([true, true]);
+    });
+
+    it(`gives a step far out of view the height of its 30px rows once the pane turns short, and its measured card height again once the pane is tall, so the list keeps its length as the layout switches (${ISSUE_1140})`, () => {
+      const items = Array.from({ length: 120 }, (_, i) => chat(`read ${i}`));
+      const { container, relayout } = renderList({ items });
+      act(() => reachListEnd());
+      const first = container.querySelector("[data-recent-chat-card]")!
+        .parentElement as HTMLElement;
+      Object.defineProperty(first, "offsetHeight", { value: 3700, configurable: true });
+      act(() => setInView(first, false));
+      expect(first.style.height).toBe("3700px");
+
+      relayout(true);
+      expect(first.style.height).toBe("1500px");
+
+      relayout(false);
+      expect(first.style.height).toBe("3700px");
+    });
+
+    it(`keeps the one-line steps beside the chat holding the keyboard listed while they are far out of view, before and after the pane crosses the short-pane height (${ISSUE_1140})`, () => {
+      const items = Array.from({ length: 150 }, (_, i) => chat(`read ${i}`));
+      const { relayout } = renderList({ items, oneLine: true });
+      act(() => reachListEnd());
+      act(() => reachListEnd());
+      const [first, second, third] = regularSteps();
+
+      (second.querySelector("[data-recent-chat-card] > button") as HTMLElement).focus();
+      act(() => setInView(first, false));
+      act(() => setInView(third, false));
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(cardTitles(third)).toHaveLength(50);
+      expect(first.querySelector("[data-recent-chat-card] > button")!.className).toContain(
+        "tw-h-[30px]"
+      );
+
+      relayout(false);
+      act(() => setInView(first, false));
+      expect(cardTitles(first)).toHaveLength(50);
+      expect(document.activeElement!.closest("[data-recent-chat-card]")!.parentElement).toBe(
+        second
+      );
+    });
+
+    it(`keeps the chat at the top of the view, or the chat holding the keyboard, at the same place as the pane crosses the short-pane height either way, since the browser does not hold a list whose rows change height in place (${ISSUE_1140})`, () => {
+      const items = Array.from({ length: 10 }, (_, i) => chat(`read ${i}`));
+      const { container, relayout } = renderList({ items });
+      const list = container.querySelector<HTMLElement>("[data-recent-chat-list]")!;
+      const row = (title: string) =>
+        screen.getByRole("button", { name: new RegExp(`^${title}`) }).parentElement!;
+      const place = (element: Element, top: () => number) =>
+        jest
+          .spyOn(element, "getBoundingClientRect")
+          .mockImplementation(() => ({ top: top(), bottom: top() + 30 }) as DOMRect);
+      const short = () => row("read 4").firstElementChild!.className.includes("tw-h-[30px]");
+      jest
+        .spyOn(list, "getBoundingClientRect")
+        .mockReturnValue({ top: 100, bottom: 400 } as DOMRect);
+      let scrollTop = 0;
+      Object.defineProperty(list, "scrollTop", {
+        get: () => scrollTop,
+        set: (value: number) => (scrollTop = value),
+      });
+      place(row("read 3"), () => 60);
+      place(row("read 4"), () => (short() ? 250 : 120));
+      place(row("read 6"), () => (short() ? 160 : 300));
+      list.scrollTop = 500;
+
+      relayout(true);
+      expect(list.scrollTop).toBe(630);
+
+      row("read 6").querySelector("button")!.focus();
+      relayout(false);
+      expect(list.scrollTop).toBe(630 + 140);
+    });
+
+    it(`hands the keyboard to the chat itself when the pane turns short while one of its changed files holds it, so the keyboard never drops to the page (${ISSUE_1140})`, () => {
+      const { relayout } = renderList({
+        items: [chat("edited", { changedFiles: [{ path: "Plan.md", status: "modified" }] })],
+      });
+      screen.getByRole("button", { name: "Plan.md" }).focus();
+
+      relayout(true);
+
+      expect(screen.queryByRole("button", { name: "Plan.md" })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^edited/ }));
     });
 
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
