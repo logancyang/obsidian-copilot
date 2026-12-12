@@ -100,15 +100,19 @@ export function makeNewProjectConfig(name: string): ProjectConfig {
   };
 }
 
+export async function createNamedProject(app: App, name: string): Promise<string> {
+  const project = makeNewProjectConfig(name);
+  await ProjectFileManager.getInstance(app).createProject(project);
+  return project.id;
+}
+
 export async function createProjectAndEnter(
   app: App,
   manager: AgentSessionManager,
   name: string
 ): Promise<void> {
-  const project = makeNewProjectConfig(name);
   try {
-    await ProjectFileManager.getInstance(app).createProject(project);
-    await manager.enterProject(project.id);
+    await manager.enterProject(await createNamedProject(app, name));
   } catch (e) {
     logError("[AgentMode] create project failed", e);
     throw e;

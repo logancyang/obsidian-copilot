@@ -191,6 +191,21 @@ describe("model", () => {
       expect(dropped.agentMode).not.toHaveProperty("lastTeammate");
     });
 
+    it("keeps the project of the last chat started from the Copilot home and drops a value that is not a project id (https://github.com/Brevilabs/obsidian-copilot-private/issues/1137)", () => {
+      const base = { byok: {}, activeBackend: "opencode", backends: {} };
+      const kept = sanitizeSettings({
+        ...DEFAULT_SETTINGS,
+        agentMode: { ...base, lastProject: "fall-launch" },
+      } as unknown as CopilotSettings);
+      const dropped = sanitizeSettings({
+        ...DEFAULT_SETTINGS,
+        agentMode: { ...base, lastProject: 7 },
+      } as unknown as CopilotSettings);
+
+      expect(kept.agentMode.lastProject).toBe("fall-launch");
+      expect(dropped.agentMode).not.toHaveProperty("lastProject");
+    });
+
     it("keeps the default teammate, adds none to settings saved before defaults, and drops a value that is not a name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1141)", () => {
       const base = { byok: {}, activeBackend: "opencode", backends: {} };
       const kept = sanitizeSettings({
