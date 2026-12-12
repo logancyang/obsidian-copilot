@@ -1,12 +1,13 @@
 jest.mock("obsidian", () => {
+  class FileView {}
   const actual = jest.requireActual<Record<string, unknown>>("obsidian");
   const { StateField } =
     jest.requireActual<typeof import("@codemirror/state")>("@codemirror/state");
   return {
     ...actual,
     editorInfoField: StateField.define<unknown>({ create: () => null, update: (value) => value }),
-    FileView: class FileView {},
-    MarkdownView: class MarkdownView {},
+    FileView,
+    MarkdownView: class MarkdownView extends FileView {},
   };
 });
 
@@ -42,6 +43,7 @@ const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
 const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1120";
 const ISSUE_1126 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1126";
+const ISSUE_1127 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1127";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -56,6 +58,16 @@ function mainWindowWorkspace(popoutDocs: Document[] = []) {
         split.some((doc) => visit({ getContainer: () => ({ doc }) }))
       ),
   };
+}
+
+type ViewClass = abstract new (...args: never[]) => object;
+
+function viewOf<Fields extends object>(type: ViewClass, fields: Fields): Fields {
+  return Object.assign(Object.create(type.prototype as object) as object, fields);
+}
+
+function activeViewOfType(view: object) {
+  return (type: ViewClass) => (view instanceof type ? view : null);
 }
 
 function workspaceBeforeLayout(popoutDocs: Document[]) {
@@ -77,13 +89,13 @@ function readingNote(text: string, popoutDocs: Document[] = []) {
   const preview = document.createElement("div");
   preview.textContent = text;
   document.body.append(preview);
-  const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
+  const view = viewOf(MarkdownView, {
     file: research,
     getMode: () => "preview",
     previewMode: { containerEl: preview },
   });
   const app = {
-    workspace: { ...mainWindowWorkspace(popoutDocs), getActiveViewOfType: () => view },
+    workspace: { ...mainWindowWorkspace(popoutDocs), getActiveViewOfType: activeViewOfType(view) },
   } as unknown as App;
   return { preview, app };
 }
@@ -92,14 +104,14 @@ function openFileView(text: string, viewType: string) {
   const page = document.createElement("div");
   page.textContent = text;
   document.body.append(page);
-  const view = Object.assign(Object.create(FileView.prototype) as FileView, {
+  const view = viewOf(FileView, {
     file: { path: "Papers/Attention.pdf", basename: "Attention" },
     containerEl: page,
     contentEl: page,
     getViewType: () => viewType,
   });
   const app = {
-    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => view },
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: activeViewOfType(view) },
   } as unknown as App;
   return { page, app };
 }
@@ -164,7 +176,7 @@ function editingNote(text: string, ranges: SelectionRange[], { source = false } 
   });
   jest.spyOn(cm, "coordsAtPos").mockReturnValue(CARET);
   cm.focus();
-  const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
+  const view = viewOf(MarkdownView, {
     file: research,
     containerEl,
     editor: { cm },
@@ -172,8 +184,32 @@ function editingNote(text: string, ranges: SelectionRange[], { source = false } 
     getState: () => ({ mode: "source", source }),
   });
   const app = {
-    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => view },
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: activeViewOfType(view) },
   } as unknown as App;
+  return { cm, view, app };
+}
+
+function codeMirrorFileView(text: string, ranges: SelectionRange[]) {
+  const containerEl = document.createElement("div");
+  document.body.append(containerEl);
+  const view = viewOf(FileView, {
+    file: { path: "Papers/Paper.tex", basename: "Paper" },
+    containerEl,
+    getViewType: () => "code-editor",
+  });
+  const app = {
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: activeViewOfType(view) },
+  } as unknown as App;
+  const cm = new EditorView({
+    parent: view.containerEl.appendChild(document.createElement("div")),
+    state: EditorState.create({
+      doc: text,
+      selection: EditorSelection.create(ranges),
+      extensions: [EditorState.allowMultipleSelections.of(true)],
+    }),
+  });
+  jest.spyOn(cm, "coordsAtPos").mockReturnValue(CARET);
+  cm.focus();
   return { cm, view, app };
 }
 
@@ -514,7 +550,7 @@ describe("selectionWatcher", () => {
       ]);
       expect(selection.quotes[0].id).not.toEqual(selection.quotes[1].id);
       expect(selection.view).toBe(view);
-      expect(selection.quickAskEditor).toBe(cm);
+      expect(selection.quickAsk).toEqual({ view, editor: cm });
       expect(selection.anchor()).toMatchObject({ left: 40, top: 100, width: 0, height: 16 });
       expect(cm.coordsAtPos).toHaveBeenCalledWith(cm.state.selection.main.head);
       cm.destroy();
@@ -547,9 +583,46 @@ describe("selectionWatcher", () => {
       expect(onSelect).toHaveBeenCalledWith(
         expect.objectContaining({
           quotes: [expect.objectContaining({ content: "Second", startLine: 2, endLine: 2 })],
-          quickAskEditor: null,
+          quickAsk: null,
         })
       );
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers text selected in another plugin's CodeMirror editor for a file, such as a LaTeX file, as quotes of that file with 1-based lines and no Quick Ask, placed at the selection's end (${ISSUE_1127})`, () => {
+      const { cm, view, app } = codeMirrorFileView(
+        "\\section{Intro}\nEnergy is $E = mc^2$.\nThird line",
+        [EditorSelection.range(16, 37)]
+      );
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      const [selection] = onSelect.mock.calls[0];
+      expect(selection.view).toBe(view);
+      expect(selection.quotes).toEqual([
+        expect.objectContaining({
+          content: "Energy is $E = mc^2$.",
+          sourceType: "note",
+          quoted: true,
+          noteTitle: "Paper",
+          notePath: "Papers/Paper.tex",
+          startLine: 2,
+          endLine: 2,
+        }),
+      ]);
+      expect(selection.quickAsk).toBeNull();
+      expect(selection.anchor()).toMatchObject({ left: 40, top: 100, width: 0, height: 16 });
+      expect(cm.coordsAtPos).toHaveBeenCalledWith(37);
+
+      selection.clear();
+
+      expect(cm.state.selection.main.empty).toBe(true);
+      expect(cm.state.selection.main.head).toBe(37);
       cm.destroy();
       unload();
     });
@@ -604,7 +677,7 @@ describe("selectionWatcher", () => {
               endLine: 0,
             }),
           ],
-          quickAskEditor: null,
+          quickAsk: null,
         })
       );
       expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);
@@ -703,7 +776,8 @@ describe("selectionWatcher", () => {
               endLine: 0,
             }),
           ],
-          quickAskEditor: null,
+          editor: null,
+          quickAsk: null,
         })
       );
       expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);

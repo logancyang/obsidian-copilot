@@ -76,22 +76,20 @@ type NoteQuote = Extract<KeyedSelection["context"], { sourceType: "note" }> & {
   quoted: true;
 };
 
-interface SelectedPassage {
+export interface NoteSelection {
+  view: FileView;
   quotes: NoteQuote[];
   anchor: () => DOMRect;
+  editor: EditorView | null;
+  quickAsk: { view: MarkdownView; editor: EditorView } | null;
   clear: () => void;
 }
 
-export type NoteSelection = SelectedPassage &
-  (
-    | { view: MarkdownView; quickAskEditor: EditorView | null }
-    | { view: FileView; quickAskEditor: null }
-  );
-
-export function noteSelection(app: App, target: Node): NoteSelection | null {
+export function noteSelection(app: App, target: Element): NoteSelection | null {
   const view = app.workspace.getActiveViewOfType(FileView);
   const file = view?.file;
   if (!view || !file || !view.containerEl.contains(target)) return null;
+  const markdown = view instanceof MarkdownView ? view : null;
 
   const quote = (content: string, startLine: number, endLine: number): NoteQuote => ({
     id: uuidv4(),
@@ -105,7 +103,6 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
   });
 
   const doc = view.containerEl.ownerDocument;
-  const markdown = view instanceof MarkdownView ? view : null;
   // Obsidian's PDF viewer renders a selectable text layer, so a PDF passage is quoted like reading view's rendered text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1126
   const readingEl = markdown
     ? markdown.getMode() === "preview" && markdown.previewMode.containerEl
@@ -127,13 +124,16 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
       quotes: [quote(content, 0, 0)],
       // A triple-click ends the selection at a paragraph boundary, where the caret has no box to place the tooltip at. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
       anchor: () => caret.getClientRects()[0] ?? range.getBoundingClientRect(),
-      quickAskEditor: null,
+      editor: null,
+      quickAsk: null,
       clear: () => selection.removeAllRanges(),
     };
   }
 
-  const cm = markdown?.editor.cm;
-  if (!markdown || !cm) return null;
+  // Plugins such as LaTeX Live edit other files in a CodeMirror editor of their own, whose text users quote like a note's. https://github.com/Brevilabs/obsidian-copilot-private/issues/1127
+  const editorEl = target.closest<HTMLElement>(".cm-editor");
+  const cm = markdown ? markdown.editor.cm : editorEl && EditorView.findFromDOM(editorEl);
+  if (!cm) return null;
   const { doc: text, selection } = cm.state;
   const quotes = selection.ranges.flatMap((range) => {
     const content = text.sliceString(range.from, range.to);
@@ -144,13 +144,14 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
   const caret = cm.coordsAtPos(head);
   if (quotes.length === 0 || !caret) return null;
   return {
-    view: markdown,
+    view,
     quotes,
     anchor: () => {
       const box = cm.coordsAtPos(head) ?? caret;
       return new DOMRect(box.left, box.top, 0, box.bottom - box.top);
     },
-    quickAskEditor: isSourceModeOn(app) ? null : cm,
+    editor: cm,
+    quickAsk: markdown && !isSourceModeOn(app) ? { view: markdown, editor: cm } : null,
     clear: () => cm.dispatch({ selection: { anchor: head } }),
   };
 }
@@ -160,14 +161,9 @@ export function watchNoteSelections(
   onSelect: (selection: NoteSelection) => void
 ): void {
   const read = (event: Event) => {
-    const selection = noteSelection(plugin.app, event.target as Node);
-    const view = selection?.view;
+    const selection = noteSelection(plugin.app, event.target as Element);
     // The palette command reads the editor's selection while the palette holds focus, so only a release in the note needs editor focus. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
-    if (
-      selection &&
-      (!(view instanceof MarkdownView) || view.getMode() === "preview" || view.editor.cm?.hasFocus)
-    )
-      onSelect(selection);
+    if (selection && (!selection.editor || selection.editor.hasFocus)) onSelect(selection);
   };
   watchEveryDocument(plugin, (doc) => {
     // Only a left-button mouse selection shows the tooltip: users found it intrusive after a keyboard selection, and a right-click opens the editor's context menu. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
