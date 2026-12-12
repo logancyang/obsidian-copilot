@@ -6,6 +6,7 @@ import React from "react";
 export interface CopilotHomeFrameProps {
   showTopLine: boolean;
   onOpenSettings: (ownerWindow: Window) => void;
+  search?: React.ReactNode;
   filter?: React.ReactNode;
   relevantNotes?: React.ReactNode;
   rootRef?: React.Ref<HTMLDivElement>;
@@ -18,6 +19,7 @@ export const TOP_LINE_BUTTON =
 export function CopilotHomeFrame({
   showTopLine,
   onOpenSettings,
+  search,
   filter,
   relevantNotes,
   rootRef,
@@ -31,6 +33,7 @@ export function CopilotHomeFrame({
     >
       {showTopLine && (
         <div className="tw-mb-1 tw-ml-2 tw-mr-1.5 tw-mt-1.5 tw-flex tw-h-8 tw-shrink-0 tw-items-center tw-justify-end tw-gap-0.5">
+          {search}
           {filter}
           {relevantNotes}
           <Button

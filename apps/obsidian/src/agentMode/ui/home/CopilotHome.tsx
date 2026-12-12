@@ -14,6 +14,7 @@ import {
 } from "@/agentMode/ui/home/CopilotHomeFilter";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
+import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import {
   useAgentHistoryControls,
@@ -319,6 +320,9 @@ function CopilotHomeInternal({
       showTopLine={isLanding}
       rootRef={setRootEl}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
+      search={
+        <CopilotHomeSearchField onOpen={safeAsyncHandler(() => plugin.openCopilotSearch())} />
+      }
       filter={
         <CopilotHomeFilter
           filter={chatFilter}
