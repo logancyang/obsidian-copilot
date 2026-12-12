@@ -37,9 +37,10 @@ export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
 export const COPILOT_SEARCH_NO_RESULTS = "No results.";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
-// Under today's AI boost scorer a row below this reads as unrelated; it is a first number to tune from real results, and it moves with the scorer.
+// Over 74 searches graded under the Jev scorer, a cut at 10% hides 5% of related notes and 65% of useless ones, while a cut at 30% would hide 20% of related notes; a new scorer needs a new number.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-export const NOTE_MATCH_MIN_PERCENT = 30;
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+export const NOTE_MATCH_MIN_PERCENT = 10;
 // With nothing typed, All is a starting point that shows a few of each kind above Copilot's actions.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
 const ALL_RECENT_NOTES_SHOWN = 3;
@@ -88,10 +89,10 @@ function scoredUnderCut({ aiScore }: NoteMatch): boolean {
   return aiScore !== undefined && Math.round(aiScore * 100) < NOTE_MATCH_MIN_PERCENT;
 }
 
-// In the eval sending 1,000 characters of each note, rows at 78%+ were the searched file 74% (personal vault) / 83% (test vault) of the time; 60–77% marks possible matches.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-const AI_SCORE_STRONG_MATCH_PERCENT = 78;
-const AI_SCORE_POSSIBLE_MATCH_PERCENT = 60;
+// Over 74 graded searches of a real vault, 92% of rows at 80%+ and 56% of rows at 40–79% were useful; below that, 8%.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+const AI_SCORE_STRONG_MATCH_PERCENT = 80;
+const AI_SCORE_POSSIBLE_MATCH_PERCENT = 40;
 
 function aiScoreTone(percent: number): AiScoreTone {
   if (percent >= AI_SCORE_STRONG_MATCH_PERCENT) return "strong";
