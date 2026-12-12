@@ -141,15 +141,20 @@ export function useAgentHistoryControls(
     ];
     // A chat archived outside this list, as deleting its agent archives it, must leave the list without waiting for the next visit.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
-    const archiveRef = metadataCache.on("changed", (file, _data, cache) => {
+    const metadataRef = metadataCache.on("changed", (file, _data, cache) => {
       const item = listed.get(file.path);
-      if (item && parseChatTimestamp(cache.frontmatter?.archivedAt) !== item.archivedAt) {
+      if (!item) return;
+      const topic = cache.frontmatter?.topic;
+      // A tab rename or an agent title rewrites only the note's topic, so the row would keep its old title.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1119
+      const retitled = typeof topic === "string" && !!topic.trim() && topic.trim() !== item.title;
+      if (retitled || parseChatTimestamp(cache.frontmatter?.archivedAt) !== item.archivedAt) {
         void loadChatHistory();
       }
     });
     return () => {
       refs.forEach((ref) => vault.offref(ref));
-      metadataCache.offref(archiveRef);
+      metadataCache.offref(metadataRef);
     };
   }, [plugin, chatHistoryItems, loadChatHistory]);
 
