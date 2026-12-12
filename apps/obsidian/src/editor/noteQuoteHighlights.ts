@@ -6,18 +6,24 @@ import type { QuoteContext } from "@/types/message";
 import { EditorSelection, type Text } from "@codemirror/state";
 import { BlockType, EditorView, ViewPlugin, type Rect, type ViewUpdate } from "@codemirror/view";
 import { logWarn } from "@/logger";
-import { Component, editorInfoField, MarkdownRenderer, MarkdownView, type Plugin } from "obsidian";
+import {
+  Component,
+  editorInfoField,
+  MarkdownRenderer,
+  MarkdownView,
+  type FileView,
+  type Plugin,
+} from "obsidian";
 
 type NoteQuote = Extract<QuoteContext, { sourceType: "note" }>;
 
 const QUOTE_CLASS = "copilot-note-quote";
-const QUOTE_STYLE = {
-  backgroundColor: "color-mix(in srgb, var(--interactive-accent) 28%, transparent)",
-  textDecoration: "underline 2px var(--interactive-accent)",
-  textUnderlineOffset: "3px",
-};
 const quoteHighlight = createPersistentHighlight(QUOTE_CLASS, {
-  style: QUOTE_STYLE,
+  style: {
+    backgroundColor: "color-mix(in srgb, var(--interactive-accent) 28%, transparent)",
+    textDecoration: "underline 2px var(--interactive-accent)",
+    textUnderlineOffset: "3px",
+  },
   dropReplacedRanges: true,
 });
 const NO_QUOTES: readonly QuoteContext[] = Object.freeze([]);
@@ -57,33 +63,81 @@ function widgetOver(cm: EditorView, range: PersistentHighlightRange) {
   return el ? { el, from: block.from, to: block.to } : null;
 }
 
-function findVisible(widget: Element, { text: passage, copiesBefore }: ShownText): Range | null {
-  const doc = widget.ownerDocument;
-  const walker = doc.createTreeWalker(widget, NodeFilter.SHOW_TEXT);
-  const nodes: Array<{ node: Node; start: number }> = [];
+// A PDF's text layer drops the line breaks its selected text carries, so a passage is matched with whitespace left out. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
+const squeeze = (text: string) => text.replace(/\s+/g, "");
+
+function copiesIn(before: string, passage: string): number {
+  return squeeze(before).split(squeeze(passage)).length - 1;
+}
+
+// A PDF passage can run onto the following pages, so its text is read from its page onward, and only a copy starting on its page is its own. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
+function findVisible(
+  root: Element,
+  { text: passage, copiesBefore }: ShownText,
+  from: Node = root
+): Range | null {
+  const doc = root.ownerDocument;
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  walker.currentNode = from;
+  const chars: Array<[node: Node, offset: number]> = [];
   let text = "";
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.parentElement?.checkVisibility()) continue;
-    nodes.push({ node, start: text.length });
-    text += node.textContent;
+    const content = node.textContent ?? "";
+    for (let offset = 0; offset < content.length; offset++) {
+      if (/\s/.test(content[offset])) continue;
+      chars.push([node, offset]);
+      text += content[offset];
+    }
   }
+  const wanted = squeeze(passage);
   let at = -1;
   for (let copy = 0; copy <= copiesBefore; copy++) {
-    const next = text.indexOf(passage, at + 1);
+    const next = text.indexOf(wanted, at + 1);
     if (next === -1) break;
     at = next;
   }
-  if (at === -1) return null;
-  const point = (offset: number, isEnd: boolean) => {
-    const { node, start } = nodes.findLast((entry) =>
-      isEnd ? entry.start < offset : entry.start <= offset
-    )!;
-    return [node, offset - start] as const;
-  };
+  if (at === -1 || !from.contains(chars[at][0])) return null;
+  const [endNode, endOffset] = chars[at + wanted.length - 1];
   const marked = doc.createRange();
-  marked.setStart(...point(at, false));
-  marked.setEnd(...point(at + passage.length, true));
+  marked.setStart(...chars[at]);
+  marked.setEnd(endNode, endOffset + 1);
   return marked;
+}
+
+class MarkedPassages {
+  readonly ranges = new Map<string | undefined, Range>();
+
+  constructor(private readonly doc: Document) {}
+
+  show(next: ReadonlyMap<string | undefined, Range>) {
+    const registry = this.registry();
+    this.ranges.forEach((range) => registry.delete(range));
+    this.ranges.clear();
+    next.forEach((range, id) => {
+      this.ranges.set(id, range);
+      registry.add(range);
+    });
+  }
+
+  hit(event: MouseEvent): string | undefined {
+    if ((event.target as Element).closest("a") || !this.doc.getSelection()?.isCollapsed) return;
+    const { clientX: x, clientY: y } = event;
+    return Array.from(this.ranges).findLast(([, range]) =>
+      Array.from(range.getClientRects()).some(
+        (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+      )
+    )?.[0];
+  }
+
+  private registry() {
+    const win = this.doc.defaultView!;
+    const existing = win.CSS.highlights.get(QUOTE_CLASS);
+    if (existing) return existing;
+    const created = new win.Highlight();
+    win.CSS.highlights.set(QUOTE_CLASS, created);
+    return created;
+  }
 }
 
 // A rendered table shows a formatted passage without its Markdown, so Obsidian renders the table with the passage's ends marked to learn the text it shows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1149
@@ -101,19 +155,20 @@ async function shownText(markdown: string, sourcePath: string): Promise<ShownTex
   const end = shown.indexOf(PASSAGE_END, start);
   const text = shown.slice(start + 1, end);
   if (start === -1 || end === -1 || !text.trim()) return null;
-  return { text, copiesBefore: shown.slice(0, start).split(text).length - 1 };
+  return { text, copiesBefore: copiesIn(shown.slice(0, start), text) };
 }
 
 function renderedQuoteHighlights(
-  onClick: (cm: EditorView, quoteId: string | undefined, event: MouseEvent) => void
+  onClick: (cm: EditorView, quoteId: string, event: MouseEvent) => void
 ) {
   return ViewPlugin.fromClass(
     class {
-      readonly marked = new Map<string | undefined, Range>();
+      readonly passages: MarkedPassages;
       private readonly shown = new Map<string, ShownText | null>();
       private readonly observer: MutationObserver;
 
       constructor(readonly cm: EditorView) {
+        this.passages = new MarkedPassages(cm.dom.ownerDocument);
         // Obsidian re-renders a table cell after its edit ends outside any editor update, which drops a mark on its old text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1149
         this.observer = new MutationObserver(() => this.mark());
         this.observer.observe(cm.contentDOM, {
@@ -140,44 +195,23 @@ function renderedQuoteHighlights(
         this.observer.disconnect();
         this.cm.contentDOM.removeEventListener("click", this.click, true);
         this.shown.clear();
-        this.unmark();
+        this.passages.show(new Map());
       }
 
       private readonly click = (event: MouseEvent) => {
-        if ((event.target as Element).closest("a")) return;
-        const { clientX: x, clientY: y } = event;
-        const hit = Array.from(this.marked).findLast(([, range]) =>
-          Array.from(range.getClientRects()).some(
-            (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
-          )
-        );
-        if (hit) onClick(this.cm, hit[0], event);
+        const id = this.passages.hit(event);
+        if (id) onClick(this.cm, id, event);
       };
 
-      private registry() {
-        const win = this.cm.dom.ownerDocument.defaultView!;
-        const existing = win.CSS.highlights.get(QUOTE_CLASS);
-        if (existing) return existing;
-        const created = new win.Highlight();
-        win.CSS.highlights.set(QUOTE_CLASS, created);
-        return created;
-      }
-
-      private unmark() {
-        const registry = this.registry();
-        this.marked.forEach((range) => registry.delete(range));
-        this.marked.clear();
-      }
-
       private mark() {
-        this.unmark();
         const { state } = this.cm;
+        const marked = new Map<string | undefined, Range>();
         const wanted = new Set<string>();
         for (const range of quoteHighlight.getRanges(this.cm)) {
           const widget = widgetOver(this.cm, range);
           if (!widget) continue;
           const text = state.sliceDoc(range.from, range.to);
-          const copiesBefore = state.sliceDoc(widget.from, range.from).split(text).length - 1;
+          const copiesBefore = copiesIn(state.sliceDoc(widget.from, range.from), text);
           let found = findVisible(widget.el, { text, copiesBefore });
           if (!found) {
             const markdown = [
@@ -192,13 +226,12 @@ function renderedQuoteHighlights(
             if (shown) found = findVisible(widget.el, shown);
             if (shown === undefined) this.render(markdown);
           }
-          if (found) this.marked.set(range.id, found);
+          if (found) marked.set(range.id, found);
         }
         for (const markdown of this.shown.keys()) {
           if (!wanted.has(markdown)) this.shown.delete(markdown);
         }
-        const registry = this.registry();
-        this.marked.forEach((range) => registry.add(range));
+        this.passages.show(marked);
       }
 
       private render(markdown: string) {
@@ -214,6 +247,79 @@ function renderedQuoteHighlights(
         );
       }
     }
+  );
+}
+
+function pdfPage(view: FileView, page: number): Element | null {
+  return view.contentEl.querySelector(`.pdfViewer .page[data-page-number="${page}"]`);
+}
+
+class PdfQuoteMarks {
+  readonly passages: MarkedPassages;
+  private readonly observer: MutationObserver;
+  private waiting: { quoteId: string; reveal: () => void } | null = null;
+
+  constructor(
+    readonly view: FileView,
+    private readonly quotes: () => readonly NoteQuote[],
+    private readonly onClick: (quoteId: string, event: MouseEvent) => void
+  ) {
+    this.passages = new MarkedPassages(view.contentEl.ownerDocument);
+    // The PDF viewer builds a page's text only once that page nears the view, and rebuilds it on zoom, so the marks follow its text as it changes. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
+    this.observer = new MutationObserver(() => this.mark());
+    this.observer.observe(view.contentEl, { childList: true, subtree: true });
+    view.contentEl.addEventListener("click", this.click, true);
+  }
+
+  mark() {
+    const marked = new Map<string | undefined, Range>();
+    for (const quote of this.quotes()) {
+      const { page, copiesBefore } = quote.pdfPassage ?? { copiesBefore: 0 };
+      const viewer = this.view.contentEl.querySelector(".pdfViewer");
+      const from = page ? pdfPage(this.view, page) : viewer;
+      const found =
+        viewer && from && findVisible(viewer, { text: quote.content, copiesBefore }, from);
+      if (found) marked.set(quote.id, found);
+    }
+    this.passages.show(marked);
+    const waiting = this.waiting;
+    if (waiting && marked.has(waiting.quoteId)) {
+      this.waiting = null;
+      waiting.reveal();
+    }
+  }
+
+  whenMarked(quoteId: string, reveal: () => void) {
+    this.waiting = null;
+    if (this.passages.ranges.has(quoteId)) reveal();
+    else this.waiting = { quoteId, reveal };
+  }
+
+  destroy() {
+    this.observer.disconnect();
+    this.view.contentEl.removeEventListener("click", this.click, true);
+    this.passages.show(new Map());
+  }
+
+  private readonly click = (event: MouseEvent) => {
+    const id = this.passages.hit(event);
+    if (id) this.onClick(id, event);
+  };
+}
+
+function endOf(passage: Range | undefined): Rect | null {
+  const boxes = passage?.getClientRects();
+  const last = boxes?.[boxes.length - 1];
+  return last ? { left: last.right, right: last.right, top: last.top, bottom: last.bottom } : null;
+}
+
+function pointOf({ clientX: x, clientY: y }: MouseEvent): Rect {
+  return { left: x, right: x, top: y, bottom: y };
+}
+
+function notePassages(quotes: readonly QuoteContext[], path: string | undefined): NoteQuote[] {
+  return quotes.filter(
+    (quote): quote is NoteQuote => quote.sourceType === "note" && quote.notePath === path
   );
 }
 
@@ -236,46 +342,105 @@ export function watchNoteQuoteHighlights(
       if (!(view instanceof MarkdownView) || !view.file || !view.editor.cm) continue;
       const { cm } = view.editor;
       if (only && cm !== only) continue;
-      const path = view.file.path;
-      highlightQuotes(
-        cm,
-        quotes.filter(
-          (quote): quote is NoteQuote => quote.sourceType === "note" && quote.notePath === path
-        )
-      );
+      highlightQuotes(cm, notePassages(quotes, view.file.path));
     }
   };
-  const sync = () => highlightAll(source.quotes() ?? NO_QUOTES);
-  const shownInWidget = (cm: EditorView, range: PersistentHighlightRange) =>
-    cm.plugin(renderedHighlights)?.marked.get(range.id);
-  const passageEnd = (cm: EditorView, range: PersistentHighlightRange): Rect | null => {
-    const boxes = shownInWidget(cm, range)?.getClientRects();
-    const last = boxes?.[boxes.length - 1];
-    if (!last) return cm.coordsAtPos(range.to, -1);
-    return { left: last.right, right: last.right, top: last.top, bottom: last.bottom };
+  const findQuote = (quoteId: string) => source.quotes()?.find(({ id }) => id === quoteId);
+  const pdfMarks = new Map<FileView, PdfQuoteMarks>();
+  const markPdfs = () => {
+    const views = workspace.getLeavesOfType("pdf").map(({ view }) => view as FileView);
+    for (const [view, marks] of pdfMarks) {
+      if (views.includes(view)) continue;
+      marks.destroy();
+      pdfMarks.delete(view);
+    }
+    for (const view of views) {
+      let marks = pdfMarks.get(view);
+      if (!marks) {
+        marks = new PdfQuoteMarks(
+          view,
+          () => notePassages(source.quotes() ?? NO_QUOTES, view.file?.path),
+          (quoteId, event) => {
+            const quote = findQuote(quoteId);
+            if (quote) openInPdf(pdfMarks.get(view)!, quote, pointOf(event));
+          }
+        );
+        pdfMarks.set(view, marks);
+      }
+      marks.mark();
+    }
   };
-  const openAt = (cm: EditorView, quote: QuoteContext, start: Rect) => {
+  const sync = () => {
+    highlightAll(source.quotes() ?? NO_QUOTES);
+    markPdfs();
+  };
+  const shownInWidget = (cm: EditorView, range: PersistentHighlightRange) =>
+    cm.plugin(renderedHighlights)?.passages.ranges.get(range.id);
+  const passageEnd = (cm: EditorView, range: PersistentHighlightRange): Rect | null =>
+    endOf(shownInWidget(cm, range)) ?? cm.coordsAtPos(range.to, -1);
+  const openAt = (
+    noteEl: HTMLElement,
+    quote: QuoteContext,
+    start: Rect,
+    end: () => Rect | null
+  ) => {
     let box = start;
     // The comment form opens over the passage it is about and stays at its end as the note's text moves. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
-    source.open(quote, cm.dom, () => {
-      const range = quoteHighlight.getRanges(cm).find(({ id }) => id === quote.id);
-      box = (range && passageEnd(cm, range)) ?? box;
+    source.open(quote, noteEl, () => {
+      box = end() ?? box;
       return new DOMRect(box.left, box.top, 0, box.bottom - box.top);
     });
   };
+  const openInEditor = (cm: EditorView, quote: QuoteContext, start: Rect) =>
+    openAt(cm.dom, quote, start, () => {
+      const range = quoteHighlight.getRanges(cm).find(({ id }) => id === quote.id);
+      return range ? passageEnd(cm, range) : null;
+    });
+  const openInPdf = (marks: PdfQuoteMarks, quote: QuoteContext, start: Rect) =>
+    openAt(marks.view.containerEl, quote, start, () => endOf(marks.passages.ranges.get(quote.id)));
   const renderedHighlights = renderedQuoteHighlights((cm, quoteId, event) => {
-    const quote = source.quotes()?.find(({ id }) => id === quoteId);
-    const { clientX: x, clientY: y } = event;
-    if (quote) openAt(cm, quote, { left: x, right: x, top: y, bottom: y });
+    const quote = findQuote(quoteId);
+    if (quote) openInEditor(cm, quote, pointOf(event));
   });
+  const revealInPdf = (quote: NoteQuote) => {
+    for (const marks of pdfMarks.values()) {
+      const { view } = marks;
+      const scroller = view.contentEl.querySelector(".pdf-viewer-container");
+      if (!scroller || view.file?.path !== quote.notePath || !view.containerEl.isShown()) continue;
+      const reveal = () => {
+        const rendered = marks.passages.ranges.get(quote.id);
+        const pane = scroller.getBoundingClientRect();
+        const end = endOf(rendered);
+        if (end && end.top >= pane.top && end.bottom <= pane.bottom) {
+          openInPdf(marks, quote, pane);
+          return true;
+        }
+        const target =
+          rendered?.startContainer.parentElement ??
+          (quote.pdfPassage && pdfPage(view, quote.pdfPassage.page));
+        if (!target) return false;
+        // The viewer builds a far page's text only after the scroll to it, so the form waits for the passage to be marked there. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
+        scroller.addEventListener("scrollend", () => marks.whenMarked(quote.id, reveal), {
+          once: true,
+        });
+        target.scrollIntoView({ block: "center" });
+        return true;
+      };
+      if (reveal()) return true;
+    }
+    return false;
+  };
 
   plugin.register(source.subscribe(sync));
   plugin.registerEvent(workspace.on("file-open", sync));
   plugin.registerEvent(workspace.on("layout-change", sync));
-  plugin.register(() => highlightAll(NO_QUOTES));
+  plugin.register(() => {
+    highlightAll(NO_QUOTES);
+    pdfMarks.forEach((marks) => marks.destroy());
+    pdfMarks.clear();
+  });
   plugin.registerEditorExtension([
     renderedHighlights,
-    EditorView.baseTheme({ [`::highlight(${QUOTE_CLASS})`]: QUOTE_STYLE }),
     // An edit drops a highlight whose passage it covers, yet the text can come straight back: undo of a delete, or a second pane receiving the edit as a whole-line replacement. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
     EditorView.updateListener.of((update) => {
       if (update.docChanged) highlightAll(source.quotes() ?? NO_QUOTES, update.view);
@@ -290,18 +455,18 @@ export function watchNoteQuoteHighlights(
         const hit = quoteHighlight
           .getRanges(cm)
           .findLast((range) => pos !== null && range.from <= pos && pos <= range.to);
-        const quote = source.quotes()?.find((candidate) => candidate.id === hit?.id);
+        const quote = hit?.id && findQuote(hit.id);
         if (!quote) return false;
-        const { clientX: x, clientY: y } = event;
-        openAt(cm, quote, { left: x, right: x, top: y, bottom: y });
+        openInEditor(cm, quote, pointOf(event));
         return false;
       },
     }),
   ]);
 
-  // A note quote's badge opens its comment over the passage only where an editing pane shows it; a reading view, a background tab or deleted text leaves the chat to open it at the badge. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
+  // A note quote's badge opens its comment over the passage only where an editing pane or a PDF shows it; a reading view, a background tab or deleted text leaves the chat to open it at the badge. https://github.com/Brevilabs/obsidian-copilot-private/issues/1101
   return (quoteId) => {
-    const quote = source.quotes()?.find(({ id }) => id === quoteId);
+    const quote = findQuote(quoteId);
+    if (quote?.sourceType === "note" && revealInPdf(quote)) return true;
     for (const { view } of workspace.getLeavesOfType("markdown")) {
       if (!quote || !(view instanceof MarkdownView) || !view.editor.cm?.dom.isShown()) continue;
       const { cm } = view.editor;
@@ -309,7 +474,7 @@ export function watchNoteQuoteHighlights(
       if (!range) continue;
       const pane = cm.scrollDOM.getBoundingClientRect();
       const end = passageEnd(cm, range);
-      const open = () => openAt(cm, quote, pane);
+      const open = () => openInEditor(cm, quote, pane);
       if (end && end.top >= pane.top && end.bottom <= pane.bottom) {
         open();
         return true;

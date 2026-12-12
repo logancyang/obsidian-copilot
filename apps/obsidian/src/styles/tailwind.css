@@ -1085,6 +1085,19 @@ If your plugin does not need CSS, delete this file.
   text-underline-offset: 3px;
 }
 
+/* A note quote shown in a rendered table or a PDF is a CSS Custom Highlight range. The PDF viewer draws its
+   text layer at 20% opacity, so a passage there takes the full accent, as Obsidian's own PDF selection does.
+   https://github.com/Brevilabs/obsidian-copilot-private/issues/1150 */
+::highlight(copilot-note-quote) {
+  background-color: color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+  text-decoration: underline 2px var(--interactive-accent);
+  text-underline-offset: 3px;
+}
+
+.pdf-container .textLayer ::highlight(copilot-note-quote) {
+  background-color: var(--interactive-accent);
+}
+
 /* Copilot search's frame is Obsidian's modal, which React does not own, so it takes the split dialog's size here.
    On desktop the search row's clear button sits where Obsidian's close button would, and Escape dismisses instead.
    https://github.com/Brevilabs/obsidian-copilot-private/issues/1109 */

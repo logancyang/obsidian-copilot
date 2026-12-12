@@ -85,6 +85,16 @@ export interface NoteSelection {
   clear: () => void;
 }
 
+// A PDF quote keeps its page and which copy of its text on that page it is, so its highlight finds the passage in text the PDF repeats. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
+function pdfPassage(page: HTMLElement, range: Range, content: string) {
+  const before = page.ownerDocument.createRange();
+  before.setStart(page, 0);
+  before.setEnd(range.startContainer, range.startOffset);
+  const squeeze = (text: string) => text.replace(/\s+/g, "");
+  const copiesBefore = squeeze(before.toString()).split(squeeze(content)).length - 1;
+  return { pdfPassage: { page: Number(page.dataset.pageNumber), copiesBefore } };
+}
+
 export function noteSelection(app: App, target: Element): NoteSelection | null {
   const view = app.workspace.getActiveViewOfType(FileView);
   const file = view?.file;
@@ -118,10 +128,13 @@ export function noteSelection(app: App, target: Element): NoteSelection | null {
     const caret = doc.createRange();
     caret.setStart(focusNode, selection.focusOffset);
     const range = selection.getRangeAt(0).cloneRange();
+    const page = markdown
+      ? null
+      : range.startContainer.parentElement?.closest<HTMLElement>(".page");
     return {
       view,
       // Rendered Markdown does not expose reliable source line numbers for every selection. https://github.com/Brevilabs/obsidian-copilot-private/issues/597
-      quotes: [quote(content, 0, 0)],
+      quotes: [{ ...quote(content, 0, 0), ...(page && pdfPassage(page, range, content)) }],
       // A triple-click ends the selection at a paragraph boundary, where the caret has no box to place the tooltip at. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
       anchor: () => caret.getClientRects()[0] ?? range.getBoundingClientRect(),
       editor: null,

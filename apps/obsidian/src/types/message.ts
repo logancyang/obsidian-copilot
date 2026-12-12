@@ -18,6 +18,7 @@ export interface NoteSelectedTextContext extends BaseSelectedTextContext {
   notePath: string;
   startLine: number;
   endLine: number;
+  pdfPassage?: { page: number; copiesBefore: number };
   quoted?: true;
   comment?: string;
 }
