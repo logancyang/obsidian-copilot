@@ -4,14 +4,36 @@ import { fakeAgentStore } from "@/agents/ui/testing/fakeAgentStore";
 import {
   agentComposerHint,
   useAgentHomeSelection,
+  useAgentHomeTeammates,
   type AgentHomeChat,
 } from "@/agents/ui/useAgentHomeSelection";
+import type { AgentSetupProblems } from "@/agents/agentMode/useAgentSetupProblems";
+import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
+import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
+import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { AppContext } from "@/context";
 import { logError } from "@/logger";
 import { getSettings, resetSettings, setSettings } from "@/settings/model";
 import { act, renderHook } from "@testing-library/react";
-import { Notice } from "obsidian";
+import { Notice, type App } from "obsidian";
+import React from "react";
 
 jest.mock("@/entitlement");
+/* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+const mockChatInput = { focusInput: jest.fn(), insertTextWithPills: jest.fn() };
+jest.mock("@/context/ChatInputContext", () => ({ useChatInput: () => mockChatInput }));
+let mockSetupProblems: AgentSetupProblems = new Map();
+jest.mock("@/agents/agentMode/useAgentSetupProblems", () => ({
+  useAgentSetupProblems: () => mockSetupProblems,
+}));
+/* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+const MOCK_MODELS = { models: [], effortOptionsByModelKey: {}, initial: null };
+jest.mock("@/agentMode/ui/agentModelPickerHelpers", () => ({
+  buildAgentModelChoices: () => MOCK_MODELS,
+}));
+jest.mock("@/agents/ui/CreateAgentModal", () => ({
+  CreateAgentModal: jest.fn(() => ({ open: jest.fn() })),
+}));
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/588";
@@ -478,6 +500,132 @@ describe("useAgentHomeSelection", () => {
       expect(result.current.selected).toBeNull();
       expect(switchAgent).not.toHaveBeenCalled();
       expect(getSettings().agentMode.lastTeammate).toBe("maya");
+    });
+  });
+
+  describe("useAgentHomeTeammates()", () => {
+    const APP = {} as App;
+
+    function teammatesManager(agentSlug: string | null) {
+      return {
+        getActiveSession: jest.fn(() => ({ internalId: "landing-1" })),
+        getSession: jest.fn(() => ({ agentSlug })),
+        replaceSessionInPlace: jest.fn(async () => ({ ready: Promise.resolve() })),
+      } as unknown as AgentSessionManager & {
+        getSession: jest.Mock;
+        replaceSessionInPlace: jest.Mock;
+      };
+    }
+
+    function renderTeammates(
+      manager: AgentSessionManager,
+      store: CustomAgentStore | undefined,
+      isLanding = true
+    ) {
+      return renderHook(
+        () =>
+          useAgentHomeTeammates(manager, store, {
+            sessionId: "session-1",
+            chatInputId: "input-1",
+            isLanding,
+          }),
+        {
+          wrapper: ({ children }: { children: React.ReactNode }) => (
+            <AppContext.Provider value={APP}>{children}</AppContext.Provider>
+          ),
+        }
+      );
+    }
+
+    function createDialogOptions() {
+      return jest.mocked(CreateAgentModal).mock.calls[0][1] as unknown as {
+        store: CustomAgentStore;
+        models: AgentModelChoices;
+        onAskCopilot: (message: string) => void;
+      };
+    }
+
+    afterEach(() => {
+      mockSetupProblems = new Map();
+    });
+
+    it("selects the teammate of the chat under way, read from the manager's session", () => {
+      const manager = teammatesManager("maya");
+      const { store } = fakeAgentStore([COCO, MAYA]);
+
+      const { result } = renderTeammates(manager, store, false);
+
+      expect(manager.getSession).toHaveBeenCalledWith("session-1");
+      expect(result.current.agents).toEqual([COCO, MAYA]);
+      expect(result.current.selected).toBe(MAYA);
+    });
+
+    it("rebuilds the start-screen chat in place when the user picks Copilot over its teammate", async () => {
+      const manager = teammatesManager("coco");
+      const { store } = fakeAgentStore([COCO, MAYA]);
+      const { result } = renderTeammates(manager, store);
+
+      await act(async () => {
+        await result.current.select(null);
+      });
+
+      expect(manager.replaceSessionInPlace).toHaveBeenCalledWith("landing-1", undefined, {
+        seedSelection: undefined,
+        agentSlug: null,
+      });
+    });
+
+    it(`reports the teammates whose setup is missing and the license gate (${SETUP_ISSUE})`, () => {
+      mockSetupProblems = new Map([["coco", { kind: "coding_agent", backendId: "claude" }]]);
+      const { store } = fakeAgentStore([COCO]);
+
+      const { result } = renderTeammates(teammatesManager(null), store);
+
+      expect(result.current.needsSetup).toBe(mockSetupProblems);
+      expect(result.current.gate).toBe("full");
+    });
+
+    it("offers an emphasized New button that opens the new-teammate dialog with the manager's models when there are no teammates yet", () => {
+      const { store } = fakeAgentStore([]);
+      const { result } = renderTeammates(teammatesManager(null), store);
+
+      expect(result.current.newAgent).toMatchObject({ emphasized: true });
+      act(() => result.current.newAgent?.onClick());
+
+      expect(CreateAgentModal).toHaveBeenCalledWith(APP, expect.anything());
+      expect(createDialogOptions()).toMatchObject({ store, models: MOCK_MODELS });
+      expect(result.current.getModels()).toBe(MOCK_MODELS);
+    });
+
+    it("hands a request from the new-teammate dialog to Copilot's chat input", async () => {
+      const { store } = fakeAgentStore([COCO]);
+      const { result } = renderTeammates(teammatesManager(null), store);
+      act(() => result.current.openCreateDialog());
+
+      await act(async () => {
+        createDialogOptions().onAskCopilot("Make me a research teammate");
+      });
+
+      expect(mockChatInput.focusInput).toHaveBeenCalled();
+      expect(mockChatInput.insertTextWithPills).toHaveBeenCalledWith("Make me a research teammate");
+    });
+
+    it(`locks the New button when the license does not include teammates (${LOCKED_ISSUE})`, async () => {
+      await setCustomAgentsAccess("plus-without-custom-agents");
+      const { store } = fakeAgentStore([COCO]);
+
+      const { result } = renderTeammates(teammatesManager(null), store);
+
+      expect(result.current.gate).toBe("locked");
+      expect(result.current.newAgent).toMatchObject({ emphasized: false, locked: true });
+    });
+
+    it("opens no new-teammate dialog when there is no teammate store", () => {
+      const { result } = renderTeammates(teammatesManager(null), undefined);
+
+      act(() => result.current.openCreateDialog());
+
+      expect(CreateAgentModal).not.toHaveBeenCalled();
     });
   });
 

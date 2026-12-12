@@ -1036,4 +1036,37 @@ describe("useAgentHistoryControls", () => {
       expect(result.current.archivedChatItems.map((chat) => chat.id)).toEqual(["b"]);
     });
   });
+
+  describe("closeSession()", () => {
+    it("shuts down the chat with the given id", async () => {
+      const manager = Object.assign(makeManager(), {
+        closeChatSession: jest.fn(async () => {}),
+      });
+      const { result } = renderControls(manager);
+      (Notice as unknown as jest.Mock).mockClear();
+
+      await act(async () => {
+        await result.current.closeSession("live-1");
+      });
+
+      expect(manager.closeChatSession).toHaveBeenCalledWith("live-1");
+      expect(Notice).not.toHaveBeenCalled();
+    });
+
+    it("resolves and shows the failure's message in a notice when the chat cannot be shut down", async () => {
+      const manager = Object.assign(makeManager(), {
+        closeChatSession: jest.fn(async () => {
+          throw new Error("agent is busy");
+        }),
+      });
+      const { result } = renderControls(manager);
+      (Notice as unknown as jest.Mock).mockClear();
+
+      await act(async () => {
+        await expect(result.current.closeSession("live-1")).resolves.toBeUndefined();
+      });
+
+      expect(Notice).toHaveBeenCalledWith("Could not shut down chat: agent is busy");
+    });
+  });
 });
