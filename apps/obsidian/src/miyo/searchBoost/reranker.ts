@@ -9,12 +9,22 @@ import { type App, getFrontMatterInfo, type TFile } from "obsidian";
 
 const AI_BOOST_TIMEOUT_MS = 1500;
 const NOTE_TEXT_CHARS = 1000;
+const PASSAGE_CHARS = 1000;
+// Jev refuses a request over 64,000 tokens, and 25 all-Chinese notes at these lengths came to about 62,000, so a note with very long properties must not add more.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+const PROPERTIES_CHARS = 500;
+
+interface RelevanceQuestion {
+  type: "noul";
+  instructions: { ask: string; file: Record<string, string | string[]> };
+  criteria: { true: string; false: string };
+}
 
 export interface RerankClient {
-  rerank(
-    query: string,
-    documents: string[]
-  ): Promise<{ response: { data: ReadonlyArray<{ index: number; relevance_score: number }> } }>;
+  broca(
+    state: { query: string; now: string },
+    questions: Record<string, RelevanceQuestion>
+  ): Promise<Record<string, { noul: number }>>;
 }
 
 interface Judgment {
@@ -32,34 +42,58 @@ function localDate(timestamp: number, now: DateTime): string {
   return `${date.toFormat("yyyy-MM-dd HH:mm")} (${relative})`;
 }
 
-export function rerankDocument(
-  { file, snippet }: BoostCandidate,
-  tags: readonly string[],
-  now: Date,
-  content: string
-): string {
-  const localNow = DateTime.fromJSDate(now);
-  const folder = file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")));
-  return [
-    `File: ${file.name}`,
-    ...(folder ? [`Folder: ${folder}`] : []),
-    `Type: ${file.extension.toLowerCase()}`,
-    `Created: ${localDate(file.stat.ctime, localNow)}`,
-    `Modified: ${localDate(file.stat.mtime, localNow)}`,
-    `Size: ${formatBytes(file.stat.size)}`,
-    ...(tags.length > 0 ? [`Tags: ${tags.join(", ")}`] : []),
-    ...(snippet ? [`Snippet: ${snippet}`] : []),
-    ...(content ? [`Content: ${content}`] : []),
-  ].join("\n");
+function firstCharacters(text: string, count: number): string {
+  return Array.from(text.replace(/\s+/g, " ").trim()).slice(0, count).join("");
 }
 
-// A long note's Miyo snippet is often its header, which buried it; its first 1,000 characters lifted R@1 from 76% to 86% in the eval, so Markdown notes send them.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
+// Where a note came from is often only in its properties: a podcast transcript whose author property named the show scored 25% for a search with the show's name, and 76% once its properties were sent.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+function noteProperties(app: App, file: TFile): string {
+  const properties = Object.entries(app.metadataCache.getFileCache(file)?.frontmatter ?? {}).filter(
+    ([key]) => key !== "tags"
+  );
+  return properties.length === 0
+    ? ""
+    : firstCharacters(JSON.stringify(Object.fromEntries(properties)), PROPERTIES_CHARS);
+}
+
 async function noteText(app: App, file: TFile): Promise<string> {
   if (file.extension !== "md") return "";
   const text = await app.vault.cachedRead(file);
-  const body = text.slice(getFrontMatterInfo(text).contentStart).replace(/\s+/g, " ").trim();
-  return Array.from(body).slice(0, NOTE_TEXT_CHARS).join("");
+  return firstCharacters(text.slice(getFrontMatterInfo(text).contentStart), NOTE_TEXT_CHARS);
+}
+
+export function relevanceQuestion(
+  app: App,
+  { file, passage }: BoostCandidate,
+  now: DateTime,
+  content: string
+): RelevanceQuestion {
+  const tags = getTagsFromNote(app, file, false);
+  const properties = noteProperties(app, file);
+  return {
+    type: "noul",
+    instructions: {
+      ask: "Would someone who typed this search be glad to open this file?",
+      file: {
+        name: file.name,
+        folder: file.path.slice(0, Math.max(0, file.path.lastIndexOf("/"))),
+        type: file.extension.toLowerCase(),
+        created: localDate(file.stat.ctime, now),
+        modified: localDate(file.stat.mtime, now),
+        size: formatBytes(file.stat.size),
+        ...(tags.length > 0 ? { tags } : {}),
+        ...(properties ? { properties } : {}),
+        ...(passage ? { matching_part: firstCharacters(passage, PASSAGE_CHARS) } : {}),
+        ...(content ? { content } : {}),
+      },
+    },
+    criteria: {
+      true: "The file is what the search asks for, or has real information about it, even when the search is short, misspelled or in another language",
+      false:
+        "The file only shares a word or a broad subject with the search, or has nothing to do with it",
+    },
+  };
 }
 
 export class AiBooster {
@@ -90,16 +124,16 @@ export class AiBooster {
         rows.filter(({ file }) => searchable.has(file)),
         this.searchable.matchFileNames(query).map(({ item }) => item)
       );
-      const now = this.now();
+      const now = DateTime.fromJSDate(this.now());
       const ranking = withTimeout(
         async (signal) => {
-          const documents = await Promise.all(
+          const questions = await Promise.all(
             pool.map(async (candidate) =>
-              rerankDocument(
+              relevanceQuestion(
+                this.app,
                 candidate,
-                getTagsFromNote(this.app, candidate.file, false),
                 now,
-                // A note that cannot be read is still judged on its name and snippet rather than failing the whole search.
+                // A note that cannot be read is still judged on its name and matching part rather than failing the whole search.
                 // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
                 await noteText(this.app, candidate.file).catch(() => "")
               )
@@ -110,7 +144,10 @@ export class AiBooster {
           if (signal.aborted || request !== this.newestRequest) {
             throw new Error("AI boost was dropped while reading notes");
           }
-          return this.client.rerank(query, documents);
+          return this.client.broca(
+            { query, now: now.toFormat("yyyy-MM-dd cccc HH:mm", { locale: "en-US" }) },
+            Object.fromEntries(questions.entries())
+          );
         },
         // The dialog waits for this answer before it shows any list, so a query that queued behind an older call keeps only what is left of its 1.5 s.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
@@ -120,8 +157,8 @@ export class AiBooster {
       settled = ranking.then(ignore, ignore);
       this.inFlight = settled;
       const scores = new Map<TFile, number>();
-      for (const { index, relevance_score } of (await ranking).response.data) {
-        scores.set(pool[index].file, relevance_score);
+      for (const [id, { noul }] of Object.entries(await ranking)) {
+        scores.set(pool[Number(id)].file, noul);
       }
       // Redrawing an unchanged list would still reset its scroll, so an answer with nothing usable counts as a failure.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
