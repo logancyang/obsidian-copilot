@@ -20,7 +20,7 @@ interface TeammatePickerStoryProps {
   selected: Teammate | null;
   needsSetup: readonly string[];
   licenseLocked: boolean;
-  open: "none" | "menu" | "more-actions" | "button-focus" | "row-focus";
+  open: "none" | "menu" | "more-actions" | "default-more-actions" | "button-focus" | "row-focus";
 }
 
 const CLAUDE_NOT_SET_UP = { kind: "coding_agent", backendId: "claude" } as const;
@@ -35,6 +35,7 @@ function homeTeammates({
     selected,
     select: () => Promise.resolve(),
     switching: false,
+    defaultSlug: selected?.slug ?? null,
     needsSetup: new Map(needsSetup.map((slug) => [slug, CLAUDE_NOT_SET_UP])),
     gate: "full",
     newAgent: { onClick: () => {} },
@@ -69,8 +70,10 @@ function openState(root: HTMLElement, open: TeammatePickerStoryProps["open"]): b
     }
     return false;
   }
-  if (open !== "more-actions") return true;
-  const actions = doc.querySelectorAll<HTMLElement>("[aria-label='More actions']")[0];
+  if (open !== "more-actions" && open !== "default-more-actions") return true;
+  const actions = doc.querySelectorAll<HTMLElement>("[aria-label='More actions']")[
+    open === "default-more-actions" ? 1 : 0
+  ];
   if (!actions) return false;
   actions.click();
   return true;
@@ -144,6 +147,10 @@ export const MenuScrollsWhenTeammatesDoNotFit: Story = {
 
 export const MoreActions: Story = {
   args: { agents: [COCO, MAYA], selected: MAYA, open: "more-actions" },
+};
+
+export const MoreActionsOnDefaultTeammate: Story = {
+  args: { agents: [COCO, MAYA], selected: MAYA, open: "default-more-actions" },
 };
 
 export const TeammateThatCannotChat: Story = {

@@ -3,6 +3,8 @@ import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { fakeAgentStore } from "@/agents/ui/testing/fakeAgentStore";
 import {
   agentComposerHint,
+  defaultTeammate,
+  saveDefaultTeammate,
   useAgentHomeSelection,
   useAgentHomeTeammates,
   type AgentHomeChat,
@@ -42,6 +44,7 @@ const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issu
 const PROFILE_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/940";
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
 const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
 
 function agent(slug: string, name: string): CustomAgent {
   return {
@@ -55,6 +58,9 @@ function agent(slug: string, name: string): CustomAgent {
 
 const COCO = agent("coco", "Coco");
 const MAYA = agent("maya", "Maya");
+const LEO = agent("leo", "Leo");
+const PINNED_LEO = { ...LEO, pinnedAt: 1 };
+const DEFAULT_ROW = [PINNED_LEO, COCO, MAYA];
 
 const NEW_CHAT: AgentHomeChat = {
   sessionId: "session-1",
@@ -95,8 +101,38 @@ function renderTeammatePickedSelection(
   return renderSelection(store, chat, switchAgent, needsSetup, true);
 }
 
+function renderLandingSelection(
+  agents: readonly CustomAgent[],
+  needsSetup: ReadonlySet<string> = ALL_RUN_HERE
+) {
+  const chat = { current: NEW_CHAT };
+  const switchAgent = jest.fn(async (picked: CustomAgent | null) => {
+    chat.current = { ...chat.current, agentSlug: picked?.slug ?? null };
+  });
+  const hook = renderHook(
+    (props: { needsSetup: ReadonlySet<string> }) =>
+      useAgentHomeSelection(
+        fakeAgentStore(agents).store,
+        chat.current,
+        switchAgent,
+        props.needsSetup,
+        true
+      ),
+    { initialProps: { needsSetup } }
+  );
+  const started = () =>
+    act(async () => {
+      await (switchAgent.mock.results.at(-1)?.value as Promise<void>);
+    });
+  return { ...hook, switchAgent, started };
+}
+
 function rememberLastAgent(slug: string | undefined) {
   setSettings((cur) => ({ agentMode: { ...cur.agentMode, lastTeammate: slug } }));
+}
+
+function saveDefault(slug: string) {
+  setSettings((cur) => ({ agentMode: { ...cur.agentMode, defaultTeammate: slug } }));
 }
 
 describe("useAgentHomeSelection", () => {
@@ -608,7 +644,6 @@ describe("useAgentHomeSelection", () => {
 
     it(`skips teammates that can't chat on this device, the last chat's teammate included, while a teammate must stay picked (${HOME_ISSUE})`, () => {
       rememberLastAgent("coco");
-      const LEO = agent("leo", "Leo");
       const { store } = fakeAgentStore([COCO, MAYA, LEO]);
       const { switchAgent } = renderTeammatePickedSelection(
         store,
@@ -702,6 +737,193 @@ describe("useAgentHomeSelection", () => {
 
       expect(jest.mocked(switchAgent).mock.calls).toEqual([[null]]);
     });
+
+    it(`picks the default teammate for a new chat over the last chat's teammate (${DEFAULT_ISSUE})`, () => {
+      saveDefault("coco");
+      rememberLastAgent("maya");
+      const { store } = fakeAgentStore([COCO, MAYA]);
+      const { result, switchAgent } = renderTeammatePickedSelection(store);
+
+      expect(jest.mocked(switchAgent).mock.calls).toEqual([[COCO]]);
+      expect(result.current.selected).toBe(COCO);
+      expect(result.current.defaultSlug).toBe("coco");
+    });
+
+    it(`makes the first teammate the default as soon as it exists, and keeps it when more teammates come (${DEFAULT_ISSUE})`, () => {
+      const { store, publish } = fakeAgentStore([]);
+      renderTeammatePickedSelection(store);
+      expect(getSettings().agentMode.defaultTeammate).toBeUndefined();
+
+      publish([COCO]);
+      expect(getSettings().agentMode.defaultTeammate).toBe("coco");
+
+      publish([PINNED_LEO, COCO, MAYA]);
+      expect(getSettings().agentMode.defaultTeammate).toBe("coco");
+    });
+
+    it.each([
+      ["the last chat's teammate", "maya", "maya"],
+      [
+        "the first teammate in the row, pinned first, with no last chat's teammate",
+        undefined,
+        "leo",
+      ],
+    ])(
+      `saves %s as the default once in a vault with teammates and no default, and keeps it when the row and the last chat's teammate change (${DEFAULT_ISSUE})`,
+      (_, last, expected) => {
+        rememberLastAgent(last);
+        const { store, publish } = fakeAgentStore([PINNED_LEO, COCO, MAYA]);
+        renderTeammatePickedSelection(store);
+        expect(getSettings().agentMode.defaultTeammate).toBe(expected);
+
+        rememberLastAgent("coco");
+        publish([{ ...COCO, pinnedAt: 1 }, PINNED_LEO, MAYA, agent("ada", "Ada")]);
+
+        expect(getSettings().agentMode.defaultTeammate).toBe(expected);
+      }
+    );
+
+    it(`saves over no default while a deleted default is still saved, and saves the last chat's teammate once the deleted one is cleared (${DEFAULT_ISSUE})`, () => {
+      saveDefault("coco");
+      rememberLastAgent("maya");
+      const { store, publish } = fakeAgentStore([COCO, MAYA, LEO]);
+      renderTeammatePickedSelection(store);
+
+      publish([MAYA, LEO]);
+      expect(getSettings().agentMode.defaultTeammate).toBe("coco");
+      act(() =>
+        setSettings((cur) => ({ agentMode: { ...cur.agentMode, defaultTeammate: undefined } }))
+      );
+
+      expect(getSettings().agentMode.defaultTeammate).toBe("maya");
+    });
+
+    it(`picks the default teammate again for the next new chat after a chat with another teammate (${DEFAULT_ISSUE})`, () => {
+      saveDefault("coco");
+      rememberLastAgent("maya");
+      const { store } = fakeAgentStore([COCO, MAYA]);
+      const chatWithMaya = { ...NEW_CHAT, agentSlug: "maya", isLanding: false };
+      const { rerender, switchAgent } = renderTeammatePickedSelection(store, chatWithMaya);
+      expect(switchAgent).not.toHaveBeenCalled();
+
+      rerender({ current: { ...NEW_CHAT, sessionId: "session-2", chatInputId: "input-2" } });
+
+      expect(jest.mocked(switchAgent).mock.calls).toEqual([[COCO]]);
+    });
+
+    it(`moves a new chat it picked to a default set meanwhile, but keeps a teammate the user picked for that chat (${DEFAULT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const { result, switchAgent, started } = renderLandingSelection([COCO, MAYA, LEO]);
+      await started();
+
+      act(() => saveDefault("maya"));
+      await started();
+      expect(result.current.selected).toBe(MAYA);
+
+      await act(() => result.current.select("leo"));
+      act(() => saveDefault("coco"));
+
+      expect(switchAgent.mock.calls).toEqual([[COCO], [MAYA], [LEO]]);
+    });
+
+    it(`keeps a teammate the user picks again after picking another, though the home had picked it first, when the default changes (${DEFAULT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const { result, switchAgent, started } = renderLandingSelection([COCO, MAYA, LEO]);
+      await started();
+
+      await act(() => result.current.select("maya"));
+      await act(() => result.current.select("coco"));
+      act(() => saveDefault("leo"));
+
+      expect(switchAgent.mock.calls).toEqual([[COCO], [MAYA], [COCO]]);
+      expect(result.current.selected).toBe(COCO);
+    });
+
+    it(`picks the default teammate when asked while the user's pick of another teammate is still starting, so the new chat ends on the default (${DEFAULT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const chat = { current: NEW_CHAT };
+      let mayaStarts = () => {};
+      const mayaStarted = new Promise<void>((resolve) => (mayaStarts = resolve));
+      let landed = Promise.resolve();
+      const switchAgent = jest.fn((picked: CustomAgent | null) => {
+        landed = landed.then(async () => {
+          if (picked === MAYA) await mayaStarted;
+          chat.current = { ...chat.current, agentSlug: picked?.slug ?? null };
+        });
+        return landed;
+      });
+      const { result } = renderHook(() =>
+        useAgentHomeSelection(
+          fakeAgentStore([COCO, MAYA]).store,
+          chat.current,
+          switchAgent,
+          ALL_RUN_HERE,
+          true
+        )
+      );
+      await act(() => landed);
+
+      act(() => void result.current.select("maya"));
+      let pickedDefault = Promise.resolve();
+      act(() => void (pickedDefault = result.current.pickDefault()));
+      mayaStarts();
+      await act(() => pickedDefault);
+      await act(() => landed);
+
+      expect(switchAgent.mock.calls).toEqual([[COCO], [MAYA], [COCO]]);
+      expect(chat.current.agentSlug).toBe("coco");
+    });
+
+    it(`picks another teammate while the default needs setup, keeps the default saved, and moves to the default once it can chat (${DEFAULT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const { result, rerender, started } = renderLandingSelection([COCO, MAYA], new Set(["coco"]));
+      await started();
+      expect(result.current.selected).toBe(MAYA);
+      expect(getSettings().agentMode.defaultTeammate).toBe("coco");
+
+      rerender({ needsSetup: ALL_RUN_HERE });
+      await started();
+
+      expect(result.current.selected).toBe(COCO);
+      expect(getSettings().agentMode.defaultTeammate).toBe("coco");
+    });
+
+    it(`keeps Copilot picked when no teammate can chat, whatever the default (${DEFAULT_ISSUE})`, () => {
+      saveDefault("coco");
+      const { store } = fakeAgentStore([COCO, MAYA]);
+      const { result, switchAgent } = renderTeammatePickedSelection(
+        store,
+        NEW_CHAT,
+        undefined,
+        new Set(["coco", "maya"])
+      );
+
+      expect(switchAgent).not.toHaveBeenCalled();
+      expect(result.current.selected).toBeNull();
+      expect(getSettings().agentMode.defaultTeammate).toBe("coco");
+    });
+
+    it.each([
+      ["in today's layout", "team", false],
+      ["while the stored license token awaits verification", "unverified", true],
+      ["while the license locks teammates", "plus-without-custom-agents", true],
+    ] as const)(
+      `names and saves no default %s (${DEFAULT_ISSUE})`,
+      async (_, access, keepTeammatePicked) => {
+        await setCustomAgentsAccess(access);
+        const { store } = fakeAgentStore([COCO, MAYA]);
+        const { result } = renderSelection(
+          store,
+          NEW_CHAT,
+          undefined,
+          ALL_RUN_HERE,
+          keepTeammatePicked
+        );
+
+        expect(result.current.defaultSlug).toBeNull();
+        expect(getSettings().agentMode.defaultTeammate).toBeUndefined();
+      }
+    );
   });
 
   describe("useAgentHomeTeammates()", () => {
@@ -825,17 +1047,35 @@ describe("useAgentHomeSelection", () => {
       expect(mockChatInput.insertTextWithPills).toHaveBeenCalledWith("Make me a research teammate");
     });
 
-    it(`hands a request from the new-teammate dialog to the picked teammate's chat input, starting no Copilot chat, when a teammate must stay picked (${HOME_ISSUE})`, () => {
+    it(`hands a request from the new-teammate dialog to the picked teammate's chat input, starting no Copilot chat, when a teammate must stay picked (${HOME_ISSUE})`, async () => {
       const manager = teammatesManager("coco");
       const { store } = fakeAgentStore([COCO]);
       const { result } = renderTeammates(manager, store, true, { keepTeammatePicked: true });
       act(() => result.current.openCreateDialog());
 
-      act(() => createDialogOptions().onAskCopilot("Make me a research teammate"));
+      await act(async () => createDialogOptions().onAskCopilot("Make me a research teammate"));
 
       expect(manager.replaceSessionInPlace).not.toHaveBeenCalled();
       expect(mockChatInput.focusInput).toHaveBeenCalled();
       expect(mockChatInput.insertTextWithPills).toHaveBeenCalledWith("Make me a research teammate");
+    });
+
+    it(`picks the default teammate before handing it a request from the new-teammate dialog, starting no Copilot chat, when a teammate must stay picked (${DEFAULT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const manager = teammatesManager("maya");
+      const { store } = fakeAgentStore([COCO, MAYA]);
+      const { result } = renderTeammates(manager, store, true, { keepTeammatePicked: true });
+      act(() => result.current.openCreateDialog());
+
+      await act(async () => createDialogOptions().onAskCopilot("Make me a research teammate"));
+
+      expect(manager.replaceSessionInPlace.mock.calls).toEqual([
+        ["landing-1", undefined, { seedSelection: undefined, agentSlug: "coco" }],
+      ]);
+      expect(mockChatInput.insertTextWithPills).toHaveBeenCalledWith("Make me a research teammate");
+      expect(manager.replaceSessionInPlace.mock.invocationCallOrder[0]).toBeLessThan(
+        mockChatInput.insertTextWithPills.mock.invocationCallOrder[0]
+      );
     });
 
     it(`locks the New button when the license does not include teammates (${LOCKED_ISSUE})`, async () => {
@@ -857,6 +1097,59 @@ describe("useAgentHomeSelection", () => {
     });
   });
 
+  describe("defaultTeammate()", () => {
+    it(`names the saved default teammate (${DEFAULT_ISSUE})`, () => {
+      expect(defaultTeammate({ defaultTeammate: "maya", lastTeammate: "coco" }, DEFAULT_ROW)).toBe(
+        "maya"
+      );
+    });
+
+    it(`names the last chat's teammate when no default is saved, as in a vault from before defaults (${DEFAULT_ISSUE})`, () => {
+      expect(defaultTeammate({ lastTeammate: "coco" }, DEFAULT_ROW)).toBe("coco");
+    });
+
+    it.each([
+      ["no default and no last chat's teammate are recorded", {}],
+      [
+        "the saved default and the last chat's teammate are both gone",
+        { defaultTeammate: "gone", lastTeammate: "left" },
+      ],
+    ])(
+      `names the first teammate in the row's order, pinned first, when %s (${DEFAULT_ISSUE})`,
+      (_, recorded) => {
+        expect(defaultTeammate(recorded, DEFAULT_ROW)).toBe("leo");
+      }
+    );
+
+    it(`names the last chat's teammate when the saved default is gone (${DEFAULT_ISSUE})`, () => {
+      expect(defaultTeammate({ defaultTeammate: "gone", lastTeammate: "maya" }, DEFAULT_ROW)).toBe(
+        "maya"
+      );
+    });
+
+    it(`names no teammate when there are none (${DEFAULT_ISSUE})`, () => {
+      expect(defaultTeammate({ defaultTeammate: "maya", lastTeammate: "coco" }, [])).toBeNull();
+    });
+  });
+
+  describe("saveDefaultTeammate()", () => {
+    it(`saves the default teammate in Copilot's settings, and removes it when there is none (${DEFAULT_ISSUE})`, () => {
+      saveDefaultTeammate("maya");
+      expect(getSettings().agentMode.defaultTeammate).toBe("maya");
+
+      saveDefaultTeammate(null);
+      expect(getSettings().agentMode.defaultTeammate).toBeUndefined();
+    });
+
+    it(`leaves the settings untouched when the default does not change (${DEFAULT_ISSUE})`, () => {
+      setSettings((cur) => ({ agentMode: { ...cur.agentMode, defaultTeammate: "maya" } }));
+      const before = getSettings();
+
+      saveDefaultTeammate("maya");
+
+      expect(getSettings()).toBe(before);
+    });
+  });
   describe("agentComposerHint()", () => {
     it("asks the user to ask the agent by name", () => {
       expect(agentComposerHint(COCO)).toBe("Ask Coco anything • @ to add context • / for commands");
