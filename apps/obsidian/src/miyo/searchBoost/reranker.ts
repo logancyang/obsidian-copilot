@@ -122,7 +122,7 @@ export class AiBooster {
       const searchable = new Set(this.searchable.files);
       const pool = buildBoostPool(
         rows.filter(({ file }) => searchable.has(file)),
-        this.searchable.matchFileNames(query).map(({ item }) => item)
+        this.searchable.matchFileNames(query)
       );
       const now = DateTime.fromJSDate(this.now());
       const ranking = withTimeout(

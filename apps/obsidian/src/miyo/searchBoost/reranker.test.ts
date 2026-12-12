@@ -49,7 +49,7 @@ const app = {
 
 const searchable: SearchableFiles = {
   files: [crm, meeting, nameOnly],
-  matchFileNames: () => [{ item: nameOnly, matchesEveryWord: true }],
+  matchFileNames: () => [nameOnly],
 };
 
 function deferred<T>() {
@@ -249,7 +249,7 @@ describe("reranker", () => {
           app,
           {
             files: [...topMiyoRows.map(({ file }) => file), lisbon],
-            matchFileNames: () => [{ item: lisbon, matchesEveryWord: true }],
+            matchFileNames: () => [lisbon],
           },
           { broca },
           () => NOW
