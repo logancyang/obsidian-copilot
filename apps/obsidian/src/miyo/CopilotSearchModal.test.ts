@@ -740,7 +740,7 @@ describe("CopilotSearchModal", () => {
         ]);
       });
 
-      it("shows AI boost's score as a whole percentage, colored strong at 78% or more (https://github.com/Brevilabs/obsidian-copilot-private/issues/516)", async () => {
+      it("shows AI boost's score as a whole percentage, colored strong at 80% or more (https://github.com/Brevilabs/obsidian-copilot-private/issues/1147)", async () => {
         await expect(scoreShown(0.91)).resolves.toEqual({ text: "91%", tone: "strong" });
       });
 
@@ -749,17 +749,17 @@ describe("CopilotSearchModal", () => {
       });
 
       it("keeps a score below 60% in the muted text color rather than a warning color", async () => {
-        await expect(scoreShown(0.52)).resolves.toEqual({ text: "52%", tone: "weak" });
+        await expect(scoreShown(0.32)).resolves.toEqual({ text: "32%", tone: "weak" });
       });
 
-      it("colors a row by the percentage it shows, so 77.5% reads 78% and is strong while 77.4% reads 77% and is possible", async () => {
-        await expect(scoreShown(0.775)).resolves.toEqual({ text: "78%", tone: "strong" });
-        await expect(scoreShown(0.774)).resolves.toEqual({ text: "77%", tone: "possible" });
+      it("colors a row by the percentage it shows, so 79.5% reads 80% and is strong while 79.4% reads 79% and is possible", async () => {
+        await expect(scoreShown(0.795)).resolves.toEqual({ text: "80%", tone: "strong" });
+        await expect(scoreShown(0.794)).resolves.toEqual({ text: "79%", tone: "possible" });
       });
 
-      it("colors a row by the percentage it shows, so 59.5% reads 60% and is possible while 59.4% reads 59% and is muted", async () => {
-        await expect(scoreShown(0.595)).resolves.toEqual({ text: "60%", tone: "possible" });
-        await expect(scoreShown(0.594)).resolves.toEqual({ text: "59%", tone: "weak" });
+      it("colors a row by the percentage it shows, so 39.5% reads 40% and is possible while 39.4% reads 39% and is muted", async () => {
+        await expect(scoreShown(0.395)).resolves.toEqual({ text: "40%", tone: "possible" });
+        await expect(scoreShown(0.394)).resolves.toEqual({ text: "39%", tone: "weak" });
       });
 
       it("keeps the recent files undimmed without calling Miyo when only spaces are typed", async () => {
