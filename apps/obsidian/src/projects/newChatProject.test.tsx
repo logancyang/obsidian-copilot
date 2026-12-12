@@ -7,10 +7,12 @@ import { act, renderHook } from "@testing-library/react";
 import { Notice } from "obsidian";
 
 let mockActiveProjects: ProjectConfig[] = [];
+let mockProjectsLoaded = true;
 let mockArchivedProjects: ProjectConfig[] = [];
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 jest.mock("@/projects/state", () => ({
   useActiveProjects: () => mockActiveProjects,
+  useProjectsLoaded: () => mockProjectsLoaded,
   useArchivedProjects: () => mockArchivedProjects,
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
@@ -67,6 +69,7 @@ describe("newChatProject", () => {
   beforeEach(() => {
     resetSettings();
     mockActiveProjects = [FALL_LAUNCH, KYOTO];
+    mockProjectsLoaded = true;
     mockArchivedProjects = [];
     jest.clearAllMocks();
   });
@@ -87,6 +90,17 @@ describe("newChatProject", () => {
       const { result } = renderNewChatProject({ s1: GLOBAL_SCOPE }, LANDING);
 
       expect(result.current.projects).toEqual([FALL_LAUNCH, KYOTO]);
+    });
+
+    it(`says whether the projects folder has been read yet, so a saved filter is not judged against an empty list at startup (https://github.com/Brevilabs/obsidian-copilot-private/issues/1138)`, () => {
+      mockProjectsLoaded = false;
+      const { result, rerender } = renderNewChatProject({ s1: GLOBAL_SCOPE }, LANDING);
+      expect(result.current.projectsLoaded).toBe(false);
+
+      mockProjectsLoaded = true;
+      rerender(LANDING);
+
+      expect(result.current.projectsLoaded).toBe(true);
     });
 
     it(`offers the archived projects, which the picker's View archived opens (${ISSUE})`, () => {

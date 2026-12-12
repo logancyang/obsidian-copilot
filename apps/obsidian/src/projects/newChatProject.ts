@@ -3,7 +3,7 @@ import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { err2String } from "@/errorFormat";
 import { logError } from "@/logger";
 import type { ProjectConfig } from "@/aiParams";
-import { useActiveProjects, useArchivedProjects } from "@/projects/state";
+import { useActiveProjects, useArchivedProjects, useProjectsLoaded } from "@/projects/state";
 import { getSettings, setSettings, useSettingsValue } from "@/settings/model";
 import { Notice } from "obsidian";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +12,7 @@ export interface NewChatProject {
   projectId: string;
   pick: (projectId: string | null) => void;
   projects: readonly ProjectConfig[];
+  projectsLoaded: boolean;
   archivedProjects: readonly ProjectConfig[];
 }
 
@@ -97,10 +98,12 @@ export function useNewChatProject(
     },
     [chatInputId]
   );
+  const projectsLoaded = useProjectsLoaded();
   return {
     projectId: busy && moving ? moving.projectId : chatProject,
     pick,
     projects,
+    projectsLoaded,
     archivedProjects,
   };
 }

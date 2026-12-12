@@ -1,4 +1,5 @@
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 import { TeammatePicker } from "@/agents/agentMode/ui/TeammatePicker";
 import {
   COCO,
@@ -36,6 +37,7 @@ function homeTeammates({
     select: () => Promise.resolve(),
     switching: false,
     defaultSlug: selected?.slug ?? null,
+    loaded: true,
     needsSetup: new Map(needsSetup.map((slug) => [slug, CLAUDE_NOT_SET_UP])),
     gate: "full",
     newAgent: { onClick: () => {} },
@@ -107,6 +109,7 @@ function TeammatePickerStory(props: TeammatePickerStoryProps) {
               teammateTitle={(teammate) => teammate.title}
               focusInput={() => {}}
             />
+            <ProjectButtonFixture />
           </div>
           <div className="tw-mx-2 tw-mb-2">
             <ComposerFixture name={named?.name ?? "Copilot"} />

@@ -7,6 +7,7 @@ import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
+import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
 
@@ -28,10 +29,15 @@ function MockChatView(props: Partial<AgentChatViewProps>) {
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
   AgentChatView: (props: Partial<AgentChatViewProps>) => MockChatView(props),
 }));
-const NO_TEAMMATES = { selected: null, agents: [] } as unknown as AgentChatViewProps["teammates"];
+const NO_TEAMMATES = {
+  selected: null,
+  agents: [],
+  loaded: true,
+} as unknown as AgentChatViewProps["teammates"];
 const WITH_TEAMMATES = {
   selected: { slug: "maya", name: "Maya" },
   agents: [{ slug: "maya", name: "Maya" }],
+  loaded: true,
 } as unknown as AgentChatViewProps["teammates"];
 let mockTeammates = NO_TEAMMATES;
 const mockUseTeammates = jest.fn(
@@ -63,14 +69,21 @@ const mockProjectPicker = jest.fn(
 );
 const mockPickProject = jest.fn();
 let mockNewChatProjectId = "global";
+let mockProjectsLoaded = true;
 const mockUseNewChatProject = jest.fn(
   (..._args: Parameters<CopilotHomeFeatures["useNewChatProject"]>) => ({
     projectId: mockNewChatProjectId,
     pick: mockPickProject,
     projects: [FALL_LAUNCH],
+    projectsLoaded: mockProjectsLoaded,
     archivedProjects: [SPRING],
   })
 );
+const mockVaultStorage = new Map<string, unknown>();
+const VAULT_STORAGE = {
+  loadLocalStorage: (key: string) => mockVaultStorage.get(key) ?? null,
+  saveLocalStorage: (key: string, value: unknown) => void mockVaultStorage.set(key, value),
+};
 const mockChatProject = jest.fn(
   (_props: React.ComponentProps<CopilotHomeFeatures["ChatProject"]>) => (
     <button type="button">Chat project</button>
@@ -185,7 +198,7 @@ function renderHome(
     shutDownChats: mockShutDownChats,
   } as unknown as AgentSessionManager;
   const plugin = {
-    app: { metadataCache: { on: () => ({}), offref: () => {} } },
+    app: Object.assign({ metadataCache: { on: () => ({}), offref: () => {} } }, VAULT_STORAGE),
     manifest: { version: "4.1.2" },
     openCopilotSettings: jest.fn(),
   };
@@ -258,6 +271,8 @@ function reachListEnd() {
 }
 
 describe("CopilotHome", () => {
+  beforeAll(() => installRadixMenuPolyfills());
+
   beforeEach(() => {
     observed = [];
     window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => ({
@@ -267,6 +282,8 @@ describe("CopilotHome", () => {
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
     mockNewChatProjectId = "global";
+    mockProjectsLoaded = true;
+    mockVaultStorage.clear();
     mockLockedRoster = LOCKED_ROSTER;
     CHAT.label = "Pricing page copy";
     CHAT.agentSlug = null;
@@ -815,6 +832,193 @@ describe("CopilotHome", () => {
       expect(chatsButton().textContent).toBe("Chats");
       expect((await openChats()).getByText("No other chats")).toBeTruthy();
       closeChats();
+    });
+
+    const COCO_AND_MAYA = {
+      selected: { slug: "maya", name: "Maya" },
+      agents: [
+        { slug: "coco", name: "Coco", faceSrc: "app://coco" },
+        { slug: "maya", name: "Maya", faceSrc: "app://maya" },
+      ],
+      loaded: true,
+    } as unknown as AgentChatViewProps["teammates"];
+    function listTwoTeammatesChats(): void {
+      mockTeammates = COCO_AND_MAYA;
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/cut.md", title: "What to cut", agent: "maya", unread: true }),
+        listedChat({ id: "chats/draft.md", title: "Draft the announcement", agent: "coco" }),
+        listedChat({ id: "chats/roadmap.md", title: "Q1 roadmap", agent: "maya" }),
+        listedChat({ id: "chats/pricing-copy.md", title: "Pricing copy", agent: "coco" }),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({
+          id: "chats/old-maya.md",
+          title: "Old interview",
+          agent: "maya",
+          archivedAt: 1,
+        }),
+        listedChat({ id: "chats/old-coco.md", title: "Old tagline", agent: "coco", archivedAt: 1 }),
+      ];
+      mockWaiting = new Set(["chats/draft.md"]);
+    }
+    function pickFilter(name: string): void {
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Filter chats" }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      fireEvent.click(screen.getByRole("menuitemradio", { name }));
+    }
+    const ISSUE_1138 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1138";
+    const listedTitles = () =>
+      ["What to cut", "Draft the announcement", "Q1 roadmap", "Pricing copy"].filter(
+        (title) => screen.queryByRole("button", { name: new RegExp(title) }) !== null
+      );
+    const filterIsBlue = () =>
+      screen
+        .getByRole("button", { name: "Filter chats" })
+        .className.includes("tw-text-[color:var(--color-blue)]");
+
+    it(`narrows the chats that need the user, the other chats and Archive to the filtered teammate (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+      expect(screen.getByText("2 need you")).toBeTruthy();
+
+      pickFilter("Maya");
+
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(screen.getByText("1 needs you")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      expect(screen.getByRole("button", { name: /Old interview/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Old tagline/ })).toBeNull();
+    });
+
+    it(`keeps the filter when another teammate is picked above the input, and leaves the picked teammate and the next message's project alone (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      const { rerender } = renderHome(false, "fall-launch");
+
+      pickFilter("Coco");
+
+      expect(chatViewProps().teammates).toBe(COCO_AND_MAYA);
+      expect(chatViewProps().project).toBe(FALL_LAUNCH);
+      expect(mockTeammatePicker.mock.lastCall?.[0].teammates.selected?.slug).toBe("maya");
+      mockTeammates = { ...COCO_AND_MAYA, selected: COCO_AND_MAYA.agents[0] };
+      rerender(false);
+      expect(listedTitles()).toEqual(["Draft the announcement", "Pricing copy"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`keeps Archive as the one row with the greeting below it when the filter leaves no chat to list (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+
+      pickFilter("Fall launch");
+
+      expect(listedTitles()).toEqual([]);
+      expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`keeps the filter on after the user opens a chat or sends a message and comes back, and never narrows the Chats list inside a chat (${ISSUE_1138})`, async () => {
+      listTwoTeammatesChats();
+      CHAT.chatIds = ["chats/other.md"];
+      const { rerender } = renderHome(false);
+      pickFilter("Maya");
+
+      rerender(true);
+      expect((await openChats()).getByRole("button", { name: /Pricing copy/ })).toBeTruthy();
+      closeChats();
+
+      rerender(false);
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`restores the filter saved for this vault when the home mounts again, as after a restart (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      renderHome(false);
+      pickFilter("Maya");
+      cleanup();
+
+      renderHome(false);
+
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    it(`keeps a saved teammate and project while their lists are still loading at startup, and drops a pick only once its loaded list lacks it (${ISSUE_1138})`, () => {
+      listTwoTeammatesChats();
+      mockVaultStorage.set("copilot:home-chat-filter:v1", { teammate: "maya", project: "spring" });
+      mockTeammates = { ...COCO_AND_MAYA, agents: [], loaded: false };
+      mockProjectsLoaded = false;
+
+      const { rerender } = renderHome(false);
+      expect(listedTitles()).toEqual([]);
+      expect(filterIsBlue()).toBe(true);
+
+      mockTeammates = COCO_AND_MAYA;
+      rerender(false);
+      expect(listedTitles()).toEqual([]);
+
+      mockProjectsLoaded = true;
+      rerender(false);
+      expect(listedTitles()).toEqual(["What to cut", "Q1 roadmap"]);
+      expect(filterIsBlue()).toBe(true);
+    });
+
+    function listManyChats(): void {
+      mockTeammates = COCO_AND_MAYA;
+      HISTORY.chatHistoryItems = Array.from({ length: 200 }, (_, i) =>
+        listedChat({
+          id: `chats/many-${i}.md`,
+          title: `Chat ${i}`,
+          agent: i % 2 ? "coco" : "maya",
+          lastAccessedAt: new Date(NOW - i * 60_000),
+        })
+      );
+    }
+    const homeList = () => document.querySelector("[data-recent-chat-list]") as HTMLElement;
+    const mountedCards = () => homeList().querySelectorAll("[data-recent-chat-card]").length;
+
+    it(`starts the list from its first step at the top when the filter changes, so a pick made deep in a long list mounts one step of chats instead of every step the last list had loaded (${ISSUE_1138})`, () => {
+      listManyChats();
+      renderHome(false);
+      act(() => reachListEnd());
+      act(() => reachListEnd());
+      expect(mountedCards()).toBe(150);
+      homeList().scrollTop = 4000;
+
+      pickFilter("Maya");
+
+      expect(mountedCards()).toBe(50);
+      expect(homeList().scrollTop).toBe(0);
+      expect(homeList().querySelector("[data-recent-chat-card]")?.textContent).toMatch(/^Chat 0/);
+    });
+
+    it(`keeps the list's loaded steps and place when a chat arrives, a reply lands or the saved filter is restored at startup, since only a change of the filter starts the list over (${ISSUE_1138})`, () => {
+      listManyChats();
+      mockVaultStorage.set("copilot:home-chat-filter:v1", { teammate: "maya", project: null });
+      const { rerender } = renderHome(false);
+      act(() => reachListEnd());
+      const list = homeList();
+      list.scrollTop = 1200;
+      expect(mountedCards()).toBe(100);
+
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          id: "chats/new.md",
+          title: "New chat",
+          agent: "maya",
+          lastAccessedAt: new Date(NOW),
+        }),
+        ...HISTORY.chatHistoryItems,
+      ];
+      mockRunning = new Set(["chats/many-0.md"]);
+      rerender(false);
+
+      expect(homeList()).toBe(list);
+      expect(list.scrollTop).toBe(1200);
+      expect(mountedCards()).toBe(100);
     });
 
     it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {

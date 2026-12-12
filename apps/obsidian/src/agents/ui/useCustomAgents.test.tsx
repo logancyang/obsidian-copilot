@@ -1,13 +1,14 @@
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { fakeAgentStore } from "@/agents/ui/testing/fakeAgentStore";
-import { useCustomAgents } from "@/agents/ui/useCustomAgents";
+import { useCustomAgents, useCustomAgentsLoaded } from "@/agents/ui/useCustomAgents";
 import { resetSettings } from "@/settings/model";
 import { renderHook } from "@testing-library/react";
 
 jest.mock("@/entitlement");
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/938";
+const FILTER_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1138";
 const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 
 function agent(slug: string, name: string, faceSrc = `face:${slug}`): CustomAgent {
@@ -69,6 +70,24 @@ describe("useCustomAgents", () => {
       const { result } = renderHook(() => useCustomAgents(undefined));
 
       expect(result.current).toEqual([]);
+    });
+  });
+
+  describe("useCustomAgentsLoaded()", () => {
+    it(`reports the agents as loaded only once the store has read the teammates folder, so a saved pick is not judged against an empty list at startup (${FILTER_ISSUE})`, () => {
+      const { store, publish } = fakeAgentStore([], { loaded: false });
+      const { result } = renderHook(() => useCustomAgentsLoaded(store));
+      expect(result.current).toBe(false);
+
+      publish([]);
+
+      expect(result.current).toBe(true);
+    });
+
+    it("reports the agents as loaded when the plugin has no agent store, which never lists any", () => {
+      const { result } = renderHook(() => useCustomAgentsLoaded(undefined));
+
+      expect(result.current).toBe(true);
     });
   });
 });
