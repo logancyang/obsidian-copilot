@@ -150,6 +150,20 @@ describe("chatModelManager", () => {
         }
       });
 
+      it("sends MiniMax M4 to the Messages endpoint of a versioned Anthropic-compatible catalog URL", async () => {
+        const request = captureRequest(ANTHROPIC_RESPONSE);
+        await send(
+          wireModel({
+            name: "MiniMax-M4",
+            provider: ChatModelProviders.ANTHROPIC,
+            baseUrl: "https://api.minimax.io/anthropic/v1/",
+            maxTokens: DEFAULT_MAX_OUTPUT_TOKENS,
+          })
+        );
+        expect(request().url).toBe("https://api.minimax.io/anthropic/v1/messages");
+        expect(request().body.model).toBe("MiniMax-M4");
+      });
+
       it("sends Anthropic no sampling parameters either (https://github.com/logancyang/obsidian-copilot/issues/2959)", async () => {
         const body = captureRequestBody(ANTHROPIC_RESPONSE);
 

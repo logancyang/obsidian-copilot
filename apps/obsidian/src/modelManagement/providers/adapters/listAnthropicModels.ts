@@ -1,3 +1,4 @@
+import { anthropicHostBaseUrl } from "@/utils/providerBaseUrl";
 import {
   fetchWithListModelsTimeout,
   parseModelListResponse,
@@ -15,11 +16,10 @@ export async function listAnthropicModels(
   baseUrl: string,
   opts: ListAnthropicModelsOptions = {}
 ): Promise<ListModelsResult> {
-  const trimmed = baseUrl.trim();
-  if (!trimmed) {
+  const base = anthropicHostBaseUrl(baseUrl);
+  if (base === undefined) {
     return { ok: false, message: "Enter a base URL before fetching models." };
   }
-  const base = trimmed.replace(/\/$/, "").replace(/\/v1$/, "");
 
   const headers: Record<string, string> = {
     "anthropic-version": ANTHROPIC_VERSION,

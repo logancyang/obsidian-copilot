@@ -62,6 +62,21 @@ describe("anthropicAdapter", () => {
       );
     });
 
+    it.each(["https://api.minimax.io/anthropic/v1", "https://api.minimax.cn/anthropic/v1/"])(
+      "verifies the catalog endpoint %s with a single version segment",
+      async (baseUrl) => {
+        await anthropicAdapter.verifyCredentials({
+          provider: provider({ baseUrl }),
+          apiKey: "test-key",
+          extras: {},
+        });
+        expect(mockSafeFetch).toHaveBeenCalledWith(
+          new URL("/anthropic/v1/models", baseUrl).href,
+          expect.any(Object)
+        );
+      }
+    );
+
     it("reports invalid_api_key when Anthropic rejects the key", async () => {
       mockSafeFetch.mockResolvedValue({ status: 401, text: async () => "" } as Response);
 
