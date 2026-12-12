@@ -1,6 +1,20 @@
+import { listBackendDescriptors } from "@/agentMode/backends/registry";
+import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
+import { agentBackend } from "@/agents/agentMode/agentChats";
+import {
+  useAgentSetupProblems,
+  type AgentSetupProblems,
+} from "@/agents/agentMode/useAgentSetupProblems";
 import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
-import { useCustomAgentsGate } from "@/agents/customAgentsGate";
+import { useCustomAgentsGate, type CustomAgentsGate } from "@/agents/customAgentsGate";
+import type { NewAgentButtonProps } from "@/agents/ui/AgentRoster";
+import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
+import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
+import { useNewAgentAction } from "@/agents/ui/lockedCustomAgents";
 import { useCustomAgents } from "@/agents/ui/useCustomAgents";
+import { useApp } from "@/context";
+import { useChatInput } from "@/context/ChatInputContext";
 import { logError } from "@/logger";
 import { err2String } from "@/errorFormat";
 import { getSettings, setSettings, useSettingsValue } from "@/settings/model";
@@ -135,4 +149,70 @@ export function useAgentHomeSelection(
   const shownSlug = isLanding && pending?.chatInputId === chatInputId ? pending.slug : agentSlug;
   const selected = agents.find((agent) => agent.slug === shownSlug) ?? null;
   return { agents, selected, select, switching: pending?.chatInputId === chatInputId };
+}
+
+export interface AgentHomeTeammates extends AgentHomeSelection {
+  needsSetup: AgentSetupProblems;
+  gate: CustomAgentsGate;
+  newAgent: NewAgentButtonProps | undefined;
+  openCreateDialog: () => void;
+  getModels: () => AgentModelChoices;
+}
+
+export function useAgentHomeTeammates(
+  manager: AgentSessionManager,
+  store: CustomAgentStore | undefined,
+  chat: Omit<AgentHomeChat, "agentSlug">
+): AgentHomeTeammates {
+  const app = useApp();
+  const switchLandingAgent = useCallback(
+    async (agent: CustomAgent | null) => {
+      const landing = manager.getActiveSession();
+      if (!landing) return;
+      const { backendId, seed } = agent ? agentBackend(manager, agent) : {};
+      const replaced = await manager.replaceSessionInPlace(landing.internalId, backendId, {
+        seedSelection: seed,
+        agentSlug: agent?.slug ?? null,
+      });
+      await replaced.ready;
+    },
+    [manager]
+  );
+  const needsSetup = useAgentSetupProblems(useCustomAgents(store));
+  const selection = useAgentHomeSelection(
+    store,
+    { ...chat, agentSlug: manager.getSession(chat.sessionId)?.agentSlug ?? null },
+    switchLandingAgent,
+    needsSetup
+  );
+  const gate = useCustomAgentsGate();
+  const { focusInput, insertTextWithPills } = useChatInput();
+  const { select } = selection;
+  const getModels = useCallback(
+    () =>
+      buildAgentModelChoices({
+        manager,
+        descriptors: listBackendDescriptors(),
+        settings: getSettings(),
+      }),
+    [manager]
+  );
+  const openCreateDialog = useCallback(() => {
+    if (!store) return;
+    new CreateAgentModal(app, {
+      store,
+      models: getModels(),
+      onCreated: (slug) => void select(slug).then(focusInput),
+      onAskCopilot: (message) =>
+        void select(null).then(() => {
+          focusInput();
+          insertTextWithPills(message);
+        }),
+    }).open();
+  }, [app, store, getModels, select, focusInput, insertTextWithPills]);
+  const newAgent = useNewAgentAction(gate, {
+    emphasized: selection.agents.length === 0,
+    onCreate: openCreateDialog,
+  });
+  return { ...selection, needsSetup, gate, newAgent, openCreateDialog, getModels };
 }
