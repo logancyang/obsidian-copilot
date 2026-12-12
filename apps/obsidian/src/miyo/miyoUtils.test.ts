@@ -30,6 +30,7 @@ import {
   getVaultRelativeMiyoPath,
   isCurrentVaultMiyoPath,
   isLocalMiyoUrl,
+  miyoChunkBody,
   isMiyoParseActive,
   isMiyoSearchActive,
   refreshMiyoFolderName,
@@ -507,6 +508,19 @@ describe("miyoUtils", () => {
       mockedAvailable.mockReturnValue(false);
 
       await expect(canProcessDocumentsWithMiyo(miyoSettings())).resolves.toBe(false);
+    });
+  });
+
+  describe("miyoChunkBody()", () => {
+    it("returns a chunk's note text without the title header Miyo puts above it", () => {
+      expect(
+        miyoChunkBody("\n\nNOTE TITLE: [[CRM]]\n\nNOTE BLOCK CONTENT:\n\nAnna runs procurement.\n")
+      ).toBe("Anna runs procurement.");
+    });
+
+    it("returns text without a header as it is, and an empty string when Miyo sent none", () => {
+      expect(miyoChunkBody("Anna runs procurement.")).toBe("Anna runs procurement.");
+      expect(miyoChunkBody(null)).toBe("");
     });
   });
 

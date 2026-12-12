@@ -11,6 +11,7 @@ export interface UseModelCandidatePoolArgs {
   mode: "new" | "edit";
   providerId: string | undefined;
   providerType: ProviderType | undefined;
+  templateId: string | undefined;
   effectiveBaseUrl: string;
   existingModels: readonly ConfiguredModel[];
   catalogMetadata: Record<string, ModelInfo>;
@@ -40,6 +41,7 @@ export function useModelCandidatePool({
   mode,
   providerId,
   providerType,
+  templateId,
   effectiveBaseUrl,
   existingModels,
   catalogMetadata,
@@ -86,8 +88,11 @@ export function useModelCandidatePool({
         } satisfies ModelInfo);
       // A model without a known context window takes the one its endpoint reports, so OpenCode
       // does not fall back to its 200k default. https://github.com/logancyang/obsidian-copilot/issues/3840
+      // Outside the catalog the endpoint is the only source, so a changed limit replaces the saved one.
+      // https://github.com/logancyang/obsidian-copilot/issues/4710
       const context = fetchedContextWindows[id];
-      return context && !info.limits?.context
+      const keepsCatalogWindow = !!catalogMetadata[id] && !!info.limits?.context;
+      return context && !keepsCatalogWindow
         ? { ...info, limits: { ...info.limits, context } }
         : info;
     },
@@ -144,6 +149,7 @@ export function useModelCandidatePool({
       const result = await listProviderModels(providerType, effectiveBaseUrl, {
         apiKey: key,
         extras,
+        templateId,
       });
       if (result.ok) {
         setDiscoveredContext({
@@ -163,7 +169,7 @@ export function useModelCandidatePool({
     } finally {
       setFetching(false);
     }
-  }, [providerType, effectiveBaseUrl, apiKey, extras, mode, providerId, api]);
+  }, [providerType, templateId, effectiveBaseUrl, apiKey, extras, mode, providerId, api]);
 
   // New custom providers start without a routing target. Do not consume the
   // one-shot fetch while the user is still typing that free-form URL; Test

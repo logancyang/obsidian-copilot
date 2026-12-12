@@ -24,7 +24,6 @@ import { watchSelections } from "@/selection/selectionWatcher";
 import { watchNoteQuoteHighlights } from "@/editor/noteQuoteHighlights";
 import { activeCanvasSelection } from "@/selection/canvasSelection";
 import { activeDrawingSelection } from "@/excalidraw/excalidrawApi";
-import { activePdfSelection } from "@/pdf/pdfSelection";
 import { registerCommands } from "@/commands";
 import CopilotView from "@/components/CopilotView";
 import RelevantNotesView from "@/components/RelevantNotesView";
@@ -915,7 +914,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   initSelectionHandler() {
     watchSelections(this, [
       activeDrawingSelection,
-      activePdfSelection,
       activeCanvasSelection,
       ...(this.TurnDiffView ? [this.TurnDiffView.activeSelection] : []),
     ]);
