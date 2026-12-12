@@ -1,7 +1,13 @@
 import { startReleaseUpdateCheck } from "@/services/releaseUpdateNotice";
 import { releaseCursorAssociation } from "@/editor/releaseCursorAssociation";
 import { registerNoteHeaderAction } from "@/editor/registerNoteHeaderAction";
-import type { AgentSessionManager, HiddenAgentChats, NoteQuotes, SkillManager } from "@/agentMode";
+import type {
+  AgentSessionManager,
+  CopilotHomeFeatures,
+  HiddenAgentChats,
+  NoteQuotes,
+  SkillManager,
+} from "@/agentMode";
 import { CustomAgentStore, runCustomAgentStoreWhileEnabled } from "@/agents/CustomAgentStore";
 import { registerStartAgentChatCommand } from "@/agents/startAgentChatCommand";
 import { isNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -109,6 +115,7 @@ import { ensureCopilotSubfolders, getEffectiveConversationsFolder } from "@/sett
 import { revealHiddenCopilotFolder } from "@/settings/revealCopilotFolder";
 import { buildUpgradeRelocationEntries } from "@/settings/upgradeNotice";
 import { DeviceLicenseState } from "@/settings/deviceLicenseState";
+import { CopilotHomeLayout } from "@/settings/copilotHomeLayout";
 import { dehydrateDeviceProfile, hydrateDeviceProfile } from "@/settings/deviceProfiles";
 import { getDeviceId } from "@/utils/deviceId";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
@@ -201,6 +208,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private startupMigrationItems: StartupMigrationItem[] = [];
   private loadedCopilotFolder: unknown;
   private readonly deviceLicenseState = new DeviceLicenseState({
+    loadLocalStorage: (key) => this.app.loadLocalStorage(key),
+    saveLocalStorage: (key, value) => this.app.saveLocalStorage(key, value),
+  });
+  readonly homeLayout = new CopilotHomeLayout({
     loadLocalStorage: (key) => this.app.loadLocalStorage(key),
     saveLocalStorage: (key, value) => this.app.saveLocalStorage(key, value),
   });
@@ -388,10 +399,12 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
     let customAgents: CustomAgentStore | undefined;
     let hiddenAgentChats: HiddenAgentChats | undefined;
+    let homeFeatures: CopilotHomeFeatures | undefined;
     if (agentMode) {
       const [
         {
           CopilotAgentView,
+          copilotHomeFeatures,
           PlanPreviewView,
           TurnDiffView,
           closeRestoredTurnDiffs,
@@ -407,6 +420,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         { wireAgentModelDiscovery },
       ] = agentMode;
       this.CopilotAgentView = CopilotAgentView;
+      homeFeatures = copilotHomeFeatures;
       this.PlanPreviewView = PlanPreviewView;
       this.TurnDiffView = TurnDiffView;
       closeRestoredTurnDiffs(this.app.workspace);
@@ -520,13 +534,14 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       RELEVANT_NOTES_VIEWTYPE,
       (leaf) => new RelevantNotesView(leaf, (note) => void this.addNoteToActiveChat(note))
     );
-    if (this.CopilotAgentView && this.PlanPreviewView && this.TurnDiffView) {
+    if (this.CopilotAgentView && this.PlanPreviewView && this.TurnDiffView && homeFeatures) {
       const AgentView = this.CopilotAgentView;
+      const features = homeFeatures;
       const PreviewView = this.PlanPreviewView;
       const DiffView = this.TurnDiffView;
       this.startedViewCreators.set(
         CHAT_AGENT_VIEWTYPE,
-        (leaf) => new AgentView(leaf, this, customAgents, hiddenAgentChats)
+        (leaf) => new AgentView(leaf, this, customAgents, hiddenAgentChats, features)
       );
       this.startedViewCreators.set(PLAN_PREVIEW_VIEW_TYPE, (leaf) => new PreviewView(leaf));
       this.startedViewCreators.set(TURN_DIFF_VIEW_TYPE, (leaf) => new DiffView(leaf));

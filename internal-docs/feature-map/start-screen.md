@@ -2,6 +2,8 @@
 
 The start screen of a new chat: the row of faces, the [chat input](chat-input.md) for the first message, and the Recent chats / Relevant Notes / Projects shelf.
 
+This entry describes Copilot Chat without a Supporter license; with one, Copilot Chat shows the [Copilot home](copilot-home.md) instead.
+
 ## Sub-features
 
 - home-heading: with no teammates, "What can I do for you?" shows above Copilot and `New`; inside a project it reads `Chat in <project>`. With teammates, the picked teammate takes its place. A short pane leaves out the greeting but keeps `Chat in <project>`.

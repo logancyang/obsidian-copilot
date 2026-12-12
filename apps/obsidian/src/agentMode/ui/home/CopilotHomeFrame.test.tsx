@@ -1,0 +1,58 @@
+import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+
+function renderFrame(showTopLine: boolean) {
+  const onOpenSettings = jest.fn();
+  render(
+    <CopilotHomeFrame showTopLine={showTopLine} onOpenSettings={onOpenSettings}>
+      <div data-testid="chat" />
+    </CopilotHomeFrame>
+  );
+  return { onOpenSettings };
+}
+
+describe("CopilotHomeFrame", () => {
+  describe("CopilotHomeFrame()", () => {
+    it(`shows a top row that ends with Copilot settings above the chat, with no Copilot logo, name or note search (${ISSUE})`, () => {
+      renderFrame(true);
+
+      expect(
+        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
+      ).toEqual(["Copilot settings"]);
+      expect(screen.queryByText("Copilot")).toBeNull();
+      expect(screen.getByTestId("chat")).toBeTruthy();
+    });
+
+    it("opens Copilot settings in the top row's window", () => {
+      const { onOpenSettings } = renderFrame(true);
+
+      fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
+
+      expect(onOpenSettings).toHaveBeenCalledWith(window);
+    });
+
+    it("shows only the chat when the top row is off", () => {
+      renderFrame(false);
+
+      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(screen.getByTestId("chat")).toBeTruthy();
+    });
+  });
+
+  describe("CopilotHomeGreeting()", () => {
+    it(`asks What can I do for you? in 16px semibold type, centered in the room it is given (${ISSUE})`, () => {
+      render(<CopilotHomeGreeting />);
+
+      const greeting = screen.getByText("What can I do for you?");
+      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]"]) {
+        expect(greeting.classList.contains(name)).toBe(true);
+      }
+      for (const name of ["tw-flex-1", "tw-items-center", "tw-justify-center"]) {
+        expect(greeting.parentElement?.classList.contains(name)).toBe(true);
+      }
+    });
+  });
+});

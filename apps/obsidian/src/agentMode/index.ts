@@ -90,6 +90,12 @@ import {
 } from "@/settings/builtinSkillPreferences";
 import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
 import { trackTabStripShown } from "@/agentMode/ui/trackTabStripShown";
+import type { CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
+import { useAgentHomeProfile } from "@/agents/agentMode/ui/AgentProfile";
+import { useAgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
+import { CustomAgentStoreContext } from "@/agents/ui/useCustomAgents";
+import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
+import { useChatProject } from "@/projects/chatProject";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
@@ -100,6 +106,7 @@ import {
 
 export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 export { default as CopilotAgentView } from "./ui/CopilotAgentView";
+export type { CopilotHomeFeatures } from "./ui/home/CopilotHome";
 export { closeRetiredNavigatorLeaves } from "./navigator/closeRetiredNavigatorLeaves";
 export { useBackendInstallState, useManagedInstallActionState } from "./ui/useBackendDescriptor";
 export type { AgentSessionManager } from "./session/AgentSessionManager";
@@ -132,6 +139,14 @@ export type { Skill } from "./skills";
 function isAgentModeEnabled(): boolean {
   return !Platform.isMobile;
 }
+
+export const copilotHomeFeatures: CopilotHomeFeatures = {
+  CustomAgentsProvider: CustomAgentStoreContext.Provider,
+  useTeammates: useAgentHomeTeammates,
+  useProfile: useAgentHomeProfile,
+  ReleaseUpdate: AgentHomeReleaseUpdate,
+  useProject: useChatProject,
+};
 
 export function applyCopilotDefaultModel(configuredModelId: string): BackendId[] {
   return seedCopilotDefaultModel(listBackendDescriptors(), configuredModelId);
@@ -453,7 +468,7 @@ export function createAgentSessionManager(
       connectorTools.subscribeToToolSetChange(() => copilotMcpServer.notifyToolsChanged())
     );
   }
-  trackTabStripShown(plugin, manager);
+  trackTabStripShown(plugin, manager, plugin.homeLayout);
   // `noteSpawnConfigChanged` holds the restart behind Reload while a session is open: a skill
   // file an agent just wrote must not close the conversation that asked for it. https://github.com/Brevilabs/obsidian-copilot-private/issues/475
   skillManager.subscribeToSkillSetChange((backendId) => {
