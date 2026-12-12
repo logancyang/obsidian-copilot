@@ -3,7 +3,7 @@ import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/Copil
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { useChatInput } from "@/context/ChatInputContext";
 import type CopilotPlugin from "@/main";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React, { useEffect, useRef } from "react";
 
 function ChatInput() {
@@ -26,17 +26,39 @@ const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
   AgentChatView: (props: Partial<AgentChatViewProps>) => mockChatView(props),
 }));
-const TEAMMATES = { selected: null } as unknown as AgentChatViewProps["teammates"];
+const NO_TEAMMATES = { selected: null, agents: [] } as unknown as AgentChatViewProps["teammates"];
+const WITH_TEAMMATES = {
+  selected: { slug: "maya", name: "Maya" },
+  agents: [{ slug: "maya", name: "Maya" }],
+} as unknown as AgentChatViewProps["teammates"];
+let mockTeammates = NO_TEAMMATES;
+const mockUseTeammates = jest.fn(
+  (..._args: Parameters<CopilotHomeFeatures["useTeammates"]>) => mockTeammates
+);
 const mockOpenProfile = jest.fn();
+const LOCKED_ROSTER = { onOpen: jest.fn() };
+const mockTeammatePicker = jest.fn(
+  (_props: React.ComponentProps<CopilotHomeFeatures["TeammatePicker"]>) => (
+    <button type="button">Maya</button>
+  )
+);
 let mockProfileAgent: { slug: string } | null = null;
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewProps["project"];
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
-  useTeammates: jest.fn(() => TEAMMATES),
-  useProfile: () => ({ agent: mockProfileAgent, open: mockOpenProfile, cover: (chat) => chat }),
+  useTeammates: (...args) => mockUseTeammates(...args),
+  useProfile: () => ({
+    agent: mockProfileAgent,
+    open: mockOpenProfile,
+    cover: (chat) => chat,
+    lockedRoster: LOCKED_ROSTER,
+  }),
+  TeammatePicker: (props) => mockTeammatePicker(props),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
+  teammateTitle: (teammate) => teammate.title,
   useProject: (projectId) =>
     projectId === "fall-launch"
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
@@ -95,6 +117,7 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 describe("CopilotHome", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTeammates = NO_TEAMMATES;
     mockProfileAgent = null;
   });
 
@@ -121,7 +144,7 @@ describe("CopilotHome", () => {
       renderHome(true);
 
       expect(chatViewProps()).toMatchObject({
-        teammates: TEAMMATES,
+        teammates: NO_TEAMMATES,
         history: HISTORY,
         openProfile: mockOpenProfile,
         controls: {},
@@ -148,6 +171,41 @@ describe("CopilotHome", () => {
       expect(screen.getByTestId("chat-view")).toBe(chatView);
     });
 
+    it(`puts the teammate button, with the picked teammate, the profile and the lock, below the greeting on the line above the input, and keeps a teammate picked (${ISSUE})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+
+      const greeting = screen.getByText("What can I do for you?");
+      const button = screen.getByRole("button", { name: "Maya" });
+      expect(
+        greeting.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(mockTeammatePicker).toHaveBeenLastCalledWith({
+        teammates: WITH_TEAMMATES,
+        store: undefined,
+        openProfile: mockOpenProfile,
+        locked: LOCKED_ROSTER,
+        teammateTitle: FEATURES.teammateTitle,
+        focusInput: expect.any(Function) as () => void,
+      });
+      expect(mockUseTeammates).toHaveBeenLastCalledWith(
+        expect.anything(),
+        undefined,
+        { sessionId: "session-1", chatInputId: "input-1", isLanding: true },
+        { keepTeammatePicked: true }
+      );
+    });
+
+    it(`greets with What can I do for you? with or without teammates (${ISSUE})`, () => {
+      renderHome(false);
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      cleanup();
+
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+    });
+
     it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       mockProfileAgent = { slug: "leo" };
       const { rerender } = renderHome(false);
@@ -163,7 +221,7 @@ describe("CopilotHome", () => {
       renderHome(true, "global", false);
 
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
-      expect(FEATURES.useTeammates).toHaveBeenLastCalledWith(expect.anything(), undefined, {
+      expect(mockUseTeammates.mock.lastCall?.[2]).toEqual({
         sessionId: "session-1",
         chatInputId: "input-1",
         isLanding: false,
@@ -174,9 +232,7 @@ describe("CopilotHome", () => {
       renderHome(false, "global", false, "closed-session");
 
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
-      expect(FEATURES.useTeammates).toHaveBeenLastCalledWith(
-        expect.anything(),
-        undefined,
+      expect(mockUseTeammates.mock.lastCall?.[2]).toEqual(
         expect.objectContaining({ sessionId: "closed-session", isLanding: false })
       );
     });
