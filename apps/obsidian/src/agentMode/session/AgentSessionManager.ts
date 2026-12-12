@@ -2240,38 +2240,30 @@ export class AgentSessionManager {
       new Notice("This chat belongs to a project that no longer exists.");
       throw new OrphanedProjectError(projectId);
     }
-    const previousActiveProjectId = this.activeProjectId;
-    const scopeSeq = this.setActiveScope(projectId);
-
-    let session: AgentSession;
-    let resumed: AgentSession | null;
-    try {
-      resumed = loaded.sessionId
-        ? await this.tryResumeSessionFromHistory(
-            loaded.backendId,
-            loaded.sessionId,
-            projectId,
-            undefined,
-            undefined,
-            loaded.agent
-          )
-        : null;
-      // A note with no agent session to resume keeps its own record of the model it ran.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
-      const noteModel = loaded.model && this.getSeedSelection(loaded.backendId, loaded.model);
-      session =
-        resumed ??
-        (await this.createSession(
+    // The chat's project becomes the active one only once the chat is shown, or Copilot Chat would start a new chat in that
+    // project while this one loads and show it in this one's place. https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+    const resumed = loaded.sessionId
+      ? await this.tryResumeSessionFromHistory(
           loaded.backendId,
+          loaded.sessionId,
           projectId,
-          noteModel ?? undefined,
+          undefined,
           undefined,
           loaded.agent
-        ));
-    } catch (err) {
-      this.rollbackOptimisticScopeSwitch(previousActiveProjectId, scopeSeq);
-      throw err;
-    }
+        )
+      : null;
+    // A note with no agent session to resume keeps its own record of the model it ran.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
+    const noteModel = loaded.model && this.getSeedSelection(loaded.backendId, loaded.model);
+    const session =
+      resumed ??
+      (await this.createSession(
+        loaded.backendId,
+        projectId,
+        noteModel ?? undefined,
+        undefined,
+        loaded.agent
+      ));
 
     this.restoreFromNote(session, resumed !== null, file, loaded);
     this.opts.onChatReopened?.(session);
@@ -2382,15 +2374,7 @@ export class AgentSessionManager {
     }
     const previousActiveId = this.activeSessionId;
     const { entry, projectId } = await this.readNativeChatEntry(backendId, sessionId);
-    const previousActiveProjectId = this.activeProjectId;
-    const scopeSeq = this.setActiveScope(projectId);
-    let session: AgentSession;
-    try {
-      session = await this.resumeNativeChat(backendId, sessionId, entry, projectId);
-    } catch (err) {
-      this.rollbackOptimisticScopeSwitch(previousActiveProjectId, scopeSeq);
-      throw err;
-    }
+    const session = await this.resumeNativeChat(backendId, sessionId, entry, projectId);
     await this.opts.sessionIndex?.touch(backendId, sessionId);
     if (requestId === this.latestHistoryLoadRequestId) {
       this.setActiveSession(session.internalId);
