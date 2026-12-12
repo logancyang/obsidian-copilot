@@ -4,116 +4,43 @@ import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 
-function renderFrame(showTopLine: boolean) {
-  const onOpenSettings = jest.fn();
-  render(
-    <CopilotHomeFrame showTopLine={showTopLine} onOpenSettings={onOpenSettings}>
-      <div data-testid="chat" />
-    </CopilotHomeFrame>
-  );
-  return { onOpenSettings };
-}
-
 describe("CopilotHomeFrame", () => {
   describe("CopilotHomeFrame()", () => {
-    it(`shows a top row that ends with Copilot settings above the chat, with no Copilot logo, name or note search (${ISSUE})`, () => {
-      renderFrame(true);
+    it(`draws the header it is given across the pane above the chat, as the home's Copilot header (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      render(
+        <CopilotHomeFrame header={<div data-testid="header" />}>
+          <div data-testid="chat" />
+        </CopilotHomeFrame>
+      );
 
       expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Copilot settings"]);
-      expect(screen.queryByText("Copilot")).toBeNull();
+        screen.getByTestId("header").compareDocumentPosition(screen.getByTestId("chat")) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it(`shows only the chat when it is given no header, as inside a chat (${ISSUE})`, () => {
+      const { container } = render(
+        <CopilotHomeFrame header={false}>
+          <div data-testid="chat" />
+        </CopilotHomeFrame>
+      );
+
+      expect(container.querySelector("[data-copilot-home]")!.children).toHaveLength(1);
       expect(screen.getByTestId("chat")).toBeTruthy();
     });
 
-    it("starts the top row with the search it is given, before Copilot settings, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", () => {
+    it(`hands keys pressed anywhere in the home, header included, to the handler it is given, so Escape can leave All chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      const onKeyDown = jest.fn();
       render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={jest.fn()}
-          search={<button type="button">Search chats, notes, actions</button>}
-        >
+        <CopilotHomeFrame header={<button type="button">Back</button>} onKeyDown={onKeyDown}>
           <div />
         </CopilotHomeFrame>
       );
 
-      expect(
-        screen
-          .getAllByRole("button")
-          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Search chats, notes, actions", "Copilot settings"]);
-    });
+      fireEvent.keyDown(screen.getByRole("button", { name: "Back" }), { key: "Escape" });
 
-    it("puts Relevant notes in the top row just before Copilot settings (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
-      render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={() => {}}
-          relevantNotes={<button type="button">Relevant notes</button>}
-        >
-          <div data-testid="chat" />
-        </CopilotHomeFrame>
-      );
-
-      expect(
-        screen
-          .getAllByRole("button")
-          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Relevant notes", "Copilot settings"]);
-    });
-
-    it("opens Copilot settings in the top row's window", () => {
-      const { onOpenSettings } = renderFrame(true);
-
-      fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
-
-      expect(onOpenSettings).toHaveBeenCalledWith(window);
-    });
-
-    it("puts the filter in the top row just before Copilot settings", () => {
-      render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={jest.fn()}
-          filter={<button type="button" aria-label="Filter chats" />}
-        >
-          <div data-testid="chat" />
-        </CopilotHomeFrame>
-      );
-
-      expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Filter chats", "Copilot settings"]);
-    });
-
-    it("orders the top row as the search, the filter, Relevant notes, then Copilot settings", () => {
-      render(
-        <CopilotHomeFrame
-          showTopLine
-          onOpenSettings={jest.fn()}
-          search={<button type="button" aria-label="Search chats, notes, actions" />}
-          filter={<button type="button" aria-label="Filter chats" />}
-          relevantNotes={<button type="button" aria-label="Relevant notes" />}
-        >
-          <div data-testid="chat" />
-        </CopilotHomeFrame>
-      );
-
-      expect(
-        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual([
-        "Search chats, notes, actions",
-        "Filter chats",
-        "Relevant notes",
-        "Copilot settings",
-      ]);
-    });
-
-    it("shows only the chat when the top row is off", () => {
-      renderFrame(false);
-
-      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
-      expect(screen.getByTestId("chat")).toBeTruthy();
+      expect(onKeyDown).toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
     });
   });
 
