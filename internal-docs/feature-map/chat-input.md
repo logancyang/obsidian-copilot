@@ -62,7 +62,7 @@ The box at the bottom of the chat where the user writes and sends a message: mod
 - Picking another agent's model in `Model · effort` replaces the chat in the tab with a new chat on that agent, and that agent becomes the default for new chats. Other agents' models are listed only until a message is sent. A chat opened with `Continue from here in a new chat` lists them too until its first message; switching it keeps its messages, title and single chat note, and reopening it from Recent chats before that message opens it on the agent and model picked.
 - A chat reopened from Recent chats or [Copilot Navigator](copilot-navigator.md), after `Shut down` or an Obsidian restart, comes back on the model and effort of its last reply, not the agent's `Default model`.
 - While the agent works, Escape in the chat input stops the reply even when a draft is typed.
-- Note quotes are highlighted only in editing view, never in reading view.
+- Note quotes are highlighted only in editing view, never in reading view or in a table cell in Live Preview.
 - Only suggestions skip Copilot's own files: a note link typed in full, a dropped file, and the `Active Note` row still attach one.
 - A file dragged from Finder that is already in the vault is attached where it is, not copied. One drop can carry notes and outside files together; each is attached. A folder from outside the vault can't be added: dropping one shows a notice.
 - The locked `Teammates` row shows only in Copilot Chat, never in Quick Chat. It shows for every license that is not a valid Supporter license, and with no license key. With no license key, choosing it sends nothing to Brevilabs.

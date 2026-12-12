@@ -26,6 +26,7 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
+  StateEffect,
   type SelectionRange,
   type StateField,
 } from "@codemirror/state";
@@ -44,6 +45,7 @@ const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1120";
 const ISSUE_1126 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1126";
 const ISSUE_1127 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1127";
+const ISSUE_1128 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1128";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -91,6 +93,7 @@ function readingNote(text: string, popoutDocs: Document[] = []) {
   document.body.append(preview);
   const view = viewOf(MarkdownView, {
     file: research,
+    editor: {},
     getMode: () => "preview",
     previewMode: { containerEl: preview },
   });
@@ -144,7 +147,7 @@ function selectText(node: Node, end: number): void {
 }
 
 function fakePlugin(app: App) {
-  let extension: Extension | undefined;
+  let extension: Extension = [];
   const cleanups: Array<() => void> = [];
   const plugin = {
     app,
@@ -158,7 +161,7 @@ function fakePlugin(app: App) {
     },
     registerEvent: jest.fn(),
   } as unknown as Plugin;
-  return { plugin, extension: () => extension!, unload: () => cleanups.forEach((c) => c()) };
+  return { plugin, extension: () => extension, unload: () => cleanups.forEach((c) => c()) };
 }
 
 const CARET = { left: 40, right: 40, top: 100, bottom: 116 };
@@ -749,6 +752,86 @@ describe("selectionWatcher", () => {
 
       document.body.appendChild(document.createElement("button")).focus();
       cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.destroy();
+      unload();
+    });
+
+    const TABLE = "Intro\n\n| Fruit | Notes |\n| --- | --- |\n| Apple | Crisp and sweet |";
+    const CELL_CARET = { left: 300, right: 300, top: 220, bottom: 236 };
+
+    function liveTable(initial: SelectionRange) {
+      const note = editingNote(TABLE, [initial]);
+      const { plugin, extension, unload } = fakePlugin(note.app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+      note.cm.dispatch({ effects: StateEffect.appendConfig.of(extension()) });
+      const table = note.cm.dom.appendChild(document.createElement("table"));
+      table.tabIndex = -1;
+      const renderedCell = table.appendChild(document.createElement("td"));
+      renderedCell.textContent = "Crisp and sweet";
+      const releaseInRenderedCell = () => {
+        table.focus();
+        renderedCell.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+      };
+      const openCellEditor = (from: number, to: number) => {
+        const cell = new EditorView({
+          parent: renderedCell,
+          state: EditorState.create({ doc: "Crisp and sweet", extensions: [extension()] }),
+        });
+        jest.spyOn(cell, "coordsAtPos").mockReturnValue(CELL_CARET);
+        cell.focus();
+        cell.dispatch({ selection: { anchor: from, head: to } });
+        return cell;
+      };
+      const crisp = TABLE.indexOf("Crisp");
+      return { ...note, onSelect, unload, releaseInRenderedCell, openCellEditor, crisp };
+    }
+
+    it(`offers a Live Preview table cell selection once the note's editor takes it from the cell's own editor after the release, with its source line, placed and cleared in the cell's editor (${ISSUE_1128})`, () => {
+      const { cm, onSelect, unload, releaseInRenderedCell, openCellEditor, crisp } = liveTable(
+        EditorSelection.range(0, 5)
+      );
+
+      releaseInRenderedCell();
+      const cell = openCellEditor(0, 5);
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.dispatch({ selection: { anchor: crisp, head: crisp + 5 } });
+
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      const [selection] = onSelect.mock.calls[0];
+      expect(selection.quotes).toEqual([
+        expect.objectContaining({ content: "Crisp", startLine: 5, endLine: 5 }),
+      ]);
+      expect(selection.quickAsk?.editor).toBe(cm);
+      expect(selection.anchor()).toMatchObject({ left: 300, top: 220, width: 0, height: 16 });
+      expect(cell.coordsAtPos).toHaveBeenCalledWith(5);
+      selection.clear();
+      expect(cell.state.selection.main).toMatchObject({ anchor: 5, head: 5 });
+      cell.destroy();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers nothing for a selection the note's editor takes after a key press, a new mouse press, or a release outside the note (${ISSUE_1128})`, () => {
+      const { cm, onSelect, unload, releaseInRenderedCell, crisp } = liveTable(
+        EditorSelection.cursor(0)
+      );
+      const takeSelection = () => {
+        cm.focus();
+        cm.dispatch({ selection: { anchor: crisp, head: crisp + 5 } });
+      };
+
+      releaseInRenderedCell();
+      cm.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
+      takeSelection();
+      releaseInRenderedCell();
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      takeSelection();
+      releaseInRenderedCell();
+      document.body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+      takeSelection();
 
       expect(onSelect).not.toHaveBeenCalled();
       cm.destroy();

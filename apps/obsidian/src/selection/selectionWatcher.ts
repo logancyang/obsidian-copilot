@@ -140,35 +140,61 @@ export function noteSelection(app: App, target: Element): NoteSelection | null {
     if (!content.trim()) return [];
     return [quote(content, text.lineAt(range.from).number, text.lineAt(range.to).number)];
   });
-  const { head } = selection.main;
-  const caret = cm.coordsAtPos(head);
+  // A Live Preview table cell is edited in an editor nested in the note's, which shows the selection the note's editor holds as source text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1128
+  const shown = focusedEditor(cm) ?? cm;
+  const { head } = shown.state.selection.main;
+  const caret = shown.coordsAtPos(head);
   if (quotes.length === 0 || !caret) return null;
   return {
     view,
     quotes,
     anchor: () => {
-      const box = cm.coordsAtPos(head) ?? caret;
+      const box = shown.coordsAtPos(head) ?? caret;
       return new DOMRect(box.left, box.top, 0, box.bottom - box.top);
     },
     editor: cm,
     quickAsk: markdown && !isSourceModeOn(app) ? { view: markdown, editor: cm } : null,
-    clear: () => cm.dispatch({ selection: { anchor: head } }),
+    clear: () => shown.dispatch({ selection: { anchor: head } }),
   };
+}
+
+function focusedEditor(cm: EditorView | undefined): EditorView | null {
+  const holder = cm?.root.activeElement?.closest<HTMLElement>(".cm-editor");
+  const editor = holder && cm?.dom.contains(holder) ? EditorView.findFromDOM(holder) : null;
+  return editor?.hasFocus ? editor : null;
 }
 
 export function watchNoteSelections(
   plugin: Plugin,
   onSelect: (selection: NoteSelection) => void
 ): void {
-  const read = (event: Event) => {
-    const selection = noteSelection(plugin.app, event.target as Element);
+  let releasedIn: EditorView | null = null;
+  const offer = (target: Element): boolean => {
+    const selection = noteSelection(plugin.app, target);
     // The palette command reads the editor's selection while the palette holds focus, so only a release in the note needs editor focus. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
-    if (selection && (!selection.editor || selection.editor.hasFocus)) onSelect(selection);
+    if (!selection || (selection.editor && !focusedEditor(selection.editor))) return false;
+    releasedIn = null;
+    onSelect(selection);
+    return true;
+  };
+  // A Live Preview table cell takes a mouse selection into its own editor only after the release, so the note's editor offers it once it arrives. https://github.com/Brevilabs/obsidian-copilot-private/issues/1128
+  plugin.registerEditorExtension(
+    EditorView.updateListener.of((update) => {
+      if (update.view === releasedIn && update.selectionSet) offer(update.view.contentDOM);
+    })
+  );
+  const forget = () => {
+    releasedIn = null;
   };
   watchEveryDocument(plugin, (doc) => {
     // Only a left-button mouse selection shows the tooltip: users found it intrusive after a keyboard selection, and a right-click opens the editor's context menu. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
     plugin.registerDomEvent(doc, "pointerup", (event) => {
-      if (event.button === 0) read(event);
+      const target = event.target as Element;
+      if (event.button !== 0 || offer(target)) return;
+      const cm = plugin.app.workspace.getActiveViewOfType(MarkdownView)?.editor.cm;
+      releasedIn = cm?.dom.contains(target) ? cm : null;
     });
+    plugin.registerDomEvent(doc, "pointerdown", forget);
+    plugin.registerDomEvent(doc, "keydown", forget);
   });
 }
