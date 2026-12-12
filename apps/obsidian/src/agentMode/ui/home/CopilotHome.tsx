@@ -3,13 +3,18 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
+import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
+import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
@@ -39,6 +44,7 @@ export interface CopilotHomeFeatures {
   }) => {
     agent: object | null;
     open: (slug: string) => void;
+    openChat: (id: string) => Promise<void>;
     cover: (chat: React.ReactNode) => React.ReactNode;
     lockedRoster: LockedTeammates | undefined;
   };
@@ -57,6 +63,7 @@ export interface CopilotHomeFeatures {
     project: AgentChatViewProps["project"];
     folderPath: string | undefined;
   };
+  useProjectNames: () => Readonly<Record<string, string>>;
   teammateTitle: (teammate: Teammate) => string;
 }
 
@@ -90,7 +97,15 @@ function CopilotHomeInternal({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
-  features: { useTeammates, useProfile, TeammatePicker, ReleaseUpdate, useProject, teammateTitle },
+  features: {
+    useTeammates,
+    useProfile,
+    TeammatePicker,
+    ReleaseUpdate,
+    useProject,
+    useProjectNames,
+    teammateTitle,
+  },
 }: CopilotHomeProps) {
   const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
@@ -100,7 +115,11 @@ function CopilotHomeInternal({
   const isLanding = manager.getSession(sessionId)?.hasUserVisibleMessages() === false;
   const projectId = manager.getActiveProjectId();
   const project = useProject(projectId);
-  const history = useAgentHistoryControls(manager, plugin, projectId);
+  // The home lists every chat of every project, whichever project the next message goes to.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
+  const chatData = useHomeChatData(manager, plugin, history);
+  const projectNamesById = useProjectNames();
   const teammates = useTeammates(
     manager,
     customAgents,
@@ -118,6 +137,26 @@ function CopilotHomeInternal({
     teammates,
     history,
   });
+  const { openChat } = profile;
+  // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const focusOpenedChat = useComposerFocusAfterNewChat(sessionId);
+  const openListedChat = useCallback(
+    (id: string) => {
+      focusOpenedChat();
+      void openChat(id);
+    },
+    [focusOpenedChat, openChat]
+  );
+  const getTeammate = useMemo(() => {
+    const bySlug = new Map<string, RecentChatCardTeammate>(
+      teammates.agents.map((agent) => [
+        agent.slug,
+        { name: agent.name, faceSrc: agent.faceSrc, title: teammateTitle(agent) },
+      ])
+    );
+    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
+  }, [teammates.agents, teammateTitle]);
   const profileOpen = profile.agent !== null;
   const profileWasOpen = useRef(profileOpen);
   // A profile that closes on its own, as when its teammate is deleted from it, takes the focused control with it.
@@ -157,7 +196,22 @@ function CopilotHomeInternal({
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           startScreen={
             <>
-              <CopilotHomeGreeting />
+              {/* Until the chats are known the home cannot tell whether to greet or list, so it keeps the input in
+                  place and draws neither. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+              {!history.historyLoaded ? (
+                <div className="tw-flex-1" />
+              ) : history.chatHistoryItems.length > 0 ? (
+                <CopilotHomeChats
+                  {...chatData}
+                  items={history.chatHistoryItems}
+                  getTeammate={getTeammate}
+                  projectNamesById={projectNamesById}
+                  onOpen={openListedChat}
+                  onFocusLost={focusInput}
+                />
+              ) : (
+                <CopilotHomeGreeting />
+              )}
               <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
                 <TeammatePicker
                   teammates={teammates}

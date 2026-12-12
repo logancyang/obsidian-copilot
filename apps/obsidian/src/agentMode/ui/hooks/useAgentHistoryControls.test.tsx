@@ -210,6 +210,26 @@ describe("useAgentHistoryControls", () => {
       expect(result.current.chatHistoryItems).toHaveLength(2);
     });
 
+    it("tells a scope whose history has not loaded yet apart from one with no chats, so the home can wait instead of showing an empty layout first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)", async () => {
+      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
+      manager.getChatHistoryItems.mockResolvedValue([]);
+      const { result, rerender } = renderControls(manager, "project-1");
+      expect(result.current.historyLoaded).toBe(false);
+
+      await act(async () => {
+        await result.current.loadChatHistory();
+      });
+      expect(result.current.historyLoaded).toBe(true);
+      expect(result.current.chatHistoryItems).toHaveLength(0);
+
+      rerender({ s: "project-2" });
+      expect(result.current.historyLoaded).toBe(false);
+      await act(async () => {
+        await result.current.loadChatHistory();
+      });
+      expect(result.current.historyLoaded).toBe(true);
+    });
+
     it("ignores a load that resolves after its scope was replaced by another scope", async () => {
       const resolvers: Record<string, (items: ChatHistoryItem[]) => void> = {};
       const manager = {

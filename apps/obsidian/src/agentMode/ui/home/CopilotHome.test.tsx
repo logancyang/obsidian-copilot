@@ -1,30 +1,29 @@
 import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
 import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import { useChatInput } from "@/context/ChatInputContext";
+import { AppContext } from "@/context";
+import { App } from "obsidian";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
+import { useChatInput } from "@/context/ChatInputContext";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 
-function ChatInput() {
-  const { registerFocusHandler } = useChatInput();
-  const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    registerFocusHandler(() => input.current?.focus());
-    return () => registerFocusHandler(null);
-  }, [registerFocusHandler]);
-  return <textarea ref={input} aria-label="Chat input" />;
-}
-
+const mockFocusInput = jest.fn();
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.aboveChat}
     {props.startScreen}
-    <ChatInput />
   </div>
 ));
+function MockChatView(props: Partial<AgentChatViewProps>) {
+  const { registerFocusHandler } = useChatInput();
+  useEffect(() => registerFocusHandler(mockFocusInput), [registerFocusHandler]);
+  return mockChatView(props);
+}
 jest.mock("@/agentMode/ui/AgentChatView", () => ({
-  AgentChatView: (props: Partial<AgentChatViewProps>) => mockChatView(props),
+  AgentChatView: (props: Partial<AgentChatViewProps>) => MockChatView(props),
 }));
 const NO_TEAMMATES = { selected: null, agents: [] } as unknown as AgentChatViewProps["teammates"];
 const WITH_TEAMMATES = {
@@ -36,6 +35,7 @@ const mockUseTeammates = jest.fn(
   (..._args: Parameters<CopilotHomeFeatures["useTeammates"]>) => mockTeammates
 );
 const mockOpenProfile = jest.fn();
+const mockOpenChat = jest.fn(async (_id: string) => {});
 const LOCKED_ROSTER = { onOpen: jest.fn() };
 const mockTeammatePicker = jest.fn(
   (_props: React.ComponentProps<CopilotHomeFeatures["TeammatePicker"]>) => (
@@ -53,6 +53,7 @@ const FEATURES: CopilotHomeFeatures = {
   useProfile: () => ({
     agent: mockProfileAgent,
     open: mockOpenProfile,
+    openChat: mockOpenChat,
     cover: (chat) => chat,
     lockedRoster: LOCKED_ROSTER,
   }),
@@ -63,10 +64,21 @@ const FEATURES: CopilotHomeFeatures = {
     projectId === "fall-launch"
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
       : { project: undefined, folderPath: undefined },
+  useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
 };
-const HISTORY = {};
+const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const HISTORY: {
+  chatHistoryItems: ChatHistoryItem[];
+  historyLoaded: boolean;
+  loadChatHistory: jest.Mock;
+} = {
+  chatHistoryItems: [],
+  historyLoaded: true,
+  loadChatHistory: jest.fn(async () => {}),
+};
+const mockUseHistory = jest.fn((..._args: unknown[]) => HISTORY);
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
-  useAgentHistoryControls: () => HISTORY,
+  useAgentHistoryControls: (...args: unknown[]) => mockUseHistory(...args),
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 
@@ -83,8 +95,15 @@ function renderHome(
       hasUserVisibleMessages: () => activeChatHasMessages ?? hasMessages,
     }),
     getActiveProjectId: () => projectId,
+    subscribe: () => () => {},
+    getHistoryRevision: () => 0,
+    getOpenChatIds: () => NO_IDS,
+    getRunningChatIds: () => NO_IDS,
+    getWaitingChatIds: () => NO_IDS,
+    getAttentionChatIds: () => NO_IDS,
   } as unknown as AgentSessionManager;
   const plugin = {
+    app: { metadataCache: { on: () => ({}), offref: () => {} } },
     manifest: { version: "4.1.2" },
     openCopilotSettings: jest.fn(),
   };
@@ -100,13 +119,14 @@ function renderHome(
     updateUserMessageHistory: () => {},
     features: FEATURES,
   };
-  const { rerender } = render(<CopilotHome {...props} />);
+  const { rerender } = render(<CopilotHome {...props} />, { wrapper: AppProvider });
   return {
     plugin,
     rerender: (next: boolean) => {
       hasMessages = next;
       rerender(<CopilotHome {...props} />);
     },
+    showChat: (sessionId: string) => rerender(<CopilotHome {...props} sessionId={sessionId} />),
   };
 }
 
@@ -114,11 +134,41 @@ function chatViewProps(): Partial<AgentChatViewProps> {
   return mockChatView.mock.lastCall?.[0] ?? {};
 }
 
+const NO_IDS: ReadonlySet<string> = new Set();
+
+function listedChat(overrides: Partial<ChatHistoryItem>): ChatHistoryItem {
+  return {
+    id: "chats/a.md",
+    title: "A",
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    lastAccessedAt: new Date("2026-12-01T10:00:00Z"),
+    ...overrides,
+  };
+}
+
+const APP = new App();
+
+function AppProvider({ children }: { children: React.ReactNode }) {
+  return <AppContext.Provider value={APP}>{children}</AppContext.Provider>;
+}
+
+const RealIntersectionObserver = window.IntersectionObserver;
+
 describe("CopilotHome", () => {
   beforeEach(() => {
+    window.IntersectionObserver = jest.fn(() => ({
+      observe: jest.fn(),
+      disconnect: jest.fn(),
+    })) as unknown as typeof IntersectionObserver;
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    HISTORY.chatHistoryItems = [];
+    HISTORY.historyLoaded = true;
     mockProfileAgent = null;
+  });
+
+  afterEach(() => {
+    window.IntersectionObserver = RealIntersectionObserver;
   });
 
   describe("CopilotHome()", () => {
@@ -206,15 +256,93 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
+    it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked (${ISSUE_1134})`, () => {
+      mockTeammates = {
+        ...WITH_TEAMMATES,
+        agents: [{ slug: "maya", name: "Maya", faceSrc: "app://maya" }],
+      } as unknown as typeof WITH_TEAMMATES;
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/launch.md", title: "Launch plan", projectId: "fall-launch" }),
+        listedChat({ id: "chats/old.md", title: "Old trip notes", projectId: "archived" }),
+        listedChat({ id: "chats/maya.md", title: "Reading list", agent: "maya" }),
+      ];
+
+      renderHome(false, "fall-launch");
+
+      expect(mockUseHistory).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        EVERY_CHAT_SCOPE
+      );
+      expect(screen.getByLabelText("Project: Fall launch")).toBeTruthy();
+      expect(screen.getByLabelText("Project: Old trip")).toBeTruthy();
+      expect(screen.getByRole("img", { hidden: true, name: "" }).getAttribute("src")).toBe(
+        "app://maya"
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Old trip notes/ }));
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/old.md");
+    });
+
+    it(`puts the keyboard in the input once a chat opened from the list shows, and leaves it alone when another chat shows on its own, as one restored at startup (${ISSUE_1134})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      const { showChat } = renderHome(false);
+
+      showChat("restored-session");
+      expect(mockFocusInput).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: /Launch plan/ }));
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/launch.md");
+      expect(mockFocusInput).not.toHaveBeenCalled();
+      showChat("launch-session");
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
+    });
+
+    it(`draws nothing between the top line and the input until the chats are known, so neither a user with chats nor a new user sees the home change shape as it starts (${ISSUE_1134})`, () => {
+      HISTORY.historyLoaded = false;
+      const { rerender } = renderHome(false);
+      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByRole("button", { name: "Maya" })).toBeTruthy();
+
+      HISTORY.historyLoaded = true;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      rerender(false);
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+    });
+
+    it(`greets and lists nothing on a home with no chats (${ISSUE_1134})`, () => {
+      renderHome(false);
+
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
+    });
+
+    it(`drops the greeting once a chat is listed, with or without teammates, and lists the chats above the teammate button (${ISSUE_1134})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      renderHome(false);
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      cleanup();
+
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      const chat = screen.getByRole("button", { name: /Launch plan/ });
+      expect(
+        chat.compareDocumentPosition(screen.getByRole("button", { name: "Maya" })) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
     it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       mockProfileAgent = { slug: "leo" };
       const { rerender } = renderHome(false);
-      expect(document.activeElement).toBe(document.body);
+      expect(mockFocusInput).not.toHaveBeenCalled();
 
       mockProfileAgent = null;
       rerender(false);
 
-      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Chat input" }));
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     it("shows the chat it is handed, and hands its teammate hook that chat, while the manager's next chat is still empty as it loads, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
