@@ -1,6 +1,11 @@
 import { buildTurnFileChange } from "@/agentMode/session/turnFileChanges";
 import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types";
-import { ProjectInfoPanel, ProjectInfoPopover } from "@/projects/ui/ProjectInfoPopover";
+import {
+  ChatProjectButton,
+  ProjectInfoPanel,
+  ProjectInfoPopover,
+} from "@/projects/ui/ProjectInfoPopover";
+import { ProjectListInChatContext } from "@/projects/ui/ProjectFilesView";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import type { ProjectConfig } from "@/aiParams";
 import { AppContext } from "@/context";
@@ -10,6 +15,16 @@ import { App, EventRef, TAbstractFile, TFile, TFolder } from "obsidian";
 import React from "react";
 
 const PROJECT_FOLDER = "copilot/projects/Q4 Launch";
+const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
+const mockRowActions = {
+  edit: jest.fn(),
+  reveal: jest.fn(),
+  archive: jest.fn(),
+  remove: jest.fn(),
+};
+jest.mock("@/projects/ui/AgentProjectRowActions", () => ({
+  projectRowActions: () => mockRowActions,
+}));
 
 const PROJECT: ProjectConfig = {
   id: "q4",
@@ -139,6 +154,31 @@ describe("ProjectInfoPopover", () => {
         `timeline.md${PROJECT_FOLDER}/outputs/new+2−0`,
         `brief.md${PROJECT_FOLDER}/edited+2−1`,
         `draft.md${PROJECT_FOLDER}/deleted+0−1`,
+      ]);
+    });
+
+    it(`inside a chat on the Copilot home, lists each changed file by name with its change and only the line counts that are not zero, and shows a file's folder only when another changed file has the same name (${ISSUE_1137})`, () => {
+      render(
+        <ProjectListInChatContext.Provider value>
+          <ProjectInfoPanel
+            changes={[
+              change(`${PROJECT_FOLDER}/outputs/timeline.md`, null, "week 1\nweek 2\n"),
+              change(`${PROJECT_FOLDER}/brief.md`, "one\ntwo\n", "one\nTWO\nthree\n"),
+              change(`${PROJECT_FOLDER}/draft.md`, "old\n", null),
+              change(`${PROJECT_FOLDER}/outputs/brief.md`, "a\n", "a\nb\n"),
+            ]}
+            onOpenFile={() => {}}
+          >
+            {null}
+          </ProjectInfoPanel>
+        </ProjectListInChatContext.Provider>
+      );
+
+      expect(changedRows()).toEqual([
+        "timeline.mdnew+2",
+        `brief.md${PROJECT_FOLDER}/edited+2−1`,
+        "draft.mddeleted−1",
+        `brief.md${PROJECT_FOLDER}/outputs/edited+1`,
       ]);
     });
 
@@ -325,6 +365,125 @@ describe("ProjectInfoPopover", () => {
           .getAllByRole("button")
           .map((row) => row.textContent)
       ).toEqual(["outputs", "brief.md"]);
+    });
+  });
+  describe("ChatProjectButton()", () => {
+    function renderButton(app: App, messages: AgentChatMessage[]) {
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      render(
+        <AppContext.Provider value={app}>
+          <ChatProjectButton project={PROJECT} messages={messages} container={container} />
+        </AppContext.Provider>
+      );
+    }
+
+    function openList(name: RegExp): void {
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
+
+    it(`names the chat's project with how many files the chat changed (${ISSUE_1137})`, () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+
+      expect(screen.getByRole("button", { name: "Q4 Launch 1 changed" })).toBeTruthy();
+    });
+
+    it(`keeps the list open under a dialog opened from it, as Link context's pickers, and while focus moves to the chat's input, and closes it on a click elsewhere or Escape (${ISSUE_1137})`, async () => {
+      jest.useFakeTimers();
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("reply")]);
+      const dialog = document.body.appendChild(document.createElement("div"));
+      dialog.className = "modal-container";
+      const picker = dialog.appendChild(document.createElement("input"));
+      const elsewhere = document.body.appendChild(document.createElement("button"));
+      openList(/Q4 Launch/);
+      act(() => jest.runOnlyPendingTimers());
+
+      fireEvent.pointerDown(picker);
+      act(() => picker.focus());
+      fireEvent.keyDown(picker, { key: "Escape" });
+      act(() => elsewhere.focus());
+      expect(screen.getByRole("dialog", { name: "Project info for Q4 Launch" })).toBeTruthy();
+
+      dialog.remove();
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      openList(/Q4 Launch/);
+      act(() => jest.runOnlyPendingTimers());
+      fireEvent.pointerDown(elsewhere);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      elsewhere.remove();
+      jest.useRealTimers();
+    });
+
+    it(`starts the project button at the chat controls' own inset, in line with the input, as board Ver2A-Chat-Project draws it (${ISSUE_1137})`, () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, []);
+
+      expect(screen.getByRole("button", { name: "Q4 Launch" }).className).not.toMatch(/-tw-ml-/);
+    });
+
+    it(`names only the project while the chat has changed no file (${ISSUE_1137})`, () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("reply")]);
+
+      expect(screen.getByRole("button", { name: "Q4 Launch" })).toBeTruthy();
+    });
+
+    it(`opens the files the chat changed, the project folder and Linked with Link context beside it, then Project settings and Reveal in vault, with no Open project (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+
+      openList(/Q4 Launch/);
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+
+      expect(sectionTitles()).toEqual(["Changed in this chat", "Project folder", "Linked"]);
+      expect(changedRows()[0]).toMatch(/^brief\.md/);
+      expect(
+        within(screen.getByRole("region", { name: "Linked" })).getByRole("button", {
+          name: "Link context",
+        })
+      ).toBeTruthy();
+      expect(within(list).queryByText("Open project")).toBeNull();
+      fireEvent.click(within(list).getByRole("button", { name: "Project settings" }));
+      await waitFor(() => expect(mockRowActions.edit).toHaveBeenCalled());
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      openList(/Q4 Launch/);
+      fireEvent.click(await screen.findByRole("button", { name: "Reveal in vault" }));
+      await waitFor(() => expect(mockRowActions.reveal).toHaveBeenCalled());
+    });
+
+    it(`opens Project settings only once the keyboard is back on the project button, where Obsidian returns it when the dialog closes (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("reply")]);
+      let focusedAtOpen: Element | null = null;
+      mockRowActions.edit.mockImplementationOnce(() => {
+        focusedAtOpen = document.activeElement;
+      });
+
+      openList(/Q4 Launch/);
+      fireEvent.click(await screen.findByRole("button", { name: "Project settings" }));
+
+      await waitFor(() => expect(focusedAtOpen).not.toBeNull());
+      expect(focusedAtOpen).toBe(screen.getByRole("button", { name: "Q4 Launch" }));
+    });
+
+    it(`puts the open list right after its button, so Tab from the button goes into the list and Shift+Tab from the list's first row goes back to the button (${ISSUE_1137})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderButton(app, [turn("first", [change(`${PROJECT_FOLDER}/brief.md`, "a\n", "b\n")])]);
+      const button = screen.getByRole("button", { name: /Q4 Launch/ });
+
+      openList(/Q4 Launch/);
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+      const first = within(list).getAllByRole("button")[0];
+      first.focus();
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+
+      expect(button.nextElementSibling?.contains(list)).toBe(true);
+      expect(document.activeElement).toBe(button);
+      expect(screen.getByRole("dialog")).toBeTruthy();
     });
   });
 });

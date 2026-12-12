@@ -3,7 +3,7 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
-import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { EVERY_CHAT_SCOPE, type AgentChatMessage } from "@/agentMode/session/types";
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
@@ -86,6 +86,11 @@ export interface CopilotHomeFeatures {
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
     archivedProjects: readonly NonNullable<AgentChatViewProps["project"]>[];
   };
+  ChatProject: React.ComponentType<{
+    project: NonNullable<AgentChatViewProps["project"]>;
+    messages: readonly AgentChatMessage[];
+    container: HTMLElement | null;
+  }>;
   openArchivedProjects: (app: AgentChatViewProps["plugin"]["app"], onClosed: () => void) => void;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
@@ -148,6 +153,7 @@ function CopilotHomeInternal({
     TeammatePicker,
     ProjectPicker,
     useNewChatProject,
+    ChatProject,
     openArchivedProjects,
     ReleaseUpdate,
     useProject,
@@ -171,6 +177,7 @@ function CopilotHomeInternal({
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });
+  const chatProject = project.project;
   const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
   const { running } = chatData.live;
   // A message sent in a chat archived by hand unarchives it in its note, which the list reads a moment later, and
@@ -269,6 +276,7 @@ function CopilotHomeInternal({
           focusInput
         ).open(),
       onShutDownChat: () => void closeSession(chatId),
+      className: "tw-pr-2",
     }),
     [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
   );
@@ -306,6 +314,12 @@ function CopilotHomeInternal({
           projectFolderPath={project.folderPath}
           projectMissing={false}
           hintProjectName={isLanding ? projectNamesById[newChatProject.projectId] : undefined}
+          projectControl={
+            chatProject &&
+            ((messages) => (
+              <ChatProject project={chatProject} messages={messages} container={rootEl} />
+            ))
+          }
           controls={chatControls}
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"

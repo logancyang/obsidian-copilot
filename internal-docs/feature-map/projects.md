@@ -49,7 +49,7 @@ A project groups chats with its own instructions and context. The [chat header](
 
 ## Gotchas
 
-- With a Supporter license, the [Copilot home](copilot-home.md) replaces the start screen: the project button above the input picks, makes and manages projects, and a picked project does not filter the chats.
+- With a Supporter license, the [Copilot home](copilot-home.md) replaces the start screen: the project button above the input picks, makes and manages projects, and a picked project does not filter the chats. Inside a chat, the project's list opens from the button beside the chat controls and links context there too.
 - Without a Supporter license, the project home's row shows `New` and every teammate locked, as on the [start screen](start-screen.md).
 - `Project instructions` in `Edit project` and the project's `AGENTS.md` are the same text; editing either changes both.
 - A chat that is already open keeps the description it started with; an edited description reaches new chats only.

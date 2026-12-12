@@ -71,6 +71,11 @@ const mockUseNewChatProject = jest.fn(
     archivedProjects: [SPRING],
   })
 );
+const mockChatProject = jest.fn(
+  (_props: React.ComponentProps<CopilotHomeFeatures["ChatProject"]>) => (
+    <button type="button">Chat project</button>
+  )
+);
 const mockOpenArchivedProjects = jest.fn(
   (..._args: Parameters<CopilotHomeFeatures["openArchivedProjects"]>) => {}
 );
@@ -101,6 +106,7 @@ const FEATURES: CopilotHomeFeatures = {
   TeammatePicker: (props) => mockTeammatePicker(props),
   ProjectPicker: (props) => mockProjectPicker(props),
   useNewChatProject: (...args) => mockUseNewChatProject(...args),
+  ChatProject: (props) => mockChatProject(props),
   openArchivedProjects: (...args) => mockOpenArchivedProjects(...args),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   teammateTitle: (teammate) => teammate.title,
@@ -310,6 +316,12 @@ describe("CopilotHome", () => {
       expect(chatViewProps().controls).not.toHaveProperty("onLoadChat");
     });
 
+    it(`ends the chat controls 8 px in from the pane's right edge, in line with the input, as board Ver2A-Chat-Project draws them (${ISSUE_1137})`, () => {
+      renderHome(true);
+
+      expect(chatViewProps().controls?.className).toBe("tw-pr-2");
+    });
+
     it("hands the chat view the open chat's project and its folder, so a file attached in a project chat is kept with the project, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(true, "fall-launch");
 
@@ -399,6 +411,25 @@ describe("CopilotHome", () => {
       mockNewChatProjectId = "fall-launch";
       renderHome(true, "fall-launch");
       expect(chatViewProps().hintProjectName).toBeUndefined();
+    });
+
+    it(`gives a chat in a project its project's button and list beside the chat controls, with the chat's messages, and none to a chat without a project (${ISSUE_1137})`, () => {
+      const messages = [{ id: "m1" }] as unknown as Parameters<
+        NonNullable<AgentChatViewProps["projectControl"]>
+      >[0];
+      renderHome(true, "fall-launch");
+
+      render(<>{chatViewProps().projectControl?.(messages)}</>);
+
+      expect(mockChatProject).toHaveBeenLastCalledWith({
+        project: FALL_LAUNCH,
+        messages,
+        container: expect.anything() as HTMLElement,
+      });
+      cleanup();
+
+      renderHome(true);
+      expect(chatViewProps().projectControl).toBeUndefined();
     });
 
     it(`lists the same chats with any project or No project picked for the next chat (${ISSUE_1137})`, () => {
