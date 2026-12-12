@@ -37,9 +37,10 @@ export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
 export const COPILOT_SEARCH_NO_RESULTS = "No results.";
 export const AI_BOOST_SETTLE_MS = 400;
 const AI_BOOST_MIN_QUERY_LENGTH = 3;
-// Under today's AI boost scorer a row below this reads as unrelated; it is a first number to tune from real results, and it moves with the scorer.
+// Over 74 searches graded under the Jev scorer, a cut at 10% hides 5% of related notes and 65% of useless ones, while a cut at 30% would hide 20% of related notes; a new scorer needs a new number.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-export const NOTE_MATCH_MIN_PERCENT = 30;
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+export const NOTE_MATCH_MIN_PERCENT = 10;
 // With nothing typed, All is a starting point that shows a few of each kind above Copilot's actions.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
 const ALL_RECENT_NOTES_SHOWN = 3;

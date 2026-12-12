@@ -846,8 +846,13 @@ describe("CopilotSearchModal", () => {
         expect(search).toHaveBeenCalledTimes(1);
       });
 
-      it(`on the new home, leaves out a note AI boost scored under ${NOTE_MATCH_MIN_PERCENT}%, in All and in Notes (${HOME_ISSUE})`, async () => {
-        const rows = [scored("Launch plan.md", 0.92), scored("Laundry.md", 0.29)];
+      it(`on the new home, lists a note AI boost scored ${NOTE_MATCH_MIN_PERCENT}% and leaves out one scored 9%, in All and in Notes, while a note it did not score stays (${HOME_ISSUE})`, async () => {
+        const rows = [
+          scored("Launch plan.md", 0.92),
+          scored("Launch checklist.md", 0.1),
+          scored("Laundry.md", 0.09),
+          match("Lantern.md"),
+        ];
         const modal = openOnHome(
           jest.fn().mockResolvedValue(rows),
           EMPTY_MIYO_NOTE_MATCHES,
@@ -856,11 +861,16 @@ describe("CopilotSearchModal", () => {
         );
 
         await searchAndWait(modal, "launch");
-        expect(groups(modal)[0]).toEqual(["Notes", "Launch plan92%"]);
+        expect(groups(modal)[0]).toEqual([
+          "Notes",
+          "Launch plan92%",
+          "Launch checklist10%",
+          "Lantern",
+        ]);
         pickType(modal, "Notes");
 
-        expect(groups(modal)).toEqual([["Launch plan92%"]]);
-        expect(NOTE_MATCH_MIN_PERCENT).toBe(30);
+        expect(groups(modal)).toEqual([["Launch plan92%", "Launch checklist10%", "Lantern"]]);
+        expect(NOTE_MATCH_MIN_PERCENT).toBe(10);
       });
 
       it(`on the new home, keeps a note AI boost did not score, with no percentage, when AI boost fails or leaves the row out (${HOME_ISSUE})`, async () => {
