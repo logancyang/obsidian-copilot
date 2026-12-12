@@ -33,12 +33,12 @@ export class NoteQuotes {
       this.hideOverlay?.();
       // Users who select note text only to copy or format it can turn the toolbar off. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
       if (!getSettings().noteSelectionToolbar) return;
-      const { view, quickAskEditor } = selection;
-      this.hideOverlay = showNoteSelectionTooltip(view.containerEl, {
+      const { quickAsk } = selection;
+      this.hideOverlay = showNoteSelectionTooltip(selection.view.containerEl, {
         anchor: selection.anchor,
         mount: (host) => createPluginRoot(host, this.plugin.app),
         onAdd: () => this.addSelection(selection),
-        onQuickAsk: quickAskEditor ? () => this.host.quickAsk(view, quickAskEditor) : undefined,
+        onQuickAsk: quickAsk ? () => this.host.quickAsk(quickAsk.view, quickAsk.editor) : undefined,
       });
     });
     const id = COMMAND_IDS.ADD_SELECTION_TO_CHAT_CONTEXT;

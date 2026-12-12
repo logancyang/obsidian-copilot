@@ -1,5 +1,6 @@
 import type { MiyoClient, MiyoSearchResult } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
+import { miyoChunkBody } from "@/miyo/miyoUtils";
 import {
   MIYO_SEARCH_CANDIDATE_LIMIT,
   searchWithoutMissingFolders,
@@ -138,7 +139,7 @@ function toNotes(
 ): FileResult[] {
   const excerptsByPath = new Map<string, string[]>();
   for (const { path, chunk_text } of chunks) {
-    const text = (chunk_text ?? "").replace(/^[\s\S]*?NOTE BLOCK CONTENT:/, "").trim();
+    const text = miyoChunkBody(chunk_text);
     excerptsByPath.set(path, [...(excerptsByPath.get(path) ?? []), ...(text ? [text] : [])]);
   }
   return [...excerptsByPath].slice(0, noteLimit).map(([path, excerpts]) => ({
