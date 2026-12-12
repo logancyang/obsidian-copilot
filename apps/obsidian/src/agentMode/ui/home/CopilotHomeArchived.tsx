@@ -4,6 +4,7 @@ import {
   ChatAvatar,
   ONE_LINE_FACE,
   ONE_LINE_ROW_CLASS as ROW_CLASS,
+  ONE_LINE_ROW_PX,
   useFocusNeighborOnLeave,
   type RecentChatCardTeammate,
 } from "@/agentMode/ui/RecentChatCard";
@@ -28,6 +29,7 @@ export interface CopilotHomeArchivedProps {
 
 // The archive's rows match the home's larger type in a tall pane. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 const TALL_ROW_CLASS = "tw-h-11 tw-text-ui-medium";
+const TALL_ROW_PX = 44;
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
 
@@ -131,6 +133,7 @@ function ArchivedList({
           />
         )}
         oneLine
+        rowPx={oneLine ? ONE_LINE_ROW_PX : TALL_ROW_PX}
       />
     </div>
   );
