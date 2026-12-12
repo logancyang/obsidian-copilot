@@ -14,6 +14,7 @@ import {
 import { SessionStatusIcon, type SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
@@ -226,7 +227,7 @@ function ChangedFiles({ files, onOpenFile }: ChangedFilesProps): React.ReactElem
 }
 
 interface ChatFaceProps {
-  item: ChatHistoryItem;
+  item: Pick<ChatHistoryItem, "backendId">;
   teammate: RecentChatCardTeammate | undefined;
 }
 
@@ -267,7 +268,12 @@ export function ChatAvatar({
 
 // The card names no one in its text, so pointing at the face shows who the chat is with.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-function ChatFace({ item, teammate }: ChatFaceProps): React.ReactElement {
+export function ChatFace({
+  item,
+  teammate,
+  onOpenProfile,
+  chatTitle,
+}: ChatFaceProps & { onOpenProfile?: () => void; chatTitle?: string }): React.ReactElement {
   const face = (className: string) => (
     <ChatAvatar
       item={item}
@@ -280,13 +286,27 @@ function ChatFace({ item, teammate }: ChatFaceProps): React.ReactElement {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="tw-flex">{face("tw-size-7")}</span>
+        {/* In a chat's top bar the face opens the teammate's profile, and its card drops under the bar and names the chat.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
+        {onOpenProfile ? (
+          <Button
+            variant="ghost2"
+            size="icon"
+            onClick={onOpenProfile}
+            className="-tw-ml-[5px] -tw-mr-0.5 tw-shrink-0 tw-rounded-full tw-p-0 tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+          >
+            {face("tw-size-[22px]")}
+            <span className="tw-sr-only">{teammate?.name ?? "Copilot"}</span>
+          </Button>
+        ) : (
+          <span className="tw-flex">{face("tw-size-7")}</span>
+        )}
       </TooltipTrigger>
       <TooltipContent
         side="bottom"
         align="start"
-        sideOffset={-1}
-        alignOffset={28}
+        sideOffset={onOpenProfile ? 7.5 : -1}
+        alignOffset={onOpenProfile ? -29 : 28}
         className="tw-flex tw-max-w-[300px] tw-items-center tw-gap-2.5 tw-rounded-md tw-bg-primary tw-px-3 tw-py-2.5 tw-shadow-[shadow:var(--menu-shadow)]"
       >
         {face("tw-size-7")}
@@ -296,6 +316,11 @@ function ChatFace({ item, teammate }: ChatFaceProps): React.ReactElement {
           </span>
           {teammate?.title && (
             <span className="tw-text-ui-smaller tw-text-muted">{teammate.title}</span>
+          )}
+          {chatTitle && (
+            <span className="tw-text-ui-smaller tw-text-faint">
+              Working with you in {chatTitle}
+            </span>
           )}
         </span>
       </TooltipContent>

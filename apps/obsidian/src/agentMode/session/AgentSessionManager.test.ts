@@ -951,6 +951,7 @@ const ISSUE_1145 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
 function buildIndexedManager(storage = makeIndexStorage()) {
@@ -3885,6 +3886,28 @@ describe("AgentSessionManager", () => {
 
         expect(proc.closeSession).toHaveBeenCalledWith({ sessionId: other.getBackendSessionId() });
         expect(mgr.getSessions()).toEqual([active, failing]);
+      });
+    });
+
+    describe("getSessionChatIds()", () => {
+      it(`names a chat by its note and by its agent session, or by its agent session alone before it has a note (${ISSUE_1136})`, async () => {
+        const mgr = buildManager({
+          persistence: { saveSession: jest.fn(async () => ({ path: "chats/agent__saved.md" })) },
+        });
+        const session = await mgr.createSession();
+        getSessionTestHandle(session).setMessages([{ message: "hi" }]);
+        expect(mgr.getSessionChatIds(session.internalId)).toEqual([nativeIdOf(session)]);
+
+        await mgr.saveActiveSession();
+
+        expect(mgr.getSessionChatIds(session.internalId)).toEqual([
+          "chats/agent__saved.md",
+          nativeIdOf(session),
+        ]);
+      });
+
+      it("names nothing for a chat that is not open", () => {
+        expect(buildManager().getSessionChatIds("closed")).toEqual([]);
       });
     });
 
