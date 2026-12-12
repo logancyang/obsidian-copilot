@@ -45,14 +45,20 @@ describe("AgentChatHeader", () => {
       ]);
     });
 
-    it(`shows the plain search icon on its search button when asked, as on the new home, and the Copilot search icon otherwise (${HOME_ISSUE})`, () => {
+    it(`names its search button Open Copilot search under the plain search icon when asked, as on the new home, whose search finds more than notes, and Find notes with Copilot search under the Copilot search icon otherwise (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)`, () => {
       renderHeader({ plainSearchIcon: true });
-      const search = () => screen.getByRole("button", { name: "Find notes with Copilot search" });
-      expect(search().querySelector("svg")!.classList.contains("lucide-search")).toBe(true);
+      const search = (name: string) => screen.getByRole("button", { name });
+      expect(
+        search("Open Copilot search").querySelector("svg")!.classList.contains("lucide-search")
+      ).toBe(true);
       cleanup();
 
       renderHeader();
-      expect(search().querySelector("svg")!.classList.contains("lucide-search")).toBe(false);
+      expect(
+        search("Find notes with Copilot search")
+          .querySelector("svg")!
+          .classList.contains("lucide-search")
+      ).toBe(false);
     });
 
     it(`has no Copilot Navigator button and no attention dot (${REMOVE_NAVIGATOR_ISSUE})`, () => {
@@ -62,12 +68,23 @@ describe("AgentChatHeader", () => {
       expect(document.querySelector("[data-attention-dot]")).toBeNull();
     });
 
-    it(`opens Copilot search from its button (${SEARCH_ISSUE})`, () => {
-      const { onOpenCopilotSearch } = renderHeader();
+    it(`opens Copilot search from its button with the keyboard on the button, even when the click that made the pane active moved the cursor into the chat input, so Escape in the search returns to the button (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)`, () => {
+      const focusedAtOpen: (Element | null)[] = [];
+      render(
+        <>
+          <AgentChatHeader
+            onOpenCopilotSearch={() => focusedAtOpen.push(document.activeElement)}
+            onOpenSettings={jest.fn()}
+          />
+          <textarea aria-label="Message" />
+        </>
+      );
+      const button = screen.getByRole("button", { name: "Find notes with Copilot search" });
+      screen.getByRole("textbox", { name: "Message" }).focus();
 
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(button);
 
-      expect(onOpenCopilotSearch).toHaveBeenCalledTimes(1);
+      expect(focusedAtOpen).toEqual([button]);
     });
 
     it(`hides Find notes with Copilot search inside a project when the header is narrower than 240 px, so the project name keeps its room (${SEARCH_ISSUE})`, () => {

@@ -1,5 +1,5 @@
 import type { NoteMatch } from "@/miyo/searchNotesWithMiyo";
-import { DateTime } from "luxon";
+import { formatRelativeTime } from "@/utils/formatRelativeTime";
 import { renderMarkdown } from "@/utils/renderMarkdown";
 import { type App, Component } from "obsidian";
 
@@ -47,7 +47,7 @@ export async function renderCopilotSearchPreview(
   pane.scrollTop = 0;
   const header = pane.createDiv({
     cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
-    text: `${file.path} · Modified ${DateTime.fromMillis(file.stat.mtime).toRelative()}`,
+    text: `${file.path} · Modified ${formatRelativeTime(file.stat.mtime)}`,
   });
   const body = pane.createDiv({
     cls: "markdown-preview-view markdown-rendered tw-h-auto tw-overflow-visible tw-p-0",
