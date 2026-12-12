@@ -266,7 +266,7 @@ describe("main", () => {
     describe("openCopilotSearch()", () => {
       it("opens Copilot search the way its command does, with the plugin's AI boost client — https://github.com/Brevilabs/obsidian-copilot-private/issues/1110", async () => {
         const plugin = createPluginUnderTest([]);
-        const brevilabsClient = { rerank: jest.fn() };
+        const brevilabsClient = { broca: jest.fn() };
         Object.assign(plugin, { brevilabsClient });
 
         await plugin.openCopilotSearch();
