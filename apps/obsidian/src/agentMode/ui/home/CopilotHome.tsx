@@ -4,6 +4,7 @@ import {
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import {
@@ -14,6 +15,7 @@ import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFo
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
+import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Manager = AgentChatViewProps["manager"];
@@ -41,6 +43,7 @@ export interface CopilotHomeFeatures {
     isLanding: boolean;
     teammates: Teammates;
     history: AgentHistoryControls;
+    archivedPlace: string;
   }) => {
     agent: object | null;
     open: (slug: string) => void;
@@ -120,6 +123,11 @@ function CopilotHomeInternal({
   const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
+  const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
+  const unarchiveChat = useCallback(
+    (id: string) => safeAsyncHandler(setChatArchived)(id, false),
+    [setChatArchived]
+  );
   const teammates = useTeammates(
     manager,
     customAgents,
@@ -136,6 +144,7 @@ function CopilotHomeInternal({
     isLanding,
     teammates,
     history,
+    archivedPlace: "Archive",
   });
   const { openChat } = profile;
   // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
@@ -200,14 +209,24 @@ function CopilotHomeInternal({
                   place and draws neither. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
               {!history.historyLoaded ? (
                 <div className="tw-flex-1" />
-              ) : history.chatHistoryItems.length > 0 ? (
-                <CopilotHomeChats
-                  {...chatData}
-                  items={history.chatHistoryItems}
+              ) : chatHistoryItems.length > 0 || archivedChatItems.length > 0 ? (
+                <CopilotHomeArchived
+                  list={
+                    chatHistoryItems.length > 0 && (
+                      <CopilotHomeChats
+                        {...chatData}
+                        items={chatHistoryItems}
+                        getTeammate={getTeammate}
+                        projectNamesById={projectNamesById}
+                        onOpen={openListedChat}
+                        onFocusLost={focusInput}
+                      />
+                    )
+                  }
+                  chats={archivedChatItems}
                   getTeammate={getTeammate}
-                  projectNamesById={projectNamesById}
                   onOpen={openListedChat}
-                  onFocusLost={focusInput}
+                  onUnarchive={unarchiveChat}
                 />
               ) : (
                 <CopilotHomeGreeting />
