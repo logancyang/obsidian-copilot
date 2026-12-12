@@ -261,13 +261,17 @@ describe("copilotSearchSources", () => {
       expect(pricing.body).toBeNull();
     });
 
-    it(`opens a chosen chat in Copilot Chat (${ISSUE})`, async () => {
+    it(`opens a chosen chat in Copilot Chat with the cursor in its input, which the window would otherwise leave on the input of the chat it replaces (${ISSUE})`, async () => {
       const { plugin, load } = setUp();
       const home = await load();
 
       await run(home.chats("email")[0]);
 
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
       expect(plugin.loadChatById).toHaveBeenCalledWith(EMAIL_DRAFT.id);
+      expect(plugin.activateAgentView.mock.invocationCallOrder[0]).toBeLessThan(
+        plugin.loadChatById.mock.invocationCallOrder[0]
+      );
     });
 
     it(`for typed words lists only the actions whose names match: Copilot's own, then New chat in each unarchived project whose name matches, and none built from the words themselves (${ISSUE})`, async () => {
