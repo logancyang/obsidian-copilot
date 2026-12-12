@@ -25,7 +25,7 @@ const ROWS: readonly CopilotSearchRow[] = [
     name: "Kowalczyk CRM",
     badge: null,
     folder: "People",
-    score: { percent: 78, tone: "strong" },
+    score: { percent: 82, tone: "strong" },
   },
   {
     id: "People/Kowalczyk account org chart for the Baltic Freight procurement team.canvas",

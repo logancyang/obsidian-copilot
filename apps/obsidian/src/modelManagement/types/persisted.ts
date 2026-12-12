@@ -8,6 +8,9 @@ export type ProviderOrigin =
   | {
       kind: "byok";
       catalogProviderId?: string;
+      // The built-in template the provider was created from, so model listing can use its native API.
+      // https://github.com/logancyang/obsidian-copilot/issues/4710
+      templateId?: string;
     }
   | { kind: "agent"; agentType: AgentType }
   | { kind: "copilot-plus" };
