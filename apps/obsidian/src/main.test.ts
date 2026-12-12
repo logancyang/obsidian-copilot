@@ -83,6 +83,7 @@ jest.mock("@/agentMode", () => ({
     hiddenAgentChats: mockHiddenAgentChats,
   })),
   CopilotAgentView: jest.fn(),
+  copilotHomeFeatures: {},
   closeRetiredNavigatorLeaves: jest.fn(),
   PlanPreviewView: jest.fn(),
   TurnDiffView: jest.fn(),
