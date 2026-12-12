@@ -79,12 +79,14 @@ const HISTORY: {
   historyLoaded: boolean;
   loadChatHistory: jest.Mock;
   setChatArchived: jest.Mock;
+  setActiveChatArchived: jest.Mock;
 } = {
   chatHistoryItems: [],
   archivedChatItems: [],
   historyLoaded: true,
   loadChatHistory: jest.fn(async () => {}),
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
+  setActiveChatArchived: jest.fn(async (_archived: boolean) => {}),
 };
 const mockUseHistory = jest.fn((..._args: unknown[]) => HISTORY);
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
@@ -108,9 +110,10 @@ function renderHome(
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
     getOpenChatIds: () => NO_IDS,
-    getRunningChatIds: () => NO_IDS,
-    getWaitingChatIds: () => NO_IDS,
-    getAttentionChatIds: () => NO_IDS,
+    getRunningChatIds: () => mockRunning,
+    getWaitingChatIds: () => mockWaiting,
+    getAttentionChatIds: () => mockWaiting,
+    shutDownChats: mockShutDownChats,
   } as unknown as AgentSessionManager;
   const plugin = {
     app: { metadataCache: { on: () => ({}), offref: () => {} } },
@@ -146,6 +149,16 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
+let mockRunning = NO_IDS;
+let mockWaiting = NO_IDS;
+const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
+const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const NOW = Date.parse("2026-12-01T12:00:00Z");
+const HOUR = 60 * 60_000;
+
+function repliedChat(id: string, title: string, lastReplyAt: number): ChatHistoryItem {
+  return listedChat({ id, title, createdAt: new Date(lastReplyAt - HOUR), lastReplyAt });
+}
 
 function listedChat(overrides: Partial<ChatHistoryItem>): ChatHistoryItem {
   return {
@@ -186,10 +199,14 @@ describe("CopilotHome", () => {
     HISTORY.chatHistoryItems = [];
     HISTORY.archivedChatItems = [];
     HISTORY.historyLoaded = true;
+    mockRunning = NO_IDS;
+    mockWaiting = NO_IDS;
+    jest.useFakeTimers({ now: NOW });
     mockProfileAgent = null;
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     window.IntersectionObserver = RealIntersectionObserver;
   });
 
@@ -217,7 +234,7 @@ describe("CopilotHome", () => {
 
       expect(chatViewProps()).toMatchObject({
         teammates: NO_TEAMMATES,
-        history: HISTORY,
+        history: { ...HISTORY, setActiveChatArchived: expect.any(Function) },
         openProfile: mockOpenProfile,
         controls: {},
       });
@@ -424,6 +441,64 @@ describe("CopilotHome", () => {
         chat.compareDocumentPosition(screen.getByRole("button", { name: "Maya" })) &
           Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
+    });
+
+    it(`archives no chat for its age: chats whose last reply is a minute short of 48 hours, 3 days and 30 days old stay listed, no agent is shut down, and a request waited on for 30 days stays (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/day.md", "Launch plan", NOW - 48 * HOUR + 60_000),
+        repliedChat("chats/old.md", "Old budget", NOW - 72 * HOUR),
+        repliedChat("chats/waiting.md", "Vendor contract", NOW - 30 * 24 * HOUR),
+      ];
+      mockWaiting = new Set(["chats/waiting.md"]);
+      renderHome(false);
+
+      act(() => {
+        jest.advanceTimersByTime(2 * 60_000);
+      });
+
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Vendor contract/ })).toBeTruthy();
+      expect(screen.getByText("1 needs you")).toBeTruthy();
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+      expect(HISTORY.setChatArchived).not.toHaveBeenCalled();
+    });
+
+    it(`shuts down the agent of every chat archived by hand, and of no listed chat however old its last reply (${ISSUE_1135})`, () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/fresh.md", "Launch plan", NOW - HOUR),
+        repliedChat("chats/old.md", "Old budget", NOW - 72 * HOUR),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+
+      renderHome(false);
+
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set(["chats/hand.md"]));
+    });
+
+    it(`keeps the agent of a chat archived by hand running while it answers a message just sent in it, before the list learns the message unarchived it, so leaving at once cannot stop the reply (${ISSUE_1135})`, () => {
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Tagline options", archivedAt: 1 }),
+      ];
+      mockRunning = new Set(["chats/hand.md"]);
+
+      renderHome(false);
+
+      expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it(`puts the cursor in the open chat's input after Unarchive inside it, whose button goes away with the banner, and leaves it after Archive chat (${ISSUE_1135})`, async () => {
+      renderHome(true);
+      const { setActiveChatArchived } = chatViewProps().history!;
+
+      await act(() => setActiveChatArchived(true));
+      expect(mockFocusInput).not.toHaveBeenCalled();
+      await act(() => setActiveChatArchived(false));
+
+      expect(HISTORY.setActiveChatArchived.mock.calls).toEqual([[true], [false]]);
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {

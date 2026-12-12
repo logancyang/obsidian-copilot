@@ -137,6 +137,7 @@ function makeApp() {
 
 const CONTEXT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/920";
 const QUOTED_MARKERS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/927";
+const REPLY_TIME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
 function addNote(app: ReturnType<typeof makeApp>, path: string): TFile {
   const basename = path.split("/").pop()!.replace(/\.md$/, "");
@@ -165,6 +166,26 @@ describe("AgentChatPersistenceManager", () => {
   });
 
   describe("saveSession()", () => {
+    it(`writes the chat's last reply time into the note's frontmatter and keeps it through a later save that carries none, as an older Copilot's save does (${REPLY_TIME_ISSUE})`, async () => {
+      const saved = await manager.saveSession(
+        [makeMessage(USER_SENDER, "hi"), makeMessage(AI_SENDER, "hello")],
+        "claude",
+        { lastReplyAt: 1_760_000_000_000 }
+      );
+
+      await manager.saveSession(
+        [
+          makeMessage(USER_SENDER, "hi"),
+          makeMessage(AI_SENDER, "hello"),
+          makeMessage(USER_SENDER, "again"),
+        ],
+        "claude",
+        { existingPath: saved!.path }
+      );
+
+      expect(app.files.get(saved!.path)!.contents).toContain("lastReplyAt: 1760000000000\n");
+    });
+
     it("preserves organizer links after native rehydration, reopening and later deletion (https://github.com/Brevilabs/obsidian-copilot-private/issues/533)", async () => {
       const message = {
         ...makeMessage(USER_SENDER, "image"),
