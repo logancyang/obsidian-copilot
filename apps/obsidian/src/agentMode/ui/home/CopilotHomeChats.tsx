@@ -263,19 +263,31 @@ export function CopilotHomeChats({
     (id: string) => void onSetChatArchived(id, true),
     [onSetChatArchived]
   );
-  const lastFocusRef = useRef<{ id: string; index: number; doc: Document } | null>(null);
+  const lastFocusRef = useRef<{
+    id: string;
+    index: number;
+    doc: Document;
+    control: HTMLElement;
+  } | null>(null);
   // A confirm dialog takes the keyboard from the card and hands it to the page body when it closes, before the chats it
   // removed leave. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   useLayoutEffect(() => {
     const last = lastFocusRef.current;
     if (!last || last.doc.activeElement !== last.doc.body) return;
-    if (listed.some((item) => item.id === last.id)) return;
-    const next = listed[Math.min(last.index, listed.length - 1)];
-    const card = Array.from(
-      listRef.current?.querySelectorAll<HTMLElement>("[data-recent-chat-card]") ?? []
-    ).find((card) => card.dataset.recentChatCard === next?.id);
-    const open = card?.querySelector<HTMLElement>(":scope > button");
-    if (open) open.focus();
+    const stays = listed.some((item) => item.id === last.id);
+    // A chat that changes groups on the home is drawn anew in its new group, which drops the control that held the
+    // keyboard. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+    if (stays && last.control.isConnected) return;
+    const next = stays ? last : listed[Math.min(last.index, listed.length - 1)];
+    const card = listRef.current && findCard(listRef.current, next?.id);
+    const label = stays && last.control.getAttribute("aria-label");
+    const control =
+      (label &&
+        Array.from(card?.querySelectorAll<HTMLElement>("button") ?? []).find(
+          (button) => button.getAttribute("aria-label") === label
+        )) ||
+      card?.querySelector<HTMLElement>(":scope > button");
+    if (control) control.focus();
     else onFocusLost();
   }, [listed, onFocusLost]);
   const onFocusLostRef = useRef(onFocusLost);
@@ -324,7 +336,12 @@ export function CopilotHomeChats({
     const card = event.target.closest<HTMLElement>("[data-recent-chat-card]");
     const index = listed.findIndex((item) => item.id === card?.dataset.recentChatCard);
     if (index !== -1) {
-      lastFocusRef.current = { id: listed[index].id, index, doc: event.target.ownerDocument };
+      lastFocusRef.current = {
+        id: listed[index].id,
+        index,
+        doc: event.target.ownerDocument,
+        control: event.target as HTMLElement,
+      };
     }
   };
   const tinted = (item: ChatHistoryItem) => (
