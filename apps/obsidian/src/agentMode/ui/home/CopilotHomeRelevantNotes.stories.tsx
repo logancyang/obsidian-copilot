@@ -12,7 +12,7 @@ import { RelevantNotesToolbar } from "@/components/chat-components/ui/RelevantNo
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
-import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
+import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 
 type RelevantNoteEntry = RelevantNoteRowProps["note"];
 
@@ -96,14 +96,11 @@ function RelevantNotesStory({ status, notes, open }: RelevantNotesStoryProps) {
   return (
     <div ref={ref} className="tw-size-full">
       <CopilotHomeFrame
-        showTopLine
-        onOpenSettings={() => {}}
-        {...HOME_TOP_ROW}
-        relevantNotes={
+        header={homeHeader(
           <RelevantNotesListButton onOpenPane={() => {}} container={null}>
             <RelevantNotesList status={status} notes={notes} />
           </RelevantNotesListButton>
-        }
+        )}
       >
         <CopilotHomeGreeting />
         <ComposerFixture />
