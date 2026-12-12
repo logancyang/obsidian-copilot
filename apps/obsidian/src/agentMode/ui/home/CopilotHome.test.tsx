@@ -152,6 +152,18 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: (...args: unknown[]) => mockUseHistory(...args),
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
+const mockRelevantNotes = jest.fn(
+  (_props: {
+    app: unknown;
+    onOpenPane: () => void;
+    onAddToChat: (note: unknown) => void;
+    container: HTMLElement | null;
+  }) => <button type="button">Relevant notes</button>
+);
+jest.mock("@/agentMode/ui/home/CopilotHomeRelevantNotes", () => ({
+  CopilotHomeRelevantNotes: (props: Parameters<typeof mockRelevantNotes>[0]) =>
+    mockRelevantNotes(props),
+}));
 
 const CHAT = {
   label: "Pricing page copy" as string | null,
@@ -201,6 +213,8 @@ function renderHome(
     app: Object.assign({ metadataCache: { on: () => ({}), offref: () => {} } }, VAULT_STORAGE),
     manifest: { version: "4.1.2" },
     openCopilotSettings: jest.fn(),
+    activateRelevantNotesView: jest.fn(() => Promise.resolve(null)),
+    addNoteToActiveChat: jest.fn(() => Promise.resolve()),
   };
   const props = {
     backend: {} as AgentChatViewProps["backend"],
@@ -281,6 +295,10 @@ describe("CopilotHome", () => {
     })) as unknown as typeof IntersectionObserver;
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    Object.defineProperty(HTMLElement.prototype, "isShown", {
+      value: () => true,
+      configurable: true,
+    });
     mockNewChatProjectId = "global";
     mockProjectsLoaded = true;
     mockVaultStorage.clear();
@@ -313,6 +331,48 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("tab")).toBeNull();
       expect(screen.queryByRole("tablist")).toBeNull();
     });
+
+    it("puts Relevant notes in the home's top row before Copilot settings, opening the Relevant Notes pane, adding notes to the chat and keeping its list inside the home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
+      const { plugin } = renderHome(false);
+      const note = { path: "Launch/Pricing page.md" };
+
+      expect(
+        screen
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      ).toEqual(expect.arrayContaining(["Relevant notes", "Copilot settings"]));
+      const props = mockRelevantNotes.mock.lastCall?.[0];
+      props?.onOpenPane();
+      props?.onAddToChat(note);
+
+      expect(props?.app).toBe(plugin.app);
+      expect(
+        props?.container?.contains(screen.getByRole("button", { name: "Copilot settings" }))
+      ).toBe(true);
+      expect(plugin.activateRelevantNotesView).toHaveBeenCalledTimes(1);
+      expect(plugin.addNoteToActiveChat).toHaveBeenCalledWith(note);
+    });
+
+    it.each([
+      ["puts the cursor in the home's input while the home stays in view", true, 1],
+      ["leaves the cursor alone when the pane opens as a tab over Copilot Chat", false, 0],
+    ])(
+      "after Open in separate pane, %s (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)",
+      async (_behavior, shown, focusCalls) => {
+        const isShown = jest.fn(() => shown);
+        Object.defineProperty(HTMLElement.prototype, "isShown", {
+          value: isShown,
+          configurable: true,
+        });
+        const { plugin } = renderHome(false);
+
+        mockRelevantNotes.mock.lastCall?.[0].onOpenPane();
+        await plugin.activateRelevantNotesView.mock.results[0].value;
+
+        expect(isShown).toHaveBeenCalled();
+        expect(mockFocusInput).toHaveBeenCalledTimes(focusCalls);
+      }
+    );
 
     it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
       renderHome(false);
@@ -357,6 +417,7 @@ describe("CopilotHome", () => {
     it("shows only the chat, without the home's top line, once the chat has messages, and the top line again when New chat returns to the home", () => {
       const { rerender } = renderHome(true);
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Relevant notes" })).toBeNull();
       const chatView = screen.getByTestId("chat-view");
 
       rerender(false);

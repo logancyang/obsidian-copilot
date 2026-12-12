@@ -7,6 +7,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
+import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
 import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 
 const MINUTE = 60_000;
@@ -148,7 +149,7 @@ function ArchivedStory({ regular, waiting, chats, clicks, focusTitle }: Archived
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}}>
+        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
           <CopilotHomeArchived
             list={
               regular.length > 0 && (
