@@ -28,7 +28,7 @@ export class ListModelsTimeoutError extends Error {
 
 export async function fetchWithListModelsTimeout(
   url: string,
-  init: { method?: string; headers?: Record<string, string> },
+  init: { method?: string; headers?: Record<string, string>; body?: string },
   timeoutMs: number = DEFAULT_TIMEOUT_MS
 ): Promise<Response> {
   let timer: number | undefined;
