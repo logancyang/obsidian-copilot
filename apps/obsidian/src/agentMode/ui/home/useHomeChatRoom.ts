@@ -40,7 +40,12 @@ export function useHomeChatRoom(layout: HTMLElement | null, chats: unknown): num
     const { ResizeObserver } = layout.win as typeof window;
     const observer = new ResizeObserver(() => flushSync(() => setResizes((count) => count + 1)));
     observer.observe(layout);
-    for (const child of Array.from(layout.children)) observer.observe(child);
+    // The column and the room around it change size with the count itself, and watching them made the count's own
+    // second layout a ResizeObserver loop; only what the count never resizes, as the input, is marked for watching.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+    for (const watched of Array.from(layout.querySelectorAll("[data-chat-room-watch]"))) {
+      observer.observe(watched);
+    }
     return () => observer.disconnect();
   }, [layout]);
   const room =

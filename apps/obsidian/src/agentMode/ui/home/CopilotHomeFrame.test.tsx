@@ -77,14 +77,17 @@ describe("CopilotHomeFrame", () => {
           centered
         />
       );
-      const column = screen.getByTestId("input").parentElement!;
+      const column = screen.getByTestId("input").parentElement!.parentElement!;
       const root = container.firstElementChild!;
 
       expect(
         Array.from(column.children).map(
-          (child) => child.textContent || child.getAttribute("data-testid")
+          (child) =>
+            child.textContent ||
+            child.getAttribute("data-testid") ||
+            child.firstElementChild?.getAttribute("data-testid")
         )
-      ).toEqual(["What can I do for you?", null, "input", "below"]);
+      ).toEqual(["What can I do for you?", "teammate", "input", "below"]);
       expect(screen.getByTestId("teammate").parentElement!.className).toContain(
         "tw-justify-between"
       );
@@ -98,6 +101,22 @@ describe("CopilotHomeFrame", () => {
       expect(column.nextElementSibling!.className).toContain("tw-min-h-4");
     });
 
+    it(`marks the input's box and an empty mark as tall as 1rem plus the UI text size for the chat count to watch, the only parts of the column its count never resizes (${ISSUE_1146})`, () => {
+      const { container } = render(
+        <CopilotHomeLayout input={<div data-testid="input" />} below={null} centered />
+      );
+      const root = container.firstElementChild!;
+
+      expect(
+        Array.from(root.querySelectorAll("[data-chat-room-watch]")).map(
+          (watched) => watched.getAttribute("data-testid") ?? watched.className
+        )
+      ).toEqual(["", expect.stringContaining("tw-h-[calc(1rem+var(--font-ui-medium))]")]);
+      expect(screen.getByTestId("input").parentElement!.hasAttribute("data-chat-room-watch")).toBe(
+        true
+      );
+    });
+
     it(`in a short pane drops the greeting and keeps the teammate line 14px under the header, with the chats taking every line below the input and no room kept under them (${ISSUE_1146})`, () => {
       render(
         <CopilotHomeLayout
@@ -108,7 +127,7 @@ describe("CopilotHomeFrame", () => {
           below={null}
         />
       );
-      const column = screen.getByTestId("input").parentElement!;
+      const column = screen.getByTestId("input").parentElement!.parentElement!;
 
       expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(column.previousElementSibling!.className).toContain("tw-h-3.5");
@@ -119,7 +138,7 @@ describe("CopilotHomeFrame", () => {
 
     it(`lets the column fill the height with no greeting and no room above or below it when not centred, as All chats whose list scrolls inside it (${ISSUE_1146})`, () => {
       render(<CopilotHomeLayout input={<div data-testid="input" />} below={null} />);
-      const column = screen.getByTestId("input").parentElement!;
+      const column = screen.getByTestId("input").parentElement!.parentElement!;
 
       expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(column.previousElementSibling).toBeNull();
