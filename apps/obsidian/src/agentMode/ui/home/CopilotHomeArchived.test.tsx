@@ -175,6 +175,20 @@ describe("CopilotHomeArchived", () => {
       ).toContain("tw-px-2 tw-pb-0.5");
     });
 
+    it(`draws the archive's rows 44px tall with a 24px face and a 15px title in a tall pane, and 30px in a short one (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      openArchive();
+      const row = () => screen.getByRole("button", { name: /Roadmap pushback notes/ });
+      expect(row().className.split(" ")).toEqual(
+        expect.arrayContaining(["tw-h-11", "tw-text-ui-medium"])
+      );
+      expect(row().firstElementChild!.className.split(" ")).toContain("tw-size-6");
+
+      rerender({ oneLine: true });
+      expect(row().className.split(" ")).toContain("tw-h-[30px]");
+      expect(row().firstElementChild!.className.split(" ")).toContain("tw-size-5");
+    });
+
     it(`lets the list's place shrink to 78px in a short pane, the board's 120px less the top row above it, so a pane under 322px keeps the input below it whole (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
       const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
       const place = () => archiveRow().parentElement!.parentElement!;
@@ -364,6 +378,24 @@ describe("CopilotHomeArchived", () => {
       act(() => setInView(third, false));
       expect(rowTitles(first)).toHaveLength(50);
       expect(rowTitles(third)).toHaveLength(50);
+    });
+
+    it(`gives a step far out of view the height of its 30px rows once the pane turns short, and of its 44px rows once the pane is tall again, so a long archive keeps its length as the layout switches (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      const { rerender } = renderArchived({ chats: manyArchived(150) });
+      openArchive();
+      act(() => setInView(archivedSteps()[0], true));
+      const first = archivedSteps()[0];
+
+      act(() => setInView(first, false));
+      expect(first.style.height).toBe("0px");
+      rerender({ oneLine: true });
+      expect(first.style.height).toBe("1500px");
+
+      act(() => setInView(first, true));
+      act(() => setInView(first, false));
+      expect(first.style.height).toBe("0px");
+      rerender({ oneLine: false });
+      expect(first.style.height).toBe("2200px");
     });
 
     it(`puts the keyboard on the next row when the focused row leaves from the end of a step and the next row moves up into that step (${ISSUE_1134})`, () => {

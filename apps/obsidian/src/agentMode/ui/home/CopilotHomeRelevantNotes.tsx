@@ -18,7 +18,6 @@ export function RelevantNotesListButton({
   children,
 }: RelevantNotesListButtonProps): React.ReactElement {
   const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const handedOff = useRef(false);
   return (
     <Popover
@@ -41,10 +40,13 @@ export function RelevantNotesListButton({
           <Waypoints className="tw-size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverAnchor ref={setAnchor} className="tw-absolute tw-inset-x-2 tw-top-[38px]" />
+      {/* The header is a size container, which the list's positioning takes for its frame though the browser does not,
+          so the list is drawn in the home's root and opens from the bottom of the header, which frames this anchor.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
+      <PopoverAnchor className="tw-absolute tw-inset-x-2 tw-top-full" />
       <PopoverContent
         data-relevant-notes
-        container={anchor}
+        container={container}
         side="bottom"
         align="start"
         sideOffset={0}

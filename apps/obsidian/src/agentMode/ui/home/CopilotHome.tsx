@@ -18,11 +18,12 @@ import {
   useFilteredHome,
   useHomeChatFilter,
 } from "@/agentMode/ui/home/CopilotHomeFilter";
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
+import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -164,6 +165,15 @@ type AllChatsReturn = "home";
 type HomePage = { page: "home" } | { page: "all" | "archive"; backTo: AllChatsReturn };
 const HOME_PAGE: HomePage = { page: "home" };
 const NO_CHAT_IDS: ReadonlySet<string> = new Set();
+// The home's input is larger than a chat's, in 16px type, so it styles the shared input through its own box.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+const HOME_COMPOSER_CLASS =
+  "[&>div]:tw-min-h-32 [&>div]:tw-gap-2.5 [&>div]:tw-rounded-lg [&>div]:tw-bg-primary [&>div]:tw-shadow-[shadow:var(--shadow-s)] [&>div]:tw-px-1.5 [&>div]:tw-pb-2.5 [&>div]:tw-pt-3 [&>div>div:first-child]:tw-flex-1 [&_[contenteditable]]:tw-text-text [&_[contenteditable]]:tw-leading-[1.4] [&_[contenteditable]~div]:tw-text-text [&_[contenteditable]~div]:tw-leading-[1.4]";
+// A short pane's input holds one line, so its hint ends in an ellipsis instead of running into the controls below it,
+// and a long draft scrolls inside it instead of pushing All chats off a home that never scrolls.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+const SHORT_HOME_COMPOSER_CLASS =
+  "[&>div]:tw-min-h-[84px] [&>div]:tw-px-1 [&>div]:tw-py-2.5 [&_[contenteditable]]:tw-min-h-0 [&_[contenteditable]]:tw-max-h-24 [&_[contenteditable]~div]:tw-line-clamp-1";
 
 function useChatLabel(session: ReturnType<Manager["getActiveSession"]>): string | null {
   const subscribe = useCallback(
@@ -342,17 +352,20 @@ function CopilotHomeInternal({
     return chatHistoryItems.filter((item) => !openChat.has(item.id));
   }, [chatHistoryItems, openChatIdsKey]);
   const now = useMinuteNow();
-  const picks = useMemo(
-    () =>
-      pickHomeChats({
-        items: chatHistoryItems,
-        live: chatData.live,
-        nowMs: now,
-        leaveOut: NO_CHAT_IDS,
-        archivedCount: archivedChatItems.length,
-      }),
+  const [homeLayoutEl, setHomeLayoutEl] = useState<HTMLDivElement | null>(null);
+  const candidates = useMemo(
+    () => ({
+      items: chatHistoryItems,
+      live: chatData.live,
+      nowMs: now,
+      leaveOut: NO_CHAT_IDS,
+      archivedCount: archivedChatItems.length,
+    }),
     [chatHistoryItems, chatData.live, now, archivedChatItems.length]
   );
+  const laidOut = useMemo(() => ({ candidates, oneLine }), [candidates, oneLine]);
+  const room = useHomeChatRoom(homeLayoutEl, history.historyLoaded && laidOut);
+  const picks = useMemo(() => pickHomeChats({ ...candidates, room }), [candidates, room]);
   const homeChatCount = picks.needYou.length + picks.pinned.length + picks.recent.length;
   const needYouCount = useMemo(
     () => groupHomeChats(otherChats, chatData.live).needYou.length,
@@ -409,6 +422,7 @@ function CopilotHomeInternal({
         isLanding &&
         (view.page === "home" ? (
           <AgentChatHeader
+            plainSearchIcon
             onOpenCopilotSearch={openSearch}
             onOpenSettings={openSettings}
             actions={relevantNotes}
@@ -458,7 +472,15 @@ function CopilotHomeInternal({
           }
           controls={chatControls}
           dropOverlayOnInputOnly={false}
-          composerClassName={cn("tw-mx-2 tw-mb-2", allChats && "tw-hidden")}
+          composerClassName={
+            isLanding
+              ? cn(
+                  HOME_COMPOSER_CLASS,
+                  oneLine && SHORT_HOME_COMPOSER_CLASS,
+                  allChats && "tw-hidden"
+                )
+              : "tw-mx-2 tw-mb-2"
+          }
           transcriptClassName="tw-pt-3"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           topBar={(startNewChat, inputBoxRef) =>
@@ -494,107 +516,112 @@ function CopilotHomeInternal({
               />
             )
           }
-          startScreen={
-            <>
-              {/* Until the chats are known the home cannot tell whether to greet or list, so it keeps the input in
-                  place and draws neither. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-              {!history.historyLoaded ? (
-                <div className="tw-flex-1" />
-              ) : view.page !== "home" ? (
-                <>
-                  <AllChatsSearchRow
-                    search={<CopilotHomeSearchField onOpen={openSearch} />}
-                    filter={
-                      <CopilotHomeFilter
-                        filter={chatFilter}
-                        onChange={setChatFilter}
-                        teammates={teammates.agents}
-                        projects={newChatProject.projects}
-                        container={rootEl}
-                      />
-                    }
-                  />
-                  {/* A filter that leaves nothing keeps Archive as the list's one row, as when every chat is archived.
-                      https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}
-                  <CopilotHomeArchived
-                    list={
-                      filtered.listed.length > 0 && (
-                        // A pick lists other chats, so the list starts over at its first step at the top instead of
-                        // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
+          renderStartScreen={(input) =>
+            view.page === "home" ? (
+              <CopilotHomeLayout
+                rootRef={setHomeLayoutEl}
+                centered
+                compact={oneLine}
+                who={
+                  <>
+                    <TeammatePicker
+                      teammates={teammates}
+                      store={customAgents}
+                      openProfile={profile.open}
+                      locked={profile.lockedRoster}
+                      teammateTitle={teammateTitle}
+                      focusInput={focusInput}
+                      container={rootEl}
+                    />
+                    <ProjectPicker
+                      projects={newChatProject.projects}
+                      archivedProjects={newChatProject.archivedProjects}
+                      onViewArchived={(onClosed) => openArchivedProjects(plugin.app, onClosed)}
+                      projectId={newChatProject.projectId}
+                      onPick={newChatProject.pick}
+                      focusInput={focusInput}
+                      container={rootEl}
+                    />
+                  </>
+                }
+                input={input}
+                below={
+                  // Until the chats are known the home draws none, so a new user never sees a list flash up.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+                  history.historyLoaded &&
+                  picks.showAllChats && (
+                    <div className={cn("tw-flex tw-flex-col", !oneLine && "tw-mt-9")}>
+                      {homeChatCount > 0 && (
                         <CopilotHomeChats
-                          key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
                           {...chatData}
-                          items={filtered.listed}
+                          picks={picks}
                           getTeammate={getTeammate}
                           projectNamesById={projectNamesById}
                           onOpen={openListedChat}
-                          onFocusLost={focusBack}
+                          onFocusLost={focusAllChats}
                           oneLine={oneLine}
                         />
-                      )
-                    }
-                    chats={filtered.archived}
-                    getTeammate={getTeammate}
-                    onOpen={openListedChat}
-                    onUnarchive={unarchiveChat}
-                    opened={view.page === "archive"}
-                    onOpenArchive={() => setView({ page: "archive", backTo: view.backTo })}
-                    onFocusLost={focusBack}
-                    oneLine={oneLine}
-                  />
-                </>
-              ) : (
-                <>
-                  {homeChatCount > 0 ? (
-                    // More chats in play than fit scroll, starting from the chats that need the user at the top.
-                    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-                    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-px-2 [justify-content:safe_flex-end]">
-                      <CopilotHomeChats
-                        {...chatData}
-                        picks={picks}
-                        getTeammate={getTeammate}
-                        projectNamesById={projectNamesById}
-                        onOpen={openListedChat}
-                        onFocusLost={focusAllChats}
-                        oneLine={oneLine}
-                      />
+                      )}
+                      <div className={oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"}>
+                        <AllChatsLink
+                          buttonRef={allChatsLinkRef}
+                          onClick={() => setView({ page: "all", backTo: "home" })}
+                          short={oneLine}
+                        />
+                      </div>
                     </div>
-                  ) : (
-                    <CopilotHomeGreeting />
-                  )}
-                  {picks.showAllChats && (
-                    <div className="tw-px-2">
-                      <AllChatsLink
-                        buttonRef={allChatsLinkRef}
-                        onClick={() => setView({ page: "all", backTo: "home" })}
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-              {!allChats && (
-                <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
-                  <TeammatePicker
-                    teammates={teammates}
-                    store={customAgents}
-                    openProfile={profile.open}
-                    locked={profile.lockedRoster}
-                    teammateTitle={teammateTitle}
-                    focusInput={focusInput}
-                    container={rootEl}
-                  />
-                  <ProjectPicker
-                    projects={newChatProject.projects}
-                    archivedProjects={newChatProject.archivedProjects}
-                    onViewArchived={(onClosed) => openArchivedProjects(plugin.app, onClosed)}
-                    projectId={newChatProject.projectId}
-                    onPick={newChatProject.pick}
-                    focusInput={focusInput}
-                    container={rootEl}
-                  />
-                </div>
-              )}
-            </>
+                  )
+                }
+              />
+            ) : (
+              <CopilotHomeLayout
+                input={input}
+                below={
+                  <>
+                    <AllChatsSearchRow
+                      search={<CopilotHomeSearchField onOpen={openSearch} />}
+                      filter={
+                        <CopilotHomeFilter
+                          filter={chatFilter}
+                          onChange={setChatFilter}
+                          teammates={teammates.agents}
+                          projects={newChatProject.projects}
+                          container={rootEl}
+                        />
+                      }
+                    />
+                    {/* A filter that leaves nothing keeps Archive as the list's one row, as when every chat is archived.
+                        https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}
+                    <CopilotHomeArchived
+                      list={
+                        filtered.listed.length > 0 && (
+                          // A pick lists other chats, so the list starts over at its first step at the top instead of
+                          // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
+                          <CopilotHomeChats
+                            key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
+                            {...chatData}
+                            items={filtered.listed}
+                            getTeammate={getTeammate}
+                            projectNamesById={projectNamesById}
+                            onOpen={openListedChat}
+                            onFocusLost={focusBack}
+                            oneLine={oneLine}
+                          />
+                        )
+                      }
+                      chats={filtered.archived}
+                      getTeammate={getTeammate}
+                      onOpen={openListedChat}
+                      onUnarchive={unarchiveChat}
+                      opened={view.page === "archive"}
+                      onOpenArchive={() => setView({ page: "archive", backTo: view.backTo })}
+                      onFocusLost={focusBack}
+                      oneLine={oneLine}
+                    />
+                  </>
+                }
+              />
+            )
           }
         />
       )}

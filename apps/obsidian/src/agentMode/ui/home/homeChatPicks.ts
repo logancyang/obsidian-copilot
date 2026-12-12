@@ -14,12 +14,14 @@ export interface HomeChatPickInput {
   items: readonly ChatHistoryItem[];
   live: LiveChatIds;
   nowMs: number;
+  room: number;
   leaveOut: ReadonlySet<string>;
   archivedCount: number;
 }
 
 export interface HomeChatPicks {
   needYou: readonly ChatHistoryItem[];
+  needYouCount: number;
   pinned: readonly ChatHistoryItem[];
   recent: readonly ChatHistoryItem[];
   showAllChats: boolean;
@@ -30,12 +32,13 @@ function orEmpty(chats: readonly ChatHistoryItem[]): readonly ChatHistoryItem[] 
 }
 
 // The home lists the chats in play in priority order (every one that needs the user, then the pinned ones, then the
-// answering and recently talked-to ones, filled from the latest others up to four). Everything else is in All chats.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+// answering and recently talked-to ones, filled from the latest others up to four) and takes as many as the room holds.
+// Everything else is in All chats. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 export function pickHomeChats({
   items,
   live,
   nowMs,
+  room,
   leaveOut,
   archivedCount,
 }: HomeChatPickInput): HomeChatPicks {
@@ -53,10 +56,14 @@ export function pickHomeChats({
     fill === 0
       ? inPlay
       : [...inPlay, ...unpinned.filter((item) => !inPlay.includes(item)).slice(0, fill)];
+  const needYouRoom = Math.max(0, room);
+  const pinnedRoom = Math.max(0, needYouRoom - needYou.length);
+  const recentRoom = Math.max(0, pinnedRoom - pinned.length);
   return {
-    needYou,
-    pinned: orEmpty(pinned),
-    recent: orEmpty(recent),
+    needYou: orEmpty(needYou.slice(0, needYouRoom)),
+    needYouCount: needYou.length,
+    pinned: orEmpty(pinned.slice(0, pinnedRoom)),
+    recent: orEmpty(recent.slice(0, recentRoom)),
     showAllChats: items.length > 0 || archivedCount > 0,
   };
 }
