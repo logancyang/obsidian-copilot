@@ -18,7 +18,7 @@ The tabs across the top of the chat, one per open chat. A tab stays open, and it
 
 ## How to get to it
 
-Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top, under the [chat header](chat-header.md), and stay while the [Copilot Navigator](copilot-navigator.md) is open.
+Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top, under the [chat header](chat-header.md).
 
 ## Driving it
 

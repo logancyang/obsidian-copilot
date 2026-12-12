@@ -6,7 +6,7 @@ import type { InstallState } from "@/agentMode/session/types";
 import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import type CopilotPlugin from "@/main";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 let mockInstallAction = { kind: "idle" } as { kind: string; label?: string; percent?: number };
@@ -33,14 +33,6 @@ jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
   useManagedInstallActionState: () => mockInstallAction,
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
-
-jest.mock("@/agentMode/navigator/ui/NavigatorDrawer", () => ({
-  NavigatorDrawerHost: ({ children }: { children: (navigator: object) => React.ReactNode }) => (
-    <div data-testid="navigator-host">
-      {children({ open: false, toggle: () => {}, enabled: false })}
-    </div>
-  ),
-}));
 
 const mockAgentHome = jest.fn((_props: object) => <div data-testid="agent-home" />);
 jest.mock("@/agentMode/ui/AgentHome", () => ({
@@ -392,12 +384,6 @@ describe("AgentModeChat", () => {
       renderFallback({ kind: "absent" }, null);
 
       expect(screen.getByTestId("chat-controls")).toBeTruthy();
-    });
-
-    it("hosts the Copilot Navigator around the setup screen too, so saved chats stay reachable while the agent still needs setting up, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
-      renderFallback({ kind: "absent" }, null);
-
-      expect(within(screen.getByTestId("navigator-host")).getByTestId("select-panel")).toBeTruthy();
     });
 
     it("leaves Agent Mode reachable below the compact card", () => {

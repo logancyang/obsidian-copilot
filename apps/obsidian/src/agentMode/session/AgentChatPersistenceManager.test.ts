@@ -728,7 +728,7 @@ describe("AgentChatPersistenceManager", () => {
       expect(app.files.get(saved!.path)!.contents).toBe(before);
     });
 
-    it("waits for Obsidian to re-read a note whose cache still holds the old archive state, so the Navigator dot stops counting the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
+    it("waits for Obsidian to re-read a note whose cache still holds the old archive state, so a chat list reloading after the archive no longer shows the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       const file = app.files.get(saved!.path)!;
       let cachedArchivedAt: number | undefined = undefined;

@@ -182,10 +182,6 @@ function ChangedFiles({ files, onOpenFile }: ChangedFilesProps): React.ReactElem
   );
 }
 
-export function countUnreadChats(items: readonly ChatHistoryItem[]): number {
-  return items.filter((item) => item.unread && item.archivedAt === undefined).length;
-}
-
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
@@ -276,8 +272,6 @@ export const RecentChatCard = memo(function RecentChatCard({
               {who}
             </span>
             {projectName && <RecentChatProjectBadge name={projectName} />}
-            {/* A card shows the same status icon as the chat's row, so a chat reads the same in every Navigator list.
-                https://github.com/Brevilabs/obsidian-copilot-private/issues/1122 */}
             {status !== "idle" ? (
               <span className="tw-ml-auto tw-flex tw-shrink-0 group-focus-within:tw-invisible group-hover:tw-invisible">
                 <SessionStatusIcon status={status} />

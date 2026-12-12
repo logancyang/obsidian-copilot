@@ -1,10 +1,6 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import {
-  countUnreadChats,
-  RecentChatCard,
-  type RecentChatCardProps,
-} from "@/agentMode/ui/RecentChatCard";
+import { RecentChatCard, type RecentChatCardProps } from "@/agentMode/ui/RecentChatCard";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type { ChatReply } from "@/agentMode/session/types";
@@ -398,19 +394,6 @@ describe("RecentChatCard", () => {
         screen.getByRole("button", { name: /Q4 reading list/ }).getAttribute("aria-current")
       ).toBe("true");
       expect(screen.getByText("Q4 reading list").className).toContain("tw-text-normal");
-    });
-  });
-
-  describe("countUnreadChats()", () => {
-    it("counts the unread chats that are not archived, as the Navigator's bell shows (https://github.com/Brevilabs/obsidian-copilot-private/issues/1062)", () => {
-      const items = [
-        chat({ id: "unread" }),
-        chat({ id: "read", unread: undefined }),
-        chat({ id: "archived-unread", archivedAt: Date.now() }),
-        chat({ id: "unread-too" }),
-      ];
-
-      expect(countUnreadChats(items)).toBe(2);
     });
   });
 });

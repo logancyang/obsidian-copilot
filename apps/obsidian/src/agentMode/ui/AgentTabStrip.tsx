@@ -3,7 +3,6 @@ import { tabDot } from "@/agents/agentMode/tabDot";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import { AgentIdentityCard } from "@/agents/ui/AgentIdentityCard";
-import { countUnreadChats } from "@/agentMode/ui/RecentChatCard";
 import { TruncatedText } from "@/components/TruncatedText";
 import { AttentionDot } from "@/components/ui/AttentionDot";
 import { computeVisibleTabIndices } from "@/components/ui/tabOverflow";
@@ -32,7 +31,7 @@ interface Props {
 
 const NO_AGENTS: readonly CustomAgent[] = Object.freeze([]);
 
-export function CornerChatDot(): React.ReactElement {
+function CornerChatDot(): React.ReactElement {
   return (
     <AttentionDot className="tw-absolute tw-right-1 tw-top-1 tw-ring-1 tw-ring-[var(--background-primary)]" />
   );
@@ -97,35 +96,6 @@ export function useAnyChatDot(sessions: readonly AgentSession[]): boolean {
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [sessions]);
   return dot;
-}
-
-export function useNavigatorDot(manager: AgentSessionManager, navigatorEnabled: boolean): boolean {
-  const liveDot = useAnyChatDot(manager.getSessions());
-  const subscribe = React.useCallback(
-    (listener: () => void) => manager.subscribe(listener),
-    [manager]
-  );
-  const getHistoryRevision = React.useCallback(() => manager.getHistoryRevision(), [manager]);
-  const historyRevision = React.useSyncExternalStore(subscribe, getHistoryRevision);
-  const [hasUnreadChat, setHasUnreadChat] = React.useState(false);
-
-  React.useEffect(() => {
-    let current = true;
-    manager.getChatHistoryItems().then(
-      (items) => {
-        if (current) setHasUnreadChat(countUnreadChats(items) > 0);
-      },
-      (error) => logError("[AgentMode] loading unread chats for the Navigator dot failed", error)
-    );
-    return () => {
-      current = false;
-    };
-  }, [manager, historyRevision]);
-
-  // After a restart the bell's unread chats have no open tab to dot, so a Supporter's button lights for them as well;
-  // without the Navigator there is no bell, so the dot keeps to open tabs.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1062
-  return liveDot || (navigatorEnabled && hasUnreadChat);
 }
 
 export const AgentTabStrip: React.FC<Props> = ({ manager, agents = NO_AGENTS, onTabClick }) => {

@@ -87,7 +87,6 @@ export interface AgentChatViewProps {
   projectFolderPath: string | undefined;
   projectMissing: boolean;
   controls: AgentChatViewControls;
-  suspendInputAutoFocus: boolean;
   dropOverlayOnInputOnly: boolean;
   aboveChat?: React.ReactNode;
   renderStartScreen: (input: React.ReactNode) => React.ReactNode;
@@ -111,7 +110,6 @@ export function AgentChatView({
   projectFolderPath,
   projectMissing,
   controls,
-  suspendInputAutoFocus,
   dropOverlayOnInputOnly,
   aboveChat,
   renderStartScreen,
@@ -121,7 +119,7 @@ export function AgentChatView({
   const settings = useSettingsValue();
   const draft = useAgentInputDrafts({ store: manager.drafts, chatInputId });
 
-  useChatInputAutoFocus({ suspended: suspendInputAutoFocus });
+  useChatInputAutoFocus();
 
   const {
     messages,
