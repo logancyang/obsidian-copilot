@@ -400,6 +400,89 @@ describe("AgentSetupApi", () => {
       expect(h.enabledFor("claude")).toEqual([sonnetId]);
     });
 
+    it("keeps each model's entry and enabled state when Claude Code moves an alias to another model and back (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        apiKey: null,
+        wireModelIds: ["fable", "claude-fable-5-1"],
+        autoEnrollModelIds: ["fable"],
+        fallbackDisplayNames: { fable: "Fable 5.2", "claude-fable-5-1": "Fable 5.1" },
+      });
+      const fable52 = h.configuredModelId(reg.providerId, "fable");
+      const fable51 = h.configuredModelId(reg.providerId, "claude-fable-5-1");
+
+      const flipped = await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["claude-fable-5-2", "fable"],
+        fallbackDisplayNames: { "claude-fable-5-2": "Fable 5.2", fable: "Fable 5.1" },
+      });
+
+      expect(flipped).toEqual({ added: [], removed: [] });
+      expect(h.configuredModelId(reg.providerId, "claude-fable-5-2")).toBe(fable52);
+      expect(h.configuredModelId(reg.providerId, "fable")).toBe(fable51);
+      expect(h.enabledFor("claude")).toEqual([fable52]);
+
+      await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["fable", "claude-fable-5-1"],
+        fallbackDisplayNames: { fable: "Fable 5.2", "claude-fable-5-1": "Fable 5.1" },
+      });
+
+      expect(h.configuredModelId(reg.providerId, "fable")).toBe(fable52);
+      expect(h.configuredModelId(reg.providerId, "claude-fable-5-1")).toBe(fable51);
+      expect(h.enabledFor("claude")).toEqual([fable52]);
+    });
+
+    it("keeps the saved model's entry and adds the new model switched off when an alias moves to a newer model listed first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        apiKey: null,
+        wireModelIds: ["fable"],
+        fallbackDisplayNames: { fable: "Fable 5.2" },
+      });
+      const fable52 = h.configuredModelId(reg.providerId, "fable");
+
+      const result = await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["fable", "claude-fable-5-2"],
+        fallbackDisplayNames: { fable: "Fable 5.3", "claude-fable-5-2": "Fable 5.2" },
+      });
+
+      const fable53 = h.configuredModelId(reg.providerId, "fable");
+      expect(h.configuredModelId(reg.providerId, "claude-fable-5-2")).toBe(fable52);
+      expect(result).toEqual({ added: [fable53], removed: [] });
+      expect(h.enabledFor("claude")).toEqual([fable52]);
+    });
+
+    it("matches models by id when their names are not unique, so same-named models keep their own entries", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "opencode",
+        providerType: "openai-compatible",
+        displayName: "OpenCode",
+        apiKey: null,
+        wireModelIds: ["a/sonnet", "b/sonnet"],
+        autoEnrollModelIds: ["a/sonnet"],
+        fallbackDisplayNames: { "a/sonnet": "Sonnet", "b/sonnet": "Sonnet" },
+      });
+      const aSonnet = h.configuredModelId(reg.providerId, "a/sonnet");
+
+      await h.api.syncAgentModels({
+        agentType: "opencode",
+        wireModelIds: ["b/sonnet", "a/sonnet"],
+        fallbackDisplayNames: { "a/sonnet": "Sonnet", "b/sonnet": "Sonnet" },
+      });
+
+      expect(h.configuredModelId(reg.providerId, "a/sonnet")).toBe(aSonnet);
+      expect(h.enabledFor("opencode")).toEqual([aSonnet]);
+    });
+
     it("removes a model the agent no longer reports and reports it as removed", async () => {
       const h = makeHarness();
       const reg = await h.api.registerAgentProvider({
