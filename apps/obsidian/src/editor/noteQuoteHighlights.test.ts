@@ -628,6 +628,45 @@ describe("noteQuoteHighlights", () => {
       expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
     });
 
+    it(`${ISSUE_1149} highlights a table quote at its own row when an earlier row holds the same words without the space between them`, () => {
+      const text = ROSTER.replace("Drafts the launch plan", "Drafts the launchplan");
+      const cells = ROSTER_CELLS.map((row) =>
+        row.map((cell) => cell.replace("Drafts the launch plan", "Drafts the launchplan"))
+      );
+      const note = openRoster("Team/Roster.md", text, cells);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      setQuotes([reviewedPlan]);
+      expect(marked()).toEqual([["launch plan", cellOf(note.cm, "Reviews the launch plan")]]);
+    });
+
+    it(`${ISSUE_1150} highlights a PDF quote on a page whose text before it holds an emoji, which takes two UTF-16 units`, () => {
+      const pdf = openPdf([["😀 The launch plan covers budget", "and hiring."]]);
+      const { setQuotes } = setUp([], [], [pdf.leaf]);
+
+      setQuotes([pdfQuote("emoji", "covers budget\nand hiring", { page: 1, copiesBefore: 0 })]);
+      expect(marked().map(([text]) => text)).toEqual(["covers budgetand hiring"]);
+    });
+
+    it(`${ISSUE_1150} highlights a PDF quote that runs from its page onto the next, and nothing for a copy that starts on a page after its own`, () => {
+      const pdf = openPdf([["Contents"], ["The plan covers budget"], ["and hiring."]]);
+      const { setQuotes } = setUp([], [], [pdf.leaf]);
+      const spanning = pdfQuote("spanning", "covers budget\nand hiring", {
+        page: 2,
+        copiesBefore: 0,
+      });
+      const unbuilt = pdfQuote("unbuilt", "covers budget\nand hiring", {
+        page: 1,
+        copiesBefore: 0,
+      });
+
+      setQuotes([spanning, unbuilt]);
+      expect(marked().map(([text, shownIn]) => [text, shownIn?.textContent])).toEqual([
+        ["covers budgetand hiring", "The plan covers budget"],
+      ]);
+    });
+
     it(`${ISSUE_1150} highlights a PDF quote on its page at the copy it was selected from, ignoring the line breaks its text carries, once the viewer builds that page's text, until the plugin unloads`, async () => {
       const pdf = openPdf([PLAN_PAGE_1, null]);
       const otherPdf = noteQuote("other", "covers budget", 0, "Papers/Other.pdf");

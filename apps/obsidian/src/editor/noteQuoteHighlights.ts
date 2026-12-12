@@ -64,27 +64,40 @@ function widgetOver(cm: EditorView, range: PersistentHighlightRange) {
 }
 
 // A PDF's text layer drops the line breaks its selected text carries, so a passage is matched with whitespace left out. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
-function findVisible(root: Element, { text: passage, copiesBefore }: ShownText): Range | null {
+const squeeze = (text: string) => text.replace(/\s+/g, "");
+
+function copiesIn(before: string, passage: string): number {
+  return squeeze(before).split(squeeze(passage)).length - 1;
+}
+
+// A PDF passage can run onto the following pages, so its text is read from its page onward, and only a copy starting on its page is its own. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
+function findVisible(
+  root: Element,
+  { text: passage, copiesBefore }: ShownText,
+  from: Node = root
+): Range | null {
   const doc = root.ownerDocument;
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  walker.currentNode = from;
   const chars: Array<[node: Node, offset: number]> = [];
   let text = "";
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.parentElement?.checkVisibility()) continue;
-    for (const [offset, char] of Array.from(node.textContent ?? "").entries()) {
-      if (/\s/.test(char)) continue;
+    const content = node.textContent ?? "";
+    for (let offset = 0; offset < content.length; offset++) {
+      if (/\s/.test(content[offset])) continue;
       chars.push([node, offset]);
-      text += char;
+      text += content[offset];
     }
   }
-  const wanted = passage.replace(/\s+/g, "");
+  const wanted = squeeze(passage);
   let at = -1;
   for (let copy = 0; copy <= copiesBefore; copy++) {
     const next = text.indexOf(wanted, at + 1);
     if (next === -1) break;
     at = next;
   }
-  if (at === -1) return null;
+  if (at === -1 || !from.contains(chars[at][0])) return null;
   const [endNode, endOffset] = chars[at + wanted.length - 1];
   const marked = doc.createRange();
   marked.setStart(...chars[at]);
@@ -142,7 +155,7 @@ async function shownText(markdown: string, sourcePath: string): Promise<ShownTex
   const end = shown.indexOf(PASSAGE_END, start);
   const text = shown.slice(start + 1, end);
   if (start === -1 || end === -1 || !text.trim()) return null;
-  return { text, copiesBefore: shown.slice(0, start).split(text).length - 1 };
+  return { text, copiesBefore: copiesIn(shown.slice(0, start), text) };
 }
 
 function renderedQuoteHighlights(
@@ -198,7 +211,7 @@ function renderedQuoteHighlights(
           const widget = widgetOver(this.cm, range);
           if (!widget) continue;
           const text = state.sliceDoc(range.from, range.to);
-          const copiesBefore = state.sliceDoc(widget.from, range.from).split(text).length - 1;
+          const copiesBefore = copiesIn(state.sliceDoc(widget.from, range.from), text);
           let found = findVisible(widget.el, { text, copiesBefore });
           if (!found) {
             const markdown = [
@@ -262,10 +275,10 @@ class PdfQuoteMarks {
     const marked = new Map<string | undefined, Range>();
     for (const quote of this.quotes()) {
       const { page, copiesBefore } = quote.pdfPassage ?? { copiesBefore: 0 };
-      const root = page
-        ? pdfPage(this.view, page)
-        : this.view.contentEl.querySelector(".pdfViewer");
-      const found = root && findVisible(root, { text: quote.content, copiesBefore });
+      const viewer = this.view.contentEl.querySelector(".pdfViewer");
+      const from = page ? pdfPage(this.view, page) : viewer;
+      const found =
+        viewer && from && findVisible(viewer, { text: quote.content, copiesBefore }, from);
       if (found) marked.set(quote.id, found);
     }
     this.passages.show(marked);
