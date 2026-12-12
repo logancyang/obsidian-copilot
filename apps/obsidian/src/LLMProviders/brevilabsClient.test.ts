@@ -234,7 +234,7 @@ describe("brevilabsClient", () => {
       });
     });
 
-    describe("rerank()", () => {
+    describe("broca()", () => {
       const requestUrlMock = jest.fn();
 
       beforeEach(() => {
@@ -245,34 +245,34 @@ describe("brevilabsClient", () => {
         setRequestUrlImpl(requestUrlMock);
       });
 
-      it("posts the query and documents to /rerank without a model, so the service's default reranker scores them, and returns its response", async () => {
-        const response = {
-          response: {
-            object: "list",
-            data: [{ index: 1, relevance_score: 0.71 }],
-            model: "rerank-3-lite",
-            usage: { total_tokens: 42 },
-          },
-          elapsed_time_ms: 120,
-        };
-        requestUrlMock.mockResolvedValue({ status: 200, json: response });
+      const question = {
+        type: "noul",
+        instructions: { ask: "Relevant?" },
+        criteria: { true: "Yes", false: "No" },
+      };
 
-        const result = await BrevilabsClient.getInstance().rerank("kowalczyk", [
-          "File: A",
-          "File: B",
-        ]);
+      it("posts the state and questions to /broca and returns the answer to each question", async () => {
+        requestUrlMock.mockResolvedValue({
+          status: 200,
+          json: { response: { answers: { 0: { noul: 0.91 } } }, elapsed_time_ms: 120 },
+        });
 
-        expect(result).toEqual(response);
+        const result = await BrevilabsClient.getInstance().broca(
+          { query: "kowalczyk" },
+          { 0: question }
+        );
+
+        expect(result).toEqual({ 0: { noul: 0.91 } });
         const request = requestUrlMock.mock.calls[0][0] as {
           url: string;
           body: string;
           headers: Record<string, string>;
         };
-        expect(new URL(request.url).pathname).toBe("/v1/rerank");
+        expect(new URL(request.url).pathname).toBe("/v1/broca");
         expect(request.headers.Authorization).toBe("Bearer license");
         expect(JSON.parse(request.body)).toEqual({
-          query: "kowalczyk",
-          documents: ["File: A", "File: B"],
+          state: { query: "kowalczyk" },
+          questions: { 0: question },
           user_id: "user-1",
         });
       });
@@ -280,17 +280,17 @@ describe("brevilabsClient", () => {
       it("rejects when the service answers with an HTTP error", async () => {
         requestUrlMock.mockResolvedValue({ status: 429, json: {} });
 
-        await expect(BrevilabsClient.getInstance().rerank("kowalczyk", [])).rejects.toThrow(
-          "HTTP error: 429"
-        );
+        await expect(
+          BrevilabsClient.getInstance().broca({ query: "kowalczyk" }, {})
+        ).rejects.toThrow("HTTP error: 429");
       });
 
       it("leaves a network failure as a rejected request", async () => {
         requestUrlMock.mockRejectedValue(new Error("offline"));
 
-        await expect(BrevilabsClient.getInstance().rerank("kowalczyk", [])).rejects.toThrow(
-          "offline"
-        );
+        await expect(
+          BrevilabsClient.getInstance().broca({ query: "kowalczyk" }, {})
+        ).rejects.toThrow("offline");
       });
     });
 

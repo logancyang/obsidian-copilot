@@ -36,6 +36,22 @@ describe("ByokSetupApi", () => {
   });
 
   describe("setupProvider()", () => {
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 records the built-in template a provider was created from", async () => {
+      const result = await api.setupProvider({
+        templateId: "ollama",
+        providerType: "openai-compatible",
+        displayName: "Ollama",
+        baseUrl: "http://localhost:11434/v1",
+        requiresApiKey: false,
+        models: [{ id: "llama3.2", displayName: "llama3.2" }],
+      });
+
+      expect(providers.get(result.providerId)!.origin).toEqual({
+        kind: "byok",
+        templateId: "ollama",
+      });
+    });
+
     it("creates a catalog-linked BYOK provider with its key and models and enrolls the models into the default backends", async () => {
       const result = await api.setupProvider({
         catalogProviderId: "anthropic",
