@@ -17,6 +17,7 @@ const ISSUE_980 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
+const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const WAITING_REPLY = Object.freeze({
   kind: "waiting" as const,
   text: "Bash: echo hi",
@@ -145,6 +146,21 @@ describe("AgentSessionIndex", () => {
         unread: true,
         reply: completed,
       });
+    });
+
+    it(`keeps a chat's latest message time, so a later record with an older time or none never moves it back, also after a reload (${ISSUE_1134})`, async () => {
+      const storage = makeStorage();
+      const index = new AgentSessionIndex(storage, INDEX_PATH);
+      await index.recordSession(entry({ lastMessageAtMs: 5_000 }));
+      await index.recordSession(entry({ lastMessageAtMs: 4_000, lastAccessedAtMs: 9_000 }));
+      await index.recordSession(entry({ lastAccessedAtMs: 9_500 }));
+      await index.flush();
+
+      const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
+      expect((await reloaded.getEntry("opencode", "s1"))?.lastMessageAtMs).toBe(5_000);
+
+      await reloaded.recordSession(entry({ lastMessageAtMs: 8_000 }));
+      expect((await reloaded.getEntry("opencode", "s1"))?.lastMessageAtMs).toBe(8_000);
     });
 
     it(`keeps the files a chat changed while unread when the chat is recorded again (${ISSUE_1064})`, async () => {
