@@ -70,10 +70,9 @@ function findVisible(widget: Element, { text: passage, copiesBefore }: ShownText
   let at = -1;
   for (let copy = 0; copy <= copiesBefore; copy++) {
     const next = text.indexOf(passage, at + 1);
-    if (next === -1) break;
+    if (next === -1) return null;
     at = next;
   }
-  if (at === -1) return null;
   const point = (offset: number, isEnd: boolean) => {
     const { node, start } = nodes.findLast((entry) =>
       isEnd ? entry.start < offset : entry.start <= offset
@@ -177,21 +176,21 @@ function renderedQuoteHighlights(
           const widget = widgetOver(this.cm, range);
           if (!widget) continue;
           const text = state.sliceDoc(range.from, range.to);
+          const markdown = [
+            state.sliceDoc(widget.from, range.from),
+            PASSAGE_START,
+            text,
+            PASSAGE_END,
+            state.sliceDoc(range.to, widget.to),
+          ].join("");
+          wanted.add(markdown);
+          const shown = this.shown.get(markdown);
+          if (shown === undefined) this.render(markdown);
+          if (!shown) continue;
+          // Copies hidden in the table's Markdown, such as a link's address, would shift a count taken from the source, but a cell being edited shows its passage as written. https://github.com/Brevilabs/obsidian-copilot-private/issues/1149
           const copiesBefore = state.sliceDoc(widget.from, range.from).split(text).length - 1;
-          let found = findVisible(widget.el, { text, copiesBefore });
-          if (!found) {
-            const markdown = [
-              state.sliceDoc(widget.from, range.from),
-              PASSAGE_START,
-              text,
-              PASSAGE_END,
-              state.sliceDoc(range.to, widget.to),
-            ].join("");
-            wanted.add(markdown);
-            const shown = this.shown.get(markdown);
-            if (shown) found = findVisible(widget.el, shown);
-            if (shown === undefined) this.render(markdown);
-          }
+          const found =
+            findVisible(widget.el, shown) ?? findVisible(widget.el, { text, copiesBefore });
           if (found) this.marked.set(range.id, found);
         }
         for (const markdown of this.shown.keys()) {
