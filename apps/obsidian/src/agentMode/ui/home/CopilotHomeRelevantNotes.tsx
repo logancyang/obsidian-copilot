@@ -41,7 +41,7 @@ export function RelevantNotesListButton({
         </Button>
       </PopoverTrigger>
       {/* The header is a size container, which the list's positioning takes for its frame though the browser does not,
-          so the list is drawn in the home's root and opens from the header's bottom, under its button.
+          so the list is drawn in the home's root and opens from the bottom of the header, which frames this anchor.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
       <PopoverAnchor className="tw-absolute tw-inset-x-2 tw-top-full" />
       <PopoverContent
