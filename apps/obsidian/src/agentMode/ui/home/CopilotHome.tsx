@@ -170,8 +170,11 @@ function CopilotHomeInternal({
 }: CopilotHomeProps) {
   const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
-  const activeSession = manager.getActiveSession();
-  const isLanding = !activeSession?.hasUserVisibleMessages();
+  // The home can render on its own before the view hands it the chat just made active, still empty while it loads, so it
+  // reads the chat it was handed; one that has closed since is no home, or the home's picks would apply to a dead chat.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  const activeSession = manager.getSession(sessionId);
+  const isLanding = activeSession?.hasUserVisibleMessages() === false;
   const chatLabel = useChatLabel(activeSession);
   const projectId = manager.getActiveProjectId();
   const project = useProject(projectId);
