@@ -176,7 +176,13 @@ export async function createCopilotSearchHome(
         ...(needsYou(chat, live) ? ["needs you"] : []),
       ].join(" · "),
       body: chat.reply?.text || null,
-      run: () => void plugin.loadChatById(chat.id).catch(reportFailure("open the chat")),
+      // The window closes onto the input of the chat it was opened from, which the picked chat replaces.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+      run: () =>
+        void plugin
+          .activateAgentView(false, true)
+          .then(() => plugin.loadChatById(chat.id))
+          .catch(reportFailure("open the chat")),
     };
   };
 
