@@ -243,6 +243,14 @@ function marked(): Array<[string, Element | null]> {
   return Array.from(ranges, (range) => [range.toString(), range.startContainer.parentElement]);
 }
 
+function renderLikeObsidian(markdown: string, el: HTMLElement): Promise<void> {
+  el.textContent = markdown
+    .replace(/\*\*/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1");
+  return Promise.resolve();
+}
+
 function nextMutation(target: Node): Promise<void> {
   return new Promise((resolve) =>
     new MutationObserver(() => resolve()).observe(target, { childList: true, subtree: true })
@@ -259,7 +267,10 @@ describe("noteQuoteHighlights", () => {
       installDOMRect();
       installHighlightRegistry();
     });
-    beforeEach(() => window.CSS.highlights.clear());
+    beforeEach(() => {
+      window.CSS.highlights.clear();
+      jest.mocked(MarkdownRenderer.renderMarkdown).mockImplementation(renderLikeObsidian);
+    });
 
     it("highlights each of the chat's quotes from an open note at its passage once the chat's quotes change", () => {
       const note = openNote("Plans/Launch.md", LAUNCH);
@@ -480,23 +491,40 @@ describe("noteQuoteHighlights", () => {
       expect(source.open).not.toHaveBeenCalled();
     });
 
-    it(`${ISSUE_1149} highlights a quote from a Live Preview table on the table's rendered text, at the copy matching its place in the table, until it leaves the chat`, () => {
+    it(`${ISSUE_1149} highlights a quote from a Live Preview table on the table's rendered text, at the copy matching its place in the table, until it leaves the chat`, async () => {
       const note = openRoster();
       const { setQuotes, extensions } = setUp([], [note.leaf]);
       install(note.cm, extensions);
 
+      const highlighted = nextHighlight();
       setQuotes([reviewedPlan]);
+      await highlighted;
       expect(marked()).toEqual([["launch plan", cellOf(note.cm, "Reviews the launch plan")]]);
 
       setQuotes([]);
       expect(marked()).toEqual([]);
     });
 
+    it(`${ISSUE_1149} highlights a table quote in its own row when a link address earlier in the table holds the same words`, async () => {
+      const linked = ROSTER.replace("| Name |", "| [Name](https://example.com/launch) |");
+      const note = openRoster("Team/Roster.md", linked);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      const highlighted = nextHighlight();
+      setQuotes([noteQuote("drafts", "launch", 5, "Team/Roster.md")]);
+      await highlighted;
+
+      expect(marked()).toEqual([["launch", cellOf(note.cm, "Drafts the launch plan")]]);
+    });
+
     it(`${ISSUE_1149} moves a table quote's highlight to the text Obsidian shows once it re-renders the quote's cell, skipping the text it hides`, async () => {
       const note = openRoster();
       const { setQuotes, extensions } = setUp([], [note.leaf]);
       install(note.cm, extensions);
+      const highlighted = nextHighlight();
       setQuotes([reviewedPlan]);
+      await highlighted;
       const cell = cellOf(note.cm, "Reviews the launch plan");
       const editing = document.createElement("div");
       editing.textContent = "Reviews the launch plan";
@@ -509,11 +537,13 @@ describe("noteQuoteHighlights", () => {
       expect(marked()).toEqual([["launch plan", editing]]);
     });
 
-    it(`${ISSUE_1149} opens a table quote's comment form at the end of its rendered text, and scrolls that text to the pane's center first when it is out of view`, () => {
+    it(`${ISSUE_1149} opens a table quote's comment form at the end of its rendered text, and scrolls that text to the pane's center first when it is out of view`, async () => {
       const note = openRoster();
       const { setQuotes, source, openAtPassage, extensions } = setUp([], [note.leaf]);
       install(note.cm, extensions);
+      const highlighted = nextHighlight();
       setQuotes([reviewedPlan]);
+      await highlighted;
       showInPane(note.cm, 0);
       const passageTop = { current: 240 };
       Range.prototype.getClientRects = () =>
@@ -538,9 +568,6 @@ describe("noteQuoteHighlights", () => {
     });
 
     it(`${ISSUE_1149} highlights a formatted table passage on the text Obsidian's renderer shows for it, at the copy matching its place in the table`, async () => {
-      jest.mocked(MarkdownRenderer.renderMarkdown).mockImplementation(async (markdown, el) => {
-        el.textContent = markdown.replace(/\*\*/g, "");
-      });
       const note = openRoster("Team/Brief.md", BRIEF, BRIEF_CELLS);
       const { setQuotes, extensions } = setUp([], [note.leaf]);
       install(note.cm, extensions);
@@ -562,11 +589,32 @@ describe("noteQuoteHighlights", () => {
       );
     });
 
-    it(`${ISSUE_1149} opens a table quote's comment form at the click on its highlighted text, not for a click beside it or on a link inside it`, () => {
+    it(`${ISSUE_1149} keeps a formatted table passage highlighted as written while its cell is edited and shows the Markdown`, async () => {
+      const note = openRoster("Team/Brief.md", BRIEF, BRIEF_CELLS);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      const highlighted = nextHighlight();
+      setQuotes([boldPlan]);
+      await highlighted;
+      const cell = cellOf(note.cm, "Reviews the launch plan and its checklist");
+      const editing = document.createElement("div");
+      editing.textContent = "Reviews the **launch** plan and [[Checklist|its checklist]]";
+
+      const rerendered = nextMutation(note.cm.contentDOM);
+      cell.hidden = true;
+      cell.after(editing);
+      await rerendered;
+
+      expect(marked()).toEqual([["**launch** plan", editing]]);
+    });
+
+    it(`${ISSUE_1149} opens a table quote's comment form at the click on its highlighted text, not for a click beside it or on a link inside it`, async () => {
       const note = openRoster();
       const { setQuotes, source, extensions } = setUp([], [note.leaf]);
       install(note.cm, extensions);
+      const highlighted = nextHighlight();
       setQuotes([reviewedPlan]);
+      await highlighted;
       Range.prototype.getClientRects = () =>
         [{ left: 80, right: 160, top: 240, bottom: 256 }] as never;
       const cell = cellOf(note.cm, "Reviews the launch plan");
