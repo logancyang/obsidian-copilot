@@ -8370,6 +8370,36 @@ describe("AgentSessionManager", () => {
         });
       });
 
+      it("keeps the chat shown and its project until a chat from another project has loaded, so nothing starts a chat in that project meanwhile, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        seedProjects("proj-fall");
+        const mgr = buildManager({
+          persistence: {
+            loadFile: jest.fn().mockResolvedValue({
+              backendId: "opencode",
+              projectId: "proj-fall",
+              messages: savedTurn,
+            }),
+          },
+        });
+        const shown = await createWorkedSession(mgr, undefined, GLOBAL_SCOPE);
+        const loadStarted = deferred();
+        const loadReleased = deferred();
+        ensureAgentsFileForDiscoverySpy.mockImplementationOnce(async () => {
+          loadStarted.resolve();
+          await loadReleased.promise;
+        });
+
+        const loading = mgr.loadSessionFromHistory(mockTFile({ path: "chat/Fall.md" }));
+        await loadStarted.promise;
+
+        expect(mgr.getActiveProjectId()).toBe(GLOBAL_SCOPE);
+        expect(mgr.getActiveSession()).toBe(shown);
+        loadReleased.resolve();
+        const loaded = await loading;
+        expect(mgr.getActiveSession()).toBe(loaded);
+        expect(mgr.getActiveProjectId()).toBe("proj-fall");
+      });
+
       it("reattaches a project chat to its project scope", async () => {
         seedProjects("proj-ctx");
         const replay = buildReplayingBackend();
@@ -8520,6 +8550,38 @@ describe("AgentSessionManager", () => {
     });
 
     describe("loadNativeSessionFromHistory()", () => {
+      it("keeps the chat shown and its project until a chat from another project has loaded, so nothing starts a chat in that project meanwhile, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        seedProjects("proj-fall");
+        const { manager, index } = buildHistoryHarness({
+          createBackendProcess: jest.fn(() => buildReplayingBackend().backend),
+        });
+        await index.recordSession({
+          backendId: "opencode",
+          sessionId: "fall-chat",
+          title: "Launch video plan",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+          projectId: "proj-fall",
+        });
+        const shown = await createWorkedSession(manager, "opencode", GLOBAL_SCOPE);
+        const loadStarted = deferred();
+        const loadReleased = deferred();
+        ensureAgentsFileForDiscoverySpy.mockImplementationOnce(async () => {
+          loadStarted.resolve();
+          await loadReleased.promise;
+        });
+
+        const loading = manager.loadNativeSessionFromHistory("opencode", "fall-chat");
+        await loadStarted.promise;
+
+        expect(manager.getActiveProjectId()).toBe(GLOBAL_SCOPE);
+        expect(manager.getActiveSession()).toBe(shown);
+        loadReleased.resolve();
+        const loaded = await loading;
+        expect(manager.getActiveSession()).toBe(loaded);
+        expect(manager.getActiveProjectId()).toBe("proj-fall");
+      });
+
       it(`clears the saved unread state of a chat opened after Copilot restarted, and keeps the summary saved before the restart as its messages load (${ISSUE_1059})`, async () => {
         jest.useFakeTimers();
         getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: false });
@@ -8952,7 +9014,7 @@ describe("AgentSessionManager", () => {
         expect(manager.getActiveSession()).toBe(first);
       });
 
-      it("rolls the active scope back when a cross-scope history load fails to resume", async () => {
+      it("keeps the chat shown and its project when a chat from another project fails to load", async () => {
         seedProjects("proj-rollback");
         const mgr = buildManager();
         await mgr.enterProject("proj-rollback");
