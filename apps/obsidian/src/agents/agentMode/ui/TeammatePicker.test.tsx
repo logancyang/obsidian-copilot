@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
 
 const mockSaveDefaultTeammate = jest.fn<void, [string | null]>();
@@ -75,13 +76,23 @@ describe("TeammatePicker", () => {
   beforeEach(() => jest.clearAllMocks());
 
   describe("TeammatePicker()", () => {
-    it(`names the picked teammate on a button with its face and a chevron, keeping the name whole (${ISSUE})`, () => {
+    it(`names the picked teammate on a button with its face and a chevron (${ISSUE})`, () => {
       renderPicker();
 
       const button = screen.getByRole("button", { name: "Maya" });
       expect(button.querySelector("img")).not.toBeNull();
       expect(button.querySelector("svg")).not.toBeNull();
-      expect(screen.getByText("Maya").classList.contains("tw-whitespace-nowrap")).toBe(true);
+    });
+
+    it(`keeps a name that fits in under half the line whole, however long the project name beside it, and cuts off a longer one at 45% of the line with the full name on hover (${ISSUE_1137})`, () => {
+      renderPicker();
+
+      const button = screen.getByRole("button", { name: "Maya" });
+      const name = screen.getByText("Maya");
+      expect(button.classList.contains("tw-shrink-0")).toBe(true);
+      expect(button.classList.contains("tw-max-w-[45%]")).toBe(true);
+      expect(name.classList.contains("tw-truncate")).toBe(true);
+      expect(name.getAttribute("title")).toBe("Maya");
     });
 
     it(`opens a menu of every teammate with its description and a check on the picked one, then New teammate (${ISSUE})`, () => {

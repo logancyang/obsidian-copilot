@@ -69,6 +69,24 @@ export interface CopilotHomeFeatures {
     teammateTitle: (teammate: Teammate) => string;
     focusInput: () => void;
   }>;
+  ProjectPicker: React.ComponentType<{
+    projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    archivedProjects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    projectId: string;
+    onPick: (projectId: string | null) => void;
+    focusInput: () => void;
+    onViewArchived: (onClosed: () => void) => void;
+  }>;
+  useNewChatProject: (
+    manager: Manager,
+    chat: { sessionId: string; chatInputId: string; isLanding: boolean }
+  ) => {
+    projectId: string;
+    pick: (projectId: string | null) => void;
+    projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    archivedProjects: readonly NonNullable<AgentChatViewProps["project"]>[];
+  };
+  openArchivedProjects: (app: AgentChatViewProps["plugin"]["app"], onClosed: () => void) => void;
   ReleaseUpdate: React.ComponentType<{ currentVersion: string; visible: boolean }>;
   // A chat reopened in a project keeps the project's sources folder and context before the home can show the project:
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -128,6 +146,9 @@ function CopilotHomeInternal({
     useTeammates,
     useProfile,
     TeammatePicker,
+    ProjectPicker,
+    useNewChatProject,
+    openArchivedProjects,
     ReleaseUpdate,
     useProject,
     useProjectNames,
@@ -149,6 +170,7 @@ function CopilotHomeInternal({
   const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
+  const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });
   const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
   const { running } = chatData.live;
   // A message sent in a chat archived by hand unarchives it in its note, which the list reads a moment later, and
@@ -283,6 +305,7 @@ function CopilotHomeInternal({
           project={project.project}
           projectFolderPath={project.folderPath}
           projectMissing={false}
+          hintProjectName={isLanding ? projectNamesById[newChatProject.projectId] : undefined}
           controls={chatControls}
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
@@ -355,6 +378,14 @@ function CopilotHomeInternal({
                   openProfile={profile.open}
                   locked={profile.lockedRoster}
                   teammateTitle={teammateTitle}
+                  focusInput={focusInput}
+                />
+                <ProjectPicker
+                  projects={newChatProject.projects}
+                  archivedProjects={newChatProject.archivedProjects}
+                  onViewArchived={(onClosed) => openArchivedProjects(plugin.app, onClosed)}
+                  projectId={newChatProject.projectId}
+                  onPick={newChatProject.pick}
                   focusInput={focusInput}
                 />
               </div>
