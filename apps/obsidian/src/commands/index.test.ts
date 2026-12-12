@@ -71,6 +71,23 @@ describe("commands", () => {
       expect(command?.name).not.toBe(COMMAND_NAMES[COMMAND_IDS.NEW_AGENT_CHAT]);
     });
 
+    it("registers a command that opens the Miyo Map on every device", async () => {
+      jest.mocked(isDesktopRuntime).mockReturnValue(false);
+      const commands: Command[] = [];
+      const plugin = {
+        addCommand: jest.fn((command: Command) => commands.push(command)),
+        openMiyoMap: jest.fn(async () => undefined),
+        app: { workspace: { getActiveFile: jest.fn(() => null) } },
+      } as unknown as CopilotPlugin;
+
+      registerCommands(plugin, jest.fn());
+
+      const command = commands.find(({ id }) => id === COMMAND_IDS.OPEN_MIYO_MAP);
+      expect(command).toMatchObject({ name: "Open Miyo Map", icon: "map" });
+      await command?.callback?.();
+      expect(plugin.openMiyoMap).toHaveBeenCalledTimes(1);
+    });
+
     it("registers a command that opens the Copilot Navigator in Copilot Chat on desktop only, under the id hotkeys for the Navigator sidebar were bound to, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
       const register = (): { commands: Command[]; plugin: CopilotPlugin } => {
         const commands: Command[] = [];

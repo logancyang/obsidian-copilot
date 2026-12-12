@@ -17,10 +17,16 @@ export const CHAT_AGENT_VIEWTYPE = "copilot-agent-chat-view";
 export const SESSIONS_SIDEBAR_VIEWTYPE = "copilot-agent-sessions-sidebar";
 export const AGENT_CHAT_MODE = "agent";
 export const RELEVANT_NOTES_VIEWTYPE = "copilot-relevant-notes-view";
+export const MIYO_MAP_VIEWTYPE = "copilot-miyo-map-view";
 export const PLAN_PREVIEW_VIEW_TYPE = "copilot-plan-preview-view";
 export const TURN_DIFF_VIEW_TYPE = "copilot-turn-diff-view";
 export const APPLY_VIEW_TYPE = "obsidian-copilot-apply-view";
-export const SHARED_VIEW_TYPES = [CHAT_VIEWTYPE, APPLY_VIEW_TYPE, RELEVANT_NOTES_VIEWTYPE] as const;
+export const SHARED_VIEW_TYPES = [
+  CHAT_VIEWTYPE,
+  APPLY_VIEW_TYPE,
+  RELEVANT_NOTES_VIEWTYPE,
+  MIYO_MAP_VIEWTYPE,
+] as const;
 export const DESKTOP_VIEW_TYPES = [
   ...SHARED_VIEW_TYPES,
   CHAT_AGENT_VIEWTYPE,
@@ -362,6 +368,7 @@ export const COMMAND_IDS = {
   OPEN_AGENT_CHAT_WINDOW: "agent-chat-open-window",
   OPEN_AGENT_SESSIONS_SIDEBAR: "agent-sessions-sidebar-open",
   OPEN_RELEVANT_NOTES_VIEW: "open-relevant-notes-view",
+  OPEN_MIYO_MAP: "open-miyo-map",
   TOGGLE_COPILOT_CHAT_WINDOW: "chat-toggle-window",
   TOGGLE_AGENT_CHAT_WINDOW: "agent-chat-toggle-window",
   ADD_SELECTION_TO_CHAT_CONTEXT: "add-selection-to-chat-context",
@@ -392,6 +399,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   [COMMAND_IDS.OPEN_AGENT_CHAT_WINDOW]: "Open Copilot Chat window",
   [COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR]: "Open Copilot Navigator",
   [COMMAND_IDS.OPEN_RELEVANT_NOTES_VIEW]: "Open Relevant Notes",
+  [COMMAND_IDS.OPEN_MIYO_MAP]: "Open Miyo Map",
   [COMMAND_IDS.TOGGLE_COPILOT_CHAT_WINDOW]: "Toggle Copilot Quick Chat window",
   [COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW]: "Toggle Copilot Chat window",
   [COMMAND_IDS.ADD_SELECTION_TO_CHAT_CONTEXT]: "Add note selection to chat",
@@ -416,6 +424,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, string>> = {
   [COMMAND_IDS.OPEN_AGENT_CHAT_WINDOW]: COPILOT_AGENT_ICON_ID,
   [COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR]: "panel-left",
   [COMMAND_IDS.OPEN_RELEVANT_NOTES_VIEW]: "files",
+  [COMMAND_IDS.OPEN_MIYO_MAP]: "map",
   [COMMAND_IDS.TOGGLE_COPILOT_CHAT_WINDOW]: "message-square",
   [COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW]: COPILOT_AGENT_ICON_ID,
   [COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION]: "history",

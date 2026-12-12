@@ -116,6 +116,7 @@ import {
   CHAT_AGENT_VIEWTYPE,
   CHAT_VIEWTYPE,
   PLAN_PREVIEW_VIEW_TYPE,
+  MIYO_MAP_VIEWTYPE,
   RELEVANT_NOTES_VIEWTYPE,
   SESSIONS_SIDEBAR_VIEWTYPE,
   TURN_DIFF_VIEW_TYPE,
@@ -285,6 +286,39 @@ describe("main", () => {
         await plugin.openCopilotNavigator();
 
         expect(view.eventTarget.consumePendingOpenNavigator()).toBe(true);
+      });
+    });
+
+    describe("openMiyoMap()", () => {
+      it("opens the Map as a main tab, whatever area Copilot's own views open in", async () => {
+        const leaf = { setViewState: jest.fn(async () => undefined) };
+        const getLeaf = jest.fn(() => leaf);
+        const revealLeaf = jest.fn();
+        const plugin = createPluginUnderTest([]);
+        Object.assign(plugin, {
+          app: { workspace: { getLeavesOfType: jest.fn(() => []), getLeaf, revealLeaf } },
+        });
+
+        await plugin.openMiyoMap();
+
+        expect(getLeaf).toHaveBeenCalledWith("tab");
+        expect(leaf.setViewState).toHaveBeenCalledWith({ type: MIYO_MAP_VIEWTYPE, active: true });
+        expect(revealLeaf).toHaveBeenCalledWith(leaf);
+      });
+
+      it("reveals the Map where the user left it instead of opening a second one", async () => {
+        const leaf = {};
+        const getLeaf = jest.fn();
+        const revealLeaf = jest.fn();
+        const plugin = createPluginUnderTest([]);
+        Object.assign(plugin, {
+          app: { workspace: { getLeavesOfType: jest.fn(() => [leaf]), getLeaf, revealLeaf } },
+        });
+
+        await plugin.openMiyoMap();
+
+        expect(getLeaf).not.toHaveBeenCalled();
+        expect(revealLeaf).toHaveBeenCalledWith(leaf);
       });
     });
 
@@ -746,6 +780,7 @@ describe("main", () => {
           CHAT_VIEWTYPE,
           APPLY_VIEW_TYPE,
           RELEVANT_NOTES_VIEWTYPE,
+          MIYO_MAP_VIEWTYPE,
         ]);
         expect(openRegisteredView(CHAT_VIEWTYPE)).toBeInstanceOf(StartupLoadingView);
       });
@@ -761,6 +796,7 @@ describe("main", () => {
           CHAT_VIEWTYPE,
           APPLY_VIEW_TYPE,
           RELEVANT_NOTES_VIEWTYPE,
+          MIYO_MAP_VIEWTYPE,
           CHAT_AGENT_VIEWTYPE,
           SESSIONS_SIDEBAR_VIEWTYPE,
           PLAN_PREVIEW_VIEW_TYPE,
@@ -768,7 +804,7 @@ describe("main", () => {
         ]);
       });
 
-      it("opens the real chat view and registers commands and the ribbon icon once startup finishes", async () => {
+      it("opens the real chat view and registers commands and the ribbon icons once startup finishes", async () => {
         const { plugin, registrations, finishStartup, openRegisteredView } = createLoadingPlugin();
 
         plugin.onload();
@@ -777,7 +813,10 @@ describe("main", () => {
         expect(plugin.isStarted()).toBe(true);
         expect(openRegisteredView(CHAT_VIEWTYPE)).toBeInstanceOf(CopilotView);
         expect(registrations.addCommand).toHaveBeenCalled();
-        expect(registrations.addRibbonIcon).toHaveBeenCalledTimes(1);
+        expect(registrations.addRibbonIcon.mock.calls.map(([, title]) => title as string)).toEqual([
+          "Open Copilot Quick Chat",
+          "Open Miyo Map",
+        ]);
         expect(registrations.registerObsidianProtocolHandler).toHaveBeenCalledTimes(1);
       });
 
