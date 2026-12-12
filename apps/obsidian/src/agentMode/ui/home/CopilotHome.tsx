@@ -440,12 +440,13 @@ function CopilotHomeInternal({
         ))
       }
       onKeyDown={(event) => {
-        // A menu inside the page closes on Escape first and marks the key handled, so only a free Escape goes back.
+        // A menu inside the page closes on Escape first and marks the key handled, so only a free Escape goes back. On the
+        // home it goes nowhere: Obsidian's own Escape would hand the keyboard to the page.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-        if (event.key !== "Escape" || event.defaultPrevented || view.page === "home") return;
+        if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
-        goBack();
+        if (view.page !== "home") goBack();
       }}
     >
       {profile.cover(

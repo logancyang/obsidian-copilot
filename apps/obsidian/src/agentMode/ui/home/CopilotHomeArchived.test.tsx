@@ -380,6 +380,24 @@ describe("CopilotHomeArchived", () => {
       expect(rowTitles(third)).toHaveLength(50);
     });
 
+    it(`gives a step far out of view the height of its 30px rows once the pane turns short, and of its 44px rows once the pane is tall again, so a long archive keeps its length as the layout switches (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
+      const { rerender } = renderArchived({ chats: manyArchived(150) });
+      openArchive();
+      act(() => setInView(archivedSteps()[0], true));
+      const first = archivedSteps()[0];
+
+      act(() => setInView(first, false));
+      expect(first.style.height).toBe("0px");
+      rerender({ oneLine: true });
+      expect(first.style.height).toBe("1500px");
+
+      act(() => setInView(first, true));
+      act(() => setInView(first, false));
+      expect(first.style.height).toBe("0px");
+      rerender({ oneLine: false });
+      expect(first.style.height).toBe("2200px");
+    });
+
     it(`puts the keyboard on the next row when the focused row leaves from the end of a step and the next row moves up into that step (${ISSUE_1134})`, () => {
       const chats = manyArchived(60);
       const { rerender } = renderArchived({ chats });

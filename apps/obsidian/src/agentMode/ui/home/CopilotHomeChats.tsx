@@ -78,6 +78,7 @@ interface HomeChatStepProps {
   renderCard: (item: ChatHistoryItem) => React.ReactElement;
   onNearView: (() => void) | undefined;
   oneLine: boolean;
+  rowPx?: number;
 }
 
 // Thousands of loaded cards make each scroll and each new step stall, so a step far out of view keeps only its height
@@ -90,11 +91,14 @@ function HomeChatStep({
   renderCard,
   onNearView,
   oneLine,
+  rowPx = ONE_LINE_ROW_PX,
 }: HomeChatStepProps): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const oneLineRef = useRef(oneLine);
-  oneLineRef.current = oneLine;
-  const [rest, setRest] = useState<{ height: number; oneLine: boolean } | null>(null);
+  const layoutRef = useRef({ oneLine, rowPx });
+  layoutRef.current = { oneLine, rowPx };
+  const [rest, setRest] = useState<{ height: number; oneLine: boolean; rowPx: number } | null>(
+    null
+  );
   const [nearView, setNearView] = useState(false);
   useEffect(() => {
     if (nearView) onNearView?.();
@@ -109,7 +113,7 @@ function HomeChatStep({
         setNearView(near);
         if (near) setRest(null);
         else if (![step, step.previousElementSibling, step.nextElementSibling].some(holdsUser)) {
-          setRest({ height: step.offsetHeight, oneLine: oneLineRef.current });
+          setRest({ height: step.offsetHeight, ...layoutRef.current });
         }
       },
       { root: step.closest("[data-recent-chat-list]"), rootMargin: "100% 0px" }
@@ -120,8 +124,13 @@ function HomeChatStep({
   // A step measured before the pane crossed the short-pane height holds the other layout's height; one-line rows have
   // a fixed height, and a step of cards measures itself again as it nears the view.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+  // Archived rows are one line at either height, 44px in a tall pane. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   const restHeight =
-    rest === null ? null : rest.oneLine === oneLine ? rest.height : items.length * ONE_LINE_ROW_PX;
+    rest === null
+      ? null
+      : rest.oneLine === oneLine && rest.rowPx === rowPx
+        ? rest.height
+        : items.length * rowPx;
   return (
     <div
       ref={ref}
@@ -203,6 +212,7 @@ export function HomeChatSteps({
   items,
   renderCard,
   oneLine,
+  rowPx,
 }: HomeChatStepsProps): React.ReactElement {
   const [shownCount, setShownCount] = useState(STEP);
   const showNextStep = useCallback(() => setShownCount((count) => count + STEP), []);
@@ -219,6 +229,7 @@ export function HomeChatSteps({
             step === stepCount - 1 && shown.length < items.length ? showNextStep : undefined
           }
           oneLine={oneLine}
+          rowPx={rowPx}
         />
       ))}
     </>
@@ -263,19 +274,31 @@ export function CopilotHomeChats({
     (id: string) => void onSetChatArchived(id, true),
     [onSetChatArchived]
   );
-  const lastFocusRef = useRef<{ id: string; index: number; doc: Document } | null>(null);
+  const lastFocusRef = useRef<{
+    id: string;
+    index: number;
+    doc: Document;
+    control: HTMLElement;
+  } | null>(null);
   // A confirm dialog takes the keyboard from the card and hands it to the page body when it closes, before the chats it
   // removed leave. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   useLayoutEffect(() => {
     const last = lastFocusRef.current;
     if (!last || last.doc.activeElement !== last.doc.body) return;
-    if (listed.some((item) => item.id === last.id)) return;
-    const next = listed[Math.min(last.index, listed.length - 1)];
-    const card = Array.from(
-      listRef.current?.querySelectorAll<HTMLElement>("[data-recent-chat-card]") ?? []
-    ).find((card) => card.dataset.recentChatCard === next?.id);
-    const open = card?.querySelector<HTMLElement>(":scope > button");
-    if (open) open.focus();
+    const stays = listed.some((item) => item.id === last.id);
+    // A chat that changes groups on the home is drawn anew in its new group, which drops the control that held the
+    // keyboard. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+    if (stays && last.control.isConnected) return;
+    const next = stays ? last : listed[Math.min(last.index, listed.length - 1)];
+    const card = listRef.current && findCard(listRef.current, next?.id);
+    const label = stays && last.control.getAttribute("aria-label");
+    const control =
+      (label &&
+        Array.from(card?.querySelectorAll<HTMLElement>("button") ?? []).find(
+          (button) => button.getAttribute("aria-label") === label
+        )) ||
+      card?.querySelector<HTMLElement>(":scope > button");
+    if (control) control.focus();
     else onFocusLost();
   }, [listed, onFocusLost]);
   const onFocusLostRef = useRef(onFocusLost);
@@ -324,7 +347,12 @@ export function CopilotHomeChats({
     const card = event.target.closest<HTMLElement>("[data-recent-chat-card]");
     const index = listed.findIndex((item) => item.id === card?.dataset.recentChatCard);
     if (index !== -1) {
-      lastFocusRef.current = { id: listed[index].id, index, doc: event.target.ownerDocument };
+      lastFocusRef.current = {
+        id: listed[index].id,
+        index,
+        doc: event.target.ownerDocument,
+        control: event.target as HTMLElement,
+      };
     }
   };
   const tinted = (item: ChatHistoryItem) => (
