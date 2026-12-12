@@ -122,5 +122,24 @@ describe("RenameChatModal", () => {
         await act(async () => ReactModal.prototype.onClose.call(modal));
       });
     });
+
+    describe("onClose()", () => {
+      it("empties the dialog and then tells the caller it closed, however it was closed", async () => {
+        let childrenWhenClosed: number | undefined;
+        const modal: RenameChatModal = new RenameChatModal(
+          new App(),
+          "Plan the fall launch",
+          jest.fn(),
+          () => (childrenWhenClosed = modal.contentEl.childElementCount)
+        );
+        modal.contentEl.empty = () => modal.contentEl.replaceChildren();
+        await act(async () => ReactModal.prototype.onOpen.call(modal));
+        expect(modal.contentEl.childElementCount).toBeGreaterThan(0);
+
+        await act(async () => RenameChatModal.prototype.onClose.call(modal));
+
+        expect(childrenWhenClosed).toBe(0);
+      });
+    });
   });
 });

@@ -134,6 +134,21 @@ describe("chatHistoryMerge", () => {
       ]);
     });
 
+    it("lists each chat's last message time from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)", () => {
+      const merged = mergeChatHistoryItems(
+        [{ item: mdItem({ id: "saved.md" }), backendId: "opencode", sessionId: "s1" }],
+        [
+          nativeEntry({ sessionId: "s1", lastMessageAtMs: 6_000 }),
+          nativeEntry({ sessionId: "s2", lastMessageAtMs: 8_000 }),
+        ]
+      );
+
+      expect(merged.map(({ id, lastMessageAt }) => ({ id, lastMessageAt }))).toEqual([
+        { id: "saved.md", lastMessageAt: 6_000 },
+        { id: buildNativeChatId("opencode", "s2"), lastMessageAt: 8_000 },
+      ]);
+    });
+
     it("lists the files each unread chat changed from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1064)", () => {
       const changedFiles = [{ path: "Budget.md", status: "modified" as const }];
       const merged = mergeChatHistoryItems(

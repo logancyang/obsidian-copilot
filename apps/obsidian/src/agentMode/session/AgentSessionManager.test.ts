@@ -26,6 +26,7 @@ import {
   type ChatStateKey,
 } from "./chatExtension";
 import { GLOBAL_SCOPE } from "./scope";
+import { EVERY_CHAT_SCOPE } from "./types";
 import {
   getSettings as mockedGetSettings,
   setSettings as mockedSetSettings,
@@ -195,6 +196,7 @@ type MockSessionStatus =
 
 interface MockDisplayMessage {
   message: string;
+  timestamp?: { epoch: number } | null;
   fileChanges?: TurnFileChange[];
 }
 
@@ -943,6 +945,7 @@ function makeIndexStorage() {
 }
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
@@ -6918,6 +6921,47 @@ describe("AgentSessionManager", () => {
           "Shelved pinned chat",
           "Shelved project chat",
         ]);
+      });
+
+      it(`lists every chat, archived projects' chats included, for the every-chat scope (${ISSUE_1134})`, async () => {
+        seedProjectRecords([{ id: "shelved", archivedAt: 9_000 }]);
+        const { manager } = buildHistoryHarness({
+          files: {
+            "chats/agent__global.md": { epoch: 1_000, topic: "Global chat", backendId: "opencode" },
+            "chats/agent__shelved.md": {
+              epoch: 1_000,
+              topic: "Shelved project chat",
+              backendId: "opencode",
+              projectId: "shelved",
+            },
+          },
+        });
+
+        const titles = (await manager.getChatHistoryItems(EVERY_CHAT_SCOPE)).map((i) => i.title);
+
+        expect(titles.sort()).toEqual(["Global chat", "Shelved project chat"]);
+      });
+
+      it(`lists the time of a chat's last message, sent or replied, and not when it was last opened (${ISSUE_1134})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { active, background } = await createActiveAndBackgroundSessions(mgr);
+        getSessionTestHandle(background).setMessages(
+          [
+            { message: "What is the launch budget?", timestamp: { epoch: 3_000 } },
+            { message: "The budget is $8k.", timestamp: { epoch: 4_000 } },
+          ],
+          true
+        );
+        await jest.advanceTimersByTimeAsync(2000);
+
+        mgr.setActiveSession(background.internalId);
+        mgr.setActiveSession(active.internalId);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const item = (await mgr.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(background)
+        );
+        expect(item?.lastMessageAt).toBe(4_000);
       });
 
       it("de-duplicates hidden-folder chats via the adapter frontmatter fallback", async () => {
