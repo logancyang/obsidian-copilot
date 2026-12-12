@@ -38,7 +38,7 @@ export function AgentChatHeader({
     </span>
   );
   return (
-    <div className={cn(CHAT_HEADER_CLASS, "tw-@container/chat-header")}>
+    <div className={cn(CHAT_HEADER_CLASS, "tw-relative tw-@container/chat-header")}>
       {onLeaveBreadcrumb ? (
         <Button
           variant="ghost2"
