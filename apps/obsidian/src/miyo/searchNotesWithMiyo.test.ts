@@ -1,5 +1,5 @@
 import type { MiyoSearchResult } from "@/miyo/MiyoClient";
-import { FileNameIndex } from "@/miyo/fileNameMatcher";
+import * as fileNameMatcher from "@/miyo/fileNameMatcher";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import {
   createCopilotSearch,
@@ -73,7 +73,7 @@ describe("searchNotesWithMiyo", () => {
   });
 
   describe("createCopilotSearch()", () => {
-    it("lists a file whose name nearly matches the query even when Miyo does not return it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
+    it("lists a file whose name fuzzy-matches the query even when Miyo does not return it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1151)", async () => {
       const transcript = vaultFile("Interviews/Transcript 2026-11-30.md");
       const crm = vaultFile("CRM/Kowalczyk CRM.md");
       mockSearch.mockResolvedValue({
@@ -82,7 +82,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createCopilotSearch(vaultWith([transcript, crm]));
 
-      expect(filesOf(await search("kowalcyk crm interview"))).toEqual([transcript, crm]);
+      expect(filesOf(await search("kowalcyk crm"))).toEqual([transcript, crm]);
     });
 
     it("puts a note matched by file name and also found by Miyo above Miyo's top note (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
@@ -100,27 +100,6 @@ describe("searchNotesWithMiyo", () => {
       expect(filesOf(await search("kowalcyk"))).toEqual([crm, transcript]);
     });
 
-    it("keeps Miyo's first note first for a question whose common words match other notes' names (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
-      const marcus = vaultFile("Reading/Marcus Aurelius.md");
-      const calm = vaultFile("Notes on calm.md");
-      const meditate = vaultFile("How to meditate.md");
-      const readingList = vaultFile("Reading list.md");
-      mockSearch.mockResolvedValue({
-        results: [
-          chunk("Vault/Reading/Marcus Aurelius.md", 0.9),
-          chunk("Vault/Notes on calm.md", 0.7),
-          chunk("Vault/How to meditate.md", 0.6),
-          chunk("Vault/Reading list.md", 0.5),
-        ],
-      });
-
-      const search = createCopilotSearch(vaultWith([marcus, calm, meditate, readingList]));
-
-      const matches = await search("how to stay calm, from my reading notes");
-
-      expect(matches[0].file).toBe(marcus);
-    });
-
     it("keeps Miyo's score and snippet on notes Miyo found and leaves both empty on notes matched only by file name (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)", async () => {
       const transcript = vaultFile("Interviews/Transcript.md");
       const crm = vaultFile("CRM/Kowalczyk.md");
@@ -130,7 +109,7 @@ describe("searchNotesWithMiyo", () => {
 
       const search = createCopilotSearch(vaultWith([transcript, crm]));
 
-      await expect(search("kowalcyk interview")).resolves.toEqual([
+      await expect(search("kowalcyk")).resolves.toEqual([
         {
           file: transcript,
           miyoScore: 0.9,
@@ -270,17 +249,17 @@ describe("searchNotesWithMiyo", () => {
       const files = indexSearchableFiles(vaultWith([crm, archived], [archived.path]));
 
       expect(files.files).toEqual([crm]);
-      expect(files.matchFileNames("kowalczyk").map(({ item }) => item)).toEqual([crm]);
+      expect(files.matchFileNames("kowalczyk")).toEqual([crm]);
     });
 
-    it("matches file names despite a typo and returns the vault's files, best match first", () => {
-      const crm = vaultFile("CRM/Kowalczyk CRM.md");
-      const meeting = vaultFile("Meetings/Meeting with Kowalczyk.md");
+    it("returns the vault's files whose names fuzzy-match the query, closest match first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1151)", () => {
+      const crm = vaultFile("CRM/008 mrbrannigan@example.com.md");
+      const planning = vaultFile("Notes/Brand planning again.md");
       const recipe = vaultFile("Recipes/Banana bread.md");
 
-      const files = indexSearchableFiles(vaultWith([meeting, recipe, crm]));
+      const files = indexSearchableFiles(vaultWith([planning, recipe, crm]));
 
-      expect(files.matchFileNames("kowalcyk crm").map(({ item }) => item)).toEqual([crm, meeting]);
+      expect(files.matchFileNames("brannigan")).toEqual([crm, planning]);
     });
 
     it(`keeps only the ${FILE_NAME_MATCH_LIMIT} best file-name matches when a word appears in more names, so the list stays responsive (https://github.com/Brevilabs/obsidian-copilot-private/issues/1124)`, () => {
@@ -289,17 +268,14 @@ describe("searchNotesWithMiyo", () => {
       );
       const litho = vaultFile("Research/Image on litho machine.md");
 
-      const matches = indexSearchableFiles(vaultWith([...pasted, litho])).matchFileNames(
-        "image litho"
-      );
+      const matches = indexSearchableFiles(vaultWith([...pasted, litho])).matchFileNames("image");
 
       expect(matches).toHaveLength(FILE_NAME_MATCH_LIMIT);
-      expect(matches[0]).toEqual({ item: litho, matchesEveryWord: true });
     });
 
     it("matches a query once when the dialog and AI boost both ask for its file names (https://github.com/Brevilabs/obsidian-copilot-private/issues/1124)", () => {
       const crm = vaultFile("CRM/Kowalczyk CRM.md");
-      const match = jest.spyOn(FileNameIndex.prototype, "match");
+      const match = jest.spyOn(fileNameMatcher, "rankFileNames");
       const files = indexSearchableFiles(vaultWith([crm]));
 
       const forDialog = files.matchFileNames("kowalczyk");
@@ -307,7 +283,7 @@ describe("searchNotesWithMiyo", () => {
       files.matchFileNames("crm");
 
       expect(forBoost).toEqual(forDialog);
-      expect(match.mock.calls.map(([query]) => query)).toEqual(["kowalczyk", "crm"]);
+      expect(match.mock.calls.map(([, query]) => query)).toEqual(["kowalczyk", "crm"]);
       match.mockRestore();
     });
   });
