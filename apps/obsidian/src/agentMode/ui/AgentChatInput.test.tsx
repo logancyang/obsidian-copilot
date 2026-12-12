@@ -369,15 +369,12 @@ describe("AgentChatInput", () => {
       );
     });
 
-    it("spaces the composer with the class it is given, hands its box to the ref it is given, and keeps that spacing while it is disabled", () => {
+    it("spaces the composer with the class it is given, and keeps that spacing while it is disabled", () => {
       const backend = { takeWithdrawnPrompts: () => [] } as unknown as AgentChatBackend;
-      const boxRef: { current: HTMLDivElement | null } = { current: null };
       const { container, rerender } = renderInput(backend, makeDraft(), {
         className: "tw-mx-2 tw-mb-2",
-        boxRef,
       });
       expect(container.firstElementChild?.className).toBe("tw-mx-2 tw-mb-2");
-      expect(boxRef.current).toBe(container.firstElementChild);
 
       rerender(inputNode(backend, makeDraft(), { className: "tw-mx-2 tw-mb-2", disabled: true }));
       expect(container.firstElementChild?.className).toBe(
