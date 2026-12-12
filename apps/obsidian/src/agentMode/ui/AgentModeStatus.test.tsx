@@ -13,6 +13,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 let descriptor: BackendDescriptor;
+const opencodeDescriptor = { id: "opencode", displayName: "OpenCode" } as BackendDescriptor;
 
 let installState: ReturnType<BackendDescriptor["getInstallState"]> = {
   kind: "ready",
@@ -22,7 +23,8 @@ let authState: BackendAuthUiState;
 let managedInstallState: ReturnType<NonNullable<BackendDescriptor["managedInstall"]>["getState"]>;
 
 jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
-  findBackendDescriptor: (id: string) => (descriptor.id === id ? descriptor : undefined),
+  findBackendDescriptor: (id: string) =>
+    [descriptor, opencodeDescriptor].find((candidate) => candidate.id === id),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
   useSessionBackendDescriptor: () => descriptor,
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
@@ -92,10 +94,11 @@ describe("AgentModeStatus", () => {
         "Claude Code 2.1.205 is not supported. Copilot requires Claude Code 2.1.206 or newer. Update Claude Code with: npm install -g @anthropic-ai/claude-code";
       const manager = {
         subscribe: jest.fn(() => () => {}),
-        getLastError: jest.fn(() => error),
+        getLastError: jest.fn(() => ({ backendId: "claude", message: error })),
         hasHeldConfigChange: jest.fn(() => false),
         isBackendRestartPending: jest.fn(() => false),
-        getOrCreateActiveSession: jest.fn().mockResolvedValue({}),
+        getIsStarting: jest.fn(() => false),
+        createSession: jest.fn().mockResolvedValue({}),
       } as unknown as AgentSessionManager;
       const plugin = { app: {} } as unknown as CopilotPlugin;
 
@@ -105,8 +108,64 @@ describe("AgentModeStatus", () => {
       expect(screen.getByText("Claude ran into a problem")).toBeTruthy();
       expect(screen.getByText(error)).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-      expect(manager.getOrCreateActiveSession).toHaveBeenCalledTimes(1);
+      expect(manager.createSession).toHaveBeenCalledTimes(1);
       expect(screen.queryByText("Error — click Retry")).toBeNull();
+    });
+
+    it("names the agent that failed to start, not the open chat's agent (https://github.com/Brevilabs/obsidian-copilot-private/issues/1117)", () => {
+      const message = "Enable a model for OpenCode in Copilot's model settings to start a chat.";
+      const manager = {
+        subscribe: jest.fn(() => () => {}),
+        getLastError: jest.fn(() => ({ backendId: "opencode", message })),
+        hasHeldConfigChange: jest.fn(() => false),
+        isBackendRestartPending: jest.fn(() => false),
+        getIsStarting: jest.fn(() => false),
+      } as unknown as AgentSessionManager;
+      const plugin = { app: {} } as unknown as CopilotPlugin;
+
+      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+
+      expect(screen.getByText("OpenCode ran into a problem")).toBeTruthy();
+      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.queryByText("Claude ran into a problem")).toBeNull();
+    });
+
+    it("Retry starts a new chat on the agent that failed, not the open chat's agent (https://github.com/Brevilabs/obsidian-copilot-private/issues/1117)", () => {
+      const manager = {
+        subscribe: jest.fn(() => () => {}),
+        getLastError: jest.fn(() => ({ backendId: "opencode", message: "OpenCode failed." })),
+        hasHeldConfigChange: jest.fn(() => false),
+        isBackendRestartPending: jest.fn(() => false),
+        getIsStarting: jest.fn(() => false),
+        getOrCreateActiveSession: jest.fn().mockResolvedValue({}),
+        createSession: jest.fn().mockResolvedValue({}),
+      } as unknown as AgentSessionManager;
+      const plugin = { app: {} } as unknown as CopilotPlugin;
+
+      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(manager.createSession).toHaveBeenCalledWith("opencode");
+      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+    });
+
+    it("disables Retry while a chat is starting so a second click cannot open a duplicate chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1117)", () => {
+      const manager = {
+        subscribe: jest.fn(() => () => {}),
+        getLastError: jest.fn(() => ({ backendId: "opencode", message: "OpenCode failed." })),
+        hasHeldConfigChange: jest.fn(() => false),
+        isBackendRestartPending: jest.fn(() => false),
+        getIsStarting: jest.fn(() => true),
+        createSession: jest.fn().mockResolvedValue({}),
+      } as unknown as AgentSessionManager;
+      const plugin = { app: {} } as unknown as CopilotPlugin;
+
+      render(<AgentModeStatus manager={manager} plugin={plugin} onInstallClick={jest.fn()} />);
+
+      const retry = screen.getByRole("button", { name: "Retry" });
+      expect(retry.hasAttribute("disabled")).toBe(true);
+      fireEvent.click(retry);
+      expect(manager.createSession).not.toHaveBeenCalled();
     });
 
     it("opens Claude configuration instead of retrying an incompatible version (https://github.com/Brevilabs/obsidian-copilot-private/issues/410)", () => {
@@ -121,7 +180,10 @@ describe("AgentModeStatus", () => {
       };
       const manager = {
         subscribe: jest.fn(() => () => {}),
-        getLastError: jest.fn(() => `${message} Update with npm install`),
+        getLastError: jest.fn(() => ({
+          backendId: "claude",
+          message: `${message} Update with npm install`,
+        })),
         hasHeldConfigChange: jest.fn(() => false),
         isBackendRestartPending: jest.fn(() => false),
         getOrCreateActiveSession: jest.fn(),
@@ -286,8 +348,12 @@ describe("AgentModeStatus", () => {
     it("Retry applies corrected config when a failed session has a held change (https://github.com/Brevilabs/obsidian-copilot-private/issues/475)", () => {
       const manager = {
         subscribe: jest.fn(() => () => {}),
-        getLastError: jest.fn(() => "Claude stopped unexpectedly."),
-        getOrCreateActiveSession: jest.fn().mockResolvedValue({}),
+        getLastError: jest.fn(() => ({
+          backendId: "claude",
+          message: "Claude stopped unexpectedly.",
+        })),
+        getIsStarting: jest.fn(() => false),
+        createSession: jest.fn().mockResolvedValue({}),
         hasHeldConfigChange: jest.fn(() => true),
         isBackendRestartPending: jest.fn(() => false),
         applyHeldConfigChange: jest.fn().mockResolvedValue(undefined),
@@ -300,7 +366,7 @@ describe("AgentModeStatus", () => {
       expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(manager.applyHeldConfigChange).toHaveBeenCalledWith("claude");
-      expect(manager.getOrCreateActiveSession).not.toHaveBeenCalled();
+      expect(manager.createSession).not.toHaveBeenCalled();
     });
   });
 

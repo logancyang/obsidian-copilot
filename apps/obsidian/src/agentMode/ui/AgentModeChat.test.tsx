@@ -81,7 +81,7 @@ function makeManager({
     getSessionsForScope: jest.fn(() => scopeSessions),
     getActiveProjectId: jest.fn(() => activeProjectId),
     getIsStarting: jest.fn(() => starting),
-    getLastError: jest.fn(() => lastError),
+    getLastError: jest.fn(() => lastError && { backendId: "claude", message: lastError }),
     getActiveSession: jest.fn(() => null),
     getActiveChatUIState: jest.fn(() => null),
     getOrCreateActiveSession,

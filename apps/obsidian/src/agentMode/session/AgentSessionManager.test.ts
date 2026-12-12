@@ -1420,11 +1420,35 @@ describe("AgentSessionManager", () => {
         await expect(mgr.createSession()).rejects.toThrow(
           "Enable a model for opencode in Copilot's model settings to start a chat."
         );
-        expect(mgr.getLastError()).toBe(
-          "Enable a model for opencode in Copilot's model settings to start a chat."
-        );
+        expect(mgr.getLastError()).toEqual({
+          backendId: "opencode",
+          message: "Enable a model for opencode in Copilot's model settings to start a chat.",
+        });
         expect(mockBackendStart).not.toHaveBeenCalled();
         expect(mgr.getIsStarting()).toBe(false);
+      });
+
+      it("records the agent that failed to start while another agent's chat is open (https://github.com/Brevilabs/obsidian-copilot-private/issues/1117)", async () => {
+        mockSavedDefault(null);
+        const mgr = buildManager({
+          descriptor: buildDescriptor({ id: "claude", displayName: "Claude" }),
+          otherDescriptors: [
+            buildDescriptor({
+              displayName: "OpenCode",
+              routesCopilotModels: true,
+              getEnabledModelEntries: () => [],
+            }),
+          ],
+        });
+        const claudeChat = await mgr.createSession("claude");
+
+        await expect(mgr.createSession("opencode")).rejects.toThrow();
+
+        expect(mgr.getActiveSession()).toBe(claudeChat);
+        expect(mgr.getLastError()).toEqual({
+          backendId: "opencode",
+          message: "Enable a model for OpenCode in Copilot's model settings to start a chat.",
+        });
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/625 hands the saved mode to the new session so startup waits for that mode to arrive", async () => {
@@ -1603,7 +1627,7 @@ describe("AgentSessionManager", () => {
         await Promise.resolve();
         for (let i = 0; i < 10; i++) await Promise.resolve();
 
-        expect(mgr.getLastError()).toMatch(/boom/);
+        expect(mgr.getLastError()?.message).toMatch(/boom/);
       });
 
       it.each([
@@ -3559,7 +3583,10 @@ describe("AgentSessionManager", () => {
 
         expect(mgr.getSessions()).toEqual([]);
         expect(mgr.getActiveSession()).toBeNull();
-        expect(mgr.getLastError()).toMatch(/stopped unexpectedly/);
+        expect(mgr.getLastError()).toEqual({
+          backendId: "opencode",
+          message: "opencode stopped unexpectedly.",
+        });
         expect(listener).toHaveBeenCalled();
       });
     });
@@ -4409,7 +4436,7 @@ describe("AgentSessionManager", () => {
         const failed = await mgr.createSession();
         getSessionTestHandle(failed).setStatus("error");
         await flushTimers();
-        expect(mgr.getLastError()).toContain("Invalid API key");
+        expect(mgr.getLastError()?.message).toContain("Invalid API key");
         await mgr.noteSpawnConfigChanged("opencode", "key corrected");
         await mgr.applyHeldConfigChange("opencode");
         await flushTimers();
@@ -8704,7 +8731,7 @@ describe("AgentSessionManager", () => {
         ).rejects.toThrow("Could not resume");
         expect(createBackendProcess).not.toHaveBeenCalled();
         expect(manager.getActiveSession()).toBeNull();
-        expect(manager.getLastError()).toContain("Update required");
+        expect(manager.getLastError()?.message).toContain("Update required");
       });
 
       it("applies persisted backend config and mode before returning a resumed session", async () => {
