@@ -34,6 +34,22 @@ describe("CopilotHomeFrame", () => {
       expect(onOpenSettings).toHaveBeenCalledWith(window);
     });
 
+    it("puts the filter in the top row just before Copilot settings", () => {
+      render(
+        <CopilotHomeFrame
+          showTopLine
+          onOpenSettings={jest.fn()}
+          filter={<button type="button" aria-label="Filter chats" />}
+        >
+          <div data-testid="chat" />
+        </CopilotHomeFrame>
+      );
+
+      expect(
+        screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
+      ).toEqual(["Filter chats", "Copilot settings"]);
+    });
+
     it("shows only the chat when the top row is off", () => {
       renderFrame(false);
 

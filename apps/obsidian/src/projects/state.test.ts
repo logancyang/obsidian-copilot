@@ -65,6 +65,25 @@ describe("state", () => {
     });
   });
 
+  describe("useProjectsLoaded()", () => {
+    it(`reports the projects as loaded only once the projects folder has been read, even when it holds none (https://github.com/Brevilabs/obsidian-copilot-private/issues/1138)`, () => {
+      jest.isolateModules(() => {
+        /* eslint-disable @typescript-eslint/no-require-imports */
+        const fresh = require("@/projects/state") as typeof import("@/projects/state");
+        const testing =
+          require("@testing-library/react/pure") as typeof import("@testing-library/react");
+        /* eslint-enable @typescript-eslint/no-require-imports */
+        const { result, unmount } = testing.renderHook(() => fresh.useProjectsLoaded());
+        expect(result.current).toBe(false);
+
+        testing.act(() => fresh.updateCachedProjectRecords([]));
+
+        expect(result.current).toBe(true);
+        unmount();
+      });
+    });
+  });
+
   describe("useProjects()", () => {
     it("lists archived and active projects together", () => {
       act(() => updateCachedProjectRecords([record("a"), record("b", 5_000)]));
