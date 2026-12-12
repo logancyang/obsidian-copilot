@@ -34,7 +34,7 @@ const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as AgentChatViewP
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
-  useTeammates: () => TEAMMATES,
+  useTeammates: jest.fn(() => TEAMMATES),
   useProfile: () => ({ agent: mockProfileAgent, open: mockOpenProfile, cover: (chat) => chat }),
   ReleaseUpdate: ({ visible }) => (visible ? <section aria-label="Release update" /> : null),
   useProject: (projectId) =>
@@ -48,9 +48,18 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 
-function renderHome(hasMessages: boolean, projectId = "global") {
+function renderHome(
+  hasMessages: boolean,
+  projectId = "global",
+  activeChatHasMessages?: boolean,
+  sessionId = "session-1"
+) {
   const manager = {
-    getActiveSession: () => ({ hasUserVisibleMessages: () => hasMessages }),
+    getSession: (id: string) =>
+      id === "session-1" ? { hasUserVisibleMessages: () => hasMessages } : null,
+    getActiveSession: () => ({
+      hasUserVisibleMessages: () => activeChatHasMessages ?? hasMessages,
+    }),
     getActiveProjectId: () => projectId,
   } as unknown as AgentSessionManager;
   const plugin = {
@@ -59,7 +68,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
   };
   const props = {
     backend: {} as AgentChatViewProps["backend"],
-    sessionId: "session-1",
+    sessionId,
     chatInputId: "input-1",
     manager,
     plugin: plugin as unknown as CopilotPlugin,
@@ -148,6 +157,28 @@ describe("CopilotHome", () => {
       rerender(false);
 
       expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Chat input" }));
+    });
+
+    it("shows the chat it is handed, and hands its teammate hook that chat, while the manager's next chat is still empty as it loads, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderHome(true, "global", false);
+
+      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(FEATURES.useTeammates).toHaveBeenLastCalledWith(expect.anything(), undefined, {
+        sessionId: "session-1",
+        chatInputId: "input-1",
+        isLanding: false,
+      });
+    });
+
+    it("shows no home for a chat that closed before the view handed the home the next one, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderHome(false, "global", false, "closed-session");
+
+      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(FEATURES.useTeammates).toHaveBeenLastCalledWith(
+        expect.anything(),
+        undefined,
+        expect.objectContaining({ sessionId: "closed-session", isLanding: false })
+      );
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
