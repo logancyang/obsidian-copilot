@@ -13,6 +13,7 @@ import {
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
+import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
 
 type Teammate = NonNullable<AgentHomeTeammates["selected"]>;
 
@@ -98,7 +99,7 @@ function TeammatePickerStory(props: TeammatePickerStoryProps) {
   return (
     <>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}}>
+        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
           <CopilotHomeGreeting />
           <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
             <TeammatePicker

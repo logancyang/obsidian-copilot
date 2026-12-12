@@ -13,6 +13,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef, useState } from "react";
+import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
 import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 
 const MINUTE = 60_000;
@@ -136,6 +137,7 @@ function FilterStory({ filter: initialFilter, picked, withTeammates, open }: Fil
         <CopilotHomeFrame
           showTopLine
           onOpenSettings={() => {}}
+          {...HOME_TOP_ROW}
           filter={
             <CopilotHomeFilter
               filter={filter}

@@ -6,6 +6,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
+import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
 import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 
 const MINUTE = 60_000;
@@ -150,7 +151,7 @@ function HomeStory({ teammates, items, waiting, running, selectByClick }: HomeSt
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame showTopLine onOpenSettings={() => {}}>
+        <CopilotHomeFrame showTopLine onOpenSettings={() => {}} {...HOME_TOP_ROW}>
           {items.length > 0 ? <CopilotHomeChats {...props} /> : <CopilotHomeGreeting />}
           <TeammateLineFixture teammates={teammates} />
           <ComposerFixture teammates={teammates} />

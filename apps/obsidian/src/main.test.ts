@@ -357,6 +357,23 @@ describe("main", () => {
       });
     });
 
+    describe("activateRelevantNotesView()", () => {
+      it("reveals the open Relevant Notes pane and activates it with focus, so the keyboard lands in it and not on the page (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", async () => {
+        const leaf = {} as WorkspaceLeaf;
+        const plugin = createPluginUnderTest([]);
+        const revealLeaf = jest.fn();
+        const setActiveLeaf = jest.fn();
+        Object.assign(plugin, {
+          app: { workspace: { getLeavesOfType: jest.fn(() => [leaf]), revealLeaf, setActiveLeaf } },
+        });
+
+        await expect(plugin.activateRelevantNotesView()).resolves.toBe(leaf);
+
+        expect(revealLeaf).toHaveBeenCalledWith(leaf);
+        expect(setActiveLeaf).toHaveBeenCalledWith(leaf, { focus: true });
+      });
+    });
+
     describe("newChat()", () => {
       function createNewChatPlugin(leaf: WorkspaceLeaf) {
         const plugin = createPluginUnderTest([]);
