@@ -72,6 +72,7 @@ import {
   type LinkedMatchRow,
   ProjectFilesView,
   ProjectFolderSection,
+  ProjectListInChatContext,
 } from "@/projects/ui/ProjectFilesView";
 import type { ProjectConfig } from "@/aiParams";
 import { createUrlItem } from "@/lib/url-tag";
@@ -285,10 +286,12 @@ function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault
   };
 }
 
-function renderView(vault: FakeVault, { canLink = true } = {}) {
+function renderView(vault: FakeVault, { canLink = true, inChat = false } = {}) {
   return render(
     <AppContext.Provider value={vault.app}>
-      <ProjectFilesView projectId="q4" canLink={canLink} />
+      <ProjectListInChatContext.Provider value={inChat}>
+        <ProjectFilesView projectId="q4" canLink={canLink} />
+      </ProjectListInChatContext.Provider>
     </AppContext.Provider>
   );
 }
@@ -912,6 +915,89 @@ describe("ProjectFilesView", () => {
       expect(scrollList?.contains(screen.getByRole("button", { name: "Link context" }))).toBe(
         false
       );
+    });
+
+    it("puts Link context beside the Linked heading inside a chat on the Copilot home, with small section labels and no drops, links the folder chosen from it, and keeps the keyboard on Link context after Unlink — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", async () => {
+      linkPatterns(["[[Q3 retro]]"]);
+      const { vault } = linkedFixture();
+      renderView(vault, { inChat: true });
+
+      const linked = screen.getByRole("region", { name: "Linked" });
+      const heading = within(linked).getByText("Linked");
+      expect(
+        heading.parentElement?.contains(screen.getByRole("button", { name: "Link context" }))
+      ).toBe(true);
+      expect(heading.classList.contains("tw-uppercase")).toBe(true);
+      expect(document.querySelector("[data-copilot-drop-zone]")).toBeNull();
+
+      chooseLinkKind("Folders");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
+      act(() => {
+        mockOpenPicker.mock.calls[0][1]("Work/Notes");
+      });
+      await waitFor(() => expect(linkedNames()).toEqual(["Notes", "Q3 retro.md"]));
+
+      fireEvent.click(screen.getByRole("button", { name: "Unlink Notes" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Link context" }));
+      await waitFor(() => expect(linkedNames()).toEqual(["Q3 retro.md"]));
+    });
+
+    it("inside a chat on the Copilot home, titles Project folder without its path and shows a folder by its chevron alone, with no folder icon — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
+      const { root } = makeProjectFolder();
+      renderView(makeFakeVault(root), { inChat: true });
+
+      const tree = screen.getByRole("region", { name: "Project folder" });
+      expect(within(tree).queryByText(PROJECT_FOLDER)).toBeNull();
+      const outputs = within(tree).getByRole("button", { name: /^outputs/ });
+      expect(outputs.querySelector(".lucide-chevron-right")).not.toBeNull();
+      expect(outputs.querySelector(".lucide-folder")).toBeNull();
+      expect(rowNames()).toEqual(["outputs", "AGENTS.md"]);
+    });
+
+    it("inside a chat on the Copilot home, keeps the folder a linked item sits in beside its name, so same-named links stay apart — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
+      linkPatterns(["Work/Notes", "Personal/Notes"]);
+      const { vault } = linkedFixture();
+      renderView(vault, { inChat: true });
+
+      const rows = within(screen.getByRole("region", { name: "Linked" }))
+        .getAllByRole("button", { name: /^Notes/ })
+        .map((row) => row.textContent);
+      expect(rows).toEqual(["NotesWork/", "NotesPersonal/"]);
+    });
+
+    it("rings the keyboard's place on each row and on Link context inside a chat on the Copilot home, in the theme's accent — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
+      linkPatterns(["[[Q3 retro]]"]);
+      const { vault } = linkedFixture();
+      renderView(vault, { inChat: true });
+
+      const ringed = [
+        screen.getByRole("button", { name: "Link context" }),
+        ...within(screen.getByRole("region", { name: "Linked" })).getAllByRole("button", {
+          name: /^Q3 retro/,
+        }),
+      ];
+
+      for (const control of ringed) {
+        expect(control.className).toContain("focus-visible:tw-ring-2");
+        expect(control.className).toContain("focus-visible:tw-ring-ring");
+        expect(control.className).not.toContain("focus-visible:tw-ring-0");
+      }
+    });
+
+    it("opens a picker from Link context inside a chat on the Copilot home only once the keyboard is back on Link context, where Obsidian returns it when the picker closes — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", async () => {
+      const { vault } = linkedFixture();
+      renderView(vault, { inChat: true });
+      let focusedAtOpen: Element | null = null;
+      mockOpenPicker.mockImplementationOnce(() => {
+        focusedAtOpen = document.activeElement;
+      });
+
+      chooseLinkKind("Folders");
+
+      await waitFor(() =>
+        expect(mockOpenPicker).toHaveBeenCalledWith("folders", expect.anything())
+      );
+      expect(focusedAtOpen).toBe(screen.getByRole("button", { name: "Link context" }));
     });
 
     it("unlinks an item and leaves the original in the vault", async () => {

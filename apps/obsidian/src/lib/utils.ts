@@ -9,6 +9,7 @@ const customTwMerge = extendTailwindMerge({
       "text-color": ["text-muted", "text-success", "text-warning", "text-error", "text-accent"],
       "font-size": [
         "text-smallest",
+        "text-ui-smallest",
         "text-smaller",
         "text-small",
         "text-ui-smaller",
