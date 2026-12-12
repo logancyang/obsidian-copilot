@@ -1,5 +1,6 @@
 import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { HomeComposerFixture, LandingFixture } from "@/agentMode/ui/testing/homeLine";
 import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 import type { Meta, StoryObj } from "@/lib/story";
 import { ProjectPicker } from "@/projects/ui/ProjectPicker";
@@ -84,27 +85,31 @@ function ProjectPickerStory(props: ProjectPickerStoryProps) {
   return (
     <div ref={ref} className="tw-size-full">
       <CopilotHomeFrame header={homeHeader()}>
-        <CopilotHomeGreeting />
-        <div className="tw-mt-1 tw-flex tw-h-11 tw-shrink-0 tw-items-center tw-gap-1.5 tw-pl-3 tw-pr-2 tw-pt-1">
-          <TeammateButtonFixture name={props.teammateName} />
-          <ProjectPicker
-            projects={props.projects}
-            archivedProjects={props.archivedProjects}
-            projectId={projectId}
-            onPick={(picked) => setProjectId(picked ?? "__global__")}
-            focusInput={() => {}}
-            container={null}
-            onViewArchived={() => {}}
+        <LandingFixture>
+          <CopilotHomeLayout
+            centered
+            who={
+              <>
+                <TeammateButtonFixture name={props.teammateName} />
+                <ProjectPicker
+                  projects={props.projects}
+                  archivedProjects={props.archivedProjects}
+                  projectId={projectId}
+                  onPick={(picked) => setProjectId(picked ?? "__global__")}
+                  focusInput={() => {}}
+                  container={null}
+                  onViewArchived={() => {}}
+                />
+              </>
+            }
+            input={
+              <HomeComposerFixture
+                text={`Ask ${props.teammateName} anything${name ? ` in ${name}` : ""} • @ to add context • / for commands`}
+              />
+            }
+            below={null}
           />
-        </div>
-        <div className="tw-mx-2 tw-mb-2">
-          <div className="tw-flex tw-min-h-[78px] tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
-            <div className="tw-truncate tw-text-muted">
-              {`Ask ${props.teammateName} anything${name ? ` in ${name}` : ""} • @ to add context • / for commands`}
-            </div>
-            <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
-          </div>
-        </div>
+        </LandingFixture>
       </CopilotHomeFrame>
     </div>
   );

@@ -1,4 +1,8 @@
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import {
+  CopilotHomeFrame,
+  CopilotHomeGreeting,
+  CopilotHomeLayout,
+} from "@/agentMode/ui/home/CopilotHomeFrame";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
@@ -45,25 +49,102 @@ describe("CopilotHomeFrame", () => {
   });
 
   describe("CopilotHomeGreeting()", () => {
-    it(`asks What can I do for you? in 16px semibold type, centered in the room it is given (${ISSUE})`, () => {
+    it(`asks What can I do for you? in 24px semibold type at the column's left edge, with 14px under it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
       render(<CopilotHomeGreeting />);
 
       const greeting = screen.getByText("What can I do for you?");
-      for (const name of ["tw-text-base", "tw-font-semibold", "tw-leading-[1.4]"]) {
+      for (const name of ["tw-text-2xl", "tw-font-semibold", "tw-pb-3.5"]) {
         expect(greeting.classList.contains(name)).toBe(true);
       }
-      for (const name of ["tw-flex-1", "tw-items-center", "tw-justify-center"]) {
-        expect(greeting.parentElement?.classList.contains(name)).toBe(true);
-      }
+      expect(greeting.classList.contains("tw-text-center")).toBe(false);
+    });
+  });
+
+  describe("CopilotHomeLayout()", () => {
+    const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
+
+    it(`stacks the greeting, the teammate and project pickers on one line, the input and what goes below it in one column at most 680px wide, 12px from the pane's edges, centred in the pane's width and, on the home, in its height with at least 16px above and below (${ISSUE_1146})`, () => {
+      const { container } = render(
+        <CopilotHomeLayout
+          who={
+            <>
+              <div data-testid="teammate" />
+              <div data-testid="project" />
+            </>
+          }
+          input={<div data-testid="input" />}
+          below={<div data-testid="below" />}
+          centered
+        />
+      );
+      const column = screen.getByTestId("input").parentElement!.parentElement!;
+      const root = container.firstElementChild!;
+
+      expect(
+        Array.from(column.children).map(
+          (child) =>
+            child.textContent ||
+            child.getAttribute("data-testid") ||
+            child.firstElementChild?.getAttribute("data-testid")
+        )
+      ).toEqual(["What can I do for you?", "teammate", "input", "below"]);
+      expect(screen.getByTestId("teammate").parentElement!.className).toContain(
+        "tw-justify-between"
+      );
+      expect(column.className).toEqual(expect.stringContaining("tw-max-w-[680px]"));
+      expect(root.className).toEqual(expect.stringContaining("tw-items-center"));
+      expect(root.className).toEqual(expect.stringContaining("-tw-mx-2"));
+      expect(column.className).toEqual(expect.stringContaining("tw-px-3"));
+      expect(column.previousElementSibling!.className).toContain("tw-flex-1");
+      expect(column.nextElementSibling!.className).toContain("tw-flex-1");
+      expect(column.previousElementSibling!.className).toContain("tw-min-h-4");
+      expect(column.nextElementSibling!.className).toContain("tw-min-h-4");
     });
 
-    it(`shows the greeting only when its room is at least one line tall, so a short pane never shows it cut off (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
-      render(<CopilotHomeGreeting />);
+    it(`marks the input's box and an empty mark as tall as 1rem plus the UI text size for the chat count to watch, the only parts of the column its count never resizes (${ISSUE_1146})`, () => {
+      const { container } = render(
+        <CopilotHomeLayout input={<div data-testid="input" />} below={null} centered />
+      );
+      const root = container.firstElementChild!;
 
-      const greeting = screen.getByText("What can I do for you?");
-      expect(greeting.parentElement?.classList.contains("[container-type:size]")).toBe(true);
-      expect(greeting.classList.contains("tw-invisible")).toBe(true);
-      expect(greeting.classList.contains("[@container(min-height:1.4em)]:tw-visible")).toBe(true);
+      expect(
+        Array.from(root.querySelectorAll("[data-chat-room-watch]")).map(
+          (watched) => watched.getAttribute("data-testid") ?? watched.className
+        )
+      ).toEqual(["", expect.stringContaining("tw-h-[calc(1rem+var(--font-ui-medium))]")]);
+      expect(screen.getByTestId("input").parentElement!.hasAttribute("data-chat-room-watch")).toBe(
+        true
+      );
+    });
+
+    it(`in a short pane drops the greeting and keeps the teammate line 14px under the header, with the chats taking every line below the input and no room kept under them (${ISSUE_1146})`, () => {
+      render(
+        <CopilotHomeLayout
+          compact
+          centered
+          who={<div data-testid="teammate" />}
+          input={<div data-testid="input" />}
+          below={null}
+        />
+      );
+      const column = screen.getByTestId("input").parentElement!.parentElement!;
+
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(column.previousElementSibling!.className).toContain("tw-h-3.5");
+      expect(column.previousElementSibling!.className).not.toContain("tw-flex-1");
+      expect(column.nextElementSibling).toBeNull();
+      expect(screen.getByTestId("teammate").parentElement!.className).toContain("tw-h-[38px]");
+    });
+
+    it(`lets the column fill the height with no greeting and no room above or below it when not centred, as All chats whose list scrolls inside it (${ISSUE_1146})`, () => {
+      render(<CopilotHomeLayout input={<div data-testid="input" />} below={null} />);
+      const column = screen.getByTestId("input").parentElement!.parentElement!;
+
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(column.previousElementSibling).toBeNull();
+      expect(column.nextElementSibling).toBeNull();
+      expect(column.className).toEqual(expect.stringContaining("tw-flex-1"));
+      expect(column.className).toEqual(expect.stringContaining("tw-min-h-0"));
     });
   });
 });

@@ -1,20 +1,29 @@
 import { CHAT_HEADER_CLASS } from "@/agentMode/ui/AgentChatHeader";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, List } from "lucide-react";
 import React from "react";
 
 interface AllChatsLinkProps {
   buttonRef: React.Ref<HTMLButtonElement>;
   onClick: () => void;
+  short?: boolean;
 }
 
-export function AllChatsLink({ buttonRef, onClick }: AllChatsLinkProps): React.ReactElement {
+export function AllChatsLink({
+  buttonRef,
+  onClick,
+  short = false,
+}: AllChatsLinkProps): React.ReactElement {
   return (
     <button
       ref={buttonRef}
       type="button"
       onClick={onClick}
-      className="clickable-icon tw-flex tw-h-[38px] tw-w-auto tw-items-center tw-gap-2 tw-self-start tw-rounded-[8px] tw-bg-transparent tw-px-2 tw-py-0 tw-font-medium tw-text-muted !tw-shadow-none hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+      className={cn(
+        "clickable-icon tw-flex tw-h-[38px] tw-w-auto tw-items-center tw-gap-2 tw-self-start tw-rounded-[8px] tw-bg-transparent tw-px-2 tw-py-0 tw-text-ui-medium tw-font-medium tw-text-muted !tw-shadow-none hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
+        short && "tw-h-8 tw-text-sm"
+      )}
     >
       <List aria-hidden="true" className="tw-size-4 tw-shrink-0" />
       All chats
@@ -35,7 +44,7 @@ export function CopilotHomePageHeader({
   onBack,
 }: CopilotHomePageHeaderProps): React.ReactElement {
   return (
-    <div className={CHAT_HEADER_CLASS}>
+    <div className={cn(CHAT_HEADER_CLASS, "tw-gap-1.5")}>
       <Button
         ref={backRef}
         variant="ghost2"
@@ -60,7 +69,7 @@ interface AllChatsSearchRowProps {
 
 export function AllChatsSearchRow({ search, filter }: AllChatsSearchRowProps): React.ReactElement {
   return (
-    <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-px-2 tw-pb-1 tw-pt-2">
+    <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5 tw-pb-2 tw-pt-3">
       {search}
       {filter}
     </div>

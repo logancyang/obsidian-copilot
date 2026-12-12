@@ -57,7 +57,9 @@ const STEP = 50;
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
 const TINTED_CARD_CLASS =
   "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
-const GROUP_LABEL_CLASS = "tw-px-1 tw-pb-1.5 tw-font-medium tw-text-faint";
+const GROUP_LABEL_CLASS =
+  "tw-px-1 tw-pb-1.5 tw-text-ui-small tw-font-medium tw-leading-[1.4] tw-text-faint";
+const SHORT_GROUP_LABEL_CLASS = "tw-pb-0.5 tw-pt-3";
 
 function needYouHeading(count: number): string {
   return `${count} ${count === 1 ? "needs" : "need"} you`;
@@ -76,6 +78,7 @@ interface HomeChatStepProps {
   renderCard: (item: ChatHistoryItem) => React.ReactElement;
   onNearView: (() => void) | undefined;
   oneLine: boolean;
+  rowPx?: number;
 }
 
 // Thousands of loaded cards make each scroll and each new step stall, so a step far out of view keeps only its height
@@ -88,11 +91,14 @@ function HomeChatStep({
   renderCard,
   onNearView,
   oneLine,
+  rowPx = ONE_LINE_ROW_PX,
 }: HomeChatStepProps): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const oneLineRef = useRef(oneLine);
-  oneLineRef.current = oneLine;
-  const [rest, setRest] = useState<{ height: number; oneLine: boolean } | null>(null);
+  const layoutRef = useRef({ oneLine, rowPx });
+  layoutRef.current = { oneLine, rowPx };
+  const [rest, setRest] = useState<{ height: number; oneLine: boolean; rowPx: number } | null>(
+    null
+  );
   const [nearView, setNearView] = useState(false);
   useEffect(() => {
     if (nearView) onNearView?.();
@@ -107,7 +113,7 @@ function HomeChatStep({
         setNearView(near);
         if (near) setRest(null);
         else if (![step, step.previousElementSibling, step.nextElementSibling].some(holdsUser)) {
-          setRest({ height: step.offsetHeight, oneLine: oneLineRef.current });
+          setRest({ height: step.offsetHeight, ...layoutRef.current });
         }
       },
       { root: step.closest("[data-recent-chat-list]"), rootMargin: "100% 0px" }
@@ -118,8 +124,13 @@ function HomeChatStep({
   // A step measured before the pane crossed the short-pane height holds the other layout's height; one-line rows have
   // a fixed height, and a step of cards measures itself again as it nears the view.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+  // Archived rows are one line at either height, 44px in a tall pane. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   const restHeight =
-    rest === null ? null : rest.oneLine === oneLine ? rest.height : items.length * ONE_LINE_ROW_PX;
+    rest === null
+      ? null
+      : rest.oneLine === oneLine && rest.rowPx === rowPx
+        ? rest.height
+        : items.length * rowPx;
   return (
     <div
       ref={ref}
@@ -201,6 +212,7 @@ export function HomeChatSteps({
   items,
   renderCard,
   oneLine,
+  rowPx,
 }: HomeChatStepsProps): React.ReactElement {
   const [shownCount, setShownCount] = useState(STEP);
   const showNextStep = useCallback(() => setShownCount((count) => count + STEP), []);
@@ -217,6 +229,7 @@ export function HomeChatSteps({
             step === stepCount - 1 && shown.length < items.length ? showNextStep : undefined
           }
           oneLine={oneLine}
+          rowPx={rowPx}
         />
       ))}
     </>
@@ -252,7 +265,10 @@ export function CopilotHomeChats({
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
-  const oneLine = useLayoutKeepingPlace(listRef, paneIsShort);
+  const keptPlaceOneLine = useLayoutKeepingPlace(listRef, paneIsShort);
+  // The home never scrolls and counts the chats that fit as the pane resizes, so its rows change height at once.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const oneLine = picks ? paneIsShort : keptPlaceOneLine;
   const { onSetChatArchived } = actions;
   const archive = useCallback(
     (id: string) => void onSetChatArchived(id, true),
@@ -324,7 +340,7 @@ export function CopilotHomeChats({
       isSessionOpen={openChatIds.has(item.id)}
       selection={selection}
       oneLine={row}
-      size={picks ? "home" : "list"}
+      size={picks ? (oneLine ? "home-short" : "home") : "list"}
     />
   );
   const trackFocus = (event: React.FocusEvent) => {
@@ -340,7 +356,7 @@ export function CopilotHomeChats({
     }
   };
   const tinted = (item: ChatHistoryItem) => (
-    <div key={item.id} className={TINTED_CARD_CLASS}>
+    <div key={item.id} data-chat-tile="" className={TINTED_CARD_CLASS}>
       {renderCard(item)}
     </div>
   );
@@ -348,7 +364,7 @@ export function CopilotHomeChats({
     const rowGroup = (id: string, label: string, chats: readonly ChatHistoryItem[]) =>
       chats.length > 0 && (
         <section aria-labelledby={id} className="tw-flex tw-flex-col">
-          <div id={id} className={GROUP_LABEL_CLASS}>
+          <div id={id} className={cn(GROUP_LABEL_CLASS, oneLine && SHORT_GROUP_LABEL_CLASS)}>
             {label}
           </div>
           {chats.map((item) => renderCard(item, true))}
@@ -365,13 +381,16 @@ export function CopilotHomeChats({
           onKeyDown={selection.handleKeyDown}
           onFocus={trackFocus}
         >
-          {needYou.length > 0 && (
+          {picks.needYouCount > 0 && (
             <section aria-labelledby={headingId} className="tw-flex tw-flex-col">
               <div
                 id={headingId}
-                className="tw-px-1 tw-pb-1.5 tw-font-semibold tw-text-[var(--color-blue)]"
+                className={cn(
+                  "tw-px-1 tw-pb-1.5 tw-text-sm tw-font-semibold tw-text-[var(--color-blue)]",
+                  oneLine && cn("tw-text-ui-small", SHORT_GROUP_LABEL_CLASS)
+                )}
               >
-                {needYouHeading(needYou.length)}
+                {needYouHeading(picks.needYouCount)}
               </div>
               <div className={cn("tw-flex tw-flex-col tw-gap-2", oneLine && "tw-gap-0")}>
                 {needYou.map((item) => (oneLine ? renderCard(item) : tinted(item)))}

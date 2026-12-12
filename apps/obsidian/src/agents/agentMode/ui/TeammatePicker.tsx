@@ -47,7 +47,7 @@ const LOCK_LABEL: Record<TeammateLock, string> = {
 // Obsidian draws buttons as squircles, so the line's buttons ask for the board's plain round corners.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
 const LINE_BUTTON_CLASS =
-  "clickable-icon tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-py-0 tw-text-ui-small tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal [&_svg]:tw-opacity-100";
+  "clickable-icon tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-py-0 tw-text-sm tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal [&_svg]:tw-opacity-100";
 
 const MENU_ROW_CLASS =
   "tw-rounded-[6px] tw-px-2 tw-text-ui-small tw-leading-[1.4] focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
@@ -111,7 +111,7 @@ export function TeammatePicker({
           type="button"
           className={cn(
             LINE_BUTTON_CLASS,
-            "-tw-ml-1 tw-h-7 tw-max-w-[45%] tw-gap-1.5 tw-rounded-[6px] tw-px-1.5"
+            "tw-h-7 tw-max-w-[45%] tw-gap-1.5 tw-rounded-[6px] tw-px-1.5"
           )}
         >
           {selected ? (

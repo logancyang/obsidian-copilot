@@ -19,3 +19,18 @@ export function ProjectButtonFixture({ name }: { name?: string }): React.ReactEl
     </>
   );
 }
+
+export function HomeComposerFixture({ text }: { text: string }): React.ReactElement {
+  return (
+    <div className="tw-flex tw-min-h-32 tw-flex-col tw-justify-between tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-3.5 tw-pb-2.5 tw-pt-3 tw-text-text tw-leading-[1.4] tw-shadow-[shadow:var(--shadow-s)]">
+      <div className="tw-truncate tw-text-muted">{text}</div>
+      <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
+    </div>
+  );
+}
+
+export function LandingFixture({ children }: { children: React.ReactNode }): React.ReactElement {
+  return (
+    <div className="tw-flex tw-size-full tw-flex-col tw-overflow-y-auto tw-px-2">{children}</div>
+  );
+}

@@ -4,6 +4,7 @@ import {
   ChatAvatar,
   ONE_LINE_FACE,
   ONE_LINE_ROW_CLASS as ROW_CLASS,
+  ONE_LINE_ROW_PX,
   useFocusNeighborOnLeave,
   type RecentChatCardTeammate,
 } from "@/agentMode/ui/RecentChatCard";
@@ -26,9 +27,14 @@ export interface CopilotHomeArchivedProps {
   oneLine?: boolean;
 }
 
+// The archive's rows match the home's larger type in a tall pane. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+const TALL_ROW_CLASS = "tw-h-11 tw-text-ui-medium";
+const TALL_ROW_PX = 44;
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
+
 interface ArchivedChatRowProps {
+  tall: boolean;
   item: ChatHistoryItem;
   teammate: RecentChatCardTeammate | undefined;
   onOpen: (id: string) => void;
@@ -37,6 +43,7 @@ interface ArchivedChatRowProps {
 }
 
 function ArchivedChatRow({
+  tall,
   item,
   teammate,
   onOpen,
@@ -56,10 +63,16 @@ function ArchivedChatRow({
         className={cn(
           PLAIN_BUTTON_CLASS,
           ROW_CLASS,
+          tall && TALL_ROW_CLASS,
           "tw-min-w-0 tw-flex-1 tw-text-normal hover:tw-text-normal"
         )}
       >
-        <ChatAvatar item={item} teammate={teammate} {...ONE_LINE_FACE} />
+        <ChatAvatar
+          item={item}
+          teammate={teammate}
+          {...ONE_LINE_FACE}
+          className={cn(ONE_LINE_FACE.className, tall && "tw-size-6")}
+        />
         <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-left" title={item.title}>
           {item.title}
         </span>
@@ -111,6 +124,7 @@ function ArchivedList({
         renderCard={(item) => (
           <ArchivedChatRow
             key={item.id}
+            tall={!oneLine}
             item={item}
             teammate={getTeammate(item)}
             onOpen={onOpen}
@@ -119,6 +133,7 @@ function ArchivedList({
           />
         )}
         oneLine
+        rowPx={oneLine ? ONE_LINE_ROW_PX : TALL_ROW_PX}
       />
     </div>
   );
