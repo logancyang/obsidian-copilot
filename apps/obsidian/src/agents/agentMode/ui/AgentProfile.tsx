@@ -50,6 +50,7 @@ export interface AgentProfileProps {
   onNewChat: (agent: CustomAgent) => void;
   setupProblem?: AgentSetupProblem;
   onSetUp: (backendId: BackendId) => void;
+  archivedPlace?: string;
 }
 
 export function agentDeleteNotice(
@@ -83,6 +84,7 @@ export function AgentProfile({
   onNewChat,
   setupProblem,
   onSetUp,
+  archivedPlace,
 }: AgentProfileProps) {
   const facts = useAgentProfileFacts(app, manager, agent);
   const agents = useCustomAgents(store);
@@ -102,6 +104,7 @@ export function AgentProfile({
         memoryRules: facts.memory?.rules ?? null,
         chatCount: chats.length,
         workingIn: hiddenChats?.workingIn(slug) ?? null,
+        archivedPlace,
       },
       () => void deleteAgent()
     ).open();
@@ -203,7 +206,8 @@ export interface AgentHomeProfileOptions {
   chatInputId: string;
   isLanding: boolean;
   teammates: AgentHomeTeammates;
-  history: Pick<AgentHistoryControls, "chatHistoryItems" | "loadChat">;
+  history: Pick<AgentHistoryControls, "chatHistoryItems" | "archivedChatItems" | "loadChat">;
+  archivedPlace?: string;
 }
 
 export interface AgentHomeProfile extends AgentProfileRoute {
@@ -223,6 +227,7 @@ export function useAgentHomeProfile({
   isLanding,
   teammates,
   history,
+  archivedPlace,
 }: AgentHomeProfileOptions): AgentHomeProfile {
   const app = useApp();
   const { agents, select, needsSetup, gate, getModels } = teammates;
@@ -235,15 +240,16 @@ export function useAgentHomeProfile({
     (slug: string) => void openLockedAgentProfile(app, () => open(slug)),
     [app, open]
   );
-  const { chatHistoryItems, loadChat } = history;
+  const { chatHistoryItems, archivedChatItems, loadChat } = history;
   const openChat = useCallback(
     async (id: string) => {
-      const chat = chatHistoryItems.find((item) => item.id === id);
+      const isChat = (item: { id: string }) => item.id === id;
+      const chat = chatHistoryItems.find(isChat) ?? archivedChatItems.find(isChat);
       const slug = chat && agentToSetUpBeforeChat(chat, needsSetup);
       if (slug) open(slug);
       else await loadChat(id);
     },
-    [chatHistoryItems, needsSetup, open, loadChat]
+    [chatHistoryItems, archivedChatItems, needsSetup, open, loadChat]
   );
   const leave = useCallback(() => {
     markProfileClosedByUser();
@@ -281,6 +287,7 @@ export function useAgentHomeProfile({
       onNewChat={startChat}
       setupProblem={gate === "full" ? needsSetup.get(route.agent.slug) : undefined}
       onSetUp={(backendId) => backendRegistry[backendId].openInstallUI(app, manifest)}
+      archivedPlace={archivedPlace}
     />
   );
   const lockedRoster =

@@ -1,6 +1,7 @@
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import {
   CopilotHomeChats,
+  HomeChatSteps,
   useHomeChatData,
   type CopilotHomeChatsProps,
 } from "@/agentMode/ui/home/CopilotHomeChats";
@@ -416,6 +417,37 @@ describe("CopilotHomeChats", () => {
       act(() => (document.activeElement as HTMLElement).blur());
       unmount();
       expect(onFocusLost).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("HomeChatSteps()", () => {
+    it(`draws the first 50 items in a step with the gap between cards, or none between one-line rows, and draws the next step once the last nears the view (${ISSUE_1134})`, () => {
+      const items = Array.from({ length: 70 }, (_, i) => chat(`row ${i}`));
+      const renderRow = (item: ChatHistoryItem) => (
+        <div key={item.id} data-row="">
+          {item.title}
+        </div>
+      );
+      const { container, rerender } = render(
+        <div data-recent-chat-list="">
+          <HomeChatSteps items={items} renderCard={renderRow} oneLine={false} />
+        </div>
+      );
+      const steps = () => Array.from(container.firstElementChild!.children) as HTMLElement[];
+      expect(steps()).toHaveLength(1);
+      expect(steps()[0].querySelectorAll("[data-row]")).toHaveLength(50);
+      expect(steps()[0].className).toContain("tw-gap-0.5");
+
+      act(() => setInView(steps()[0], true));
+      expect(steps().map((step) => step.querySelectorAll("[data-row]").length)).toEqual([50, 20]);
+
+      rerender(
+        <div data-recent-chat-list="">
+          <HomeChatSteps items={items} renderCard={renderRow} oneLine />
+        </div>
+      );
+      expect(steps()[0].className).toContain("tw-gap-0");
+      expect(steps()[0].className).not.toContain("tw-gap-0.5");
     });
   });
 
