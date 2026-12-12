@@ -4,19 +4,29 @@ import {
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
 } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
+import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 type Manager = AgentChatViewProps["manager"];
 type CustomAgents = AgentChatViewProps["customAgents"];
@@ -87,8 +97,22 @@ type CopilotHomeProps = Pick<
   | "updateUserMessageHistory"
 > & { features: CopilotHomeFeatures };
 
-const NO_HISTORY_CONTROLS: AgentChatViewControls = Object.freeze({});
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
+
+function useChatLabel(session: ReturnType<Manager["getActiveSession"]>): string | null {
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      session
+        ? session.subscribe({
+            onMessagesChanged: () => {},
+            onStatusChanged: () => {},
+            onLabelChanged: onChange,
+          })
+        : () => {},
+    [session]
+  );
+  return useSyncExternalStore(subscribe, () => session?.getLabel() ?? null);
+}
 
 function CopilotHomeInternal({
   backend,
@@ -115,7 +139,9 @@ function CopilotHomeInternal({
   // The home can render on its own before the view hands it the chat just made active, still empty while it loads, so it
   // reads the chat it was handed; one that has closed since is no home, or the home's picks would apply to a dead chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
-  const isLanding = manager.getSession(sessionId)?.hasUserVisibleMessages() === false;
+  const activeSession = manager.getSession(sessionId);
+  const isLanding = activeSession?.hasUserVisibleMessages() === false;
+  const chatLabel = useChatLabel(activeSession);
   const projectId = manager.getActiveProjectId();
   const project = useProject(projectId);
   // The home lists every chat of every project, whichever project the next message goes to.
@@ -179,15 +205,51 @@ function CopilotHomeInternal({
     },
     [focusOpenedChat, openChat]
   );
-  const getTeammate = useMemo(() => {
-    const bySlug = new Map<string, RecentChatCardTeammate>(
-      teammates.agents.map((agent) => [
-        agent.slug,
-        { name: agent.name, faceSrc: agent.faceSrc, title: teammateTitle(agent) },
-      ])
-    );
-    return (item: ChatHistoryItem) => (item.agent ? bySlug.get(item.agent) : undefined);
-  }, [teammates.agents, teammateTitle]);
+  const teammateBySlug = useMemo(
+    () =>
+      new Map<string, RecentChatCardTeammate>(
+        teammates.agents.map((agent) => [
+          agent.slug,
+          { name: agent.name, faceSrc: agent.faceSrc, title: teammateTitle(agent) },
+        ])
+      ),
+    [teammates.agents, teammateTitle]
+  );
+  const getTeammate = useCallback(
+    (item: ChatHistoryItem) => (item.agent ? teammateBySlug.get(item.agent) : undefined),
+    [teammateBySlug]
+  );
+  const chatIds = manager.getSessionChatIds(sessionId);
+  const chatTitle =
+    chatLabel ??
+    [...chatHistoryItems, ...archivedChatItems].find((item) => chatIds.includes(item.id))?.title ??
+    "";
+  const openChatIdsKey = chatIds.join("\n");
+  const otherChats = useMemo(() => {
+    const openChat = new Set(openChatIdsKey.split("\n"));
+    return chatHistoryItems.filter((item) => !openChat.has(item.id));
+  }, [chatHistoryItems, openChatIdsKey]);
+  const needYouCount = useMemo(
+    () => groupHomeChats(otherChats, chatData.live).needYou.length,
+    [otherChats, chatData.live]
+  );
+  const chatTeammateSlug = activeSession?.agentSlug;
+  const openTeammate = profile.lockedRoster?.onOpen ?? profile.open;
+  const { closeSession } = history;
+  const [chatId] = chatIds;
+  const chatControls = useMemo<AgentChatViewControls>(
+    () => ({
+      onRenameChat: () =>
+        new RenameChatModal(
+          plugin.app,
+          chatTitle,
+          async (title) => manager.renameSession(sessionId, title),
+          focusInput
+        ).open(),
+      onShutDownChat: () => void closeSession(chatId),
+    }),
+    [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
+  );
   const profileOpen = profile.agent !== null;
   const profileWasOpen = useRef(profileOpen);
   // A profile that closes on its own, as when its teammate is deleted from it, takes the focused control with it.
@@ -221,10 +283,43 @@ function CopilotHomeInternal({
           project={project.project}
           projectFolderPath={project.folderPath}
           projectMissing={false}
-          controls={NO_HISTORY_CONTROLS}
+          controls={chatControls}
           dropOverlayOnInputOnly={false}
           composerClassName="tw-mx-2 tw-mb-2"
+          transcriptClassName="tw-pt-3"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
+          topBar={(startNewChat, inputBoxRef) =>
+            activeSession && (
+              // A chat link or command swaps the chat without a pick from the list, so each chat gets a fresh bar with its list closed.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+              <CopilotChatBar
+                key={sessionId}
+                title={chatTitle}
+                backendId={activeSession.backendId}
+                teammate={chatTeammateSlug ? teammateBySlug.get(chatTeammateSlug) : undefined}
+                onBack={() => void startNewChat()}
+                onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
+                needYouCount={needYouCount}
+                inputBoxRef={inputBoxRef}
+                chats={(closeList) =>
+                  otherChats.length > 0 ? (
+                    <CopilotHomeChats
+                      {...chatData}
+                      items={otherChats}
+                      getTeammate={getTeammate}
+                      projectNamesById={projectNamesById}
+                      onOpen={(id) => {
+                        closeList();
+                        openListedChat(id);
+                      }}
+                      onFocusLost={focusInput}
+                      overChat
+                    />
+                  ) : null
+                }
+              />
+            )
+          }
           startScreen={
             <>
               {/* Until the chats are known the home cannot tell whether to greet or list, so it keeps the input in

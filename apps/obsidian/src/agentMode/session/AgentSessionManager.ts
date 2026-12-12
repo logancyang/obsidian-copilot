@@ -118,6 +118,7 @@ function sessionRefFromFrontmatter(
 const EMPTY_SESSIONS = Object.freeze([]) as unknown as AgentSession[];
 const EMPTY_HISTORY_ITEMS = Object.freeze([]) as unknown as ChatHistoryItem[];
 const EMPTY_RECENT_CHAT_IDS: ReadonlySet<string> = new Set();
+const NO_CHAT_IDS: readonly string[] = Object.freeze([]);
 const EMPTY_CHAT_INPUT_IDS: readonly string[] = Object.freeze([]);
 const EMPTY_MCP_SERVERS: ReadonlyArray<AgentMcpServer> = Object.freeze([]);
 
@@ -542,6 +543,11 @@ export class AgentSessionManager {
       for (const id of this.recentChatIdsForSession(internalId, session)) ids.add(id);
     }
     return ids.size === 0 ? EMPTY_RECENT_CHAT_IDS : ids;
+  }
+
+  getSessionChatIds(internalId: string): readonly string[] {
+    const session = this.sessions.get(internalId);
+    return session ? this.recentChatIdsForSession(internalId, session) : NO_CHAT_IDS;
   }
 
   // Archiving a chat on the new home shuts its agent down, so a request it waited on is gone; the chat on screen keeps

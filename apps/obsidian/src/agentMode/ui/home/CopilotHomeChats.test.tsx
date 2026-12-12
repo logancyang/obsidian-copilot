@@ -205,6 +205,27 @@ describe("CopilotHomeChats", () => {
       expect(cardTitles(container)).toEqual(["unread", "waiting", "read new", "read old"]);
     });
 
+    it(`insets both groups 6px rather than 8px when the list opens over a chat from Chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1136)`, () => {
+      const items = [chat("unread", { unread: true }), chat("read")];
+      const { unmount } = renderList({ items });
+      const insets = () => [
+        screen.getByRole("region", { name: "1 needs you" }).className,
+        document.querySelector("[data-recent-chat-list] > div")!.className,
+      ];
+      expect(insets()).toEqual([
+        expect.stringContaining("tw-mx-2"),
+        expect.stringContaining("tw-px-2"),
+      ]);
+      unmount();
+
+      renderList({ items, overChat: true });
+
+      expect(insets()).toEqual([
+        expect.stringMatching(/tw-mx-1\.5.*tw-mt-1\.5/),
+        expect.stringContaining("tw-px-1.5"),
+      ]);
+    });
+
     it(`heads a group of one chat "1 needs you" (${ISSUE_1134})`, () => {
       renderList({ items: [chat("unread", { unread: true })] });
 

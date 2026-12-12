@@ -43,6 +43,7 @@ export interface CopilotHomeChatsProps {
   onOpenFile: (path: string) => void;
   onMarkRead: (id: string) => void;
   onFocusLost: () => void;
+  overChat?: boolean;
 }
 
 const STEP = 50;
@@ -148,6 +149,7 @@ export function CopilotHomeChats({
   onOpenFile,
   onMarkRead,
   onFocusLost,
+  overChat = false,
 }: CopilotHomeChatsProps): React.ReactElement | null {
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
@@ -222,10 +224,15 @@ export function CopilotHomeChats({
           }
         }}
       >
+        {/* Over a chat the list sits in a narrower overlay, so its groups take the overlay's tighter 6px inset.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
         {needYou.length > 0 && (
           <section
             aria-labelledby={headingId}
-            className="tw-mx-2 tw-mb-0.5 tw-mt-1 tw-flex tw-shrink-0 tw-flex-col tw-rounded-[10px] tw-bg-modifier-hover tw-py-0.5 [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]"
+            className={cn(
+              "tw-mx-2 tw-mb-0.5 tw-mt-1 tw-flex tw-shrink-0 tw-flex-col tw-rounded-[10px] tw-bg-modifier-hover tw-py-0.5 [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]",
+              overChat && "tw-mx-1.5 tw-mt-1.5"
+            )}
           >
             <div
               id={headingId}
@@ -237,7 +244,12 @@ export function CopilotHomeChats({
           </section>
         )}
         {regular.length > 0 && (
-          <div className="tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1">
+          <div
+            className={cn(
+              "tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1",
+              overChat && "tw-px-1.5"
+            )}
+          >
             <HomeChatSteps items={regular} renderCard={renderCard} oneLine={false} />
           </div>
         )}
