@@ -267,11 +267,32 @@ describe("main", () => {
       it("opens Copilot search the way its command does, with the plugin's AI boost client — https://github.com/Brevilabs/obsidian-copilot-private/issues/1110", async () => {
         const plugin = createPluginUnderTest([]);
         const brevilabsClient = { broca: jest.fn() };
-        Object.assign(plugin, { brevilabsClient });
+        const loadCopilotSearchHome = jest.fn();
+        Object.assign(plugin, {
+          brevilabsClient,
+          homeLayout: { isNewHome: () => false },
+          loadCopilotSearchHome,
+        });
 
         await plugin.openCopilotSearch();
 
-        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient);
+        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, null);
+        expect(loadCopilotSearchHome).not.toHaveBeenCalled();
+      });
+
+      it("on the new home, opens Copilot search with the chats and actions loaded from Copilot Chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", async () => {
+        const plugin = createPluginUnderTest([]);
+        const brevilabsClient = { broca: jest.fn() };
+        const home = { chats: jest.fn(), actions: jest.fn() };
+        Object.assign(plugin, {
+          brevilabsClient,
+          homeLayout: { isNewHome: () => true },
+          loadCopilotSearchHome: jest.fn().mockResolvedValue(home),
+        });
+
+        await plugin.openCopilotSearch();
+
+        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, home);
       });
     });
 
@@ -1376,6 +1397,35 @@ describe("main", () => {
 
         expect(mockSkillManagerDispose).not.toHaveBeenCalled();
         expect(logInfo).toHaveBeenCalledWith("Copilot plugin unloaded");
+      });
+    });
+
+    describe("newAgentChat()", () => {
+      beforeEach(() => {
+        jest.clearAllMocks();
+        (isDesktopRuntime as jest.Mock).mockReturnValue(true);
+      });
+
+      it("asks Copilot Chat to focus the new chat's input before starting it, so the keyboard is not left on the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", async () => {
+        const plugin = createPluginUnderTest([]);
+        const eventTarget = { queueVisible: jest.fn(), queueNewChatFocus: jest.fn() };
+        class AgentView {
+          eventTarget = eventTarget;
+        }
+        const leaf = { view: new AgentView() } as unknown as WorkspaceLeaf;
+        const createSession = jest.fn().mockResolvedValue(undefined);
+        Object.assign(plugin, {
+          CopilotAgentView: AgentView,
+          agentSessionManager: { createSession },
+          app: { workspace: { getLeavesOfType: jest.fn(() => [leaf]), revealLeaf: jest.fn() } },
+        });
+
+        await plugin.newAgentChat();
+
+        expect(createSession).toHaveBeenCalledTimes(1);
+        expect(eventTarget.queueNewChatFocus.mock.invocationCallOrder[0]).toBeLessThan(
+          createSession.mock.invocationCallOrder[0]
+        );
       });
     });
 
