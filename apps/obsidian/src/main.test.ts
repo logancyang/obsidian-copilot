@@ -266,7 +266,7 @@ describe("main", () => {
     describe("openCopilotSearch()", () => {
       it("opens Copilot search the way its command does, with the plugin's AI boost client — https://github.com/Brevilabs/obsidian-copilot-private/issues/1110", async () => {
         const plugin = createPluginUnderTest([]);
-        const brevilabsClient = { rerank: jest.fn() };
+        const brevilabsClient = { broca: jest.fn() };
         const loadCopilotSearchHome = jest.fn();
         Object.assign(plugin, {
           brevilabsClient,
@@ -282,7 +282,7 @@ describe("main", () => {
 
       it("on the new home, opens Copilot search with the chats and actions loaded from Copilot Chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", async () => {
         const plugin = createPluginUnderTest([]);
-        const brevilabsClient = { rerank: jest.fn() };
+        const brevilabsClient = { broca: jest.fn() };
         const home = { chats: jest.fn(), actions: jest.fn() };
         Object.assign(plugin, {
           brevilabsClient,
