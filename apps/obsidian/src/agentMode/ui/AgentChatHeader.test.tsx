@@ -29,6 +29,12 @@ describe("AgentChatHeader", () => {
       expect(buttonNames()).toEqual(["Find notes with Copilot search", "Copilot settings"]);
     });
 
+    it(`is the frame of what it holds, so the new home's Relevant notes list opens from the header's bottom, under its button, not over it (${HOME_ISSUE})`, () => {
+      renderHeader({ actions: <span data-testid="anchor" className="tw-absolute tw-top-full" /> });
+
+      expect(screen.getByTestId("anchor").parentElement!.className).toContain("tw-relative");
+    });
+
     it(`puts the buttons it is given between Find notes with Copilot search and Copilot settings, as the new home's Relevant notes (${HOME_ISSUE})`, () => {
       renderHeader({ actions: <button type="button" aria-label="Relevant notes" /> });
 
