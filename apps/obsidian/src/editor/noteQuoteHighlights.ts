@@ -44,9 +44,7 @@ function locate(doc: Text, quote: NoteQuote): PersistentHighlightRange | null {
 function renderedPassage(cm: EditorView, range: PersistentHighlightRange): Range | null {
   const block = cm.lineBlockAt(range.from);
   if (block.type !== BlockType.WidgetRange || range.to > block.to) return null;
-  const widget = Array.from(cm.contentDOM.children).find(
-    (el) => !el.classList.contains("cm-line") && cm.posAtDOM(el) === block.from
-  );
+  const widget = Array.from(cm.contentDOM.children).find((el) => cm.posAtDOM(el) === block.from);
   if (!widget) return null;
   const passage = cm.state.sliceDoc(range.from, range.to);
   const copiesBefore = cm.state.sliceDoc(block.from, range.from).split(passage).length - 1;
