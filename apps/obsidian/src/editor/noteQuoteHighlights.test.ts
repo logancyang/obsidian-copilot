@@ -11,13 +11,14 @@ jest.mock("obsidian", () => {
 
 import { watchNoteQuoteHighlights, type NoteQuoteSource } from "@/editor/noteQuoteHighlights";
 import { installDOMRect } from "@/selection/testing/domRect";
-import type { QuoteContext } from "@/types/message";
+import type { NoteSelectedTextContext, QuoteContext } from "@/types/message";
 import { EditorSelection, EditorState, StateEffect, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { MarkdownRenderer, MarkdownView, type Plugin } from "obsidian";
 
 const ISSUE_1101 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1101";
 const ISSUE_1149 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1149";
+const ISSUE_1150 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1150";
 
 const LAUNCH = [
   "# Launch",
@@ -55,7 +56,11 @@ function openNote(path: string, text: string) {
   return { cm, leaf: { view } };
 }
 
-function setUp(initialQuotes: readonly QuoteContext[], leaves: Array<{ view: unknown }>) {
+function setUp(
+  initialQuotes: readonly QuoteContext[],
+  leaves: Array<{ view: unknown }>,
+  pdfLeaves: Array<{ view: unknown }> = []
+) {
   let quotes = initialQuotes;
   const listeners = new Set<() => void>();
   const workspaceHandlers = new Map<string, () => void>();
@@ -72,7 +77,8 @@ function setUp(initialQuotes: readonly QuoteContext[], leaves: Array<{ view: unk
   const plugin = {
     app: {
       workspace: {
-        getLeavesOfType: (type: string) => (type === "markdown" ? leaves : []),
+        getLeavesOfType: (type: string) =>
+          type === "markdown" ? leaves : type === "pdf" ? pdfLeaves : [],
         on: (name: string, handler: () => void) => {
           workspaceHandlers.set(name, handler);
           return { name };
@@ -206,6 +212,46 @@ function cellOf(cm: EditorView, text: string): HTMLElement {
   return Array.from(cm.contentDOM.querySelectorAll<HTMLElement>(".table-cell-wrapper")).find(
     (cell) => cell.textContent === text
   )!;
+}
+
+const PLAN_PDF = "Papers/Plan.pdf";
+const PLAN_PAGE_1 = ["The launch plan covers budget", "and hiring."];
+const PLAN_PAGE_2 = [
+  "Budget: the plan covers budget",
+  "and hiring. It also covers budget",
+  "and hiring.",
+];
+
+function pdfQuote(id: string, content: string, pdfPassage?: NoteSelectedTextContext["pdfPassage"]) {
+  return { ...noteQuote(id, content, 0, PLAN_PDF), ...(pdfPassage && { pdfPassage }) };
+}
+
+const secondBudget = pdfQuote("budget", "covers budget\nand hiring", { page: 2, copiesBefore: 1 });
+const pagelessBudget = pdfQuote("pageless", "covers budget\nand hiring");
+
+function buildTextLayer(page: Element, lines: readonly string[]): void {
+  const layer = page.appendChild(document.createElement("div"));
+  layer.className = "textLayer";
+  for (const line of lines) layer.appendChild(document.createElement("span")).textContent = line;
+}
+
+function openPdf(pages: ReadonlyArray<readonly string[] | null>, path = PLAN_PDF) {
+  const containerEl = document.body.appendChild(document.createElement("div"));
+  const contentEl = containerEl.appendChild(document.createElement("div"));
+  const scroller = contentEl.appendChild(document.createElement("div"));
+  scroller.className = "pdf-viewer-container";
+  const viewer = scroller.appendChild(document.createElement("div"));
+  viewer.className = "pdfViewer";
+  const pageEls = pages.map((lines, index) => {
+    const page = viewer.appendChild(document.createElement("div"));
+    page.className = "page";
+    page.dataset.pageNumber = String(index + 1);
+    if (lines) buildTextLayer(page, lines);
+    return page;
+  });
+  Object.assign(containerEl, { isShown: () => true });
+  const view = { file: { path }, containerEl, contentEl };
+  return { view, leaf: { view }, scroller, pageEls };
 }
 
 class TestHighlight extends Set<Range> {
@@ -580,6 +626,91 @@ describe("noteQuoteHighlights", () => {
       expect(source.open).toHaveBeenCalledWith(reviewedPlan, note.cm.dom, expect.any(Function));
       const anchor = jest.mocked(source.open).mock.lastCall![2];
       expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
+    });
+
+    it(`${ISSUE_1150} highlights a PDF quote on its page at the copy it was selected from, ignoring the line breaks its text carries, once the viewer builds that page's text, until the plugin unloads`, async () => {
+      const pdf = openPdf([PLAN_PAGE_1, null]);
+      const otherPdf = noteQuote("other", "covers budget", 0, "Papers/Other.pdf");
+      const { setQuotes, unload } = setUp([], [], [pdf.leaf]);
+
+      setQuotes([secondBudget, pagelessBudget, otherPdf]);
+      expect(marked().map(([text, shownIn]) => [text, shownIn?.textContent])).toEqual([
+        ["covers budgetand hiring", "The launch plan covers budget"],
+      ]);
+
+      const highlighted = nextHighlight();
+      buildTextLayer(pdf.pageEls[1], PLAN_PAGE_2);
+      await highlighted;
+      expect(marked().map(([text, shownIn]) => [text, shownIn?.textContent])).toEqual([
+        ["covers budgetand hiring", "and hiring. It also covers budget"],
+        ["covers budgetand hiring", "The launch plan covers budget"],
+      ]);
+
+      unload();
+      expect(marked()).toEqual([]);
+    });
+
+    it(`${ISSUE_1150} opens a PDF quote's comment form at a click on its highlighted text, not for a click beside it, on a link, or one that ends a selection`, () => {
+      const pdf = openPdf([PLAN_PAGE_1, PLAN_PAGE_2]);
+      const { setQuotes, source } = setUp([], [], [pdf.leaf]);
+      setQuotes([secondBudget]);
+      Range.prototype.getClientRects = () =>
+        [{ left: 80, right: 160, top: 240, bottom: 256 }] as never;
+      const line = pdf.pageEls[1].querySelectorAll("span")[1];
+      const link = pdf.pageEls[1].appendChild(document.createElement("a"));
+
+      clickAt(line, 300, 248);
+      clickAt(link, 100, 248);
+      document.getSelection()!.selectAllChildren(line);
+      clickAt(line, 100, 248);
+      expect(source.open).not.toHaveBeenCalled();
+
+      document.getSelection()!.removeAllRanges();
+      clickAt(line, 100, 248);
+      expect(source.open).toHaveBeenCalledWith(
+        secondBudget,
+        pdf.view.containerEl,
+        expect.any(Function)
+      );
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
+    });
+
+    it(`${ISSUE_1150} scrolls to a PDF quote's page when its text is not built yet and opens the comment form at the passage once the viewer builds it, and reports it could not open a quote saved without its page there`, async () => {
+      const pdf = openPdf([PLAN_PAGE_1, null]);
+      const { setQuotes, source, openAtPassage } = setUp([], [], [pdf.leaf]);
+      const missing = pdfQuote("missing", "a passage on a page never built");
+      setQuotes([secondBudget, missing]);
+      jest
+        .spyOn(pdf.scroller, "getBoundingClientRect")
+        .mockReturnValue({ left: 0, right: 600, top: 100, bottom: 500 } as DOMRect);
+      Range.prototype.getClientRects = () =>
+        [{ left: 80, right: 160, top: 240, bottom: 256 }] as never;
+      const scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+
+      expect(openAtPassage("missing")).toBe(false);
+      expect(openAtPassage("budget")).toBe(true);
+      expect(scrollIntoView.mock.contexts).toEqual([pdf.pageEls[1]]);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+      pdf.scroller.dispatchEvent(new Event("scrollend"));
+      expect(source.open).not.toHaveBeenCalled();
+
+      const highlighted = nextHighlight();
+      buildTextLayer(pdf.pageEls[1], PLAN_PAGE_2);
+      await highlighted;
+      expect(source.open).toHaveBeenCalledWith(
+        secondBudget,
+        pdf.view.containerEl,
+        expect.any(Function)
+      );
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
+
+      jest.mocked(source.open).mockClear();
+      expect(openAtPassage("budget")).toBe(true);
+      expect(source.open).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
     });
 
     it("removes every highlight when the plugin unloads", () => {
