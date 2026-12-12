@@ -62,12 +62,23 @@ describe("AgentChatHeader", () => {
       expect(document.querySelector("[data-attention-dot]")).toBeNull();
     });
 
-    it(`opens Copilot search from its button (${SEARCH_ISSUE})`, () => {
-      const { onOpenCopilotSearch } = renderHeader();
+    it(`opens Copilot search from its button with the keyboard on the button, even when the click that made the pane active moved the cursor into the chat input, so Escape in the search returns to the button (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)`, () => {
+      const focusedAtOpen: (Element | null)[] = [];
+      render(
+        <>
+          <AgentChatHeader
+            onOpenCopilotSearch={() => focusedAtOpen.push(document.activeElement)}
+            onOpenSettings={jest.fn()}
+          />
+          <textarea aria-label="Message" />
+        </>
+      );
+      const button = screen.getByRole("button", { name: "Find notes with Copilot search" });
+      screen.getByRole("textbox", { name: "Message" }).focus();
 
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(button);
 
-      expect(onOpenCopilotSearch).toHaveBeenCalledTimes(1);
+      expect(focusedAtOpen).toEqual([button]);
     });
 
     it(`hides Find notes with Copilot search inside a project when the header is narrower than 240 px, so the project name keeps its room (${SEARCH_ISSUE})`, () => {

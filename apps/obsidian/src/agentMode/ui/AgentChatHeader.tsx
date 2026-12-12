@@ -81,7 +81,12 @@ export function AgentChatHeader({
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1110
           breadcrumb && "tw-hidden @[240px]/chat-header:tw-inline-flex"
         )}
-        onClick={onOpenCopilotSearch}
+        onClick={(event) => {
+          // A click that makes Copilot Chat the active pane moves the cursor into its input before the click lands, and
+          // the search hands the keyboard back to what held it when it opened. https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+          event.currentTarget.focus();
+          onOpenCopilotSearch();
+        }}
       >
         {plainSearchIcon ? (
           <Search className="tw-size-4" />
