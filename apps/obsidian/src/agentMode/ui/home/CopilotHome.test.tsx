@@ -956,6 +956,17 @@ describe("CopilotHome", () => {
       expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
     });
 
+    it(`in a short pane, holds a long draft to 96px that scrolls inside the input, so All chats and the chats keep their place on a home that never scrolls, while a tall pane keeps the input's own growth (${ISSUE_1146})`, () => {
+      renderHome(false);
+      const composer = () => screen.getByTestId("composer").className.split(" ");
+      expect(composer().some((name) => name.startsWith("[&_[contenteditable]]:tw-max-h"))).toBe(
+        false
+      );
+
+      resizePane(414);
+      expect(composer()).toContain("[&_[contenteditable]]:tw-max-h-24");
+    });
+
     it(`counts the chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
         repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
