@@ -885,6 +885,25 @@ describe("CopilotHome", () => {
       expect(document.activeElement).toBe(allChatsLink());
     });
 
+    it(`keeps Escape on the home's chats and the All chats link from Obsidian, which would hand the keyboard to the page, and stays on the home (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      renderHome(false);
+      const obsidianKeys = jest.fn();
+      document.addEventListener("keydown", obsidianKeys);
+      const card = screen.getByRole("button", { name: /Launch plan/ });
+      const moreActions = screen.getByRole("button", { name: "More actions" });
+
+      for (const control of [card, moreActions, allChatsLink()]) {
+        control.focus();
+        fireEvent.keyDown(control, { key: "Escape" });
+      }
+      document.removeEventListener("keydown", obsidianKeys);
+
+      expect(obsidianKeys).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(allChatsLink());
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBe(card);
+    });
+
     it(`lets the next chat by the rule take an archived chat's place on the home with the keyboard on it, and puts the keyboard on All chats once no chat is left to list (${ISSUE_1146})`, () => {
       const chats = ["a", "b", "c", "d", "e"].map((id, index) =>
         repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * 72 * HOUR)
