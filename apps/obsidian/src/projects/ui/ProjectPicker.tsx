@@ -38,6 +38,7 @@ export interface ProjectPickerProps {
   projectId: string;
   onPick: (projectId: string | null) => void;
   focusInput: () => void;
+  container: HTMLElement | null;
   onViewArchived: (onClosed: () => void) => void;
 }
 
@@ -58,6 +59,7 @@ export function ProjectPicker({
   projectId,
   onPick,
   focusInput,
+  container,
   onViewArchived,
 }: ProjectPickerProps): React.ReactElement {
   const app = useApp();
@@ -114,6 +116,9 @@ export function ProjectPicker({
           side="top"
           align="end"
           sideOffset={18}
+          // A pane split top and bottom leaves little room above the input, so the list stays inside Copilot Chat and scrolls.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+          collisionBoundary={container}
           collisionPadding={8}
           // A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close the menu at once.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137

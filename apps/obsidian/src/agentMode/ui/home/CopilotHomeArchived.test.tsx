@@ -140,6 +140,32 @@ describe("CopilotHomeArchived", () => {
       expect(container.textContent).not.toMatch(/\d/);
     });
 
+    it(`draws Archive as a 30px row with a bare archive box in a short pane, and opens it with the archived rows inset 8px so their faces keep the list's left edge (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
+      const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      expect(archiveRow().className).toContain("tw-p-2");
+      expect(archiveRow().firstElementChild!.className).toContain("tw-size-7");
+
+      rerender({ oneLine: true });
+      expect(archiveRow().className).toEqual(expect.stringMatching(/tw-h-\[30px\].*tw-py-0/));
+      expect(archiveRow().firstElementChild!.className).toContain("tw-size-5 tw-bg-transparent");
+
+      openArchive();
+      const row = screen.getByRole("button", { name: /Roadmap pushback notes/ });
+      expect(
+        row.closest("[data-recent-chat-card]")!.parentElement!.parentElement!.className
+      ).toContain("tw-px-2 tw-pb-0.5");
+    });
+
+    it(`lets the list's place shrink to 78px in a short pane, the board's 120px less the top row above it, so a pane under 322px keeps the input below it whole (https://github.com/Brevilabs/obsidian-copilot-private/issues/1140)`, () => {
+      const { rerender } = renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
+      const place = () => archiveRow().parentElement!.parentElement!;
+      expect(place().className).toContain("tw-min-h-[120px]");
+
+      rerender({ oneLine: true });
+      expect(place().className).toContain("tw-min-h-[78px]");
+      expect(place().className).not.toContain("tw-min-h-[120px]");
+    });
+
     it(`opens in the list's place with a back row named Archive that has the keyboard, and the back row returns to the list with the keyboard on Archive (${ISSUE_1134})`, () => {
       renderArchived({ chats: [archivedChat("Roadmap pushback notes", 48)] });
 

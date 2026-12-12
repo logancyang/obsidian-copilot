@@ -24,7 +24,11 @@ export function CopilotHomeFrame({
   children,
 }: CopilotHomeFrameProps): React.ReactElement {
   return (
-    <div ref={rootRef} className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden">
+    <div
+      ref={rootRef}
+      data-copilot-home=""
+      className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+    >
       {showTopLine && (
         <div className="tw-mb-1 tw-ml-2 tw-mr-1.5 tw-mt-1.5 tw-flex tw-h-8 tw-shrink-0 tw-items-center tw-justify-end tw-gap-0.5">
           {filter}
@@ -47,8 +51,10 @@ export function CopilotHomeFrame({
 
 export function CopilotHomeGreeting(): React.ReactElement {
   return (
-    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center tw-justify-center tw-overflow-hidden tw-px-5 tw-py-3.5">
-      <div className="tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal">
+    // A short pane keeps the input at full size, so the greeting shows only where its whole line fits.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+    <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-items-center tw-justify-center tw-overflow-hidden tw-px-5 tw-py-3.5 tw-text-base [container-type:size]">
+      <div className="tw-invisible tw-text-center tw-text-base tw-font-semibold tw-leading-[1.4] tw-text-normal [@container(min-height:1.4em)]:tw-visible">
         {HOME_GREETING}
       </div>
     </div>

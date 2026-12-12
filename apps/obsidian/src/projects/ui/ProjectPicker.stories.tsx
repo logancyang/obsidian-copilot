@@ -93,6 +93,7 @@ function ProjectPickerStory(props: ProjectPickerStoryProps) {
             projectId={projectId}
             onPick={(picked) => setProjectId(picked ?? "__global__")}
             focusInput={() => {}}
+            container={null}
             onViewArchived={() => {}}
           />
         </div>

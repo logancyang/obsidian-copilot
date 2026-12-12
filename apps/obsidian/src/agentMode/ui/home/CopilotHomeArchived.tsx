@@ -3,6 +3,8 @@ import { CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
   ChatAvatar,
+  ONE_LINE_FACE,
+  ONE_LINE_ROW_CLASS as ROW_CLASS,
   useFocusNeighborOnLeave,
   type RecentChatCardTeammate,
 } from "@/agentMode/ui/RecentChatCard";
@@ -19,12 +21,11 @@ export interface CopilotHomeArchivedProps {
   getTeammate: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
   onOpen: (id: string) => void;
   onUnarchive: (id: string) => void;
+  oneLine?: boolean;
 }
 
 const PLAIN_BUTTON_CLASS =
   "clickable-icon tw-h-auto tw-bg-transparent !tw-shadow-none hover:tw-bg-transparent focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
-const ROW_CLASS =
-  "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
 interface ArchivedChatRowProps {
   item: ChatHistoryItem;
   teammate: RecentChatCardTeammate | undefined;
@@ -56,13 +57,7 @@ function ArchivedChatRow({
           "tw-min-w-0 tw-flex-1 tw-text-normal hover:tw-text-normal"
         )}
       >
-        <ChatAvatar
-          item={item}
-          teammate={teammate}
-          className="tw-size-5"
-          tileClassName="tw-rounded-[6px]"
-          iconClassName="tw-size-3"
-        />
+        <ChatAvatar item={item} teammate={teammate} {...ONE_LINE_FACE} />
         <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-left" title={item.title}>
           {item.title}
         </span>
@@ -99,6 +94,7 @@ function ArchivedList({
   onOpen,
   onUnarchive,
   onFocusLost,
+  oneLine,
 }: ArchivedListProps): React.ReactElement {
   const sortedChats = useMemo(
     () => [...chats].sort((a, b) => chatLastMessageAt(b) - chatLastMessageAt(a)),
@@ -108,7 +104,8 @@ function ArchivedList({
     return <div className="tw-px-3 tw-py-2 tw-text-ui-smaller tw-text-muted">Nothing archived</div>;
   }
   return (
-    <div className="tw-flex tw-flex-col tw-px-1 tw-pb-1">
+    // A short pane keeps the archived rows' faces on the list's left edge. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+    <div className={cn("tw-flex tw-flex-col tw-px-1 tw-pb-1", oneLine && "tw-px-2 tw-pb-0.5")}>
       <HomeChatSteps
         items={sortedChats}
         renderCard={(item) => (
@@ -130,9 +127,10 @@ function ArchivedList({
 interface ArchiveRowProps {
   buttonRef: React.Ref<HTMLButtonElement>;
   onClick: () => void;
+  oneLine: boolean;
 }
 
-function ArchiveRow({ buttonRef, onClick }: ArchiveRowProps): React.ReactElement {
+function ArchiveRow({ buttonRef, onClick, oneLine }: ArchiveRowProps): React.ReactElement {
   return (
     <button
       ref={buttonRef}
@@ -140,10 +138,17 @@ function ArchiveRow({ buttonRef, onClick }: ArchiveRowProps): React.ReactElement
       onClick={onClick}
       className={cn(
         PLAIN_BUTTON_CLASS,
-        "tw-mx-2 tw-mb-1 tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-2.5 tw-rounded-[8px] tw-p-2 tw-text-ui-small tw-font-semibold tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal"
+        "tw-mx-2 tw-mb-1 tw-flex tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-2.5 tw-rounded-[8px] tw-p-2 tw-text-ui-small tw-font-semibold tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal",
+        // A short pane draws Archive as one more 30px row. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+        oneLine && "tw-mb-0 tw-h-[30px] tw-py-0"
       )}
     >
-      <span className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover">
+      <span
+        className={cn(
+          "tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-bg-modifier-hover",
+          oneLine && "tw-size-5 tw-bg-transparent"
+        )}
+      >
         <Archive aria-hidden="true" className="tw-size-3.5" />
       </span>
       <span className="tw-flex-1 tw-text-left">Archive</span>
@@ -152,7 +157,11 @@ function ArchiveRow({ buttonRef, onClick }: ArchiveRowProps): React.ReactElement
   );
 }
 
-export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedProps) {
+export function CopilotHomeArchived({
+  list,
+  oneLine = false,
+  ...archived
+}: CopilotHomeArchivedProps) {
   const [view, setView] = useState<"list" | "archive" | "back">("list");
   const archiveRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -162,7 +171,14 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
     if (view === "back") archiveRef.current?.focus();
   }, [view]);
   return (
-    <div className="tw-relative tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col">
+    // The board's 120px least height holds the top row too, so a short pane keeps 78px here and the input stays whole.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+    <div
+      className={cn(
+        "tw-relative tw-flex tw-min-h-[120px] tw-flex-1 tw-flex-col",
+        oneLine && "tw-min-h-[78px]"
+      )}
+    >
       {/* The list stays laid out, unseen, under Archive, so going back finds it scrolled and loaded as the user left it.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
       <div
@@ -172,7 +188,7 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
         )}
       >
         {list}
-        <ArchiveRow buttonRef={archiveRef} onClick={() => setView("archive")} />
+        <ArchiveRow buttonRef={archiveRef} onClick={() => setView("archive")} oneLine={oneLine} />
         {/* The greeting keeps no place to come back to, so Archive drops it instead of hiding it, and nothing in it
             can show through the archived rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
         {!list && view !== "archive" && <CopilotHomeGreeting />}
@@ -204,7 +220,11 @@ export function CopilotHomeArchived({ list, ...archived }: CopilotHomeArchivedPr
             data-recent-chat-list=""
             className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
           >
-            <ArchivedList {...archived} onFocusLost={() => backRef.current?.focus()} />
+            <ArchivedList
+              {...archived}
+              oneLine={oneLine}
+              onFocusLost={() => backRef.current?.focus()}
+            />
           </div>
         </div>
       )}

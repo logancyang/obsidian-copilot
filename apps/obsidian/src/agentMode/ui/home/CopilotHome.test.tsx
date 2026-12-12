@@ -284,10 +284,29 @@ function reachListEnd() {
   }
 }
 
+const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
+let paneHeight = 800;
+let resizeObservers: Array<() => void> = [];
+
+function resizePane(height: number) {
+  paneHeight = height;
+  act(() => resizeObservers.forEach((callback) => callback()));
+}
+
 describe("CopilotHome", () => {
   beforeAll(() => installRadixMenuPolyfills());
 
   beforeEach(() => {
+    paneHeight = 800;
+    resizeObservers = [];
+    (window as { ResizeObserver?: unknown }).ResizeObserver = jest.fn((callback: () => void) => ({
+      observe: () => resizeObservers.push(callback),
+      disconnect: jest.fn(),
+    }));
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get: () => paneHeight,
+    });
     observed = [];
     window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => ({
       observe: (target: Element) => observed.push({ target, callback }),
@@ -318,6 +337,8 @@ describe("CopilotHome", () => {
   afterEach(() => {
     jest.useRealTimers();
     window.IntersectionObserver = RealIntersectionObserver;
+    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+    delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
   });
 
   describe("CopilotHome()", () => {
@@ -442,6 +463,7 @@ describe("CopilotHome", () => {
         locked: LOCKED_ROSTER,
         teammateTitle: FEATURES.teammateTitle,
         focusInput: expect.any(Function) as () => void,
+        container: expect.anything() as HTMLElement,
       });
       expect(mockUseTeammates).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -468,6 +490,7 @@ describe("CopilotHome", () => {
         projectId: "fall-launch",
         onPick: mockPickProject,
         focusInput: expect.any(Function) as () => void,
+        container: expect.anything() as HTMLElement,
         onViewArchived: expect.any(Function) as () => void,
       });
       const onClosed = jest.fn();
@@ -651,6 +674,40 @@ describe("CopilotHome", () => {
       expect(HISTORY.setChatArchived).toHaveBeenCalledWith("chats/old.md", false);
       fireEvent.click(screen.getByRole("button", { name: /Tagline options/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/coco.md");
+    });
+
+    it(`bounds the teammate and project lists above the input by the home, so a pane split top and bottom never shows them over the other pane (${ISSUE_1140})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      renderHome(false);
+
+      const settings = screen.getByRole("button", { name: "Copilot settings" });
+      expect(mockTeammatePicker.mock.lastCall?.[0].container?.contains(settings)).toBe(true);
+      expect(mockProjectPicker.mock.lastCall?.[0].container?.contains(settings)).toBe(true);
+    });
+
+    it(`lists each chat on one line with no preview and draws Archive as a 30px row once the pane is shorter than 600px, as in a sidebar split top and bottom, and goes back to cards once it is 600px or taller (${ISSUE_1140})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          id: "chats/launch.md",
+          title: "Launch plan",
+          reply: { kind: "reply", text: "Three dates moved.", images: [] },
+        }),
+      ];
+      renderHome(false);
+      const archiveRow = () => screen.getByRole("button", { name: "Archive" });
+      expect(screen.getByText("Three dates moved.")).toBeTruthy();
+      expect(archiveRow().className).toContain("tw-p-2");
+
+      resizePane(599);
+      expect(screen.queryByText("Three dates moved.")).toBeNull();
+      expect(screen.getByRole("button", { name: /Launch plan/ }).className).toContain(
+        "tw-h-[30px]"
+      );
+      expect(archiveRow().className).toContain("tw-h-[30px]");
+
+      resizePane(600);
+      expect(screen.getByText("Three dates moved.")).toBeTruthy();
+      expect(archiveRow().className).not.toContain("tw-h-[30px]");
     });
 
     it(`tells a teammate's profile that the chats its delete archives are found under Archive (${ISSUE_1134})`, () => {
@@ -862,6 +919,17 @@ describe("CopilotHome", () => {
       expect(list.queryByText("Pricing page copy")).toBeNull();
       expect(list.queryByText("Hand archived")).toBeNull();
       expect(list.queryByRole("button", { name: "Archive" })).toBeNull();
+      closeChats();
+    });
+
+    it(`lists the other chats under Chats on one line too in a pane shorter than 600px (${ISSUE_1140})`, async () => {
+      listOtherChats();
+      paneHeight = 400;
+      renderHome(true);
+
+      const list = await openChats();
+
+      expect(list.getByRole("button", { name: /Launch plan/ }).className).toContain("tw-h-[30px]");
       closeChats();
     });
 
