@@ -39,14 +39,20 @@ describe("AgentChatHeader", () => {
       ]);
     });
 
-    it(`shows the plain search icon on its search button when asked, as on the new home, and the Copilot search icon otherwise (${HOME_ISSUE})`, () => {
+    it(`names its search button Open Copilot search under the plain search icon when asked, as on the new home, whose search finds more than notes, and Find notes with Copilot search under the Copilot search icon otherwise (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)`, () => {
       renderHeader({ plainSearchIcon: true });
-      const search = () => screen.getByRole("button", { name: "Find notes with Copilot search" });
-      expect(search().querySelector("svg")!.classList.contains("lucide-search")).toBe(true);
+      const search = (name: string) => screen.getByRole("button", { name });
+      expect(
+        search("Open Copilot search").querySelector("svg")!.classList.contains("lucide-search")
+      ).toBe(true);
       cleanup();
 
       renderHeader();
-      expect(search().querySelector("svg")!.classList.contains("lucide-search")).toBe(false);
+      expect(
+        search("Find notes with Copilot search")
+          .querySelector("svg")!
+          .classList.contains("lucide-search")
+      ).toBe(false);
     });
 
     it(`has no Copilot Navigator button and no attention dot (${REMOVE_NAVIGATOR_ISSUE})`, () => {

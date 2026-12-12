@@ -361,7 +361,7 @@ describe("CopilotHome", () => {
   });
 
   describe("CopilotHome()", () => {
-    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Find notes with Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
+    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Open Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
       const { plugin } = renderHome(false);
 
       expect(screen.getByText("Copilot")).toBeTruthy();
@@ -370,15 +370,15 @@ describe("CopilotHome", () => {
           .getAllByRole("button")
           .slice(0, 3)
           .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Find notes with Copilot search", "Relevant notes", "Copilot settings"]);
+      ).toEqual(["Open Copilot search", "Relevant notes", "Copilot settings"]);
       expect(
         screen
-          .getByRole("button", { name: "Find notes with Copilot search" })
+          .getByRole("button", { name: "Open Copilot search" })
           .querySelector("svg.lucide-search")
       ).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open Copilot search" }));
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
@@ -391,7 +391,7 @@ describe("CopilotHome", () => {
       HISTORY.chatHistoryItems = [repliedChat("chats/a.md", "A", NOW - HOUR)];
       const { plugin } = renderHome(false);
 
-      fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open Copilot search" }));
       openAllChats();
       fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
 
@@ -416,7 +416,7 @@ describe("CopilotHome", () => {
 
         expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
         expect(screen.queryByRole("heading", { name: "Archive" })).toBeNull();
-        expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
         expect(chatViewProps().sessionId).toBe("session-2");
       }
     );
@@ -442,11 +442,11 @@ describe("CopilotHome", () => {
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
 
       leaveAllChats();
-      expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
 
       rerender(true);
-      expect(screen.queryByRole("button", { name: "Find notes with Copilot search" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open Copilot search" })).toBeNull();
       expect(screen.queryByRole("heading", { name: "All chats" })).toBeNull();
     });
 
