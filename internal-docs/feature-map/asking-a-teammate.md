@@ -24,7 +24,7 @@ Asking a teammate from a chat with `@`: the teammate you asked works in the back
 - mention-remember: a standing rule given through a mention, such as `@Maya from now on, flag video length first.`, is saved to Maya's own memory under the same rules as in her own chat, without a permission card. When her reply comes back, `Maya remembered` or `Maya replaced a rule` shows with the saved sentence under the `Message from` card, as in her own chat; the card's `MEMORY` row opens her `MEMORY.md` at that rule, and the save adds nothing to the Files changed card. Coco saves nothing for a rule meant for another teammate. In `Plan` mode nothing is saved and the reply says so.
 - mention-needs-setup: mentioning a teammate whose model can't run on this device starts nothing, and no other model answers as it. Coco says why, such as "Leo runs on OpenCode, which isn't set up on this device", and that another model can be picked in Leo's profile.
 - mention-no-self: a teammate never asks itself; its own name is plain text in its chat.
-- mention-recall: later, in her own chat, Maya can tell who asked her, in which chat and when, what she was asked and what she answered, as part of her [earlier chats](replies.md). Nothing new shows in Recent chats, the Navigator, View archived or her profile.
+- mention-recall: later, in her own chat, Maya can tell who asked her, in which chat and when, what she was asked and what she answered, as part of her [earlier chats](replies.md). Nothing new shows in Recent chats, View archived or her profile.
 
 ## How to get to it
 
@@ -61,7 +61,7 @@ All of these need a Supporter license and at least two teammates in the vault, o
 - Without a Supporter license, `@<name>` is plain text to the chat.
 - The teammate you asked never changes its instruction, whatever the mode. A rule it saves applies from its next chat, as in its own chat; mentioning it again in the same chat continues a conversation that started with its earlier memory.
 - Maya's work can be viewed only while Obsidian keeps her chat open: after a restart, or once the chat that asked her was shut down, the conversation says her steps are no longer available, with what she sent back, such as her question and her reply, below the note, until mentioning her again continues her conversation. Work that sent nothing back shows the note alone.
-- The teammate you asked works in a chat no list shows: not in the [chat tabs](chat-tabs.md), Recent chats or the [Copilot Navigator](copilot-navigator.md).
+- The teammate you asked works in a chat no list shows: not in the [chat tabs](chat-tabs.md) or Recent chats.
 - A chat can mention teammates only while another teammate exists: a Copilot chat needs at least one teammate, a teammate's own chat at least one besides itself. On Codex models, a chat can mention teammates only if it was opened while Copilot Teammates was available and another teammate existed: it keeps the tools it started with. On Claude and OpenCode models, an open chat gets the tools as soon as both hold, such as when the first teammate is created, and loses them when either stops holding.
 - Closing Obsidian or shutting the chat down stops the teammate you asked; its reply never comes back.
 - A teammate asked while the license was valid keeps working once it is not, and its reply still comes back.

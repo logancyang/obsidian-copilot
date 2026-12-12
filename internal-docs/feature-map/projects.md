@@ -22,7 +22,6 @@ A project groups chats with its own instructions and context. The [chat header](
 ## How to get to it
 
 - The `Projects` tab on the [start screen](start-screen.md): `New project`, or choose a project.
-- `New project`, a project folder, or `New chat in <project>` in the [Copilot Navigator](copilot-navigator.md).
 - Opening a project's chat from `Chat history` in the [chat controls](chat-controls.md) or from Recent chats.
 
 ## Driving it
@@ -33,7 +32,6 @@ A project groups chats with its own instructions and context. The [chat header](
 - Teammate in a project: with a Supporter license, enter a project. The row of faces shows the teammates, with the teammate of the last chat started selected. Send a message: the chat that opens is that teammate's, and it is listed in the project's `Recent chats` with the teammate's face.
 - Leave: choose `Copilot` at the left of the header, from the project home or a project chat. The global start screen returns with its `Recent chats`, `Relevant Notes`, and `Projects` shelf. Send a message in a chat outside the project, enter the project, and choose `Copilot`: the start screen shows, not that chat.
 - Project home: inside a project chat, choose the project name: the project home returns with `Chat in <project>`. On the project home, click the project name: nothing happens, and hovering it shows no link.
-- New chat with the Navigator: inside a project, choose `New chat` in the [Copilot Navigator](copilot-navigator.md). A new chat opens in the project.
 - Header reveal: open `<project> options` in the header and choose `Reveal in vault`. The file explorer selects the project folder.
 - Info: ask the agent to create or edit a project file, then open `<project> options`. `Project info` reads `1 changed`; choose it. `Changed in this chat` shows the file and its line counts. Choose the row: the file opens and the popover closes.
 - Folder tree: on the project home, ask the agent to generate a file: it appears at the top of the project folder. Expand a folder and its nested folders, then choose a file. It opens in a tab. Create, rename, or delete a file in the folder: the tree updates without restarting.

@@ -4084,40 +4084,6 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("getActiveChatIds()", () => {
-      it("holds the native id of the active session and none of the other sessions for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager();
-        const first = await createWorkedSession(mgr);
-        const second = await createWorkedSession(mgr);
-
-        expect(mgr.getActiveChatIds()).toEqual(new Set([nativeIdOf(second)]));
-
-        mgr.setActiveSession(first.internalId);
-
-        expect(mgr.getActiveChatIds()).toEqual(new Set([nativeIdOf(first)]));
-      });
-
-      it("holds both the saved note path and the native id once the active chat is saved for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager({
-          persistence: { saveSession: jest.fn(async () => ({ path: "chats/agent__saved.md" })) },
-        });
-        const chat = await mgr.createSession();
-        getSessionTestHandle(chat).setMessages([{ message: "hi" }]);
-        await mgr.saveActiveSession();
-
-        expect(mgr.getActiveChatIds()).toEqual(
-          new Set(["chats/agent__saved.md", nativeIdOf(chat)])
-        );
-      });
-
-      it("is empty when no session is active and returns the same set while membership is unchanged", async () => {
-        const mgr = buildManager();
-        const empty = mgr.getActiveChatIds();
-        expect(empty.size).toBe(0);
-        expect(mgr.getActiveChatIds()).toBe(empty);
-      });
-    });
-
     describe("getHistoryRevision()", () => {
       const NOTE = "chats/agent__a.md";
       const noteHarness = () =>
@@ -4209,7 +4175,7 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([conversation, landing]);
       });
 
-      it("asks for the hourly release check when the Navigator starts a fresh global chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/837", async () => {
+      it("asks for the hourly release check when a fresh global chat starts for https://github.com/Brevilabs/obsidian-copilot-private/issues/837", async () => {
         const mgr = buildManager();
         const conversation = await mgr.createSession();
         getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
@@ -7648,7 +7614,7 @@ describe("AgentSessionManager", () => {
         expect(persistence.setArchivedAt).toHaveBeenCalledWith("chats/agent__a.md", ARCHIVED_AT);
       });
 
-      it("marks chat history changed once the archive is written, so the Navigator dot reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
+      it("marks chat history changed once the archive is written, so a list watching chat history reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
         const { manager } = buildHistoryHarness({
           files: { "chats/agent__a.md": { epoch: 1_000, backendId: "opencode" } },
         });

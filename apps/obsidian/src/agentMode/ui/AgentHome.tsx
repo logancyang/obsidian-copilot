@@ -5,7 +5,7 @@ import { CreateProjectPanel } from "@/projects/ui/CreateProjectPanel";
 import { AgentProjectHeader } from "@/projects/ui/AgentProjectHeader";
 import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
 import { ProjectFilesView } from "@/projects/ui/ProjectFilesView";
-import { AgentTabStrip, useNavigatorDot } from "@/agentMode/ui/AgentTabStrip";
+import { AgentTabStrip } from "@/agentMode/ui/AgentTabStrip";
 import { AgentHomeReleaseUpdate } from "@/components/release-update/AgentHomeReleaseUpdate";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
 import { AgentHomeShelf, type AgentHomeShelfSection } from "@/agentMode/ui/AgentHomeShelf";
@@ -62,13 +62,7 @@ import { FileSearch, Files, Folder, MessageSquare } from "lucide-react";
 import React, { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
-export interface AgentHomeNavigator {
-  open: boolean;
-  toggle: () => void;
-  enabled: boolean;
-}
-
-interface AgentHomeProps extends Pick<
+type AgentHomeProps = Pick<
   AgentChatViewProps,
   | "backend"
   | "sessionId"
@@ -79,9 +73,7 @@ interface AgentHomeProps extends Pick<
   | "hiddenAgentChats"
   | "onSaveChat"
   | "updateUserMessageHistory"
-> {
-  navigator: AgentHomeNavigator;
-}
+>;
 
 const EMPTY_PROJECT_NAMES_BY_ID: Readonly<Record<string, string>> = Object.freeze({});
 // A chat pane under this height, as in a sidebar split top and bottom, picks its teammate from one dropdown line.
@@ -98,7 +90,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   hiddenAgentChats,
   onSaveChat,
   updateUserMessageHistory,
-  navigator,
 }) => {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -176,8 +167,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
   const openChatIds = useManagerSetSnapshot(manager, (m) => m.getOpenChatIds());
   const runningChatIds = useRunningChatIds(manager);
   const attentionChatIds = useAttentionChatIds(manager);
-
-  const navigatorDot = useNavigatorDot(manager, navigator.enabled);
 
   const {
     goHome: handleGoHome,
@@ -491,9 +480,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
         onLeaveBreadcrumb={isProjectScope ? handleGoHome : undefined}
         onOpenCopilotSearch={safeAsyncHandler(() => plugin.openCopilotSearch())}
         onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
-        navigatorOpen={navigator.open}
-        navigatorDot={navigatorDot}
-        onToggleNavigator={navigator.toggle}
       />
       <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
         <AgentTabStrip
@@ -537,7 +523,6 @@ const AgentHomeInternal: React.FC<AgentHomeProps> = ({
               runningChatIds,
               onOpenSourceFile: handleOpenSourceFile,
             }}
-            suspendInputAutoFocus={navigator.open}
             // The project home's Files tab takes its own drops, so only the message box shows the attach
             // overlay there. https://github.com/Brevilabs/obsidian-copilot-private/issues/461
             dropOverlayOnInputOnly={isProjectLanding}

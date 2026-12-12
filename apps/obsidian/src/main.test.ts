@@ -104,8 +104,12 @@ jest.mock("@/miyo/openCopilotSearch", () => ({
 jest.mock("@/connectors/custom/customConnectors");
 
 import CopilotPlugin from "@/main";
-import { ChatViewEventTarget } from "@/context";
-import { CopilotAgentView, createAgentSessionManager, NoteQuotes } from "@/agentMode";
+import {
+  closeRetiredNavigatorLeaves,
+  CopilotAgentView,
+  createAgentSessionManager,
+  NoteQuotes,
+} from "@/agentMode";
 import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
 import * as obsidianModule from "obsidian";
 import CopilotView from "@/components/CopilotView";
@@ -267,24 +271,6 @@ describe("main", () => {
         await plugin.openCopilotSearch();
 
         expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient);
-      });
-    });
-
-    describe("openCopilotNavigator()", () => {
-      it("reveals Copilot Chat and asks its view to open the Navigator inside it — https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
-        class AgentView {
-          eventTarget = new ChatViewEventTarget();
-        }
-        const plugin = createPluginUnderTest([]);
-        const view = new AgentView();
-        Object.assign(plugin, { CopilotAgentView: AgentView });
-        jest
-          .spyOn(plugin, "activateAgentView")
-          .mockResolvedValue({ view } as unknown as WorkspaceLeaf);
-
-        await plugin.openCopilotNavigator();
-
-        expect(view.eventTarget.consumePendingOpenNavigator()).toBe(true);
       });
     });
 
@@ -779,6 +765,20 @@ describe("main", () => {
         expect(registrations.addCommand).toHaveBeenCalled();
         expect(registrations.addRibbonIcon).toHaveBeenCalledTimes(1);
         expect(registrations.registerObsidianProtocolHandler).toHaveBeenCalledTimes(1);
+      });
+
+      it("closes the Copilot Navigator pane a workspace saved by an older version restores, once startup finishes on desktop, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", async () => {
+        (isDesktopRuntime as jest.Mock).mockReturnValue(true);
+        (startActiveWebTabTracking as jest.Mock).mockReturnValue({
+          activeLeafRef: {},
+          layoutRef: {},
+        });
+        const { plugin, finishStartup } = createLoadingPlugin();
+
+        plugin.onload();
+        await finishStartup();
+
+        expect(closeRetiredNavigatorLeaves).toHaveBeenCalledWith(plugin.app.workspace);
       });
 
       it("keeps the active web tab when focus moves into Quick Chat or Agent Chat on desktop https://github.com/Brevilabs/obsidian-copilot-private/issues/667", async () => {

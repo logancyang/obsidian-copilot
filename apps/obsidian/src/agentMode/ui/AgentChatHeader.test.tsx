@@ -4,14 +4,14 @@ import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1103";
 const SEARCH_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1110";
+const REMOVE_NAVIGATOR_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1133";
 
 function renderHeader(props: Partial<React.ComponentProps<typeof AgentChatHeader>> = {}) {
   const handlers = {
     onOpenCopilotSearch: jest.fn(),
     onOpenSettings: jest.fn(),
-    onToggleNavigator: jest.fn(),
   };
-  render(<AgentChatHeader navigatorOpen={false} {...handlers} {...props} />);
+  render(<AgentChatHeader {...handlers} {...props} />);
   return handlers;
 }
 
@@ -21,15 +21,18 @@ function buttonNames(): (string | null)[] {
 
 describe("AgentChatHeader", () => {
   describe("AgentChatHeader()", () => {
-    it(`names Copilot on the left and puts Find notes with Copilot search, Copilot settings, then the Navigator on the right (${ISSUE})`, () => {
+    it(`names Copilot on the left and puts Find notes with Copilot search, then Copilot settings on the right (${ISSUE})`, () => {
       renderHeader();
 
       expect(screen.getByText("Copilot")).toBeTruthy();
-      expect(buttonNames()).toEqual([
-        "Find notes with Copilot search",
-        "Copilot settings",
-        "Copilot Navigator",
-      ]);
+      expect(buttonNames()).toEqual(["Find notes with Copilot search", "Copilot settings"]);
+    });
+
+    it(`has no Copilot Navigator button and no attention dot (${REMOVE_NAVIGATOR_ISSUE})`, () => {
+      renderHeader();
+
+      expect(screen.queryByRole("button", { name: "Copilot Navigator" })).toBeNull();
+      expect(document.querySelector("[data-attention-dot]")).toBeNull();
     });
 
     it(`opens Copilot search from its button (${SEARCH_ISSUE})`, () => {
@@ -55,30 +58,6 @@ describe("AgentChatHeader", () => {
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
 
       expect(onOpenSettings).toHaveBeenCalledWith(window);
-    });
-
-    it(`toggles the Navigator from its button, shown pressed while the Navigator is open (${ISSUE})`, () => {
-      const { onToggleNavigator } = renderHeader({ navigatorOpen: true });
-      const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
-
-      fireEvent.click(navigator);
-
-      expect(onToggleNavigator).toHaveBeenCalledTimes(1);
-      expect(navigator.getAttribute("aria-pressed")).toBe("true");
-    });
-
-    it(`puts no dot on the Navigator button while no chat needs the user (${ISSUE})`, () => {
-      renderHeader();
-
-      const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
-      expect(navigator.querySelector("[data-attention-dot]")).toBeNull();
-    });
-
-    it(`puts the attention dot on the Navigator button while a chat needs the user (${ISSUE})`, () => {
-      renderHeader({ navigatorDot: true });
-
-      const navigator = screen.getByRole("button", { name: "Copilot Navigator" });
-      expect(navigator.querySelector("[data-attention-dot]")).not.toBeNull();
     });
 
     it(`shows a breadcrumb after Copilot, and Copilot becomes the way back out of it, named by its text with no hover tooltip (${ISSUE})`, () => {

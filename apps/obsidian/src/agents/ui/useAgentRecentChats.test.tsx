@@ -72,7 +72,7 @@ describe("useAgentRecentChats", () => {
       expect(result.current?.(CHATS[2])).toBeUndefined();
     });
 
-    it(`draws the face at 16px even where the list draws its icons smaller, as the Navigator does (${NAVIGATOR_ISSUE})`, () => {
+    it(`draws the face at 16px even where the list draws its icons smaller (${NAVIGATOR_ISSUE})`, () => {
       const { result } = renderHook(() => useAgentChatIcon([COCO]));
       const Face = result.current?.(CHATS[0]);
       if (!Face) throw new Error("No icon");
