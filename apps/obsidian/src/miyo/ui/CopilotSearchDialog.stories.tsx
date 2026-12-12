@@ -1,11 +1,15 @@
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
+import { cn } from "@/lib/utils";
 import type { Meta, StoryObj } from "@/lib/story";
 import {
   CopilotSearchDialog,
   type CopilotSearchDialogProps,
+  type CopilotSearchEntry,
+  type CopilotSearchGroup,
   type CopilotSearchRow,
   CopilotSearchSetupDialog,
 } from "@/miyo/ui/CopilotSearchDialog";
+import { Folder, MessageSquarePlus, Plus, Settings, Waypoints } from "lucide-react";
 import React from "react";
 
 const ROWS: readonly CopilotSearchRow[] = [
@@ -79,6 +83,175 @@ const RECENT_ROWS: readonly CopilotSearchRow[] = [
     score: null,
   },
 ];
+
+function Face({ initial, className }: { initial: string; className: string }) {
+  return (
+    <span
+      className={cn(
+        "tw-flex tw-size-5 tw-items-center tw-justify-center tw-rounded-full tw-text-ui-smaller tw-font-semibold tw-text-on-accent",
+        className
+      )}
+    >
+      {initial}
+    </span>
+  );
+}
+
+const MAYA = <Face initial="M" className="tw-bg-[color:var(--color-orange)]" />;
+const CHEN = <Face initial="C" className="tw-bg-[color:var(--color-cyan)]" />;
+
+function actionEntry(title: string, icon: React.ReactNode, body: string): CopilotSearchEntry {
+  return {
+    id: title,
+    icon,
+    title,
+    project: null,
+    archived: false,
+    time: null,
+    meta: "Action",
+    body,
+    run: () => undefined,
+  };
+}
+
+function chatEntry(
+  title: string,
+  icon: React.ReactNode,
+  project: string | null,
+  time: string,
+  meta: string,
+  archived = false
+): CopilotSearchEntry {
+  return {
+    id: title,
+    icon,
+    title,
+    project,
+    archived,
+    time,
+    meta,
+    body: "Cut the settings tour and the second demo. That lands at 84 seconds, and the opening still has room for the before and after shot.",
+    run: () => undefined,
+  };
+}
+
+const ACTIONS: readonly CopilotSearchEntry[] = [
+  actionEntry(
+    "New chat",
+    <MessageSquarePlus className="tw-size-4" />,
+    "Starts a chat with Copilot."
+  ),
+  actionEntry(
+    "New teammate",
+    <Plus className="tw-size-4" />,
+    "Makes a teammate with its own name, face and instruction, then starts a chat with it."
+  ),
+  actionEntry(
+    "New project",
+    <Folder className="tw-size-4" />,
+    "Makes a project and starts a chat in it."
+  ),
+  actionEntry(
+    "Open Relevant Notes",
+    <Waypoints className="tw-size-4" />,
+    "Shows the notes related to the note you have open."
+  ),
+  actionEntry("Copilot settings", <Settings className="tw-size-4" />, "Opens Copilot settings."),
+];
+
+const RECENT_CHATS: readonly CopilotSearchEntry[] = [
+  chatEntry("Draft the release announcement", CHEN, "Fall launch", "2m", "Chen · 2 minutes ago"),
+  chatEntry("What to cut from the launch video", MAYA, null, "12m", "Maya · 12 minutes ago"),
+  chatEntry("Summarize last week's user interviews", MAYA, null, "now", "Maya · 30 seconds ago"),
+  chatEntry("Pricing page copy", CHEN, "Fall launch", "1h", "Chen · 1 hour ago"),
+];
+
+const RECENTLY_EDITED: readonly CopilotSearchRow[] = [
+  {
+    id: "Launch/Announcement.md",
+    name: "Announcement",
+    badge: null,
+    folder: "Launch",
+    score: null,
+  },
+  {
+    id: "Research/2026/Interview notes.md",
+    name: "Interview notes",
+    badge: null,
+    folder: "Research/2026",
+    score: null,
+  },
+  {
+    id: "Planning/Q1 roadmap.md",
+    name: "Q1 roadmap",
+    badge: null,
+    folder: "Planning",
+    score: null,
+  },
+];
+
+const LAUNCH_CHATS: readonly CopilotSearchEntry[] = [
+  chatEntry(
+    "What to cut from the launch video",
+    MAYA,
+    null,
+    "12m",
+    "Maya · 12 minutes ago · needs you"
+  ),
+  chatEntry("Launch video plan", CHEN, "Fall launch", "1d", "Chen · 1 day ago"),
+  chatEntry("Launch email draft", CHEN, null, "3d", "Chen · 3 days ago", true),
+  chatEntry("Launch risks review", MAYA, null, "1w", "Maya · 1 week ago", true),
+];
+
+const LAUNCH_ACTIONS: readonly CopilotSearchEntry[] = [
+  actionEntry(
+    "New chat in Fall launch",
+    <Folder className="tw-size-4" />,
+    "Starts a chat with Copilot in Fall launch."
+  ),
+];
+
+const LAUNCH_NOTES: readonly CopilotSearchRow[] = [
+  {
+    id: "Launch/Launch plan.md",
+    name: "Launch plan",
+    badge: null,
+    folder: "Launch",
+    score: { percent: 92, tone: "strong" },
+  },
+  {
+    id: "Launch/Announcement.md",
+    name: "Announcement",
+    badge: null,
+    folder: "Launch",
+    score: { percent: 88, tone: "strong" },
+  },
+  {
+    id: "Launch/video/Shot list.md",
+    name: "Shot list",
+    badge: null,
+    folder: "Launch/video",
+    score: { percent: 71, tone: "possible" },
+  },
+];
+
+const NOTHING_TYPED: readonly CopilotSearchGroup[] = [
+  { heading: "Actions", content: { entries: ACTIONS } },
+  { heading: "Recent chats", content: { entries: RECENT_CHATS } },
+  { heading: "Recently edited", content: { notes: RECENTLY_EDITED } },
+];
+
+const NOTES_ARRIVED: readonly CopilotSearchGroup[] = [
+  { heading: "Chats", content: { entries: LAUNCH_CHATS } },
+  { heading: "Actions", content: { entries: LAUNCH_ACTIONS } },
+  { heading: "Notes", content: { notes: LAUNCH_NOTES } },
+];
+
+const HOME_ARGS = {
+  placeholder: "Search chats, notes and actions...",
+  rows: [],
+  mountPreview: null,
+} satisfies Partial<CopilotSearchDialogProps>;
 
 function mountSamplePreview(pane: HTMLElement): () => void {
   const header = pane.createDiv({
@@ -181,4 +354,60 @@ export const MiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
 
 export const MiyoNotSetUpOnMobile: StoryObj<CopilotSearchDialogProps> = {
   render: () => <SizedSetupDialog remote />,
+};
+
+export const NewHomeNothingTyped: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...HOME_ARGS, query: "", groups: NOTHING_TYPED, previewEntry: ACTIONS[0] },
+};
+
+export const NewHomeNotesArrived: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...HOME_ARGS, query: "launch", groups: NOTES_ARRIVED, previewEntry: LAUNCH_CHATS[0] },
+};
+
+export const NewHomeNotesOnTheirWay: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...HOME_ARGS,
+    query: "launch",
+    loading: true,
+    groups: [
+      { heading: "Chats", content: { entries: LAUNCH_CHATS } },
+      { heading: "Actions", content: { entries: LAUNCH_ACTIONS } },
+      { heading: "Notes", content: { loading: true } },
+    ],
+    previewEntry: LAUNCH_CHATS[0],
+  },
+};
+
+export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...HOME_ARGS,
+    query: "launch",
+    groups: [
+      { heading: "Chats", content: { entries: LAUNCH_CHATS } },
+      { heading: "Actions", content: { entries: LAUNCH_ACTIONS } },
+      {
+        heading: "Notes",
+        content: {
+          miyoSetup: {
+            remote: false,
+            downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
+            onSetUp: () => undefined,
+          },
+        },
+      },
+    ],
+    previewEntry: LAUNCH_CHATS[0],
+  },
+};
+
+export const NewHomeNothingMatches: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...HOME_ARGS, query: "zebra crossing", groups: [], emptyText: "No results." },
+};
+
+export const NewHomeOnlyNotesMatch: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...HOME_ARGS,
+    query: "shot list",
+    groups: [{ heading: "Notes", content: { notes: LAUNCH_NOTES.slice(2) } }],
+  },
 };

@@ -25,6 +25,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 
 - [start-screen](start-screen.md): the start screen of a new chat: the row of faces, the chat input for the first message, and the Recent chats / Relevant Notes / Projects shelf.
 - [copilot-home](copilot-home.md): with a Supporter license, the home and chat without tabs: the top line, the chat input at the bottom, `New chat` back to the home.
+- [copilot-search](copilot-search.md): the Copilot search window: on the Copilot home it finds chats, actions and notes; elsewhere, notes.
 - [new-teammate-dialog](new-teammate-dialog.md): the `New teammate` dialog that makes a teammate.
 
 ## Chats

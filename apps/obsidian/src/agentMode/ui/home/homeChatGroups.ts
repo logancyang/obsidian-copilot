@@ -21,6 +21,11 @@ export function homeChatStatus(item: ChatHistoryItem, live: LiveChatIds): Sessio
   return item.unread || item.needsAttention || live.attention.has(item.id) ? "unread" : "idle";
 }
 
+export function needsYou(item: ChatHistoryItem, live: LiveChatIds): boolean {
+  const status = homeChatStatus(item, live);
+  return status === "waiting" || status === "unread";
+}
+
 // Opening a chat touches its last-access time, so the list orders by the last message from either side and a chat
 // with no recorded message time counts from its last reply, else its creation.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -41,8 +46,7 @@ export function groupHomeChats(
   const rest: ChatHistoryItem[] = [];
   for (const item of items) {
     if (item.archivedAt !== undefined) continue;
-    const status = homeChatStatus(item, live);
-    if (status === "waiting" || status === "unread") needYou.push(item);
+    if (needsYou(item, live)) needYou.push(item);
     else if (isPinned(item)) pinned.push(item);
     else rest.push(item);
   }

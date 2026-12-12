@@ -52,14 +52,12 @@ interface MiyoSetupGuidanceProps {
   onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
-export function MiyoSetupGuidance({
-  title,
-  description,
+export function MiyoSetupButtons({
   downloadUrl,
   onSetUp,
-}: MiyoSetupGuidanceProps): React.ReactElement {
+}: Omit<MiyoSetupGuidanceProps, "title" | "description">): React.ReactElement {
   return (
-    <GuidancePanel id="download" title={title} description={description}>
+    <>
       <Button asChild variant="secondary" size="sm">
         <a href={downloadUrl} target="_blank" rel="noopener noreferrer">
           <Download className="tw-size-3.5" />
@@ -69,6 +67,19 @@ export function MiyoSetupGuidance({
       <Button variant="default" size="sm" onClick={onSetUp}>
         Set up in Copilot
       </Button>
+    </>
+  );
+}
+
+export function MiyoSetupGuidance({
+  title,
+  description,
+  downloadUrl,
+  onSetUp,
+}: MiyoSetupGuidanceProps): React.ReactElement {
+  return (
+    <GuidancePanel id="download" title={title} description={description}>
+      <MiyoSetupButtons downloadUrl={downloadUrl} onSetUp={onSetUp} />
     </GuidancePanel>
   );
 }
