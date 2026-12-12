@@ -5,7 +5,7 @@ import {
 } from "@/selection/selectionStore";
 import { isSourceModeOn } from "@/utils";
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, MarkdownView, type App, type Plugin } from "obsidian";
+import { editorInfoField, FileView, MarkdownView, type App, type Plugin } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 
 export type InputSelectionSource = (app: App) => (() => SelectionReport) | null;
@@ -76,16 +76,20 @@ type NoteQuote = Extract<KeyedSelection["context"], { sourceType: "note" }> & {
   quoted: true;
 };
 
-export interface NoteSelection {
-  view: MarkdownView;
+interface SelectedPassage {
   quotes: NoteQuote[];
   anchor: () => DOMRect;
-  quickAskEditor: EditorView | null;
   clear: () => void;
 }
 
+export type NoteSelection = SelectedPassage &
+  (
+    | { view: MarkdownView; quickAskEditor: EditorView | null }
+    | { view: FileView; quickAskEditor: null }
+  );
+
 export function noteSelection(app: App, target: Node): NoteSelection | null {
-  const view = app.workspace.getActiveViewOfType(MarkdownView);
+  const view = app.workspace.getActiveViewOfType(FileView);
   const file = view?.file;
   if (!view || !file || !view.containerEl.contains(target)) return null;
 
@@ -101,11 +105,15 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
   });
 
   const doc = view.containerEl.ownerDocument;
-  if (view.getMode() === "preview") {
+  const markdown = view instanceof MarkdownView ? view : null;
+  // Obsidian's PDF viewer renders a selectable text layer, so a PDF passage is quoted like reading view's rendered text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1126
+  const readingEl = markdown
+    ? markdown.getMode() === "preview" && markdown.previewMode.containerEl
+    : view.getViewType() === "pdf" && view.contentEl;
+  if (readingEl) {
     const selection = doc.getSelection();
     const { anchorNode, focusNode } = selection ?? {};
     // Only rendered text inside the note is a note selection, not one that runs into chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/597
-    const readingEl = view.previewMode.containerEl;
     if (!selection || !anchorNode || !focusNode) return null;
     if (!readingEl.contains(anchorNode) || !readingEl.contains(focusNode)) return null;
     const content = selection.toString();
@@ -124,8 +132,8 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
     };
   }
 
-  const cm = view.editor.cm;
-  if (!cm) return null;
+  const cm = markdown?.editor.cm;
+  if (!markdown || !cm) return null;
   const { doc: text, selection } = cm.state;
   const quotes = selection.ranges.flatMap((range) => {
     const content = text.sliceString(range.from, range.to);
@@ -136,7 +144,7 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
   const caret = cm.coordsAtPos(head);
   if (quotes.length === 0 || !caret) return null;
   return {
-    view,
+    view: markdown,
     quotes,
     anchor: () => {
       const box = cm.coordsAtPos(head) ?? caret;
@@ -153,8 +161,12 @@ export function watchNoteSelections(
 ): void {
   const read = (event: Event) => {
     const selection = noteSelection(plugin.app, event.target as Node);
+    const view = selection?.view;
     // The palette command reads the editor's selection while the palette holds focus, so only a release in the note needs editor focus. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
-    if (selection && (selection.view.getMode() === "preview" || selection.view.editor.cm?.hasFocus))
+    if (
+      selection &&
+      (!(view instanceof MarkdownView) || view.getMode() === "preview" || view.editor.cm?.hasFocus)
+    )
       onSelect(selection);
   };
   watchEveryDocument(plugin, (doc) => {

@@ -33,7 +33,7 @@ const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 function selectionIn(quickAskEditor: unknown): NoteSelection {
   const containerEl = document.createElement("div");
   return {
-    view: { containerEl } as unknown as NoteSelection["view"],
+    view: { containerEl } as unknown as MarkdownView,
     quotes: [
       {
         id: "q1",
