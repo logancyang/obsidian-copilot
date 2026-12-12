@@ -86,6 +86,37 @@ describe("chatHistoryMerge", () => {
       expect(merged[0]?.createdAt.getTime()).toBe(1_500);
     });
 
+    it("lists a saved chat that also exists natively by the later of the reply time in its note and the one on this device (https://github.com/Brevilabs/obsidian-copilot-private/issues/1135)", () => {
+      const [noteNewer, deviceNewer, noteOnly] = mergeChatHistoryItems(
+        [
+          {
+            item: mdItem({ id: "a.md", lastReplyAt: 8_000 }),
+            backendId: "opencode",
+            sessionId: "s1",
+          },
+          {
+            item: mdItem({ id: "b.md", lastReplyAt: 3_000 }),
+            backendId: "opencode",
+            sessionId: "s2",
+          },
+          {
+            item: mdItem({ id: "c.md", lastReplyAt: 4_000 }),
+            backendId: "opencode",
+            sessionId: "s3",
+          },
+        ],
+        [
+          nativeEntry({ sessionId: "s1", lastReplyAtMs: 5_000 }),
+          nativeEntry({ sessionId: "s2", lastReplyAtMs: 6_000 }),
+          nativeEntry({ sessionId: "s3" }),
+        ]
+      );
+
+      expect([noteNewer, deviceNewer, noteOnly].map((item) => item?.lastReplyAt)).toEqual([
+        8_000, 6_000, 4_000,
+      ]);
+    });
+
     it("keeps the pin time of a saved chat that also exists natively", () => {
       const [merged] = mergeChatHistoryItems(
         [{ item: mdItem({ pinnedAt: 7_000 }), backendId: "opencode", sessionId: "s1" }],

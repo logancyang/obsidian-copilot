@@ -11,7 +11,7 @@ The bar above the [chat input](chat-input.md) once a chat has a message, with `U
 - controls-mentioned-agents: while a [teammate you asked](asking-a-teammate.md) works for this chat, the same place reads `Maya is working`; two or three teammates are named (`Maya and Leo are working`), four or more counted (`4 teammates are working`), and the chat's own tasks are added as `· 1 task`. A teammate waiting on the user comes first and turns the line orange: `Leo is waiting for you`, or `Leo needs your OK` for a permission request. Hovering lists one row per teammate before the tasks, with its face, what it was asked, `Waiting for you` or `Needs your OK` when it waits, and `Stop Leo`; choosing a row opens that teammate's conversation, read-only.
 - controls-save-note: `Save chat as note`, shown only when chats are not saved automatically.
 - controls-more: `More actions` → `Open chat note` (once the chat is saved as a note), `Copy chat link`, `Add to bookmarks` / `Remove from bookmarks`, and `Archive chat` / `Unarchive chat`.
-- controls-archived-banner: an archived chat stays open with "This chat is archived." and `Unarchive` above the conversation, wherever it was archived from or opened.
+- controls-archived-banner: an archived chat stays open with "This chat is archived." and `Unarchive` above the conversation, wherever it was archived from or opened. Sending a message in it, or a reply arriving in it, unarchives it.
 - controls-report: `More actions` → `Report an issue` opens [Report an issue](report-issue.md) with this chat's agent, model, and session filled in.
 
 ## How to get to it
