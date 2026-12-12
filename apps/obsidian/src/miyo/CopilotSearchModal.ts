@@ -88,10 +88,10 @@ function scoredUnderCut({ aiScore }: NoteMatch): boolean {
   return aiScore !== undefined && Math.round(aiScore * 100) < NOTE_MATCH_MIN_PERCENT;
 }
 
-// In the eval sending 1,000 characters of each note, rows at 78%+ were the searched file 74% (personal vault) / 83% (test vault) of the time; 60–77% marks possible matches.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-const AI_SCORE_STRONG_MATCH_PERCENT = 78;
-const AI_SCORE_POSSIBLE_MATCH_PERCENT = 60;
+// Over 74 graded searches of a real vault, 92% of rows at 80%+ and 56% of rows at 40–79% were useful; below that, 8%.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+const AI_SCORE_STRONG_MATCH_PERCENT = 80;
+const AI_SCORE_POSSIBLE_MATCH_PERCENT = 40;
 
 function aiScoreTone(percent: number): AiScoreTone {
   if (percent >= AI_SCORE_STRONG_MATCH_PERCENT) return "strong";

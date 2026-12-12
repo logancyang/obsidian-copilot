@@ -143,6 +143,8 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
         ? provider.origin.catalogProviderId
         : undefined;
 
+  const templateId = providerTemplateId(state, provider);
+
   const [catalogVersion, setCatalogVersion] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -204,6 +206,7 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
     mode: state.mode,
     providerId: state.mode === "edit" ? state.providerId : undefined,
     providerType,
+    templateId,
     effectiveBaseUrl,
     existingModels,
     catalogMetadata,
@@ -286,6 +289,7 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
       }
       await api.setup.byok.setupProvider({
         catalogProviderId: state.source.catalogProviderId,
+        templateId,
         providerType,
         displayName,
         baseUrl: effectiveBaseUrl || undefined,
@@ -519,6 +523,18 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
     </div>
   );
 };
+
+// A saved provider keeps its local template so model listing can still use that server's native API.
+// https://github.com/logancyang/obsidian-copilot/issues/4710
+function providerTemplateId(
+  state: ConfigureState,
+  provider: Provider | undefined
+): string | undefined {
+  if (state.mode === "new") {
+    return state.source.catalogProviderId ? undefined : state.source.id;
+  }
+  return provider?.origin.kind === "byok" ? provider.origin.templateId : undefined;
+}
 
 const CONCLUSIVE_VERIFICATION_FAILURE_CODES: readonly string[] = [
   "invalid_api_key",

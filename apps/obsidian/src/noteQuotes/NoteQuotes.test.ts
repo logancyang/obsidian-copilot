@@ -19,6 +19,7 @@ import {
   type NoteSelection,
 } from "@/selection/selectionWatcher";
 import { settingsAtom, settingsStore } from "@/settings/model";
+import type { EditorView } from "@codemirror/view";
 import {
   Notice,
   type Command,
@@ -31,9 +32,9 @@ import {
 const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
 
 function selectionIn(quickAskEditor: unknown): NoteSelection {
-  const containerEl = document.createElement("div");
+  const view = { containerEl: document.createElement("div") } as unknown as MarkdownView;
   return {
-    view: { containerEl } as unknown as NoteSelection["view"],
+    view,
     quotes: [
       {
         id: "q1",
@@ -47,7 +48,8 @@ function selectionIn(quickAskEditor: unknown): NoteSelection {
       },
     ],
     anchor: () => ({ left: 40, top: 100 }) as DOMRect,
-    quickAskEditor: quickAskEditor as NoteSelection["quickAskEditor"],
+    editor: null,
+    quickAsk: quickAskEditor ? { view, editor: quickAskEditor as EditorView } : null,
     clear: jest.fn(),
   };
 }

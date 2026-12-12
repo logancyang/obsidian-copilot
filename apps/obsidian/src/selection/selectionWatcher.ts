@@ -5,7 +5,7 @@ import {
 } from "@/selection/selectionStore";
 import { isSourceModeOn } from "@/utils";
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, MarkdownView, type App, type Plugin } from "obsidian";
+import { editorInfoField, FileView, MarkdownView, type App, type Plugin } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 
 export type InputSelectionSource = (app: App) => (() => SelectionReport) | null;
@@ -77,17 +77,19 @@ type NoteQuote = Extract<KeyedSelection["context"], { sourceType: "note" }> & {
 };
 
 export interface NoteSelection {
-  view: MarkdownView;
+  view: FileView;
   quotes: NoteQuote[];
   anchor: () => DOMRect;
-  quickAskEditor: EditorView | null;
+  editor: EditorView | null;
+  quickAsk: { view: MarkdownView; editor: EditorView } | null;
   clear: () => void;
 }
 
-export function noteSelection(app: App, target: Node): NoteSelection | null {
-  const view = app.workspace.getActiveViewOfType(MarkdownView);
+export function noteSelection(app: App, target: Element): NoteSelection | null {
+  const view = app.workspace.getActiveViewOfType(FileView);
   const file = view?.file;
   if (!view || !file || !view.containerEl.contains(target)) return null;
+  const markdown = view instanceof MarkdownView ? view : null;
 
   const quote = (content: string, startLine: number, endLine: number): NoteQuote => ({
     id: uuidv4(),
@@ -101,11 +103,14 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
   });
 
   const doc = view.containerEl.ownerDocument;
-  if (view.getMode() === "preview") {
+  // Obsidian's PDF viewer renders a selectable text layer, so a PDF passage is quoted like reading view's rendered text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1126
+  const readingEl = markdown
+    ? markdown.getMode() === "preview" && markdown.previewMode.containerEl
+    : view.getViewType() === "pdf" && view.contentEl;
+  if (readingEl) {
     const selection = doc.getSelection();
     const { anchorNode, focusNode } = selection ?? {};
     // Only rendered text inside the note is a note selection, not one that runs into chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/597
-    const readingEl = view.previewMode.containerEl;
     if (!selection || !anchorNode || !focusNode) return null;
     if (!readingEl.contains(anchorNode) || !readingEl.contains(focusNode)) return null;
     const content = selection.toString();
@@ -119,12 +124,15 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
       quotes: [quote(content, 0, 0)],
       // A triple-click ends the selection at a paragraph boundary, where the caret has no box to place the tooltip at. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
       anchor: () => caret.getClientRects()[0] ?? range.getBoundingClientRect(),
-      quickAskEditor: null,
+      editor: null,
+      quickAsk: null,
       clear: () => selection.removeAllRanges(),
     };
   }
 
-  const cm = view.editor.cm;
+  // Plugins such as LaTeX Live edit other files in a CodeMirror editor of their own, whose text users quote like a note's. https://github.com/Brevilabs/obsidian-copilot-private/issues/1127
+  const editorEl = target.closest<HTMLElement>(".cm-editor");
+  const cm = markdown ? markdown.editor.cm : editorEl && EditorView.findFromDOM(editorEl);
   if (!cm) return null;
   const { doc: text, selection } = cm.state;
   const quotes = selection.ranges.flatMap((range) => {
@@ -132,35 +140,61 @@ export function noteSelection(app: App, target: Node): NoteSelection | null {
     if (!content.trim()) return [];
     return [quote(content, text.lineAt(range.from).number, text.lineAt(range.to).number)];
   });
-  const { head } = selection.main;
-  const caret = cm.coordsAtPos(head);
+  // A Live Preview table cell is edited in an editor nested in the note's, which shows the selection the note's editor holds as source text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1128
+  const shown = focusedEditor(cm) ?? cm;
+  const { head } = shown.state.selection.main;
+  const caret = shown.coordsAtPos(head);
   if (quotes.length === 0 || !caret) return null;
   return {
     view,
     quotes,
     anchor: () => {
-      const box = cm.coordsAtPos(head) ?? caret;
+      const box = shown.coordsAtPos(head) ?? caret;
       return new DOMRect(box.left, box.top, 0, box.bottom - box.top);
     },
-    quickAskEditor: isSourceModeOn(app) ? null : cm,
-    clear: () => cm.dispatch({ selection: { anchor: head } }),
+    editor: cm,
+    quickAsk: markdown && !isSourceModeOn(app) ? { view: markdown, editor: cm } : null,
+    clear: () => shown.dispatch({ selection: { anchor: head } }),
   };
+}
+
+function focusedEditor(cm: EditorView | undefined): EditorView | null {
+  const holder = cm?.root.activeElement?.closest<HTMLElement>(".cm-editor");
+  const editor = holder && cm?.dom.contains(holder) ? EditorView.findFromDOM(holder) : null;
+  return editor?.hasFocus ? editor : null;
 }
 
 export function watchNoteSelections(
   plugin: Plugin,
   onSelect: (selection: NoteSelection) => void
 ): void {
-  const read = (event: Event) => {
-    const selection = noteSelection(plugin.app, event.target as Node);
+  let releasedIn: EditorView | null = null;
+  const offer = (target: Element): boolean => {
+    const selection = noteSelection(plugin.app, target);
     // The palette command reads the editor's selection while the palette holds focus, so only a release in the note needs editor focus. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
-    if (selection && (selection.view.getMode() === "preview" || selection.view.editor.cm?.hasFocus))
-      onSelect(selection);
+    if (!selection || (selection.editor && !focusedEditor(selection.editor))) return false;
+    releasedIn = null;
+    onSelect(selection);
+    return true;
+  };
+  // A Live Preview table cell takes a mouse selection into its own editor only after the release, so the note's editor offers it once it arrives. https://github.com/Brevilabs/obsidian-copilot-private/issues/1128
+  plugin.registerEditorExtension(
+    EditorView.updateListener.of((update) => {
+      if (update.view === releasedIn && update.selectionSet) offer(update.view.contentDOM);
+    })
+  );
+  const forget = () => {
+    releasedIn = null;
   };
   watchEveryDocument(plugin, (doc) => {
     // Only a left-button mouse selection shows the tooltip: users found it intrusive after a keyboard selection, and a right-click opens the editor's context menu. https://github.com/Brevilabs/obsidian-copilot-private/issues/1100
     plugin.registerDomEvent(doc, "pointerup", (event) => {
-      if (event.button === 0) read(event);
+      const target = event.target as Element;
+      if (event.button !== 0 || offer(target)) return;
+      const cm = plugin.app.workspace.getActiveViewOfType(MarkdownView)?.editor.cm;
+      releasedIn = cm?.dom.contains(target) ? cm : null;
     });
+    plugin.registerDomEvent(doc, "pointerdown", forget);
+    plugin.registerDomEvent(doc, "keydown", forget);
   });
 }
