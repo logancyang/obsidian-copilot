@@ -239,8 +239,11 @@ function CopilotHomeInternal({
   const goBack = () => setView(view === "archive" ? "all" : "home");
   const focusBack = useCallback(() => backRef.current?.focus(), []);
   const oneLine = useIsShorterThan(rootEl, SHORT_PANE_PX);
-  const activeSession = manager.getActiveSession();
-  const isLanding = !activeSession?.hasUserVisibleMessages();
+  // The home can render on its own before the view hands it the chat just made active, still empty while it loads, so it
+  // reads the chat it was handed; one that has closed since is no home, or the home's picks would apply to a dead chat.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
+  const activeSession = manager.getSession(sessionId);
+  const isLanding = activeSession?.hasUserVisibleMessages() === false;
   const [pageSessionId, setPageSessionId] = useState(sessionId);
   // New chat, a teammate or a project picked in Copilot search shows its new chat on the home, from All chats and Archive too.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142

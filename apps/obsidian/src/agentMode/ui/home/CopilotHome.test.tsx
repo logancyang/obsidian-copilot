@@ -176,7 +176,12 @@ const CHAT = {
 };
 const mockRenameSession = jest.fn((_id: string, _label: string) => {});
 
-function renderHome(hasMessages: boolean, projectId = "global") {
+function renderHome(
+  hasMessages: boolean,
+  projectId = "global",
+  activeChatHasMessages?: boolean,
+  sessionId = "session-1"
+) {
   const session = {
     internalId: "session-1",
     backendId: "claude",
@@ -191,7 +196,11 @@ function renderHome(hasMessages: boolean, projectId = "global") {
     },
   };
   const manager = {
-    getActiveSession: () => session,
+    getSession: (id: string) => (id === "closed-session" ? null : session),
+    getActiveSession: () =>
+      activeChatHasMessages === undefined
+        ? session
+        : { ...session, hasUserVisibleMessages: () => activeChatHasMessages },
     renameSession: mockRenameSession,
     getSessionChatIds: () => CHAT.chatIds,
     getActiveProjectId: () => projectId,
@@ -213,7 +222,7 @@ function renderHome(hasMessages: boolean, projectId = "global") {
   };
   const props = {
     backend: {} as AgentChatViewProps["backend"],
-    sessionId: "session-1",
+    sessionId,
     chatInputId: "input-1",
     manager,
     plugin: plugin as unknown as CopilotPlugin,
@@ -1695,6 +1704,26 @@ describe("CopilotHome", () => {
       rerender(false);
 
       expect(mockFocusInput).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows the chat it is handed, and hands its teammate hook that chat, while the manager's next chat is still empty as it loads, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderHome(true, "global", false);
+
+      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(mockUseTeammates.mock.lastCall?.[2]).toEqual({
+        sessionId: "session-1",
+        chatInputId: "input-1",
+        isLanding: false,
+      });
+    });
+
+    it("shows no home for a chat that closed before the view handed the home the next one, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+      renderHome(false, "global", false, "closed-session");
+
+      expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
+      expect(mockUseTeammates.mock.lastCall?.[2]).toEqual(
+        expect.objectContaining({ sessionId: "closed-session", isLanding: false })
+      );
     });
 
     it("floats the release update over the home, input included, and never over a chat", () => {
