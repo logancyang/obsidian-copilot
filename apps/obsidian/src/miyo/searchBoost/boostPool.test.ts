@@ -13,8 +13,8 @@ function vaultFile(path: string): TFile {
   return file;
 }
 
-function miyoRow(file: TFile, miyoScore: number, snippet = `${file.basename} snippet`): NoteMatch {
-  return { file, miyoScore, snippet };
+function miyoRow(file: TFile, miyoScore: number): NoteMatch {
+  return { file, miyoScore, snippet: "…cut", passage: `${file.basename} passage` };
 }
 
 function namesOf(files: readonly { file: TFile }[]): string[] {
@@ -49,19 +49,19 @@ describe("boostPool", () => {
       const pool = buildBoostPool([nameOnly, fusedAbove, miyoTop], []);
 
       expect(pool).toEqual([
-        { file: miyoTop.file, miyoRank: 1, snippet: "Freight renewal snippet" },
+        { file: miyoTop.file, miyoRank: 1, passage: "Freight renewal passage" },
         {
           file: fusedAbove.file,
           miyoRank: 2,
-          snippet: "Meeting with Kowalczyk snippet",
+          passage: "Meeting with Kowalczyk passage",
         },
       ]);
     });
 
-    it("gives a file only the file-name matcher found no Miyo rank or snippet", () => {
+    it("gives a file only the file-name matcher found no Miyo rank or matching part", () => {
       const named = vaultFile("Kowalczyk CRM.md");
 
-      expect(buildBoostPool([], [named])).toEqual([{ file: named, miyoRank: null, snippet: null }]);
+      expect(buildBoostPool([], [named])).toEqual([{ file: named, miyoRank: null, passage: "" }]);
     });
 
     it("lists a file both Miyo and the file-name matcher found once, at Miyo's place with its Miyo details, and counts it against the file-name matches", () => {
@@ -73,7 +73,7 @@ describe("boostPool", () => {
       expect(pool[0]).toEqual({
         file: pdf,
         miyoRank: 1,
-        snippet: "Vendor agreement snippet",
+        passage: "Vendor agreement passage",
       });
       expect(namesOf(pool)).toEqual([
         "Vendor agreement",

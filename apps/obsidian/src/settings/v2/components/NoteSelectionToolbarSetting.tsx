@@ -13,7 +13,7 @@ export const NoteSelectionToolbarSetting: React.FC<NoteSelectionToolbarSettingPr
   <SettingItem
     type="switch"
     title="Note selection toolbar"
-    description="Show Add to chat and Quick Ask when you select text in a note. With this off, selecting note text no longer shows them, and both stay in the right-click Copilot menu."
+    description="Show Add to chat when you select text in a note, a PDF, or a LaTeX file. With this off, selecting text no longer shows it."
     checked={checked}
     onCheckedChange={onCheckedChange}
   />
