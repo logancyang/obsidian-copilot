@@ -16,6 +16,48 @@ export interface MarkdownProps {
   streaming?: boolean;
 }
 
+// Streaming re-renders replace every element, so a link pressed mid-stream is gone when the
+// button is released and the click misses it; hold the text until the frame after the release,
+// which runs after that click is handled. https://github.com/Brevilabs/obsidian-copilot-private/issues/1152
+function useTextHeldWhilePressed(
+  text: string,
+  targetRef: React.RefObject<HTMLElement | null>
+): string {
+  const [held, setHeld] = React.useState<string | null>(null);
+  const shown = held ?? text;
+  const shownRef = React.useRef(shown);
+  React.useEffect(() => {
+    shownRef.current = shown;
+  });
+
+  React.useEffect(() => {
+    const target = targetRef.current;
+    if (!target) return;
+    const win = target.win;
+    let frame = 0;
+    const release = (): void => {
+      win.removeEventListener("pointerup", release, true);
+      win.removeEventListener("pointercancel", release, true);
+      frame = win.requestAnimationFrame(() => setHeld(null));
+    };
+    const press = (): void => {
+      win.cancelAnimationFrame(frame);
+      setHeld(shownRef.current);
+      win.addEventListener("pointerup", release, true);
+      win.addEventListener("pointercancel", release, true);
+    };
+    target.addEventListener("pointerdown", press);
+    return () => {
+      target.removeEventListener("pointerdown", press);
+      win.removeEventListener("pointerup", release, true);
+      win.removeEventListener("pointercancel", release, true);
+      win.cancelAnimationFrame(frame);
+    };
+  }, [targetRef]);
+
+  return shown;
+}
+
 export function Markdown({
   className,
   nested,
@@ -29,6 +71,7 @@ export function Markdown({
   const targetRef = React.useRef<HTMLDivElement | null>(null);
   const fadeRef = React.useRef<StreamingTextFade | null>(null);
   if (streaming && !fadeRef.current) fadeRef.current = new StreamingTextFade();
+  const shownText = useTextHeldWhilePressed(text, targetRef);
 
   React.useEffect(() => {
     const target = targetRef.current;
@@ -39,7 +82,7 @@ export function Markdown({
     component.load();
     if (!nested) target.classList.add("markdown-rendered");
     target.replaceChildren();
-    void renderMarkdown(app, text, target, sourcePath, component, runDataviewQueries)
+    void renderMarkdown(app, shownText, target, sourcePath, component, runDataviewQueries)
       .then(() => {
         if (cancelled) return;
         fadeRef.current?.apply(target);
@@ -48,7 +91,7 @@ export function Markdown({
       .catch((error: unknown) => {
         if (cancelled) return;
         logWarn("[Markdown] render failed", error);
-        target.textContent = text;
+        target.textContent = shownText;
       });
 
     return () => {
@@ -56,7 +99,7 @@ export function Markdown({
       component.unload();
       target.replaceChildren();
     };
-  }, [app, nested, onRendered, runDataviewQueries, sourcePath, text]);
+  }, [app, nested, onRendered, runDataviewQueries, shownText, sourcePath]);
 
   return <div className={cn(className)} ref={targetRef} />;
 }
