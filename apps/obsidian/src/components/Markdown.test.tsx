@@ -171,5 +171,30 @@ describe("Markdown", () => {
       act(() => frames.forEach((frame) => frame(0)));
       expect(await screen.findByText("Plan for the week")).not.toBeNull();
     });
+
+    it(`shows the newest text once the window loses focus mid-press, since a release in another app sends no pointerup, for ${PRESSED_LINK_ISSUE_URL}`, async () => {
+      renderAsLink();
+      const frames: FrameRequestCallback[] = [];
+      jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      const app = new App();
+      const view = render(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan" streaming />
+        </AppContext.Provider>
+      );
+      fireEvent.pointerDown(await screen.findByText("Plan"));
+      view.rerender(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan for the week" streaming />
+        </AppContext.Provider>
+      );
+
+      fireEvent.blur(window);
+      act(() => frames.forEach((frame) => frame(0)));
+      expect(await screen.findByText("Plan for the week")).not.toBeNull();
+    });
   });
 });

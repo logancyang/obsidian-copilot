@@ -18,7 +18,8 @@ export interface MarkdownProps {
 
 // Streaming re-renders replace every element, so a link pressed mid-stream is gone when the
 // button is released and the click misses it; hold the text until the frame after the release,
-// which runs after that click is handled. https://github.com/Brevilabs/obsidian-copilot-private/issues/1152
+// which runs after that click is handled. A release in another app sends no pointerup, so losing
+// window focus also ends the press. https://github.com/Brevilabs/obsidian-copilot-private/issues/1152
 function useTextHeldWhilePressed(
   text: string,
   targetRef: React.RefObject<HTMLElement | null>
@@ -38,6 +39,7 @@ function useTextHeldWhilePressed(
     const release = (): void => {
       win.removeEventListener("pointerup", release, true);
       win.removeEventListener("pointercancel", release, true);
+      win.removeEventListener("blur", release);
       frame = win.requestAnimationFrame(() => setHeld(null));
     };
     const press = (): void => {
@@ -45,12 +47,14 @@ function useTextHeldWhilePressed(
       setHeld(shownRef.current);
       win.addEventListener("pointerup", release, true);
       win.addEventListener("pointercancel", release, true);
+      win.addEventListener("blur", release);
     };
     target.addEventListener("pointerdown", press);
     return () => {
       target.removeEventListener("pointerdown", press);
       win.removeEventListener("pointerup", release, true);
       win.removeEventListener("pointercancel", release, true);
+      win.removeEventListener("blur", release);
       win.cancelAnimationFrame(frame);
     };
   }, [targetRef]);
