@@ -23,41 +23,33 @@ export interface MarkdownProps {
 function useTextHeldWhilePressed(
   text: string,
   targetRef: React.RefObject<HTMLElement | null>
-): string {
+): { shown: string; hold: () => void } {
   const [held, setHeld] = React.useState<string | null>(null);
-  const shown = held ?? text;
-  const shownRef = React.useRef(shown);
-  shownRef.current = shown;
+  const holding = held !== null;
 
   React.useEffect(() => {
-    const target = targetRef.current;
-    if (!target) return;
-    const win = target.win;
+    const win = targetRef.current?.win;
+    if (!holding || !win) return;
     let frame = 0;
+    const press = (): void => win.cancelAnimationFrame(frame);
     const release = (): void => {
-      win.removeEventListener("pointerup", release, true);
-      win.removeEventListener("pointercancel", release, true);
-      win.removeEventListener("blur", release);
+      win.cancelAnimationFrame(frame);
       frame = win.requestAnimationFrame(() => setHeld(null));
     };
-    const press = (): void => {
-      win.cancelAnimationFrame(frame);
-      setHeld(shownRef.current);
-      win.addEventListener("pointerup", release, true);
-      win.addEventListener("pointercancel", release, true);
-      win.addEventListener("blur", release);
-    };
-    target.addEventListener("pointerdown", press);
+    win.addEventListener("pointerdown", press, true);
+    win.addEventListener("pointerup", release, true);
+    win.addEventListener("pointercancel", release, true);
+    win.addEventListener("blur", release);
     return () => {
-      target.removeEventListener("pointerdown", press);
+      win.removeEventListener("pointerdown", press, true);
       win.removeEventListener("pointerup", release, true);
       win.removeEventListener("pointercancel", release, true);
       win.removeEventListener("blur", release);
       win.cancelAnimationFrame(frame);
     };
-  }, [targetRef]);
+  }, [holding, targetRef]);
 
-  return shown;
+  return { shown: held ?? text, hold: () => setHeld(held ?? text) };
 }
 
 export function Markdown({
@@ -73,7 +65,7 @@ export function Markdown({
   const targetRef = React.useRef<HTMLDivElement | null>(null);
   const fadeRef = React.useRef<StreamingTextFade | null>(null);
   if (streaming && !fadeRef.current) fadeRef.current = new StreamingTextFade();
-  const shownText = useTextHeldWhilePressed(text, targetRef);
+  const { shown: shownText, hold } = useTextHeldWhilePressed(text, targetRef);
 
   React.useEffect(() => {
     const target = targetRef.current;
@@ -103,5 +95,5 @@ export function Markdown({
     };
   }, [app, nested, onRendered, runDataviewQueries, shownText, sourcePath]);
 
-  return <div className={cn(className)} ref={targetRef} />;
+  return <div className={cn(className)} onPointerDown={hold} ref={targetRef} />;
 }
