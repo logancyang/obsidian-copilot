@@ -94,7 +94,7 @@ describe("agentSystemPrompt", () => {
           for (const enableMiyoSearchSkill of [false, true]) {
             updateSetting("enableMiyoSearchSkill", enableMiyoSearchSkill);
             const prompt = buildAgentSystemPrompt(AGENT, APP, undefined, "win32");
-            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3270);
+            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3330);
             expect(prompt).not.toMatch(
               /NEVER search for the same|After 1-2 searches|Never claim you do not have access|delimiter row of dashes|## Task planning/
             );
@@ -184,10 +184,10 @@ describe("agentSystemPrompt", () => {
       }
     });
 
-    it(`tells every agent to link a Gmail email by its hex id instead of the tool's viewUrl, whose \`|\` Obsidian encodes into a link Gmail can't open (${ISSUE_1148})`, () => {
+    it(`tells every agent which URL characters reach the browser percent-encoded and to link a URL without them instead (${ISSUE_1148})`, () => {
       for (const backendId of ["claude", "codex", "opencode"] as const) {
         expect(buildAgentSystemPrompt(backendId, APP)).toContain(
-          `${COPILOT_PROMPT_BASE}\n\nLink a Gmail email as https://mail.google.com/mail/?authuser=<account address>#all/<hex thread or message id>, not the Gmail tool's viewUrl, which breaks in Obsidian.`
+          `${COPILOT_PROMPT_BASE}\n\nLinks you write reach the browser with | [ ] { } ^ \` and \\ percent-encoded, which some apps can't read. If a tool's URL contains them, link another URL without them, such as one the tool also returned or one built from its IDs.`
         );
       }
     });
