@@ -30,14 +30,14 @@ describe("CustomAgentsUpsell", () => {
   });
 
   describe("CustomAgentsUpsellContent()", () => {
-    it("says what a teammate is for, that it is a preview for Plus users, and lists three things teammates do", () => {
+    it("says what a teammate is for, that it is only available for Plus users, and lists three things teammates do", () => {
       const { container } = renderContent(
         <CustomAgentsUpsellContent medium="custom_agent_dialog" onClose={jest.fn()} video={null} />
       );
 
       expect(
         screen.getByText(
-          "Make a teammate for each kind of work you do, like an editor for your drafts, a researcher for your sources or a planner for your weekly review. Each one has its own instructions and memory. Copilot Teammates is a preview for Plus users."
+          "Make a teammate for each kind of work you do, like an editor for your drafts, a researcher for your sources or a planner for your weekly review. Each one has its own instructions and memory. Copilot Teammates is only available for Plus users."
         )
       ).toBeTruthy();
       expect(Array.from(container.querySelectorAll("li"), (li) => li.textContent)).toEqual([

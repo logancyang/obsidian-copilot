@@ -194,13 +194,13 @@ describe("ConnectorChatCard", () => {
       expect((button("Connect") as HTMLButtonElement).disabled).toBe(true);
     });
 
-    it(`${ISSUE} offers plans instead of a login to a user without the Plus preview`, () => {
+    it(`${ISSUE} offers plans instead of a login to a user without Plus`, () => {
       mockedEnabled.mockReturnValue(false);
       const { manager } = fakeServices();
       renderCard({ manager });
 
       expect(screen.getByText("Connect Notion with Connectors")).toBeTruthy();
-      expect(screen.getByText("Connectors is a preview for Plus users.")).toBeTruthy();
+      expect(screen.getByText("Connectors is only available for Plus users.")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
       fireEvent.click(button("See plans"));
 

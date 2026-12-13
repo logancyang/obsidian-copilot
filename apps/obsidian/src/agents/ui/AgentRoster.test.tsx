@@ -487,7 +487,7 @@ describe("AgentRoster", () => {
     it(`opens no menu on a right-click while teammates are locked, since a locked teammate can't be pinned (${LOCKED_AGENTS_ISSUE})`, () => {
       renderRoster({ locked: { onOpen: jest.fn(), note: "Locked" } });
 
-      fireEvent.contextMenu(screen.getByRole("button", { name: "Maya · Plus preview" }));
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Maya · Plus only" }));
 
       expect(screen.queryByRole("menu")).toBeNull();
     });
@@ -649,11 +649,11 @@ describe("AgentRoster", () => {
 
       expect(rowNames()).toEqual([
         "Copilot",
-        "Coco · Plus preview",
-        "Maya · Plus preview",
-        "Leo · Plus preview",
+        "Coco · Plus only",
+        "Maya · Plus only",
+        "Leo · Plus only",
       ]);
-      const maya = screen.getByRole("button", { name: "Maya · Plus preview" });
+      const maya = screen.getByRole("button", { name: "Maya · Plus only" });
       expect(maya.querySelector("img")?.className).toContain("tw-grayscale");
       expect(maya.querySelector(".lucide-lock")).not.toBeNull();
       expect(screen.getByRole("button", { name: "Copilot", pressed: true })).not.toBeNull();
@@ -734,11 +734,11 @@ describe("AgentRoster", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it(`shows a lock on + and names it, for its hover, as a Plus preview when locked (${LOCKED_ISSUE})`, () => {
+    it(`shows a lock on + and names it, for its hover, as Plus only when locked (${LOCKED_ISSUE})`, () => {
       const onClick = jest.fn();
       render(<NewAgentButton locked onClick={onClick} />);
 
-      const button = screen.getByRole("button", { name: "New teammate · Plus preview" });
+      const button = screen.getByRole("button", { name: "New teammate · Plus only" });
       expect(button.textContent).toBe("New");
       expect(button.querySelector(".lucide-lock")).not.toBeNull();
       fireEvent.click(button);

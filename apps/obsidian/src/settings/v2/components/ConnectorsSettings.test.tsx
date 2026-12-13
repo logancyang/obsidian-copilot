@@ -220,7 +220,7 @@ describe("ConnectorsSettings", () => {
       renderSettings(fakeManager([LINEAR_NEEDS_LOGIN]).manager);
 
       expect(
-        screen.getByRole("heading", { name: /Connectors is a preview for Plus users/ })
+        screen.getByRole("heading", { name: /Connectors is only available for Plus users/ })
       ).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
     });

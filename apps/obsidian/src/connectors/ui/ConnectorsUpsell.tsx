@@ -28,15 +28,8 @@ export function ConnectorsUpsell({
   return (
     <div className="tw-flex tw-flex-col tw-gap-5">
       <section className="tw-flex tw-flex-col tw-gap-3 tw-rounded-lg tw-border tw-border-solid tw-border-interactive-accent tw-bg-primary tw-p-5 tw-text-sm">
-        <div
-          role="heading"
-          aria-level={2}
-          className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-text-lg tw-font-semibold"
-        >
-          <span className="tw-rounded-full tw-border tw-border-solid tw-border-interactive-accent tw-px-2 tw-text-ui-smaller tw-font-semibold tw-tracking-wide tw-text-accent">
-            PREVIEW
-          </span>
-          Connectors is a preview for Plus users
+        <div role="heading" aria-level={2} className="tw-text-lg tw-font-semibold">
+          Connectors is only available for Plus users
         </div>
         <p className="tw-m-0">
           Connect to Notion, Linear, Jira, Todoist and dozens more, and let every agent read and

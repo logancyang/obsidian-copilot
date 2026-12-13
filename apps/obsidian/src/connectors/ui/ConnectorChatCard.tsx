@@ -96,7 +96,7 @@ export function ConnectorChatCardView({
         service={service}
         tone="accent"
         title={`Connect ${name} with Connectors`}
-        detail={<span className="tw-text-muted">Connectors is a preview for Plus users.</span>}
+        detail={<span className="tw-text-muted">Connectors is only available for Plus users.</span>}
         actions={
           <Button size="sm" onClick={onSeePlans}>
             See plans

@@ -17,7 +17,7 @@ const LOCKED_AGENTS: TypeaheadOption = {
   key: "agents",
   title: "Agents",
   icon: <Users className="tw-size-4" />,
-  lockedNote: "Plus preview",
+  lockedNote: "Plus only",
 };
 
 const FOLDERS: TypeaheadOption = {
@@ -74,7 +74,7 @@ describe("TypeaheadMenuContent", () => {
       const { container, onSelect } = renderMenu([LOCKED_AGENTS, NOTES]);
 
       const title = screen.getByText("Agents");
-      expect(screen.getByText("Plus preview")).toBeTruthy();
+      expect(screen.getByText("Plus only")).toBeTruthy();
       expect(container.querySelectorAll(".lucide-chevron-right")).toHaveLength(1);
       expect(container.querySelectorAll(".lucide-lock")).toHaveLength(1);
       expect(container.querySelectorAll('[role="separator"]')).toHaveLength(0);
@@ -88,11 +88,11 @@ describe("TypeaheadMenuContent", () => {
         title: "Maya",
         subtitle: "Product critic",
         data: "maya",
-        lockedNote: "Plus preview",
+        lockedNote: "Plus only",
       } as TypeaheadOption;
       const { container, onSelect } = renderMenu([maya, NOTES]);
 
-      expect(screen.getByText("Plus preview").className).toContain("tw-sr-only");
+      expect(screen.getByText("Plus only").className).toContain("tw-sr-only");
       expect(container.querySelectorAll('[role="separator"]')).toHaveLength(0);
 
       fireEvent.mouseDown(screen.getByText("Maya"));

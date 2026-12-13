@@ -17,11 +17,11 @@ function serviceNames(): string[] {
 
 describe("ConnectorsUpsell", () => {
   describe("ConnectorsUpsell()", () => {
-    it("explains that connectors are a Plus preview and what they give every agent", () => {
+    it("explains that connectors are only available for Plus users and what they give every agent", () => {
       renderUpsell();
 
       expect(
-        screen.getByRole("heading", { name: "PREVIEW Connectors is a preview for Plus users" })
+        screen.getByRole("heading", { name: "Connectors is only available for Plus users" })
       ).toBeTruthy();
       expect(screen.getByText("Works with Claude, Codex and OpenCode.")).toBeTruthy();
       expect(

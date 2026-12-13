@@ -233,7 +233,7 @@ function ProfileFaceButton({ agent, onOpen }: ProfileFaceButtonProps) {
 type AgentLock = "license" | "setup";
 
 const LOCK_LABEL: Record<AgentLock, string> = {
-  license: "Plus preview",
+  license: "Plus only",
   setup: "Needs setup",
 };
 
@@ -624,7 +624,7 @@ export function NewAgentButton({
   return (
     <RosterCell
       label="New"
-      aria-label={locked ? "New teammate · Plus preview" : "New teammate"}
+      aria-label={locked ? "New teammate · Plus only" : "New teammate"}
       onClick={onClick}
     >
       <span

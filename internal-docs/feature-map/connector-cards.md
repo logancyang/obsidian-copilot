@@ -10,7 +10,7 @@ Cards the agent shows below its reply when the request needs a service that is n
 - card-connected: once logged in, the card reads "<service> connected. Every agent can use it now."
 - card-login-failed: a login that does not finish says why, with `Try again`.
 - card-unreachable: `Couldn't reach <service>` with "Copilot tries again in your next chat." and no button.
-- card-upsell: without Plus access, `Connect <service> with Connectors` says "Connectors is a preview for Plus users." with `See plans`.
+- card-upsell: without Plus access, `Connect <service> with Connectors` says "Connectors is only available for Plus users." with `See plans`.
 
 ## How to get to it
 

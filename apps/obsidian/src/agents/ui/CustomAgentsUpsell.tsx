@@ -68,7 +68,7 @@ export function CustomAgentsUpsellContent({
 }: CustomAgentsUpsellContentProps): React.ReactElement {
   return (
     <SupporterPreviewUpsell
-      description="Make a teammate for each kind of work you do, like an editor for your drafts, a researcher for your sources or a planner for your weekly review. Each one has its own instructions and memory. Copilot Teammates is a preview for Plus users."
+      description="Make a teammate for each kind of work you do, like an editor for your drafts, a researcher for your sources or a planner for your weekly review. Each one has its own instructions and memory. Copilot Teammates is only available for Plus users."
       points={TEAMMATES_POINTS}
       media={video ? <UpsellVideoThumbnail video={video} /> : undefined}
       medium={medium}
