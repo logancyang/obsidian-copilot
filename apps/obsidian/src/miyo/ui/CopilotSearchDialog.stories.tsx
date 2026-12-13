@@ -280,6 +280,24 @@ const LAUNCH_NOTES: readonly CopilotSearchRow[] = [
   },
 ];
 
+const TOP_FIVE_LAUNCH_NOTES: readonly CopilotSearchRow[] = [
+  ...LAUNCH_NOTES,
+  {
+    id: "Launch/Launch checklist.md",
+    name: "Launch checklist",
+    badge: null,
+    folder: "Launch",
+    score: { percent: 64, tone: "possible" },
+  },
+  {
+    id: "Launch/Pricing page.md",
+    name: "Pricing page",
+    badge: null,
+    folder: "Launch",
+    score: { percent: 52, tone: "possible" },
+  },
+];
+
 const MIYO_SETUP = {
   miyoSetup: {
     remote: false,
@@ -436,6 +454,15 @@ export const NewHomeAllNothingTyped: StoryObj<CopilotSearchDialogProps> = {
 export const NewHomeAll: StoryObj<CopilotSearchDialogProps> = {
   args: homeArgs("all", "launch", [
     ...LAUNCH_GROUPS.slice(0, 2),
+    { heading: "Teammates", content: { entries: TEAMMATES.slice(1, 2) } },
+    LAUNCH_GROUPS[2],
+  ]),
+};
+
+export const NewHomeAllManyNotes: StoryObj<CopilotSearchDialogProps> = {
+  args: homeArgs("all", "launch", [
+    { heading: "Notes", content: { notes: TOP_FIVE_LAUNCH_NOTES } },
+    { heading: "Chats", content: { entries: LAUNCH_CHATS } },
     { heading: "Teammates", content: { entries: TEAMMATES.slice(1, 2) } },
     LAUNCH_GROUPS[2],
   ]),

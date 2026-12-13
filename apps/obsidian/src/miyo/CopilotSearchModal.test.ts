@@ -311,6 +311,21 @@ function scored(path: string, aiScore: number): NoteMatch {
 const MIYO_SETUP =
   "Download Miyo, then connect it in Copilot settings to search notes by meaning.Download MiyoSet up in Copilot";
 
+const SIX = ["1", "2", "3", "4", "5", "6"];
+
+function sixOfEachType(): CopilotSearchHome {
+  return homeWith({
+    chats: SIX.map((n) => entry(`Launch chat ${n}`)),
+    actions: SIX.map((n) => entry(`Launch action ${n}`)),
+    teammates: SIX.map((n) => entry(`Launch teammate ${n}`)),
+    projects: SIX.map((n) => entry(`Launch project ${n}`)),
+  });
+}
+
+function sixNotes(): NoteMatch[] {
+  return SIX.map((n) => match(`Launch note ${n}.md`));
+}
+
 describe("CopilotSearchModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -417,6 +432,26 @@ describe("CopilotSearchModal", () => {
         press(modal, "ArrowUp");
         expect(highlighted(modal)).toBe("Fall launch");
         expect(previewText(modal)).toBe("Fall launchActionAbout Fall launch");
+      });
+
+      it(`on the new home, moves the highlight only through the five rows of each type All lists, wrapping from the first note to the fifth project and back, and Enter opens the highlighted note (${HOME_ISSUE})`, async () => {
+        const { app, openFile } = appWithLeaf();
+        const notes = sixNotes();
+        const search = jest.fn().mockResolvedValue(notes);
+        const modal = openModal(search, idleBooster(), app, [], sixOfEachType());
+        await searchAndWait(modal, "launch");
+
+        press(modal, "ArrowUp");
+        expect(highlighted(modal)).toBe("Launch project 5");
+        expect(previewText(modal)).toBe("Launch project 5ActionAbout Launch project 5");
+        for (let step = 0; step < 5; step++) press(modal, "ArrowUp");
+        expect(highlighted(modal)).toBe("Launch teammate 5");
+        press(modal, "ArrowDown");
+        for (let step = 0; step < 5; step++) press(modal, "ArrowDown");
+        expect(highlighted(modal)).toBe("Launch note 1");
+        press(modal, "Enter");
+        expect(modal.close).toHaveBeenCalled();
+        expect(openFile).toHaveBeenCalledWith(notes[0].file);
       });
 
       it(`on the new home, runs the highlighted chat, action, teammate or project on Enter and closes the window (${HOME_ISSUE})`, () => {
@@ -724,11 +759,12 @@ describe("CopilotSearchModal", () => {
         }
       );
 
-      it(`on the new home, keeps the whole list exactly as it was, with the spinner, while the notes for the typed words are searched, then replaces it in one step with its first row highlighted (${HOME_ISSUE})`, async () => {
+      it(`on the new home, keeps the whole list exactly as it was, dimmed and with the spinner, while the notes for the typed words are searched, then replaces it in one step, undimmed, with its first row highlighted (${HOME_ISSUE})`, async () => {
         const miyo = deferred();
         const modal = openOnHome(jest.fn().mockReturnValue(miyo.promise), [match("Old.md")]);
         press(modal, "ArrowDown");
         const before = groups(modal);
+        expect(isDimmed(modal)).toBe(false);
 
         const typed = type(modal, "launch");
         await settle();
@@ -736,7 +772,7 @@ describe("CopilotSearchModal", () => {
         expect(groups(modal)).toEqual(before);
         expect(highlighted(modal)).toBe("Launch video planFall launch");
         expect(hasSpinner(modal)).toBe(true);
-        expect(isDimmed(modal)).toBe(false);
+        expect(isDimmed(modal)).toBe(true);
         miyo.resolve([match("Launch plan.md"), match("Shot list.md")]);
         await act(() => typed);
 
@@ -744,6 +780,7 @@ describe("CopilotSearchModal", () => {
         expect(groups(modal)[0]).toEqual(["Notes", "Launch plan", "Shot list"]);
         expect(highlighted(modal)).toBe("Launch plan");
         expect(hasSpinner(modal)).toBe(false);
+        expect(isDimmed(modal)).toBe(false);
       });
 
       it(`on the new home, drops an older query's note search when a newer query is typed, so only the newest query's notes land (${HOME_ISSUE})`, async () => {
@@ -766,7 +803,7 @@ describe("CopilotSearchModal", () => {
         expect(shown(modal)).not.toContain("Laundry");
       });
 
-      it(`on the new home, lists a type that does not search notes from the device on every keystroke, never asking Miyo (${HOME_ISSUE})`, async () => {
+      it(`on the new home, lists a type that does not search notes from the device on every keystroke, never dimmed and never asking Miyo (${HOME_ISSUE})`, async () => {
         const search = jest.fn().mockReturnValue(deferred().promise);
         const modal = openOnHome(search);
         pickType(modal, "Chats");
@@ -779,6 +816,7 @@ describe("CopilotSearchModal", () => {
           ["Launch video planFall launch", "Launch email draftArchived2mo"],
         ]);
         expect(hasSpinner(modal)).toBe(false);
+        expect(isDimmed(modal)).toBe(false);
         await settle();
         expect(search).not.toHaveBeenCalled();
       });
@@ -806,7 +844,7 @@ describe("CopilotSearchModal", () => {
         expect(search).toHaveBeenCalledTimes(1);
       });
 
-      it(`on the new home, waits for the notes once Notes is picked after typing under a type that does not search them (${HOME_ISSUE})`, async () => {
+      it(`on the new home, waits for the notes, dimmed, once Notes is picked after typing under a type that does not search them (${HOME_ISSUE})`, async () => {
         const miyo = deferred();
         const search = jest.fn().mockReturnValue(miyo.promise);
         const modal = openOnHome(search);
@@ -817,6 +855,7 @@ describe("CopilotSearchModal", () => {
         pickType(modal, "Notes");
         expect(groups(modal)).toEqual(chats);
         expect(hasSpinner(modal)).toBe(true);
+        expect(isDimmed(modal)).toBe(true);
         miyo.resolve([match("Launch plan.md")]);
         await settle();
 
@@ -844,6 +883,65 @@ describe("CopilotSearchModal", () => {
         pickType(modal, "All");
         expect(groups(modal)[0]).toEqual(["Notes", "Launch plan"]);
         expect(search).toHaveBeenCalledTimes(1);
+      });
+
+      it(`on the new home, lists at most the top 5 matches of each type under All, notes AI boost did not score included, and every match once a single type is picked (${HOME_ISSUE})`, async () => {
+        const modal = openOnHome(jest.fn().mockResolvedValue(sixNotes()), [], sixOfEachType());
+
+        await searchAndWait(modal, "launch");
+
+        expect(groups(modal).map(([heading, ...rows]) => [heading, rows.length])).toEqual([
+          ["Notes", 5],
+          ["Chats", 5],
+          ["Actions", 5],
+          ["Teammates", 5],
+          ["Projects", 5],
+        ]);
+        expect(groups(modal)[1].slice(1)).toEqual(SIX.slice(0, 5).map((n) => `Launch chat ${n}`));
+        expect(shown(modal)).toHaveLength(25);
+        for (const label of ["Notes", "Chats", "Actions", "Teammates", "Projects"]) {
+          pickType(modal, label);
+          expect(shown(modal)).toHaveLength(6);
+        }
+      });
+
+      it(`on the new home, lists under All the five best notes that pass the ${NOTE_MATCH_MIN_PERCENT}% cut, and every note that passes it under Notes (${HOME_ISSUE})`, async () => {
+        const rows = [
+          scored("Launch plan.md", 0.91),
+          scored("Launch video.md", 0.84),
+          scored("Laundry.md", 0.05),
+          scored("Launch email.md", 0.62),
+          scored("Launch budget.md", 0.4),
+          scored("Launch risks.md", 0.22),
+          scored("Launch party.md", 0.12),
+          scored("Lantern.md", 0.03),
+        ];
+        const modal = openOnHome(
+          jest.fn().mockResolvedValue(rows),
+          EMPTY_MIYO_NOTE_MATCHES,
+          homeWith(),
+          boosterAnswering(Promise.resolve(rows))
+        );
+
+        await searchAndWait(modal, "launch");
+        expect(groups(modal)[0]).toEqual([
+          "Notes",
+          "Launch plan91%",
+          "Launch video84%",
+          "Launch email62%",
+          "Launch budget40%",
+          "Launch risks22%",
+        ]);
+        pickType(modal, "Notes");
+
+        expect(shown(modal)).toEqual([
+          "Launch plan91%",
+          "Launch video84%",
+          "Launch email62%",
+          "Launch budget40%",
+          "Launch risks22%",
+          "Launch party12%",
+        ]);
       });
 
       it(`on the new home, lists a note AI boost scored ${NOTE_MATCH_MIN_PERCENT}% and leaves out one scored 9%, in All and in Notes, while a note it did not score stays (${HOME_ISSUE})`, async () => {

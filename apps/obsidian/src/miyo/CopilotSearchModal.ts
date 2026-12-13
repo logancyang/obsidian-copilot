@@ -45,6 +45,9 @@ export const NOTE_MATCH_MIN_PERCENT = 10;
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
 const ALL_RECENT_NOTES_SHOWN = 3;
 const ALL_RECENT_CHATS_SHOWN = 4;
+// All shows a few of each type so every type is in view; picking a type lists every match.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+const ALL_MATCHES_SHOWN = 5;
 
 export interface NoteBooster {
   rerank(query: string, rows: readonly NoteMatch[]): Promise<readonly NoteMatch[] | null>;
@@ -253,9 +256,11 @@ export class CopilotSearchModal extends Modal {
     } else {
       // Notes lead All, but Miyo's setup opens nothing and is waited on by nothing, so it comes last.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-      if (this.noteSearch) addNotes("Notes", query ? Infinity : ALL_RECENT_NOTES_SHOWN);
+      if (this.noteSearch) addNotes("Notes", query ? ALL_MATCHES_SHOWN : ALL_RECENT_NOTES_SHOWN);
       if (query) {
-        for (const [type, heading] of ENTRY_GROUPS) addEntries(heading, home[type](query));
+        for (const [type, heading] of ENTRY_GROUPS) {
+          addEntries(heading, home[type](query).slice(0, ALL_MATCHES_SHOWN));
+        }
       } else {
         addEntries("Recent chats", home.chats("").slice(0, ALL_RECENT_CHATS_SHOWN));
         addEntries("Actions", home.actions(""));
