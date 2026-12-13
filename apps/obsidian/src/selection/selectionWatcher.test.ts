@@ -1,11 +1,13 @@
 jest.mock("obsidian", () => {
+  class FileView {}
   const actual = jest.requireActual<Record<string, unknown>>("obsidian");
   const { StateField } =
     jest.requireActual<typeof import("@codemirror/state")>("@codemirror/state");
   return {
     ...actual,
     editorInfoField: StateField.define<unknown>({ create: () => null, update: (value) => value }),
-    MarkdownView: class MarkdownView {},
+    FileView,
+    MarkdownView: class MarkdownView extends FileView {},
   };
 });
 
@@ -24,11 +26,12 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
+  StateEffect,
   type SelectionRange,
   type StateField,
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, MarkdownView, type App, type Plugin } from "obsidian";
+import { editorInfoField, FileView, MarkdownView, type App, type Plugin } from "obsidian";
 import { installDOMRect } from "@/selection/testing/domRect";
 
 const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/597";
@@ -40,6 +43,9 @@ const ISSUE_1100 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1102";
 const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
 const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1120";
+const ISSUE_1126 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1126";
+const ISSUE_1127 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1127";
+const ISSUE_1128 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1128";
 
 const research = { path: "Research.md", basename: "Research" };
 
@@ -54,6 +60,16 @@ function mainWindowWorkspace(popoutDocs: Document[] = []) {
         split.some((doc) => visit({ getContainer: () => ({ doc }) }))
       ),
   };
+}
+
+type ViewClass = abstract new (...args: never[]) => object;
+
+function viewOf<Fields extends object>(type: ViewClass, fields: Fields): Fields {
+  return Object.assign(Object.create(type.prototype as object) as object, fields);
+}
+
+function activeViewOfType(view: object) {
+  return (type: ViewClass) => (view instanceof type ? view : null);
 }
 
 function workspaceBeforeLayout(popoutDocs: Document[]) {
@@ -75,11 +91,32 @@ function readingNote(text: string, popoutDocs: Document[] = []) {
   const preview = document.createElement("div");
   preview.textContent = text;
   document.body.append(preview);
-  const view = { file: research, getMode: () => "preview", previewMode: { containerEl: preview } };
+  const view = viewOf(MarkdownView, {
+    file: research,
+    editor: {},
+    getMode: () => "preview",
+    previewMode: { containerEl: preview },
+  });
   const app = {
-    workspace: { ...mainWindowWorkspace(popoutDocs), getActiveViewOfType: () => view },
+    workspace: { ...mainWindowWorkspace(popoutDocs), getActiveViewOfType: activeViewOfType(view) },
   } as unknown as App;
   return { preview, app };
+}
+
+function openFileView(text: string, viewType: string) {
+  const page = document.createElement("div");
+  page.textContent = text;
+  document.body.append(page);
+  const view = viewOf(FileView, {
+    file: { path: "Papers/Attention.pdf", basename: "Attention" },
+    containerEl: page,
+    contentEl: page,
+    getViewType: () => viewType,
+  });
+  const app = {
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: activeViewOfType(view) },
+  } as unknown as App;
+  return { page, app };
 }
 
 function drawingSource(shapes: string) {
@@ -110,7 +147,7 @@ function selectText(node: Node, end: number): void {
 }
 
 function fakePlugin(app: App) {
-  let extension: Extension | undefined;
+  let extension: Extension = [];
   const cleanups: Array<() => void> = [];
   const plugin = {
     app,
@@ -124,7 +161,7 @@ function fakePlugin(app: App) {
     },
     registerEvent: jest.fn(),
   } as unknown as Plugin;
-  return { plugin, extension: () => extension!, unload: () => cleanups.forEach((c) => c()) };
+  return { plugin, extension: () => extension, unload: () => cleanups.forEach((c) => c()) };
 }
 
 const CARET = { left: 40, right: 40, top: 100, bottom: 116 };
@@ -142,16 +179,40 @@ function editingNote(text: string, ranges: SelectionRange[], { source = false } 
   });
   jest.spyOn(cm, "coordsAtPos").mockReturnValue(CARET);
   cm.focus();
-  const view = {
+  const view = viewOf(MarkdownView, {
     file: research,
     containerEl,
     editor: { cm },
     getMode: () => "source",
     getState: () => ({ mode: "source", source }),
-  };
+  });
   const app = {
-    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => view },
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: activeViewOfType(view) },
   } as unknown as App;
+  return { cm, view, app };
+}
+
+function codeMirrorFileView(text: string, ranges: SelectionRange[]) {
+  const containerEl = document.createElement("div");
+  document.body.append(containerEl);
+  const view = viewOf(FileView, {
+    file: { path: "Papers/Paper.tex", basename: "Paper" },
+    containerEl,
+    getViewType: () => "code-editor",
+  });
+  const app = {
+    workspace: { ...mainWindowWorkspace(), getActiveViewOfType: activeViewOfType(view) },
+  } as unknown as App;
+  const cm = new EditorView({
+    parent: view.containerEl.appendChild(document.createElement("div")),
+    state: EditorState.create({
+      doc: text,
+      selection: EditorSelection.create(ranges),
+      extensions: [EditorState.allowMultipleSelections.of(true)],
+    }),
+  });
+  jest.spyOn(cm, "coordsAtPos").mockReturnValue(CARET);
+  cm.focus();
   return { cm, view, app };
 }
 
@@ -492,7 +553,7 @@ describe("selectionWatcher", () => {
       ]);
       expect(selection.quotes[0].id).not.toEqual(selection.quotes[1].id);
       expect(selection.view).toBe(view);
-      expect(selection.quickAskEditor).toBe(cm);
+      expect(selection.quickAsk).toEqual({ view, editor: cm });
       expect(selection.anchor()).toMatchObject({ left: 40, top: 100, width: 0, height: 16 });
       expect(cm.coordsAtPos).toHaveBeenCalledWith(cm.state.selection.main.head);
       cm.destroy();
@@ -525,9 +586,46 @@ describe("selectionWatcher", () => {
       expect(onSelect).toHaveBeenCalledWith(
         expect.objectContaining({
           quotes: [expect.objectContaining({ content: "Second", startLine: 2, endLine: 2 })],
-          quickAskEditor: null,
+          quickAsk: null,
         })
       );
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers text selected in another plugin's CodeMirror editor for a file, such as a LaTeX file, as quotes of that file with 1-based lines and no Quick Ask, placed at the selection's end (${ISSUE_1127})`, () => {
+      const { cm, view, app } = codeMirrorFileView(
+        "\\section{Intro}\nEnergy is $E = mc^2$.\nThird line",
+        [EditorSelection.range(16, 37)]
+      );
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      const [selection] = onSelect.mock.calls[0];
+      expect(selection.view).toBe(view);
+      expect(selection.quotes).toEqual([
+        expect.objectContaining({
+          content: "Energy is $E = mc^2$.",
+          sourceType: "note",
+          quoted: true,
+          noteTitle: "Paper",
+          notePath: "Papers/Paper.tex",
+          startLine: 2,
+          endLine: 2,
+        }),
+      ]);
+      expect(selection.quickAsk).toBeNull();
+      expect(selection.anchor()).toMatchObject({ left: 40, top: 100, width: 0, height: 16 });
+      expect(cm.coordsAtPos).toHaveBeenCalledWith(37);
+
+      selection.clear();
+
+      expect(cm.state.selection.main.empty).toBe(true);
+      expect(cm.state.selection.main.head).toBe(37);
       cm.destroy();
       unload();
     });
@@ -582,7 +680,7 @@ describe("selectionWatcher", () => {
               endLine: 0,
             }),
           ],
-          quickAskEditor: null,
+          quickAsk: null,
         })
       );
       expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);
@@ -660,13 +758,117 @@ describe("selectionWatcher", () => {
       unload();
     });
 
-    it(`offers nothing in a Canvas card's text, which belongs to no Markdown view (${ISSUE_1100})`, () => {
-      const card = document.createElement("div");
-      card.textContent = "First idea";
-      document.body.append(card);
-      const app = {
-        workspace: { ...mainWindowWorkspace(), getActiveViewOfType: () => null },
-      } as unknown as App;
+    const TABLE = "Intro\n\n| Fruit | Notes |\n| --- | --- |\n| Apple | Crisp and sweet |";
+    const CELL_CARET = { left: 300, right: 300, top: 220, bottom: 236 };
+
+    function liveTable(initial: SelectionRange) {
+      const note = editingNote(TABLE, [initial]);
+      const { plugin, extension, unload } = fakePlugin(note.app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+      watchNoteSelections(plugin, onSelect);
+      note.cm.dispatch({ effects: StateEffect.appendConfig.of(extension()) });
+      const table = note.cm.dom.appendChild(document.createElement("table"));
+      table.tabIndex = -1;
+      const renderedCell = table.appendChild(document.createElement("td"));
+      renderedCell.textContent = "Crisp and sweet";
+      const releaseInRenderedCell = () => {
+        table.focus();
+        renderedCell.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+      };
+      const openCellEditor = (from: number, to: number) => {
+        const cell = new EditorView({
+          parent: renderedCell,
+          state: EditorState.create({ doc: "Crisp and sweet", extensions: [extension()] }),
+        });
+        jest.spyOn(cell, "coordsAtPos").mockReturnValue(CELL_CARET);
+        cell.focus();
+        cell.dispatch({ selection: { anchor: from, head: to } });
+        return cell;
+      };
+      const crisp = TABLE.indexOf("Crisp");
+      return { ...note, onSelect, unload, releaseInRenderedCell, openCellEditor, crisp };
+    }
+
+    it(`offers a Live Preview table cell selection once the note's editor takes it from the cell's own editor after the release, with its source line, placed and cleared in the cell's editor (${ISSUE_1128})`, () => {
+      const { cm, onSelect, unload, releaseInRenderedCell, openCellEditor, crisp } = liveTable(
+        EditorSelection.range(0, 5)
+      );
+
+      releaseInRenderedCell();
+      const cell = openCellEditor(0, 5);
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.dispatch({ selection: { anchor: crisp, head: crisp + 5 } });
+
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      const [selection] = onSelect.mock.calls[0];
+      expect(selection.quotes).toEqual([
+        expect.objectContaining({ content: "Crisp", startLine: 5, endLine: 5 }),
+      ]);
+      expect(selection.quickAsk?.editor).toBe(cm);
+      expect(selection.anchor()).toMatchObject({ left: 300, top: 220, width: 0, height: 16 });
+      expect(cell.coordsAtPos).toHaveBeenCalledWith(5);
+      selection.clear();
+      expect(cell.state.selection.main).toMatchObject({ anchor: 5, head: 5 });
+      cell.destroy();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers nothing for a selection the note's editor takes after a key press, a new mouse press, or a release outside the note (${ISSUE_1128})`, () => {
+      const { cm, onSelect, unload, releaseInRenderedCell, crisp } = liveTable(
+        EditorSelection.cursor(0)
+      );
+      const takeSelection = () => {
+        cm.focus();
+        cm.dispatch({ selection: { anchor: crisp, head: crisp + 5 } });
+      };
+
+      releaseInRenderedCell();
+      cm.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
+      takeSelection();
+      releaseInRenderedCell();
+      cm.contentDOM.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      takeSelection();
+      releaseInRenderedCell();
+      document.body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+      takeSelection();
+
+      expect(onSelect).not.toHaveBeenCalled();
+      cm.destroy();
+      unload();
+    });
+
+    it(`offers text selected in a PDF without source lines or Quick Ask, under the PDF's path (${ISSUE_1126})`, () => {
+      const { page, app } = openFileView("Attention is all you need", "pdf");
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      selectText(page.firstChild!, 9);
+      page.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quotes: [
+            expect.objectContaining({
+              content: "Attention",
+              quoted: true,
+              noteTitle: "Attention",
+              notePath: "Papers/Attention.pdf",
+              startLine: 0,
+              endLine: 0,
+            }),
+          ],
+          editor: null,
+          quickAsk: null,
+        })
+      );
+      expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);
+      unload();
+    });
+
+    it(`offers nothing in a Canvas card's text, which belongs to neither a Markdown view nor a PDF (${ISSUE_1100})`, () => {
+      const { page: card, app } = openFileView("First idea", "canvas");
       const { plugin, unload } = fakePlugin(app);
       const onSelect = jest.fn<void, [NoteSelection]>();
 

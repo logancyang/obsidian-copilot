@@ -8,7 +8,7 @@ export const CODEX_BINARY_NAME = "codex-acp";
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/347
 // 2.3.0 is the first package accepting ACP systemPrompt on session/new, load and resume, which per-chat prompts need.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/956
-export const CODEX_PINNED_VERSION = "2.7.0";
+export const CODEX_PINNED_VERSION = "2.14.1";
 
 export function codexBinaryPathPlaceholder(platform: NodeJS.Platform): string {
   return platform === "win32"
