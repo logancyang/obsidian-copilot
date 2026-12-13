@@ -27,9 +27,7 @@ function useTextHeldWhilePressed(
   const [held, setHeld] = React.useState<string | null>(null);
   const shown = held ?? text;
   const shownRef = React.useRef(shown);
-  React.useEffect(() => {
-    shownRef.current = shown;
-  });
+  shownRef.current = shown;
 
   React.useEffect(() => {
     const target = targetRef.current;
