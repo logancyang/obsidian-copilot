@@ -92,7 +92,7 @@ describe("ConnectorsAttentionBanner", () => {
       expect(screen.queryByText(BANNER_TEXT)).toBeNull();
     });
 
-    it("stays hidden for a non-Supporter and while the entitlement is still being verified (https://github.com/Brevilabs/obsidian-copilot-private/issues/859)", async () => {
+    it("stays hidden for a user without Plus and while the entitlement is still being verified (https://github.com/Brevilabs/obsidian-copilot-private/issues/859)", async () => {
       const { manager } = linearManager("needs-login");
       await manager.checkStatus();
 

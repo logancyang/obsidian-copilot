@@ -16,7 +16,7 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 | A teammate's picture, its line under the name, its page     | face, title, profile                                     | avatar, subtitle                      |
 | Everything an agent says between two of the user's messages | response                                                 | turn, run                             |
 | A teammate whose model can't run on this device             | Needs setup                                              | setup-locked                          |
-| Whether the user has the feature                            | a valid Supporter license; Supporter preview             | entitlement, license feature          |
+| Whether the user has the feature                            | a valid Plus license; Plus preview                       | entitlement, license feature          |
 | The agent picker in settings                                | Default agent                                            | Default backend                       |
 | OpenCode                                                    | OpenCode                                                 | opencode, Opencode                    |
 | An agent's install                                          | installation                                             | binary                                |

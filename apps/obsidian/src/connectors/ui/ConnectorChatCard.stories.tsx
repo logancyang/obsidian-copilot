@@ -92,7 +92,7 @@ export const LoginDidNotFinish: Story = {
   },
 };
 
-export const NotASupporter: Story = {
+export const NotOnPlus: Story = {
   args: { locked: true },
 };
 

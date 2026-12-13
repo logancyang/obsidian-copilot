@@ -16,7 +16,7 @@ export function ConnectorsAttentionBanner({
   const app = useApp();
   const snapshot = useConnectorsSnapshot(manager);
   const enabled = useIsConnectorsEnabled();
-  // Only a Supporter can reconnect, and mobile has no connection manager, so neither gets a banner it can't act on.
+  // Only a Plus user can reconnect, and mobile has no connection manager, so neither gets a banner it can't act on.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/859
   if (enabled !== true || !snapshot?.needsAttention) return null;
 

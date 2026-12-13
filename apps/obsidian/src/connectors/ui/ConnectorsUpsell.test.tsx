@@ -17,11 +17,11 @@ function serviceNames(): string[] {
 
 describe("ConnectorsUpsell", () => {
   describe("ConnectorsUpsell()", () => {
-    it("explains that connectors are a Supporter preview and what they give every agent", () => {
+    it("explains that connectors are a Plus preview and what they give every agent", () => {
       renderUpsell();
 
       expect(
-        screen.getByRole("heading", { name: "PREVIEW Connectors is a preview for Supporters" })
+        screen.getByRole("heading", { name: "PREVIEW Connectors is a preview for Plus users" })
       ).toBeTruthy();
       expect(screen.getByText("Works with Claude, Codex and OpenCode.")).toBeTruthy();
       expect(
@@ -33,7 +33,7 @@ describe("ConnectorsUpsell", () => {
       const { onEnterLicenseKey, onSeePlans } = renderUpsell();
 
       fireEvent.click(
-        screen.getByRole("button", { name: "Already a Supporter? Enter your license key" })
+        screen.getByRole("button", { name: "Already have Plus? Enter your license key" })
       );
       fireEvent.click(screen.getByRole("button", { name: "See plans" }));
 

@@ -48,7 +48,7 @@ describe("connectorsEntitlement", () => {
   describe("isConnectorsEnabled()", () => {
     it.each([
       {
-        who: "a Supporter whose token carries connectors",
+        who: "a Plus user whose token carries connectors",
         features: ["connectors"],
         expected: true,
       },
@@ -80,7 +80,7 @@ describe("connectorsEntitlement", () => {
   });
 
   describe("ensureConnectorsEntitlement()", () => {
-    it("allows a Supporter and reports the license check with the connectors trigger", async () => {
+    it("allows a Plus user and reports the license check with the connectors trigger", async () => {
       await storeToken(["connectors"]);
       const app = {} as never;
 

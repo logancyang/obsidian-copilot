@@ -27,7 +27,7 @@ The `New teammate` dialog that makes a teammate: its face, name, optional title,
 - **New** (**+**) in the row of faces on the [start screen](start-screen.md), and on a [project](projects.md)'s start screen.
 - `Review and create…` on a `New teammate draft` card in a teammate's chat or a Copilot chat ([replies](replies.md)).
 
-It needs a Supporter license; without one, `New` opens the Supporter preview instead.
+It needs a Plus license; without one, `New` opens the Plus preview instead.
 
 ## Driving it
 

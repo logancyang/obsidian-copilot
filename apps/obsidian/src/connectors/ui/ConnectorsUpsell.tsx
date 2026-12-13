@@ -36,7 +36,7 @@ export function ConnectorsUpsell({
           <span className="tw-rounded-full tw-border tw-border-solid tw-border-interactive-accent tw-px-2 tw-text-ui-smaller tw-font-semibold tw-tracking-wide tw-text-accent">
             PREVIEW
           </span>
-          Connectors is a preview for Supporters
+          Connectors is a preview for Plus users
         </div>
         <p className="tw-m-0">
           Connect to Notion, Linear, Jira, Todoist and dozens more, and let every agent read and
@@ -53,7 +53,7 @@ export function ConnectorsUpsell({
             className="tw-h-auto tw-min-h-9 tw-whitespace-normal"
             onClick={onEnterLicenseKey}
           >
-            Already a Supporter? Enter your license key
+            Already have Plus? Enter your license key
           </Button>
           <Button onClick={onSeePlans}>
             See plans <ExternalLink className="tw-size-4" />

@@ -487,7 +487,7 @@ describe("AgentRoster", () => {
     it(`opens no menu on a right-click while teammates are locked, since a locked teammate can't be pinned (${LOCKED_AGENTS_ISSUE})`, () => {
       renderRoster({ locked: { onOpen: jest.fn(), note: "Locked" } });
 
-      fireEvent.contextMenu(screen.getByRole("button", { name: "Maya · Supporter preview" }));
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Maya · Plus preview" }));
 
       expect(screen.queryByRole("menu")).toBeNull();
     });
@@ -574,7 +574,7 @@ describe("AgentRoster", () => {
         compact: true,
         locked: {
           onOpen: onOpenLocked,
-          note: "Your teammates need a valid Supporter license to chat.",
+          note: "Your teammates need a valid Plus license to chat.",
         },
       });
 
@@ -643,23 +643,21 @@ describe("AgentRoster", () => {
         selectedSlug: "maya",
         locked: {
           onOpen: onOpenLocked,
-          note: "Your teammates need a valid Supporter license to chat.",
+          note: "Your teammates need a valid Plus license to chat.",
         },
       });
 
       expect(rowNames()).toEqual([
         "Copilot",
-        "Coco · Supporter preview",
-        "Maya · Supporter preview",
-        "Leo · Supporter preview",
+        "Coco · Plus preview",
+        "Maya · Plus preview",
+        "Leo · Plus preview",
       ]);
-      const maya = screen.getByRole("button", { name: "Maya · Supporter preview" });
+      const maya = screen.getByRole("button", { name: "Maya · Plus preview" });
       expect(maya.querySelector("img")?.className).toContain("tw-grayscale");
       expect(maya.querySelector(".lucide-lock")).not.toBeNull();
       expect(screen.getByRole("button", { name: "Copilot", pressed: true })).not.toBeNull();
-      expect(
-        screen.getByText("Your teammates need a valid Supporter license to chat.")
-      ).not.toBeNull();
+      expect(screen.getByText("Your teammates need a valid Plus license to chat.")).not.toBeNull();
       expect(pickedAgent().name).toBe("Copilot");
 
       fireEvent.click(maya);
@@ -736,11 +734,11 @@ describe("AgentRoster", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it(`shows a lock on + and names it, for its hover, as a Supporter preview when locked (${LOCKED_ISSUE})`, () => {
+    it(`shows a lock on + and names it, for its hover, as a Plus preview when locked (${LOCKED_ISSUE})`, () => {
       const onClick = jest.fn();
       render(<NewAgentButton locked onClick={onClick} />);
 
-      const button = screen.getByRole("button", { name: "New teammate · Supporter preview" });
+      const button = screen.getByRole("button", { name: "New teammate · Plus preview" });
       expect(button.textContent).toBe("New");
       expect(button.querySelector(".lucide-lock")).not.toBeNull();
       fireEvent.click(button);
