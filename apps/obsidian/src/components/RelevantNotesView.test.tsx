@@ -42,8 +42,8 @@ describe("RelevantNotesView", () => {
     });
 
     describe("getIcon()", () => {
-      it("shows the files icon", () => {
-        expect(makeView().view.getIcon()).toBe("files");
+      it("shows the same Waypoints icon as Relevant notes on Copilot home", () => {
+        expect(makeView().view.getIcon()).toBe("waypoints");
       });
     });
 
