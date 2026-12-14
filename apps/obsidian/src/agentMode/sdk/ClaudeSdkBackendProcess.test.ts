@@ -589,6 +589,40 @@ describe("ClaudeSdkBackendProcess", () => {
         expect(pro?.description).toBe("test");
       });
 
+      it("keeps the selectable alias alongside the resolved model ID (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+        (getCachedSdkCatalog as jest.Mock).mockReturnValue([
+          {
+            value: "fable",
+            resolvedModel: "claude-fable-5-2",
+            displayName: "Fable 5.2",
+            description: "",
+          },
+        ]);
+        const proc = makeProc();
+        const { state } = await proc.newSession({ cwd: "/vault" });
+        expect(state.model?.current.baseModelId).toBe("fable");
+        expect(state.model?.availableModels[0]).toMatchObject({
+          baseModelId: "fable",
+          resolvedModelId: "claude-fable-5-2",
+        });
+      });
+
+      it("keeps the SDK's default choice independent of the model it currently recommends (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+        (getCachedSdkCatalog as jest.Mock).mockReturnValue([
+          {
+            value: "default",
+            resolvedModel: "claude-opus-5",
+            displayName: "Default",
+            description: "",
+          },
+          { value: "opus", resolvedModel: "claude-opus-5", displayName: "Opus", description: "" },
+        ]);
+        const { state } = await makeProc().newSession({ cwd: "/vault" });
+        expect(state.model?.availableModels.map((m) => m.resolvedModelId ?? m.baseModelId)).toEqual(
+          ["default", "claude-opus-5"]
+        );
+      });
+
       it("honors persisted default model when it appears in the catalog", async () => {
         const proc = makeProc({ getDefaultModelId: () => "claude-fake-mini" });
 

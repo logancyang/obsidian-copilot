@@ -75,6 +75,7 @@ function translateModel(
 
   type Group = {
     baseModelId: string;
+    resolvedModelId?: string;
     provider: string | null;
     name: string;
     description?: string;
@@ -92,6 +93,7 @@ function translateModel(
       (() => {
         const fresh: Group = {
           baseModelId: baseId,
+          resolvedModelId: m.resolvedModelId,
           provider: decoded.provider,
           name: m.name,
           description: m.description ?? undefined,
@@ -108,6 +110,7 @@ function translateModel(
 
   const availableModels: ModelEntry[] = groups.map((g) => ({
     baseModelId: g.baseModelId,
+    resolvedModelId: g.resolvedModelId,
     name: normalizeName(
       g.variants.length >= 2 ? stripEffortSuffix(g.name, g.variants) : g.name,
       descriptor
