@@ -15,7 +15,7 @@ import type {
 import { CustomConnectorModal } from "@/connectors/ui/CustomConnectorModal";
 import {
   ensureConnectorsEntitlement,
-  useIsConnectorsEnabled,
+  useIsConnectorsEnabledWithRecheck,
 } from "@/connectors/connectorsEntitlement";
 import type { LoginOutcome } from "@/connectors/oauth/connectorAuth";
 import type { ServiceToolInfo } from "@/connectors/connectorTools";
@@ -34,7 +34,7 @@ import { labelledName } from "@/connectors/ui/testing/labelledName";
 
 jest.mock("@/connectors/connectorsEntitlement", () => ({
   ensureConnectorsEntitlement: jest.fn(),
-  useIsConnectorsEnabled: jest.fn(),
+  useIsConnectorsEnabledWithRecheck: jest.fn(),
 }));
 jest.mock("@/components/modals/ConfirmModal", () => ({
   ConfirmModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
@@ -43,7 +43,7 @@ jest.mock("@/connectors/ui/CustomConnectorModal", () => ({
   CustomConnectorModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
 }));
 
-const mockedEnabled = jest.mocked(useIsConnectorsEnabled);
+const mockedEnabled = jest.mocked(useIsConnectorsEnabledWithRecheck);
 const mockedEnsure = jest.mocked(ensureConnectorsEntitlement);
 const MockedConfirmModal = jest.mocked(ConfirmModal);
 const MockedCustomConnectorModal = jest.mocked(CustomConnectorModal);
