@@ -462,7 +462,7 @@ describe("CopilotSearchDialog", () => {
       expect(screen.queryByRole("radiogroup")).toBeNull();
     });
 
-    it("puts boost beside the Notes results in All, away from the tabs and Clear search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+    it("offers Turn on AI boost beside the Notes results in All, away from the tabs and Clear search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
       const onClick = jest.fn();
       renderDialog({
         groups: GROUPS,
@@ -471,7 +471,7 @@ describe("CopilotSearchDialog", () => {
         boost: { enabled: false, onClick },
       });
       const notes = within(screen.getByRole("group", { name: "Notes" }));
-      const off = notes.getByRole("button", { name: "AI boost is off", pressed: false });
+      const off = notes.getByRole("button", { name: "Turn on AI boost", pressed: false });
       expect(notes.getByText("Notes").nextElementSibling).toBe(off);
       expect(screen.getByRole("button", { name: "Clear search" }).nextElementSibling).toBeNull();
       fireEvent.click(off);
@@ -514,7 +514,7 @@ describe("CopilotSearchDialog", () => {
     it("pairs boost with the Notes label on mobile without taking space from the search field (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
       renderDialog({ boost: { enabled: false, onClick: jest.fn() } });
       expect(screen.getByText("Notes").nextElementSibling).toBe(
-        screen.getByRole("button", { name: "AI boost is off" })
+        screen.getByRole("button", { name: "Turn on AI boost" })
       );
     });
 

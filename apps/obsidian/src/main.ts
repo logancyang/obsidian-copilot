@@ -136,6 +136,7 @@ import {
   addIcon,
   Editor,
   FileSystemAdapter,
+  ItemView,
   MarkdownView,
   Menu,
   normalizePath,
@@ -1059,6 +1060,13 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   openCopilotSettings(ownerWindow: Window): void {
     openCopilotSettings(this.app, ownerWindow, "basic");
+  }
+
+  findInActiveChat(checking: boolean): boolean {
+    const view = this.app.workspace.getActiveViewOfType(ItemView);
+    if (!this.isCopilotAgentView(view)) return false;
+    if (!checking) view.eventTarget.requestFind();
+    return true;
   }
 
   async openCopilotSearch(type?: CopilotSearchType): Promise<void> {

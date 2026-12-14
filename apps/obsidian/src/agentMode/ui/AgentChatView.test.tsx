@@ -5,7 +5,7 @@ import type { AgentChatMessage } from "@/agentMode/session/types";
 import type { AgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import type { ProjectConfig } from "@/aiParams";
-import { AppContext } from "@/context";
+import { AppContext, ChatViewEventTarget, EventTargetContext } from "@/context";
 import type CopilotPlugin from "@/main";
 import { resetSettings } from "@/settings/model";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -27,6 +27,7 @@ jest.mock("@/agentMode/ui/AgentChatControls", () => ({
 const mockMessagesProps = jest.fn((_props: { transcriptClassName?: string }) => {});
 jest.mock("@/agentMode/ui/AgentChatMessages", () => ({
   __esModule: true,
+  agentFindableMessages: () => [],
   default: (props: { transcriptClassName?: string }) => {
     mockMessagesProps(props);
     return <div data-testid="chat-messages" />;
@@ -148,7 +149,12 @@ const TEAMMATES = {
 function renderView(
   hasMessages: boolean,
   overrides: Partial<AgentChatViewProps> = {}
-): { history: AgentHistoryControls; sendFirstMessage: () => void; manager: AgentSessionManager } {
+): {
+  history: AgentHistoryControls;
+  sendFirstMessage: () => void;
+  manager: AgentSessionManager;
+  events: ChatViewEventTarget;
+} {
   let sent = hasMessages;
   mockMessages = hasMessages ? [SENT] : [];
   const app = {} as App;
@@ -159,6 +165,7 @@ function renderView(
     setActiveChatBookmarked: jest.fn(),
   } as unknown as AgentHistoryControls;
   const manager = chatManager(() => sent);
+  const events = new ChatViewEventTarget();
   const view = () => (
     <AppContext.Provider value={app}>
       <AgentChatView
@@ -184,13 +191,17 @@ function renderView(
       />
     </AppContext.Provider>
   );
-  const { rerender } = render(view());
+  const { rerender } = render(view(), {
+    wrapper: ({ children }) => (
+      <EventTargetContext.Provider value={events}>{children}</EventTargetContext.Provider>
+    ),
+  });
   const sendFirstMessage = () => {
     sent = true;
     mockMessages = [SENT];
     rerender(view());
   };
-  return { history, sendFirstMessage, manager };
+  return { history, sendFirstMessage, manager, events };
 }
 
 function landing(): string | undefined {
@@ -231,6 +242,25 @@ describe("AgentChatView", () => {
       expect(mockControlsProps).toHaveBeenLastCalledWith(
         expect.objectContaining({ chatArchived: false })
       );
+    });
+
+    it("swaps the chat bar for Find only after leaving the start screen, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const { events, sendFirstMessage } = renderView(false, {
+        topBar: () => <div>Chat title</div>,
+      });
+      act(() => events.requestFind());
+      sendFirstMessage();
+      expect(screen.getByText("Chat title")).toBeTruthy();
+      act(() => events.requestFind());
+      expect(screen.queryByText("Chat title")).toBeNull();
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Find in chat" }), { key: "Escape" });
+      expect(screen.getByText("Chat title")).toBeTruthy();
+    });
+
+    it("keeps Find closed while another page covers the conversation, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const { events } = renderView(true, { chatCovered: true });
+      act(() => events.requestFind());
+      expect(screen.queryByRole("search")).toBeNull();
     });
 
     it("hands the layout's transcript class to the chat's messages, and none for a layout that gives none", () => {

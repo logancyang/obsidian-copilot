@@ -10,7 +10,7 @@ import type {
   CurrentPlan,
   PermissionPrompt,
 } from "@/agentMode/session/types";
-import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
+import AgentChatMessages, { agentFindableMessages } from "@/agentMode/ui/AgentChatMessages";
 import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
 import { EMPTY_CHAT_STATES, withChatState } from "@/agentMode/session/chatExtension";
 import { CONNECTOR_CARDS } from "@/connectors/agentMode/connectorCards";
@@ -51,6 +51,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
     hideFooter,
     sourcePath,
     onContinue,
+    revealed,
   }: {
     message: { message: string };
     footerStart?: React.ReactNode;
@@ -58,6 +59,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
     hideFooter?: boolean;
     sourcePath?: string;
     onContinue?: () => void;
+    revealed?: boolean;
   }) => {
     mockSingleMessageRender(message);
     return (
@@ -66,6 +68,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
         data-source-path={sourcePath}
         data-response-text={responseText}
         data-row={hideFooter ? "none" : "shown"}
+        data-revealed={revealed ? "true" : undefined}
       >
         {message.message}
         <div data-testid="single-message-footer">{footerStart}</div>
@@ -296,7 +299,79 @@ function rowsOf(
 }
 
 describe("AgentChatMessages", () => {
+  describe("agentFindableMessages()", () => {
+    it("gives find in chat the text each shown message displays: a typed message, a reply's text without its tool activity, and nothing for a relayed agent message, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const relayed = formatAgentReply({
+        agent: "maya",
+        name: "Maya",
+        mention: "mention-1",
+        reply: "The intro is too slow.",
+        changed: [],
+      });
+      const messages = [
+        assistantMessage("ask", 1, { sender: USER_SENDER, message: "Parse the CSV" }),
+        assistantMessage("hidden", 2, {
+          sender: USER_SENDER,
+          message: "context",
+          isVisible: false,
+        }),
+        assistantMessage("reply", 3, {
+          message: "",
+          parts: [
+            { kind: "thought", text: "Thinking about CSV" },
+            { kind: "text", text: "Here is the parser." },
+            { kind: "text", text: "It handles quotes." },
+          ],
+        }),
+        assistantMessage("relay", 4, { sender: USER_SENDER, message: relayed }),
+      ];
+
+      expect(agentFindableMessages(messages)).toEqual([
+        { id: "ask", text: "Parse the CSV" },
+        { id: "reply", text: "Here is the parser.\nIt handles quotes." },
+        { id: "relay", text: "" },
+      ]);
+    });
+  });
+
   describe("AgentChatMessages()", () => {
+    it("loads an older message that a find match points to, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      Object.defineProperty(window, "IntersectionObserver", {
+        value: class {
+          observe(): void {}
+          disconnect(): void {}
+        },
+        configurable: true,
+      });
+      const messages = Array.from({ length: 30 }, (_, i) =>
+        assistantMessage(`m-${i}`, i, {
+          sender: i % 2 === 0 ? USER_SENDER : AI_SENDER,
+          message: `Message ${i}`,
+        })
+      );
+      const { rerender, props } = renderMessages(messages, false);
+      expect(document.querySelector('[data-message-id="m-2"]')).toBeNull();
+
+      rerender(<AgentChatMessages {...props} revealMessageId="m-2" />);
+
+      expect(document.querySelector('[data-message-id="m-2"]')).not.toBeNull();
+      Reflect.deleteProperty(window, "IntersectionObserver");
+    });
+
+    it("reveals only the message a find match points to, so a long typed message unclamps, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const messages = [
+        assistantMessage("ask", 1, { sender: USER_SENDER, message: "A long question" }),
+        assistantMessage("reply", 2, { message: "An answer" }),
+      ];
+      const { rerender, props } = renderMessages(messages, false);
+
+      rerender(<AgentChatMessages {...props} revealMessageId="ask" />);
+
+      expect(
+        screen.getAllByTestId("single-message").map((row) => row.dataset.revealed ?? "false")
+      ).toEqual(["true", "false"]);
+    });
+
     beforeEach(() => {
       jest.useFakeTimers();
       jest.setSystemTime(200_000);

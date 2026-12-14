@@ -367,6 +367,7 @@ export const COMMAND_IDS = {
   NEW_AGENT_CHAT: "new-agent-chat",
   OPEN_COPILOT_CHAT_WINDOW: "chat-open-window",
   OPEN_AGENT_CHAT_WINDOW: "agent-chat-open-window",
+  FIND_IN_CHAT: "find-in-chat",
   OPEN_RELEVANT_NOTES_VIEW: "open-relevant-notes-view",
   OPEN_MIYO_MAP: "open-miyo-map",
   TOGGLE_COPILOT_CHAT_WINDOW: "chat-toggle-window",
@@ -397,6 +398,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   [COMMAND_IDS.NEW_AGENT_CHAT]: "New Copilot Chat",
   [COMMAND_IDS.OPEN_COPILOT_CHAT_WINDOW]: "Open Copilot Quick Chat window",
   [COMMAND_IDS.OPEN_AGENT_CHAT_WINDOW]: "Open Copilot Chat window",
+  [COMMAND_IDS.FIND_IN_CHAT]: "Find in chat",
   [COMMAND_IDS.OPEN_RELEVANT_NOTES_VIEW]: "Open Relevant Notes",
   [COMMAND_IDS.OPEN_MIYO_MAP]: "Open Miyo Map",
   [COMMAND_IDS.TOGGLE_COPILOT_CHAT_WINDOW]: "Toggle Copilot Quick Chat window",
@@ -423,6 +425,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, string>> = {
   [COMMAND_IDS.OPEN_AGENT_CHAT_WINDOW]: COPILOT_AGENT_ICON_ID,
   [COMMAND_IDS.OPEN_RELEVANT_NOTES_VIEW]: RELEVANT_NOTES_ICON_ID,
   [COMMAND_IDS.OPEN_MIYO_MAP]: "map",
+  [COMMAND_IDS.FIND_IN_CHAT]: "search",
   [COMMAND_IDS.TOGGLE_COPILOT_CHAT_WINDOW]: "message-square",
   [COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW]: COPILOT_AGENT_ICON_ID,
   [COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION]: "history",
@@ -574,6 +577,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
 
 export const EVENT_NAMES = {
   CHAT_IS_VISIBLE: "chat-is-visible",
+  FIND_IN_CHAT: "find-in-chat",
   ACTIVE_LEAF_CHANGE: "active-leaf-change",
   ABORT_STREAM: "abort-stream",
   INSERT_TEXT_TO_CHAT: "insert-text-to-chat",

@@ -1,4 +1,5 @@
 import React from "react";
+import { findTextRanges } from "@/hooks/useChatFind";
 import { AppContext } from "@/context";
 import { fireEvent, render as renderComponent, screen, waitFor } from "@testing-library/react";
 import ChatSingleMessage, {
@@ -606,6 +607,25 @@ describe("ChatSingleMessage", () => {
         expect(screen.getByText("A very long pasted prompt")).toBeTruthy();
       } finally {
         restoreContentHeight();
+      }
+    });
+
+    it("excludes the Show more control from message matches, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const restore = stubContentDimensions(2000, 240);
+      try {
+        render(
+          <TooltipProvider>
+            <ChatSingleMessage
+              message={{ ...baseMessage, sender: "user", message: "Show me the report" }}
+              app={createAppStub()}
+              isStreaming={false}
+            />
+          </TooltipProvider>
+        );
+        expect(screen.getByRole("button", { name: /show more/i })).toBeTruthy();
+        expect(findTextRanges(document.body, "Show").map(String)).toEqual(["Show"]);
+      } finally {
+        restore();
       }
     });
 
