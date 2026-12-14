@@ -1,9 +1,10 @@
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
 import { ChatFace, type RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
+import { TOP_LINE_BUTTON } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { ChevronLeft, LoaderCircle, MessagesSquare } from "lucide-react";
+import { ChevronLeft, LoaderCircle, MessageCirclePlus, MessagesSquare } from "lucide-react";
 import React, { useRef, useState } from "react";
 
 // A click on Chats while another pane is active also moves the cursor into Copilot Chat's input, which would close the list.
@@ -166,6 +167,15 @@ export function CopilotChatBar({
                 className="tw-invisible tw-absolute tw-left-0 tw-top-0 tw-h-[calc(1rem+var(--font-ui-medium))] tw-w-0"
               />
             </PopoverPrimitive.Content>
+            <Button
+              variant="ghost2"
+              size="icon"
+              aria-label="New chat"
+              className={TOP_LINE_BUTTON}
+              onClick={onBack}
+            >
+              <MessageCirclePlus className="tw-size-4" />
+            </Button>
           </div>
         </PopoverPrimitive.Anchor>
       </PopoverPrimitive.Root>

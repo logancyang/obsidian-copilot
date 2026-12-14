@@ -102,11 +102,13 @@ describe("RelevantNoteRow", () => {
       }
     });
 
-    it("names the note and states how strongly it matches", () => {
-      renderRow();
+    it("shows a rounded percentage in the row and one decimal place beside Similarity in the preview", async () => {
+      renderRow({ note: entry({ score: 0.864 }) });
 
-      expect(screen.getByText("Design principles")).toBeTruthy();
       expect(screen.getByText("86%")).toBeTruthy();
+      fireEvent.mouseEnter(screen.getByText("Design principles"));
+      const label = await screen.findByText("Similarity");
+      expect(label.nextElementSibling?.textContent).toBe("86.4%");
     });
 
     it("shows the vault folder that holds the note under its title", () => {

@@ -5,7 +5,7 @@ Notes related to the current note or chat, found by Miyo, in the start screen's 
 ## Sub-features
 
 - rn-source: `Relevant to` names what the list is about: the open note, `Chat context` once the user works in the chat, or `—` when neither applies.
-- rn-list: related notes ranked by similarity, each with its folder, a percentage and bar, and `Outgoing link` or `Backlink` marks.
+- rn-list: related notes ranked by similarity, each with its folder, a similarity percentage, and `Outgoing link` or `Backlink` marks.
 - rn-preview: resting the pointer on a note for a moment shows a preview of it with its `Similarity`, `Add to chat`, and `Open note`.
 - rn-add-to-chat: `Add to chat` attaches the note to the [chat input](chat-input.md).
 - rn-open: `Open note` or the note's title opens it in a new tab.
