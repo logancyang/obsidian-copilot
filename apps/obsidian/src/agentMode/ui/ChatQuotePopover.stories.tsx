@@ -27,7 +27,7 @@ function OverPassage({
         ref={passage}
         className={
           highlighted
-            ? "tw-bg-[color-mix(in_srgb,var(--interactive-accent)_40%,transparent)]"
+            ? "tw-bg-[color-mix(in_srgb,var(--interactive-accent)_45%,transparent)] tw-underline tw-decoration-[color:var(--interactive-accent)] tw-decoration-2 tw-underline-offset-[3px]"
             : "tw-bg-[var(--text-selection)]"
         }
       >
@@ -127,13 +127,6 @@ export const Actions: StoryObj<Props> = {
   render: () => (
     <OverPassage>
       <ChatQuoteActions onAdd={() => {}} />
-    </OverPassage>
-  ),
-};
-export const NoteSelectionActions: StoryObj<Props> = {
-  render: () => (
-    <OverPassage>
-      <ChatQuoteActions onAdd={() => {}} onQuickAsk={() => {}} />
     </OverPassage>
   ),
 };

@@ -1,7 +1,8 @@
 import { USER_SENDER } from "@/constants";
 import type { AgentSession } from "./AgentSession";
 import type { AgentMessageStore } from "./AgentMessageStore";
-import type { AgentChatMessage, ChatReply } from "./types";
+import { primaryEditTargetPath } from "./editTargets";
+import type { AgentChatMessage, ChatReply, ToolCallSnapshot } from "./types";
 
 export type TurnEndSession = Pick<
   AgentSession,
@@ -47,11 +48,12 @@ const MARKDOWN_SYNTAX: ReadonlyArray<readonly [RegExp, string]> = [
 
 export function summarizeTurnEnd(
   session: TurnEndSession,
-  resolveImage: ResolveReplyImage
+  resolveImage: ResolveReplyImage,
+  vaultBase: string | null
 ): ChatReply {
   switch (session.getStatus()) {
     case "awaiting_permission":
-      return { kind: "waiting", text: cut(waitingRequest(session)), images: NO_IMAGES };
+      return { kind: "waiting", text: cut(waitingRequest(session, vaultBase)), images: NO_IMAGES };
     case "error":
       return { kind: "failed", text: cut(session.getLastTurnError() ?? ""), images: NO_IMAGES };
     default: {
@@ -69,12 +71,26 @@ export function summarizeTurnEnd(
   }
 }
 
-function waitingRequest(session: TurnEndSession): string {
+function waitingRequest(session: TurnEndSession, vaultBase: string | null): string {
   const permission = session.getPendingToolPermissions()[0];
-  if (permission) return permission.toolCall.title;
+  if (permission) return titleWithVaultPath(permission.toolCall, vaultBase);
   const question = session.getPendingAskUserQuestions()[0]?.questions[0];
   if (question) return question.question;
   return session.hasPendingPlanPermission() ? (session.getCurrentPlan()?.title ?? "") : "";
+}
+
+// Agents name the file they ask to change by its full path on disk, which the home's cards show to the user; a file in
+// the vault reads by its vault path instead. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+function titleWithVaultPath(
+  { title, locations, rawInput }: ToolCallSnapshot,
+  vaultBase: string | null
+): string {
+  const target = { locations, input: rawInput };
+  const reported = primaryEditTargetPath(target, null);
+  const inVault = primaryEditTargetPath(target, vaultBase);
+  return reported && inVault && reported !== inVault
+    ? title.replace(/\\/g, "/").replace(reported, inVault)
+    : title;
 }
 
 function closingText(reply: AgentChatMessage): string {

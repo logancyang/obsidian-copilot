@@ -11,7 +11,11 @@ type NoteQuote = Extract<QuoteContext, { sourceType: "note" }>;
 
 const QUOTE_CLASS = "copilot-note-quote";
 const quoteHighlight = createPersistentHighlight(QUOTE_CLASS, {
-  backgroundColor: "color-mix(in srgb, var(--interactive-accent) 18%, transparent)",
+  style: {
+    backgroundColor: "color-mix(in srgb, var(--interactive-accent) 28%, transparent)",
+    textDecoration: "underline 2px var(--interactive-accent)",
+    textUnderlineOffset: "3px",
+  },
   dropReplacedRanges: true,
 });
 const NO_QUOTES: readonly QuoteContext[] = Object.freeze([]);

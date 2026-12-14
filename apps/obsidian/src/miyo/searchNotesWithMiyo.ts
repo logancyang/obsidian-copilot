@@ -1,12 +1,8 @@
 import { logFileManager } from "@/logFileManager";
-import {
-  FileNameIndex,
-  fuseWithFileNameMatches,
-  type RankedFileNameMatch,
-} from "@/miyo/fileNameMatcher";
+import { fuseWithFileNameMatches, rankFileNames } from "@/miyo/fileNameMatcher";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoRuntimePolicy";
-import { getMiyoFolderName, getVaultRelativeMiyoPath } from "@/miyo/miyoUtils";
+import { getMiyoFolderName, getVaultRelativeMiyoPath, miyoChunkBody } from "@/miyo/miyoUtils";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import { getCopilotOwnedFolders, matchSystemRoots } from "@/search/searchUtils";
 import { type CopilotSettings, getSettings } from "@/settings/model";
@@ -19,12 +15,13 @@ export interface NoteMatch {
   readonly file: TFile;
   readonly miyoScore: number | null;
   readonly snippet: string | null;
+  readonly passage?: string;
   readonly aiScore?: number;
 }
 
 export interface SearchableFiles {
   readonly files: readonly TFile[];
-  matchFileNames(query: string): RankedFileNameMatch<TFile>[];
+  matchFileNames(query: string): TFile[];
 }
 
 export const EMPTY_MIYO_NOTE_MATCHES: readonly NoteMatch[] = Object.freeze([]);
@@ -66,10 +63,21 @@ export async function searchNotesWithMiyo(
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
     if (!(file instanceof TFile) || isHiddenFromSearch(app, path)) continue;
-    matches.push({ file, miyoScore: result.score, snippet: result.snippet ?? null });
+    matches.push({
+      file,
+      miyoScore: result.score,
+      snippet: result.snippet ?? null,
+      // AI boost never reads a PDF's text, so without the snippet it would judge the file on its name alone when Miyo sends no chunk text.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1147
+      passage: miyoChunkBody(result.chunk_text) || (result.snippet ?? ""),
+    });
   }
   return matches.length === 0 ? EMPTY_MIYO_NOTE_MATCHES : matches;
 }
+
+// One word ("image") matched about 105,000 file names in a 206,881-file vault, and listing every match froze Obsidian.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1124
+export const FILE_NAME_MATCH_LIMIT = 50;
 
 export function indexSearchableFiles(app: App): SearchableFiles {
   // Miyo is registered without Copilot's own folders, so their names would bring them back into the list.
@@ -80,16 +88,22 @@ export function indexSearchableFiles(app: App): SearchableFiles {
     .filter(
       (file) => !matchSystemRoots(file.path, copilotFolders) && !isHiddenFromSearch(app, file.path)
     );
-  const fileNames = new FileNameIndex(files.map((file) => file.path));
+  let matchedQuery: string | null = null;
+  let matched: TFile[] = [];
   return {
     files,
-    matchFileNames: (query) =>
-      fileNames.match(query).flatMap(({ path, matchesEveryWord }) => {
-        // The index outlives files deleted or moved while the dialog is open, and those cannot be opened.
+    matchFileNames: (query) => {
+      // AI boost asks for the file names the dialog just matched, and matching again cost about 35 ms per query in a 200,000-file vault.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1124
+      if (query === matchedQuery) return matched;
+      matchedQuery = query;
+      matched = rankFileNames(files, query)
+        .slice(0, FILE_NAME_MATCH_LIMIT)
+        // The file list outlives files deleted while the dialog is open, and those cannot be opened.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-        const item = app.vault.getAbstractFileByPath(path);
-        return item instanceof TFile ? [{ item, matchesEveryWord }] : [];
-      }),
+        .filter((file) => app.vault.getAbstractFileByPath(file.path) instanceof TFile);
+      return matched;
+    },
   };
 }
 
@@ -108,7 +122,7 @@ export function recentlyEditedFiles(files: readonly TFile[]): readonly NoteMatch
 export function createCopilotSearch(
   app: App,
   // Miyo's keyword search needs exact words, so a misspelled name finds none of the notes named after it.
-  // The index is built once per dialog so typing stays responsive in a 10,000-file vault.
+  // The file list is read once per dialog so typing stays responsive in a 10,000-file vault.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
   files: SearchableFiles = indexSearchableFiles(app)
 ): (query: string) => Promise<readonly NoteMatch[]> {

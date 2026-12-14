@@ -1,18 +1,31 @@
 import type { ChatChangedFile, ChatReply } from "@/agentMode/session/types";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
-import { RowActionButton } from "@/agentMode/ui/RecentChatMenu";
-import { RecentChatProjectBadge } from "@/agentMode/ui/RecentChatTitle";
+import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
+import type { ChatSelection } from "@/agentMode/ui/hooks/useChatSelection";
+import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
+import {
+  HOME_ROW_ACTIONS_AT_REST_CLASS,
+  HOME_ROW_BUTTON_CLASS,
+  isPinned,
+  RecentChatMenu,
+  RowActionButton,
+  SELECTED_CHAT_ROW_CLASS,
+  type RecentChatActions,
+} from "@/agentMode/ui/RecentChatMenu";
 import { SessionStatusIcon, type SessionStatus } from "@/agentMode/ui/SessionStatusIcon";
 import { pluralize } from "@/agentMode/ui/toolSummaries";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { Archive, Check, CircleAlert, FileText, Hand } from "lucide-react";
-import React, { memo, useId, useLayoutEffect, useRef } from "react";
+import { Archive, Check, CircleAlert, FileText, Hand, Pin } from "lucide-react";
+import React, { memo, useId, useLayoutEffect, useRef, useState } from "react";
 
 export interface RecentChatCardTeammate {
   name: string;
   faceSrc: string;
+  title?: string;
 }
 
 export interface RecentChatCardProps {
@@ -20,52 +33,114 @@ export interface RecentChatCardProps {
   status: SessionStatus;
   teammate?: RecentChatCardTeammate;
   projectName?: string;
-  active?: boolean;
   resolveImageSrc: (image: string) => string | undefined;
   onOpen: (id: string) => void;
   onOpenFile: (path: string) => void;
   onMarkRead?: (id: string) => void;
   onArchive: (id: string) => void;
   onFocusLost?: () => void;
+  actions: RecentChatActions;
+  isNoteBacked: boolean;
+  isSessionOpen: boolean;
+  selection: ChatSelection<ChatHistoryItem>;
+  oneLine?: boolean;
+  size?: RecentChatCardSize;
 }
 
 const SHOWN_IMAGES = 3;
 const SHOWN_FILES = 2;
+export const ONE_LINE_ROW_PX = 30;
+export const ONE_LINE_ROW_CLASS =
+  "tw-flex tw-h-[30px] tw-shrink-0 tw-items-center tw-gap-2 tw-rounded-[6px] tw-px-2 tw-text-ui-small";
+const ONE_LINE_FACE_CLASS = "tw-size-5";
+export const ONE_LINE_FACE = {
+  className: ONE_LINE_FACE_CLASS,
+  tileClassName: "tw-rounded-[6px]",
+  iconClassName: "tw-size-3",
+} as const;
 
-function siblingCard(
-  card: Element,
-  direction: "nextElementSibling" | "previousElementSibling"
-): Element | null {
-  let sibling = card[direction];
-  while (sibling && !sibling.hasAttribute("data-recent-chat-card")) sibling = sibling[direction];
-  return sibling;
+export type RecentChatCardSize = "list" | "home" | "home-short";
+
+// The home's rows match its larger type, a step smaller in a short pane; lists keep their compact rows.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+const ROW_SIZE: Record<RecentChatCardSize, { row: string; face: string; title: string }> = {
+  list: { row: "", face: ONE_LINE_FACE_CLASS, title: "" },
+  home: {
+    row: "tw-h-11 tw-gap-2.5 tw-rounded-md tw-px-1.5",
+    face: "tw-size-[26px]",
+    title: "tw-text-ui-medium tw-font-medium",
+  },
+  "home-short": {
+    row: "tw-h-9 tw-gap-2.5 tw-rounded-md tw-px-1.5",
+    face: "tw-size-[22px]",
+    title: "tw-text-sm tw-font-medium",
+  },
+};
+
+// The home lists its cards in two groups, so the next card can sit in the other group.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+function neighborCard(card: Element): { card: Element; moved: boolean } | undefined {
+  const list = card.closest("[data-recent-chat-list]") ?? card.parentElement;
+  const cards = Array.from(list?.querySelectorAll("[data-recent-chat-card]") ?? []);
+  const id = card.getAttribute("data-recent-chat-card");
+  // A chat whose card moves to another step or group is drawn there before this card leaves, and keeps the keyboard
+  // without scrolling the list. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const moved = id
+    ? cards.find((other) => other !== card && other.getAttribute("data-recent-chat-card") === id)
+    : undefined;
+  if (moved) return { card: moved, moved: true };
+  const index = cards.indexOf(card);
+  const next = cards[index + 1] ?? cards[index - 1];
+  return next && { card: next, moved: false };
 }
 
-function statusLabel(who: string, kind: ChatReply["kind"]): string | undefined {
+// A keyboard user who clears or archives a card keeps their place: focus moves to the next card, else the previous,
+// else the list's own fallback, instead of dropping to the page body.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+export function useFocusNeighborOnLeave(
+  onFocusLost: (() => void) | undefined,
+  enabled = true
+): React.RefObject<HTMLDivElement> {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onFocusLostRef = useRef(onFocusLost);
+  onFocusLostRef.current = onFocusLost;
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return () => {
+      if (!enabled || !root?.contains(root.ownerDocument.activeElement)) return;
+      const neighbor = neighborCard(root);
+      const neighborOpen = neighbor?.card.querySelector<HTMLElement>(":scope > button");
+      if (neighborOpen) neighborOpen.focus({ preventScroll: neighbor?.moved });
+      else onFocusLostRef.current?.();
+    };
+  }, [enabled]);
+  return rootRef;
+}
+
+function statusLabel(kind: ChatReply["kind"]): string | undefined {
   switch (kind) {
     case "waiting":
       return "Waiting for your approval:";
     case "failed":
-      return `${who} ran into a problem:`;
+      return "Ran into a problem:";
     case "reply":
       return undefined;
   }
 }
 
 interface ReplyLineProps {
-  who: string;
   reply: ChatReply;
   dimmed: boolean;
 }
 
-function ReplyLine({ who, reply, dimmed }: ReplyLineProps): React.ReactElement | null {
-  const label = statusLabel(who, reply.kind);
+function ReplyLine({ reply, dimmed }: ReplyLineProps): React.ReactElement | null {
+  const label = statusLabel(reply.kind);
   if (!label && !reply.text) return null;
   const StatusIcon = reply.kind === "failed" ? CircleAlert : Hand;
   return (
     // The icon flows inline so a wrapped status line returns to the text's left edge.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
-    <span className="tw-line-clamp-2 tw-break-words tw-text-ui-smaller tw-leading-normal">
+    <span className="tw-line-clamp-2 tw-break-words tw-text-sm tw-leading-[1.45]">
       {label && (
         <span className={reply.kind === "failed" ? "tw-text-error" : "tw-text-warning"}>
           <StatusIcon
@@ -182,129 +257,283 @@ function ChangedFiles({ files, onOpenFile }: ChangedFilesProps): React.ReactElem
   );
 }
 
-export function countUnreadChats(items: readonly ChatHistoryItem[]): number {
-  return items.filter((item) => item.unread && item.archivedAt === undefined).length;
+interface ChatFaceProps {
+  item: Pick<ChatHistoryItem, "backendId">;
+  teammate: RecentChatCardTeammate | undefined;
 }
+
+interface ChatAvatarProps extends ChatFaceProps {
+  className: string;
+  tileClassName: string;
+  iconClassName: string;
+}
+
+export function ChatAvatar({
+  item,
+  teammate,
+  className,
+  tileClassName,
+  iconClassName,
+}: ChatAvatarProps): React.ReactElement {
+  const AgentIcon = chatBackendIcon(item);
+  return teammate ? (
+    <img
+      src={teammate.faceSrc}
+      alt=""
+      draggable={false}
+      className={cn("tw-shrink-0 tw-rounded-full tw-bg-primary tw-object-cover", className)}
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "tw-flex tw-shrink-0 tw-items-center tw-justify-center tw-bg-modifier-hover",
+        className,
+        tileClassName
+      )}
+    >
+      <AgentIcon className={iconClassName} />
+    </span>
+  );
+}
+
+// The card names no one in its text, so pointing at the face shows who the chat is with.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+export function ChatFace({
+  item,
+  teammate,
+  onOpenProfile,
+  chatTitle,
+  oneLine = false,
+  rowFaceClassName = ONE_LINE_FACE_CLASS,
+}: ChatFaceProps & {
+  onOpenProfile?: () => void;
+  chatTitle?: string;
+  oneLine?: boolean;
+  rowFaceClassName?: string;
+}): React.ReactElement {
+  const face = (className: string) => (
+    <ChatAvatar
+      item={item}
+      teammate={teammate}
+      className={className}
+      tileClassName="tw-rounded-md"
+      iconClassName="tw-size-4"
+    />
+  );
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* In a chat's top bar the face opens the teammate's profile, and its card drops under the bar and names the chat.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
+        {onOpenProfile ? (
+          <Button
+            variant="ghost2"
+            size="icon"
+            onClick={onOpenProfile}
+            className="-tw-ml-[5px] -tw-mr-0.5 tw-shrink-0 tw-rounded-full tw-p-0 tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+          >
+            {face("tw-size-[22px]")}
+            <span className="tw-sr-only">{teammate?.name ?? "Copilot"}</span>
+          </Button>
+        ) : (
+          <span className="tw-flex">
+            {oneLine ? (
+              <ChatAvatar
+                item={item}
+                teammate={teammate}
+                {...ONE_LINE_FACE}
+                className={rowFaceClassName}
+              />
+            ) : (
+              face("tw-size-7")
+            )}
+          </span>
+        )}
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        align="start"
+        sideOffset={onOpenProfile ? 7.5 : -1}
+        alignOffset={onOpenProfile ? -29 : 28}
+        className="tw-flex tw-max-w-[300px] tw-items-center tw-gap-2.5 tw-rounded-md tw-bg-primary tw-px-3 tw-py-2.5 tw-shadow-[shadow:var(--menu-shadow)]"
+      >
+        {face("tw-size-7")}
+        <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
+          <span className="tw-text-sm tw-font-semibold tw-text-normal">
+            {teammate?.name ?? "Copilot"}
+          </span>
+          {teammate?.title && (
+            <span className="tw-text-ui-smaller tw-text-muted">{teammate.title}</span>
+          )}
+          {chatTitle && (
+            <span className="tw-text-ui-smaller tw-text-faint">
+              Working with you in {chatTitle}
+            </span>
+          )}
+        </span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const ROOM_FOR_ACTIONS: Record<2 | 3, { open: string; atRest: string }> = {
+  2: {
+    open: "tw-pr-[54px]",
+    atRest: "group-focus-within:tw-pr-[54px] group-hover:tw-pr-[54px]",
+  },
+  3: { open: "tw-pr-20", atRest: "group-focus-within:tw-pr-20 group-hover:tw-pr-20" },
+};
 
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
   teammate,
   projectName,
-  active = false,
   resolveImageSrc,
   onOpen,
   onOpenFile,
   onMarkRead,
   onArchive,
   onFocusLost,
+  actions,
+  isNoteBacked,
+  isSessionOpen,
+  selection,
+  oneLine = false,
+  size = "list",
 }: RecentChatCardProps): React.ReactElement {
-  const rootRef = useRef<HTMLDivElement>(null);
+  // On the home the next chat by the rule takes a leaving chat's place, which the list knows and a neighbor does not.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+  const onHome = size !== "list";
+  const rowSize = ROW_SIZE[size];
+  const rootRef = useFocusNeighborOnLeave(onFocusLost, !onHome);
   const openRef = useRef<HTMLButtonElement>(null);
-  const onFocusLostRef = useRef(onFocusLost);
-  onFocusLostRef.current = onFocusLost;
-  // A keyboard user who clears or archives a card keeps their place: focus moves to the next card, else the previous,
-  // else the list's own fallback, instead of dropping to the page body.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    return () => {
-      if (!root?.contains(root.ownerDocument.activeElement)) return;
-      const neighbor =
-        siblingCard(root, "nextElementSibling") ?? siblingCard(root, "previousElementSibling");
-      const neighborOpen = neighbor?.querySelector<HTMLElement>(":scope > button");
-      if (neighborOpen) neighborOpen.focus();
-      else onFocusLostRef.current?.();
-    };
-  }, []);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuFromCardKeyRef = useRef(false);
   const unread = !!item.unread;
-  // A read card stays listed, so it dims instead of moving, and its name keeps its weight so nothing shifts.
+  // A read card stays listed, so it dims instead of moving, and its title keeps its weight so nothing shifts.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
-  const dimmed = !unread && !active;
-  const who = teammate?.name ?? "Copilot";
-  const AgentIcon = chatBackendIcon(item);
-  const repliedAt = item.lastReplyAt ?? item.lastAccessedAt.getTime();
+  const dimmed = !unread && status === "idle";
+  const selected = selection.isSelected(item.id);
+  // A saved request outlives the agent that asked it, as after a reload, and could no longer be approved.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const reply = item.reply?.kind === "waiting" && status !== "waiting" ? undefined : item.reply;
   // A reply image deleted from the vault since the reply would render as a broken tile, so it is left out of the strip and the +N count.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
   const imageSrcs = (item.reply?.images ?? []).flatMap((image) => resolveImageSrc(image) ?? []);
+  const teammateNameId = useId();
+  const openMenu = () => {
+    selection.handleContextMenu(item.id);
+    setMenuOpen(true);
+  };
+  // The header line gives the hover buttons their own width, so they never sit over its text.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const roomForActions = ROOM_FOR_ACTIONS[onMarkRead ? 3 : 2][menuOpen ? "open" : "atRest"];
+  const hiddenWithActions = menuOpen
+    ? "tw-hidden"
+    : "group-focus-within:tw-hidden group-hover:tw-hidden";
 
   return (
     <div
       ref={rootRef}
-      data-recent-chat-card=""
+      data-recent-chat-card={item.id}
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
-        active && "tw-bg-modifier-active-hover hover:tw-bg-modifier-active-hover"
+        oneLine && !onHome && "tw-rounded-[6px]",
+        menuOpen && "tw-bg-modifier-hover",
+        selected && SELECTED_CHAT_ROW_CLASS
       )}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        openMenu();
+      }}
     >
       <button
         ref={openRef}
         type="button"
-        aria-current={active ? "true" : undefined}
-        onClick={() => onOpen(item.id)}
+        aria-describedby={teammateNameId}
+        onClick={(event) => {
+          if (!selection.handleClick(item.id, event)) onOpen(item.id);
+        }}
+        onKeyDown={(event) => {
+          // macOS sends no context-menu event for a key, so the card opens its menu on Shift+F10 and the context-menu key.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+          if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+          event.preventDefault();
+          menuFromCardKeyRef.current = true;
+          openMenu();
+        }}
         className={cn(
           "clickable-icon tw-col-span-2 tw-grid tw-h-auto tw-w-full tw-grid-cols-subgrid tw-items-start tw-whitespace-normal",
           "tw-rounded-md tw-bg-transparent tw-p-2 tw-text-left !tw-shadow-none hover:tw-bg-transparent",
-          "focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-inset focus-visible:tw-ring-ring"
+          "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
+          // A short pane lists each chat on one line, spaced like an archived row in the full pane.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+          oneLine && cn(ONE_LINE_ROW_CLASS, "tw-py-0", rowSize.row)
         )}
       >
-        {teammate ? (
-          <img
-            src={teammate.faceSrc}
-            alt=""
-            draggable={false}
-            className="tw-size-7 tw-shrink-0 tw-rounded-full tw-bg-primary tw-object-cover"
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="tw-flex tw-size-7 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-md tw-bg-modifier-hover"
-          >
-            <AgentIcon className="tw-size-4" />
-          </span>
-        )}
-        <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
-          {/* Hovering lays Mark as read and Archive over the header's right end instead of reflowing it.
-              https://github.com/Brevilabs/obsidian-copilot-private/issues/1060 */}
-          <span className="tw-flex tw-min-w-0 tw-items-center tw-gap-1.5 group-focus-within:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)] group-hover:[mask-image:linear-gradient(to_left,transparent_3rem,black_4rem)]">
+        <ChatFace
+          item={item}
+          teammate={teammate}
+          oneLine={oneLine}
+          rowFaceClassName={rowSize.face}
+        />
+        <span className={cn("tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5", oneLine && "tw-flex-1")}>
+          <span className={cn("tw-flex tw-min-w-0 tw-items-center tw-gap-1.5", roomForActions)}>
+            {/* A project badge with no room beside the title wraps onto the clipped second line, so the title keeps the room.
+                https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+            <span className="tw-flex tw-h-5 tw-min-w-0 tw-flex-1 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-3 tw-overflow-hidden">
+              <span className="tw-flex tw-min-w-0 tw-max-w-full tw-flex-none tw-items-center tw-gap-1">
+                <span
+                  className={cn(
+                    "tw-min-w-0 tw-truncate tw-text-ui-medium tw-font-semibold tw-leading-5",
+                    oneLine && cn("tw-text-ui-small tw-font-normal", rowSize.title),
+                    dimmed ? "tw-text-muted" : "tw-text-normal"
+                  )}
+                  title={item.title}
+                >
+                  {item.title}
+                </span>
+                {isPinned(item) && (
+                  <span className="tw-flex tw-shrink-0 tw-text-muted">
+                    <Pin aria-hidden="true" className="tw-size-3" />
+                    <span className="tw-sr-only">Pinned</span>
+                  </span>
+                )}
+              </span>
+              {/* The home's rows keep each chat's project, where a short pane's list drops it for room.
+                  https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
+              {projectName && (!oneLine || onHome) && <ChatProjectTag name={projectName} />}
+            </span>
             <span
               className={cn(
-                "tw-min-w-0 tw-truncate tw-text-ui-small tw-font-semibold",
-                dimmed ? "tw-text-muted" : "tw-text-normal"
+                "tw-ml-auto tw-flex tw-shrink-0 tw-whitespace-nowrap tw-text-ui-smaller tw-leading-[1.4] tw-text-muted",
+                hiddenWithActions
               )}
             >
-              {who}
-            </span>
-            {projectName && <RecentChatProjectBadge name={projectName} />}
-            {/* A card shows the same status icon as the chat's row, so a chat reads the same in every Navigator list.
-                https://github.com/Brevilabs/obsidian-copilot-private/issues/1122 */}
-            {status !== "idle" ? (
-              <span className="tw-ml-auto tw-flex tw-shrink-0 group-focus-within:tw-invisible group-hover:tw-invisible">
+              {status !== "idle" ? (
                 <SessionStatusIcon status={status} />
-              </span>
-            ) : (
-              <span className="tw-ml-auto tw-shrink-0 tw-whitespace-nowrap tw-text-ui-smaller tw-text-muted group-focus-within:tw-invisible group-hover:tw-invisible">
-                {formatCompactRelativeTime(repliedAt)}
-              </span>
-            )}
+              ) : (
+                formatCompactRelativeTime(chatLastMessageAt(item))
+              )}
+            </span>
           </span>
-          <span
-            className={cn(
-              "tw-truncate tw-text-ui-small",
-              dimmed ? "tw-text-muted" : "tw-text-normal"
-            )}
-            title={item.title}
-          >
-            {item.title}
-          </span>
-          {item.reply && <ReplyLine who={who} reply={item.reply} dimmed={dimmed} />}
-          <ReplyImages srcs={imageSrcs} />
+          {!oneLine && reply && <ReplyLine reply={reply} dimmed={dimmed} />}
+          {!oneLine && <ReplyImages srcs={imageSrcs} />}
         </span>
       </button>
-      <div className="tw-absolute tw-right-2 tw-top-2 tw-hidden tw-items-center tw-gap-1.5 group-focus-within:tw-flex group-hover:tw-flex">
+      <div
+        className={cn(
+          "tw-absolute tw-right-2 tw-top-2 tw-flex tw-items-center tw-gap-1.5",
+          oneLine && "tw-inset-y-0",
+          !menuOpen && HOME_ROW_ACTIONS_AT_REST_CLASS
+        )}
+      >
         {onMarkRead && (
           <RowActionButton
             label="Mark as read"
+            className={HOME_ROW_BUTTON_CLASS}
             onClick={() => {
               // Mark as read drops its own button even when the card stays listed, so focus moves to the card first.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
@@ -315,11 +544,47 @@ export const RecentChatCard = memo(function RecentChatCard({
             <Check className="tw-size-3.5" />
           </RowActionButton>
         )}
-        <RowActionButton label="Archive chat" onClick={() => onArchive(item.id)}>
+        <RowActionButton
+          label="Archive chat"
+          className={HOME_ROW_BUTTON_CLASS}
+          onClick={() => onArchive(item.id)}
+        >
           <Archive className="tw-size-3.5" />
         </RowActionButton>
+        <RecentChatMenu
+          item={item}
+          isNoteBacked={isNoteBacked}
+          isSessionOpen={isSessionOpen}
+          open={menuOpen}
+          onOpenChange={(open) => {
+            if (open) selection.handleContextMenu(item.id);
+            setMenuOpen(open);
+          }}
+          actions={actions}
+          selectedItems={selected ? selection.selectedItems : undefined}
+          home
+          onCloseAutoFocus={(event) => {
+            // A menu opened from the card's own key returns the keyboard to the card, not to More actions, unless the
+            // user put it somewhere else. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+            if (!menuFromCardKeyRef.current) return;
+            menuFromCardKeyRef.current = false;
+            event.preventDefault();
+            const doc = openRef.current?.ownerDocument;
+            if (doc?.activeElement === doc?.body) openRef.current?.focus();
+          }}
+          // Obsidian's dialogs hand the keyboard to the page body when they close.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+          onDialogClose={() => openRef.current?.focus()}
+        />
       </div>
-      {item.changedFiles && <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />}
+      {/* The face is the card's only sign of who the chat is with, and it cannot take the keyboard inside the chat's button.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+      <span id={teammateNameId} hidden>
+        {teammate?.name ?? "Copilot"}
+      </span>
+      {item.changedFiles && !oneLine && (
+        <ChangedFiles files={item.changedFiles} onOpenFile={onOpenFile} />
+      )}
     </div>
   );
 });

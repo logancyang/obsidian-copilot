@@ -12,12 +12,16 @@ jest.mock("@/projects/ProjectFileManager", () => ({
   ProjectFileManager: { getInstance: jest.fn() },
 }));
 
-import { AgentProjectRowActions, leaveDeletedProject } from "@/projects/ui/AgentProjectRowActions";
+import {
+  AgentProjectRowActions,
+  leaveDeletedProject,
+  projectNavigation,
+} from "@/projects/ui/AgentProjectRowActions";
 import type { ProjectConfig } from "@/aiParams";
 import { logError } from "@/logger";
 import { ProjectFileManager } from "@/projects/ProjectFileManager";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { App } from "obsidian";
+import { App, Notice } from "obsidian";
 import React from "react";
 
 const PROJECT = { id: "garden", name: "Garden plans" } as ProjectConfig;
@@ -89,6 +93,70 @@ describe("AgentProjectRowActions", () => {
       await exit.catch(() => undefined);
 
       expect(logError).toHaveBeenCalledWith("[AgentMode] exit after delete failed", failure);
+    });
+  });
+
+  describe("projectNavigation()", () => {
+    function navigationManager(result: Promise<void> = Promise.resolve()) {
+      return {
+        openGlobalLanding: jest.fn(() => result),
+        openProjectLanding: jest.fn(() => result),
+        getActiveProjectId: () => "garden",
+        enterProject: jest.fn(() => result),
+      };
+    }
+
+    beforeEach(() => {
+      jest.mocked(Notice).mockClear();
+    });
+
+    it("opens the home's start screen from goHome", () => {
+      const manager = navigationManager();
+
+      projectNavigation(manager).goHome();
+
+      expect(manager.openGlobalLanding).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the open project's start screen from openProjectHome", () => {
+      const manager = navigationManager();
+
+      projectNavigation(manager).openProjectHome();
+
+      expect(manager.openProjectLanding).toHaveBeenCalledWith("garden");
+    });
+
+    it("enters the given project from enterProject", () => {
+      const manager = navigationManager();
+
+      projectNavigation(manager).enterProject(PROJECT);
+
+      expect(manager.enterProject).toHaveBeenCalledWith("garden");
+    });
+
+    it("says so in a notice when leaving the project fails", async () => {
+      const failure = Promise.reject(new Error("landing failed"));
+      const manager = navigationManager(failure);
+
+      projectNavigation(manager).goHome();
+      await failure.catch(() => undefined);
+
+      expect(Notice).toHaveBeenCalledWith("Failed to leave project. Please try again.");
+    });
+
+    it("says so in a notice when opening a project fails", async () => {
+      const failure = Promise.reject(new Error("project failed"));
+      const manager = navigationManager(failure);
+      const navigation = projectNavigation(manager);
+
+      navigation.openProjectHome();
+      navigation.enterProject(PROJECT);
+      await failure.catch(() => undefined);
+
+      expect(jest.mocked(Notice).mock.calls).toEqual([
+        ["Failed to open project. Please try again."],
+        ["Failed to open project. Please try again."],
+      ]);
     });
   });
 });

@@ -7,6 +7,7 @@ import { normalizePath } from "obsidian";
 const projectsStore = createStore();
 
 const projectRecordsAtom = atom<ProjectFileRecord[]>([]);
+const projectsLoadedAtom = atom(false);
 
 const projectConfigsAtom = atom<ProjectConfig[]>((get) =>
   get(projectRecordsAtom).map((r) => r.project)
@@ -19,11 +20,23 @@ function selectProjects(projects: ProjectConfig[], archived: boolean): ProjectCo
   return selected.length === 0 ? EMPTY_PROJECTS : selected;
 }
 
+const EMPTY_PROJECT_NAMES: Readonly<Record<string, string>> = Object.freeze({});
+
+const projectNamesByIdAtom = atom((get) => {
+  const projects = get(projectConfigsAtom);
+  if (projects.length === 0) return EMPTY_PROJECT_NAMES;
+  return Object.fromEntries(projects.map((project) => [project.id, project.name]));
+});
+
 const activeProjectConfigsAtom = atom((get) => selectProjects(get(projectConfigsAtom), false));
 const archivedProjectConfigsAtom = atom((get) => selectProjects(get(projectConfigsAtom), true));
 
 export function useProjects(): ProjectConfig[] {
   return useAtomValue(projectConfigsAtom, { store: projectsStore });
+}
+
+export function useProjectNamesById(): Readonly<Record<string, string>> {
+  return useAtomValue(projectNamesByIdAtom, { store: projectsStore });
 }
 
 export function useActiveProjects(): ProjectConfig[] {
@@ -32,6 +45,10 @@ export function useActiveProjects(): ProjectConfig[] {
 
 export function useArchivedProjects(): ProjectConfig[] {
   return useAtomValue(archivedProjectConfigsAtom, { store: projectsStore });
+}
+
+export function useProjectsLoaded(): boolean {
+  return useAtomValue(projectsLoadedAtom, { store: projectsStore });
 }
 
 export function getCachedProjectRecords(): ProjectFileRecord[] {
@@ -48,6 +65,7 @@ export function getCachedProjectRecordByFilePath(filePath: string): ProjectFileR
 
 export function updateCachedProjectRecords(records: ProjectFileRecord[]): void {
   projectsStore.set(projectRecordsAtom, records);
+  projectsStore.set(projectsLoadedAtom, true);
 }
 
 export function replaceCachedProjectRecordByFilePath(

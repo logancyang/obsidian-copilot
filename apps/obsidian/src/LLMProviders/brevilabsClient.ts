@@ -46,19 +46,8 @@ function parseBrevilabsResponse<T>(
   return { data: data as T, status: response.status };
 }
 
-export interface RerankResponse {
-  response: {
-    object: string;
-    data: Array<{
-      relevance_score: number;
-      index: number;
-    }>;
-    model: string;
-    usage: {
-      total_tokens: number;
-    };
-  };
-  elapsed_time_ms: number;
+interface BrocaResponse {
+  response: { answers: Record<string, { noul: number }> };
 }
 
 export interface ToolCall {
@@ -265,19 +254,19 @@ export class BrevilabsClient {
     return { isValid: true, plan: data?.plan };
   }
 
-  async rerank(query: string, documents: string[]): Promise<RerankResponse> {
-    const { data, error } = await this.makeRequest<RerankResponse>("/rerank", {
-      query,
-      documents,
-    });
+  async broca(
+    state: Record<string, unknown>,
+    questions: Record<string, unknown>
+  ): Promise<BrocaResponse["response"]["answers"]> {
+    const { data, error } = await this.makeRequest<BrocaResponse>("/broca", { state, questions });
     if (error) {
       throw error;
     }
     if (!data) {
-      throw new Error("No data returned from rerank");
+      throw new Error("No data returned from broca");
     }
 
-    return data;
+    return data.response.answers;
   }
 
   async getUsage(): Promise<UsageResponse | null> {

@@ -9,6 +9,7 @@ export const BYOK_DEFAULT_AUTO_ENROLL: readonly BackendType[] = ["chat", "openco
 
 export interface SetupProviderInput {
   catalogProviderId?: string;
+  templateId?: string;
   providerType: ProviderType;
   displayName: string;
   baseUrl?: string;
@@ -50,6 +51,7 @@ export class ByokSetupApi {
       origin: {
         kind: "byok",
         ...(input.catalogProviderId ? { catalogProviderId: input.catalogProviderId } : {}),
+        ...(input.templateId ? { templateId: input.templateId } : {}),
       },
       extras: input.extras,
     });

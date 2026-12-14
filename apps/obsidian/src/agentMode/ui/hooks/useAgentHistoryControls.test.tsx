@@ -210,6 +210,26 @@ describe("useAgentHistoryControls", () => {
       expect(result.current.chatHistoryItems).toHaveLength(2);
     });
 
+    it("tells a scope whose history has not loaded yet apart from one with no chats, so the home can wait instead of showing an empty layout first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)", async () => {
+      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
+      manager.getChatHistoryItems.mockResolvedValue([]);
+      const { result, rerender } = renderControls(manager, "project-1");
+      expect(result.current.historyLoaded).toBe(false);
+
+      await act(async () => {
+        await result.current.loadChatHistory();
+      });
+      expect(result.current.historyLoaded).toBe(true);
+      expect(result.current.chatHistoryItems).toHaveLength(0);
+
+      rerender({ s: "project-2" });
+      expect(result.current.historyLoaded).toBe(false);
+      await act(async () => {
+        await result.current.loadChatHistory();
+      });
+      expect(result.current.historyLoaded).toBe(true);
+    });
+
     it("ignores a load that resolves after its scope was replaced by another scope", async () => {
       const resolvers: Record<string, (items: ChatHistoryItem[]) => void> = {};
       const manager = {
@@ -1034,6 +1054,39 @@ describe("useAgentHistoryControls", () => {
       ]);
       expect(result.current.chatHistoryItems).toEqual([item("a")]);
       expect(result.current.archivedChatItems.map((chat) => chat.id)).toEqual(["b"]);
+    });
+  });
+
+  describe("closeSession()", () => {
+    it("shuts down the chat with the given id", async () => {
+      const manager = Object.assign(makeManager(), {
+        closeChatSession: jest.fn(async () => {}),
+      });
+      const { result } = renderControls(manager);
+      (Notice as unknown as jest.Mock).mockClear();
+
+      await act(async () => {
+        await result.current.closeSession("live-1");
+      });
+
+      expect(manager.closeChatSession).toHaveBeenCalledWith("live-1");
+      expect(Notice).not.toHaveBeenCalled();
+    });
+
+    it("resolves and shows the failure's message in a notice when the chat cannot be shut down", async () => {
+      const manager = Object.assign(makeManager(), {
+        closeChatSession: jest.fn(async () => {
+          throw new Error("agent is busy");
+        }),
+      });
+      const { result } = renderControls(manager);
+      (Notice as unknown as jest.Mock).mockClear();
+
+      await act(async () => {
+        await expect(result.current.closeSession("live-1")).resolves.toBeUndefined();
+      });
+
+      expect(Notice).toHaveBeenCalledWith("Could not shut down chat: agent is busy");
     });
   });
 });

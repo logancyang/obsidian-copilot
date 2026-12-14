@@ -281,8 +281,6 @@ function AgentHomeCanvas({
           onLeaveBreadcrumb={project ? () => {} : undefined}
           onOpenCopilotSearch={() => {}}
           onOpenSettings={() => {}}
-          navigatorOpen={false}
-          onToggleNavigator={() => {}}
         />
         <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto tw-px-2">
           <AgentLandingStack

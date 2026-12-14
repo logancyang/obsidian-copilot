@@ -1,4 +1,5 @@
 import { AgentModeChat } from "@/agentMode/ui/AgentModeChat";
+import type { CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { attachChatViewLayoutObservers } from "@/components/chat-components/attachChatViewLayoutObservers";
@@ -21,7 +22,8 @@ export default class CopilotAgentView extends ItemView {
     leaf: WorkspaceLeaf,
     private plugin: CopilotPlugin,
     private readonly customAgents: CustomAgentStore | undefined,
-    private readonly hiddenAgentChats: HiddenAgentChats | undefined
+    private readonly hiddenAgentChats: HiddenAgentChats | undefined,
+    private readonly homeFeatures: CopilotHomeFeatures
   ) {
     super(leaf);
     this.app = plugin.app;
@@ -68,6 +70,7 @@ export default class CopilotAgentView extends ItemView {
             plugin={this.plugin}
             customAgents={this.customAgents}
             hiddenAgentChats={this.hiddenAgentChats}
+            homeFeatures={this.homeFeatures}
             onSaveChat={(fn) => {
               this.handleSaveAsNote = fn;
             }}

@@ -78,6 +78,15 @@ describe("verify", () => {
       expect(claims?.features).not.toContain("multi_agent");
     });
 
+    it("accepts a token carrying feature names this version does not know, keeping every name it carries, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", async () => {
+      const features = ["multi_agent", "navigator", "navigation_v2", "connectors"];
+      const token = await signToken(keyPair.privateKey, { ...plusClaims(), features });
+
+      const claims = await verify(token, { publicKeys, expectedUserId: USER_ID });
+
+      expect(claims?.features).toEqual(features);
+    });
+
     it("rejects an expired token", async () => {
       const token = await signToken(
         keyPair.privateKey,

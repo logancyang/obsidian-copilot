@@ -1,8 +1,10 @@
 import type { ProviderDefinition } from "@/modelManagement/types/runtime";
 
+export const OLLAMA_TEMPLATE_ID = "ollama";
+
 export const LOCAL_PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
   {
-    id: "ollama",
+    id: OLLAMA_TEMPLATE_ID,
     displayName: "Ollama",
     providerType: "openai-compatible",
     defaultBaseUrl: "http://localhost:11434/v1",
