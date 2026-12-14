@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 615,
+    "imports": 614,
     "clientAccess": 142
   },
   "imports": {
@@ -282,7 +282,6 @@
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts": [
       "@/agentMode/backends/registry",
       "@/agentMode/session/AgentSessionManager",
-      "@/agentMode/session/scope",
       "@/main"
     ],
     "apps/obsidian/src/agentMode/ui/hooks/useAgentInputDrafts.ts": [
