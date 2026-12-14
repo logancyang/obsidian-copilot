@@ -9,19 +9,9 @@ const meta = {
   args: {
     onOpenCopilotSearch: noop,
     onOpenSettings: noop,
-    navigatorOpen: false,
-    onToggleNavigator: noop,
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<AgentChatHeaderProps>;
 export default meta;
 
 export const CopilotChat: StoryObj<AgentChatHeaderProps> = {};
-
-export const NavigatorOpen: StoryObj<AgentChatHeaderProps> = {
-  args: { navigatorOpen: true },
-};
-
-export const ChatNeedsYou: StoryObj<AgentChatHeaderProps> = {
-  args: { navigatorDot: true },
-};

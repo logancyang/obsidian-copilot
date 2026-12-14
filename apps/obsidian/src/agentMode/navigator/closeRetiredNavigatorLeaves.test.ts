@@ -4,7 +4,7 @@ import type { Workspace } from "obsidian";
 
 describe("closeRetiredNavigatorLeaves", () => {
   describe("closeRetiredNavigatorLeaves()", () => {
-    it("closes the docked Navigator tabs a saved workspace restores, once the layout is ready, since the Navigator lives in Copilot Chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", () => {
+    it("closes the docked Navigator tabs a saved workspace restores, once the layout is ready, since it has no view to show, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", () => {
       const readyCallbacks: (() => void)[] = [];
       const detachLeavesOfType = jest.fn();
       const workspace = {

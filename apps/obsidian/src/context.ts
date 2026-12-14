@@ -7,7 +7,6 @@ export const AppContext = React.createContext<App | undefined>(undefined);
 export class ChatViewEventTarget extends EventTarget {
   private pendingInsertText: string | null = null;
   private visiblePending = false;
-  private openNavigatorPending = false;
 
   queueInsertText(text: string): void {
     this.pendingInsertText = text;
@@ -28,17 +27,6 @@ export class ChatViewEventTarget extends EventTarget {
   consumePendingVisible(): boolean {
     const pending = this.visiblePending;
     this.visiblePending = false;
-    return pending;
-  }
-
-  queueOpenNavigator(): void {
-    this.openNavigatorPending = true;
-    this.dispatchEvent(new CustomEvent(EVENT_NAMES.OPEN_NAVIGATOR));
-  }
-
-  consumePendingOpenNavigator(): boolean {
-    const pending = this.openNavigatorPending;
-    this.openNavigatorPending = false;
     return pending;
   }
 }

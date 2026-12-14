@@ -1,9 +1,8 @@
-import { CornerChatDot } from "@/agentMode/ui/AgentTabStrip";
 import { Button } from "@/components/ui/button";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { CopilotSearchIcon } from "@/components/ui/CopilotSearchIcon";
 import { cn } from "@/lib/utils";
-import { PanelRight, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import React from "react";
 
 export interface AgentChatHeaderProps {
@@ -11,9 +10,6 @@ export interface AgentChatHeaderProps {
   onLeaveBreadcrumb?: () => void;
   onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
-  navigatorOpen: boolean;
-  navigatorDot?: boolean;
-  onToggleNavigator: () => void;
 }
 
 export function AgentChatHeader({
@@ -21,9 +17,6 @@ export function AgentChatHeader({
   onLeaveBreadcrumb,
   onOpenCopilotSearch,
   onOpenSettings,
-  navigatorOpen,
-  navigatorDot = false,
-  onToggleNavigator,
 }: AgentChatHeaderProps): React.ReactElement {
   const brandName = (
     <span
@@ -86,22 +79,6 @@ export function AgentChatHeader({
         onClick={(event) => onOpenSettings(event.currentTarget.win)}
       >
         <Settings className="tw-size-4" />
-      </Button>
-      <Button
-        variant="ghost2"
-        size="icon"
-        aria-label="Copilot Navigator"
-        aria-pressed={navigatorOpen}
-        className={cn(
-          "tw-relative tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
-          navigatorOpen && "tw-bg-modifier-hover tw-text-normal"
-        )}
-        onClick={onToggleNavigator}
-      >
-        <PanelRight className="tw-size-4" />
-        {/* A chat that needs the user may be in another project or out of sight, so the Navigator button carries a dot while any tab has one.
-            https://github.com/Brevilabs/obsidian-copilot-private/issues/1103 */}
-        {navigatorDot && <CornerChatDot />}
       </Button>
     </div>
   );

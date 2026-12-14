@@ -1,7 +1,7 @@
 {
   "counts": {
-    "imports": 696,
-    "clientAccess": 149
+    "imports": 673,
+    "clientAccess": 146
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -27,37 +27,6 @@
     "apps/obsidian/src/agentMode/backends/shared/ui/AgentBackendHeader.tsx": [
       "@/components/TruncatedText"
     ],
-    "apps/obsidian/src/agentMode/navigator/ui/AgentProjectRowMenu.tsx": [
-      "@/projects/ui/AgentProjectRowActions"
-    ],
-    "apps/obsidian/src/agentMode/navigator/ui/NavigatorDrawer.tsx": [
-      "@/agentMode/navigator/navigatorEntitlement"
-    ],
-    "apps/obsidian/src/agentMode/navigator/ui/NavigatorUpsell.tsx": [
-      "@/components/modals/ReactModal",
-      "@/components/modals/SupporterPreviewUpsell"
-    ],
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebar.tsx": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/agents/CustomAgentStore",
-      "@/agents/ui/useAgentRecentChats",
-      "@/agents/ui/useCustomAgents",
-      "@/main",
-      "@/projects/state",
-      "@/projects/ui/AgentProjectCreateForm",
-      "@/projects/ui/AgentProjectRowActions"
-    ],
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebarFolderRow.tsx": ["@/aiParams"],
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebarPanel.stories.tsx": [
-      "@/agents/ui/testing/rosterFixtures",
-      "@/agents/ui/useAgentRecentChats"
-    ],
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebarPanel.tsx": [
-      "@/aiParams",
-      "@/projects/ui/CreateProjectPanel"
-    ],
-    "apps/obsidian/src/agentMode/navigator/ui/sessionsSidebarGroups.ts": ["@/aiParams"],
-    "apps/obsidian/src/agentMode/navigator/ui/testing/sessionsSidebarFixtures.ts": ["@/aiParams"],
     "apps/obsidian/src/agentMode/sdk/ClaudeSdkBackendProcess.ts": ["@/commands/compactCommand"],
     "apps/obsidian/src/agentMode/session/AgentChatPersistenceManager.ts": [
       "@/agents/agentMentions",
@@ -248,7 +217,6 @@
       "@/miyo/useMiyoLinkBadges"
     ],
     "apps/obsidian/src/agentMode/ui/AgentModeChat.tsx": [
-      "@/agentMode/navigator/ui/NavigatorDrawer",
       "@/agentMode/session/useBackendAuthState",
       "@/agents/CustomAgentStore",
       "@/agents/agentMode/hiddenAgentChats",
@@ -410,11 +378,6 @@
       "@/agentMode/session/messageParts"
     ],
     "apps/obsidian/src/agentMode/ui/taskDisplay.ts": ["@/agentMode/session/AgentSession"],
-    "apps/obsidian/src/agentMode/ui/testing/navigatorAccess.ts": [
-      "@/entitlement",
-      "@/plusUtils",
-      "@/settings/model"
-    ],
     "apps/obsidian/src/agentMode/ui/testing/taskFixtures.ts": [
       "@/agentMode/session/AgentSession",
       "@/agentMode/session/taskOutputTail"
@@ -1085,8 +1048,6 @@
   },
   "clientAccess": [
     "apps/obsidian/src/__tests__/mockObsidian.ts",
-    "apps/obsidian/src/agentMode/navigator/ui/NavigatorUpsell.tsx",
-    "apps/obsidian/src/agentMode/navigator/ui/SessionsSidebar.tsx",
     "apps/obsidian/src/agentMode/skills/ui/DeleteConfirmDialog.tsx",
     "apps/obsidian/src/agentMode/skills/ui/MigrateSkillConfirmModal.ts",
     "apps/obsidian/src/agentMode/skills/ui/PropertiesDialog.tsx",
@@ -1191,7 +1152,6 @@
     "apps/obsidian/src/hooks/useLiveRelevantNotesRefresh.ts",
     "apps/obsidian/src/hooks/useNoteDrag.ts",
     "apps/obsidian/src/hooks/useResolvedChatBackendModel.ts",
-    "apps/obsidian/src/hooks/useStoredIdSet.ts",
     "apps/obsidian/src/miyo/settings/MiyoConnectModal.tsx",
     "apps/obsidian/src/miyo/settings/MiyoSettings.tsx",
     "apps/obsidian/src/miyo/useMiyoLinkBadges.tsx",

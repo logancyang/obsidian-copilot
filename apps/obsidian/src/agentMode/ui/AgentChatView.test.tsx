@@ -3,7 +3,6 @@ import type { AgentChatBackend } from "@/agentMode/session/AgentChatBackend";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import type { AgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import { useChatInputAutoFocus } from "@/agentMode/ui/hooks/useChatInputAutoFocus";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import type { ProjectConfig } from "@/aiParams";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -176,7 +175,6 @@ function renderView(
         projectFolderPath={undefined}
         projectMissing={false}
         controls={{ chatHistoryItems: HISTORY_ITEMS, onLoadHistory: jest.fn() }}
-        suspendInputAutoFocus={false}
         dropOverlayOnInputOnly={false}
         renderStartScreen={(input) => <div data-testid="start-screen">{input}</div>}
         {...overrides}
@@ -274,12 +272,6 @@ describe("AgentChatView", () => {
       expect(
         within(screen.getByTestId("start-screen")).queryByText("Drop files here...")
       ).toBeNull();
-    });
-
-    it("holds the chat input's autofocus while the layout suspends it", () => {
-      renderView(false, { suspendInputAutoFocus: true });
-
-      expect(useChatInputAutoFocus).toHaveBeenLastCalledWith({ suspended: true });
     });
   });
 });
