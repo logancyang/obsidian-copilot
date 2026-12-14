@@ -4,6 +4,9 @@ import {
   AgentProfile,
   agentDeleteNotice,
   toggleAgentPin,
+  useAgentHomeProfile,
+  type AgentHomeProfile,
+  type AgentHomeProfileOptions,
 } from "@/agents/agentMode/ui/AgentProfile";
 import { CustomAgentStore, type CustomAgent } from "@/agents/CustomAgentStore";
 import { PRESET_FACES_URL } from "@/agents/presetFaces";
@@ -13,6 +16,10 @@ import { webpBytes } from "@/agents/testing/webpBytes";
 import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
 import { useCustomAgents } from "@/agents/ui/useCustomAgents";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { AppContext } from "@/context";
+import { ChatInputProvider } from "@/context/ChatInputContext";
 import type { BackendId } from "@/agentMode/session/types";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AgentDeleteModal } from "@/agents/ui/AgentDeleteModal";
@@ -404,6 +411,193 @@ describe("AgentProfile", () => {
 
       expect(hiddenChats.workingIn).toHaveBeenCalledWith("coco");
       expect(jest.mocked(AgentDeleteModal).mock.calls[0][1]).toMatchObject({ workingIn: "Maya" });
+    });
+  });
+
+  describe("useAgentHomeProfile()", () => {
+    useHermeticHome();
+
+    interface HomeProfileHarnessProps {
+      store: CustomAgentStore;
+      options: Omit<AgentHomeProfileOptions, "store" | "teammates">;
+      teammates: Omit<AgentHomeTeammates, "agents">;
+      onProfile: (profile: AgentHomeProfile) => void;
+    }
+
+    function HomeProfileHarness({ store, options, teammates, onProfile }: HomeProfileHarnessProps) {
+      const agents = useCustomAgents(store);
+      const profile = useAgentHomeProfile({
+        ...options,
+        store,
+        teammates: { ...teammates, agents },
+      });
+      onProfile(profile);
+      return (
+        <>
+          {profile.cover(<div data-testid="chat">The chat</div>)}
+          {profile.lockedRoster?.note}
+        </>
+      );
+    }
+
+    async function setupHome({
+      isLanding = true,
+      gate = "full",
+      needsSetup = new Map(),
+      chatHistoryItems = [],
+    }: {
+      isLanding?: boolean;
+      gate?: AgentHomeTeammates["gate"];
+      needsSetup?: AgentHomeTeammates["needsSetup"];
+      chatHistoryItems?: ChatHistoryItem[];
+    } = {}) {
+      await setCustomAgentsAccess("team");
+      const vault = createFakeAgentVault();
+      seed(vault, "coco", "Coco", "Keeps the whole vault in view");
+      const app = {
+        ...vault.app,
+        metadataCache: { getCache: () => null },
+        workspace: { getLeavesOfType: () => [], getLeaf: jest.fn() },
+      } as unknown as App;
+      const store = new CustomAgentStore(app);
+      await store.start();
+      const manager = {
+        getChatHistoryItems: async () => [],
+        getSession: () => undefined,
+        createSession: jest.fn(async () => ({})),
+      } as unknown as AgentSessionManager & { createSession: jest.Mock };
+      const teammates = {
+        selected: null,
+        select: jest.fn(async () => {}),
+        switching: false,
+        needsSetup,
+        gate,
+        newAgent: undefined,
+        openCreateDialog: jest.fn(),
+        getModels: () => MODELS,
+      };
+      const loadChat = jest.fn(async () => {});
+      let latest: AgentHomeProfile | null = null;
+      render(
+        <AppContext.Provider value={app}>
+          <ChatInputProvider>
+            <TooltipProvider>
+              <HomeProfileHarness
+                store={store}
+                teammates={teammates}
+                onProfile={(profile) => (latest = profile)}
+                options={{
+                  manager,
+                  hiddenChats,
+                  manifest: { id: "copilot" } as obsidian.PluginManifest,
+                  sessionId: "session-1",
+                  chatInputId: "input-1",
+                  isLanding,
+                  history: { chatHistoryItems, loadChat },
+                }}
+              />
+            </TooltipProvider>
+          </ChatInputProvider>
+        </AppContext.Provider>
+      );
+      await waitFor(() => expect(latest?.agent).toBeNull());
+      const profile = () => latest as unknown as AgentHomeProfile;
+      return { manager, teammates, loadChat, profile };
+    }
+
+    async function openCocoProfile(profile: () => AgentHomeProfile) {
+      act(() => profile().open("coco"));
+      await screen.findByText(/^0 chats · since /);
+      return screen.getByRole("button", { name: "New chat with Coco" });
+    }
+
+    it(`covers the chat with a teammate's profile and keeps the chat mounted underneath (${ISSUE})`, async () => {
+      const { profile } = await setupHome();
+
+      expect(screen.getByTestId("chat")).not.toBeNull();
+      expect(screen.queryByRole("button", { name: "New chat with Coco" })).toBeNull();
+
+      await openCocoProfile(profile);
+
+      expect(profile().agent?.slug).toBe("coco");
+      expect(screen.getByTestId("chat")).not.toBeNull();
+    });
+
+    it(`closes the profile and goes back to the chat on leave (${ISSUE})`, async () => {
+      const { profile } = await setupHome();
+      await openCocoProfile(profile);
+
+      act(() => profile().leave());
+
+      expect(profile().agent).toBeNull();
+      expect(screen.queryByRole("button", { name: "New chat with Coco" })).toBeNull();
+    });
+
+    it("opens a saved chat whose teammate needs no setup", async () => {
+      const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
+      const { profile, loadChat } = await setupHome({ chatHistoryItems: [chat] });
+
+      await act(async () => {
+        await profile().openChat("a.md");
+      });
+
+      expect(loadChat).toHaveBeenCalledWith("a.md");
+      expect(profile().agent).toBeNull();
+    });
+
+    it(`opens the teammate's profile instead of a saved chat whose coding agent must be set up first (${SETUP_ISSUE})`, async () => {
+      const chat = { id: "a.md", agent: "coco", backendId: "claude" } as ChatHistoryItem;
+      const { profile, loadChat } = await setupHome({
+        chatHistoryItems: [chat],
+        needsSetup: new Map([["coco", { kind: "coding_agent", backendId: "claude" }]]),
+      });
+
+      await act(async () => {
+        await profile().openChat("a.md");
+      });
+
+      expect(loadChat).not.toHaveBeenCalled();
+      expect(profile().agent?.slug).toBe("coco");
+    });
+
+    it(`picks the teammate and closes its profile when New chat is clicked over a start screen (${SETUP_ISSUE})`, async () => {
+      const { profile, teammates, manager } = await setupHome({ isLanding: true });
+      const newChat = await openCocoProfile(profile);
+
+      fireEvent.click(newChat);
+
+      expect(teammates.select).toHaveBeenCalledWith("coco");
+      expect(manager.createSession).not.toHaveBeenCalled();
+      expect(profile().agent).toBeNull();
+    });
+
+    it(`tries a separate chat with the teammate, and says so when it cannot start, when New chat is clicked over a chat under way (${ISSUE})`, async () => {
+      const { profile, teammates } = await setupHome({ isLanding: false });
+      const newChat = await openCocoProfile(profile);
+      jest.mocked(obsidian.Notice).mockClear();
+
+      fireEvent.click(newChat);
+
+      await waitFor(() =>
+        expect(obsidian.Notice).toHaveBeenCalledWith(
+          "Couldn't start a chat with Coco. Please try again."
+        )
+      );
+      expect(teammates.select).not.toHaveBeenCalled();
+      expect(profile().agent?.slug).toBe("coco");
+    });
+
+    it(`gives the roster a locked note and locked face handler only while teammates are locked (${LOCKED_ISSUE})`, async () => {
+      const { profile } = await setupHome({ gate: "locked" });
+
+      expect(typeof profile().lockedRoster?.onOpen).toBe("function");
+      expect(screen.getByRole("button", { name: "Enter license key" })).not.toBeNull();
+    });
+
+    it("gives the roster no locked handlers when teammates are unlocked", async () => {
+      const { profile } = await setupHome({ gate: "full" });
+
+      expect(profile().lockedRoster).toBeUndefined();
     });
   });
 
