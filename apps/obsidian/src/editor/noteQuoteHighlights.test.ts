@@ -192,7 +192,7 @@ class RenderedTable extends WidgetType {
 
 function openRoster(path = "Team/Roster.md", text = ROSTER, cells: Cell[][] = ROSTER_CELLS) {
   const note = openNote(path, text);
-  const from = text.indexOf("| Name");
+  const from = text.indexOf("|");
   const to = text.indexOf("\n\nPlans");
   const widget = new RenderedTable(cells);
   const table = Decoration.replace({ widget, block: true }).range(from, to);
@@ -516,6 +516,26 @@ describe("noteQuoteHighlights", () => {
       await highlighted;
 
       expect(marked()).toEqual([["launch", cellOf(note.cm, "Drafts the launch plan")]]);
+    });
+
+    it(`${ISSUE_1149} highlights the selected row when an earlier number contains repeated pairs of zeros`, async () => {
+      const table = ROSTER.replace("Drafts the launch plan", "10000").replace(
+        "Reviews the launch plan",
+        "200"
+      );
+      const note = openRoster("Team/Roster.md", table, [
+        ["Name", "Role"],
+        ["Ada", "10000"],
+        ["Theo", "200"],
+      ]);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      const highlighted = nextHighlight();
+      setQuotes([noteQuote("zeros", "00", 6, "Team/Roster.md")]);
+      await highlighted;
+
+      expect(marked()).toEqual([["00", cellOf(note.cm, "200")]]);
     });
 
     it(`${ISSUE_1149} moves a table quote's highlight to the text Obsidian shows once it re-renders the quote's cell, skipping the text it hides`, async () => {

@@ -67,9 +67,10 @@ function findVisible(widget: Element, { text: passage, copiesBefore }: ShownText
     nodes.push({ node, start: text.length });
     text += node.textContent;
   }
-  let at = -1;
+  // Count complete copies as the renderer does, or a repeated digit can shift the highlight into an earlier row. https://github.com/Brevilabs/obsidian-copilot-private/issues/1149
+  let at = -passage.length;
   for (let copy = 0; copy <= copiesBefore; copy++) {
-    const next = text.indexOf(passage, at + 1);
+    const next = text.indexOf(passage, at + passage.length);
     if (next === -1) return null;
     at = next;
   }
@@ -176,8 +177,9 @@ function renderedQuoteHighlights(
           const widget = widgetOver(this.cm, range);
           if (!widget) continue;
           const text = state.sliceDoc(range.from, range.to);
+          const before = state.sliceDoc(widget.from, range.from);
           const markdown = [
-            state.sliceDoc(widget.from, range.from),
+            before,
             PASSAGE_START,
             text,
             PASSAGE_END,
@@ -188,9 +190,9 @@ function renderedQuoteHighlights(
           if (shown === undefined) this.render(markdown);
           if (!shown) continue;
           // Copies hidden in the table's Markdown, such as a link's address, would shift a count taken from the source, but a cell being edited shows its passage as written. https://github.com/Brevilabs/obsidian-copilot-private/issues/1149
-          const copiesBefore = state.sliceDoc(widget.from, range.from).split(text).length - 1;
           const found =
-            findVisible(widget.el, shown) ?? findVisible(widget.el, { text, copiesBefore });
+            findVisible(widget.el, shown) ??
+            findVisible(widget.el, { text, copiesBefore: before.split(text).length - 1 });
           if (found) this.marked.set(range.id, found);
         }
         for (const markdown of this.shown.keys()) {
