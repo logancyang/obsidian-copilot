@@ -24,14 +24,15 @@ The feature file a change touches defines its coverage set. Also drive every jou
 ## Start
 
 - [start-screen](start-screen.md): the start screen of a new chat: the row of faces, the chat input for the first message, and the Recent chats / Relevant Notes / Projects shelf.
+- [copilot-home](copilot-home.md): with a Supporter license, the home and chat without tabs: the top line, the chat input at the bottom, `New chat` back to the home.
+- [copilot-search](copilot-search.md): the Copilot search window: on the Copilot home it finds chats, actions and notes; elsewhere, notes.
 - [new-teammate-dialog](new-teammate-dialog.md): the `New teammate` dialog that makes a teammate.
 
 ## Chats
 
 - [chat-tabs](chat-tabs.md): tabs across the top of the chat, one per open chat.
-- [chat-header](chat-header.md): the row above the tabs: Copilot, Copilot settings, the Navigator, and the project breadcrumb.
+- [chat-header](chat-header.md): the row above the tabs: Copilot, Copilot search, Copilot settings, and the project breadcrumb.
 - [teammate-profile](teammate-profile.md): a teammate's page in the sidebar: its name, face and title, its two files, its model, a new chat with it, and Delete.
-- [copilot-navigator](copilot-navigator.md): the panel listing chats and projects that slides in over Copilot Chat.
 - [chat-rows](chat-rows.md): one chat in a list, wherever chats are listed.
 - [chat-controls](chat-controls.md): the bar above the chat input: New chat, Chat history, Usage, More actions.
 

@@ -2,6 +2,8 @@
 
 The tabs across the top of the chat, one per open chat. A tab stays open, and its chat's agent keeps running, until the user closes it.
 
+This entry describes Copilot Chat without a Supporter license; with one, Copilot Chat shows the [Copilot home](copilot-home.md) instead.
+
 ## Sub-features
 
 - tab-new: `New chat` (**+**) opens a new chat in a new tab; every other tab stays open.
@@ -18,7 +20,7 @@ The tabs across the top of the chat, one per open chat. A tab stays open, and it
 
 ## How to get to it
 
-Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top, under the [chat header](chat-header.md), and stay while the [Copilot Navigator](copilot-navigator.md) is open.
+Open Copilot Chat from the ribbon icon or the `Open Copilot Chat window` command. The tabs run across the top, under the [chat header](chat-header.md).
 
 ## Driving it
 

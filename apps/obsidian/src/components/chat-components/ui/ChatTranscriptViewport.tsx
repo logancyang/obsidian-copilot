@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ArrowDown } from "lucide-react";
 import React from "react";
 
@@ -9,6 +10,7 @@ export interface ChatTranscriptViewportProps {
   onScroll: () => void;
   isScrollPaused: boolean;
   scrollToEnd: () => void;
+  contentClassName?: string;
 }
 
 export function ChatTranscriptViewport({
@@ -18,6 +20,7 @@ export function ChatTranscriptViewport({
   onScroll,
   isScrollPaused,
   scrollToEnd,
+  contentClassName,
 }: ChatTranscriptViewportProps) {
   return (
     <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-overflow-hidden">
@@ -27,7 +30,7 @@ export function ChatTranscriptViewport({
         data-testid="chat-messages"
         className="tw-flex tw-w-full tw-flex-1 tw-select-text tw-flex-col tw-items-start tw-justify-start tw-overflow-y-auto tw-overflow-x-hidden tw-break-words tw-text-[calc(var(--font-text-size)_-_2px)] [&_.markdown-rendered_table]:tw-block [&_.markdown-rendered_table]:tw-overflow-x-auto"
       >
-        <div ref={contentRef} className="tw-w-full">
+        <div ref={contentRef} className={cn("tw-w-full", contentClassName)}>
           {children}
         </div>
       </div>

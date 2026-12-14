@@ -53,7 +53,15 @@ import {
   X,
 } from "lucide-react";
 import { App, Menu, Notice, TAbstractFile, TFile, TFolder } from "obsidian";
-import React, { useEffect, useId, useReducer, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 
 interface ProjectFileNode {
   kind: "file";
@@ -105,6 +113,14 @@ const EMPTY_LINKED: readonly LinkedProjectRow[] = Object.freeze([]);
 const EMPTY_MATCHES: readonly LinkedMatchRow[] = Object.freeze([]);
 const NO_EXPANDED_FOLDERS: ReadonlySet<string> = new Set();
 const FILE_MENU_SOURCE = "copilot-project-files";
+
+// Inside a chat on the Copilot home the project's list reads as one menu, with small section labels and Link context beside Linked.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+export const ProjectListInChatContext = createContext(false);
+const CHAT_FOCUS_RING =
+  "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring";
+const CHAT_ROW_ICON = "tw-size-3.5 tw-shrink-0 tw-text-muted";
+const CHAT_ROW_DETAIL = "tw-ml-auto tw-shrink-0 tw-text-ui-smallest tw-text-faint";
 
 export function buildProjectTree(
   folder: TFolder,
@@ -258,13 +274,19 @@ function ProjectRow({
 }: ProjectRowProps): React.ReactElement {
   const isFolder = expanded !== undefined;
   const startDrag = isFolder ? undefined : onDragFile;
+  const inChat = useContext(ProjectListInChatContext);
   return (
     <div
       role="button"
       tabIndex={0}
       aria-expanded={expanded}
       draggable={startDrag !== undefined}
-      className="tw-flex tw-min-w-0 tw-cursor-pointer tw-items-center tw-gap-1.5 tw-rounded tw-px-1.5 tw-py-1 tw-text-ui-small tw-text-normal hover:tw-bg-modifier-hover"
+      className={cn(
+        "tw-flex tw-min-w-0 tw-cursor-pointer tw-items-center tw-text-ui-small tw-text-normal hover:tw-bg-modifier-hover",
+        inChat
+          ? cn("tw-h-7 tw-gap-2 tw-px-3 tw-leading-[1.4]", CHAT_FOCUS_RING)
+          : "tw-gap-1.5 tw-rounded tw-px-1.5 tw-py-1"
+      )}
       {...(isFolder ? { onClick: () => onActivate(false) } : openLinkClickProps(onActivate))}
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
@@ -294,6 +316,26 @@ function RowLabel({
   detail,
   expanded,
 }: RowLabelProps): React.ReactElement {
+  const inChat = useContext(ProjectListInChatContext);
+  if (inChat) {
+    return (
+      <>
+        {expanded !== undefined && (
+          <ChevronRight
+            aria-hidden="true"
+            className={cn(CHAT_ROW_ICON, expanded && "tw-rotate-90")}
+          />
+        )}
+        {(expanded === undefined || Icon !== Folder) && (
+          <Icon aria-hidden="true" className={CHAT_ROW_ICON} />
+        )}
+        <span className="tw-min-w-0 tw-truncate" title={title}>
+          {name}
+        </span>
+        {detail && <span className={cn(CHAT_ROW_DETAIL, "tw-shrink tw-truncate")}>{detail}</span>}
+      </>
+    );
+  }
   return (
     <>
       <ChevronRight
@@ -319,11 +361,16 @@ function RowLabel({
 
 function RowGroup({ label, children }: { label: string; children: React.ReactNode }) {
   const labelId = useId();
+  const inChat = useContext(ProjectListInChatContext);
   return (
     <div
       role="group"
       aria-labelledby={labelId}
-      className="tw-ml-3 tw-border-0 tw-border-l tw-border-solid tw-border-border tw-pl-1"
+      className={
+        inChat
+          ? "tw-pl-[22px]"
+          : "tw-ml-3 tw-border-0 tw-border-l tw-border-solid tw-border-border tw-pl-1"
+      }
     >
       <span id={labelId} className="tw-sr-only">
         {label}
@@ -372,32 +419,63 @@ export interface ProjectFolderSectionProps extends ProjectTreeHandlers {
 interface ProjectFilesSectionProps {
   title: string;
   detail?: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }
 
 export function ProjectFilesSection({
   title,
   detail,
+  action,
   children,
 }: ProjectFilesSectionProps): React.ReactElement {
   const headingId = useId();
+  const inChat = useContext(ProjectListInChatContext);
   return (
-    <section aria-labelledby={headingId} className="tw-flex tw-min-w-0 tw-flex-col tw-p-1">
-      <div className="tw-flex tw-min-w-0 tw-items-baseline tw-gap-2 tw-px-1.5 tw-pb-1 tw-pt-1.5">
+    <section
+      aria-labelledby={headingId}
+      className={cn("tw-flex tw-min-w-0 tw-flex-col", !inChat && "tw-p-1")}
+    >
+      <div
+        className={cn(
+          "tw-flex tw-min-w-0 tw-gap-2 tw-pb-1",
+          inChat ? "tw-items-center tw-px-3 tw-pt-2.5" : "tw-items-baseline tw-px-1.5 tw-pt-1.5"
+        )}
+      >
         <span
           id={headingId}
-          className="tw-shrink-0 tw-text-ui-small tw-font-semibold tw-text-normal"
+          className={cn(
+            "tw-shrink-0",
+            inChat
+              ? "tw-text-ui-smallest tw-uppercase tw-leading-[1.4] tw-tracking-[0.04em] tw-text-faint"
+              : "tw-text-ui-small tw-font-semibold tw-text-normal"
+          )}
         >
           {title}
         </span>
-        {detail && (
+        {detail && !inChat && (
           <span className="tw-min-w-0 tw-truncate tw-text-ui-smaller tw-text-faint" title={detail}>
             {detail}
           </span>
         )}
+        {action && <div className="tw-ml-auto tw-flex tw-shrink-0">{action}</div>}
       </div>
       {children}
     </section>
+  );
+}
+
+export function EmptyRow({ children }: { children: React.ReactNode }): React.ReactElement {
+  const inChat = useContext(ProjectListInChatContext);
+  return (
+    <div
+      className={cn(
+        "tw-text-ui-small tw-text-faint",
+        inChat ? "tw-flex tw-h-7 tw-items-center tw-px-3" : "tw-px-1.5 tw-py-1"
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -409,7 +487,7 @@ export function ProjectFolderSection({
   return (
     <ProjectFilesSection title="Project folder" detail={folderPath}>
       {nodes.length === 0 ? (
-        <div className="tw-px-1.5 tw-py-1 tw-text-ui-small tw-text-faint">No files yet.</div>
+        <EmptyRow>No files yet.</EmptyRow>
       ) : (
         <ProjectTreeRows nodes={nodes} {...handlers} />
       )}
@@ -430,6 +508,26 @@ export function FileDetailRow({
   children,
   ...rowProps
 }: FileDetailRowProps): React.ReactElement {
+  const inChat = useContext(ProjectListInChatContext);
+  if (inChat) {
+    return (
+      <ProjectRow {...rowProps}>
+        <File aria-hidden="true" className={CHAT_ROW_ICON} />
+        <span className="tw-min-w-0 tw-truncate" title={name}>
+          {name}
+        </span>
+        {folder && (
+          <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-ui-smaller tw-text-faint">
+            {folder}
+          </span>
+        )}
+        <span className={cn(CHAT_ROW_DETAIL, "tw-flex tw-gap-1.5")}>
+          {status}
+          {children}
+        </span>
+      </ProjectRow>
+    );
+  }
   return (
     <ProjectRow {...rowProps}>
       <File aria-hidden="true" className="tw-ml-5 tw-size-3.5 tw-shrink-0 tw-text-faint" />
@@ -446,6 +544,7 @@ export function FileDetailRow({
 }
 
 export interface LinkedSectionProps extends ProjectTreeHandlers {
+  onLink?: (kind: LinkKind) => void;
   rows: readonly LinkedProjectRow[];
   matches: readonly LinkedMatchRow[];
   urls: readonly UrlItem[];
@@ -461,11 +560,28 @@ interface UnlinkableRowProps {
 }
 
 function UnlinkableRow({ name, onUnlink, children }: UnlinkableRowProps): React.ReactElement {
+  const inChat = useContext(ProjectListInChatContext);
   return (
     <div className="tw-group tw-flex tw-min-w-0 tw-items-start">
       <div className="tw-min-w-0 tw-flex-1">{children}</div>
-      <div className="tw-flex tw-shrink-0 tw-py-1 tw-opacity-0 focus-within:tw-opacity-100 group-hover:tw-opacity-100">
-        <RowActionButton label={`Unlink ${name}`} onClick={onUnlink}>
+      <div
+        className={cn(
+          "tw-flex tw-shrink-0 tw-py-1 tw-opacity-0 focus-within:tw-opacity-100 group-hover:tw-opacity-100",
+          inChat && "tw-pr-2"
+        )}
+      >
+        <RowActionButton
+          label={`Unlink ${name}`}
+          onClick={(event) => {
+            // The unlinked row leaves with the focus it held, so inside a chat the keyboard moves to Link context beside Linked.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+            event.currentTarget
+              .closest("section")
+              ?.querySelector<HTMLElement>("[data-link-context]")
+              ?.focus();
+            onUnlink();
+          }}
+        >
           <X className="tw-size-3.5" />
         </RowActionButton>
       </div>
@@ -482,33 +598,69 @@ export function ProjectFilesPanel({
   onLink,
   children,
 }: ProjectFilesPanelProps): React.ReactElement {
+  const inChat = useContext(ProjectListInChatContext);
+  if (inChat) return <>{children}</>;
   return (
     <div className="tw-flex tw-h-full tw-min-h-0 tw-flex-col tw-gap-2">
       <AgentHomePreviewList>{children}</AgentHomePreviewList>
-      {/* Linking happens only on the project home; the chat's project popover just shows the files.
+      {/* Without the Copilot home, linking happens only on the project home; the chat's project popover just shows the files.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/839 */}
       {onLink && <LinkContextMenu onLink={onLink} />}
     </div>
   );
 }
 
-function LinkContextMenu({ onLink }: { onLink: (kind: LinkKind) => void }): React.ReactElement {
+interface LinkContextMenuProps {
+  onLink: (kind: LinkKind) => void;
+  compact?: boolean;
+}
+
+function LinkContextMenu({ onLink, compact = false }: LinkContextMenuProps): React.ReactElement {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const pickedRef = useRef<LinkKind | null>(null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={triggerRef}
           type="button"
           variant="ghost2"
           size="sm"
-          className="tw-mt-1 tw-w-full tw-shrink-0 tw-text-muted"
+          data-link-context={compact || undefined}
+          className={cn(
+            "tw-shrink-0 tw-text-muted",
+            compact
+              ? cn(
+                  "-tw-my-1 -tw-mr-1.5 tw-h-[22px] tw-gap-1 tw-rounded-[5px] tw-px-1.5 tw-text-ui-smaller [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal",
+                  CHAT_FOCUS_RING
+                )
+              : "tw-mt-1 tw-w-full"
+          )}
         >
           <Plus className="tw-size-3" aria-hidden="true" />
           Link context
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent
+        onCloseAutoFocus={(event) => {
+          const kind = pickedRef.current;
+          if (!kind) return;
+          pickedRef.current = null;
+          // Obsidian's pickers return the keyboard to what held it when they opened, so a picker opened from the closing menu would leave it on the page body.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+          event.preventDefault();
+          triggerRef.current?.focus();
+          onLink(kind);
+        }}
+      >
         {LINK_KINDS.map(({ kind, label, icon: Icon }) => (
-          <DropdownMenuItem key={kind} onSelect={() => onLink(kind)}>
+          <DropdownMenuItem
+            key={kind}
+            onSelect={() => {
+              if (compact) pickedRef.current = kind;
+              else onLink(kind);
+            }}
+          >
             <Icon />
             {label}
           </DropdownMenuItem>
@@ -519,6 +671,7 @@ function LinkContextMenu({ onLink }: { onLink: (kind: LinkKind) => void }): Reac
 }
 
 export function LinkedSection({
+  onLink,
   rows,
   matches,
   urls,
@@ -528,10 +681,11 @@ export function LinkedSection({
   ...handlers
 }: LinkedSectionProps): React.ReactElement {
   return (
-    <ProjectFilesSection title="Linked">
-      {rows.length + matches.length + urls.length === 0 && (
-        <div className="tw-px-1.5 tw-py-1 tw-text-ui-small tw-text-faint">Nothing linked yet.</div>
-      )}
+    <ProjectFilesSection
+      title="Linked"
+      action={onLink && <LinkContextMenu onLink={onLink} compact />}
+    >
+      {rows.length + matches.length + urls.length === 0 && <EmptyRow>Nothing linked yet.</EmptyRow>}
       {rows.map((row) => (
         <UnlinkableRow
           key={`${row.pattern}\n${row.node.path}`}
@@ -612,6 +766,7 @@ export function ProjectFilesView({
   canLink = false,
 }: ProjectFilesViewProps): React.ReactElement | null {
   const app = useApp();
+  const inChat = useContext(ProjectListInChatContext);
   const startNoteDrag = useNoteDrag();
   const configPath = getCachedProjectRecordById(projectId)?.filePath;
   const links = getProjectLinks(useProjects().find((project) => project.id === projectId));
@@ -758,10 +913,10 @@ export function ProjectFilesView({
 
   // Rows dragged toward the composer must not become new project links.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/461
-  // Drops link or copy only on the project home; in a chat's popover they looked too busy and aren't needed.
+  // Drops link or copy only on the project home; in a chat's project list they looked too busy and aren't needed.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/839
   const acceptsDrag = (event: React.DragEvent): boolean =>
-    canLink && !event.dataTransfer.types.includes(INTERNAL_DRAG_TYPE);
+    canLink && !inChat && !event.dataTransfer.types.includes(INTERNAL_DRAG_TYPE);
 
   const dropOnFiles = (event: React.DragEvent): void => {
     if (!acceptsDrag(event)) return;
@@ -789,7 +944,7 @@ export function ProjectFilesView({
   const rowHandlers = { onOpenFile: openFile, onShowFileMenu: showFileMenu, onDragFile: dragFile };
   return (
     <div
-      data-copilot-drop-zone={canLink || undefined}
+      data-copilot-drop-zone={(canLink && !inChat) || undefined}
       className="tw-relative tw-flex tw-h-full tw-min-h-0 tw-flex-col"
       onDragOver={(event) => {
         if (!acceptsDrag(event)) return;
@@ -808,7 +963,7 @@ export function ProjectFilesView({
       }}
       onDrop={dropOnFiles}
     >
-      <ProjectFilesPanel onLink={canLink ? (kind) => pickToLink[kind]() : undefined}>
+      <ProjectFilesPanel onLink={canLink && !inChat ? (kind) => pickToLink[kind]() : undefined}>
         <ProjectFolderSection
           folderPath={folderPath}
           nodes={nodes}
@@ -816,6 +971,7 @@ export function ProjectFilesView({
           {...rowHandlers}
         />
         <LinkedSection
+          onLink={canLink && inChat ? (kind) => pickToLink[kind]() : undefined}
           rows={linkedRows}
           matches={matchRows}
           urls={links.urls}

@@ -2,6 +2,7 @@ import type { ChatBookmarkState } from "@/agentMode/ui/hooks/useAgentHistoryCont
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { useApp } from "@/context";
+import { cn } from "@/lib/utils";
 import { openBookmarksPluginSettings } from "@/utils/obsidianBookmarks";
 import { Bookmark, BookmarkMinus, Info } from "lucide-react";
 import React, { useEffect, useState } from "react";
@@ -9,11 +10,13 @@ import React, { useEffect, useState } from "react";
 export interface ChatBookmarkMenuItemProps {
   getBookmarkState: () => Promise<ChatBookmarkState>;
   onSetBookmarked: (bookmarked: boolean) => void;
+  className?: string;
 }
 
 export function ChatBookmarkMenuItem({
   getBookmarkState,
   onSetBookmarked,
+  className,
 }: ChatBookmarkMenuItemProps): React.ReactElement | null {
   const app = useApp();
   const [state, setState] = useState<ChatBookmarkState | null>(null);
@@ -32,7 +35,7 @@ export function ChatBookmarkMenuItem({
   if (state === "off") {
     return (
       <DropdownMenuItem
-        className="tw-text-faint focus:tw-text-faint"
+        className={cn(className, "tw-text-faint focus:tw-text-faint")}
         onSelect={() => openBookmarksPluginSettings(app)}
       >
         <Bookmark />
@@ -53,7 +56,7 @@ export function ChatBookmarkMenuItem({
   if (state !== "bookmarked" && state !== "not-bookmarked") return null;
   const bookmarked = state === "bookmarked";
   return (
-    <DropdownMenuItem onSelect={() => onSetBookmarked(!bookmarked)}>
+    <DropdownMenuItem className={className} onSelect={() => onSetBookmarked(!bookmarked)}>
       {bookmarked ? <BookmarkMinus /> : <Bookmark />}
       {bookmarked ? "Remove from bookmarks" : "Add to bookmarks"}
     </DropdownMenuItem>

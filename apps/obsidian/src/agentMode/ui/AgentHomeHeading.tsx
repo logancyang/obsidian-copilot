@@ -2,7 +2,7 @@ import { TruncatedText } from "@/components/TruncatedText";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import React from "react";
 
-const HOME_GREETING = "What can I do for you?";
+export const HOME_GREETING = "What can I do for you?";
 
 interface AgentHomeHeadingProps {
   projectName: string | null;

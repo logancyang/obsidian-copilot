@@ -26,6 +26,7 @@ import {
   type ChatStateKey,
 } from "./chatExtension";
 import { GLOBAL_SCOPE } from "./scope";
+import { EVERY_CHAT_SCOPE } from "./types";
 import {
   getSettings as mockedGetSettings,
   setSettings as mockedSetSettings,
@@ -195,6 +196,7 @@ type MockSessionStatus =
 
 interface MockDisplayMessage {
   message: string;
+  timestamp?: { epoch: number } | null;
   fileChanges?: TurnFileChange[];
 }
 
@@ -925,6 +927,7 @@ interface FakeFrontmatter {
   projectId?: string;
   pinnedAt?: number;
   archivedAt?: number;
+  lastReplyAt?: number;
 }
 
 function makeIndexStorage() {
@@ -943,8 +946,13 @@ function makeIndexStorage() {
 }
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const ISSUE_1145 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1145";
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
+const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
+const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
 function buildIndexedManager(storage = makeIndexStorage()) {
@@ -1034,6 +1042,7 @@ function buildHistoryHarness(opts?: {
       on: jest.fn(() => ({}) as never),
       offref: jest.fn(),
     },
+    workspace: { getLeavesOfType: () => [] },
   } as unknown as App;
   const persistence = {
     getAgentChatHistoryFiles: jest.fn(async () => tfiles),
@@ -2488,7 +2497,7 @@ describe("AgentSessionManager", () => {
       it("shuts down a chat whose tab the user closed once it has sat idle for the idle timeout, and no sooner, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const left = await createWorkedSession(mgr);
         const shown = await createWorkedSession(mgr);
         mgr.detachSessionFromTab(left.internalId);
@@ -2509,7 +2518,7 @@ describe("AgentSessionManager", () => {
       it("restarts a chat's idle clock when the user shows it again, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const left = await createWorkedSession(mgr);
         await createWorkedSession(mgr);
         mgr.detachSessionFromTab(left.internalId);
@@ -2544,7 +2553,7 @@ describe("AgentSessionManager", () => {
         async (_label, background) => {
           jest.useFakeTimers();
           const mgr = buildManager();
-          mgr.setTabStripShown(true);
+          mgr.setTabStrip("shown");
           const worked = await createWorkedSession(mgr);
           await createWorkedSession(mgr);
           mgr.detachSessionFromTab(worked.internalId);
@@ -2560,13 +2569,13 @@ describe("AgentSessionManager", () => {
       it("keeps the shown chat and every chat still in a tab loaded however long Copilot Chat stays closed, so reopening it gives back every tab, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const tab = await createWorkedSession(mgr);
         const shown = await createWorkedSession(mgr);
 
-        mgr.setTabStripShown(false);
+        mgr.setTabStrip("hidden");
         await jest.advanceTimersByTimeAsync(3 * IDLE_SESSION_SHUTDOWN_MS);
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
 
         expect(closedSessions()).toEqual([]);
         expect(mgr.getSessionsForScope(GLOBAL_SCOPE)).toEqual([tab, shown]);
@@ -2574,11 +2583,11 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("setTabStripShown()", () => {
+    describe("setTabStrip()", () => {
       it("keeps a chat in a tab loaded past the idle timeout until the user closes its tab for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const tab = await createWorkedSession(mgr);
         await createWorkedSession(mgr);
 
@@ -2603,7 +2612,7 @@ describe("AgentSessionManager", () => {
         "keeps %s open in its tab while the user switches tabs and starts a new chat before a message was sent in it for https://github.com/Brevilabs/obsidian-copilot-private/issues/849",
         async (_label, prepare) => {
           const mgr = buildManager();
-          mgr.setTabStripShown(true);
+          mgr.setTabStrip("shown");
           const left = await mgr.createSession();
           prepare(left);
           const other = await mgr.createSession();
@@ -2619,7 +2628,7 @@ describe("AgentSessionManager", () => {
 
       it("releases a tab the user closes before a message was sent in it for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const closedTab = await mgr.createSession();
         await mgr.createSession();
         const closed = untilClosed(mgr, closedTab);
@@ -2632,18 +2641,52 @@ describe("AgentSessionManager", () => {
 
       it("releases every chat left behind without a sent message once the tab strip is no longer shown, keeping worked-in chats and the shown chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const worked = await createWorkedSession(mgr);
         const left = await mgr.createSession();
         const shown = await mgr.createSession();
         const closed = untilClosed(mgr, left);
 
-        mgr.setTabStripShown(false);
+        mgr.setTabStrip("hidden");
         await closed;
 
         expect(closedSessions()).toEqual([left]);
         expect(mgr.getSessions()).toEqual([worked, shown]);
         expect(mgr.getActiveSession()).toBe(shown);
+      });
+
+      it("shuts down every worked-in chat but the shown one once it has sat idle on the new home, which has no tabs to hold it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        mgr.setTabStrip("shown");
+        const tab = await createWorkedSession(mgr);
+        const shown = await createWorkedSession(mgr);
+
+        mgr.setTabStrip("none");
+        const closed = untilClosed(mgr, tab);
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
+        await closed;
+
+        expect(closedSessions()).toEqual([tab]);
+        expect(mgr.getActiveSession()).toBe(shown);
+      });
+
+      it("shuts down a chat left on the new home once it sits idle there again after an hour back in today's tabs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        jest.useFakeTimers();
+        const mgr = buildManager();
+        mgr.setTabStrip("none");
+        const left = await createWorkedSession(mgr);
+        await createWorkedSession(mgr);
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS / 2);
+
+        mgr.setTabStrip("shown");
+        await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
+        expect(closedSessions()).toEqual([]);
+
+        mgr.setTabStrip("none");
+        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
+
+        expect(closedSessions()).toEqual([left]);
       });
     });
 
@@ -2829,6 +2872,44 @@ describe("AgentSessionManager", () => {
         expect(copilot.agentSlug).toBeNull();
         expect(copilot.chatInputId).toBe(chat.chatInputId);
         expect(mgr.getActiveSession()).toBe(copilot);
+      });
+
+      it(`moves a new chat to the project picked on the home, keeping its input, agent, teammate and model, and shows it there (${ISSUE_1137})`, async () => {
+        seedProjects("fall-launch");
+        const mgr = buildManager({ otherDescriptors: [buildDescriptor({ id: "claude" })] });
+        const chat = await mgr.createSession("claude", GLOBAL_SCOPE, undefined, undefined, "coco");
+        const model = { baseModelId: "sonnet", effort: "high" };
+        Object.assign(chat, { getState: () => ({ model: { current: model } }) });
+
+        const moved = await mgr.replaceSessionInPlace(chat.internalId, undefined, {
+          projectId: "fall-launch",
+        });
+        await flushBackgroundClose();
+
+        expect(moved.projectId).toBe("fall-launch");
+        expect(moved.backendId).toBe("claude");
+        expect(moved.agentSlug).toBe("coco");
+        expect(moved.chatInputId).toBe(chat.chatInputId);
+        expect(sessionCreateSpy).toHaveBeenLastCalledWith(
+          expect.objectContaining({ defaultModelSelection: model })
+        );
+        expect(mgr.getActiveSession()).toBe(moved);
+        expect(mgr.getActiveProjectId()).toBe("fall-launch");
+        expect(mgr.getSessions()).toEqual([moved]);
+      });
+
+      it(`leaves the new chat in its project when the move to the picked project fails (${ISSUE_1137})`, async () => {
+        seedProjects("fall-launch");
+        const mgr = buildManager();
+        const chat = await mgr.createSession();
+        jest.spyOn(mgr, "createSession").mockRejectedValueOnce(new Error("could not start"));
+
+        await expect(
+          mgr.replaceSessionInPlace(chat.internalId, undefined, { projectId: "fall-launch" })
+        ).rejects.toThrow("could not start");
+
+        expect(mgr.getActiveSession()).toBe(chat);
+        expect(mgr.getActiveProjectId()).toBe(GLOBAL_SCOPE);
       });
 
       it("preserves the leftmost slot when replacing the first tab", async () => {
@@ -3200,7 +3281,7 @@ describe("AgentSessionManager", () => {
     describe("startNewChatInPlace()", () => {
       it("puts the new chat in the replaced chat's tab slot, gives it its own chat input, and shows it", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const a = await mgr.createSession();
         const b = await mgr.createSession();
         const c = await mgr.createSession();
@@ -3252,7 +3333,7 @@ describe("AgentSessionManager", () => {
         "keeps a chat the user sent a message in running out of its tab when New chat replaces it while it %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/849",
         async (_label, background) => {
           const mgr = buildManager();
-          mgr.setTabStripShown(true);
+          mgr.setTabStrip("shown");
           const worked = await createWorkedSession(mgr);
           background(worked);
 
@@ -3266,7 +3347,7 @@ describe("AgentSessionManager", () => {
 
       it("releases a chat reopened from history and only read when New chat replaces it, though the tab strip holds its chats, for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
         const mgr = buildManager();
-        mgr.setTabStripShown(true);
+        mgr.setTabStrip("shown");
         const read = await mgr.createSession();
         getSessionTestHandle(read).setHasUserVisibleMessages(true);
         const closed = untilClosed(mgr, read);
@@ -3802,6 +3883,73 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("shutDownChats()", () => {
+      it(`shuts down the agent of each given chat left in the background, a chat waiting on an approval included, and keeps the others (${ISSUE_1135})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { active, background: waiting } = await leaveBackgroundWaiting(mgr);
+        const other = await createWorkedSession(mgr);
+        mgr.setActiveSession(active.internalId);
+        const proc = mgr.getBackendProcess(waiting.backendId)!;
+
+        await mgr.shutDownChats(new Set([nativeIdOf(waiting), "chats/agent__gone.md"]));
+
+        expect(proc.closeSession).toHaveBeenCalledWith({
+          sessionId: waiting.getBackendSessionId(),
+        });
+        expect(mgr.getSessions()).not.toContain(waiting);
+        expect(mgr.getWaitingChatIds().size).toBe(0);
+        expect(mgr.getSessions()).toEqual(expect.arrayContaining([active, other]));
+      });
+
+      it(`keeps the agent of the chat on screen, so an archived chat the user opens can still answer (${ISSUE_1135})`, async () => {
+        const mgr = buildManager();
+        const onScreen = await createWorkedSession(mgr);
+
+        await mgr.shutDownChats(new Set([nativeIdOf(onScreen)]));
+
+        expect(mgr.getSessions()).toEqual([onScreen]);
+      });
+
+      it(`goes on to shut down the other given chats when one chat's agent fails to close it, and keeps that one (${ISSUE_1135})`, async () => {
+        const mgr = buildManager();
+        const active = await createWorkedSession(mgr);
+        const failing = await createWorkedSession(mgr);
+        const other = await createWorkedSession(mgr);
+        mgr.setActiveSession(active.internalId);
+        const proc = mgr.getBackendProcess(failing.backendId)!;
+        jest.mocked(proc.closeSession!).mockImplementation(async ({ sessionId }) => {
+          if (sessionId === failing.getBackendSessionId()) throw new Error("session/close failed");
+        });
+
+        await mgr.shutDownChats(new Set([nativeIdOf(failing), nativeIdOf(other)]));
+
+        expect(proc.closeSession).toHaveBeenCalledWith({ sessionId: other.getBackendSessionId() });
+        expect(mgr.getSessions()).toEqual([active, failing]);
+      });
+    });
+
+    describe("getSessionChatIds()", () => {
+      it(`names a chat by its note and by its agent session, or by its agent session alone before it has a note (${ISSUE_1136})`, async () => {
+        const mgr = buildManager({
+          persistence: { saveSession: jest.fn(async () => ({ path: "chats/agent__saved.md" })) },
+        });
+        const session = await mgr.createSession();
+        getSessionTestHandle(session).setMessages([{ message: "hi" }]);
+        expect(mgr.getSessionChatIds(session.internalId)).toEqual([nativeIdOf(session)]);
+
+        await mgr.saveActiveSession();
+
+        expect(mgr.getSessionChatIds(session.internalId)).toEqual([
+          "chats/agent__saved.md",
+          nativeIdOf(session),
+        ]);
+      });
+
+      it("names nothing for a chat that is not open", () => {
+        expect(buildManager().getSessionChatIds("closed")).toEqual([]);
+      });
+    });
+
     describe("getRunningChatIds()", () => {
       it("keys a running native session by its native chat id", async () => {
         const mgr = buildManager();
@@ -4084,40 +4232,6 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("getActiveChatIds()", () => {
-      it("holds the native id of the active session and none of the other sessions for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager();
-        const first = await createWorkedSession(mgr);
-        const second = await createWorkedSession(mgr);
-
-        expect(mgr.getActiveChatIds()).toEqual(new Set([nativeIdOf(second)]));
-
-        mgr.setActiveSession(first.internalId);
-
-        expect(mgr.getActiveChatIds()).toEqual(new Set([nativeIdOf(first)]));
-      });
-
-      it("holds both the saved note path and the native id once the active chat is saved for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager({
-          persistence: { saveSession: jest.fn(async () => ({ path: "chats/agent__saved.md" })) },
-        });
-        const chat = await mgr.createSession();
-        getSessionTestHandle(chat).setMessages([{ message: "hi" }]);
-        await mgr.saveActiveSession();
-
-        expect(mgr.getActiveChatIds()).toEqual(
-          new Set(["chats/agent__saved.md", nativeIdOf(chat)])
-        );
-      });
-
-      it("is empty when no session is active and returns the same set while membership is unchanged", async () => {
-        const mgr = buildManager();
-        const empty = mgr.getActiveChatIds();
-        expect(empty.size).toBe(0);
-        expect(mgr.getActiveChatIds()).toBe(empty);
-      });
-    });
-
     describe("getHistoryRevision()", () => {
       const NOTE = "chats/agent__a.md";
       const noteHarness = () =>
@@ -4181,6 +4295,31 @@ describe("AgentSessionManager", () => {
         expect(manager.getHistoryRevision()).toBeGreaterThan(before);
         await manager.shutdown();
       });
+
+      it(`moves forward and notifies once a project is added or deleted, so the new home's lists gain or drop its chats (${ISSUE_1145})`, () => {
+        const { manager } = buildHistoryHarness();
+        const listener = jest.fn();
+        manager.subscribe(listener);
+        const before = manager.getHistoryRevision();
+
+        seedProjectRecords([{ id: "launch" }]);
+        const afterAdd = manager.getHistoryRevision();
+        seedProjectRecords([]);
+
+        expect(afterAdd).toBeGreaterThan(before);
+        expect(manager.getHistoryRevision()).toBeGreaterThan(afterAdd);
+        expect(listener).toHaveBeenCalledTimes(2);
+      });
+
+      it("stays when a project changes without a project being added or deleted", () => {
+        seedProjectRecords([{ id: "launch" }]);
+        const { manager } = buildHistoryHarness();
+        const before = manager.getHistoryRevision();
+
+        seedProjectRecords([{ id: "launch", archivedAt: 9_000 }]);
+
+        expect(manager.getHistoryRevision()).toBe(before);
+      });
     });
 
     describe("openGlobalLanding()", () => {
@@ -4209,7 +4348,7 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([conversation, landing]);
       });
 
-      it("asks for the hourly release check when the Navigator starts a fresh global chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/837", async () => {
+      it("asks for the hourly release check when a fresh global chat starts for https://github.com/Brevilabs/obsidian-copilot-private/issues/837", async () => {
         const mgr = buildManager();
         const conversation = await mgr.createSession();
         getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
@@ -6246,6 +6385,25 @@ describe("AgentSessionManager", () => {
     });
 
     describe("saveActiveSession()", () => {
+      it(`writes the time of the chat's last reply into its note, even when the reply's text was saved before its turn ended (${ISSUE_1135})`, async () => {
+        const { mgr, saveSession } = savedNoteFixture(true);
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        handle.setMessages([{ message: "Question" }, { message: "Answer" }]);
+        await mgr.saveActiveSession();
+        const repliedAt = 1_760_000_000_000;
+        jest.setSystemTime(repliedAt);
+
+        endTurn(session);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(saveSession).toHaveBeenLastCalledWith(
+          expect.anything(),
+          session.backendId,
+          expect.objectContaining({ lastReplyAt: repliedAt })
+        );
+      });
+
       it("persists the active chat's messages and returns the saved note path", async () => {
         const { mgr, saveSession } = savedNoteFixture();
         const session = await mgr.createSession();
@@ -6920,6 +7078,124 @@ describe("AgentSessionManager", () => {
         ]);
       });
 
+      it(`lists every chat, archived projects' chats included, for the every-chat scope (${ISSUE_1134})`, async () => {
+        seedProjectRecords([{ id: "shelved", archivedAt: 9_000 }]);
+        const { manager } = buildHistoryHarness({
+          files: {
+            "chats/agent__global.md": { epoch: 1_000, topic: "Global chat", backendId: "opencode" },
+            "chats/agent__shelved.md": {
+              epoch: 1_000,
+              topic: "Shelved project chat",
+              backendId: "opencode",
+              projectId: "shelved",
+            },
+          },
+        });
+
+        const titles = (await manager.getChatHistoryItems(EVERY_CHAT_SCOPE)).map((i) => i.title);
+
+        expect(titles.sort()).toEqual(["Global chat", "Shelved project chat"]);
+      });
+
+      it(`lists the reply time that a chat's note carries, as another device wrote it (${ISSUE_1135})`, async () => {
+        const { manager } = buildHistoryHarness({
+          files: {
+            "chats/agent__synced.md": {
+              epoch: 1_000,
+              backendId: "opencode",
+              lastAccessedAt: 9_000,
+              lastReplyAt: 5_000,
+            },
+          },
+        });
+
+        const [item] = await manager.getChatHistoryItems(EVERY_CHAT_SCOPE);
+
+        expect(item).toMatchObject({ lastReplyAt: 5_000 });
+      });
+
+      it(`lists a chat whose note has no reply time, as 4.1.2 left it, by the note's last-active time, and one with neither by none (${ISSUE_1135})`, async () => {
+        const { manager } = buildHistoryHarness({
+          files: {
+            "chats/agent__opened.md": {
+              epoch: 1_000,
+              backendId: "opencode",
+              lastAccessedAt: 3_000,
+            },
+            "chats/agent__never-opened.md": { epoch: 1_000, backendId: "opencode" },
+          },
+        });
+
+        const items = await manager.getChatHistoryItems(EVERY_CHAT_SCOPE);
+
+        expect(items.map((item) => [item.id, item.lastReplyAt])).toEqual([
+          ["chats/agent__opened.md", 3_000],
+          ["chats/agent__never-opened.md", undefined],
+        ]);
+      });
+
+      it(`leaves out a chat whose project was deleted for the every-chat scope, since it cannot be opened, and keeps it in the global list (${ISSUE_1145})`, async () => {
+        seedProjectRecords([{ id: "launch" }]);
+        const { manager, index } = buildHistoryHarness({
+          files: {
+            "chats/agent__global.md": { epoch: 1_000, topic: "Global chat", backendId: "opencode" },
+            "chats/agent__launch.md": {
+              epoch: 1_000,
+              topic: "Launch plan",
+              backendId: "opencode",
+              projectId: "launch",
+            },
+            "chats/agent__fall.md": {
+              epoch: 1_000,
+              topic: "Fall campaign",
+              backendId: "opencode",
+              projectId: "deleted-fall",
+            },
+          },
+        });
+        await index.recordSession({
+          backendId: "codex",
+          sessionId: "fall-native",
+          title: "Fall budget",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+          projectId: "deleted-fall",
+        });
+
+        const every = (await manager.getChatHistoryItems(EVERY_CHAT_SCOPE)).map((i) => i.title);
+        const global = (await manager.getChatHistoryItems()).map((i) => i.title);
+
+        expect(every.sort()).toEqual(["Global chat", "Launch plan"]);
+        expect(global.sort()).toEqual([
+          "Fall budget",
+          "Fall campaign",
+          "Global chat",
+          "Launch plan",
+        ]);
+      });
+
+      it(`lists the time of a chat's last message, sent or replied, and not when it was last opened (${ISSUE_1134})`, async () => {
+        const { mgr } = buildIndexedManager();
+        const { active, background } = await createActiveAndBackgroundSessions(mgr);
+        getSessionTestHandle(background).setMessages(
+          [
+            { message: "What is the launch budget?", timestamp: { epoch: 3_000 } },
+            { message: "The budget is $8k.", timestamp: { epoch: 4_000 } },
+          ],
+          true
+        );
+        await jest.advanceTimersByTimeAsync(2000);
+
+        mgr.setActiveSession(background.internalId);
+        mgr.setActiveSession(active.internalId);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const item = (await mgr.getChatHistoryItems()).find(
+          (chat) => chat.id === nativeIdOf(background)
+        );
+        expect(item?.lastMessageAt).toBe(4_000);
+      });
+
       it("de-duplicates hidden-folder chats via the adapter frontmatter fallback", async () => {
         const { manager, index } = buildHistoryHarness({
           hiddenFiles: {
@@ -7477,6 +7753,34 @@ describe("AgentSessionManager", () => {
         expect(manager.getSessions()).toEqual([]);
       });
 
+      it(`writes the reply time this device recorded into the new note of a closed chat, so a device without that record lists the chat by its last reply and not by when it began (${ISSUE_1135})`, async () => {
+        const replay = buildReplayingBackend({
+          onLoad: (emit) => {
+            emit(replayChunk("user_message_chunk", "closed question", "u1"));
+          },
+        });
+        const { manager, persistence, index } = buildHistoryHarness({
+          createBackendProcess: jest.fn(() => replay.backend),
+        });
+        await index.recordSession({
+          backendId: "opencode",
+          sessionId: "closed",
+          title: "Launch budget",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+        });
+        const reply = { kind: "reply" as const, text: "Done.", images: [] };
+        await index.recordReply("opencode", "closed", reply, false, 5_000);
+
+        await manager.ensureChatNote(buildNativeChatId("opencode", "closed"));
+
+        expect(persistence.saveSession).toHaveBeenCalledWith(
+          expect.anything(),
+          "opencode",
+          expect.objectContaining({ lastReplyAt: 5_000 })
+        );
+      });
+
       it("https://github.com/logancyang/obsidian-copilot/issues/3195 keeps a closed chat open when the user opens it while it is being saved", async () => {
         const replay = buildReplayingBackend({
           onLoad: (emit) => {
@@ -7648,7 +7952,7 @@ describe("AgentSessionManager", () => {
         expect(persistence.setArchivedAt).toHaveBeenCalledWith("chats/agent__a.md", ARCHIVED_AT);
       });
 
-      it("marks chat history changed once the archive is written, so the Navigator dot reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
+      it("marks chat history changed once the archive is written, so a list watching chat history reloads without the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
         const { manager } = buildHistoryHarness({
           files: { "chats/agent__a.md": { epoch: 1_000, backendId: "opencode" } },
         });
@@ -7706,6 +8010,16 @@ describe("AgentSessionManager", () => {
         const { manager, persistence, handle } = await openSavedChat(4_000);
 
         handle.sendPrompt();
+        await manager.saveActiveSession();
+
+        expect(persistence.setArchivedAt).toHaveBeenCalledWith(ARCHIVED_NOTE, null);
+      });
+
+      it(`is unarchived when a reply arrives in it (${ISSUE_1135})`, async () => {
+        const { manager, persistence, handle } = await openSavedChat(4_000);
+
+        handle.setStatus("running");
+        handle.setStatus("idle");
         await manager.saveActiveSession();
 
         expect(persistence.setArchivedAt).toHaveBeenCalledWith(ARCHIVED_NOTE, null);
@@ -8260,6 +8574,36 @@ describe("AgentSessionManager", () => {
         });
       });
 
+      it("keeps the chat shown and its project until a chat from another project has loaded, so nothing starts a chat in that project meanwhile, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        seedProjects("proj-fall");
+        const mgr = buildManager({
+          persistence: {
+            loadFile: jest.fn().mockResolvedValue({
+              backendId: "opencode",
+              projectId: "proj-fall",
+              messages: savedTurn,
+            }),
+          },
+        });
+        const shown = await createWorkedSession(mgr, undefined, GLOBAL_SCOPE);
+        const loadStarted = deferred();
+        const loadReleased = deferred();
+        ensureAgentsFileForDiscoverySpy.mockImplementationOnce(async () => {
+          loadStarted.resolve();
+          await loadReleased.promise;
+        });
+
+        const loading = mgr.loadSessionFromHistory(mockTFile({ path: "chat/Fall.md" }));
+        await loadStarted.promise;
+
+        expect(mgr.getActiveProjectId()).toBe(GLOBAL_SCOPE);
+        expect(mgr.getActiveSession()).toBe(shown);
+        loadReleased.resolve();
+        const loaded = await loading;
+        expect(mgr.getActiveSession()).toBe(loaded);
+        expect(mgr.getActiveProjectId()).toBe("proj-fall");
+      });
+
       it("reattaches a project chat to its project scope", async () => {
         seedProjects("proj-ctx");
         const replay = buildReplayingBackend();
@@ -8410,6 +8754,38 @@ describe("AgentSessionManager", () => {
     });
 
     describe("loadNativeSessionFromHistory()", () => {
+      it("keeps the chat shown and its project until a chat from another project has loaded, so nothing starts a chat in that project meanwhile, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
+        seedProjects("proj-fall");
+        const { manager, index } = buildHistoryHarness({
+          createBackendProcess: jest.fn(() => buildReplayingBackend().backend),
+        });
+        await index.recordSession({
+          backendId: "opencode",
+          sessionId: "fall-chat",
+          title: "Launch video plan",
+          createdAtMs: 1_000,
+          lastAccessedAtMs: 2_000,
+          projectId: "proj-fall",
+        });
+        const shown = await createWorkedSession(manager, "opencode", GLOBAL_SCOPE);
+        const loadStarted = deferred();
+        const loadReleased = deferred();
+        ensureAgentsFileForDiscoverySpy.mockImplementationOnce(async () => {
+          loadStarted.resolve();
+          await loadReleased.promise;
+        });
+
+        const loading = manager.loadNativeSessionFromHistory("opencode", "fall-chat");
+        await loadStarted.promise;
+
+        expect(manager.getActiveProjectId()).toBe(GLOBAL_SCOPE);
+        expect(manager.getActiveSession()).toBe(shown);
+        loadReleased.resolve();
+        const loaded = await loading;
+        expect(manager.getActiveSession()).toBe(loaded);
+        expect(manager.getActiveProjectId()).toBe("proj-fall");
+      });
+
       it(`clears the saved unread state of a chat opened after Copilot restarted, and keeps the summary saved before the restart as its messages load (${ISSUE_1059})`, async () => {
         jest.useFakeTimers();
         getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: false });
@@ -8842,7 +9218,7 @@ describe("AgentSessionManager", () => {
         expect(manager.getActiveSession()).toBe(first);
       });
 
-      it("rolls the active scope back when a cross-scope history load fails to resume", async () => {
+      it("keeps the chat shown and its project when a chat from another project fails to load", async () => {
         seedProjects("proj-rollback");
         const mgr = buildManager();
         await mgr.enterProject("proj-rollback");
