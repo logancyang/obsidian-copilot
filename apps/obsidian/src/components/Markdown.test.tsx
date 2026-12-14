@@ -1,7 +1,7 @@
 import { Markdown } from "@/components/Markdown";
 import { AppContext } from "@/context";
 import { renderMarkdown } from "@/utils/renderMarkdown";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "obsidian";
 import * as React from "react";
 
@@ -10,8 +10,20 @@ jest.mock("@/utils/renderMarkdown", () => ({
 }));
 
 const ISSUE_URL = "https://github.com/Brevilabs/obsidian-copilot-private/issues/317";
+const PRESSED_LINK_ISSUE_URL = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1152";
+
+function renderAsLink(): void {
+  jest.mocked(renderMarkdown).mockImplementation(async (_app, text, target) => {
+    const link = target.doc.createElement("a");
+    link.className = "internal-link";
+    link.textContent = text;
+    target.appendChild(link);
+  });
+}
 
 describe("Markdown", () => {
+  afterEach(() => jest.restoreAllMocks());
+
   describe("Markdown()", () => {
     it("renders text with Obsidian Markdown styling", async () => {
       jest.mocked(renderMarkdown).mockImplementation(async (_app, text, target) => {
@@ -111,6 +123,78 @@ describe("Markdown", () => {
 
       expect(screen.getByText("Current release notes")).not.toBeNull();
       expect(screen.queryByText("Old release notes")).toBeNull();
+    });
+    it(`keeps the pressed link in place while newer text streams in, so the click opens it, for ${PRESSED_LINK_ISSUE_URL}`, async () => {
+      renderAsLink();
+      const app = new App();
+      const view = render(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan" streaming />
+        </AppContext.Provider>
+      );
+      const pressed = await screen.findByText("Plan");
+
+      fireEvent.pointerDown(pressed);
+      view.rerender(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan for the week" streaming />
+        </AppContext.Provider>
+      );
+
+      expect(pressed.isConnected).toBe(true);
+      expect(screen.queryByText("Plan for the week")).toBeNull();
+    });
+
+    it(`shows the newest text in the frame after the press ends, once its click is handled, for ${PRESSED_LINK_ISSUE_URL}`, async () => {
+      renderAsLink();
+      const frames: FrameRequestCallback[] = [];
+      jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      const app = new App();
+      const view = render(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan" streaming />
+        </AppContext.Provider>
+      );
+      fireEvent.pointerDown(await screen.findByText("Plan"));
+      view.rerender(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan for the week" streaming />
+        </AppContext.Provider>
+      );
+
+      fireEvent.pointerUp(window);
+      expect(screen.getByText("Plan").isConnected).toBe(true);
+
+      act(() => frames.forEach((frame) => frame(0)));
+      expect(await screen.findByText("Plan for the week")).not.toBeNull();
+    });
+
+    it(`shows the newest text once the window loses focus mid-press, since a release in another app sends no pointerup, for ${PRESSED_LINK_ISSUE_URL}`, async () => {
+      renderAsLink();
+      const frames: FrameRequestCallback[] = [];
+      jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      const app = new App();
+      const view = render(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan" streaming />
+        </AppContext.Provider>
+      );
+      fireEvent.pointerDown(await screen.findByText("Plan"));
+      view.rerender(
+        <AppContext.Provider value={app}>
+          <Markdown sourcePath="" text="Plan for the week" streaming />
+        </AppContext.Provider>
+      );
+
+      fireEvent.blur(window);
+      act(() => frames.forEach((frame) => frame(0)));
+      expect(await screen.findByText("Plan for the week")).not.toBeNull();
     });
   });
 });
