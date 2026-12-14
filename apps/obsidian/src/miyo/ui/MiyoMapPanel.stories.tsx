@@ -23,3 +23,11 @@ export const MiyoOutdated: StoryObj<MiyoMapPanelProps> = {
 export const PhoneOrTablet: StoryObj<MiyoMapPanelProps> = {
   args: { status: { kind: "needs-computer" } },
 };
+
+const SAMPLE_MAP_PAGE = `data:text/html,${encodeURIComponent(
+  '<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0d1a;color:#c9cde0;font:14px system-ui">Miyo\'s Map page fills this frame</body>'
+)}<!--`;
+
+export const MiyoRunning: StoryObj<MiyoMapPanelProps> = {
+  args: { status: { kind: "live", baseUrl: SAMPLE_MAP_PAGE } },
+};
