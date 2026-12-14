@@ -1,10 +1,17 @@
-import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
-import type { CustomAgentStore } from "@/agents/CustomAgentStore";
+import {
+  agentBackend,
+  agentSetupProblem,
+  startCustomAgentChat,
+} from "@/agents/agentMode/agentChats";
+import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { AgentFace } from "@/agents/ui/AgentFace";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
+import { defaultTeammate } from "@/agents/ui/useAgentHomeSelection";
 import { listBackendDescriptors } from "@/agentMode/backends/registry";
+import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import { buildAgentModelChoices } from "@/agentMode/ui/agentModelPickerHelpers";
 import { needsYou } from "@/agentMode/ui/home/homeChatGroups";
@@ -34,12 +41,7 @@ const ICON_CLASS = "tw-size-4";
 
 type SearchPlugin = Pick<
   CopilotPlugin,
-  | "app"
-  | "newAgentChat"
-  | "activateAgentView"
-  | "activateRelevantNotesView"
-  | "openCopilotSettings"
-  | "loadChatById"
+  "app" | "activateAgentView" | "activateRelevantNotesView" | "openCopilotSettings" | "loadChatById"
 >;
 
 class NewProjectModal extends ReactModal {
@@ -110,11 +112,44 @@ export async function createCopilotSearchHome(
   const chats = [...(await manager.getChatHistoryItems(EVERY_CHAT_SCOPE))].sort(
     (a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime() || a.id.localeCompare(b.id)
   );
-  // A new chat starts in the project the home has open, so New chat's preview names it.
+  const settings = getSettings();
+  const { agentMode } = settings;
+  const agents = teammates.getAgents();
+  const teammateBySlug = new Map(agents.map((agent) => [agent.slug, agent]));
+  // A new chat from the window starts where the home starts its next one: with the default teammate, or the next that can run here, in the project of the last chat started.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  const openProject = getCachedProjectRecordById(manager.getActiveProjectId())?.project.name;
-  const newChatWho = openProject ? `Copilot in ${openProject}` : "Copilot";
-  const teammateBySlug = new Map(teammates.getAgents().map((agent) => [agent.slug, agent]));
+  const homeTeammate =
+    getCustomAgentsGate() === "full"
+      ? [teammateBySlug.get(defaultTeammate(agentMode, agents) ?? ""), ...agents].find(
+          (agent) => agent && !agentSetupProblem(settings, agent.model)
+        )
+      : undefined;
+  const homeProjectId = projects.find(({ id }) => id === agentMode.lastProject)?.id ?? GLOBAL_SCOPE;
+  // On the home's empty chat the teammate and project above its input are already picked, so the window keeps that chat.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  const active = manager.getActiveSession();
+  const homeChat = active?.hasUserVisibleMessages() === false ? active : null;
+  const startNewChat = async (): Promise<AgentSession> => {
+    await plugin.activateAgentView(false, !homeChat);
+    if (homeChat) return homeChat;
+    const { backendId, seed } = homeTeammate ? agentBackend(manager, homeTeammate) : {};
+    const session = await manager.createSession(
+      backendId,
+      homeProjectId,
+      seed,
+      undefined,
+      homeTeammate?.slug
+    );
+    manager.setActiveSession(session.internalId);
+    return session;
+  };
+  const newChatWho = (teammate: CustomAgent | undefined, projectId: string) => {
+    const project = getCachedProjectRecordById(projectId)?.project.name;
+    return `${teammate?.name ?? "Copilot"}${project ? ` in ${project}` : ""}`;
+  };
+  const newChatWhere = homeChat
+    ? newChatWho(teammateBySlug.get(homeChat.agentSlug ?? ""), homeChat.projectId)
+    : newChatWho(homeTeammate, homeProjectId);
   const live = {
     waiting: manager.getWaitingChatIds(),
     running: manager.getRunningChatIds(),
@@ -174,8 +209,8 @@ export async function createCopilotSearchHome(
       "new-chat",
       <MessageSquarePlus className={ICON_CLASS} />,
       "New chat",
-      `Starts a chat with ${newChatWho}.`,
-      () => plugin.newAgentChat()
+      `Starts a chat with ${newChatWhere}.`,
+      startNewChat
     ),
     // A license without Copilot Teammates cannot make a teammate, so the window offers New teammate only when the feature is there.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
@@ -226,7 +261,7 @@ export async function createCopilotSearchHome(
       `new-chat-in:${project.id}`,
       <Folder className={ICON_CLASS} />,
       `New chat in ${project.name}`,
-      `Starts a chat with Copilot in ${project.name}.`,
+      `Starts a chat with ${newChatWho(homeTeammate, project.id)}.`,
       async () => {
         await plugin.activateAgentView(false, true);
         // The home moves a new chat to the project its next chat starts in, so the project is made that one first.

@@ -9,7 +9,7 @@ import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
 import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
 
-interface FrameStoryProps extends Omit<CopilotHomeFrameProps, "children"> {
+interface FrameStoryProps extends Omit<CopilotHomeFrameProps, "children" | "search"> {
   draft: string | null;
   chat: boolean;
 }

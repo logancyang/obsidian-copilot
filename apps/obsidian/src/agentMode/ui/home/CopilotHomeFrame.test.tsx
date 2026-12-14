@@ -26,6 +26,24 @@ describe("CopilotHomeFrame", () => {
       expect(screen.getByTestId("chat")).toBeTruthy();
     });
 
+    it("starts the top row with the search it is given, before Copilot settings, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", () => {
+      render(
+        <CopilotHomeFrame
+          showTopLine
+          onOpenSettings={jest.fn()}
+          search={<button type="button">Search chats, notes, actions</button>}
+        >
+          <div />
+        </CopilotHomeFrame>
+      );
+
+      expect(
+        screen
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      ).toEqual(["Search chats, notes, actions", "Copilot settings"]);
+    });
+
     it("puts Relevant notes in the top row just before Copilot settings (https://github.com/Brevilabs/obsidian-copilot-private/issues/1139)", () => {
       render(
         <CopilotHomeFrame
@@ -68,11 +86,12 @@ describe("CopilotHomeFrame", () => {
       ).toEqual(["Filter chats", "Copilot settings"]);
     });
 
-    it("orders the top row as the filter, Relevant notes, then Copilot settings", () => {
+    it("orders the top row as the search, the filter, Relevant notes, then Copilot settings", () => {
       render(
         <CopilotHomeFrame
           showTopLine
           onOpenSettings={jest.fn()}
+          search={<button type="button" aria-label="Search chats, notes, actions" />}
           filter={<button type="button" aria-label="Filter chats" />}
           relevantNotes={<button type="button" aria-label="Relevant notes" />}
         >
@@ -82,7 +101,12 @@ describe("CopilotHomeFrame", () => {
 
       expect(
         screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Filter chats", "Relevant notes", "Copilot settings"]);
+      ).toEqual([
+        "Search chats, notes, actions",
+        "Filter chats",
+        "Relevant notes",
+        "Copilot settings",
+      ]);
     });
 
     it("shows only the chat when the top row is off", () => {
