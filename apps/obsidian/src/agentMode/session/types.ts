@@ -55,6 +55,7 @@ export { EFFORT_LEVELS_ASCENDING } from "@/lib/model-effort";
 
 export interface ModelEntry {
   baseModelId: string;
+  resolvedModelId?: string;
   name: string;
   description?: string;
   provider: string | null;
@@ -127,6 +128,7 @@ export interface BackendState {
 
 export interface BackendModelInfo {
   modelId: string;
+  resolvedModelId?: string;
   name: string;
   description?: string;
 }

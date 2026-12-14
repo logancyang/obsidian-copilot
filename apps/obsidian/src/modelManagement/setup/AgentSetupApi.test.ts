@@ -400,6 +400,158 @@ describe("AgentSetupApi", () => {
       expect(h.enabledFor("claude")).toEqual([sonnetId]);
     });
 
+    it("upgrades legacy entries by unique name and follows the resolved IDs when the alias moves back with new labels (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        apiKey: null,
+        wireModelIds: ["fable", "claude-fable-5-1"],
+        autoEnrollModelIds: ["fable"],
+        fallbackDisplayNames: { fable: "Fable 5.2", "claude-fable-5-1": "Fable 5.1" },
+      });
+      const fable52 = h.configuredModelId(reg.providerId, "fable");
+      const fable51 = h.configuredModelId(reg.providerId, "claude-fable-5-1");
+
+      const flipped = await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["claude-fable-5-2", "fable"],
+        resolvedModelIds: { "claude-fable-5-2": "claude-fable-5-2", fable: "claude-fable-5-1" },
+        fallbackDisplayNames: { "claude-fable-5-2": "Fable 5.2", fable: "Fable 5.1" },
+      });
+
+      expect(h.models.get(fable52)?.info).toMatchObject({ resolvedModelId: "claude-fable-5-2" });
+      expect(flipped).toEqual({ added: [], removed: [] });
+      expect(h.configuredModelId(reg.providerId, "claude-fable-5-2")).toBe(fable52);
+      expect(h.configuredModelId(reg.providerId, "fable")).toBe(fable51);
+      expect(h.enabledFor("claude")).toEqual([fable52]);
+
+      await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["fable", "claude-fable-5-1"],
+        resolvedModelIds: { fable: "claude-fable-5-2", "claude-fable-5-1": "claude-fable-5-1" },
+        fallbackDisplayNames: { fable: "Latest", "claude-fable-5-1": "Earlier" },
+      });
+
+      expect(h.configuredModelId(reg.providerId, "fable")).toBe(fable52);
+      expect(h.configuredModelId(reg.providerId, "claude-fable-5-1")).toBe(fable51);
+      expect(h.enabledFor("claude")).toEqual([fable52]);
+    });
+
+    it("keeps the saved model's entry and adds the new model switched off when an alias moves to a newer model listed first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        apiKey: null,
+        wireModelIds: ["fable"],
+        resolvedModelIds: { fable: "claude-fable-5-2" },
+        fallbackDisplayNames: { fable: "Fable" },
+      });
+      const fable52 = h.configuredModelId(reg.providerId, "fable");
+
+      const result = await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["fable", "claude-fable-5-2"],
+        resolvedModelIds: { fable: "claude-fable-5-3", "claude-fable-5-2": "claude-fable-5-2" },
+        fallbackDisplayNames: { fable: "Fable", "claude-fable-5-2": "Fable 5.2" },
+      });
+
+      const fable53 = h.configuredModelId(reg.providerId, "fable");
+      expect(h.configuredModelId(reg.providerId, "claude-fable-5-2")).toBe(fable52);
+      expect(result).toEqual({ added: [fable53], removed: [] });
+      expect(h.enabledFor("claude")).toEqual([fable52]);
+    });
+
+    it("keeps default and opus separate when they resolve to the same model and opus moves (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        wireModelIds: ["default", "opus"],
+        autoEnrollModelIds: ["opus"],
+        resolvedModelIds: { default: "claude-opus-5", opus: "claude-opus-5" },
+      });
+      const [defaultId, opusId] = reg.configuredModelIds;
+      await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["opus", "claude-opus-5", "default"],
+        resolvedModelIds: {
+          opus: "claude-opus-5-5",
+          "claude-opus-5": "claude-opus-5",
+          default: "claude-opus-5",
+        },
+      });
+      expect(h.configuredModelId(reg.providerId, "default")).toBe(defaultId);
+      expect(h.configuredModelId(reg.providerId, "claude-opus-5")).toBe(opusId);
+      expect(h.enabledFor("claude")).toEqual([opusId]);
+    });
+
+    it("removes a vanished model and leaves its alias replacement off even with the same name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        wireModelIds: ["fable"],
+        resolvedModelIds: { fable: "claude-fable-5-2" },
+      });
+
+      const result = await h.api.syncAgentModels({
+        agentType: "claude",
+        wireModelIds: ["fable"],
+        resolvedModelIds: { fable: "claude-fable-5-3" },
+      });
+
+      expect(result).toEqual({
+        removed: reg.configuredModelIds,
+        added: [h.configuredModelId(reg.providerId, "fable")],
+      });
+      expect(h.enabledFor("claude")).toEqual([]);
+    });
+
+    it("retains the last resolved ID when an older CLI only reports the alias (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "claude",
+        providerType: "anthropic",
+        displayName: "Claude Code",
+        wireModelIds: ["fable"],
+        resolvedModelIds: { fable: "claude-fable-5-2" },
+      });
+      await h.api.syncAgentModels({ agentType: "claude", wireModelIds: ["fable"] });
+      expect(h.models.get(reg.configuredModelIds[0])?.info.resolvedModelId).toBe(
+        "claude-fable-5-2"
+      );
+      expect(h.enabledFor("claude")).toEqual(reg.configuredModelIds);
+    });
+
+    it("matches models by id when their names are not unique, so same-named models keep their own entries", async () => {
+      const h = makeHarness();
+      const reg = await h.api.registerAgentProvider({
+        agentType: "opencode",
+        providerType: "openai-compatible",
+        displayName: "OpenCode",
+        apiKey: null,
+        wireModelIds: ["a/sonnet", "b/sonnet"],
+        autoEnrollModelIds: ["a/sonnet"],
+        fallbackDisplayNames: { "a/sonnet": "Sonnet", "b/sonnet": "Sonnet" },
+      });
+      const aSonnet = h.configuredModelId(reg.providerId, "a/sonnet");
+
+      await h.api.syncAgentModels({
+        agentType: "opencode",
+        wireModelIds: ["b/sonnet", "a/sonnet"],
+        fallbackDisplayNames: { "a/sonnet": "Sonnet", "b/sonnet": "Sonnet" },
+      });
+
+      expect(h.configuredModelId(reg.providerId, "a/sonnet")).toBe(aSonnet);
+      expect(h.enabledFor("opencode")).toEqual([aSonnet]);
+    });
+
     it("removes a model the agent no longer reports and reports it as removed", async () => {
       const h = makeHarness();
       const reg = await h.api.registerAgentProvider({

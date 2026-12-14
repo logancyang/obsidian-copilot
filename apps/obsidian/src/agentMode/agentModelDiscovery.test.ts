@@ -162,6 +162,39 @@ describe("agentModelDiscovery", () => {
       unsub();
     });
 
+    it("registers the resolved ID and syncs when only the alias target changes (https://github.com/Brevilabs/obsidian-copilot-private/issues/1125)", async () => {
+      mockDescriptors = [makeDescriptor({ id: "claude" })];
+      const m = makeManagerFake();
+      const a = makeApiFake();
+      const catalog = (resolvedModelId: string) => ({
+        availableModels: [
+          {
+            baseModelId: "fable",
+            resolvedModelId,
+            name: "Fable",
+            provider: null,
+            effortOptions: [],
+          },
+        ],
+      });
+      m.setCatalog("claude", catalog("claude-fable-5-2"));
+      const unsub = wireAgentModelDiscovery(makePlugin(a.api), m.manager);
+      await waitForDiscoveryLog("first enrollment for claude");
+      expect(a.registerAgentProvider.mock.calls[0][0]).toMatchObject({
+        wireModelIds: ["fable"],
+        resolvedModelIds: { fable: "claude-fable-5-2" },
+      });
+
+      m.setCatalog("claude", catalog("claude-fable-5-1"));
+      m.emit();
+      await waitFor(() => expect(a.syncAgentModels).toHaveBeenCalledTimes(1));
+      expect(a.syncAgentModels.mock.calls[0][0]).toMatchObject({
+        wireModelIds: ["fable"],
+        resolvedModelIds: { fable: "claude-fable-5-1" },
+      });
+      unsub();
+    });
+
     it("leaves a model with an empty reported name out of the fallback display names", async () => {
       mockDescriptors = [makeDescriptor({ id: "codex" })];
       const m = makeManagerFake();
@@ -271,6 +304,7 @@ describe("agentModelDiscovery", () => {
         wireModelIds: ["gpt-5", "gpt-5.5"],
         fallbackDisplayNames: { "gpt-5": "gpt-5", "gpt-5.5": "gpt-5.5" },
         fallbackDescriptions: {},
+        resolvedModelIds: {},
       });
       unsub();
     });

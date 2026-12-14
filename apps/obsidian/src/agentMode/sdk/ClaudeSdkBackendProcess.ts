@@ -773,6 +773,9 @@ export class ClaudeSdkBackendProcess implements BackendProcess {
             currentModelId: seedModel,
             availableModels: catalog.map((m) => ({
               modelId: m.value,
+              // The SDK's default choice follows its recommendation and needs its own toggle.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1125
+              resolvedModelId: m.value === "default" ? undefined : m.resolvedModel,
               name: m.displayName,
               description: m.description,
             })),

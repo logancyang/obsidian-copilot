@@ -29,9 +29,7 @@ export function wireAgentModelDiscovery(
     const reported = reportedModels(catalog);
     if (reported === null) return;
 
-    const signature = reported
-      .map((r) => `${r.wireId}\t${r.name}\t${r.description ?? ""}`)
-      .join("\n");
+    const signature = JSON.stringify(reported);
     if (lastEnrolled.get(descriptor.id) === signature) return;
 
     const prior = inFlight.get(descriptor.id) ?? Promise.resolve();
@@ -77,9 +75,12 @@ async function enrollBackend(
   const wireModelIds =
     descriptor.id === "opencode" ? suppressManagedOpencode(api, reportedWireIds) : reportedWireIds;
 
+  const resolvedModelIds: Record<string, string> = {};
   const fallbackDisplayNames: Record<string, string> = {};
   const fallbackDescriptions: Record<string, string> = {};
   for (const r of reported) {
+    // A Claude alias can change targets while its label stays the same. https://github.com/Brevilabs/obsidian-copilot-private/issues/1125
+    if (r.resolvedModelId) resolvedModelIds[r.wireId] = r.resolvedModelId;
     if (r.name) fallbackDisplayNames[r.wireId] = r.name;
     if (r.description) fallbackDescriptions[r.wireId] = r.description;
   }
@@ -96,13 +97,15 @@ async function enrollBackend(
     .listByOrigin("agent")
     .find((p) => p.origin.kind === "agent" && p.origin.agentType === agentType);
 
+  const models = {
+    agentType,
+    wireModelIds,
+    resolvedModelIds,
+    fallbackDisplayNames,
+    fallbackDescriptions,
+  };
   if (existing) {
-    await api.setup.agent.syncAgentModels({
-      agentType,
-      wireModelIds,
-      fallbackDisplayNames,
-      fallbackDescriptions,
-    });
+    await api.setup.agent.syncAgentModels(models);
     return;
   }
 
@@ -114,14 +117,11 @@ async function enrollBackend(
   );
 
   const result = await api.setup.agent.registerAgentProvider({
-    agentType,
+    ...models,
     providerType: PROVIDER_TYPE_BY_AGENT[agentType],
     displayName: descriptor.displayName,
     apiKey: null,
-    wireModelIds,
     autoEnrollModelIds,
-    fallbackDisplayNames,
-    fallbackDescriptions,
   });
 
   logInfo(
@@ -155,6 +155,7 @@ export function buildManagedOpencodeProviderIds(
 
 interface ReportedModel {
   wireId: string;
+  resolvedModelId?: string;
   name: string;
   description?: string;
 }
@@ -165,6 +166,7 @@ function reportedModels(
   if (!catalog?.availableModels) return null;
   return catalog.availableModels.map((m) => ({
     wireId: m.baseModelId,
+    resolvedModelId: m.resolvedModelId,
     name: m.name,
     description: m.description,
   }));
