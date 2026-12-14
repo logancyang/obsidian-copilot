@@ -30,14 +30,14 @@ describe("CustomAgentsUpsell", () => {
   });
 
   describe("CustomAgentsUpsellContent()", () => {
-    it("says what a teammate is for, that it is a preview for Supporters, and lists three things teammates do", () => {
+    it("says what a teammate is for, that it is only available for Plus users, and lists three things teammates do", () => {
       const { container } = renderContent(
         <CustomAgentsUpsellContent medium="custom_agent_dialog" onClose={jest.fn()} video={null} />
       );
 
       expect(
         screen.getByText(
-          "Make a teammate for each kind of work you do, like an editor for your drafts, a researcher for your sources or a planner for your weekly review. Each one has its own instructions and memory. Copilot Teammates is a preview for Supporters."
+          "Make a teammate for each kind of work you do, like an editor for your drafts, a researcher for your sources or a planner for your weekly review. Each one has its own instructions and memory. Copilot Teammates is only available for Plus users."
         )
       ).toBeTruthy();
       expect(Array.from(container.querySelectorAll("li"), (li) => li.textContent)).toEqual([
@@ -118,12 +118,12 @@ describe("CustomAgentsUpsell", () => {
       }
     );
 
-    it("opens the license key field in settings from Already a Supporter and closes", () => {
+    it("opens the license key field in settings from Already have Plus and closes", () => {
       const onClose = jest.fn();
       renderContent(<CustomAgentsUpsellContent medium="custom_agent_dialog" onClose={onClose} />);
 
       fireEvent.click(
-        screen.getByRole("button", { name: "Already a Supporter? Enter your license key" })
+        screen.getByRole("button", { name: "Already have Plus? Enter your license key" })
       );
 
       expect(openCopilotSettings).toHaveBeenCalledWith(expect.anything(), window, "basic");

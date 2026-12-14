@@ -35,7 +35,7 @@ function entry(
 }
 
 const LAUNCH_NOTES: readonly RelevantNoteEntry[] = [
-  entry("Launch/Pricing page.md", 0.82, { hasOutgoingLinks: true }),
+  entry("Launch/Pricing page.md", 0.824, { hasOutgoingLinks: true, hasBacklinks: true }),
   entry("Launch/Announcement.md", 0.77, { hasBacklinks: true }),
   entry("Interviews/Interview notes: churned users.md", 0.64),
   entry("Daily/2026-12-07.md", 0.58),

@@ -15,7 +15,7 @@ import type {
 import { CustomConnectorModal } from "@/connectors/ui/CustomConnectorModal";
 import {
   ensureConnectorsEntitlement,
-  useIsConnectorsEnabled,
+  useIsConnectorsEnabledWithRecheck,
 } from "@/connectors/connectorsEntitlement";
 import type { LoginOutcome } from "@/connectors/oauth/connectorAuth";
 import type { ServiceToolInfo } from "@/connectors/connectorTools";
@@ -34,7 +34,7 @@ import { labelledName } from "@/connectors/ui/testing/labelledName";
 
 jest.mock("@/connectors/connectorsEntitlement", () => ({
   ensureConnectorsEntitlement: jest.fn(),
-  useIsConnectorsEnabled: jest.fn(),
+  useIsConnectorsEnabledWithRecheck: jest.fn(),
 }));
 jest.mock("@/components/modals/ConfirmModal", () => ({
   ConfirmModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
@@ -43,7 +43,7 @@ jest.mock("@/connectors/ui/CustomConnectorModal", () => ({
   CustomConnectorModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
 }));
 
-const mockedEnabled = jest.mocked(useIsConnectorsEnabled);
+const mockedEnabled = jest.mocked(useIsConnectorsEnabledWithRecheck);
 const mockedEnsure = jest.mocked(ensureConnectorsEntitlement);
 const MockedConfirmModal = jest.mocked(ConfirmModal);
 const MockedCustomConnectorModal = jest.mocked(CustomConnectorModal);
@@ -215,12 +215,12 @@ describe("ConnectorsSettings", () => {
       expect(screen.getByText("Connectors are available on desktop.")).toBeTruthy();
     });
 
-    it("shows the Supporter upsell instead of the list when the entitlement is missing", () => {
+    it("shows the Plus upsell instead of the list when the entitlement is missing", () => {
       mockedEnabled.mockReturnValue(false);
       renderSettings(fakeManager([LINEAR_NEEDS_LOGIN]).manager);
 
       expect(
-        screen.getByRole("heading", { name: /Connectors is a preview for Supporters/ })
+        screen.getByRole("heading", { name: /Connectors is only available for Plus users/ })
       ).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
     });
@@ -232,12 +232,12 @@ describe("ConnectorsSettings", () => {
       expect(screen.getByRole("listitem", { name: "Linear" })).toBeTruthy();
     });
 
-    it("takes a Supporter to the license key on the Basic tab", () => {
+    it("takes a Plus user to the license key on the Basic tab", () => {
       mockedEnabled.mockReturnValue(false);
       renderSettings(fakeManager([]).manager);
 
       fireEvent.click(
-        screen.getByRole("button", { name: "Already a Supporter? Enter your license key" })
+        screen.getByRole("button", { name: "Already have Plus? Enter your license key" })
       );
 
       expect(screen.getByRole("status", { name: "Selected tab" }).textContent).toBe("basic");
@@ -279,7 +279,7 @@ describe("ConnectorsSettings", () => {
       expect(mockedEnsure).toHaveBeenCalledTimes(1);
     });
 
-    it("starts no login when the entitlement check says the user isn't a Supporter", async () => {
+    it("starts no login when the entitlement check says the user doesn't have Plus", async () => {
       mockedEnsure.mockResolvedValue(false);
       const { manager } = fakeManager([LINEAR_NEEDS_LOGIN]);
       renderSettings(manager);
@@ -543,7 +543,7 @@ describe("ConnectorsSettings", () => {
       expect(custom.add).toHaveBeenCalledWith(parsed.connectors);
     });
 
-    it("opens no Add dialog when the entitlement check says the user isn't a Supporter", async () => {
+    it("opens no Add dialog when the entitlement check says the user doesn't have Plus", async () => {
       mockedEnsure.mockResolvedValue(false);
       renderSettings(fakeManager([]).manager);
 

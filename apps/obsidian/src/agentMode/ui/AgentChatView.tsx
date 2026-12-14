@@ -532,7 +532,8 @@ export function AgentChatView({
                       }
                       onOpenChatNote={handleOpenChatNote}
                       onReportError={handleReportError}
-                      onNewChat={handleNewChat}
+                      // A chat with a top bar already offers New chat beside Chats. https://github.com/Brevilabs/obsidian-copilot-private/issues/1154
+                      onNewChat={topBar ? undefined : handleNewChat}
                       onSaveAsNote={handleSaveAsNote}
                       usageMeter={<AgentContextMeter backend={backend} />}
                       tasksIndicator={

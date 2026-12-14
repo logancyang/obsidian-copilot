@@ -32,7 +32,7 @@ Asking a teammate from a chat with `@`: the teammate you asked works in the back
 
 ## Driving it
 
-All of these need a Supporter license and at least two teammates in the vault, one of them Maya.
+All of these need a Plus license and at least two teammates in the vault, one of them Maya.
 
 - Ask: in a chat with another teammate, send `@Maya what do you think of this plan? Six features in 90 seconds.` The teammate you are chatting with answers in one line and its reply ends; Send is available again.
 - Cards: after sending the mention, the reply shows `Asking` with Maya's face and name, then `Messaged`. Nothing shows under the message that asked, and no clock shows anywhere. When Maya's reply comes back, the new reply starts with `Message from` and her face and name, with none of her words.
@@ -58,7 +58,7 @@ All of these need a Supporter license and at least two teammates in the vault, o
 
 ## Gotchas
 
-- Without a Supporter license, `@<name>` is plain text to the chat.
+- Without a Plus license, `@<name>` is plain text to the chat.
 - The teammate you asked never changes its instruction, whatever the mode. A rule it saves applies from its next chat, as in its own chat; mentioning it again in the same chat continues a conversation that started with its earlier memory.
 - Maya's work can be viewed only while Obsidian keeps her chat open: after a restart, or once the chat that asked her was shut down, the conversation says her steps are no longer available, with what she sent back, such as her question and her reply, below the note, until mentioning her again continues her conversation. Work that sent nothing back shows the note alone.
 - The teammate you asked works in a chat no list shows: not in the [chat tabs](chat-tabs.md) or Recent chats.

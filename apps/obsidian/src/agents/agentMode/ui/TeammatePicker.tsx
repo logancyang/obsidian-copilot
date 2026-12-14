@@ -40,7 +40,7 @@ export interface TeammatePickerProps {
 type TeammateLock = "license" | "setup";
 
 const LOCK_LABEL: Record<TeammateLock, string> = {
-  license: "Supporter preview",
+  license: "Plus only",
   setup: "Needs setup",
 };
 

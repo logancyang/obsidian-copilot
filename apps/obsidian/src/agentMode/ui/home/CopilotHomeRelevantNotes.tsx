@@ -81,7 +81,7 @@ export function RelevantNotesListButton({
             setOpen(false);
             onOpenPane();
           }}
-          className="clickable-icon tw-flex tw-h-8 tw-w-full tw-shrink-0 tw-items-center tw-justify-start tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&_svg]:tw-opacity-100"
+          className="clickable-icon tw-flex tw-h-8 tw-w-full tw-shrink-0 tw-items-center tw-justify-start tw-gap-2 tw-rounded-[6px] tw-px-[18px] tw-py-0 tw-text-ui-small tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&_svg]:tw-opacity-100"
         >
           <Link className="tw-size-3.5 tw-shrink-0" />
           Open in separate pane

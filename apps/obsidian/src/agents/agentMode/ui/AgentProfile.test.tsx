@@ -336,7 +336,7 @@ describe("AgentProfile", () => {
         access: "plus-without-custom-agents",
       },
     ] as const)(
-      `shows the same locked profile for $license: the valid Supporter license banner with Enter license key, a model that can't change and Delete but no New chat, and still deletes the agent and archives its chats (${LOCKED_ISSUE})`,
+      `shows the same locked profile for $license: the valid Plus license banner with Enter license key, a model that can't change and Delete but no New chat, and still deletes the agent and archives its chats (${LOCKED_ISSUE})`,
       async ({ access }) => {
         jest.mocked(AgentDeleteModal).mockClear();
         archivedChats.mockClear();
@@ -344,12 +344,8 @@ describe("AgentProfile", () => {
 
         await act(() => setCustomAgentsAccess(access));
 
-        expect(
-          screen.getByText("Coco can't chat without a valid Supporter license.")
-        ).not.toBeNull();
-        expect(
-          screen.getByText("Locked until you enter a valid Supporter license key")
-        ).not.toBeNull();
+        expect(screen.getByText("Coco can't chat without a valid Plus license.")).not.toBeNull();
+        expect(screen.getByText("Locked until you enter a valid Plus license key")).not.toBeNull();
         expect(screen.getByRole("button", { name: "Enter license key" })).not.toBeNull();
         expect(screen.queryByRole("button", { name: "New chat with Coco" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Rename Coco" })).toBeNull();

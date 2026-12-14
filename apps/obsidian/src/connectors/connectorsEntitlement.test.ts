@@ -2,6 +2,7 @@ import {
   ensureConnectorsEntitlement,
   isConnectorsEnabled,
   useIsConnectorsEnabled,
+  useIsConnectorsEnabledWithRecheck,
 } from "@/connectors/connectorsEntitlement";
 import { verifyEntitlement, type EntitlementFeature } from "@/entitlement";
 import { verifyCachedEntitlement } from "@/plusUtils";
@@ -48,7 +49,7 @@ describe("connectorsEntitlement", () => {
   describe("isConnectorsEnabled()", () => {
     it.each([
       {
-        who: "a Supporter whose token carries connectors",
+        who: "a Plus user whose token carries connectors",
         features: ["connectors"],
         expected: true,
       },
@@ -79,8 +80,60 @@ describe("connectorsEntitlement", () => {
     });
   });
 
+  describe("useIsConnectorsEnabledWithRecheck()", () => {
+    const RECHECK_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1155";
+
+    it(`asks the server for a fresh license once when Connectors shows locked, and unlocks when the new token grants connectors (${RECHECK_ISSUE})`, async () => {
+      await storeToken(["multi_agent"]);
+      let check: Promise<unknown> = Promise.resolve();
+      mockValidateLicenseKey.mockImplementation(() => {
+        check = (async () => {
+          mockSignedClaims(["multi_agent", "connectors"]);
+          setSettings({ entitlementToken: "fresh-entitlement-token" });
+          await verifyCachedEntitlement();
+          return { isValid: true };
+        })();
+        return check;
+      });
+      const app = {} as never;
+
+      const { result, rerender } = renderHook(() => useIsConnectorsEnabledWithRecheck(app));
+      rerender();
+      await act(() => check);
+
+      expect(mockValidateLicenseKey).toHaveBeenCalledTimes(1);
+      expect(mockValidateLicenseKey).toHaveBeenCalledWith(app, { trigger: "refresh" });
+      expect(result.current).toBe(true);
+    });
+
+    it(`keeps Connectors locked when the fresh license still lacks connectors (${RECHECK_ISSUE})`, async () => {
+      await storeToken(["multi_agent"]);
+      const check = Promise.resolve({ isValid: true });
+      mockValidateLicenseKey.mockReturnValue(check);
+
+      const { result } = renderHook(() => useIsConnectorsEnabledWithRecheck({} as never));
+      await act(() => check);
+
+      expect(result.current).toBe(false);
+    });
+
+    it.each([
+      { state: "unlocked", features: ["connectors"], verify: true },
+      { state: "still verifying its stored token", features: ["connectors"], verify: false },
+    ] as const)(
+      "sends no license check while Connectors is $state",
+      async ({ features, verify }) => {
+        await storeToken([...features], verify);
+
+        renderHook(() => useIsConnectorsEnabledWithRecheck({} as never));
+
+        expect(mockValidateLicenseKey).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   describe("ensureConnectorsEntitlement()", () => {
-    it("allows a Supporter and reports the license check with the connectors trigger", async () => {
+    it("allows a Plus user and reports the license check with the connectors trigger", async () => {
       await storeToken(["connectors"]);
       const app = {} as never;
 
