@@ -21,9 +21,9 @@ Choose **Notes** to see recently edited files or search for a note. **All** also
 
 AI boost is optional and **off by default**. With Miyo connected, you can change it at the bottom of the **Notes** tab, even before typing. In **All**, the same control appears beside the **Notes** heading when your search finds notes.
 
-Choose **AI boost is off** to see what Copilot sends before you decide. If you have Plus, choose **Turn on AI boost** to apply it to your current search and future note searches. Otherwise, you can choose **Upgrade to Plus**. Buying Plus alone leaves boost off.
+Choose **Turn on AI boost** to see what Copilot sends before you decide. If you have Plus, confirm in the dialog to apply AI boost to your current search and future note searches. Otherwise, you can choose **Upgrade to Plus**. Buying Plus alone leaves boost off.
 
-To stop scoring, select **AI boost** with the colored star. It turns off immediately, without a confirmation dialog. The label changes to **AI boost is off** and the same search refreshes without percentages. Your choice applies to this vault on this device.
+To stop scoring, select **AI boost** with the colored star. It turns off immediately, without a confirmation dialog. The **Turn on AI boost** button returns and the same search refreshes without percentages. Your choice applies to this vault on this device.
 
 ## What gets shared
 

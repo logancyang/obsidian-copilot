@@ -487,6 +487,7 @@ export const NotesWithMiyoBoostOff: StoryObj<CopilotSearchDialogProps> = {
 };
 
 export const BoostOff: StoryObj<CopilotSearchDialogProps> = {
+  name: "All · AI boost off",
   args: {
     ...homeArgs("all", "launch", [
       {
@@ -516,6 +517,7 @@ export const AllRecentsWithoutMiyo: StoryObj<CopilotSearchDialogProps> = {
 };
 
 export const NewHomeAll: StoryObj<CopilotSearchDialogProps> = {
+  name: "All · AI boost on",
   args: homeArgs("all", "launch", LAUNCH_GROUPS),
 };
 
@@ -535,6 +537,7 @@ export const NewHomeNotesNothingTyped: StoryObj<CopilotSearchDialogProps> = {
     ...homeArgs("notes", "", [
       { heading: "Recently edited", content: { notes: RECENTLY_EDITED_WITH_TIMES } },
     ]),
+    boost: BOOST_OFF,
     activeIndex: 1,
   },
 };

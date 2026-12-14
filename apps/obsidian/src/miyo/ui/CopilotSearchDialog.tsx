@@ -1,16 +1,7 @@
 import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
 import { MiyoLogo } from "@/miyo/ui/MiyoLogo";
 import { cn } from "@/lib/utils";
-import {
-  Archive,
-  ArrowRight,
-  CircleX,
-  File,
-  LoaderCircle,
-  Search,
-  Sparkles,
-  Info,
-} from "lucide-react";
+import { Archive, ArrowRight, CircleX, File, LoaderCircle, Search, Sparkles } from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
@@ -364,18 +355,18 @@ function BoostButton({ enabled, onClick }: BoostButtonProps) {
       aria-pressed={enabled}
       onClick={onClick}
       className={cn(
-        "clickable-icon tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-smaller",
+        "clickable-icon tw-flex tw-shrink-0 tw-cursor-pointer tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-smaller tw-font-medium focus-visible:tw-ring-2 focus-visible:tw-ring-ring",
         enabled
-          ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-font-medium tw-text-accent"
-          : "tw-text-muted hover:tw-text-normal"
+          ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-text-accent"
+          : "tw-border tw-border-solid tw-border-border-hover tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal"
       )}
     >
       <Sparkles
         aria-hidden="true"
         className={cn("tw-size-3.5", enabled && "tw-fill-current tw-text-accent")}
       />
-      {enabled ? "AI boost" : "AI boost is off"}
-      {!enabled && <Info aria-hidden="true" className="tw-size-3.5" />}
+      {enabled ? "AI boost" : "Turn on AI boost"}
+      {!enabled && <ArrowRight aria-hidden="true" className="tw-size-3.5" />}
     </button>
   );
 }
