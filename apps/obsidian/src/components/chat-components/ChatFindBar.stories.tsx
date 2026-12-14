@@ -15,6 +15,10 @@ export default meta;
 
 export const Matches: StoryObj<Props> = {};
 
+export const FourDigits: StoryObj<Props> = {
+  args: { find: chatFind({ query: "quoted fields with commas", current: 999, total: 1000 }) },
+};
+
 export const NoResults: StoryObj<Props> = {
   args: { find: chatFind({ query: "parquet", current: -1, total: 0 }) },
 };

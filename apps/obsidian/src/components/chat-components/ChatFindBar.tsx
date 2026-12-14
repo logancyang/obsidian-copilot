@@ -41,17 +41,22 @@ export function ChatFindBar({ find }: ChatFindBarProps) {
       onKeyDown={handleKeyDown}
       className="tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-gap-1 tw-bg-primary tw-px-2 tw-duration-150 tw-animate-in tw-slide-in-from-top-full motion-reduce:tw-animate-none"
     >
-      <Input
-        ref={inputRef}
-        label="Find in chat"
-        placeholder="Find in chat"
-        value={query}
-        onChange={(event) => find.setQuery(event.target.value)}
-        className="!tw-h-7 tw-min-w-0 tw-flex-1"
-      />
-      <span aria-live="polite" className="tw-shrink-0 tw-text-xs tw-tabular-nums tw-text-muted">
-        {findStatus(query, current, total)}
-      </span>
+      <div className="tw-relative tw-min-w-0 tw-flex-1">
+        <Input
+          ref={inputRef}
+          label="Find in chat"
+          placeholder="Find in chat"
+          value={query}
+          onChange={(event) => find.setQuery(event.target.value)}
+          className="!tw-h-7 !tw-pl-2 !tw-pr-24 placeholder-shown:!tw-pr-3"
+        />
+        <span
+          aria-live="polite"
+          className="tw-pointer-events-none tw-absolute tw-inset-y-0 tw-right-2 tw-flex tw-items-center tw-whitespace-nowrap tw-text-xs tw-tabular-nums tw-text-muted"
+        >
+          {findStatus(query, current, total)}
+        </span>
+      </div>
       <Button
         variant="ghost2"
         size="icon"
