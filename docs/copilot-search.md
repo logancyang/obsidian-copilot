@@ -21,7 +21,7 @@ AI boost is optional and **off by default**. With Miyo connected, you can change
 
 Choose **AI boost is off** to see what Copilot sends before you decide. If you have Plus, choose **Turn on AI boost** to apply it to your current search and future note searches. Otherwise, you can choose **Upgrade to Plus**. Buying Plus alone leaves boost off.
 
-To stop scoring, select **AI boost** with the colored star. The label changes to **AI boost is off**. Your choice applies to this vault on this device. You can keep searching with Miyo either way.
+To stop scoring, select **AI boost** with the colored star. It turns off immediately, without a confirmation dialog. The label changes to **AI boost is off** and the same search refreshes without percentages. Your choice applies to this vault on this device.
 
 ## What gets shared
 

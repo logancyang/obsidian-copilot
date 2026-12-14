@@ -15,7 +15,9 @@ describe("SearchBoostModal", () => {
             /Your search text, file details, and note excerpts are sent to Brevilabs/
           )
         ).toBeTruthy();
-        expect(screen.getByText("You can turn off AI boost in search at any time.")).toBeTruthy();
+        expect(
+          screen.getByText("Select the AI boost badge in search to turn it off at any time.")
+        ).toBeTruthy();
         expect(screen.queryByText("What leaves your device")).toBeNull();
         expect(screen.queryByText("AI boost for Copilot Plus")).toBeNull();
         expect(

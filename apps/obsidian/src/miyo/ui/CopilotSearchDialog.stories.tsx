@@ -541,6 +541,18 @@ export const NewHomeNotesNothingTyped: StoryObj<CopilotSearchDialogProps> = {
 
 export const NewHomeNotes: StoryObj<CopilotSearchDialogProps> = {
   args: homeArgs("notes", "launch", [{ heading: null, content: { notes: LAUNCH_NOTES } }]),
+  render: function TurnOffBoost(args) {
+    const [enabled, setEnabled] = React.useState(true);
+    return (
+      <SizedDialog
+        {...meta.args}
+        {...args}
+        {...(enabled
+          ? { boost: { enabled, onClick: () => setEnabled(false) } }
+          : NotesWithMiyoBoostOff.args)}
+      />
+    );
+  },
 };
 
 export const NewHomeChatsNothingTyped: StoryObj<CopilotSearchDialogProps> = {

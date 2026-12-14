@@ -6,6 +6,7 @@ import {
   type CopilotSearchGroup,
   type CopilotSearchRow,
   CopilotSearchSetupDialog,
+  NoteScore,
 } from "@/miyo/ui/CopilotSearchDialog";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
@@ -96,6 +97,23 @@ describe("CopilotSearchDialog", () => {
     Element.prototype.scrollIntoView = jest.fn();
   });
 
+  describe("NoteScore()", () => {
+    it("renders strong scores in green, possible matches in yellow and weak scores in muted text", () => {
+      render(
+        <>
+          <NoteScore percent={91} tone="strong" />
+          <NoteScore percent={62} tone="possible" />
+          <NoteScore percent={30} tone="weak" />
+        </>
+      );
+
+      const [strong, possible, weak] = ["91%", "62%", "30%"].map((text) => screen.getByText(text));
+      expect(strong.classList.contains("tw-text-success")).toBe(true);
+      expect(possible.classList.contains("tw-text-[color:var(--color-yellow)]")).toBe(true);
+      expect(weak.classList.contains("tw-text-muted")).toBe(true);
+    });
+  });
+
   describe("CopilotSearchDialog()", () => {
     it("shows each result as its name, a type badge for files that are not Markdown notes and the AI score, over its folder, with no snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", () => {
       renderDialog();
@@ -105,21 +123,6 @@ describe("CopilotSearchDialog", () => {
         [["Q3 freight invoices", "PDF", "66%"], ["Docs"]],
         [["Inbox"]],
       ]);
-    });
-
-    it("colors the AI score by its tone, keeping a weak score in the muted text color", () => {
-      renderDialog({
-        rows: [
-          { ...ROWS[0], score: { percent: 91, tone: "strong" } },
-          { ...ROWS[1], score: { percent: 62, tone: "possible" } },
-          { ...ROWS[2], score: { percent: 30, tone: "weak" } },
-        ],
-      });
-
-      const [strong, possible, weak] = ["91%", "62%", "30%"].map((text) => screen.getByText(text));
-      expect(strong.classList.contains("tw-text-success")).toBe(true);
-      expect(possible.classList.contains("tw-text-[color:var(--color-yellow)]")).toBe(true);
-      expect(weak.classList.contains("tw-text-muted")).toBe(true);
     });
 
     it("marks the highlighted row as the selected option of a labelled search combobox", () => {

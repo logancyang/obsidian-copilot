@@ -1,46 +1,47 @@
 import { Button } from "@/components/ui/button";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { cn } from "@/lib/utils";
+import { NoteScore } from "@/miyo/ui/CopilotSearchDialog";
 import { FileText, Search, Sparkles } from "lucide-react";
 import React, { useId } from "react";
 
 const EXAMPLE_LIST = "tw-m-0 tw-list-none tw-p-0 tw-text-muted";
-const EXAMPLE_ROW = "tw-flex tw-min-h-7 tw-items-center tw-gap-1.5 tw-rounded-md tw-px-2";
-const EXAMPLE_ICON = "tw-hidden tw-size-3.5 tw-shrink-0 @[20rem]/example:tw-block";
+const EXAMPLE_ROW =
+  "tw-flex tw-min-h-7 tw-items-center tw-rounded-md tw-px-0.5 @[24rem]/example:tw-gap-1.5 @[24rem]/example:tw-px-2";
 
 function BoostExample() {
   const before = useId();
   const boosted = useId();
-  const otherNotes = ["Launch ideas", "Launch video"].map((title) => (
-    <li key={title} className={EXAMPLE_ROW}>
-      <FileText aria-hidden="true" className={EXAMPLE_ICON} />
-      {title}
-    </li>
+  const [ideas, video, dates] = ["Launch ideas", "Launch video", "Release dates"].map((title) => (
+    <React.Fragment key={title}>
+      <FileText
+        aria-hidden="true"
+        className="tw-hidden tw-size-3.5 tw-shrink-0 @[24rem]/example:tw-block"
+      />
+      <span className="tw-truncate">{title}</span>
+    </React.Fragment>
   ));
   return (
     <figure className="tw-m-0 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-gradient-to-tr tw-from-purple-rgb/10 tw-via-transparent tw-to-cyan-rgb/10 tw-p-3 tw-@container/example">
       <figcaption className="tw-mb-3 tw-flex tw-items-center tw-gap-2 tw-rounded-lg tw-bg-primary tw-px-3 tw-py-2 tw-text-normal tw-shadow-sm">
         <Search aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-muted" />
         When do we launch?
-        <span className="tw-ml-auto tw-text-ui-smaller tw-text-muted">Example</span>
       </figcaption>
-      <div className="tw-grid tw-grid-cols-[1fr_14%_1fr] tw-items-center tw-gap-y-1 tw-text-ui-smaller @[20rem]/example:tw-text-ui-small">
-        <div id={before} className="tw-px-2 tw-font-medium tw-text-muted">
+      <div className="tw-grid tw-grid-cols-[minmax(0,1fr)_10%_minmax(0,1.4fr)] tw-items-center tw-gap-y-1 tw-text-ui-smaller @[24rem]/example:tw-grid-cols-[1fr_14%_1fr] @[24rem]/example:tw-text-ui-small">
+        <div id={before} className="tw-px-1 tw-font-medium tw-text-muted @[24rem]/example:tw-px-2">
           Before
         </div>
         <div
           id={boosted}
-          className="tw-col-start-3 tw-flex tw-items-center tw-gap-1.5 tw-px-2 tw-font-semibold tw-text-accent"
+          className="tw-col-start-3 tw-flex tw-items-center tw-gap-1.5 tw-px-1 tw-font-semibold tw-text-accent @[24rem]/example:tw-px-2"
         >
           <Sparkles aria-hidden="true" className="tw-size-3.5 tw-fill-current" />
           AI boost
         </div>
         <ol aria-labelledby={before} className={EXAMPLE_LIST}>
-          {otherNotes}
-          <li className={cn(EXAMPLE_ROW, "tw-bg-modifier-hover tw-text-normal")}>
-            <FileText aria-hidden="true" className={EXAMPLE_ICON} />
-            Release dates
-          </li>
+          <li className={EXAMPLE_ROW}>{ideas}</li>
+          <li className={EXAMPLE_ROW}>{video}</li>
+          <li className={cn(EXAMPLE_ROW, "tw-bg-modifier-hover tw-text-normal")}>{dates}</li>
         </ol>
         <svg
           aria-hidden="true"
@@ -59,13 +60,20 @@ function BoostExample() {
           <li
             className={cn(
               EXAMPLE_ROW,
-              "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-font-semibold tw-text-normal"
+              "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-font-semibold tw-text-normal [&_svg]:tw-text-accent"
             )}
           >
-            <FileText aria-hidden="true" className={cn(EXAMPLE_ICON, "tw-text-accent")} />
-            Release dates
+            {dates}
+            <NoteScore percent={96} tone="strong" />
           </li>
-          {otherNotes}
+          <li className={EXAMPLE_ROW}>
+            {ideas}
+            <NoteScore percent={64} tone="possible" />
+          </li>
+          <li className={EXAMPLE_ROW}>
+            {video}
+            <NoteScore percent={28} tone="weak" />
+          </li>
         </ol>
       </div>
     </figure>
@@ -94,7 +102,7 @@ export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPrompt
           Learn what gets shared
         </a>
       </div>
-      <div>You can turn off AI boost in search at any time.</div>
+      <div>Select the AI boost badge in search to turn it off at any time.</div>
       <div className="tw-flex tw-flex-wrap tw-justify-end tw-gap-2">
         <Button variant="secondary" onClick={onClose}>
           Keep off

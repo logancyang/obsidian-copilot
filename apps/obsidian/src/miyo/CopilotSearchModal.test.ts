@@ -784,23 +784,29 @@ describe("CopilotSearchModal", () => {
         await searchAndWait(reopened, "launch");
         expect(booster.rerank).toHaveBeenCalledTimes(1);
       });
-      it("turns boost off in one click and stops ranking in Notes and All (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+      it("turns boost off without a dialog and restores unscored results for the same query in Notes and All (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();
         jest.mocked(app.saveLocalStorage).mockImplementation((_key, v) => {
           jest.mocked(app.loadLocalStorage).mockReturnValue(v);
         });
-        const booster = idleBooster();
+        const booster = boosterAnswering(
+          Promise.resolve([scored("Release dates.md", 0.96), scored("Launch ideas.md", 0.64)])
+        );
         const modal = openModal(
-          jest.fn().mockResolvedValue([match("Launch.md")]),
+          jest.fn().mockResolvedValue([match("Launch ideas.md"), match("Release dates.md")]),
           booster,
           app,
           [],
           homeWith()
         );
         await searchAndWait(modal, "launch");
-        expect(booster.rerank).toHaveBeenCalledTimes(1);
+        expect(groups(modal)[0]).toEqual(["Notes", "Release dates96%", "Launch ideas64%"]);
         fireEvent.click(dialog(modal).getByRole("button", { name: "AI boost" }));
+        await typeAndWait(modal, "launch");
+        expect(mockPrompt).not.toHaveBeenCalled();
+        expect(groups(modal)[0]).toEqual(["Notes", "Launch ideas", "Release dates"]);
         pickType(modal, "Notes");
+        expect(shown(modal)).toEqual(["Launch ideas", "Release dates"]);
         await searchAndWait(modal, "updated");
         expect(dialog(modal).getByRole("button", { name: "AI boost is off" })).toBeTruthy();
         expect(booster.rerank).toHaveBeenCalledTimes(1);

@@ -26,12 +26,17 @@ export const COPILOT_SEARCH_TYPES: readonly { type: CopilotSearchType; label: st
   { type: "projects", label: "Projects" },
 ];
 
+interface NoteScoreProps {
+  readonly percent: number;
+  readonly tone: AiScoreTone;
+}
+
 export interface CopilotSearchRow {
   readonly id: string;
   readonly name: string;
   readonly badge: string | null;
   readonly folder: string;
-  readonly score: { readonly percent: number; readonly tone: AiScoreTone } | null;
+  readonly score: NoteScoreProps | null;
   readonly time?: string;
 }
 
@@ -171,22 +176,26 @@ function SearchOption({
   );
 }
 
+export function NoteScore({ percent, tone }: NoteScoreProps) {
+  return (
+    <span
+      className={cn(
+        "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
+        AI_SCORE_TONE_CLASS[tone]
+      )}
+    >
+      {percent}%
+    </span>
+  );
+}
+
 function NoteRowText({ row }: { row: CopilotSearchRow }) {
   return (
     <>
       <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
         <span className="tw-truncate tw-text-normal">{row.name}</span>
         {row.badge && <span className={BADGE_CLASS}>{row.badge}</span>}
-        {row.score && (
-          <span
-            className={cn(
-              "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
-              AI_SCORE_TONE_CLASS[row.score.tone]
-            )}
-          >
-            {row.score.percent}%
-          </span>
-        )}
+        {row.score && <NoteScore {...row.score} />}
         {row.time && (
           <span className="tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted">
             {row.time}
