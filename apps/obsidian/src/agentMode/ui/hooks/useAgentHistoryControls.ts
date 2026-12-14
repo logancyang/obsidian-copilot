@@ -3,6 +3,7 @@ import { formatChatDeleteNotice, formatChatsResultNotice } from "@/lib/chatDelet
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@/agentMode/session/scope";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { confirmStopAndArchive } from "@/agentMode/ui/RecentChatMenu";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { buildChatDeepLink, getSavedChatDeepLinkId } from "@/utils/chatDeepLink";
@@ -61,6 +62,10 @@ async function deleteChatAndBookmark(
     logError("[AgentMode] remove chat bookmark failed", error);
     return { bookmarkRemoved: false };
   }
+}
+
+function hasActiveTask(manager: AgentSessionManager, id: string): boolean {
+  return manager.getRunningChatIds().has(id) || manager.getWaitingChatIds().has(id);
 }
 
 export function useAgentHistoryControls(
@@ -256,19 +261,29 @@ export function useAgentHistoryControls(
   );
 
   const writeChatArchived = useCallback(
-    async (id: string, archived: boolean) => {
-      const chat = await manager.setChatArchived(id, archived);
+    async (id: string, archived: boolean, selectionConfirmed = false) => {
+      let path = id;
+      // A chat waiting for approval is still working. A finished unread reply needs no confirmation. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+      if (archived && hasActiveTask(manager, id)) {
+        if (!selectionConfirmed && !(await confirmStopAndArchive(plugin.app))) return;
+        // Closing an unsaved chat would lose its live messages. Stop before marking the note so the final save cannot undo Archive. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+        path = await manager.ensureChatNote(id);
+        await manager.closeChatSession(id);
+      }
+      const chat = await manager.setChatArchived(path, archived);
       if (!isMountedRef.current) return;
       historyRequestRef.current++;
       // A reload right after the frontmatter write reads the metadata cache's previous archive state.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/805
       setChatHistoryItems((items) =>
         items.map((item) =>
-          item.id === id ? { ...item, id: chat.id, archivedAt: chat.archivedAt } : item
+          item.id === id || item.id === chat.id
+            ? { ...item, id: chat.id, archivedAt: chat.archivedAt }
+            : item
         )
       );
     },
-    [manager]
+    [manager, plugin]
   );
 
   const setChatArchived = useCallback(
@@ -288,6 +303,9 @@ export function useAgentHistoryControls(
         archived ? "archive chat" : "unarchive chat",
         async () => {
           const session = manager.getActiveSession();
+          // Cancel must leave a running chat unsaved if it had no note. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+          const id = archived && session && manager.getSessionChatIds(session.internalId)[0];
+          if (id && hasActiveTask(manager, id)) return writeChatArchived(id, true);
           // The archive flag lives in the chat's note, so archiving saves the chat first; an archived chat already has one.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/968
           const path = archived
@@ -307,7 +325,7 @@ export function useAgentHistoryControls(
       let archived = 0;
       for (const id of ids) {
         try {
-          await writeChatArchived(id, true);
+          await writeChatArchived(id, true, true);
           archived++;
         } catch (error) {
           logError("[AgentMode] archive chat failed", error);

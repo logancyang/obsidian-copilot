@@ -31,7 +31,10 @@ export function CopilotChatBarChats({
     [candidates, fitting]
   );
   const focusAllChats = useCallback(() => allChatsRef.current?.focus(), []);
-  const listed = picks.needYouCount + picks.pinned.length + picks.recent.length > 0;
+  // A short pane can fit All chats alone even with other chats available. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+  const listed = candidates.items.some(
+    (item) => !candidates.leaveOut.has(item.id) && item.archivedAt === undefined
+  );
   return (
     <div className="tw-flex tw-flex-col tw-px-3">
       {listed ? (

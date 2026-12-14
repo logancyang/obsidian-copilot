@@ -113,6 +113,20 @@ function agentOf(item: ChatHistoryItem) {
   return item.backendId ? backendRegistry[item.backendId] : undefined;
 }
 
+export function confirmStopAndArchive(app: ReturnType<typeof useApp>): Promise<boolean> {
+  return new Promise((resolve) => {
+    new ConfirmModal(
+      app,
+      () => resolve(true),
+      "This chat has a running task. Do you want to stop it and archive the chat?",
+      "Archive chat?",
+      "Stop and archive",
+      "Cancel",
+      () => resolve(false)
+    ).open();
+  });
+}
+
 interface SelectedChatsMenuItemsProps {
   items: readonly ChatHistoryItem[];
   home: boolean;
@@ -144,7 +158,7 @@ function SelectedChatsMenuItems({
           new ConfirmModal(
             app,
             () => onArchiveChats(ids),
-            `Archive ${count}? You can find them under ${archivedPlace}.`,
+            `Archive ${count}? Any running tasks in these chats will stop. You can find them under ${archivedPlace}.`,
             `Archive ${count}`,
             "Archive",
             "Cancel",

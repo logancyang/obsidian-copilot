@@ -2652,6 +2652,7 @@ export class AgentSessionManager {
       },
       onPromptSent: () => {
         this.getSessionState(session.internalId).withholdsSessionId = false;
+        // A late reply must not undo Archive. Only a new send restores the chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
         this.unarchiveSavedChat(session);
         this.unarchiveSessionProject(session);
       },
@@ -2972,9 +2973,6 @@ export class AgentSessionManager {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
     state.lastReplyAtMs = atMs;
     this.scheduleAutoSave(session);
-    // A reply returns a chat archived by hand to the lists, as a message sent in it does.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
-    this.unarchiveSavedChat(session);
     const index = this.opts.sessionIndex;
     if (!index) return;
     const reply = this.summarizeReply(session);

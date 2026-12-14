@@ -1001,7 +1001,7 @@ describe("GlobalRecentChatsSection", () => {
       expect(dialog.titleEl.textContent).toBe("Archive 2 chats");
       expect(
         within(dialog.contentEl).getByText(
-          "Archive 2 chats? You can find them under View archived."
+          "Archive 2 chats? Any running tasks in these chats will stop. You can find them under View archived."
         )
       ).toBeTruthy();
       await act(async () => {
