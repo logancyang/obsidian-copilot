@@ -10,6 +10,7 @@ A conversation in the lists on the [Copilot home](copilot-home.md), under `Chats
 - row-agent: the row starts with the icon of the agent that runs the chat. A chat with a teammate starts with that teammate's face instead.
 - row-attention: a chat with an unread reply, a question or a pending approval appears in the group of chats that need you. An unread chat that is not waiting offers `Mark as read`.
 - row-pin: `Pin chat` / `Unpin chat`.
+- row-title: a new Codex chat takes the title Codex suggests, even during the first reply. A name you choose with `Rename` takes priority.
 - row-rename: `More actions` → `Rename`.
 - row-idle: Copilot can stop the agent for an idle background chat. Reopening that chat resumes the conversation.
 - row-close: `More actions` → `Shut down` stops a running agent and keeps the chat.
@@ -32,6 +33,7 @@ A conversation in the lists on the [Copilot home](copilot-home.md), under `Chats
 - Open saved with an attached note: attach a note to a message and send it, then reopen the chat the same way. The earlier message shows the note's chip. Ask which note was attached earlier: the agent names it by path.
 - Open saved with an image: paste an image into a message and get a reply, then reopen the chat the same way. Ask what the image shows: the agent opens the saved image and describes it.
 - Pin: choose `More actions` → `Pin chat` on a recent chat. It moves to `Pinned` and offers `Unpin chat`.
+- Title: start a Codex chat with a detailed request and open `Chats`. When Codex suggests a title, the row changes from the start of your message to the suggested title. Reopen the chat and check that the title stays.
 - Rename: choose `More actions` → `Rename`, type a name, confirm. The row shows the new name.
 - Idle: leave a finished, read chat with no draft by choosing `New chat`. After an idle hour its menu no longer offers `Shut down`. Reopen the chat and send a message. The conversation resumes.
 - Close: choose `More actions` → `Shut down` on a running chat. The row stays and its menu no longer offers `Shut down`.

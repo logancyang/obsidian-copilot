@@ -20,6 +20,7 @@ import type {
   ModelWireCodec,
   ModeMapping,
   PermissionOption,
+  PromptContent,
   RawModeState,
   SessionId,
 } from "./types";
@@ -128,6 +129,7 @@ export interface BackendDescriptor {
   readonly restartOnSystemPromptChange: boolean;
 
   readonly listsSummarizedSessionTitles: boolean;
+  promptFallbackTitle?(prompt: readonly PromptContent[]): string | undefined;
 
   // OpenCode unloads an idle folder's services and reloads only the MCP servers its config names, so it gets Copilot's server once for the whole process when it starts instead of with each chat.
   // https://github.com/logancyang/obsidian-copilot/issues/4688
