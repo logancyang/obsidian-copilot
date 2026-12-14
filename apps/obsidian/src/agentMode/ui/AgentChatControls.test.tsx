@@ -80,6 +80,14 @@ describe("AgentChatControls", () => {
       ]);
     });
 
+    it("adds the class names it is given to the bar, so the Copilot home can inset its right end as its design does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1137)", () => {
+      const { container } = renderSessionControls({ className: "tw-pr-2" });
+
+      const bar = container.firstElementChild as HTMLElement;
+      expect(bar.classList).toContain("tw-p-1");
+      expect(bar.classList).toContain("tw-pr-2");
+    });
+
     it("shows the running-tasks count alone at the start of the bar (https://github.com/Brevilabs/obsidian-copilot-private/issues/749)", () => {
       const { container } = renderSessionControls({
         tasksIndicator: <span>2 tasks running</span>,

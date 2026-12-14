@@ -2,6 +2,7 @@ import { backendRegistry } from "@/agentMode/backends/registry";
 import { ChatBookmarkMenuItem } from "@/agentMode/ui/ChatBookmarkMenuItem";
 import type { ChatBookmarkState } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import { describeChatDelete } from "@/lib/chatDeleteText";
+import { cn } from "@/lib/utils";
 import {
   ChatHistoryItem,
   ChatHistoryPopover,
@@ -75,6 +76,7 @@ interface AgentChatControlsProps {
   onShutDownChat?: () => void;
   usageMeter?: React.ReactNode;
   tasksIndicator?: React.ReactNode;
+  className?: string;
 }
 
 export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
@@ -100,6 +102,7 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
   onShutDownChat,
   usageMeter,
   tasksIndicator,
+  className,
 }) => {
   const settings = useSettingsValue();
   const historyAvailable = Boolean(
@@ -112,7 +115,7 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
   );
 
   return (
-    <div className="tw-flex tw-w-full tw-items-center tw-justify-between tw-p-1">
+    <div className={cn("tw-flex tw-w-full tw-items-center tw-justify-between tw-p-1", className)}>
       <div className="tw-ml-1 tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-1">
         {tasksIndicator}
       </div>
