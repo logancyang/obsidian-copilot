@@ -1,3 +1,4 @@
+import { ALLOWED_NOTE_CONTEXT_EXTENSIONS } from "@/constants";
 import { logFileManager } from "@/logFileManager";
 import { fuseWithFileNameMatches, rankFileNames } from "@/miyo/fileNameMatcher";
 import { MiyoClient } from "@/miyo/MiyoClient";
@@ -26,10 +27,26 @@ export interface SearchableFiles {
 
 export const EMPTY_MIYO_NOTE_MATCHES: readonly NoteMatch[] = Object.freeze([]);
 
+// Scripts and configuration files can crowd notes and attachments out of both recent edits and ranked results.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1156
+// prettier-ignore
+const SEARCHABLE_EXTENSIONS = new Set([
+  ...ALLOWED_NOTE_CONTEXT_EXTENSIONS,
+  "markdown", "txt", "rtf", "epub", "html", "htm",
+  "doc", "docx", "odt", "xls", "xlsx", "ods", "csv", "tsv", "ppt", "pptx", "odp",
+  "avif", "bmp", "gif", "heic", "jpeg", "jpg", "png", "svg", "tif", "tiff", "webp",
+  "aac", "flac", "m4a", "mp3", "ogg", "opus", "wav", "3gp",
+  "avi", "m4v", "mkv", "mov", "mp4", "ogv", "webm",
+]);
+
 // Miyo's folder rules miss files at the top of the Copilot folder and regex entries in Obsidian's Excluded files, so Miyo indexes those files and would list them.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1096
-function isHiddenFromSearch(app: App, path: string): boolean {
-  return path === logFileManager.getLogPath() || app.metadataCache.isUserIgnored(path);
+function isHiddenFromSearch(app: App, file: TFile): boolean {
+  return (
+    !SEARCHABLE_EXTENSIONS.has(file.extension.toLowerCase()) ||
+    file.path === logFileManager.getLogPath() ||
+    app.metadataCache.isUserIgnored(file.path)
+  );
 }
 
 export async function searchNotesWithMiyo(
@@ -62,7 +79,7 @@ export async function searchNotesWithMiyo(
     const file = app.vault.getAbstractFileByPath(path);
     // A note deleted or moved since Miyo indexed it cannot be opened.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    if (!(file instanceof TFile) || isHiddenFromSearch(app, path)) continue;
+    if (!(file instanceof TFile) || isHiddenFromSearch(app, file)) continue;
     matches.push({
       file,
       miyoScore: result.score,
@@ -86,7 +103,7 @@ export function indexSearchableFiles(app: App): SearchableFiles {
   const files = app.vault
     .getFiles()
     .filter(
-      (file) => !matchSystemRoots(file.path, copilotFolders) && !isHiddenFromSearch(app, file.path)
+      (file) => !matchSystemRoots(file.path, copilotFolders) && !isHiddenFromSearch(app, file)
     );
   let matchedQuery: string | null = null;
   let matched: TFile[] = [];
