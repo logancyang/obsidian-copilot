@@ -44,6 +44,7 @@ const ISSUE_1102 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1105 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1105";
 const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1120";
 const ISSUE_1126 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1126";
+const ISSUE_1150 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1150";
 const ISSUE_1127 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1127";
 const ISSUE_1128 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1128";
 
@@ -864,6 +865,35 @@ describe("selectionWatcher", () => {
         })
       );
       expect(onSelect.mock.calls[0][0].anchor()).toBe(readingCaret);
+      unload();
+    });
+
+    it(`records the PDF page a selection starts on and how many copies of its text come before it on that page (${ISSUE_1150})`, () => {
+      const { page, app } = openFileView("", "pdf");
+      const pdfPage = page.appendChild(document.createElement("div"));
+      pdfPage.className = "page";
+      pdfPage.dataset.pageNumber = "3";
+      const lines = ["the launch\nplan", "covers the launch plan"].map((text) =>
+        pdfPage.appendChild(document.createElement("span")).appendChild(new Text(text))
+      );
+      const { plugin, unload } = fakePlugin(app);
+      const onSelect = jest.fn<void, [NoteSelection]>();
+
+      watchNoteSelections(plugin, onSelect);
+      const range = document.createRange();
+      range.setStart(lines[1], 7);
+      range.setEnd(lines[1], 22);
+      document.getSelection()!.removeAllRanges();
+      document.getSelection()!.addRange(range);
+      page.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+
+      expect(onSelect.mock.calls[0][0].quotes).toEqual([
+        expect.objectContaining({
+          content: "the launch plan",
+          startLine: 0,
+          pdfPassage: { page: 3, copiesBefore: 1 },
+        }),
+      ]);
       unload();
     });
 
