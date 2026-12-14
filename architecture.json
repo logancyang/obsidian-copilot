@@ -7,6 +7,7 @@
         "apps/obsidian/src/main.ts",
         "apps/obsidian/src/agentMode/index.ts",
         "apps/obsidian/src/agentMode/agentModelDiscovery.ts",
+        "apps/obsidian/src/agentMode/copilotSearchSources.tsx",
         "apps/obsidian/src/commands/index.ts",
         "apps/obsidian/src/settings/SettingsPage.tsx",
         "apps/obsidian/src/settings/settingsTabs.ts",
@@ -49,13 +50,6 @@
         "apps/obsidian/src/components/recordViewTop.ts",
         "apps/obsidian/src/context/ChatInputContext.tsx",
         "apps/obsidian/src/hooks/{useChatFileDrop,useChatScrolling,useDayLabels,useNoteDrag,useSmoothedText,useTailPaging,useIncrementalPaging,useActiveFile,useChatBackendModelOptions,useResolvedChatBackendModel}.ts"
-      ]
-    },
-    {
-      "box": "client/features/navigator",
-      "files": [
-        "apps/obsidian/src/agentMode/navigator/**/*.tsx",
-        "apps/obsidian/src/agentMode/navigator/**/{ui,hooks}/**"
       ]
     },
     {

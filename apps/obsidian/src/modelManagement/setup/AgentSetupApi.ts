@@ -3,27 +3,24 @@ import { logWarn } from "@/logger";
 import type { CatalogDownloadService } from "@/modelManagement/catalog/CatalogDownloadService";
 import type { ModelManagementCoordinator } from "@/modelManagement/createModelManagement";
 import type { ModelInfo, ProviderType } from "@/modelManagement/types/catalog";
-import type { AgentType, Provider } from "@/modelManagement/types/persisted";
+import type { AgentType, ConfiguredModel, Provider } from "@/modelManagement/types/persisted";
 import type { BackendConfigRegistry } from "@/modelManagement/backends/BackendConfigRegistry";
 import type { ConfiguredModelRegistry } from "@/modelManagement/models/ConfiguredModelRegistry";
 import type { ProviderRegistry } from "@/modelManagement/providers/ProviderRegistry";
 
-export interface RegisterAgentProviderInput {
-  agentType: AgentType;
+export interface RegisterAgentProviderInput extends SyncAgentModelsInput {
   providerType: ProviderType;
   displayName: string;
   baseUrl?: string;
   apiKey?: string | null;
   extras?: Record<string, unknown>;
-  wireModelIds: readonly string[];
   autoEnrollModelIds?: readonly string[];
-  fallbackDisplayNames?: Record<string, string>;
-  fallbackDescriptions?: Record<string, string>;
 }
 
 export interface SyncAgentModelsInput {
   agentType: AgentType;
   wireModelIds: readonly string[];
+  resolvedModelIds?: Record<string, string>;
   fallbackDisplayNames?: Record<string, string>;
   fallbackDescriptions?: Record<string, string>;
 }
@@ -87,12 +84,7 @@ export class AgentSetupApi {
       await this.#providers.setApiKey(providerId, input.apiKey);
     }
 
-    const infos = await this.#resolveModelInfos(
-      input.providerType,
-      input.wireModelIds,
-      input.fallbackDisplayNames,
-      input.fallbackDescriptions
-    );
+    const infos = await this.#resolveModelInfos(input.providerType, input);
     const { added, removed } = await this.#reconcileModels(input.agentType, providerId, infos, {
       autoEnrollModelIds: input.autoEnrollModelIds,
     });
@@ -121,11 +113,10 @@ export class AgentSetupApi {
 
     if (providers.length === 1) {
       const provider = providers[0];
-      const infos = await this.#resolveModelInfosForProvider(
-        provider,
-        input.wireModelIds,
-        input.fallbackDisplayNames,
-        input.fallbackDescriptions
+      const infos = await this.#resolveModelInfos(
+        provider.providerType,
+        input,
+        provider.providerId
       );
       const { added, removed } = await this.#reconcileModels(
         input.agentType,
@@ -149,11 +140,10 @@ export class AgentSetupApi {
           ownedWireIds.push(wireId);
         }
       }
-      const infos = await this.#resolveModelInfosForProvider(
-        provider,
-        ownedWireIds,
-        input.fallbackDisplayNames,
-        input.fallbackDescriptions
+      const infos = await this.#resolveModelInfos(
+        provider.providerType,
+        { ...input, wireModelIds: ownedWireIds },
+        provider.providerId
       );
       const { added, removed } = await this.#reconcileModels(
         input.agentType,
@@ -194,62 +184,22 @@ export class AgentSetupApi {
 
   async #resolveModelInfos(
     providerType: ProviderType,
-    wireModelIds: readonly string[],
-    fallbackDisplayNames?: Record<string, string>,
-    fallbackDescriptions?: Record<string, string>
+    input: SyncAgentModelsInput,
+    providerId?: string
   ): Promise<ModelInfo[]> {
     const wireToInfo = await this.#buildCatalogLookup(providerType);
-    return this.#snapshotInfos(
-      wireModelIds,
-      wireToInfo,
-      fallbackDisplayNames,
-      fallbackDescriptions
-    );
-  }
-
-  async #resolveModelInfosForProvider(
-    provider: Provider,
-    wireModelIds: readonly string[],
-    fallbackDisplayNames?: Record<string, string>,
-    fallbackDescriptions?: Record<string, string>
-  ): Promise<ModelInfo[]> {
-    const wireToInfo = await this.#buildCatalogLookup(provider.providerType);
-    return wireModelIds.map((wireId) => {
-      const base = wireToInfo.get(wireId) ??
-        this.#models.getByWireId(provider.providerId, wireId)?.info ?? {
-          id: wireId,
-          displayName: wireId,
-        };
-      return this.#applyAgentDisplay(base, wireId, fallbackDisplayNames, fallbackDescriptions);
+    return input.wireModelIds.map((id) => {
+      const base =
+        wireToInfo.get(id) ??
+        (providerId ? this.#models.getByWireId(providerId, id)?.info : undefined);
+      return {
+        ...base,
+        id,
+        resolvedModelId: input.resolvedModelIds?.[id],
+        displayName: input.fallbackDisplayNames?.[id] ?? base?.displayName ?? id,
+        description: input.fallbackDescriptions?.[id] ?? base?.description,
+      };
     });
-  }
-
-  #snapshotInfos(
-    wireModelIds: readonly string[],
-    wireToInfo: ReadonlyMap<string, ModelInfo>,
-    fallbackDisplayNames?: Record<string, string>,
-    fallbackDescriptions?: Record<string, string>
-  ): ModelInfo[] {
-    return wireModelIds.map((wireId) => {
-      const base = wireToInfo.get(wireId) ?? { id: wireId, displayName: wireId };
-      return this.#applyAgentDisplay(base, wireId, fallbackDisplayNames, fallbackDescriptions);
-    });
-  }
-
-  #applyAgentDisplay(
-    base: ModelInfo,
-    wireId: string,
-    fallbackDisplayNames?: Record<string, string>,
-    fallbackDescriptions?: Record<string, string>
-  ): ModelInfo {
-    const displayName = fallbackDisplayNames?.[wireId];
-    const description = fallbackDescriptions?.[wireId];
-    if (displayName === undefined && description === undefined) return base;
-    return {
-      ...base,
-      displayName: displayName ?? base.displayName,
-      description: description ?? base.description,
-    };
   }
 
   async #buildCatalogLookup(providerType: ProviderType): Promise<ReadonlyMap<string, ModelInfo>> {
@@ -281,36 +231,81 @@ export class AgentSetupApi {
     removed: Array<{ wireId: string; configuredModelId: string }>;
   }> {
     const existing = this.#models.listByProvider(providerId);
-    const existingByWireId = new Map(existing.map((m) => [m.info.id, m]));
-    const desiredWireIds = new Set(infos.map((info) => info.id));
     const autoEnrollFilter = opts.autoEnrollModelIds ? new Set(opts.autoEnrollModelIds) : null;
 
-    const added: Array<{ wireId: string; configuredModelId: string }> = [];
+    const matches = new Map<ModelInfo, ConfiguredModel>();
+    const unclaimed = new Map(existing.map((model) => [model.info.id, model]));
+    const match = (info: ModelInfo, model: ConfiguredModel) => {
+      matches.set(info, model);
+      unclaimed.delete(model.info.id);
+    };
+
+    // Reserve unchanged selectors first because several aliases can resolve to one model.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1125
+    const identity = (info: ModelInfo) => info.resolvedModelId ?? info.id;
     for (const info of infos) {
-      const current = existingByWireId.get(info.id);
-      if (!current) {
-        const configuredModelId = await this.#models.add({ providerId, info });
-        if (!autoEnrollFilter || autoEnrollFilter.has(info.id)) {
-          await this.#backends.enableModel(agentType, configuredModelId);
-        }
-        added.push({ wireId: info.id, configuredModelId });
-        continue;
+      const current = unclaimed.get(info.id);
+      if (current && identity(current.info) === identity(info)) match(info, current);
+    }
+
+    const matchUnique = (same: (saved: ModelInfo, incoming: ModelInfo) => boolean) => {
+      const remaining = infos.filter((info) => !matches.has(info));
+      for (const info of remaining) {
+        const candidates = [...unclaimed.values()].filter((m) => same(m.info, info));
+        if (candidates.length !== 1) continue;
+        const [current] = candidates;
+        if (remaining.some((other) => other !== info && same(current.info, other))) continue;
+        match(info, current);
       }
+    };
+    matchUnique((a, b) => identity(a) === identity(b));
+    // Older entries have no resolved ID. Only use their name to adopt a newly reported ID.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1125
+    matchUnique(
+      (a, b) => !a.resolvedModelId && !!b.resolvedModelId && a.displayName === b.displayName
+    );
+
+    // Older CLIs can omit the target. An explicit change of target must never inherit its toggle.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1125
+    for (const info of infos) {
+      if (matches.has(info)) continue;
+      const current = unclaimed.get(info.id);
+      if (current && (!current.info.resolvedModelId || !info.resolvedModelId)) match(info, current);
+    }
+
+    for (const [info, current] of matches) {
+      const resolvedModelId = info.resolvedModelId ?? current.info.resolvedModelId;
       if (
+        current.info.id !== info.id ||
+        current.info.resolvedModelId !== resolvedModelId ||
         current.info.displayName !== info.displayName ||
         current.info.description !== info.description
       ) {
         await this.#models.update(current.configuredModelId, {
-          info: { displayName: info.displayName, description: info.description },
+          info: {
+            id: info.id,
+            resolvedModelId,
+            displayName: info.displayName,
+            description: info.description,
+          },
         });
       }
     }
 
     const removed: Array<{ wireId: string; configuredModelId: string }> = [];
-    for (const model of existing) {
-      if (desiredWireIds.has(model.info.id)) continue;
+    for (const model of unclaimed.values()) {
       await this.#coordinator.removeConfiguredModel(model.configuredModelId);
       removed.push({ wireId: model.info.id, configuredModelId: model.configuredModelId });
+    }
+
+    const added: Array<{ wireId: string; configuredModelId: string }> = [];
+    for (const info of infos) {
+      if (matches.has(info)) continue;
+      const configuredModelId = await this.#models.add({ providerId, info });
+      if (!autoEnrollFilter || autoEnrollFilter.has(info.id)) {
+        await this.#backends.enableModel(agentType, configuredModelId);
+      }
+      added.push({ wireId: info.id, configuredModelId });
     }
 
     return { added, removed };

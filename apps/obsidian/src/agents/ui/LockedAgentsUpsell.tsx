@@ -36,7 +36,7 @@ export function LockedAgentsUpsellContent({
         ))}
       </div>
       <p className="tw-m-0">
-        {`${joinNames(agents.map((agent) => agent.name))} ${one ? "keeps its" : "keep their"} instructions and memory. You need a valid Supporter license to activate ${one ? "it" : "them"} again.`}
+        {`${joinNames(agents.map((agent) => agent.name))} ${one ? "keeps its" : "keep their"} instructions and memory. You need a valid Plus license to activate ${one ? "it" : "them"} again.`}
       </p>
       <div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2">
         <Button

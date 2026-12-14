@@ -17,6 +17,22 @@ function getFrontMatterInfo(content) {
   };
 }
 
+function prepareFuzzySearch(query) {
+  const wanted = query.toLowerCase();
+  return (text) => {
+    const haystack = text.toLowerCase();
+    let at = -1;
+    let skipped = 0;
+    for (const char of wanted) {
+      const next = haystack.indexOf(char, at + 1);
+      if (next === -1) return null;
+      if (at !== -1) skipped += next - at - 1;
+      at = next;
+    }
+    return { score: -skipped, matches: [] };
+  };
+}
+
 let requestUrlImpl = jest.fn().mockResolvedValue({
   status: 200,
   text: "",
@@ -88,6 +104,7 @@ module.exports = {
   }),
   stringifyYaml: (value) => stringifyYamlObject(value),
   getFrontMatterInfo,
+  prepareFuzzySearch,
   Modal: class Modal {
     constructor(app) {
       this.app = app;
@@ -102,6 +119,7 @@ module.exports = {
       this.titleEl.className = "modal-title";
       this.contentEl = this.modalEl.appendChild(doc.createElement("div"));
       this.contentEl.className = "modal-content";
+      this.scope = { register: jest.fn() };
       this.open = jest.fn();
       this.close = jest.fn();
       this.onOpen = jest.fn();
@@ -162,6 +180,7 @@ module.exports = {
     register(cb) {
       this.registered.push(cb);
     }
+    setEphemeralState() {}
   },
   Notice: jest.fn().mockImplementation(function (message) {
     this.message = message;

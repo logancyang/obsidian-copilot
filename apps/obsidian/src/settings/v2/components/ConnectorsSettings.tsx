@@ -3,7 +3,7 @@ import type { ConnectionManager, WaitingLogin } from "@/connectors/connectionMan
 import type { ConnectorTools, ServiceToolInfo } from "@/connectors/connectorTools";
 import {
   ensureConnectorsEntitlement,
-  useIsConnectorsEnabled,
+  useIsConnectorsEnabledWithRecheck,
 } from "@/connectors/connectorsEntitlement";
 import { editableConfigText, requireOneServer } from "@/connectors/custom/customConnectorConfig";
 import type { CustomConnectors } from "@/connectors/custom/customConnectors";
@@ -57,7 +57,7 @@ function ConnectorsPanel({
     custom.getSnapshot
   );
   const toolsByConnection = useSyncExternalStore(tools.subscribe, tools.getSnapshot);
-  const enabled = useIsConnectorsEnabled();
+  const enabled = useIsConnectorsEnabledWithRecheck(app);
   const subPage = useSettingsSubPage();
   const loginStartedHere = useRef<Pick<WaitingLogin, "cancel"> | null>(null);
   const connectedIds = snapshot?.connections

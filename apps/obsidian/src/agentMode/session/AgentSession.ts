@@ -633,6 +633,10 @@ export class AgentSession implements ChatStateHost, ChatView {
     return "idle";
   }
 
+  getLastTurnError(): string | null {
+    return this.turns.getLastTurnError();
+  }
+
   getNeedsAttention(): boolean {
     return this.needsAttention;
   }
@@ -1056,6 +1060,10 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   isReplyRunning(): boolean {
     return this.turns.isMainTurnRunning();
+  }
+
+  whenReplyClosed(): Promise<void> {
+    return this.turns.whenReplyClosed();
   }
 
   async releaseBackendSession(): Promise<void> {

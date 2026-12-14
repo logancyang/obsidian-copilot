@@ -88,6 +88,17 @@ export const OpenSessions: StoryObj<GlobalRecentChatsSectionProps> = {
   render: renderShelf,
 };
 
+export const ChatsNeedingYou: StoryObj<GlobalRecentChatsSectionProps> = {
+  args: {
+    items: items.slice(0, 3).map((item, index) => ({
+      ...item,
+      title: ["Waiting for your approval", "Replied while you were away", "Read chat"][index],
+    })),
+    attentionChatIds: new Set([items[0].id, items[1].id]),
+  },
+  render: renderShelf,
+};
+
 function FocusedFirstRowShelf(args: Partial<GlobalRecentChatsSectionProps>) {
   const containerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

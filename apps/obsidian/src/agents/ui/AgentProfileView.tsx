@@ -312,10 +312,7 @@ export function AgentProfileView({
                 className={cn(
                   BLOCK_BUTTON_CLASS,
                   "tw-border-border tw-text-normal",
-                  setupLocked
-                    ? "tw-cursor-not-allowed tw-opacity-50"
-                    : "hover:tw-bg-modifier-hover",
-                  NO_OBSIDIAN_TOOLTIP
+                  setupLocked ? "tw-cursor-not-allowed tw-opacity-50" : "hover:tw-bg-modifier-hover"
                 )}
               >
                 <MessageSquarePlus className="tw-size-4 tw-shrink-0" />
@@ -362,7 +359,7 @@ export function AgentProfileView({
             <span className="tw-text-sm tw-font-semibold tw-text-normal">Model</span>
             <span className="tw-text-ui-smaller tw-text-muted">
               {locked
-                ? "Locked until you enter a valid Supporter license key"
+                ? "Locked until you enter a valid Plus license key"
                 : "New chats and @-mentions"}
             </span>
           </span>

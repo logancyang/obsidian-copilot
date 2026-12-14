@@ -1,19 +1,27 @@
 import * as React from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
+import { usePortalContainer } from "@/lib/portalContainer";
 import { cn } from "@/lib/utils";
 
 const TooltipProvider = TooltipPrimitive.Provider;
 
 const Tooltip = TooltipPrimitive.Root;
 
-const TooltipTrigger = TooltipPrimitive.Trigger;
+// Obsidian also turns the trigger's aria-label into a tooltip, so every Radix tooltip showed twice: https://github.com/Brevilabs/obsidian-copilot-private/issues/1123
+const TooltipTrigger = React.forwardRef<
+  React.ElementRef<typeof TooltipPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Trigger>
+>(({ className, ...props }, ref) => (
+  <TooltipPrimitive.Trigger ref={ref} className={cn("[--no-tooltip:true]", className)} {...props} />
+));
+TooltipTrigger.displayName = TooltipPrimitive.Trigger.displayName;
 
 const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
 >(({ className, sideOffset = 4, ...props }, ref) => (
-  <TooltipPrimitive.Portal container={activeDocument.body}>
+  <TooltipPrimitive.Portal container={usePortalContainer()}>
     <TooltipPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}

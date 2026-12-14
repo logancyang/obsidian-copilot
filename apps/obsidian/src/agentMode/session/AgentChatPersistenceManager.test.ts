@@ -137,6 +137,7 @@ function makeApp() {
 
 const CONTEXT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/920";
 const QUOTED_MARKERS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/927";
+const REPLY_TIME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 
 function addNote(app: ReturnType<typeof makeApp>, path: string): TFile {
   const basename = path.split("/").pop()!.replace(/\.md$/, "");
@@ -165,6 +166,26 @@ describe("AgentChatPersistenceManager", () => {
   });
 
   describe("saveSession()", () => {
+    it(`writes the chat's last reply time into the note's frontmatter and keeps it through a later save that carries none, as an older Copilot's save does (${REPLY_TIME_ISSUE})`, async () => {
+      const saved = await manager.saveSession(
+        [makeMessage(USER_SENDER, "hi"), makeMessage(AI_SENDER, "hello")],
+        "claude",
+        { lastReplyAt: 1_760_000_000_000 }
+      );
+
+      await manager.saveSession(
+        [
+          makeMessage(USER_SENDER, "hi"),
+          makeMessage(AI_SENDER, "hello"),
+          makeMessage(USER_SENDER, "again"),
+        ],
+        "claude",
+        { existingPath: saved!.path }
+      );
+
+      expect(app.files.get(saved!.path)!.contents).toContain("lastReplyAt: 1760000000000\n");
+    });
+
     it("preserves organizer links after native rehydration, reopening and later deletion (https://github.com/Brevilabs/obsidian-copilot-private/issues/533)", async () => {
       const message = {
         ...makeMessage(USER_SENDER, "image"),
@@ -726,6 +747,29 @@ describe("AgentChatPersistenceManager", () => {
       await manager.setArchivedAt(saved!.path, null);
 
       expect(app.files.get(saved!.path)!.contents).toBe(before);
+    });
+
+    it("waits for Obsidian to re-read a note whose cache still holds the old archive state, so a chat list reloading after the archive no longer shows the chat https://github.com/Brevilabs/obsidian-copilot-private/issues/1062", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      const file = app.files.get(saved!.path)!;
+      let cachedArchivedAt: number | undefined = undefined;
+      let reportStaleRead!: () => void;
+      const staleRead = new Promise<string>((resolve) => {
+        reportStaleRead = () => resolve("read the stale cache");
+      });
+      app.metadataCache.getFileCache.mockImplementation(() => {
+        if (cachedArchivedAt === undefined) reportStaleRead();
+        return { frontmatter: { archivedAt: cachedArchivedAt } };
+      });
+
+      const archiving = manager.setArchivedAt(saved!.path, 1_760_000_000_000);
+      const first = await Promise.race([staleRead, archiving.then(() => "resolved early")]);
+      cachedArchivedAt = 1_760_000_000_000;
+      app.metadataCache.trigger("changed", file);
+      await archiving;
+
+      expect(first).toBe("read the stale cache");
+      expect(app.metadataCache.listeners.size).toBe(0);
     });
 
     it("unarchives a chat by removing the archivedAt key from its note's frontmatter", async () => {

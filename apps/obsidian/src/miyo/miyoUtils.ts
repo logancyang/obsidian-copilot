@@ -30,6 +30,10 @@ export const MIYO_CONNECT_DEEPLINK_URL = `${MIYO_DEEPLINK_URL}connect`;
 
 export const MIYO_CHATS_DEEPLINK_URL = `${MIYO_DEEPLINK_URL}chats`;
 
+export function miyoChunkBody(chunkText: string | null | undefined): string {
+  return (chunkText ?? "").replace(/^[\s\S]*?NOTE BLOCK CONTENT:/, "").trim();
+}
+
 export function isLocalMiyoUrl(customUrl: string): boolean {
   if (!customUrl.trim()) {
     return true;

@@ -114,7 +114,7 @@ function rowTitles(): string[] {
 }
 
 function queryAttentionDot(container: HTMLElement): Element | null {
-  return container.querySelector(".tw-bg-interactive-accent");
+  return container.querySelector("[data-attention-dot]");
 }
 
 function makeItem(
@@ -202,7 +202,7 @@ describe("GlobalRecentChatsSection", () => {
       expect(screen.getByText("No matching chats")).not.toBeNull();
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/429 shows open sessions and retains saved chats after close", async () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/429 offers Shut down only on loaded chats and retains saved chats after close, with no loaded-session dot per https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
       const onLoadChat = jest.fn(noop);
       const onDeleteChat = jest.fn(noop);
       const onCloseSession = jest.fn(noop);
@@ -214,9 +214,7 @@ describe("GlobalRecentChatsSection", () => {
         onLoadChat,
         onDeleteChat,
       });
-      const liveDots = screen.getAllByText("Running");
-      expect(liveDots).toHaveLength(2);
-      expect(liveDots[0].closest("[title]")).toBeNull();
+      expect(screen.queryByText("Running")).toBeNull();
       expect(screen.getByText("Responding")).toBeTruthy();
       const buttons = screen.getAllByRole("button", { name: "Shut down" });
       expect(buttons).toHaveLength(2);
@@ -991,7 +989,7 @@ describe("GlobalRecentChatsSection", () => {
       expect(onDeleteChats).toHaveBeenCalledWith(["chats/B.md", "chats/D.md"]);
     });
 
-    it(`${ISSUE} archives every selected chat after the user confirms in the Archive chats dialog`, async () => {
+    it(`${ISSUE} archives every selected chat after the user confirms in the Archive chats dialog, which points to View archived`, async () => {
       const onArchiveChats = jest.fn(noop);
       renderSection({ items: fourChats(), onArchiveChats });
 
@@ -1001,6 +999,11 @@ describe("GlobalRecentChatsSection", () => {
       act(() => chooseMenuItem(screen.getByRole("menu"), "Archive 2 chats"));
       const dialog = lastModal();
       expect(dialog.titleEl.textContent).toBe("Archive 2 chats");
+      expect(
+        within(dialog.contentEl).getByText(
+          "Archive 2 chats? Any running tasks in these chats will stop. You can find them under View archived."
+        )
+      ).toBeTruthy();
       await act(async () => {
         fireEvent.click(within(dialog.contentEl).getByRole("button", { name: "Archive" }));
       });

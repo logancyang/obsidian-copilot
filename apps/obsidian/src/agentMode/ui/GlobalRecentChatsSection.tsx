@@ -84,17 +84,14 @@ const ChatIconTile = memo(
   ({
     Icon,
     needsAttention,
-    isSessionLive,
   }: {
     Icon: React.ComponentType<{ className?: string }>;
     needsAttention?: boolean;
-    isSessionLive?: boolean;
   }) => (
     <span className="tw-flex tw-size-6 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-md tw-bg-secondary tw-text-muted">
       <ChatIconWithAttention
         icon={Icon}
         needsAttention={needsAttention}
-        isSessionLive={isSessionLive}
         iconClassName="tw-size-4"
       />
     </span>
@@ -157,9 +154,7 @@ const RecentChatRow = memo(function RecentChatRow({
         }
       }}
     >
-      {/* Session ownership and active response are independent indicators.
-          https://github.com/Brevilabs/obsidian-copilot-private/issues/429 */}
-      <ChatIconTile Icon={Icon} needsAttention={hasAttention} isSessionLive={isSessionOpen} />
+      <ChatIconTile Icon={Icon} needsAttention={hasAttention} />
       <RecentChatTitle title={item.title} />
 
       <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-1.5">

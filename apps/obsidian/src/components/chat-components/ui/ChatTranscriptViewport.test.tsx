@@ -34,6 +34,17 @@ describe("ChatTranscriptViewport", () => {
       expect(scrollToEnd).toHaveBeenCalledTimes(1);
     });
 
+    it("puts the space its layout asks for above the first message inside the scrolling transcript, and none when the layout asks for none", () => {
+      const { rerender } = render(<ChatTranscriptViewport {...props()} />);
+      const content = () => screen.getByText("Latest response").parentElement!;
+      expect(content().className).toBe("tw-w-full");
+
+      rerender(<ChatTranscriptViewport {...props({ contentClassName: "tw-pt-3" })} />);
+
+      expect(content().className).toBe("tw-w-full tw-pt-3");
+      expect(screen.getByTestId("chat-messages").contains(content())).toBe(true);
+    });
+
     it("passes reader scrolling to the scroll state owner", () => {
       const onScroll = jest.fn();
       render(<ChatTranscriptViewport {...props({ onScroll })} />);

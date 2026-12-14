@@ -8,7 +8,6 @@ import {
   ROSTER_SELECTED_FACE_CLASS,
 } from "@/agents/ui/AgentFace";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
-import { NO_OBSIDIAN_TOOLTIP } from "@/connectors/ui/ConnectorRow";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -217,8 +216,7 @@ function ProfileFaceButton({ agent, onOpen }: ProfileFaceButtonProps) {
           onClick={onOpen}
           className={cn(
             "clickable-icon tw-relative tw-h-auto tw-cursor-pointer tw-rounded-full tw-bg-transparent tw-p-0 tw-shadow-none hover:tw-bg-transparent motion-safe:tw-transition-transform motion-safe:tw-duration-150 motion-safe:tw-ease-out motion-safe:hover:tw-scale-105",
-            ROUND_CORNERS,
-            NO_OBSIDIAN_TOOLTIP
+            ROUND_CORNERS
           )}
         >
           <AgentFace src={agent.faceSrc} size="xxl" className={SHORT_WINDOW_PICKED_FACE_CLASS} />
@@ -235,7 +233,7 @@ function ProfileFaceButton({ agent, onOpen }: ProfileFaceButtonProps) {
 type AgentLock = "license" | "setup";
 
 const LOCK_LABEL: Record<AgentLock, string> = {
-  license: "Supporter preview",
+  license: "Plus only",
   setup: "Needs setup",
 };
 
@@ -626,7 +624,7 @@ export function NewAgentButton({
   return (
     <RosterCell
       label="New"
-      aria-label={locked ? "New teammate · Supporter preview" : "New teammate"}
+      aria-label={locked ? "New teammate · Plus only" : "New teammate"}
       onClick={onClick}
     >
       <span

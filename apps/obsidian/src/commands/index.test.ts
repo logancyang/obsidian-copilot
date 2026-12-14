@@ -2,7 +2,6 @@ import { registerCommands } from "@/commands";
 import { COMMAND_ICONS, COMMAND_IDS, COMMAND_NAMES } from "@/constants";
 import type CopilotPlugin from "@/main";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
-import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 import { getSettings } from "@/settings/model";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { waitFor } from "@testing-library/react";
@@ -27,9 +26,6 @@ jest.mock("@/miyo/miyoIndex", () => ({
   requestMiyoIndexRefresh: async (app: unknown): Promise<void> => {
     await mockRequestMiyoIndexRefresh(app);
   },
-}));
-jest.mock("@/miyo/openMiyoNoteSearch", () => ({
-  openMiyoNoteSearch: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("@/miyo/MiyoClient", () => {
   class MockMiyoRequestError extends Error {
@@ -75,36 +71,7 @@ describe("commands", () => {
       expect(command?.name).not.toBe(COMMAND_NAMES[COMMAND_IDS.NEW_AGENT_CHAT]);
     });
 
-    it("registers a command that opens the Copilot Navigator in Copilot Chat on desktop only, under the id hotkeys for the Navigator sidebar were bound to, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
-      const register = (): { commands: Command[]; plugin: CopilotPlugin } => {
-        const commands: Command[] = [];
-        const plugin = {
-          addCommand: jest.fn((command: Command) => commands.push(command)),
-          openCopilotNavigator: jest.fn(async () => undefined),
-          app: { workspace: { getActiveFile: jest.fn(() => null) } },
-        } as unknown as CopilotPlugin;
-        registerCommands(plugin, jest.fn());
-        return { commands, plugin };
-      };
-      const find = (commands: Command[]) =>
-        commands.find(({ id }) => id === COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR);
-
-      jest.mocked(isDesktopRuntime).mockReturnValue(false);
-      expect(find(register().commands)).toBeUndefined();
-
-      jest.mocked(isDesktopRuntime).mockReturnValue(true);
-      const { commands, plugin } = register();
-      const command = find(commands);
-      expect(command).toMatchObject({
-        id: "agent-sessions-sidebar-open",
-        name: "Open Copilot Navigator",
-        icon: COMMAND_ICONS[COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR],
-      });
-      await command?.callback?.();
-      expect(plugin.openCopilotNavigator).toHaveBeenCalledTimes(1);
-    });
-
-    it("lists the Navigator command for every user so one without preview access reaches its upsell for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", () => {
+    it("registers no Open Copilot Navigator command on desktop, since the Navigator is gone, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", () => {
       jest.mocked(isDesktopRuntime).mockReturnValue(true);
       const commands: Command[] = [];
       const plugin = {
@@ -114,9 +81,9 @@ describe("commands", () => {
 
       registerCommands(plugin, jest.fn());
 
-      const command = commands.find(({ id }) => id === COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR);
-      expect(command?.callback).toBeDefined();
-      expect(command?.checkCallback).toBeUndefined();
+      expect(commands.map(({ name }) => name)).toContain("Open Copilot Chat window");
+      expect(commands.map(({ name }) => name)).not.toContain("Open Copilot Navigator");
+      expect(commands.map(({ id }) => id)).not.toContain("agent-sessions-sidebar-open");
     });
 
     it("registers the OpenArtifacts palette command and publishes the active Markdown file", () => {
@@ -286,23 +253,24 @@ describe("commands", () => {
       }
     );
 
-    it("registers Search notes with Miyo and opens note search for this app", () => {
-      jest.mocked(getSettings).mockReturnValue({
-        enableMiyo: true,
-        miyoServerUrl: "http://miyo.local",
-      } as ReturnType<typeof getSettings>);
+    it("registers Open Copilot search under open-copilot-search, also while Miyo is not connected, so it can open on the Miyo setup guidance (https://github.com/Brevilabs/obsidian-copilot-private/issues/1113)", () => {
       const commands: Command[] = [];
       const plugin = {
         addCommand: jest.fn((command: Command) => commands.push(command)),
-        app: { workspace: { getActiveFile: jest.fn(() => null) } },
+        openCopilotSearch: jest.fn(),
       } as unknown as CopilotPlugin;
 
       registerCommands(plugin, jest.fn());
-      const command = commands.find(({ id }) => id === COMMAND_IDS.SEARCH_NOTES_WITH_MIYO);
+      const command = commands.find(({ id }) => id === COMMAND_IDS.OPEN_COPILOT_SEARCH);
       command?.callback?.();
 
-      expect(command).toMatchObject({ name: "Search notes with Miyo", icon: "search" });
-      expect(openMiyoNoteSearch).toHaveBeenCalledWith(plugin.app);
+      expect(command).toMatchObject({
+        id: "open-copilot-search",
+        name: "Open Copilot search",
+        icon: "search",
+      });
+      expect(commands.map(({ id }) => id)).not.toContain(COMMAND_IDS.REFRESH_MIYO_INDEX);
+      expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
     });
   });
 });

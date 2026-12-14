@@ -86,6 +86,37 @@ describe("chatHistoryMerge", () => {
       expect(merged[0]?.createdAt.getTime()).toBe(1_500);
     });
 
+    it("lists a saved chat that also exists natively by the later of the reply time in its note and the one on this device (https://github.com/Brevilabs/obsidian-copilot-private/issues/1135)", () => {
+      const [noteNewer, deviceNewer, noteOnly] = mergeChatHistoryItems(
+        [
+          {
+            item: mdItem({ id: "a.md", lastReplyAt: 8_000 }),
+            backendId: "opencode",
+            sessionId: "s1",
+          },
+          {
+            item: mdItem({ id: "b.md", lastReplyAt: 3_000 }),
+            backendId: "opencode",
+            sessionId: "s2",
+          },
+          {
+            item: mdItem({ id: "c.md", lastReplyAt: 4_000 }),
+            backendId: "opencode",
+            sessionId: "s3",
+          },
+        ],
+        [
+          nativeEntry({ sessionId: "s1", lastReplyAtMs: 5_000 }),
+          nativeEntry({ sessionId: "s2", lastReplyAtMs: 6_000 }),
+          nativeEntry({ sessionId: "s3" }),
+        ]
+      );
+
+      expect([noteNewer, deviceNewer, noteOnly].map((item) => item?.lastReplyAt)).toEqual([
+        8_000, 6_000, 4_000,
+      ]);
+    });
+
     it("keeps the pin time of a saved chat that also exists natively", () => {
       const [merged] = mergeChatHistoryItems(
         [{ item: mdItem({ pinnedAt: 7_000 }), backendId: "opencode", sessionId: "s1" }],
@@ -108,6 +139,58 @@ describe("chatHistoryMerge", () => {
       );
 
       expect(merged.map((item) => item.agent)).toEqual(["coco", "maya", "leo"]);
+    });
+
+    it("lists each chat's unread state, last reply time and reply summary from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1059)", () => {
+      const reply = { kind: "reply" as const, text: "The budget is $8k.", images: [] };
+      const replied = { lastReplyAtMs: 7_000, unread: true as const, reply };
+      const merged = mergeChatHistoryItems(
+        [
+          { item: mdItem({ id: "saved.md" }), backendId: "opencode", sessionId: "s1" },
+          { item: mdItem({ id: "never-replied.md" }), backendId: "opencode", sessionId: "s3" },
+        ],
+        [
+          nativeEntry({ sessionId: "s1", ...replied }),
+          nativeEntry({ sessionId: "s2", ...replied }),
+          nativeEntry({ sessionId: "s3" }),
+        ]
+      );
+
+      expect(
+        merged.map(({ id, unread, lastReplyAt, reply }) => ({ id, unread, lastReplyAt, reply }))
+      ).toEqual([
+        { id: "saved.md", unread: true, lastReplyAt: 7_000, reply },
+        { id: "never-replied.md", unread: undefined, lastReplyAt: undefined, reply: undefined },
+        { id: buildNativeChatId("opencode", "s2"), unread: true, lastReplyAt: 7_000, reply },
+      ]);
+    });
+
+    it("lists each chat's last message time from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)", () => {
+      const merged = mergeChatHistoryItems(
+        [{ item: mdItem({ id: "saved.md" }), backendId: "opencode", sessionId: "s1" }],
+        [
+          nativeEntry({ sessionId: "s1", lastMessageAtMs: 6_000 }),
+          nativeEntry({ sessionId: "s2", lastMessageAtMs: 8_000 }),
+        ]
+      );
+
+      expect(merged.map(({ id, lastMessageAt }) => ({ id, lastMessageAt }))).toEqual([
+        { id: "saved.md", lastMessageAt: 6_000 },
+        { id: buildNativeChatId("opencode", "s2"), lastMessageAt: 8_000 },
+      ]);
+    });
+
+    it("lists the files each unread chat changed from the chat index, for saved and native chats alike (https://github.com/Brevilabs/obsidian-copilot-private/issues/1064)", () => {
+      const changedFiles = [{ path: "Budget.md", status: "modified" as const }];
+      const merged = mergeChatHistoryItems(
+        [{ item: mdItem({ id: "saved.md" }), backendId: "opencode", sessionId: "s1" }],
+        [
+          nativeEntry({ sessionId: "s1", unread: true, changedFiles }),
+          nativeEntry({ sessionId: "s2", unread: true, changedFiles }),
+        ]
+      );
+
+      expect(merged.map((item) => item.changedFiles)).toEqual([changedFiles, changedFiles]);
     });
 
     it("fills missing markdown project ownership from its native twin", () => {

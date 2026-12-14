@@ -24,7 +24,6 @@ import type CopilotPlugin from "@/main";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { requestMiyoIndexRefresh } from "@/miyo/miyoIndex";
 import { getMiyoCustomUrl } from "@/miyo/miyoUtils";
-import { openMiyoNoteSearch } from "@/miyo/openMiyoNoteSearch";
 import { getAllQAMarkdownContent } from "@/search/searchUtils";
 import { getSettings } from "@/settings/model";
 import { WebSelectedTextContext } from "@/types/message";
@@ -139,9 +138,6 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
     addCommand(plugin, COMMAND_IDS.OPEN_AGENT_CHAT_WINDOW, () => {
       void plugin.activateAgentView();
     });
-    addCommand(plugin, COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR, () => {
-      void plugin.openCopilotNavigator();
-    });
     addCommand(plugin, COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW, () => {
       void plugin.toggleAgentView();
     });
@@ -234,9 +230,11 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
         new Notice("Miyo is unavailable. Open Miyo, then retry the refresh.");
       }
     });
-
-    addCommand(plugin, COMMAND_IDS.SEARCH_NOTES_WITH_MIYO, () => openMiyoNoteSearch(plugin.app));
   }
+
+  // Registered without Miyo too, so the dialog can guide the user to set Miyo up.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
+  addCommand(plugin, COMMAND_IDS.OPEN_COPILOT_SEARCH, () => plugin.openCopilotSearch());
 
   addCommand(plugin, COMMAND_IDS.LOAD_COPILOT_CHAT_CONVERSATION, async () => {
     await plugin.loadCopilotChatHistory();

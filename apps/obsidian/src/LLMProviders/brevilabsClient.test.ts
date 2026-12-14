@@ -234,6 +234,66 @@ describe("brevilabsClient", () => {
       });
     });
 
+    describe("broca()", () => {
+      const requestUrlMock = jest.fn();
+
+      beforeEach(() => {
+        jest.clearAllMocks();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- restore the transport after license tests stub it
+        delete (BrevilabsClient.getInstance() as any).makeRequest;
+        mockGetSettings.mockReturnValue({ plusLicenseKey: "license", userId: "user-1" });
+        setRequestUrlImpl(requestUrlMock);
+      });
+
+      const question = {
+        type: "noul",
+        instructions: { ask: "Relevant?" },
+        criteria: { true: "Yes", false: "No" },
+      };
+
+      it("posts the state and questions to /broca and returns the answer to each question", async () => {
+        requestUrlMock.mockResolvedValue({
+          status: 200,
+          json: { response: { answers: { 0: { noul: 0.91 } } }, elapsed_time_ms: 120 },
+        });
+
+        const result = await BrevilabsClient.getInstance().broca(
+          { query: "kowalczyk" },
+          { 0: question }
+        );
+
+        expect(result).toEqual({ 0: { noul: 0.91 } });
+        const request = requestUrlMock.mock.calls[0][0] as {
+          url: string;
+          body: string;
+          headers: Record<string, string>;
+        };
+        expect(new URL(request.url).pathname).toBe("/v1/broca");
+        expect(request.headers.Authorization).toBe("Bearer license");
+        expect(JSON.parse(request.body)).toEqual({
+          state: { query: "kowalczyk" },
+          questions: { 0: question },
+          user_id: "user-1",
+        });
+      });
+
+      it("rejects when the service answers with an HTTP error", async () => {
+        requestUrlMock.mockResolvedValue({ status: 429, json: {} });
+
+        await expect(
+          BrevilabsClient.getInstance().broca({ query: "kowalczyk" }, {})
+        ).rejects.toThrow("HTTP error: 429");
+      });
+
+      it("leaves a network failure as a rejected request", async () => {
+        requestUrlMock.mockRejectedValue(new Error("offline"));
+
+        await expect(
+          BrevilabsClient.getInstance().broca({ query: "kowalczyk" }, {})
+        ).rejects.toThrow("offline");
+      });
+    });
+
     describe("getUsage()", () => {
       const requestUrlMock = jest.fn();
       beforeEach(() => {

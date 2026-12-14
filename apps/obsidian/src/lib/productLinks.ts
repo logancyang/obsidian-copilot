@@ -22,7 +22,6 @@ export type ProductUtmMedium =
   | "model_picker_lock"
   | "model_settings_lock"
   | "preview_hint"
-  | "navigator_dialog"
   | "custom_agent_dialog"
   | "custom_agent_mention"
   | "custom_agent_synced"

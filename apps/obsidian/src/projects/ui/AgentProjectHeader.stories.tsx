@@ -49,9 +49,8 @@ const ProjectHeaderInChatHeader: React.FC<Partial<AgentProjectHeaderProps>> = (a
           />
         }
         onLeaveBreadcrumb={noop}
+        onOpenCopilotSearch={noop}
         onOpenSettings={noop}
-        navigatorOpen={false}
-        onToggleNavigator={noop}
       />
     </TooltipProvider>
   );

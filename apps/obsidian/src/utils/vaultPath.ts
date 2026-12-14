@@ -1,4 +1,4 @@
-import { App, FileSystemAdapter } from "obsidian";
+import { App, FileSystemAdapter, TFile } from "obsidian";
 
 let cachedBase: string | null | undefined;
 
@@ -27,6 +27,12 @@ export function toVaultRelative(p: string, vaultBase: string | null): string {
   if (!normalizedP.startsWith(normalizedBase + "/")) return p;
   const rel = normalizedP.slice(normalizedBase.length + 1);
   return rel || p;
+}
+
+export function resolveImageSrc(app: App, image: string): string | undefined {
+  if (/^https?:\/\//i.test(image)) return image;
+  const file = app.vault.getAbstractFileByPath(image);
+  return file instanceof TFile ? app.vault.getResourcePath(file) : undefined;
 }
 
 export function isAbsolutePath(p: string): boolean {

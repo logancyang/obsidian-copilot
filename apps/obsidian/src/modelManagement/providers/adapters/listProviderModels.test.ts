@@ -50,6 +50,46 @@ describe("listProviderModels", () => {
       });
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 reads context windows from /api/show for a provider created from the Ollama template", async () => {
+      mockSafeFetch.mockImplementation(async (url) =>
+        url.endsWith("/api/show")
+          ? ({
+              status: 200,
+              json: async () => ({ parameters: "num_ctx 90112" }),
+              text: async () => "",
+            } as unknown as Response)
+          : ({
+              status: 200,
+              json: async () => ({ data: [{ id: "bonsai:dev" }] }),
+              text: async () => "",
+            } as unknown as Response)
+      );
+
+      const result = await listProviderModels("openai-compatible", "http://localhost:11434/v1", {
+        templateId: "ollama",
+      });
+
+      expect(result).toEqual({
+        ok: true,
+        modelIds: ["bonsai:dev"],
+        contextWindows: { "bonsai:dev": 90112 },
+      });
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/4710 makes no Ollama requests for an OpenAI-compatible provider without the Ollama template", async () => {
+      respondWithJson({ data: [{ id: "gpt-5" }] });
+
+      for (const templateId of [undefined, "custom-openai-compatible", "lmstudio"]) {
+        await listProviderModels("openai-compatible", "https://api.openai.com/v1", {
+          apiKey: "sk",
+          templateId,
+        });
+      }
+
+      const urls = mockSafeFetch.mock.calls.map(([url]) => url);
+      expect(urls).toEqual(Array(3).fill("https://api.openai.com/v1/models"));
+    });
+
     it("lists anthropic models from /v1/models with the x-api-key header", async () => {
       respondWithJson({ data: [{ id: "claude-sonnet-4-5" }] });
 

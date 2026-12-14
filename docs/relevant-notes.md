@@ -12,6 +12,8 @@ Use desktop Copilot 4.0.8 or newer with Miyo 0.2.27 or newer, running and connec
 
 Open the Copilot Chat view and choose **Relevant Notes**. Use **Open in separate pane** if you want to keep the suggestions visible beside your editor or chat.
 
+The percentage beside each note shows how closely it matches. Hover over a note to see the percentage to one decimal place in the preview.
+
 Turn on **Live**. The source label tells you what the suggestions relate to, such as the open note or the chat context.
 
 ## 2. Discover related notes while writing

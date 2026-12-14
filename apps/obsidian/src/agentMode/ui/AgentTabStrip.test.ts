@@ -1,5 +1,5 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
-import { AgentTabStrip, useMostUrgentDot } from "@/agentMode/ui/AgentTabStrip";
+import { AgentTabStrip, useAnyChatDot } from "@/agentMode/ui/AgentTabStrip";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import type { AgentSession } from "@/agentMode/session/AgentSession";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
@@ -146,14 +146,8 @@ function tabIcon(label: string) {
   return iconOf(screen.getByRole("tab", { name: new RegExp(label) }));
 }
 
-function dotOf(element: HTMLElement): string | null {
-  const className = element.querySelector("span[aria-hidden].tw-rounded-full")?.className ?? "";
-  return (
-    className
-      .match(/--color-(orange|green)|tw-bg-(red)/)
-      ?.slice(1)
-      .find(Boolean) ?? null
-  );
+function hasDot(element: HTMLElement): boolean {
+  return element.querySelector("[data-attention-dot]") !== null;
 }
 
 const LEO_WAITS: AgentChatMessage[] = [
@@ -382,7 +376,7 @@ describe("AgentTabStrip", () => {
       expect(row.querySelector("img")?.className).toContain("tw-size-5");
     });
 
-    it(`dots a chat orange while an agent it asked waits on the user and green once it finished while the user was elsewhere, and none on a chat that doesn't want the user (${DOTS_ISSUE})`, () => {
+    it(`dots a chat while an agent it asked waits on the user and once it finished while the user was elsewhere, and none on a chat that doesn't want the user (${DOTS_ISSUE})`, () => {
       jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
       renderStrip(
         makeManagerWithChats([
@@ -398,9 +392,9 @@ describe("AgentTabStrip", () => {
         { agents: [COCO, LEO] }
       );
 
-      expect(dotOf(screen.getByRole("tab", { name: /School pickup/ }))).toBeNull();
-      expect(dotOf(screen.getByRole("tab", { name: /October books/ }))).toBe("orange");
-      expect(dotOf(screen.getByRole("tab", { name: /Release notes/ }))).toBe("green");
+      expect(hasDot(screen.getByRole("tab", { name: /School pickup/ }))).toBe(false);
+      expect(hasDot(screen.getByRole("tab", { name: /October books/ }))).toBe(true);
+      expect(hasDot(screen.getByRole("tab", { name: /Release notes/ }))).toBe(true);
     });
 
     it(`puts a dot on the "…" button when a chat with a dot sits in its menu (${DOTS_ISSUE})`, () => {
@@ -414,10 +408,10 @@ describe("AgentTabStrip", () => {
         ])
       );
 
-      expect(dotOf(screen.getByRole("button", { name: "Show 2 more chats" }))).toBe("orange");
+      expect(hasDot(screen.getByRole("button", { name: "Show 2 more chats" }))).toBe(true);
     });
 
-    it(`turns a background chat's tab and "…" orange as soon as an agent it asked waits for the user's OK, though no turn ran in that chat (${DOTS_ISSUE})`, () => {
+    it(`dots a background chat's tab and "…" as soon as an agent it asked waits for the user's OK, though no turn ran in that chat (${DOTS_ISSUE})`, () => {
       jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
       const manager = makeManagerWithChats([
         { label: "School pickup" },
@@ -441,41 +435,41 @@ describe("AgentTabStrip", () => {
       waitFor("October books");
       waitFor("Release notes");
 
-      expect(dotOf(screen.getByRole("tab", { name: /School pickup/ }))).toBeNull();
-      expect(dotOf(screen.getByRole("tab", { name: /October books/ }))).toBe("orange");
-      expect(dotOf(screen.getByRole("button", { name: "Show 1 more chat" }))).toBe("orange");
+      expect(hasDot(screen.getByRole("tab", { name: /School pickup/ }))).toBe(false);
+      expect(hasDot(screen.getByRole("tab", { name: /October books/ }))).toBe(true);
+      expect(hasDot(screen.getByRole("button", { name: "Show 1 more chat" }))).toBe(true);
     });
   });
-  describe("useMostUrgentDot()", () => {
+  describe("useAnyChatDot()", () => {
     it(`returns no dot while no chat needs the user (${NAVIGATOR_ISSUE})`, () => {
       const sessions = [attentionChat("idle").session];
 
-      const { result } = renderHook(() => useMostUrgentDot(sessions));
+      const { result } = renderHook(() => useAnyChatDot(sessions));
 
-      expect(result.current).toBeNull();
+      expect(result.current).toBe(false);
     });
 
-    it(`returns the most urgent dot, a waiting chat over a finished one (${NAVIGATOR_ISSUE})`, () => {
+    it(`returns a dot while any chat needs the user (${NAVIGATOR_ISSUE})`, () => {
       const sessions = [
-        attentionChat("idle", true).session,
+        attentionChat("idle").session,
         attentionChat("awaiting_permission", true).session,
       ];
 
-      const { result } = renderHook(() => useMostUrgentDot(sessions));
+      const { result } = renderHook(() => useAnyChatDot(sessions));
 
-      expect(result.current).toBe("waiting");
+      expect(result.current).toBe(true);
     });
 
     it(`updates when a chat starts or stops needing the user (${NAVIGATOR_ISSUE})`, () => {
       const chat = attentionChat("idle");
       const sessions = [chat.session];
-      const { result } = renderHook(() => useMostUrgentDot(sessions));
+      const { result } = renderHook(() => useAnyChatDot(sessions));
 
       act(() => chat.setNeedsAttention(true));
-      expect(result.current).toBe("done");
+      expect(result.current).toBe(true);
 
       act(() => chat.setNeedsAttention(false));
-      expect(result.current).toBeNull();
+      expect(result.current).toBe(false);
     });
   });
 });

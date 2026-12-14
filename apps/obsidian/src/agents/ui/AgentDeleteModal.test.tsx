@@ -50,6 +50,16 @@ describe("AgentDeleteModal", () => {
       ).not.toBeNull();
     });
 
+    it(`names Archive as where the chats go when the dialog opens from the new Copilot home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)`, () => {
+      renderForm({ archivedPlace: "Archive" });
+
+      expect(
+        screen.getByText(
+          "23 chats with Coco will be archived, not deleted. You can find them under Archive."
+        )
+      ).not.toBeNull();
+    });
+
     it(`lists no memory file and no face for a new agent that has neither, and speaks of a single chat in the singular (${ISSUE})`, () => {
       renderForm({
         agent: { ...COCO, faceSrc: NEUTRAL_FACE_SRC },

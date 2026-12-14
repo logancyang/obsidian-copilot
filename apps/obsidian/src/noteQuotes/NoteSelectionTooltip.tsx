@@ -1,8 +1,8 @@
+import { ChatQuoteCommentForm, ChatQuotePopoverContent } from "@/agentMode/ui/ChatQuotePopover";
 import {
-  ChatQuoteActions,
-  ChatQuoteCommentForm,
-  ChatQuotePopoverContent,
-} from "@/agentMode/ui/ChatQuotePopover";
+  NoteSelectionActions,
+  type NoteSelectionActionsProps,
+} from "@/noteQuotes/ui/NoteSelectionActions";
 import type { QuoteContext } from "@/types/message";
 import React from "react";
 import type { Root } from "react-dom/client";
@@ -52,17 +52,14 @@ function showOverNote(
   return hide;
 }
 
-interface NoteSelectionTooltipOptions extends OverNoteOptions {
-  onAdd: () => void;
-  onQuickAsk?: () => void;
-}
+interface NoteSelectionTooltipOptions extends OverNoteOptions, NoteSelectionActionsProps {}
 
 export function showNoteSelectionTooltip(
   noteEl: HTMLElement,
   { onAdd, onQuickAsk, ...options }: NoteSelectionTooltipOptions
 ): () => void {
   return showOverNote(noteEl, options, true, (thenHide) => (
-    <ChatQuoteActions onAdd={thenHide(onAdd)} onQuickAsk={onQuickAsk && thenHide(onQuickAsk)} />
+    <NoteSelectionActions onAdd={thenHide(onAdd)} onQuickAsk={onQuickAsk && thenHide(onQuickAsk)} />
   ));
 }
 

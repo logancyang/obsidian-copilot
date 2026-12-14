@@ -1,16 +1,24 @@
-jest.mock("obsidian", () => ({
-  ...jest.requireActual<Record<string, unknown>>("obsidian"),
-  MarkdownView: class MarkdownView {},
-}));
+jest.mock("obsidian", () => {
+  const { StateField } =
+    jest.requireActual<typeof import("@codemirror/state")>("@codemirror/state");
+  return {
+    ...jest.requireActual<Record<string, unknown>>("obsidian"),
+    editorInfoField: StateField.define<unknown>({ create: () => null, update: (value) => value }),
+    MarkdownRenderer: { renderMarkdown: jest.fn() },
+    MarkdownView: class MarkdownView {},
+  };
+});
 
 import { watchNoteQuoteHighlights, type NoteQuoteSource } from "@/editor/noteQuoteHighlights";
 import { installDOMRect } from "@/selection/testing/domRect";
-import type { QuoteContext } from "@/types/message";
+import type { NoteSelectedTextContext, QuoteContext } from "@/types/message";
 import { EditorSelection, EditorState, StateEffect, type Extension } from "@codemirror/state";
-import { Decoration, EditorView } from "@codemirror/view";
-import { MarkdownView, type Plugin } from "obsidian";
+import { Decoration, EditorView, WidgetType } from "@codemirror/view";
+import { MarkdownRenderer, MarkdownView, type Plugin } from "obsidian";
 
 const ISSUE_1101 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1101";
+const ISSUE_1149 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1149";
+const ISSUE_1150 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1150";
 
 const LAUNCH = [
   "# Launch",
@@ -48,7 +56,11 @@ function openNote(path: string, text: string) {
   return { cm, leaf: { view } };
 }
 
-function setUp(initialQuotes: readonly QuoteContext[], leaves: Array<{ view: unknown }>) {
+function setUp(
+  initialQuotes: readonly QuoteContext[],
+  leaves: Array<{ view: unknown }>,
+  pdfLeaves: Array<{ view: unknown }> = []
+) {
   let quotes = initialQuotes;
   const listeners = new Set<() => void>();
   const workspaceHandlers = new Map<string, () => void>();
@@ -65,7 +77,8 @@ function setUp(initialQuotes: readonly QuoteContext[], leaves: Array<{ view: unk
   const plugin = {
     app: {
       workspace: {
-        getLeavesOfType: (type: string) => (type === "markdown" ? leaves : []),
+        getLeavesOfType: (type: string) =>
+          type === "markdown" ? leaves : type === "pdf" ? pdfLeaves : [],
         on: (name: string, handler: () => void) => {
           workspaceHandlers.set(name, handler);
           return { name };
@@ -125,13 +138,185 @@ function clickOn(cm: EditorView, text: string, extensions: Extension[]): void {
   target.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 10 }));
 }
 
+const ROSTER = [
+  "# Roster",
+  "",
+  "| Name | Role |",
+  "| --- | --- |",
+  "| Ada | Drafts the launch plan |",
+  "| Theo | Reviews the launch plan |",
+  "",
+  "Plans live in the shared folder.",
+].join("\n");
+const ROSTER_CELLS = [
+  ["Name", "Role"],
+  ["Ada", "Drafts the launch plan"],
+  ["Theo", "Reviews the launch plan"],
+];
+const reviewedPlan = noteQuote("reviewed", "launch plan", 6, "Team/Roster.md");
+
+const BRIEF = [
+  "# Brief",
+  "",
+  "| Name | Role |",
+  "| --- | --- |",
+  "| Ada | Drafts the launch plan |",
+  "| Theo | Reviews the **launch** plan and [[Checklist|its checklist]] |",
+  "",
+  "Plans live in the shared folder.",
+].join("\n");
+type Cell = string | ReadonlyArray<string | readonly [tag: string, text: string]>;
+
+const BRIEF_CELLS: Cell[][] = [
+  ["Name", "Role"],
+  ["Ada", "Drafts the launch plan"],
+  ["Theo", ["Reviews the ", ["strong", "launch"], " plan and ", ["a", "its checklist"]]],
+];
+const boldPlan = noteQuote("bold", "**launch** plan", 6, "Team/Brief.md");
+
+class RenderedTable extends WidgetType {
+  constructor(private readonly cells: readonly (readonly Cell[])[]) {
+    super();
+  }
+
+  toDOM(): HTMLElement {
+    const table = document.createElement("table");
+    for (const row of this.cells) {
+      const tr = table.insertRow();
+      for (const cell of row) {
+        const wrapper = tr.insertCell().appendChild(document.createElement("div"));
+        wrapper.className = "table-cell-wrapper";
+        for (const part of typeof cell === "string" ? [cell] : cell) {
+          if (typeof part === "string") wrapper.append(part);
+          else wrapper.appendChild(document.createElement(part[0])).textContent = part[1];
+        }
+      }
+    }
+    return table;
+  }
+}
+
+function openRoster(path = "Team/Roster.md", text = ROSTER, cells: Cell[][] = ROSTER_CELLS) {
+  const note = openNote(path, text);
+  const from = text.indexOf("|");
+  const to = text.indexOf("\n\nPlans");
+  const widget = new RenderedTable(cells);
+  const table = Decoration.replace({ widget, block: true }).range(from, to);
+  note.cm.dispatch({
+    effects: StateEffect.appendConfig.of(EditorView.decorations.of(Decoration.set([table]))),
+  });
+  return note;
+}
+
+function cellOf(cm: EditorView, text: string): HTMLElement {
+  return Array.from(cm.contentDOM.querySelectorAll<HTMLElement>(".table-cell-wrapper")).find(
+    (cell) => cell.textContent === text
+  )!;
+}
+
+const PLAN_PDF = "Papers/Plan.pdf";
+const PLAN_PAGE_1 = ["The launch plan covers budget", "and hiring."];
+const PLAN_PAGE_2 = [
+  "Budget: the plan covers budget",
+  "and hiring. It also covers budget",
+  "and hiring.",
+];
+
+function pdfQuote(id: string, content: string, pdfPassage?: NoteSelectedTextContext["pdfPassage"]) {
+  return { ...noteQuote(id, content, 0, PLAN_PDF), ...(pdfPassage && { pdfPassage }) };
+}
+
+const secondBudget = pdfQuote("budget", "covers budget\nand hiring", { page: 2, copiesBefore: 1 });
+const pagelessBudget = pdfQuote("pageless", "covers budget\nand hiring");
+
+function buildTextLayer(page: Element, lines: readonly string[]): void {
+  const layer = page.appendChild(document.createElement("div"));
+  layer.className = "textLayer";
+  for (const line of lines) layer.appendChild(document.createElement("span")).textContent = line;
+}
+
+function openPdf(pages: ReadonlyArray<readonly string[] | null>, path = PLAN_PDF) {
+  const containerEl = document.body.appendChild(document.createElement("div"));
+  const contentEl = containerEl.appendChild(document.createElement("div"));
+  const scroller = contentEl.appendChild(document.createElement("div"));
+  scroller.className = "pdf-viewer-container";
+  const viewer = scroller.appendChild(document.createElement("div"));
+  viewer.className = "pdfViewer";
+  const pageEls = pages.map((lines, index) => {
+    const page = viewer.appendChild(document.createElement("div"));
+    page.className = "page";
+    page.dataset.pageNumber = String(index + 1);
+    if (lines) buildTextLayer(page, lines);
+    return page;
+  });
+  Object.assign(containerEl, { isShown: () => true });
+  const view = { file: { path }, containerEl, contentEl };
+  return { view, leaf: { view }, scroller, pageEls };
+}
+
+class TestHighlight extends Set<Range> {
+  static onAdd: (() => void) | null = null;
+
+  add(range: Range): this {
+    super.add(range);
+    TestHighlight.onAdd?.();
+    return this;
+  }
+}
+
+function nextHighlight(): Promise<void> {
+  return new Promise((resolve) => {
+    TestHighlight.onAdd = () => {
+      TestHighlight.onAdd = null;
+      resolve();
+    };
+  });
+}
+
+function clickAt(target: Element, clientX: number, clientY: number): void {
+  target.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX, clientY }));
+}
+
+function installHighlightRegistry(): void {
+  Object.assign(window, { Highlight: TestHighlight, CSS: { highlights: new Map() } });
+  Element.prototype.checkVisibility = function (this: Element) {
+    return !this.closest("[hidden]");
+  };
+}
+
+function marked(): Array<[string, Element | null]> {
+  const ranges = (window.CSS.highlights.get("copilot-note-quote") ?? []) as Iterable<Range>;
+  return Array.from(ranges, (range) => [range.toString(), range.startContainer.parentElement]);
+}
+
+function renderLikeObsidian(markdown: string, el: HTMLElement): Promise<void> {
+  el.textContent = markdown
+    .replace(/\*\*/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1");
+  return Promise.resolve();
+}
+
+function nextMutation(target: Node): Promise<void> {
+  return new Promise((resolve) =>
+    new MutationObserver(() => resolve()).observe(target, { childList: true, subtree: true })
+  );
+}
+
 describe("noteQuoteHighlights", () => {
   afterEach(() => {
     document.body.replaceChildren();
   });
 
   describe("watchNoteQuoteHighlights()", () => {
-    beforeAll(installDOMRect);
+    beforeAll(() => {
+      installDOMRect();
+      installHighlightRegistry();
+    });
+    beforeEach(() => {
+      window.CSS.highlights.clear();
+      jest.mocked(MarkdownRenderer.renderMarkdown).mockImplementation(renderLikeObsidian);
+    });
 
     it("highlights each of the chat's quotes from an open note at its passage once the chat's quotes change", () => {
       const note = openNote("Plans/Launch.md", LAUNCH);
@@ -350,6 +535,339 @@ describe("noteQuoteHighlights", () => {
       expect(openAtPassage("theo")).toBe(false);
 
       expect(source.open).not.toHaveBeenCalled();
+    });
+
+    it(`${ISSUE_1149} highlights a quote from a Live Preview table on the table's rendered text, at the copy matching its place in the table, until it leaves the chat`, async () => {
+      const note = openRoster();
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      const highlighted = nextHighlight();
+      setQuotes([reviewedPlan]);
+      await highlighted;
+      expect(marked()).toEqual([["launch plan", cellOf(note.cm, "Reviews the launch plan")]]);
+
+      setQuotes([]);
+      expect(marked()).toEqual([]);
+    });
+
+    it(`${ISSUE_1149} highlights a table quote in its own row when a link address earlier in the table holds the same words`, async () => {
+      const linked = ROSTER.replace("| Name |", "| [Name](https://example.com/launch) |");
+      const note = openRoster("Team/Roster.md", linked);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      const highlighted = nextHighlight();
+      setQuotes([noteQuote("drafts", "launch", 5, "Team/Roster.md")]);
+      await highlighted;
+
+      expect(marked()).toEqual([["launch", cellOf(note.cm, "Drafts the launch plan")]]);
+    });
+
+    it(`${ISSUE_1149} highlights the selected row when an earlier number contains repeated pairs of zeros`, async () => {
+      const table = ROSTER.replace("Drafts the launch plan", "10000").replace(
+        "Reviews the launch plan",
+        "200"
+      );
+      const note = openRoster("Team/Roster.md", table, [
+        ["Name", "Role"],
+        ["Ada", "10000"],
+        ["Theo", "200"],
+      ]);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      const highlighted = nextHighlight();
+      setQuotes([noteQuote("zeros", "00", 6, "Team/Roster.md")]);
+      await highlighted;
+
+      expect(marked()).toEqual([["00", cellOf(note.cm, "200")]]);
+    });
+
+    it(`${ISSUE_1149} moves a table quote's highlight to the text Obsidian shows once it re-renders the quote's cell, skipping the text it hides`, async () => {
+      const note = openRoster();
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      const highlighted = nextHighlight();
+      setQuotes([reviewedPlan]);
+      await highlighted;
+      const cell = cellOf(note.cm, "Reviews the launch plan");
+      const editing = document.createElement("div");
+      editing.textContent = "Reviews the launch plan";
+
+      const rerendered = nextMutation(note.cm.contentDOM);
+      cell.hidden = true;
+      cell.after(editing);
+      await rerendered;
+
+      expect(marked()).toEqual([["launch plan", editing]]);
+    });
+
+    it(`${ISSUE_1149} opens a table quote's comment form at the end of its rendered text, and scrolls that text to the pane's center first when it is out of view`, async () => {
+      const note = openRoster();
+      const { setQuotes, source, openAtPassage, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      const highlighted = nextHighlight();
+      setQuotes([reviewedPlan]);
+      await highlighted;
+      showInPane(note.cm, 0);
+      const passageTop = { current: 240 };
+      Range.prototype.getClientRects = () =>
+        [
+          { left: 80, right: 160, top: passageTop.current, bottom: passageTop.current + 16 },
+        ] as never;
+      const scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+
+      expect(openAtPassage("reviewed")).toBe(true);
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
+
+      jest.mocked(source.open).mockClear();
+      passageTop.current = 900;
+      expect(openAtPassage("reviewed")).toBe(true);
+      expect(scrollIntoView.mock.contexts).toEqual([cellOf(note.cm, "Reviews the launch plan")]);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+      expect(source.open).not.toHaveBeenCalled();
+      note.cm.scrollDOM.dispatchEvent(new Event("scrollend"));
+      expect(source.open).toHaveBeenCalledWith(reviewedPlan, note.cm.dom, expect.any(Function));
+    });
+
+    it(`${ISSUE_1149} highlights a formatted table passage on the text Obsidian's renderer shows for it, at the copy matching its place in the table`, async () => {
+      const note = openRoster("Team/Brief.md", BRIEF, BRIEF_CELLS);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      const highlighted = nextHighlight();
+      setQuotes([boldPlan]);
+      await highlighted;
+
+      const [[text, shownIn]] = marked();
+      expect(text).toBe("launch plan");
+      expect(shownIn?.closest(".table-cell-wrapper")?.textContent).toBe(
+        "Reviews the launch plan and its checklist"
+      );
+      expect(MarkdownRenderer.renderMarkdown).toHaveBeenCalledWith(
+        expect.stringContaining("| Theo | Reviews the \uE000**launch** plan\uE001 and"),
+        expect.any(HTMLElement),
+        "",
+        expect.anything()
+      );
+    });
+
+    it(`${ISSUE_1149} keeps a formatted table passage highlighted as written while its cell is edited and shows the Markdown`, async () => {
+      const note = openRoster("Team/Brief.md", BRIEF, BRIEF_CELLS);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      const highlighted = nextHighlight();
+      setQuotes([boldPlan]);
+      await highlighted;
+      const cell = cellOf(note.cm, "Reviews the launch plan and its checklist");
+      const editing = document.createElement("div");
+      editing.textContent = "Reviews the **launch** plan and [[Checklist|its checklist]]";
+
+      const rerendered = nextMutation(note.cm.contentDOM);
+      cell.hidden = true;
+      cell.after(editing);
+      await rerendered;
+
+      expect(marked()).toEqual([["**launch** plan", editing]]);
+    });
+
+    it(`${ISSUE_1149} opens a table quote's comment form on a direct click and ignores links, nearby clicks and drag selections`, async () => {
+      const note = openRoster();
+      const { setQuotes, source, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+      const highlighted = nextHighlight();
+      setQuotes([reviewedPlan]);
+      await highlighted;
+      Range.prototype.getClientRects = () =>
+        [{ left: 80, right: 160, top: 240, bottom: 256 }] as never;
+      const cell = cellOf(note.cm, "Reviews the launch plan");
+      const link = cell.appendChild(document.createElement("a"));
+
+      clickAt(cell, 300, 248);
+      clickAt(link, 100, 248);
+      document.getSelection()!.selectAllChildren(cell);
+      clickAt(cell, 100, 248);
+      expect(source.open).not.toHaveBeenCalled();
+
+      document.getSelection()!.removeAllRanges();
+      clickAt(cell, 100, 248);
+      expect(source.open).toHaveBeenCalledWith(reviewedPlan, note.cm.dom, expect.any(Function));
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
+    });
+
+    it(`${ISSUE_1149} highlights a table quote at its own row when an earlier row holds the same words without the space between them`, async () => {
+      const text = ROSTER.replace("Drafts the launch plan", "Drafts the launchplan");
+      const cells = ROSTER_CELLS.map((row) =>
+        row.map((cell) => cell.replace("Drafts the launch plan", "Drafts the launchplan"))
+      );
+      const note = openRoster("Team/Roster.md", text, cells);
+      const { setQuotes, extensions } = setUp([], [note.leaf]);
+      install(note.cm, extensions);
+
+      const highlighted = nextHighlight();
+      setQuotes([reviewedPlan]);
+      await highlighted;
+      expect(marked()).toEqual([["launch plan", cellOf(note.cm, "Reviews the launch plan")]]);
+    });
+
+    it(`${ISSUE_1150} highlights a PDF quote on a page whose text before it holds an emoji, which takes two UTF-16 units`, () => {
+      const pdf = openPdf([["😀 The launch plan covers budget", "and hiring."]]);
+      const { setQuotes } = setUp([], [], [pdf.leaf]);
+
+      setQuotes([pdfQuote("emoji", "covers budget\nand hiring", { page: 1, copiesBefore: 0 })]);
+      expect(marked().map(([text]) => text)).toEqual(["covers budgetand hiring"]);
+    });
+
+    it(`${ISSUE_1150} highlights a PDF quote that runs from its page onto the next, and nothing for a copy that starts on a page after its own`, () => {
+      const pdf = openPdf([["Contents"], ["The plan covers budget"], ["and hiring."]]);
+      const { setQuotes } = setUp([], [], [pdf.leaf]);
+      const spanning = pdfQuote("spanning", "covers budget\nand hiring", {
+        page: 2,
+        copiesBefore: 0,
+      });
+      const unbuilt = pdfQuote("unbuilt", "covers budget\nand hiring", {
+        page: 1,
+        copiesBefore: 0,
+      });
+
+      setQuotes([spanning, unbuilt]);
+      expect(marked().map(([text, shownIn]) => [text, shownIn?.textContent])).toEqual([
+        ["covers budgetand hiring", "The plan covers budget"],
+      ]);
+    });
+
+    it(`${ISSUE_1150} leaves a missing second copy unmarked instead of highlighting the first copy while a PDF page loads`, () => {
+      const pdf = openPdf([null, PLAN_PAGE_1]);
+      const { setQuotes } = setUp([], [], [pdf.leaf]);
+
+      setQuotes([secondBudget]);
+      expect(marked()).toEqual([]);
+    });
+
+    it(`${ISSUE_1150} stops searching past the possible end of a PDF passage and removes the mark when the quote leaves the chat`, () => {
+      const pdf = openPdf([PLAN_PAGE_1, PLAN_PAGE_2, PLAN_PAGE_2]);
+      const other = openPdf([PLAN_PAGE_1], "Papers/Other.pdf");
+      const unrelatedViewer = jest.spyOn(other.view.contentEl, "querySelector");
+      const distantText = jest.spyOn(pdf.pageEls[2].querySelector("span")!, "checkVisibility");
+      const { setQuotes } = setUp([], [], [pdf.leaf, other.leaf]);
+
+      setQuotes([pdfQuote("plan", "launch plan", { page: 1, copiesBefore: 0 })]);
+      expect(marked().map(([text]) => text)).toEqual(["launch plan"]);
+      expect(distantText).not.toHaveBeenCalled();
+      expect(unrelatedViewer).not.toHaveBeenCalled();
+
+      setQuotes([]);
+      expect(marked()).toEqual([]);
+    });
+
+    it(`${ISSUE_1150} highlights a PDF quote on its page at the copy it was selected from, ignoring the line breaks its text carries, once the viewer builds that page's text, until the plugin unloads`, async () => {
+      const pdf = openPdf([PLAN_PAGE_1, null]);
+      const otherPdf = noteQuote("other", "covers budget", 0, "Papers/Other.pdf");
+      const { setQuotes, unload } = setUp([], [], [pdf.leaf]);
+
+      setQuotes([secondBudget, pagelessBudget, otherPdf]);
+      expect(marked().map(([text, shownIn]) => [text, shownIn?.textContent])).toEqual([
+        ["covers budgetand hiring", "The launch plan covers budget"],
+      ]);
+
+      const highlighted = nextHighlight();
+      buildTextLayer(pdf.pageEls[1], PLAN_PAGE_2);
+      await highlighted;
+      expect(marked().map(([text, shownIn]) => [text, shownIn?.textContent])).toEqual([
+        ["covers budgetand hiring", "and hiring. It also covers budget"],
+        ["covers budgetand hiring", "The launch plan covers budget"],
+      ]);
+
+      unload();
+      expect(marked()).toEqual([]);
+    });
+
+    it(`${ISSUE_1150} opens a PDF quote's comment form at a click on its highlighted text, not for a click beside it, on a link, or one that ends a selection`, () => {
+      const pdf = openPdf([PLAN_PAGE_1, PLAN_PAGE_2]);
+      const { setQuotes, source } = setUp([], [], [pdf.leaf]);
+      setQuotes([secondBudget]);
+      Range.prototype.getClientRects = () =>
+        [{ left: 80, right: 160, top: 240, bottom: 256 }] as never;
+      const line = pdf.pageEls[1].querySelectorAll("span")[1];
+      const link = pdf.pageEls[1].appendChild(document.createElement("a"));
+
+      clickAt(line, 300, 248);
+      clickAt(link, 100, 248);
+      document.getSelection()!.selectAllChildren(line);
+      clickAt(line, 100, 248);
+      expect(source.open).not.toHaveBeenCalled();
+
+      document.getSelection()!.removeAllRanges();
+      clickAt(line, 100, 248);
+      expect(source.open).toHaveBeenCalledWith(
+        secondBudget,
+        pdf.view.containerEl,
+        expect.any(Function)
+      );
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
+    });
+
+    it(`${ISSUE_1150} scrolls to the end of a long PDF quote so its comment can open on the last page`, () => {
+      const pdf = openPdf([["The plan covers budget"], ["and hiring."]]);
+      const { setQuotes, source, openAtPassage } = setUp([], [], [pdf.leaf]);
+      const quote = pdfQuote("plan", "covers budget and hiring", { page: 1, copiesBefore: 0 });
+      setQuotes([quote]);
+      jest
+        .spyOn(pdf.scroller, "getBoundingClientRect")
+        .mockReturnValue({ top: 0, bottom: 400 } as DOMRect);
+      let top = 900;
+      Range.prototype.getClientRects = () =>
+        [{ left: 80, right: 160, top, bottom: top + 16 }] as never;
+      const scroll = jest.fn();
+      Element.prototype.scrollIntoView = scroll;
+
+      expect(openAtPassage("plan")).toBe(true);
+      expect(scroll.mock.contexts).toEqual([pdf.pageEls[1].querySelector("span")]);
+      top = 200;
+      pdf.scroller.dispatchEvent(new Event("scrollend"));
+      expect(source.open).toHaveBeenCalledWith(quote, pdf.view.containerEl, expect.any(Function));
+    });
+
+    it(`${ISSUE_1150} scrolls to a PDF quote's page when its text is not built yet and opens the comment form at the passage once the viewer builds it, and reports it could not open a quote saved without its page there`, async () => {
+      const pdf = openPdf([PLAN_PAGE_1, null]);
+      const { setQuotes, source, openAtPassage } = setUp([], [], [pdf.leaf]);
+      const missing = pdfQuote("missing", "a passage on a page never built");
+      setQuotes([secondBudget, missing]);
+      jest
+        .spyOn(pdf.scroller, "getBoundingClientRect")
+        .mockReturnValue({ left: 0, right: 600, top: 100, bottom: 500 } as DOMRect);
+      Range.prototype.getClientRects = () =>
+        [{ left: 80, right: 160, top: 240, bottom: 256 }] as never;
+      const scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+
+      expect(openAtPassage("missing")).toBe(false);
+      expect(openAtPassage("budget")).toBe(true);
+      expect(scrollIntoView.mock.contexts).toEqual([pdf.pageEls[1]]);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+      pdf.scroller.dispatchEvent(new Event("scrollend"));
+      expect(source.open).not.toHaveBeenCalled();
+
+      const highlighted = nextHighlight();
+      buildTextLayer(pdf.pageEls[1], PLAN_PAGE_2);
+      await highlighted;
+      expect(source.open).toHaveBeenCalledWith(
+        secondBudget,
+        pdf.view.containerEl,
+        expect.any(Function)
+      );
+      const anchor = jest.mocked(source.open).mock.lastCall![2];
+      expect(anchor()).toMatchObject({ left: 160, top: 240, width: 0, height: 16 });
+
+      jest.mocked(source.open).mockClear();
+      expect(openAtPassage("budget")).toBe(true);
+      expect(source.open).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
     });
 
     it("removes every highlight when the plugin unloads", () => {

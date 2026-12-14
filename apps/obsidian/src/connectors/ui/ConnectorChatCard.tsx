@@ -6,7 +6,7 @@ import type {
 } from "@/connectors/connectionManager";
 import {
   ensureConnectorsEntitlement,
-  useIsConnectorsEnabled,
+  useIsConnectorsEnabledWithRecheck,
 } from "@/connectors/connectorsEntitlement";
 import { loginFailureMessage } from "@/connectors/oauth/connectorAuth";
 import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
@@ -36,7 +36,7 @@ export function ConnectorChatCard({
 }: ConnectorChatCardProps): React.ReactElement | null {
   const app = useApp();
   const snapshot = useConnectorsSnapshot(manager);
-  const enabled = useIsConnectorsEnabled();
+  const enabled = useIsConnectorsEnabledWithRecheck(app);
   if (!snapshot) return null;
 
   const logIn = async (connectionId: string | undefined) => {
@@ -88,7 +88,7 @@ export function ConnectorChatCardView({
   const title =
     connection?.status === "needs-login" ? `Your ${name} login expired` : `Connect ${name}`;
 
-  // One card follows the login through every state (plans for non-Supporters, waiting, connected, didn't finish, expired), so the user connects without leaving the chat.
+  // One card follows the login through every state (plans for users without Plus, waiting, connected, didn't finish, expired), so the user connects without leaving the chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/860
   if (locked) {
     return (
@@ -96,7 +96,7 @@ export function ConnectorChatCardView({
         service={service}
         tone="accent"
         title={`Connect ${name} with Connectors`}
-        detail={<span className="tw-text-muted">Connectors is a preview for Supporters.</span>}
+        detail={<span className="tw-text-muted">Connectors is only available for Plus users.</span>}
         actions={
           <Button size="sm" onClick={onSeePlans}>
             See plans
