@@ -3210,6 +3210,40 @@ describe("AgentSessionManager", () => {
         expect(mgr.getActiveSession()).toBe(created);
       });
 
+      it("restores the first unsent message and its project on returning home from a saved chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1153", async () => {
+        seedProjectRecords([{ id: "launch" }]);
+        const loadFile = jest.fn().mockResolvedValue({
+          backendId: "opencode",
+          projectId: GLOBAL_SCOPE,
+          messages: [{ message: "Saved chat" }],
+        });
+        const mgr = buildManager({ persistence: { loadFile } });
+        await mgr.startNewProjectChat("launch");
+        const draft = mgr.getActiveSession()!;
+        mgr.drafts.update(draft.chatInputId, (state) => ({ ...state, input: "Plan the launch" }));
+        const saved = await mgr.loadSessionFromHistory(mockTFile({ path: "chat/Saved.md" }));
+        expect(mgr.getActiveSession()).toBe(saved);
+
+        const home = await mgr.startNewChatInPlace(saved.internalId, saved.backendId);
+
+        expect(mgr.getActiveSession()).toBe(draft);
+        expect(mgr.getActiveProjectId()).toBe("launch");
+        expect(mgr.drafts.get(home.chatInputId)?.input).toBe("Plan the launch");
+      });
+
+      it("leaves a draft reply in its chat when returning home from another chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1153", async () => {
+        const mgr = buildManager();
+        const chat = await createWorkedSession(mgr);
+        getSessionTestHandle(chat).setHasUserVisibleMessages(true);
+        mgr.drafts.update(chat.chatInputId, (state) => ({ ...state, input: "Revise the plan" }));
+        const other = await createWorkedSession(mgr);
+
+        const home = await mgr.startNewChatInPlace(other.internalId);
+
+        expect(home.chatInputId).not.toBe(chat.chatInputId);
+        expect(mgr.drafts.get(chat.chatInputId)?.input).toBe("Revise the plan");
+      });
+
       it("updates the manually saved file and drains later turns on New chat with autosave off for https://github.com/logancyang/obsidian-copilot/issues/3225", async () => {
         const { mgr, saveSession } = savedNoteFixture();
         const session = await mgr.createSession();

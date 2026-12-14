@@ -1782,16 +1782,30 @@ export class AgentSessionManager {
   }
 
   async startNewChatInPlace(oldId: string, backendId?: BackendId): Promise<AgentSession> {
-    const oldIdx = Array.from(this.sessions.keys()).indexOf(oldId);
-    const created = await this.createSession(
-      backendId,
-      this.sessions.get(oldId)?.projectId ?? this.activeProjectId
+    const sessions = this.getSessions();
+    // A first draft has no saved row in All chats, so returning home is the only way back to it.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1153
+    let home = sessions.findLast(
+      (session) =>
+        session.internalId !== oldId &&
+        this.isOpenSession(session) &&
+        !session.hasUserVisibleMessages() &&
+        hasUnsentInput(this.drafts.get(session.chatInputId))
     );
-    this.moveIntoSessionSlot(created.internalId, oldIdx);
+    if (home) {
+      this.setActiveSession(home.internalId);
+    } else {
+      const oldIdx = sessions.findIndex((session) => session.internalId === oldId);
+      home = await this.createSession(
+        backendId,
+        this.sessions.get(oldId)?.projectId ?? this.activeProjectId
+      );
+      this.moveIntoSessionSlot(home.internalId, oldIdx);
+    }
     // A chat the user worked in keeps running after New chat, reachable from All chats.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/849
     this.detachSession(oldId);
-    return created;
+    return home;
   }
 
   async continueChatFrom(sourceId: string, messageId: string): Promise<AgentSession> {
