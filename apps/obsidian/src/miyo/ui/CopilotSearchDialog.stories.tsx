@@ -535,6 +535,7 @@ export const NewHomeNotesNothingTyped: StoryObj<CopilotSearchDialogProps> = {
     ...homeArgs("notes", "", [
       { heading: "Recently edited", content: { notes: RECENTLY_EDITED_WITH_TIMES } },
     ]),
+    boost: BOOST_OFF,
     activeIndex: 1,
   },
 };

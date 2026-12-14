@@ -809,7 +809,7 @@ describe("CopilotSearchModal", () => {
           homeWith()
         );
         await searchAndWait(modal, "launch");
-        expect(dialog(modal).getByRole("button", { name: "AI boost is off" })).toBeTruthy();
+        expect(dialog(modal).getByRole("button", { name: "Turn on AI boost" })).toBeTruthy();
         expect(booster.rerank).not.toHaveBeenCalled();
         expect(shown(modal)).toContain("Launch");
         pickType(modal, "Chats");
@@ -824,7 +824,7 @@ describe("CopilotSearchModal", () => {
         const booster = idleBooster();
         const modal = openModal(jest.fn(), booster, app, [], homeWith());
         pickType(modal, "Notes");
-        fireEvent.click(dialog(modal).getByRole("button", { name: "AI boost is off" }));
+        fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
         expect(mockPrompt).toHaveBeenCalledWith(true, expect.any(Function));
         expect(app.saveLocalStorage).not.toHaveBeenCalled();
         act(() => {
@@ -866,7 +866,7 @@ describe("CopilotSearchModal", () => {
         pickType(modal, "Notes");
         expect(shown(modal)).toEqual(["Launch ideas", "Release dates"]);
         await searchAndWait(modal, "updated");
-        expect(dialog(modal).getByRole("button", { name: "AI boost is off" })).toBeTruthy();
+        expect(dialog(modal).getByRole("button", { name: "Turn on AI boost" })).toBeTruthy();
         expect(booster.rerank).toHaveBeenCalledTimes(1);
       });
     });
