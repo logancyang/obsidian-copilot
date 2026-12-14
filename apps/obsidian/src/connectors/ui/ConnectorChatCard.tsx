@@ -6,7 +6,7 @@ import type {
 } from "@/connectors/connectionManager";
 import {
   ensureConnectorsEntitlement,
-  useIsConnectorsEnabled,
+  useIsConnectorsEnabledWithRecheck,
 } from "@/connectors/connectorsEntitlement";
 import { loginFailureMessage } from "@/connectors/oauth/connectorAuth";
 import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
@@ -36,7 +36,7 @@ export function ConnectorChatCard({
 }: ConnectorChatCardProps): React.ReactElement | null {
   const app = useApp();
   const snapshot = useConnectorsSnapshot(manager);
-  const enabled = useIsConnectorsEnabled();
+  const enabled = useIsConnectorsEnabledWithRecheck(app);
   if (!snapshot) return null;
 
   const logIn = async (connectionId: string | undefined) => {

@@ -35,6 +35,7 @@ The Connectors tab in Copilot settings: the services the user connected, each wi
 ## Gotchas
 
 - Leaving the Connectors tab cancels a login started there.
+- Opening the tab while it shows the upsell checks the license again; when the license now includes Connectors, the tab shows its list without a restart.
 - Only one login runs at a time, across Settings and the chat's [connector cards](connector-cards.md).
 - Keychain entries use the connector name, with a numeric suffix for additional connections.
 - The list of connected services follows a synced vault, but each device logs in on its own: on another device a synced service reads `Needs login` until it is reconnected there.
