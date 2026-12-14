@@ -89,6 +89,7 @@ export interface AgentChatViewProps {
   project: ProjectConfig | undefined;
   projectFolderPath: string | undefined;
   projectMissing: boolean;
+  hintProjectName?: string;
   controls: AgentChatViewControls;
   dropOverlayOnInputOnly: boolean;
   composerClassName?: string;
@@ -119,6 +120,7 @@ export function AgentChatView({
   project,
   projectFolderPath,
   projectMissing,
+  hintProjectName,
   controls,
   dropOverlayOnInputOnly,
   composerClassName,
@@ -324,7 +326,7 @@ export function AgentChatView({
           disabled={projectMissing}
           projectFolderPath={projectFolderPath}
           hasChatMovedFrom={hasChatMovedFrom}
-          placeholder={agentComposerHint(selected)}
+          placeholder={agentComposerHint(selected, hintProjectName)}
           onSelectedTextClick={openQuoteFromBadge}
           className={composerClassName}
           boxRef={inputBoxRef}

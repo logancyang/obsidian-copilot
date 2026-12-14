@@ -1158,5 +1158,14 @@ describe("useAgentHomeSelection", () => {
     it("leaves the composer's own hint for Copilot", () => {
       expect(agentComposerHint(null)).toBeUndefined();
     });
+
+    it("names the project the next chat starts in, with or without a teammate (https://github.com/Brevilabs/obsidian-copilot-private/issues/1137)", () => {
+      expect(agentComposerHint(COCO, "Fall launch")).toBe(
+        "Ask Coco anything in Fall launch • @ to add context • / for commands"
+      );
+      expect(agentComposerHint(null, "Fall launch")).toBe(
+        "Ask anything in Fall launch • @ to add context • / for commands"
+      );
+    });
   });
 });
