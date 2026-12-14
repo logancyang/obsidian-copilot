@@ -400,8 +400,12 @@ describe("RecentChatCard", () => {
       ).toContain("tw-inset-y-0");
     });
 
-    it(`on the home, offers every action from More actions alone on a row, keeping Mark as read on an unread card, with the time giving way to their width while the row is pointed at or focused, and opens the same menu on right-click (${ISSUE_1146})`, () => {
-      const { rerender } = renderCard({
+    it(`on the home, offers Archive chat beside More actions on a row, after Mark as read on an unread card, archiving the chat without opening it, with the time giving way to their width while the row is pointed at or focused, and keeps Archive chat in the right-click menu (${ISSUE_1134})`, () => {
+      const buttonNames = () =>
+        within(screen.getByRole("button", { name: "More actions" }).parentElement!)
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label"));
+      const { rerender, onArchive, onOpen } = renderCard({
         size: "home",
         oneLine: true,
         status: "idle",
@@ -409,15 +413,17 @@ describe("RecentChatCard", () => {
         onMarkRead: undefined,
       });
 
-      expect(screen.queryByRole("button", { name: "Archive chat" })).toBeNull();
-      expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
-      expect(headerLine().className).toContain("group-hover:tw-pr-7");
-      expect(headerLine().className).toContain("group-focus-within:tw-pr-7");
-      expect(headerLine().lastElementChild!.className).toContain("group-hover:tw-hidden");
-
-      rerender({ size: "home", onMarkRead: jest.fn() });
-      expect(screen.getByRole("button", { name: "Mark as read" })).toBeTruthy();
+      expect(buttonNames()).toEqual(["Archive chat", "More actions"]);
       expect(headerLine().className).toContain("group-hover:tw-pr-[54px]");
+      expect(headerLine().className).toContain("group-focus-within:tw-pr-[54px]");
+      expect(headerLine().lastElementChild!.className).toContain("group-hover:tw-hidden");
+      fireEvent.click(screen.getByRole("button", { name: "Archive chat" }));
+      expect(onArchive).toHaveBeenCalledWith("Copilot/Chats/q4-reading-list.md");
+      expect(onOpen).not.toHaveBeenCalled();
+
+      rerender({ size: "home-short", oneLine: true, onMarkRead: jest.fn() });
+      expect(buttonNames()).toEqual(["Mark as read", "Archive chat", "More actions"]);
+      expect(headerLine().className).toContain("group-hover:tw-pr-20");
 
       fireEvent.contextMenu(openCard());
       expect(menuEntries()).toContain("Archive chat");

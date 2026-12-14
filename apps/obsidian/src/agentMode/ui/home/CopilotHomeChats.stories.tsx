@@ -113,6 +113,7 @@ interface HomeStoryProps {
   selectByClick: readonly string[];
   archived: number;
   oneLine: boolean;
+  focusTitle?: string;
 }
 
 function HomeStory({
@@ -123,6 +124,7 @@ function HomeStory({
   selectByClick,
   archived,
   oneLine,
+  focusTitle,
 }: HomeStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -141,6 +143,22 @@ function HomeStory({
     clickNext();
     return () => observer.disconnect();
   }, [selectByClick]);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !focusTitle) return;
+    const focusChat = () => {
+      const card = Array.from(
+        root.querySelectorAll<HTMLElement>("[data-recent-chat-card] > button")
+      ).find((button) => button.textContent?.startsWith(focusTitle));
+      if (!card) return;
+      card.focus();
+      observer.disconnect();
+    };
+    const observer = new MutationObserver(focusChat);
+    observer.observe(root, { childList: true, subtree: true });
+    focusChat();
+    return () => observer.disconnect();
+  }, [focusTitle]);
   const [layout, setLayout] = useState<HTMLDivElement | null>(null);
   const candidates = useMemo(
     () => ({
@@ -243,6 +261,18 @@ export const SeveralSelected: Story = {
   args: { items: [WEEKLY, GROCERY, EMBEDS, ROUTE], selectByClick: [GROCERY.title, EMBEDS.title] },
 };
 
+export const NeedsYouCardFocused: Story = {
+  args: { ...TwoNeedYou.args, focusTitle: READING.title },
+};
+
+export const PinnedRowFocused: Story = {
+  args: { ...PinnedChat.args, focusTitle: EMBEDS.title },
+};
+
+export const RecentRowFocused: Story = {
+  args: { ...PinnedChat.args, focusTitle: ROUTE.title },
+};
+
 export const NoChats: Story = {};
 
 export const NoChatsNoTeammates: Story = {
@@ -255,6 +285,18 @@ export const ShortPaneTwoNeedYou: Story = {
     items: [LISBON, READING, WEEKLY, GROCERY],
     waiting: [LISBON.id],
   },
+};
+
+export const ShortPaneRowFocused: Story = {
+  args: {
+    oneLine: true,
+    items: [READING, WEEKLY, { ...EMBEDS, pinnedAt: Date.now() }, GROCERY],
+    focusTitle: EMBEDS.title,
+  },
+};
+
+export const ShortPaneUnreadRowFocused: Story = {
+  args: { ...ShortPaneTwoNeedYou.args, focusTitle: READING.title },
 };
 
 export const SixNeedYou: Story = {

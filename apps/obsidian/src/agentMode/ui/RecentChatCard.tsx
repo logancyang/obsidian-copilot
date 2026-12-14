@@ -377,8 +377,7 @@ export function ChatFace({
   );
 }
 
-const ROOM_FOR_ACTIONS: Record<number, { open: string; atRest: string }> = {
-  1: { open: "tw-pr-7", atRest: "group-focus-within:tw-pr-7 group-hover:tw-pr-7" },
+const ROOM_FOR_ACTIONS: Record<2 | 3, { open: string; atRest: string }> = {
   2: {
     open: "tw-pr-[54px]",
     atRest: "group-focus-within:tw-pr-[54px] group-hover:tw-pr-[54px]",
@@ -428,15 +427,9 @@ export const RecentChatCard = memo(function RecentChatCard({
     selection.handleContextMenu(item.id);
     setMenuOpen(true);
   };
-  // The home's rows offer every action from More actions alone, keeping Mark as read on an unread card.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-  const archiveButton = !onHome;
   // The header line gives the hover buttons their own width, so they never sit over its text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const roomForActions =
-    ROOM_FOR_ACTIONS[1 + Number(!!onMarkRead) + Number(archiveButton)][
-      menuOpen ? "open" : "atRest"
-    ];
+  const roomForActions = ROOM_FOR_ACTIONS[onMarkRead ? 3 : 2][menuOpen ? "open" : "atRest"];
   const hiddenWithActions = menuOpen
     ? "tw-hidden"
     : "group-focus-within:tw-hidden group-hover:tw-hidden";
@@ -551,15 +544,13 @@ export const RecentChatCard = memo(function RecentChatCard({
             <Check className="tw-size-3.5" />
           </RowActionButton>
         )}
-        {archiveButton && (
-          <RowActionButton
-            label="Archive chat"
-            className={HOME_ROW_BUTTON_CLASS}
-            onClick={() => onArchive(item.id)}
-          >
-            <Archive className="tw-size-3.5" />
-          </RowActionButton>
-        )}
+        <RowActionButton
+          label="Archive chat"
+          className={HOME_ROW_BUTTON_CLASS}
+          onClick={() => onArchive(item.id)}
+        >
+          <Archive className="tw-size-3.5" />
+        </RowActionButton>
         <RecentChatMenu
           item={item}
           isNoteBacked={isNoteBacked}
