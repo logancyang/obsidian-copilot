@@ -67,13 +67,13 @@ Do not delete `data.json`: it contains the vault's Keychain namespace. Use the i
 
 ### Nothing happens after you send
 
-Look for **Permission required** or **Question for you**. Review the inputs or diff, then choose an offered option. Another chat tab may show an attention indicator.
+Look for **Permission required** or **Question for you**. Review the inputs or diff, then choose an offered option. Check the count on **Chats** to see whether another chat needs you.
 
 Permission choices depend on the active agent. **Stop** cancels the current reply and Claude's running subagents, including their unanswered requests. Review every persistent permission carefully.
 
 ### You cannot switch agents in the current chat
 
-A chat keeps its original agent after work begins. Create an empty chat to choose another. Use **Recent chats** for earlier work.
+A chat keeps its original agent after work begins. Create an empty chat to choose another. Use **All chats** on the Copilot Chat home for earlier work.
 
 ### A skill or skill command is missing
 
@@ -123,7 +123,7 @@ Use **Advanced → Debugging & support → Report an issue** for any Copilot pro
 
 ### Reporting from Copilot Chat
 
-When something goes wrong in a chat, select **More actions** (⋯) above the composer and choose **Report error**. **Report an issue** opens for that chat without going through Settings: the screenshot is of the Obsidian window, every available attachment starts ticked, and the description ends with which agent, model and chat the report came from. Write what went wrong above that line, then continue with the steps above.
+When something goes wrong in a chat, select **More actions** (⋯) above the composer and choose **Report an issue**. **Report an issue** opens for that chat without going through Settings: the screenshot is of the Obsidian window, every available attachment starts ticked, and the description ends with which agent, model and chat the report came from. Write what went wrong above that line, then continue with the steps above.
 
 When Copilot itself fails in Copilot Chat, such as a Copilot tool erroring, a needed tool missing, or you telling the agent Copilot crashed or lost your text, the agent may draft a report for you. The agent's own mistakes and answers don't get a card, since the Copilot team can't change how a model reasons. Neither does a failing tool that isn't Copilot's, such as the agent's own shell or a connected service. A **Report this to the Copilot team?** card appears under its reply, with a one-line summary and your own words. The card never interrupts the agent, and it appears at most once each time you open a chat. The card is not saved with the chat, so it is gone once you close the chat or reload Obsidian.
 

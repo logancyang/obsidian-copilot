@@ -104,7 +104,7 @@ function TeammatePickerStory(props: TeammatePickerStoryProps) {
                     teammates={teammates}
                     store={undefined}
                     openProfile={() => {}}
-                    locked={props.licenseLocked ? { onOpen: () => {} } : undefined}
+                    openLocked={props.licenseLocked ? () => {} : undefined}
                     teammateTitle={(teammate) => teammate.title}
                     focusInput={() => {}}
                     container={null}

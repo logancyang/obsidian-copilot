@@ -70,26 +70,24 @@ export async function openCopilotSearch(
   home: CopilotSearchHome | null = null,
   type: CopilotSearchType = "all"
 ): Promise<void> {
-  // Copilot search is a Supporter preview; the command stays in the palette and explains the preview instead.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-  const unlocked = await ensureEntitlement(app, "miyo_note_search", () =>
-    hasVerifiedFeature("miyo_note_search")
-  );
-  const miyoSetUp = shouldUseMiyo(getSettings());
-  // On the new home the window also finds chats, actions, teammates and projects, so without notes to search its Notes group holds Miyo's setup instead of the window being replaced; a license without Copilot search gets the same group, which needs no words of its own.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-  if (home && (!unlocked || !miyoSetUp)) {
+  // Desktop search works offline without the preview. Only Notes can send queries and note excerpts for scoring.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+  if (home && !hasVerifiedFeature("miyo_note_search")) {
     new CopilotSearchModal(app, null, home, type).open();
     return;
   }
+  const unlocked = await ensureEntitlement(app, "miyo_note_search", () =>
+    hasVerifiedFeature("miyo_note_search")
+  );
   if (!unlocked) {
     new CopilotSearchUpsellModal(app).open();
     return;
   }
   // Copilot search finds notes through Miyo, so without it the dialog guides the user to set Miyo up instead of searching.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-  if (!miyoSetUp) {
-    new CopilotSearchSetupModal(app).open();
+  if (!shouldUseMiyo(getSettings())) {
+    if (home) new CopilotSearchModal(app, "setup", home, type).open();
+    else new CopilotSearchSetupModal(app).open();
     return;
   }
   const files = indexSearchableFiles(app);

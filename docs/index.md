@@ -23,6 +23,7 @@ For most people, OpenCode is the best starting point. Copilot can install and ma
 
 ## Everyday tools
 
+- [Copilot search](copilot-search.md) helps you find a chat, run an action or open a project. The guide also explains what AI boost shares when searching notes.
 - [Copilot Commands and Quick Ask](custom-commands.md) reuse prompts or work with selected text without leaving the editor.
 - [Quick Chat](chat-interface.md) handles lightweight conversations and is the main chat view on mobile, where Copilot Chat is unavailable.
 - [Live Relevant Notes](relevant-notes.md) shows how to preview related notes, drag links into your writing, and add chat context.

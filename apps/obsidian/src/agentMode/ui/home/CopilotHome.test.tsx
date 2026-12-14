@@ -48,8 +48,8 @@ const mockUseTeammates = jest.fn(
 );
 const mockOpenProfile = jest.fn();
 const mockOpenChat = jest.fn(async (_id: string) => {});
-const LOCKED_ROSTER = { onOpen: jest.fn() };
-let mockLockedRoster: typeof LOCKED_ROSTER | undefined = LOCKED_ROSTER;
+const OPEN_LOCKED = jest.fn();
+let mockOpenLocked: typeof OPEN_LOCKED | undefined = OPEN_LOCKED;
 const mockRenameModal = jest.fn();
 jest.mock("@/agentMode/ui/RenameChatModal", () => ({
   RenameChatModal: jest.fn().mockImplementation((...args: unknown[]) => {
@@ -57,9 +57,6 @@ jest.mock("@/agentMode/ui/RenameChatModal", () => ({
     return { open: jest.fn() };
   }),
 }));
-const mockProfileOptions = jest.fn(
-  (_options: Parameters<CopilotHomeFeatures["useProfile"]>[0]) => {}
-);
 const mockTeammatePicker = jest.fn(
   (_props: React.ComponentProps<CopilotHomeFeatures["TeammatePicker"]>) => (
     <button type="button">Maya</button>
@@ -109,16 +106,13 @@ const SPRING = { id: "spring", name: "Spring campaign" } as NonNullable<
 const FEATURES: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentsContext.Provider,
   useTeammates: (...args) => mockUseTeammates(...args),
-  useProfile: (options) => {
-    mockProfileOptions(options);
-    return {
-      agent: mockProfileAgent,
-      open: mockOpenProfile,
-      openChat: mockOpenChat,
-      cover: (chat) => chat,
-      lockedRoster: mockLockedRoster,
-    };
-  },
+  useProfile: () => ({
+    agent: mockProfileAgent,
+    open: mockOpenProfile,
+    openChat: mockOpenChat,
+    cover: (chat) => chat,
+    openLocked: mockOpenLocked,
+  }),
   TeammatePicker: (props) => mockTeammatePicker(props),
   ProjectPicker: (props) => mockProjectPicker(props),
   useNewChatProject: (...args) => mockUseNewChatProject(...args),
@@ -355,7 +349,7 @@ describe("CopilotHome", () => {
     mockNewChatProjectId = "global";
     mockProjectsLoaded = true;
     mockVaultStorage.clear();
-    mockLockedRoster = LOCKED_ROSTER;
+    mockOpenLocked = OPEN_LOCKED;
     CHAT.label = "Pricing page copy";
     CHAT.agentSlug = null;
     CHAT.chatIds = ["chats/pricing.md"];
@@ -545,7 +539,6 @@ describe("CopilotHome", () => {
           inOrder[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
       });
-      expect(chatViewProps().startScreen).toBeUndefined();
     });
 
     it("gives the chat view the picked teammate, the profile and no chat history controls", () => {
@@ -606,17 +599,16 @@ describe("CopilotHome", () => {
         teammates: WITH_TEAMMATES,
         store: undefined,
         openProfile: mockOpenProfile,
-        locked: LOCKED_ROSTER,
+        openLocked: OPEN_LOCKED,
         teammateTitle: FEATURES.teammateTitle,
         focusInput: expect.any(Function) as () => void,
         container: expect.anything() as HTMLElement,
       });
-      expect(mockUseTeammates).toHaveBeenLastCalledWith(
-        expect.anything(),
-        undefined,
-        { sessionId: "session-1", chatInputId: "input-1", isLanding: true },
-        { keepTeammatePicked: true }
-      );
+      expect(mockUseTeammates).toHaveBeenLastCalledWith(expect.anything(), undefined, {
+        sessionId: "session-1",
+        chatInputId: "input-1",
+        isLanding: true,
+      });
     });
 
     it(`puts the project picker at the right end of the line above the input, after the teammate button, naming the project the next chat starts in, which the input's hint names too, with the archived projects and the Archived projects dialog for its View archived (${ISSUE_1137})`, () => {
@@ -860,12 +852,20 @@ describe("CopilotHome", () => {
       expect(archiveRow().className).not.toContain("tw-h-[30px]");
     });
 
-    it(`tells a teammate's profile that the chats its delete archives are found under Archive (${ISSUE_1134})`, () => {
-      renderHome(false);
+    it("reopens each saved chat from All chats after an update, including older chats absent from Recent (https://github.com/Brevilabs/obsidian-copilot-private/issues/1153)", () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("chats/a.md", "Launch notes", NOW - HOUR),
+        repliedChat("chats/b.md", "Reading list", NOW - 72 * HOUR),
+        repliedChat("chats/c.md", "Garden plans", NOW - 120 * HOUR),
+      ];
 
-      expect(mockProfileOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ archivedPlace: "Archive" })
-      );
+      for (const { id, title } of HISTORY.chatHistoryItems) {
+        renderHome(false);
+        fireEvent.click(allChatsLink());
+        fireEvent.click(screen.getByRole("button", { name: new RegExp(title) }));
+        expect(mockOpenChat).toHaveBeenLastCalledWith(id);
+        cleanup();
+      }
     });
 
     it(`greets with the All chats link and no chat when every chat is archived, and All chats holds Archive as its one row (${ISSUE_1146})`, () => {
@@ -1236,10 +1236,10 @@ describe("CopilotHome", () => {
       renderHome(true);
 
       fireEvent.click(barFace());
-      expect(LOCKED_ROSTER.onOpen).toHaveBeenCalledWith("maya");
+      expect(OPEN_LOCKED).toHaveBeenCalledWith("maya");
 
       cleanup();
-      mockLockedRoster = undefined;
+      mockOpenLocked = undefined;
       renderHome(true);
       fireEvent.click(barFace());
       expect(mockOpenProfile).toHaveBeenCalledWith("maya");

@@ -68,11 +68,9 @@ import {
   buildProjectTree,
   LinkedSection,
   type LinkedProjectRow,
-  ProjectFilesPanel,
   type LinkedMatchRow,
   ProjectFilesView,
   ProjectFolderSection,
-  ProjectListInChatContext,
 } from "@/projects/ui/ProjectFilesView";
 import type { ProjectConfig } from "@/aiParams";
 import { createUrlItem } from "@/lib/url-tag";
@@ -180,8 +178,6 @@ interface FakeVault {
   onDragStart: jest.Mock;
   promptForFileRename: jest.Mock;
   promptForDeletion: jest.Mock;
-  createBinary: jest.Mock;
-  setDraggable: (draggable: unknown) => void;
 }
 
 function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault {
@@ -196,12 +192,6 @@ function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault
     if (root) index(root);
     outside.forEach(index);
   };
-  const createBinary = jest.fn(async (path: string) => {
-    const created = makeFile(path);
-    filesByPath.set(path, created);
-    return created;
-  });
-  const dragManager: Record<string, unknown> = { draggable: null };
   const openFile = jest.fn().mockResolvedValue(undefined);
   const trigger = jest.fn();
   const onDragStart = jest.fn();
@@ -231,11 +221,6 @@ function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault
           (entry): entry is TFile => entry instanceof TFile && entry.extension === "md"
         );
       },
-      adapter: {
-        exists: async (path: string) => createBinary.mock.calls.some(([p]) => p === path),
-        mkdir: jest.fn(async () => {}),
-      },
-      createBinary,
       on,
       offref,
     },
@@ -250,10 +235,10 @@ function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault
       on: (event: string, listener: VaultListener) => on(`metadata:${event}`, listener),
       offref,
     },
-    dragManager: Object.assign(dragManager, {
+    dragManager: {
       dragLink: (_event: DragEvent, linkText: string) => ({ type: "link", linktext: linkText }),
       onDragStart,
-    }),
+    },
   } as unknown as App;
   return {
     app,
@@ -281,17 +266,13 @@ function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault
     onDragStart,
     promptForFileRename,
     promptForDeletion,
-    createBinary,
-    setDraggable: (draggable) => (dragManager.draggable = draggable),
   };
 }
 
-function renderView(vault: FakeVault, { canLink = true, inChat = false } = {}) {
+function renderView(vault: FakeVault) {
   return render(
     <AppContext.Provider value={vault.app}>
-      <ProjectListInChatContext.Provider value={inChat}>
-        <ProjectFilesView projectId="q4" canLink={canLink} />
-      </ProjectListInChatContext.Provider>
+      <ProjectFilesView projectId="q4" />
     </AppContext.Provider>
   );
 }
@@ -590,15 +571,8 @@ describe("ProjectFilesView", () => {
       onDragFile: jest.fn(),
     };
 
-    it("titles the section Project folder and shows the folder's vault path", () => {
-      render(<ProjectFolderSection folderPath={PROJECT_FOLDER} nodes={[]} {...handlers} />);
-
-      const section = screen.getByRole("region", { name: "Project folder" });
-      expect(within(section).getByText(PROJECT_FOLDER)).toBeTruthy();
-    });
-
     it("says the folder has no files yet when there is nothing to list", () => {
-      render(<ProjectFolderSection folderPath={PROJECT_FOLDER} nodes={[]} {...handlers} />);
+      render(<ProjectFolderSection nodes={[]} {...handlers} />);
 
       expect(screen.getByText("No files yet.")).toBeTruthy();
     });
@@ -606,7 +580,6 @@ describe("ProjectFilesView", () => {
     it("nests an expanded folder's rows in a group below it and marks only that folder expanded", () => {
       render(
         <ProjectFolderSection
-          folderPath={PROJECT_FOLDER}
           nodes={[
             {
               kind: "folder",
@@ -801,31 +774,6 @@ describe("ProjectFilesView", () => {
     });
   });
 
-  describe("ProjectFilesPanel()", () => {
-    it("offers Files, Folders, Tags, Properties and Link from Link context and reports the kind chosen", () => {
-      const onLink = jest.fn();
-      render(
-        <ProjectFilesPanel onLink={onLink}>
-          <div />
-        </ProjectFilesPanel>
-      );
-
-      fireEvent.pointerDown(screen.getByRole("button", { name: "Link context" }), {
-        button: 0,
-        ctrlKey: false,
-      });
-      const menu = screen.getByRole("menu");
-      expect(
-        within(menu)
-          .getAllByRole("menuitem")
-          .map((item) => item.textContent)
-      ).toEqual(["Files", "Folders", "Tags", "Properties", "Link"]);
-      fireEvent.click(within(menu).getByRole("menuitem", { name: "Folders" }));
-
-      expect(onLink).toHaveBeenCalledWith("folders");
-    });
-  });
-
   describe("ProjectFilesView()", () => {
     function makeProjectFolder() {
       const funnel = makeFile(`${PROJECT_FOLDER}/outputs/charts/funnel.png`);
@@ -859,14 +807,6 @@ describe("ProjectFilesView", () => {
         .map((row) => row.querySelector("span[title]")?.textContent ?? "");
     }
 
-    function dropZone(): HTMLElement {
-      return screen.getByRole("region", { name: "Linked" }).closest("[data-copilot-drop-zone]")!;
-    }
-
-    function dropOverlay(): HTMLElement | null {
-      return within(dropZone()).queryByText("Link files to this project");
-    }
-
     function noticeMessages(): string[] {
       return (Notice as unknown as jest.Mock).mock.calls.map(([message]) => message);
     }
@@ -886,41 +826,10 @@ describe("ProjectFilesView", () => {
       expect(linkedNames()).toEqual(["Pricing", "tiers.md", "Q3 retro.md"]);
     });
 
-    it("places Link context below the last linked item, at the bottom of the Files tab", () => {
-      linkPatterns(["[[Q3 retro]]", "Research/Pricing"]);
-      const { vault } = linkedFixture();
-      const { container } = renderView(vault);
-
-      const lastRow = within(screen.getByRole("region", { name: "Linked" })).getByRole("button", {
-        name: /^Q3 retro/,
-      });
-      const linkContext = screen.getByRole("button", { name: "Link context" });
-      expect(
-        lastRow.compareDocumentPosition(linkContext) & Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
-      expect(container.textContent?.endsWith("Link context")).toBe(true);
-    });
-
-    it("keeps Link context outside the scrolling list of sections so it stays in view while the list scrolls", () => {
-      linkPatterns(["[[Q3 retro]]", "Research/Pricing"]);
-      const { vault } = linkedFixture();
-      renderView(vault);
-
-      const scrollList = screen
-        .getByRole("region", { name: "Linked" })
-        .closest("[data-radix-scroll-area-viewport]");
-      expect(scrollList?.contains(screen.getByRole("region", { name: "Project folder" }))).toBe(
-        true
-      );
-      expect(scrollList?.contains(screen.getByRole("button", { name: "Link context" }))).toBe(
-        false
-      );
-    });
-
     it("puts Link context beside the Linked heading inside a chat on the Copilot home, with small section labels and no drops, links the folder chosen from it, and keeps the keyboard on Link context after Unlink — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", async () => {
       linkPatterns(["[[Q3 retro]]"]);
       const { vault } = linkedFixture();
-      renderView(vault, { inChat: true });
+      renderView(vault);
 
       const linked = screen.getByRole("region", { name: "Linked" });
       const heading = within(linked).getByText("Linked");
@@ -944,7 +853,7 @@ describe("ProjectFilesView", () => {
 
     it("inside a chat on the Copilot home, titles Project folder without its path and shows a folder by its chevron alone, with no folder icon — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
       const { root } = makeProjectFolder();
-      renderView(makeFakeVault(root), { inChat: true });
+      renderView(makeFakeVault(root));
 
       const tree = screen.getByRole("region", { name: "Project folder" });
       expect(within(tree).queryByText(PROJECT_FOLDER)).toBeNull();
@@ -957,7 +866,7 @@ describe("ProjectFilesView", () => {
     it("inside a chat on the Copilot home, keeps the folder a linked item sits in beside its name, so same-named links stay apart — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
       linkPatterns(["Work/Notes", "Personal/Notes"]);
       const { vault } = linkedFixture();
-      renderView(vault, { inChat: true });
+      renderView(vault);
 
       const rows = within(screen.getByRole("region", { name: "Linked" }))
         .getAllByRole("button", { name: /^Notes/ })
@@ -968,7 +877,7 @@ describe("ProjectFilesView", () => {
     it("rings the keyboard's place on each row and on Link context inside a chat on the Copilot home, in the theme's accent — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", () => {
       linkPatterns(["[[Q3 retro]]"]);
       const { vault } = linkedFixture();
-      renderView(vault, { inChat: true });
+      renderView(vault);
 
       const ringed = [
         screen.getByRole("button", { name: "Link context" }),
@@ -986,7 +895,7 @@ describe("ProjectFilesView", () => {
 
     it("opens a picker from Link context inside a chat on the Copilot home only once the keyboard is back on Link context, where Obsidian returns it when the picker closes — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", async () => {
       const { vault } = linkedFixture();
-      renderView(vault, { inChat: true });
+      renderView(vault);
       let focusedAtOpen: Element | null = null;
       mockOpenPicker.mockImplementationOnce(() => {
         focusedAtOpen = document.activeElement;
@@ -1018,6 +927,7 @@ describe("ProjectFilesView", () => {
       renderView(vault);
 
       chooseLinkKind("Folders");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
       const [kind, chooseFolder] = mockOpenPicker.mock.calls[0];
       expect(kind).toBe("folders");
       act(() => {
@@ -1034,6 +944,7 @@ describe("ProjectFilesView", () => {
       renderView(vault);
 
       chooseLinkKind("Files");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
       const [kind, chooseFile] = mockOpenPicker.mock.calls[0];
       expect(kind).toBe("files");
       act(() => {
@@ -1044,157 +955,15 @@ describe("ProjectFilesView", () => {
       expect(savedPatterns()).toEqual(["[[Q3 retro]]"]);
     });
 
-    it("links exactly the nested folder dragged from the file explorer, so same-named folders under different parents stay apart — https://github.com/logancyang/obsidian-copilot/issues/3089", async () => {
-      const { vault, workNotes, personalNotes } = linkedFixture();
-      renderView(vault);
-
-      vault.setDraggable({ type: "folder", file: workNotes });
-      fireEvent.drop(dropZone(), { dataTransfer: { types: ["text/plain"], files: [] } });
-      await waitFor(() => expect(savedPatterns()).toEqual(["Work/Notes"]));
-      vault.setDraggable({ type: "folder", file: personalNotes });
-      fireEvent.drop(dropZone(), { dataTransfer: { types: ["text/plain"], files: [] } });
-
-      await waitFor(() => expect(savedPatterns()).toEqual(["Work/Notes", "Personal/Notes"]));
-      expect(
-        within(screen.getByRole("region", { name: "Linked" })).getAllByText(/^(Work|Personal)\/$/)
-      ).toHaveLength(2);
-    });
-
-    it("links a note dropped from the file explorer by its existing [[name]] link", async () => {
-      const { vault, retro } = linkedFixture();
-      renderView(vault);
-
-      vault.setDraggable({ type: "file", file: retro });
-      fireEvent.drop(dropZone(), { dataTransfer: { types: ["text/plain"], files: [] } });
-
-      await waitFor(() => expect(linkedNames()).toEqual(["Q3 retro.md"]));
-      expect(savedPatterns()).toEqual(["[[Q3 retro]]"]);
-    });
-
-    it("is its own drop zone, so the composer's overlay and attachment skip it, and says Link files to this project while a vault item is dragged over", () => {
-      const { vault, workNotes } = linkedFixture();
-      renderView(vault);
-      vault.setDraggable({ type: "folder", file: workNotes });
-
-      const dragOver = fireEvent.dragOver(dropZone(), {
-        dataTransfer: { types: ["text/plain"], dropEffect: "none" },
-      });
-      expect(dragOver).toBe(false);
-      expect(dropOverlay()).not.toBeNull();
-
-      fireEvent.dragLeave(dropZone(), { relatedTarget: null });
-      expect(dropOverlay()).toBeNull();
-    });
-
-    it("hides the drop overlay when a drag over it ends without a drop or dragleave, as when Escape cancels it — https://github.com/Brevilabs/obsidian-copilot-private/issues/461", () => {
-      const { vault, workNotes } = linkedFixture();
-      renderView(vault);
-      vault.setDraggable({ type: "folder", file: workNotes });
-      fireEvent.dragOver(dropZone(), { dataTransfer: { types: ["text/plain"] } });
-      expect(dropOverlay()).not.toBeNull();
-
-      fireEvent.dragEnd(document);
-
-      expect(dropOverlay()).toBeNull();
-    });
-
-    it("ignores a drag of its own rows, so moving a row toward the message box neither shows the drop overlay nor links — https://github.com/Brevilabs/obsidian-copilot-private/issues/461", () => {
-      const { vault, timeline } = linkedFixture();
-      renderView(vault);
-      vault.setDraggable({ type: "link", file: timeline });
-      const dataTransfer = { types: ["copilot/internal-drag", "text/plain"], files: [] };
-
-      const dragOver = fireEvent.dragOver(dropZone(), { dataTransfer });
-      fireEvent.drop(dropZone(), { dataTransfer });
-
-      expect(dragOver).toBe(true);
-      expect(dropOverlay()).toBeNull();
-      expect(mockUpdateProject).not.toHaveBeenCalled();
-    });
-
-    it("copies a file dropped from the computer into sources/ and links nothing", async () => {
-      const { vault } = linkedFixture();
-      renderView(vault);
-      const pdf = { name: "board-notes.pdf", arrayBuffer: async () => new ArrayBuffer(4) };
-
-      fireEvent.drop(dropZone(), { dataTransfer: { types: ["Files"], files: [pdf] } });
-
-      await waitFor(() =>
-        expect(noticeMessages()).toContain("Copied board-notes.pdf into sources/")
-      );
-      expect(vault.createBinary).toHaveBeenCalledWith(
-        `${PROJECT_FOLDER}/sources/board-notes.pdf`,
-        expect.any(ArrayBuffer)
-      );
-      expect(mockUpdateProject).not.toHaveBeenCalled();
-    });
-
-    it("links the vault note and copies the computer file when one drop carries both, instead of dropping either — https://github.com/Brevilabs/obsidian-copilot-private/issues/898", async () => {
-      const { vault, retro } = linkedFixture();
-      renderView(vault);
-      const pdf = { name: "board-notes.pdf", arrayBuffer: async () => new ArrayBuffer(4) };
-
-      vault.setDraggable({ type: "file", file: retro });
-      fireEvent.drop(dropZone(), { dataTransfer: { types: ["Files"], files: [pdf] } });
-
-      await waitFor(() => expect(savedPatterns()).toEqual(["[[Q3 retro]]"]));
-      await waitFor(() =>
-        expect(noticeMessages()).toContain("Copied board-notes.pdf into sources/")
-      );
-      expect(vault.createBinary).toHaveBeenCalledWith(
-        `${PROJECT_FOLDER}/sources/board-notes.pdf`,
-        expect.any(ArrayBuffer)
-      );
-    });
-
-    it("refuses a folder dropped from the computer with a notice and copies nothing — https://github.com/Brevilabs/obsidian-copilot-private/issues/897", async () => {
-      const { vault } = linkedFixture();
-      renderView(vault);
-      const folder = { name: "my-codebase", arrayBuffer: async () => new ArrayBuffer(0) };
-      const item = { kind: "file", webkitGetAsEntry: () => ({ isDirectory: true }) };
-
-      fireEvent.drop(dropZone(), {
-        dataTransfer: { types: ["Files"], files: [folder], items: [item] },
-      });
-
-      await waitFor(() =>
-        expect(noticeMessages()).toContain(
-          "Folders from outside the vault can't be added: my-codebase. Move the folder into your vault, or drop the files you need."
-        )
-      );
-      expect(vault.createBinary).not.toHaveBeenCalled();
-      expect(mockUpdateProject).not.toHaveBeenCalled();
-    });
-
-    it("offers no Link context and takes no drops without canLink, as in a chat's project popover, so a dragged vault note or computer file neither highlights, links nor copies — https://github.com/Brevilabs/obsidian-copilot-private/issues/839", () => {
-      const { vault, retro } = linkedFixture();
-      renderView(vault, { canLink: false });
-      const view = screen.getByRole("region", { name: "Linked" }).parentElement!;
-      const pdf = { name: "board-notes.pdf", arrayBuffer: async () => new ArrayBuffer(4) };
-      vault.setDraggable({ type: "file", file: retro });
-
-      const noteDragOver = fireEvent.dragOver(view, { dataTransfer: { types: ["text/plain"] } });
-      fireEvent.drop(view, { dataTransfer: { types: ["text/plain"], files: [] } });
-      vault.setDraggable(null);
-      const fileDragOver = fireEvent.dragOver(view, { dataTransfer: { types: ["Files"] } });
-      fireEvent.drop(view, { dataTransfer: { types: ["Files"], files: [pdf] } });
-
-      expect([noteDragOver, fileDragOver]).toEqual([true, true]);
-      expect(document.querySelector("[data-copilot-drop-zone]")).toBeNull();
-      expect(screen.queryByText("Link files to this project")).toBeNull();
-      expect(mockUpdateProject).not.toHaveBeenCalled();
-      expect(vault.createBinary).not.toHaveBeenCalled();
-      expect(noticeMessages()).toEqual([]);
-      expect(screen.queryByRole("button", { name: "Link context" })).toBeNull();
-    });
-
     it("says an item from the project folder is already in this project instead of linking it — https://github.com/Brevilabs/obsidian-copilot-private/issues/461", async () => {
       const { vault, timeline } = linkedFixture();
       renderView(vault);
 
-      vault.setDraggable({ type: "file", file: timeline });
-      fireEvent.drop(dropZone(), { dataTransfer: { types: ["text/plain"], files: [] } });
-
+      chooseLinkKind("Files");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
+      act(() => {
+        mockOpenPicker.mock.calls[0][1](timeline);
+      });
       await waitFor(() => expect(noticeMessages()).toContain("Already in this project"));
       expect(mockUpdateProject).not.toHaveBeenCalled();
     });
@@ -1302,6 +1071,7 @@ describe("ProjectFilesView", () => {
       renderView(taggedFixture().vault);
 
       chooseLinkKind("Tags");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
       const [kind, chooseTag] = mockOpenPicker.mock.calls[0];
       expect(kind).toBe("tags");
       act(() => {
@@ -1319,6 +1089,7 @@ describe("ProjectFilesView", () => {
       renderView(vault);
 
       chooseLinkKind("Properties");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
       const [kind, choosePattern] = mockOpenPicker.mock.calls[0];
       expect(kind).toBe("properties");
       act(() => {
@@ -1336,6 +1107,7 @@ describe("ProjectFilesView", () => {
       renderView(taggedFixture().vault);
 
       chooseLinkKind("Link");
+      await waitFor(() => expect(mockOpenPicker).toHaveBeenCalled());
       const [kind, chooseUrl] = mockOpenPicker.mock.calls[0];
       expect(kind).toBe("link");
       act(() => {
@@ -1384,7 +1156,6 @@ describe("ProjectFilesView", () => {
 
       renderView(makeFakeVault(root));
 
-      expect(screen.getByText(PROJECT_FOLDER)).toBeTruthy();
       expect(rowNames()).toEqual(["outputs", "AGENTS.md"]);
     });
 

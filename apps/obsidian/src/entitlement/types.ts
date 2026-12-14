@@ -5,8 +5,7 @@ export type EntitlementFeature =
   | "self_host"
   | "connectors"
   | "custom_agents"
-  | "miyo_note_search"
-  | "navigation_v2";
+  | "miyo_note_search";
 
 export interface EntitlementClaims {
   user_id: string;

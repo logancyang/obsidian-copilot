@@ -112,7 +112,8 @@ export const InTheChatControls: StoryObj<LineProps> = {
   render: ({ runs = [], taskCount = 0 }) => (
     <TooltipProvider>
       <AgentChatControls
-        onNewChat={() => {}}
+        onRenameChat={() => {}}
+        onShutDownChat={() => {}}
         onSaveAsNote={() => {}}
         usageMeter={
           <UsageMeter

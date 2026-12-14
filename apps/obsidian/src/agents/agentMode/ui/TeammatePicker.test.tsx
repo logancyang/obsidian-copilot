@@ -40,7 +40,6 @@ function renderPicker(
     teammates: teammates(),
     store: { updateAgent: jest.fn(() => Promise.resolve()) } as unknown as CustomAgentStore,
     openProfile: jest.fn(),
-    locked: undefined,
     teammateTitle: (teammate: { title: string }) => teammate.title,
     focusInput: jest.fn(),
     container: null,
@@ -246,7 +245,7 @@ describe("TeammatePicker", () => {
 
     it(`names Copilot on the button while no teammate can chat, as when the license no longer includes teammates, and opens a teammate's locked profile from the menu with no More actions (${ISSUE})`, () => {
       const onOpen = jest.fn();
-      const { teammates: home } = renderPicker({ locked: { onOpen } });
+      const { teammates: home } = renderPicker({ openLocked: onOpen });
 
       const menu = openMenu("Copilot");
       expect(within(menu).queryByRole("menuitem", { name: "More actions" })).toBeNull();

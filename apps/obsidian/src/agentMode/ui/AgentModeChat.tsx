@@ -1,7 +1,6 @@
 import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
 import { useBackendAuthState } from "@/agentMode/session/useBackendAuthState";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
-import { AgentHome } from "@/agentMode/ui/AgentHome";
 import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
 import { AgentSelectPanel } from "@/agentMode/ui/AgentSelectPanel";
@@ -15,7 +14,7 @@ import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import type CopilotPlugin from "@/main";
 import { logError } from "@/logger";
-import React, { useSyncExternalStore } from "react";
+import React from "react";
 
 interface Props {
   plugin: CopilotPlugin;
@@ -44,8 +43,6 @@ export const AgentModeChat: React.FC<Props> = ({
   const signedOut = Boolean(descriptor.auth && auth.status?.signedIn === false);
   const managedInstall = useManagedInstallActionState(descriptor, plugin);
   const [tick, setTick] = React.useState(0);
-  const { homeLayout } = plugin;
-  const newHome = useSyncExternalStore(homeLayout.subscribe, homeLayout.isNewHome);
 
   React.useEffect(() => {
     if (!manager) return;
@@ -83,21 +80,19 @@ export const AgentModeChat: React.FC<Props> = ({
   const activeSession = manager.getActiveSession();
   const backend = manager.getActiveChatUIState();
   if (activeSession && backend) {
-    const homeProps = {
-      backend,
-      sessionId: activeSession.internalId,
-      chatInputId: activeSession.chatInputId,
-      manager,
-      plugin,
-      customAgents,
-      hiddenAgentChats,
-      onSaveChat,
-      updateUserMessageHistory,
-    };
-    return newHome ? (
-      <CopilotHome {...homeProps} features={homeFeatures} />
-    ) : (
-      <AgentHome {...homeProps} />
+    return (
+      <CopilotHome
+        backend={backend}
+        sessionId={activeSession.internalId}
+        chatInputId={activeSession.chatInputId}
+        manager={manager}
+        plugin={plugin}
+        customAgents={customAgents}
+        hiddenAgentChats={hiddenAgentChats}
+        onSaveChat={onSaveChat}
+        updateUserMessageHistory={updateUserMessageHistory}
+        features={homeFeatures}
+      />
     );
   }
 

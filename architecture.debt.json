@@ -1,7 +1,7 @@
 {
   "counts": {
-    "imports": 673,
-    "clientAccess": 146
+    "imports": 615,
+    "clientAccess": 142
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -121,10 +121,7 @@
       "@/settings/copilotFolder",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agentMode/ui/AgentChatControls.tsx": [
-      "@/agentMode/backends/registry",
-      "@/settings/model"
-    ],
+    "apps/obsidian/src/agentMode/ui/AgentChatControls.tsx": ["@/settings/model"],
     "apps/obsidian/src/agentMode/ui/AgentChatInput.tsx": [
       "@/agentMode/session/AgentChatBackend",
       "@/agentMode/session/AgentInputDraftStore",
@@ -182,36 +179,6 @@
       "@/agentMode/session/AgentSessionManager",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agentMode/ui/AgentHome.tsx": [
-      "@/agentMode/session/scope",
-      "@/agents/agentMode/ui/AgentProfile",
-      "@/agents/ui/AgentRoster",
-      "@/agents/ui/FirstAgentBanner",
-      "@/agents/ui/useAgentHomeSelection",
-      "@/agents/ui/useAgentRecentChats",
-      "@/agents/ui/useCustomAgents",
-      "@/components/release-update/AgentHomeReleaseUpdate",
-      "@/projects/ProjectFileManager",
-      "@/projects/hooks/useRefreshEmptyLandingOnContextSourceChange",
-      "@/projects/projectContextSignature",
-      "@/projects/projectPaths",
-      "@/projects/state",
-      "@/projects/ui/AgentProjectCreateForm",
-      "@/projects/ui/AgentProjectHeader",
-      "@/projects/ui/AgentProjectRowActions",
-      "@/projects/ui/CreateProjectPanel",
-      "@/projects/ui/ProjectFilesView",
-      "@/projects/ui/ProjectPickerList",
-      "@/settings/model"
-    ],
-    "apps/obsidian/src/agentMode/ui/AgentLandingStack.stories.tsx": [
-      "@/agents/CustomAgentStore",
-      "@/agents/ui/AgentRoster",
-      "@/agents/ui/FirstAgentBanner",
-      "@/agents/ui/testing/rosterFixtures",
-      "@/agents/ui/useAgentRecentChats",
-      "@/projects/ui/AgentProjectHeader"
-    ],
     "apps/obsidian/src/agentMode/ui/AgentMarkdownText.tsx": [
       "@/miyo/agentMode/miyoSearchRun",
       "@/miyo/useMiyoLinkBadges"
@@ -231,31 +198,10 @@
       "@/agentMode/session/AgentSessionManager",
       "@/main"
     ],
-    "apps/obsidian/src/agentMode/ui/AgentTabStrip.stories.tsx": [
-      "@/agentMode/session/AgentSession",
-      "@/agentMode/session/AgentSessionManager",
-      "@/agents/ui/testing/rosterFixtures"
-    ],
-    "apps/obsidian/src/agentMode/ui/AgentTabStrip.tsx": [
-      "@/agentMode/backends/registry",
-      "@/agentMode/session/AgentSession",
-      "@/agentMode/session/AgentSessionManager",
-      "@/agents/CustomAgentStore",
-      "@/agents/agentMode/tabDot",
-      "@/agents/ui/AgentFace",
-      "@/agents/ui/AgentIdentityCard"
-    ],
     "apps/obsidian/src/agentMode/ui/AgentTasksContext.tsx": ["@/agentMode/session/AgentSession"],
     "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx": [
       "@/agents/agentMode/memorySaveCards",
       "@/miyo/agentMode/miyoSearchRun"
-    ],
-    "apps/obsidian/src/agentMode/ui/ArchivedChatsModal.tsx": [
-      "@/agentMode/session/AgentSessionManager",
-      "@/aiParams",
-      "@/components/modals/ReactModal",
-      "@/projects/ProjectFileManager",
-      "@/projects/ui/ProjectFolderIcon"
     ],
     "apps/obsidian/src/agentMode/ui/ConnectorsAttentionBanner.tsx": [
       "@/connectors/connectionManager",
@@ -392,9 +338,6 @@
       "@/agentMode/session/copilotToolCalls",
       "@/agentMode/session/editTargets"
     ],
-    "apps/obsidian/src/agentMode/ui/trackTabStripShown.ts": [
-      "@/agentMode/session/AgentSessionManager"
-    ],
     "apps/obsidian/src/agentMode/ui/useAgentModePicker.ts": [
       "@/agentMode/session/AgentSessionManager",
       "@/agentMode/session/translateBackendState"
@@ -522,10 +465,6 @@
       "@/components/modals/ReactModal"
     ],
     "apps/obsidian/src/agents/ui/AgentFacePicker.tsx": ["@/agents/customAgentFiles"],
-    "apps/obsidian/src/agents/ui/AgentIdentityCard.tsx": [
-      "@/agents/CustomAgentStore",
-      "@/agents/agentTitle"
-    ],
     "apps/obsidian/src/agents/ui/AgentPickerModal.ts": ["@/agents/CustomAgentStore"],
     "apps/obsidian/src/agents/ui/AgentProfileCover.tsx": ["@/agents/CustomAgentStore"],
     "apps/obsidian/src/agents/ui/AgentProfileView.tsx": [
@@ -534,10 +473,6 @@
       "@/agents/agentTitle",
       "@/agents/customAgentFiles",
       "@/connectors/ui/ConnectorRow"
-    ],
-    "apps/obsidian/src/agents/ui/AgentRoster.tsx": [
-      "@/agents/CustomAgentStore",
-      "@/agents/agentTitle"
     ],
     "apps/obsidian/src/agents/ui/CreateAgentForm.tsx": [
       "@/agentMode",
@@ -551,11 +486,6 @@
     "apps/obsidian/src/agents/ui/CustomAgentsUpsell.tsx": [
       "@/components/modals/ReactModal",
       "@/components/modals/SupporterPreviewUpsell"
-    ],
-    "apps/obsidian/src/agents/ui/FirstAgentBanner.tsx": [
-      "@/agents/customAgentFiles",
-      "@/agents/presetFaces",
-      "@/settings/model"
     ],
     "apps/obsidian/src/agents/ui/LockedAgentNotices.tsx": [
       "@/agents/CustomAgentStore",
@@ -594,7 +524,6 @@
       "@/agents/customAgentsGate",
       "@/settings/model"
     ],
-    "apps/obsidian/src/agents/ui/useAgentRecentChats.tsx": ["@/agents/CustomAgentStore"],
     "apps/obsidian/src/agents/ui/useCustomAgents.ts": [
       "@/agents/CustomAgentStore",
       "@/agents/customAgentsGate"
@@ -930,16 +859,11 @@
       "@/LLMProviders/brevilabsClient"
     ],
     "apps/obsidian/src/plusUtils.ts": ["@/LLMProviders/brevilabsClient", "@/agentMode"],
-    "apps/obsidian/src/projects/hooks/useRefreshEmptyLandingOnContextSourceChange.ts": [
-      "@/agentMode/session/scope"
-    ],
     "apps/obsidian/src/projects/ui/AgentProjectCreateForm.tsx": [
-      "@/agentMode/session/AgentSessionManager",
       "@/aiParams",
       "@/projects/ProjectFileManager"
     ],
     "apps/obsidian/src/projects/ui/AgentProjectRowActions.tsx": [
-      "@/agentMode/session/AgentSessionManager",
       "@/aiParams",
       "@/components/modals/ConfirmModal",
       "@/projects/ProjectFileManager",
@@ -961,7 +885,6 @@
       "@/components/modals/FolderSearchModal",
       "@/components/modals/PropertySearchModal",
       "@/components/modals/TagSearchModal",
-      "@/projects/constants",
       "@/projects/projectLinks",
       "@/projects/projectPaths",
       "@/projects/state",
@@ -970,11 +893,6 @@
     "apps/obsidian/src/projects/ui/ProjectInfoPopover.tsx": [
       "@/agentMode/session/turnFileChanges",
       "@/aiParams"
-    ],
-    "apps/obsidian/src/projects/ui/ProjectPickerList.tsx": [
-      "@/aiParams",
-      "@/hooks/useRecentUsageManagerRevision",
-      "@/projects/filterProjects"
     ],
     "apps/obsidian/src/search/RetrieverFactory.ts": [
       "@/miyo/MiyoSemanticRetriever",
@@ -1061,7 +979,6 @@
     "apps/obsidian/src/agentMode/ui/AgentMessageActions.tsx",
     "apps/obsidian/src/agentMode/ui/AgentModeStatus.tsx",
     "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx",
-    "apps/obsidian/src/agentMode/ui/ArchivedChatsModal.tsx",
     "apps/obsidian/src/agentMode/ui/CopilotAgentView.tsx",
     "apps/obsidian/src/agentMode/ui/PlanPreviewView.tsx",
     "apps/obsidian/src/agentMode/ui/PlanProposalCard.stories.tsx",
@@ -1073,7 +990,6 @@
     "apps/obsidian/src/agentMode/ui/TurnDiffView.tsx",
     "apps/obsidian/src/agentMode/ui/activityGroups.ts",
     "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts",
-    "apps/obsidian/src/agentMode/ui/homeShelfPrefs.ts",
     "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts",
     "apps/obsidian/src/agentMode/ui/hooks/useAgentInputDrafts.ts",
     "apps/obsidian/src/agentMode/ui/hooks/useChatRelevantNotesContext.ts",
@@ -1083,7 +999,6 @@
     "apps/obsidian/src/agentMode/ui/renderedDiff/testing/fixtureParserApp.ts",
     "apps/obsidian/src/agentMode/ui/renderedDiff/testing/recordedParserApp.ts",
     "apps/obsidian/src/agentMode/ui/testing/fakeWorkspaceApp.ts",
-    "apps/obsidian/src/agentMode/ui/trackTabStripShown.ts",
     "apps/obsidian/src/agentMode/ui/useRelevantNotesPaneOpen.ts",
     "apps/obsidian/src/agents/agentMode/memorySaveCards.tsx",
     "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.tsx",
@@ -1162,7 +1077,6 @@
     "apps/obsidian/src/projects/ui/ProjectFileSelectModal.tsx",
     "apps/obsidian/src/projects/ui/ProjectFilesView.tsx",
     "apps/obsidian/src/projects/ui/ProjectInfoPopover.tsx",
-    "apps/obsidian/src/projects/ui/ProjectPickerList.tsx",
     "apps/obsidian/src/types/message.ts",
     "apps/obsidian/src/utils.ts",
     "apps/obsidian/src/utils/appPaths.ts",

@@ -572,7 +572,6 @@ export const RecentChatCard = memo(function RecentChatCard({
           }}
           actions={actions}
           selectedItems={selected ? selection.selectedItems : undefined}
-          home
           onCloseAutoFocus={(event) => {
             // A menu opened from the card's own key returns the keyboard to the card, not to More actions, unless the
             // user put it somewhere else. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134

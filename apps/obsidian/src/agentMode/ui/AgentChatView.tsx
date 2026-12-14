@@ -60,18 +60,7 @@ import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 export type AgentChatViewControls = Pick<
   React.ComponentProps<typeof AgentChatControls>,
-  | "chatHistoryItems"
-  | "onLoadHistory"
-  | "onLoadChat"
-  | "onUpdateChatTitle"
-  | "onDeleteChat"
-  | "onCloseSession"
-  | "openChatIds"
-  | "runningChatIds"
-  | "onOpenSourceFile"
-  | "onRenameChat"
-  | "onShutDownChat"
-  | "className"
+  "onRenameChat" | "onShutDownChat" | "className"
 >;
 
 export interface AgentChatViewProps {
@@ -90,17 +79,14 @@ export interface AgentChatViewProps {
   openProfile: (slug: string) => void;
   project: ProjectConfig | undefined;
   projectFolderPath: string | undefined;
-  projectMissing: boolean;
   hintProjectName?: string;
   projectControl?: (messages: readonly AgentChatMessage[]) => React.ReactNode;
   controls: AgentChatViewControls;
-  dropOverlayOnInputOnly: boolean;
   composerClassName?: string;
   transcriptClassName?: string;
   aboveChat?: React.ReactNode;
-  topBar?: (startNewChat: () => Promise<void>) => React.ReactNode;
-  renderStartScreen?: (input: React.ReactNode) => React.ReactNode;
-  startScreen?: React.ReactNode;
+  topBar: (startNewChat: () => Promise<void>) => React.ReactNode;
+  renderStartScreen: (input: React.ReactNode) => React.ReactNode;
 }
 
 export function AgentChatView({
@@ -119,17 +105,14 @@ export function AgentChatView({
   openProfile,
   project,
   projectFolderPath,
-  projectMissing,
   hintProjectName,
   projectControl,
   controls,
-  dropOverlayOnInputOnly,
   composerClassName,
   transcriptClassName,
   aboveChat,
   topBar,
   renderStartScreen,
-  startScreen,
 }: AgentChatViewProps) {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -235,10 +218,6 @@ export function AgentChatView({
     descriptor.openInstallUI(plugin.app, plugin.manifest);
   }, [descriptor, plugin]);
 
-  useEffect(() => {
-    if (projectMissing) new Notice("This project no longer exists.");
-  }, [projectMissing]);
-
   const modelPickerOverride = useAgentModelPicker(manager);
   const modePickerOverride = useAgentModePicker(manager);
 
@@ -281,7 +260,7 @@ export function AgentChatView({
   });
 
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
-  const isProjectLanding = isLanding && (project !== undefined || projectMissing);
+  const isProjectLanding = isLanding && project !== undefined;
   useComposerFocusAfterLandingSend(sessionId, isLanding);
 
   const { selected, switching, needsSetup, gate: customAgentsGate } = teammates;
@@ -323,7 +302,6 @@ export function AgentChatView({
           modelPickerOverride={modelPickerOverride ?? undefined}
           modePickerOverride={modePickerOverride ?? undefined}
           onCycleMode={handleCycleMode}
-          disabled={projectMissing}
           projectFolderPath={projectFolderPath}
           hasChatMovedFrom={hasChatMovedFrom}
           placeholder={agentComposerHint(selected, hintProjectName)}
@@ -402,11 +380,11 @@ export function AgentChatView({
       <div className="tw-h-full">
         <div className="tw-relative tw-flex tw-h-full tw-flex-col">
           {aboveChat}
-          {!isLanding && topBar?.(startNewChat)}
-          {!dropOverlayOnInputOnly && dropOverlay}
+          {!isLanding && topBar(startNewChat)}
+          {dropOverlay}
           <div
             className={
-              isLanding && renderStartScreen
+              isLanding
                 ? "tw-flex tw-size-full tw-flex-col tw-overflow-y-auto tw-px-2"
                 : "tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
             }
@@ -437,18 +415,11 @@ export function AgentChatView({
                 }}
               />
             )}
-            {isLanding && renderStartScreen ? (
+            {isLanding ? (
               renderStartScreen(
                 <>
                   {queuedMessagesNode}
-                  {dropOverlayOnInputOnly ? (
-                    <div className="tw-relative">
-                      {composerNode}
-                      {dropOverlay}
-                    </div>
-                  ) : (
-                    composerNode
-                  )}
+                  {composerNode}
                 </>
               )
             ) : (
@@ -483,75 +454,65 @@ export function AgentChatView({
                     detailOpen && "tw-invisible tw-absolute tw-inset-0"
                   )}
                 >
-                  {/* The start screen takes the messages' place, so the first message leaves the input where it is, cursor and all.
-                    https://github.com/Brevilabs/obsidian-copilot-private/issues/1132 */}
-                  {isLanding ? (
-                    startScreen
-                  ) : (
-                    <ChatAgentsContext.Provider value={chatAgents}>
-                      <ChatRunsContext.Provider value={hasRun}>
-                        <AgentChatMessages
-                          sourcePath={activeSourcePath}
-                          key={sessionId}
-                          messages={messages}
-                          plugin={plugin}
-                          currentPlan={currentPlan}
-                          pendingToolPermissions={pendingToolPermissions}
-                          pendingAskUserQuestions={pendingAskUserQuestions}
-                          chatBackend={backend}
-                          isLoading={isLoading}
-                          chatStates={chatStates}
-                          onContinueFrom={handleContinueFrom}
-                          transcriptClassName={transcriptClassName}
-                        />
-                      </ChatRunsContext.Provider>
-                    </ChatAgentsContext.Provider>
-                  )}
+                  <ChatAgentsContext.Provider value={chatAgents}>
+                    <ChatRunsContext.Provider value={hasRun}>
+                      <AgentChatMessages
+                        sourcePath={activeSourcePath}
+                        key={sessionId}
+                        messages={messages}
+                        plugin={plugin}
+                        currentPlan={currentPlan}
+                        pendingToolPermissions={pendingToolPermissions}
+                        pendingAskUserQuestions={pendingAskUserQuestions}
+                        chatBackend={backend}
+                        isLoading={isLoading}
+                        chatStates={chatStates}
+                        onContinueFrom={handleContinueFrom}
+                        transcriptClassName={transcriptClassName}
+                      />
+                    </ChatRunsContext.Provider>
+                  </ChatAgentsContext.Provider>
                   {queuedMessagesNode}
-                  {!isLanding && (
-                    <AgentChatControls
-                      {...controls}
-                      // Shutting down the chat on screen would show another running chat in its place, so a new chat comes first.
-                      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-                      onShutDownChat={
-                        controls.onShutDownChat &&
-                        (() => void startNewChat().then(controls.onShutDownChat))
-                      }
-                      onCopyChatLink={
-                        activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
-                      }
-                      getChatBookmarkState={
-                        activeSession?.hasUserVisibleMessages()
-                          ? getActiveChatBookmarkState
-                          : undefined
-                      }
-                      onSetChatBookmarked={setActiveChatBookmarked}
-                      chatArchived={activeChatArchived}
-                      onSetChatArchived={
-                        activeSession?.hasUserVisibleMessages() ? setActiveChatArchived : undefined
-                      }
-                      onOpenChatNote={handleOpenChatNote}
-                      onReportError={handleReportError}
-                      // A chat with a top bar already offers New chat beside Chats. https://github.com/Brevilabs/obsidian-copilot-private/issues/1154
-                      onNewChat={topBar ? undefined : handleNewChat}
-                      onSaveAsNote={handleSaveAsNote}
-                      usageMeter={<AgentContextMeter backend={backend} />}
-                      tasksIndicator={
-                        <>
-                          {projectControl?.(messages)}
-                          <RunningTasksIndicator
-                            tasks={tasks}
-                            permissions={pendingToolPermissions}
-                            onOpenTask={handleOpenTask}
-                            onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
-                            container={container}
-                            runs={runningAgents}
-                          />
-                        </>
-                      }
-                    />
-                  )}
-                  {!isLanding && lockedChatAgent ? (
+                  <AgentChatControls
+                    {...controls}
+                    // Shutting down the chat on screen would show another running chat in its place, so a new chat comes first.
+                    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+                    onShutDownChat={
+                      controls.onShutDownChat &&
+                      (() => void startNewChat().then(controls.onShutDownChat))
+                    }
+                    onCopyChatLink={
+                      activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
+                    }
+                    getChatBookmarkState={
+                      activeSession?.hasUserVisibleMessages()
+                        ? getActiveChatBookmarkState
+                        : undefined
+                    }
+                    onSetChatBookmarked={setActiveChatBookmarked}
+                    chatArchived={activeChatArchived}
+                    onSetChatArchived={
+                      activeSession?.hasUserVisibleMessages() ? setActiveChatArchived : undefined
+                    }
+                    onOpenChatNote={handleOpenChatNote}
+                    onReportError={handleReportError}
+                    onSaveAsNote={handleSaveAsNote}
+                    usageMeter={<AgentContextMeter backend={backend} />}
+                    tasksIndicator={
+                      <>
+                        {projectControl?.(messages)}
+                        <RunningTasksIndicator
+                          tasks={tasks}
+                          permissions={pendingToolPermissions}
+                          onOpenTask={handleOpenTask}
+                          onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
+                          container={container}
+                          runs={runningAgents}
+                        />
+                      </>
+                    }
+                  />
+                  {lockedChatAgent ? (
                     <LockedAgentChat
                       name={lockedChatAgent.name}
                       onNewChat={handleNewChat}

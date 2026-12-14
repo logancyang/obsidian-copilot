@@ -23,7 +23,7 @@ Choosing and installing an agent, signing in, and its defaults: the `Select your
 
 ## Driving it
 
-- Select: set `Default agent` to an agent that is not set up and close every chat tab. The chat shows `Select your agent` with OpenCode (`Recommended`), Claude (`Installed`), and Codex. With the agent that is not set up picked, it reads "<agent> isn't set up on this machine yet." and offers `Configure`.
+- Select: set `Default agent` to an agent that is not set up and open Copilot Chat with no active conversation. The chat shows `Select your agent` with OpenCode (`Recommended`), Claude (`Installed`), and Codex. With the agent that is not set up picked, it reads "<agent> isn't set up on this machine yet." and offers `Configure`.
 - Start: pick Claude and choose `Start chat`. A new chat opens on Claude, and `Default agent` in Settings reads Claude.
 - Status: open Settings → Claude. It shows `Ready`, the path to `claude`, "Sends requests to: Anthropic", and `Configure`.
 - Configure, managed agent: in `Select your agent`, pick Codex and choose `Configure`. `Configure Codex` shows its status, `Managed by Copilot` with Platform, Version, Location, and its install action. `My own installation` shows `Auto-detect` and `Apply`. `Done` closes it.

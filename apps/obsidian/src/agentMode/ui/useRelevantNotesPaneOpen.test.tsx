@@ -34,13 +34,13 @@ describe("useRelevantNotesPaneOpen", () => {
       expect(fixture.workspace.getLeavesOfType).toHaveBeenCalledWith(RELEVANT_NOTES_VIEWTYPE);
     });
 
-    it("keeps the shelf available when existing panes are hidden — https://github.com/Brevilabs/obsidian-copilot-private/issues/468", () => {
+    it("keeps the Relevant notes button available when existing panes are hidden — https://github.com/Brevilabs/obsidian-copilot-private/issues/468", () => {
       const fixture = workspaceWith([pane(false).leaf, pane(false).leaf]);
       const { result } = renderHook(() => useRelevantNotesPaneOpen(fixture.app));
       expect(result.current).toBe(false);
     });
 
-    it("suppresses the shelf while any pane is visible and restores it when the last visible pane hides — https://github.com/Brevilabs/obsidian-copilot-private/issues/468", () => {
+    it("suppresses the Relevant notes button while any pane is visible and restores it when the last visible pane hides — https://github.com/Brevilabs/obsidian-copilot-private/issues/468", () => {
       const visible = pane(true);
       const fixture = workspaceWith([pane(false).leaf, visible.leaf]);
       const { result } = renderHook(() => useRelevantNotesPaneOpen(fixture.app));

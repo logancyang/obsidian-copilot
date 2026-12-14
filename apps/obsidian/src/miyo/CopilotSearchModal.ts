@@ -135,14 +135,21 @@ export class CopilotSearchModal extends Modal {
   private settled: Promise<void> = Promise.resolve();
   private wake: () => void = ignore;
   private shown: ShownList;
+  private readonly noteSearch: NoteSearch | null;
+  private readonly showNotes: boolean;
 
   constructor(
     app: App,
-    private readonly noteSearch: NoteSearch | null,
+    notes: NoteSearch | "setup" | null,
     private readonly home: CopilotSearchHome | null = null,
     private type: CopilotSearchType = "all"
   ) {
     super(app);
+    // A missing preview must hide even recent files and Miyo setup, which would otherwise promise unavailable note search.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+    this.noteSearch = notes === "setup" ? null : notes;
+    this.showNotes = notes !== null;
+    if (!this.showNotes && type === "notes") this.type = "all";
     this.rows = this.recentFiles;
     this.rowViews = this.rows.map(toRow);
     this.shown = this.listShown();
@@ -179,6 +186,7 @@ export class CopilotSearchModal extends Modal {
     this.wantedQuery = wanted;
     this.shownQuery = null;
     this.dropPendingWork();
+    if (!this.noteSearch) return this.searchWantedQuery();
     // A keystroke that returned to the query Miyo was still answering cancelled that query's pause and left its list loading, so the pause restarts with every keystroke.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
     this.settled = new Promise((done) => {
@@ -265,7 +273,7 @@ export class CopilotSearchModal extends Modal {
         addEntries("Recent chats", home.chats("").slice(0, ALL_RECENT_CHATS_SHOWN));
         addEntries("Actions", home.actions(""));
       }
-      if (!this.noteSearch) addNotes("Notes");
+      if (this.showNotes && !this.noteSearch) addNotes("Notes");
     }
     return { groups, options };
   }
@@ -314,9 +322,12 @@ export class CopilotSearchModal extends Modal {
     this.root?.render(
       createElement(CopilotSearchDialog, {
         query: this.query,
-        placeholder: this.home
-          ? COPILOT_SEARCH_TYPE_PLACEHOLDERS[this.type]
-          : COPILOT_SEARCH_PLACEHOLDER,
+        showNotes: this.showNotes,
+        placeholder: !this.home
+          ? COPILOT_SEARCH_PLACEHOLDER
+          : !this.showNotes && this.type === "all"
+            ? "Search chats, actions and more..."
+            : COPILOT_SEARCH_TYPE_PLACEHOLDERS[this.type],
         rows: this.rowViews,
         heading: this.heading,
         activeIndex: this.activeIndex,

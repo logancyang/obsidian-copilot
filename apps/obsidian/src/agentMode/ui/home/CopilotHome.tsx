@@ -58,8 +58,7 @@ export interface CopilotHomeFeatures {
   useTeammates: (
     manager: Manager,
     store: CustomAgents,
-    chat: { sessionId: string; chatInputId: string; isLanding: boolean },
-    options: { keepTeammatePicked: boolean }
+    chat: { sessionId: string; chatInputId: string; isLanding: boolean }
   ) => Teammates;
   useProfile: (options: {
     manager: Manager;
@@ -71,19 +70,18 @@ export interface CopilotHomeFeatures {
     isLanding: boolean;
     teammates: Teammates;
     history: AgentHistoryControls;
-    archivedPlace: string;
   }) => {
     agent: object | null;
     open: (slug: string) => void;
     openChat: (id: string) => Promise<void>;
     cover: (chat: React.ReactNode) => React.ReactNode;
-    lockedRoster: LockedTeammates | undefined;
+    openLocked?: (slug: string) => void;
   };
   TeammatePicker: React.ComponentType<{
     teammates: Teammates;
     store: CustomAgents;
     openProfile: (slug: string) => void;
-    locked: LockedTeammates | undefined;
+    openLocked?: (slug: string) => void;
     teammateTitle: (teammate: Teammate) => string;
     focusInput: () => void;
     container: HTMLElement | null;
@@ -124,10 +122,6 @@ export interface CopilotHomeFeatures {
   teammateTitle: (teammate: Teammate) => string;
 }
 
-interface LockedTeammates {
-  onOpen: (slug: string) => void;
-}
-
 type CopilotHomeProps = Pick<
   AgentChatViewProps,
   | "backend"
@@ -141,7 +135,6 @@ type CopilotHomeProps = Pick<
   | "updateUserMessageHistory"
 > & { features: CopilotHomeFeatures };
 
-const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
 // Under this height, as in a sidebar split top and bottom, cards with previews would push the chats that need the user
 // out of view, so each chat takes one line. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
 const SHORT_PANE_PX = 600;
@@ -290,12 +283,7 @@ function CopilotHomeInternal({
     },
     [setActiveChatArchived, focusInput]
   );
-  const teammates = useTeammates(
-    manager,
-    customAgents,
-    { sessionId, chatInputId, isLanding },
-    KEEP_TEAMMATE_PICKED
-  );
+  const teammates = useTeammates(manager, customAgents, { sessionId, chatInputId, isLanding });
   const profile = useProfile({
     manager,
     store: customAgents,
@@ -306,7 +294,6 @@ function CopilotHomeInternal({
     isLanding,
     teammates,
     history,
-    archivedPlace: "Archive",
   });
   const [chatFilter, setChatFilter] = useHomeChatFilter(
     plugin.app,
@@ -377,7 +364,7 @@ function CopilotHomeInternal({
     room: 0,
   });
   const chatTeammateSlug = activeSession?.agentSlug;
-  const openTeammate = profile.lockedRoster?.onOpen ?? profile.open;
+  const openTeammate = profile.openLocked ?? profile.open;
   const { closeSession } = history;
   const [chatId] = chatIds;
   const chatControls = useMemo<AgentChatViewControls>(
@@ -477,7 +464,6 @@ function CopilotHomeInternal({
         isLanding &&
         (view === "home" ? (
           <AgentChatHeader
-            plainSearchIcon
             onOpenCopilotSearch={openSearch}
             onOpenSettings={openSettings}
             actions={relevantNotes}
@@ -531,7 +517,6 @@ function CopilotHomeInternal({
           openProfile={profile.open}
           project={project.project}
           projectFolderPath={project.folderPath}
-          projectMissing={false}
           hintProjectName={isLanding ? projectNamesById[newChatProject.projectId] : undefined}
           projectControl={
             chatProject &&
@@ -540,7 +525,6 @@ function CopilotHomeInternal({
             ))
           }
           controls={chatControls}
-          dropOverlayOnInputOnly={false}
           composerClassName={
             isLanding
               ? cn(
@@ -598,7 +582,7 @@ function CopilotHomeInternal({
                       teammates={teammates}
                       store={customAgents}
                       openProfile={profile.open}
-                      locked={profile.lockedRoster}
+                      openLocked={profile.openLocked}
                       teammateTitle={teammateTitle}
                       focusInput={focusInput}
                       container={rootEl}

@@ -49,7 +49,7 @@ To point at part of a reply, select text in one message and choose **Add to chat
 
 ## Reuse context with Projects
 
-For material that should be prepared for more than one chat, create a [Project](projects.md). Drag notes and folders onto the Project's **Files** tab to link them, or select **Link context** beside **Linked** to link files, folders, tags, properties, or a web or YouTube link. Dropping on the message box attaches the item to that message only.
+For material that should be prepared for more than one chat, create a [Project](projects.md). In a Project chat, select the Project name above the message box, then **Link context** beside **Linked** to link files, folders, tags, properties, or a web or YouTube link. Dropping on the message box attaches the item to that message only.
 
 Project context is prepared for every new chat in that Project. If preparation is still running when you send a message, Copilot queues the message and starts it when the context is ready.
 

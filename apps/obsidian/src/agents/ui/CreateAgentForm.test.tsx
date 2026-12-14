@@ -337,14 +337,14 @@ describe("CreateAgentForm", () => {
       }
     );
 
-    it(`notes that long names get cut off in tabs once a name passes 12 characters, without limiting it (${ISSUE})`, () => {
+    it(`notes that long names get cut off in the teammate menu once a name passes 12 characters, without limiting it (${ISSUE})`, () => {
       renderForm();
 
       type("Name", "Twelve chars");
-      expect(screen.queryByText("Long names get cut off in tabs.")).toBeNull();
+      expect(screen.queryByText("Long names get cut off in the teammate menu.")).toBeNull();
 
       type("Name", "Thirteen char");
-      expect(screen.getByText("Long names get cut off in tabs.")).not.toBeNull();
+      expect(screen.getByText("Long names get cut off in the teammate menu.")).not.toBeNull();
     });
 
     it(`says why the instruction is needed once the user leaves it empty, not before, and Create says to write it first (${ISSUE})`, async () => {

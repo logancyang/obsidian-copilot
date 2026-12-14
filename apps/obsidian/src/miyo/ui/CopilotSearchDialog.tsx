@@ -17,6 +17,8 @@ export const COPILOT_SEARCH_TYPES: readonly { type: CopilotSearchType; label: st
   { type: "projects", label: "Projects" },
 ];
 
+const SEARCH_TYPES_WITHOUT_NOTES = COPILOT_SEARCH_TYPES.filter(({ type }) => type !== "notes");
+
 export interface CopilotSearchRow {
   readonly id: string;
   readonly name: string;
@@ -82,6 +84,7 @@ export interface CopilotSearchDialogProps {
   groups?: readonly CopilotSearchGroup[];
   previewEntry?: CopilotSearchEntry | null;
   type?: CopilotSearchType;
+  showNotes?: boolean;
   onTypeChange?: (type: CopilotSearchType) => void;
 }
 
@@ -330,17 +333,18 @@ function EntryPreview({ entry }: { entry: CopilotSearchEntry }) {
 }
 
 interface TypeRowProps {
+  types: typeof COPILOT_SEARCH_TYPES;
   type: CopilotSearchType;
   onTypeChange: (type: CopilotSearchType) => void;
 }
 
-function TypeRow({ type, onTypeChange }: TypeRowProps) {
+function TypeRow({ types, type, onTypeChange }: TypeRowProps) {
   const labelId = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const pickBeside = (index: number, step: number) => {
-    const next = (index + step + COPILOT_SEARCH_TYPES.length) % COPILOT_SEARCH_TYPES.length;
+    const next = (index + step + types.length) % types.length;
     buttons.current[next]?.focus();
-    onTypeChange(COPILOT_SEARCH_TYPES[next].type);
+    onTypeChange(types[next].type);
   };
   return (
     <div
@@ -351,7 +355,7 @@ function TypeRow({ type, onTypeChange }: TypeRowProps) {
       <span id={labelId} className="tw-sr-only">
         Search in
       </span>
-      {COPILOT_SEARCH_TYPES.map((option, index) => (
+      {types.map((option, index) => (
         <button
           key={option.type}
           ref={(button) => {
@@ -409,6 +413,7 @@ export function CopilotSearchDialog({
   onChoose,
   groups,
   previewEntry = null,
+  showNotes = true,
   type,
   onTypeChange,
 }: CopilotSearchDialogProps) {
@@ -492,7 +497,13 @@ export function CopilotSearchDialog({
           </button>
         )}
       </SearchBar>
-      {type && onTypeChange && <TypeRow type={type} onTypeChange={onTypeChange} />}
+      {type && onTypeChange && (
+        <TypeRow
+          types={showNotes ? COPILOT_SEARCH_TYPES : SEARCH_TYPES_WITHOUT_NOTES}
+          type={type}
+          onTypeChange={onTypeChange}
+        />
+      )}
       <div className="tw-flex tw-min-h-0 tw-flex-1">
         <div
           onScroll={(event) => {

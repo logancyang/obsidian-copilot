@@ -138,7 +138,6 @@ function setUp(
       scope === EVERY_CHAT_SCOPE ? [...chats, OLD_PROJECT_CHAT] : []
     ),
     createSession: jest.fn().mockResolvedValue(session),
-    openProjectLanding: jest.fn().mockResolvedValue(undefined),
     getActiveSession: jest.fn((): object | null => fakeSession(true)),
     setActiveSession: jest.fn(),
     closeSession: jest.fn().mockResolvedValue(undefined),
