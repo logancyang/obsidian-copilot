@@ -2,11 +2,11 @@ import { ConnectorsUpsell, type ConnectorsUpsellProps } from "@/connectors/ui/Co
 import type { Meta, StoryObj } from "@/lib/story";
 
 const meta = {
-  title: "Connectors/Supporter Upsell",
+  title: "Connectors/Plus Upsell",
   component: ConnectorsUpsell,
   args: { onEnterLicenseKey: () => undefined, onSeePlans: () => undefined },
   parameters: { gallery: { host: "settings-tab", layout: "padded" } },
 } satisfies Meta<ConnectorsUpsellProps>;
 export default meta;
 
-export const NotASupporter: StoryObj<ConnectorsUpsellProps> = {};
+export const NotOnPlus: StoryObj<ConnectorsUpsellProps> = {};

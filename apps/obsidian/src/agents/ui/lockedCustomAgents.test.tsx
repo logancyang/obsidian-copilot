@@ -260,7 +260,7 @@ describe("lockedCustomAgents", () => {
       { from: "+", medium: "custom_agent_dialog" },
       { from: "the @ row", medium: "custom_agent_mention" },
     ] as const)(
-      `shows the vault's own agents instead of the Supporter preview when $from is chosen in a vault with agents (${LOCKED_AGENTS_ISSUE})`,
+      `shows the vault's own agents instead of the Copilot Teammates dialog when $from is chosen in a vault with agents (${LOCKED_AGENTS_ISSUE})`,
       async ({ medium }) => {
         answerLicenseChecks(REFUSED_403);
 
@@ -365,15 +365,15 @@ describe("lockedCustomAgents", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "New teammate" }));
 
-      expect(screen.queryByText("New teammate · Supporter preview")).toBeNull();
+      expect(screen.queryByText("New teammate · Plus only")).toBeNull();
       expect(onCreate).toHaveBeenCalledTimes(1);
     });
 
-    it(`shows a locked + named for the Supporter preview that checks the license, then shows the dialog (${ISSUE})`, async () => {
+    it(`shows a locked + named Plus only that checks the license, then shows the dialog (${ISSUE})`, async () => {
       const onCreate = jest.fn();
       const { requestUrl, reply } = holdLicenseCheck();
       renderWithApp(<NewAgentFromGate gate="locked" options={{ emphasized: true, onCreate }} />);
-      const plus = screen.getByRole("button", { name: "New teammate · Supporter preview" });
+      const plus = screen.getByRole("button", { name: "New teammate · Plus only" });
 
       fireEvent.click(plus);
       fireEvent.click(plus);
@@ -397,7 +397,7 @@ describe("lockedCustomAgents", () => {
         AGENTS
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "New teammate · Supporter preview" }));
+      fireEvent.click(screen.getByRole("button", { name: "New teammate · Plus only" }));
       await awaitRunningLicenseCheck();
 
       expect(LockedAgentsUpsellModal).toHaveBeenCalledWith(expect.anything(), AGENTS);
@@ -411,7 +411,7 @@ describe("lockedCustomAgents", () => {
       const onCreate = jest.fn();
       renderWithApp(<NewAgentFromGate gate="locked" options={{ emphasized: true, onCreate }} />);
 
-      fireEvent.click(screen.getByRole("button", { name: "New teammate · Supporter preview" }));
+      fireEvent.click(screen.getByRole("button", { name: "New teammate · Plus only" }));
       await awaitRunningLicenseCheck();
 
       expect(onCreate).toHaveBeenCalledTimes(1);
@@ -420,13 +420,13 @@ describe("lockedCustomAgents", () => {
   });
 
   describe("useLockedAgentMention()", () => {
-    it(`offers the Teammates row locked, marked Supporter preview, while the gate is locked (${MENTION_ISSUE})`, () => {
+    it(`offers the Teammates row locked, marked Plus only, while the gate is locked (${MENTION_ISSUE})`, () => {
       const { result } = renderMentionHook(true);
 
       expect(result.current?.option).toMatchObject({
         title: "Teammates",
         category: "agents",
-        lockedNote: "Supporter preview",
+        lockedNote: "Plus only",
       });
     });
 
@@ -471,7 +471,7 @@ describe("lockedCustomAgents", () => {
       const { result } = renderMentionHook(true, AGENTS);
       expect(result.current?.option).toMatchObject({
         title: "Teammates",
-        lockedNote: "Supporter preview",
+        lockedNote: "Plus only",
       });
       expect(result.current?.agents).toEqual(AGENTS);
 

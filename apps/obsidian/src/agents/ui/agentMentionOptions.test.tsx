@@ -33,9 +33,9 @@ describe("agentMentionOptions", () => {
       expect(option.subtitle).toBeUndefined();
     });
     it(`marks each agent locked, with a greyed face, while custom agents are locked (${LOCKED_ISSUE})`, () => {
-      const [option] = agentMentionOptions([MAYA], "", () => "Supporter preview");
+      const [option] = agentMentionOptions([MAYA], "", () => "Plus only");
 
-      expect(option).toMatchObject({ title: "Maya", lockedNote: "Supporter preview" });
+      expect(option).toMatchObject({ title: "Maya", lockedNote: "Plus only" });
       const { container } = render(<>{option.icon}</>);
       expect(container.querySelector("img")?.className).toContain("tw-grayscale");
       expect(agentMentionOptions([MAYA], "")[0].lockedNote).toBeUndefined();

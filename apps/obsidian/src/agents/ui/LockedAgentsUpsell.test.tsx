@@ -37,7 +37,7 @@ describe("LockedAgentsUpsell", () => {
   afterEach(() => open.mockRestore());
 
   describe("LockedAgentsUpsellContent()", () => {
-    it(`shows the vault's faces, says they keep their instructions and memory and need a valid Supporter license, and leads with Enter license key after See plans (${ISSUE})`, () => {
+    it(`shows the vault's faces, says they keep their instructions and memory and need a valid Plus license, and leads with Enter license key after See plans (${ISSUE})`, () => {
       const { app, onClose } = renderContent();
 
       expect(
@@ -45,7 +45,7 @@ describe("LockedAgentsUpsell", () => {
       ).toEqual(FOUR.map((agent) => agent.faceSrc));
       expect(
         screen.getByText(
-          "Coco, Maya, Leo and Nora keep their instructions and memory. You need a valid Supporter license to activate them again."
+          "Coco, Maya, Leo and Nora keep their instructions and memory. You need a valid Plus license to activate them again."
         )
       ).not.toBeNull();
       expect(buttonNames()).toEqual(["See plans", "Enter license key"]);
@@ -64,7 +64,7 @@ describe("LockedAgentsUpsell", () => {
 
       expect(
         screen.getByText(
-          "Maya keeps its instructions and memory. You need a valid Supporter license to activate it again."
+          "Maya keeps its instructions and memory. You need a valid Plus license to activate it again."
         )
       ).not.toBeNull();
     });

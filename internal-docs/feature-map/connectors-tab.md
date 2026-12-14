@@ -4,7 +4,7 @@ The Connectors tab in Copilot settings: the services the user connected, each wi
 
 ## Sub-features
 
-- connectors-upsell: without Supporter access, the tab shows `Connectors is a preview for Supporters`, `Already a Supporter? Enter your license key`, and `See plans`.
+- connectors-upsell: without Plus access, the tab shows `Connectors is only available for Plus users`, `Already have Plus? Enter your license key`, and `See plans`.
 - connectors-empty: with nothing connected, `Connect the services you work in` offers `Browse connectors` and `Add custom connector`, and says logins stay in this device's keychain.
 - connectors-list: the `Connectors` heading, "Connect agents with external services.", `Browse connectors`, a row per connected service, then `Add custom connector`.
 - connectors-status: a row reads `Connected`, with the service's account and its tool count, such as `Connected · 14 tools`; `Needs login` with `Reconnect`; or "Couldn't reach <service> just now. Copilot tries again in your next chat." with `Try again`.
@@ -21,8 +21,8 @@ The Connectors tab in Copilot settings: the services the user connected, each wi
 
 ## Driving it
 
-- Upsell: without a Supporter license, open the Connectors tab. `Connectors is a preview for Supporters` shows with `See plans`; `Already a Supporter? Enter your license key` opens the Basic tab.
-- Empty: with a Supporter license and nothing connected, open the tab. `Connect the services you work in` shows `Browse connectors` and `Add custom connector`.
+- Upsell: without a Plus license, open the Connectors tab. `Connectors is only available for Plus users` shows with `See plans`; `Already have Plus? Enter your license key` opens the Basic tab.
+- Empty: with a Plus license and nothing connected, open the tab. `Connect the services you work in` shows `Browse connectors` and `Add custom connector`.
 - List: connect a service from [Browse connectors](browse-connectors.md) and choose `Back`. Its row reads `Connected · <N> tools` under the `Connectors` heading.
 - Tool count: choose the tool count on a connected row. The service's tools page opens.
 - Login: choose `Reconnect` from a row's `More actions`. The row reads "Waiting for you to log in in your browser…"; `Copy the login link` puts the link on the clipboard and reads `Copied`. Choose `Cancel`; the row returns to its status.
