@@ -124,9 +124,31 @@ function CopilotHomeInternal({
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const { chatHistoryItems, archivedChatItems, setChatArchived } = history;
+  const { running } = chatData.live;
+  // A message sent in a chat archived by hand unarchives it in its note, which the list reads a moment later, and
+  // leaving the chat before then must not stop the reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  const archivedChatIds = useMemo(
+    () => new Set(archivedChatItems.map((item) => item.id).filter((id) => !running.has(id))),
+    [archivedChatItems, running]
+  );
+  // A chat archived by hand has its agent shut down once the home lists it so, and again once the user leaves it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  useEffect(() => {
+    void manager.shutDownChats(archivedChatIds);
+  }, [manager, archivedChatIds, chatData.openChatIds, sessionId]);
   const unarchiveChat = useCallback(
     (id: string) => safeAsyncHandler(setChatArchived)(id, false),
     [setChatArchived]
+  );
+  const { setActiveChatArchived } = history;
+  // Unarchive inside a chat removes the banner whose button had focus, which would drop the keyboard to the page.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+  const setOpenChatArchived = useCallback(
+    async (archived: boolean) => {
+      await setActiveChatArchived(archived);
+      if (!archived) focusInput();
+    },
+    [setActiveChatArchived, focusInput]
   );
   const teammates = useTeammates(
     manager,
@@ -193,7 +215,7 @@ function CopilotHomeInternal({
           onSaveChat={onSaveChat}
           updateUserMessageHistory={updateUserMessageHistory}
           container={rootEl}
-          history={history}
+          history={{ ...history, setActiveChatArchived: setOpenChatArchived }}
           teammates={teammates}
           openProfile={profile.open}
           project={project.project}

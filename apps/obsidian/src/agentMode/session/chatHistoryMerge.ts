@@ -79,6 +79,9 @@ export function mergeChatHistoryItems(
         projectId: item.projectId ?? twin.projectId,
         agent: item.agent ?? twin.teammate,
         ...replyState(twin),
+        // The note carries the reply time another device recorded, and this device's index the one it recorded.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+        lastReplyAt: Math.max(item.lastReplyAt ?? 0, twin.lastReplyAtMs ?? 0) || undefined,
       });
       continue;
     }

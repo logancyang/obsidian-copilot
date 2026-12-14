@@ -18,6 +18,7 @@ const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1063";
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const WAITING_REPLY = Object.freeze({
   kind: "waiting" as const,
   text: "Bash: echo hi",
@@ -680,6 +681,7 @@ describe("AgentSessionIndex", () => {
       await index.flushOrThrow();
       expect(JSON.parse(storage.files.get(INDEX_PATH)!)).toEqual({
         version: 1,
+        replyTimesCopied: true,
         entries: [],
         askedConversations: [],
       });
@@ -705,14 +707,114 @@ describe("AgentSessionIndex", () => {
       const [loaded] = await new AgentSessionIndex(storage, INDEX_PATH).getEntries();
 
       expect(loaded.unread).toBeUndefined();
-      expect(loaded.lastReplyAtMs).toBeUndefined();
       expect(loaded.reply).toBeUndefined();
+    });
+
+    it(`gives each chat of a 4.1.2 index that has no reply time its last-active time as its reply time, and keeps the reply times it has (${ISSUE_1135})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({
+          version: 1,
+          entries: [
+            entry({ sessionId: "answered", lastReplyAtMs: 1_500 }),
+            entry({ sessionId: "opened", lastAccessedAtMs: 2_000 }),
+            { backendId: "claude", sessionId: "created-only", createdAtMs: 900 },
+            entry({ sessionId: "this-stack", lastAccessedAtMs: 3_000, lastMessageAtMs: 2_500 }),
+          ],
+          askedConversations: [],
+        }),
+      });
+
+      const loaded = await new AgentSessionIndex(storage, INDEX_PATH).getEntries();
+
+      expect(loaded.map((e) => [e.sessionId, e.lastReplyAtMs])).toEqual([
+        ["answered", 1_500],
+        ["opened", 2_000],
+        ["created-only", 900],
+        ["this-stack", 3_000],
+      ]);
+    });
+
+    it(`copies last-active times into reply times only once, so a chat opened or started after the copy gets no reply time from it across reloads (${ISSUE_1135})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({ version: 1, entries: [entry({ lastAccessedAtMs: 2_000 })] }),
+      });
+      const first = new AgentSessionIndex(storage, INDEX_PATH);
+      await first.touch("opencode", "s1");
+      await first.recordSession(entry({ sessionId: "new-chat", lastAccessedAtMs: 9_000 }));
+      await first.flushOrThrow();
+
+      const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
+
+      expect((await reloaded.getEntry("opencode", "s1"))?.lastReplyAtMs).toBe(2_000);
+      expect((await reloaded.getEntry("opencode", "new-chat"))?.lastReplyAtMs).toBeUndefined();
+    });
+
+    it.each([
+      ["missing", undefined],
+      ["empty", { [INDEX_PATH]: JSON.stringify({ version: 1, entries: [] }) }],
+    ])(
+      `starts a %s index with the copy already done, so its first chat gets no reply time from its last-active time (${ISSUE_1135})`,
+      async (_shape, initial) => {
+        const storage = makeStorage(initial);
+        const first = new AgentSessionIndex(storage, INDEX_PATH);
+        await first.recordSession(entry());
+        await first.flushOrThrow();
+
+        const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
+
+        expect((await reloaded.getEntry("opencode", "s1"))?.lastReplyAtMs).toBeUndefined();
+      }
+    );
+
+    it(`gives every chat of an index at its 500-chat limit a reply time and keeps all 500 (${ISSUE_1135})`, async () => {
+      const chats = Array.from({ length: 500 }, (_, i) =>
+        entry({ sessionId: `s${i}`, lastAccessedAtMs: 10_000 + i })
+      );
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({ version: 1, entries: chats }),
+      });
+      const index = new AgentSessionIndex(storage, INDEX_PATH);
+
+      const loaded = await index.getEntries();
+      await index.flushOrThrow();
+
+      expect(loaded.every((e) => e.lastReplyAtMs === e.lastAccessedAtMs)).toBe(true);
+      expect(JSON.parse(storage.files.get(INDEX_PATH)!).entries).toHaveLength(500);
+    });
+
+    it(`saves the copy under the version 4.1.2 reads, and copies again into an index that 4.1.2 rewrote, only into chats that still have no reply time (${ISSUE_1135})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({ version: 1, entries: [entry({ lastAccessedAtMs: 2_000 })] }),
+      });
+      const upgraded = new AgentSessionIndex(storage, INDEX_PATH);
+      await upgraded.getEntries();
+      await upgraded.flushOrThrow();
+      const written = JSON.parse(storage.files.get(INDEX_PATH)!);
+      expect(written.version).toBe(1);
+      expect(written.entries[0].lastReplyAtMs).toBe(2_000);
+      storage.files.set(
+        INDEX_PATH,
+        JSON.stringify({
+          version: 1,
+          entries: [
+            { ...written.entries[0], lastAccessedAtMs: 9_000 },
+            entry({ sessionId: "opened-on-4.1.2", lastAccessedAtMs: 5_000 }),
+          ],
+          askedConversations: [],
+        })
+      );
+
+      const reloaded = new AgentSessionIndex(storage, INDEX_PATH);
+
+      expect((await reloaded.getEntry("opencode", "s1"))?.lastReplyAtMs).toBe(2_000);
+      expect((await reloaded.getEntry("opencode", "opened-on-4.1.2"))?.lastReplyAtMs).toBe(5_000);
     });
 
     it(`drops a malformed reply summary and keeps the chat (${ISSUE_1059})`, async () => {
       const storage = makeStorage({
         [INDEX_PATH]: JSON.stringify({
           version: 1,
+          replyTimesCopied: true,
           entries: [
             { ...entry({ sessionId: "bad-kind" }), reply: { kind: "shouted", text: "hi" } },
             { ...entry({ sessionId: "bad-text" }), reply: { kind: "reply", text: 4 } },
