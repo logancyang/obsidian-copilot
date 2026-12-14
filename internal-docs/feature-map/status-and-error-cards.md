@@ -31,6 +31,6 @@ Cards in the conversation that report a problem with the chat's agent or a faile
 
 ## Gotchas
 
-- The connectors banner shows only with a Supporter license, and not for a service that `Couldn't reach`.
+- The connectors banner shows only with a Plus license, and not for a service that `Couldn't reach`.
 - No feedback card appears for an error the agent reports about its own run (provider, account, model or its internal service), or when the agent asks to report a failed tool Copilot doesn't run (the agent's own tools, a connected service). You can still open `Report an issue` from `More actions`.
 - `Don't offer again` turns off `Offer feedback reports in Copilot Chat` for every chat.

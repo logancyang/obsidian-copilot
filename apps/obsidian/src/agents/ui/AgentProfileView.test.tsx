@@ -498,11 +498,11 @@ describe("AgentProfileView", () => {
       expect(onDelete).toHaveBeenCalledTimes(1);
     });
 
-    it(`shows a locked agent read-only under its valid Supporter license banner: a greyed face, plain name and title, both files to open, a greyed Model row, and Delete as the only action (${LOCKED_ISSUE})`, () => {
+    it(`shows a locked agent read-only under its valid Plus license banner: a greyed face, plain name and title, both files to open, a greyed Model row, and Delete as the only action (${LOCKED_ISSUE})`, () => {
       const onUnlock = jest.fn();
       const { onOpenFile, onDelete } = renderProfile({ locked: { onUnlock } });
 
-      expect(screen.getByText("Coco can't chat without a valid Supporter license.")).not.toBeNull();
+      expect(screen.getByText("Coco can't chat without a valid Plus license.")).not.toBeNull();
       const face = screen.getAllByRole("img", { hidden: true })[0];
       expect(face.className).toContain("tw-grayscale");
       expect(face.parentElement?.querySelector(".lucide-lock")).not.toBeNull();
@@ -512,9 +512,7 @@ describe("AgentProfileView", () => {
         "What Coco knows",
         "Model",
       ]);
-      expect(
-        screen.getByText("Locked until you enter a valid Supporter license key")
-      ).not.toBeNull();
+      expect(screen.getByText("Locked until you enter a valid Plus license key")).not.toBeNull();
       expect(screen.getByRole("button", { name: /Opus 5\.5/ }).hasAttribute("disabled")).toBe(true);
       expect(
         screen
@@ -568,7 +566,7 @@ describe("AgentProfileView", () => {
         setupLocked: { reason: "Coco's model, gpt-6, isn't available on this device." },
       });
 
-      expect(screen.getByText("Coco can't chat without a valid Supporter license.")).not.toBeNull();
+      expect(screen.getByText("Coco can't chat without a valid Plus license.")).not.toBeNull();
       expect(screen.queryByText(/isn't available on this device/)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
     });

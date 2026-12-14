@@ -38,6 +38,7 @@ export interface SupporterPreviewUpsellProps {
   points: readonly string[];
   media?: React.ReactNode;
   medium: ProductUtmMedium;
+  enterLicenseKeyLabel?: string;
   onClose: () => void;
 }
 
@@ -46,6 +47,7 @@ export function SupporterPreviewUpsell({
   points,
   media,
   medium,
+  enterLicenseKeyLabel,
   onClose,
 }: SupporterPreviewUpsellProps): React.ReactElement {
   return (
@@ -58,7 +60,9 @@ export function SupporterPreviewUpsell({
       </ul>
       {media}
       <div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2">
-        <EnterLicenseKeyButton onOpenSettings={onClose} />
+        <EnterLicenseKeyButton onOpenSettings={onClose}>
+          {enterLicenseKeyLabel}
+        </EnterLicenseKeyButton>
         <Button
           onClick={() => {
             navigateToPlusPage(medium);

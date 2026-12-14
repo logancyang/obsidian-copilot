@@ -43,11 +43,11 @@ describe("LockedAgentNotices", () => {
   });
 
   describe("LockedProfileBanner()", () => {
-    it(`says the agent can't chat without a valid Supporter license, with Enter license key (${ISSUE})`, () => {
+    it(`says the agent can't chat without a valid Plus license, with Enter license key (${ISSUE})`, () => {
       const onUnlock = jest.fn();
       render(<LockedProfileBanner name="Maya" onUnlock={onUnlock} />);
 
-      expect(screen.getByText("Maya can't chat without a valid Supporter license.")).not.toBeNull();
+      expect(screen.getByText("Maya can't chat without a valid Plus license.")).not.toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Enter license key" }));
 
       expect(onUnlock).toHaveBeenCalledTimes(1);
@@ -55,14 +55,14 @@ describe("LockedAgentNotices", () => {
   });
 
   describe("LockedAgentChat()", () => {
-    it(`stands in for the chat input with a note that the chat is read-only without a valid Supporter license, New Copilot chat and Enter license key (${ISSUE})`, () => {
+    it(`stands in for the chat input with a note that the chat is read-only without a valid Plus license, New Copilot chat and Enter license key (${ISSUE})`, () => {
       const onNewChat = jest.fn();
       const onUnlock = jest.fn();
       render(<LockedAgentChat name="Coco" onNewChat={onNewChat} onUnlock={onUnlock} />);
 
       expect(
         screen.getByText(
-          "You can read this chat, but Coco can't reply without a valid Supporter license."
+          "You can read this chat, but Coco can't reply without a valid Plus license."
         )
       ).not.toBeNull();
       expect(screen.queryByRole("textbox")).toBeNull();
@@ -129,12 +129,12 @@ describe("LockedAgentNotices", () => {
   });
 
   describe("LockedHomeNote()", () => {
-    it(`says the agents need a valid Supporter license to chat, with Enter license key (${ISSUE})`, () => {
+    it(`says the agents need a valid Plus license to chat, with Enter license key (${ISSUE})`, () => {
       const onUnlock = jest.fn();
       const { container } = render(<LockedHomeNote onUnlock={onUnlock} />);
 
       expect(container.textContent).toBe(
-        "Your teammates need a valid Supporter license to chat. Enter license key"
+        "Your teammates need a valid Plus license to chat. Enter license key"
       );
       fireEvent.click(screen.getByRole("button", { name: "Enter license key" }));
 

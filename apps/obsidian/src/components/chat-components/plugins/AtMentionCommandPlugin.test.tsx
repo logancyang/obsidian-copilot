@@ -37,7 +37,7 @@ const LOCKED_ROW: CategoryOption = {
   title: "Teammates",
   category: "agents",
   icon: null,
-  lockedNote: "Supporter preview",
+  lockedNote: "Plus only",
 };
 jest.mock("@/agents/ui/lockedCustomAgents", () => ({
   useLockedAgentMention: jest.fn((enabled: boolean) =>
@@ -214,7 +214,7 @@ describe("AtMentionCommandPlugin", () => {
       render(<AtMentionCommandPlugin isAgentMode />);
 
       expect(menuTitles()).toEqual(["Teammates", "Notes", "Web tabs", "Folders"]);
-      expect(option("Teammates").lockedNote).toBe("Supporter preview");
+      expect(option("Teammates").lockedNote).toBe("Plus only");
     });
 
     it(`lists none of the chat's agents for a first-level query when the license doesn't include custom agents (${LOCKED_ISSUE})`, () => {
@@ -249,7 +249,7 @@ describe("AtMentionCommandPlugin", () => {
       type("ma");
 
       expect(menuTitles()).toEqual([MAYA.name, LEDGER_NOTE.title]);
-      expect(option(MAYA.name).lockedNote).toBe("Supporter preview");
+      expect(option(MAYA.name).lockedNote).toBe("Plus only");
       choose(MAYA.name);
       expect(mockCloseMenu).toHaveBeenCalledTimes(1);
       expect(mockChooseLockedAgents).toHaveBeenCalledTimes(1);

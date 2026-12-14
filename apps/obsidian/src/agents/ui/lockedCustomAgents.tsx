@@ -87,7 +87,7 @@ export interface LockedAgentMention {
 
 const LOCKED_AGENTS_MENTION_CATEGORY: CategoryOption = {
   ...AGENTS_MENTION_CATEGORY,
-  lockedNote: "Supporter preview",
+  lockedNote: "Plus only",
 };
 
 export function useLockedAgentMention(enabled: boolean): LockedAgentMention | null {

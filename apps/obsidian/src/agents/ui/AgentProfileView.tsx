@@ -359,7 +359,7 @@ export function AgentProfileView({
             <span className="tw-text-sm tw-font-semibold tw-text-normal">Model</span>
             <span className="tw-text-ui-smaller tw-text-muted">
               {locked
-                ? "Locked until you enter a valid Supporter license key"
+                ? "Locked until you enter a valid Plus license key"
                 : "New chats and @-mentions"}
             </span>
           </span>
