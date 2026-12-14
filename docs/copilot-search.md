@@ -13,11 +13,13 @@ Use **↑** and **↓** to highlight a result, **Enter** to choose it, and **Esc
 Choose **Notes** to see recently edited files or search for a note. **All** also includes note results.
 
 - **Without Miyo**, desktop search matches file names even with small typing mistakes. After a short pause, searches of two or more characters also look for the exact text in Markdown notes, ignoring case. File name matches come first, with up to 50 results in total. This runs on your device. Scanning a large vault can take time.
-- **With Miyo**, you can search by meaning as well as by file name. To get started, choose **Set up Miyo to search notes by meaning** in the Notes tab and [connect Miyo](miyo-setup.md). On mobile, Copilot search only searches notes and needs a [remote Miyo connection](miyo-remote-setup.md).
+- **With Miyo**, you can search by meaning as well as by file name. Choose **Set up Miyo to search notes by meaning** beside the **Notes** results in **All** or at the bottom of the **Notes** tab to [connect Miyo](miyo-setup.md). On mobile, Copilot search only searches notes and needs a [remote Miyo connection](miyo-remote-setup.md).
 
 ## Turn AI boost on or off
 
-AI boost is optional and **off by default**. With Miyo connected, choose **AI boost is off** beside **Notes** while searching **All** or **Notes**. Copilot explains what it sends before you decide. If you have Plus, choose **Turn on AI boost** to apply it to your current search and future note searches. Otherwise, you can choose **Upgrade to Plus**. Buying Plus alone leaves boost off.
+AI boost is optional and **off by default**. With Miyo connected, you can change it at the bottom of the **Notes** tab, even before typing. In **All**, the same control appears beside the **Notes** heading when your search finds notes.
+
+Choose **AI boost is off** to see what Copilot sends before you decide. If you have Plus, choose **Turn on AI boost** to apply it to your current search and future note searches. Otherwise, you can choose **Upgrade to Plus**. Buying Plus alone leaves boost off.
 
 To stop scoring, select **AI boost** with the colored star. The label changes to **AI boost is off**. Your choice applies to this vault on this device. You can keep searching with Miyo either way.
 

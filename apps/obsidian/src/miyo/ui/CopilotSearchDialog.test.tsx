@@ -459,23 +459,53 @@ describe("CopilotSearchDialog", () => {
       expect(screen.queryByRole("radiogroup")).toBeNull();
     });
 
-    it("keeps AI boost beside Notes and separate from Clear search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+    it("puts boost beside the Notes results in All, away from the tabs and Clear search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
       const onClick = jest.fn();
-      const { rerender } = renderDialog({
+      renderDialog({
         groups: GROUPS,
         type: "all",
         onTypeChange: jest.fn(),
         boost: { enabled: false, onClick },
       });
-      const off = screen.getByRole("button", { name: "AI boost is off" });
-      expect(screen.getByRole("radio", { name: "Notes" }).nextElementSibling).toBe(off);
+      const notes = within(screen.getByRole("group", { name: "Notes" }));
+      const off = notes.getByRole("button", { name: "AI boost is off", pressed: false });
+      expect(notes.getByText("Notes").nextElementSibling).toBe(off);
       expect(screen.getByRole("button", { name: "Clear search" }).nextElementSibling).toBeNull();
       fireEvent.click(off);
       expect(onClick).toHaveBeenCalledTimes(1);
-      rerender({ type: "notes", boost: { enabled: true, onClick } });
-      expect(screen.getByRole("radio", { name: "Notes" }).nextElementSibling).toBe(
-        screen.getByRole("button", { name: "AI boost", pressed: true })
-      );
+    });
+
+    it("keeps the Notes toggle outside the scrolling results even with no matches (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      const onClick = jest.fn();
+      renderDialog({
+        type: "notes",
+        groups: [],
+        onTypeChange: jest.fn(),
+        boost: { enabled: true, onClick },
+      });
+      const toggle = screen.getByRole("button", { name: "AI boost", pressed: true });
+      expect(screen.getByRole("radiogroup").contains(toggle)).toBe(false);
+      expect(screen.getByRole("listbox").parentElement?.contains(toggle)).toBe(false);
+      fireEvent.click(toggle);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves recents and chat-only results free of note controls in All (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      const { rerender } = renderDialog({
+        type: "all",
+        query: "",
+        onTypeChange: jest.fn(),
+        boost: { enabled: false, onClick: jest.fn() },
+        groups: [
+          { heading: "Recently edited", content: { notes: ROWS } },
+          { heading: "Recent chats", content: { entries: [CHAT] } },
+        ],
+      });
+      expect(screen.queryByText(/AI boost/)).toBeNull();
+      rerender({ query: "launch", heading: "Recently edited", loading: true });
+      expect(screen.queryByText(/AI boost/)).toBeNull();
+      rerender({ query: "launch", groups: [GROUPS[1]] });
+      expect(screen.queryByText(/AI boost/)).toBeNull();
     });
 
     it("pairs boost with the Notes label on mobile without taking space from the search field (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {

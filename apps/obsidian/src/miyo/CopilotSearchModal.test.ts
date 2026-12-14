@@ -310,7 +310,14 @@ function pickType(modal: CopilotSearchModal, label: string): void {
 function groups(modal: CopilotSearchModal): string[][] {
   return dialog(modal)
     .getAllByRole("group")
-    .map((group) => [...group.children].map((line) => line.textContent ?? ""));
+    .map((group) => {
+      const label = group.getAttribute("aria-labelledby");
+      return [...group.children].map((line) =>
+        line.firstElementChild?.id === label
+          ? (line.firstElementChild.textContent ?? "")
+          : (line.textContent ?? "")
+      );
+    });
 }
 
 function headings(modal: CopilotSearchModal): string[] {
@@ -705,13 +712,15 @@ describe("CopilotSearchModal", () => {
         }
       );
 
-      it("keeps local notes in All without boost and offers Miyo only under Notes (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+      it("offers Miyo setup beside local note matches in All and below the Notes list, away from recent chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const modal = openOnHomeWithoutMiyo();
+        expect(dialog(modal).queryByText(MIYO_SETUP)).toBeNull();
         await searchAndWait(modal, "launch");
         expect(headings(modal)).toEqual(["Notes", "Chats", "Teammates", "Projects"]);
-        expect(dialog(modal).queryByText(MIYO_SETUP)).toBeNull();
+        const notes = dialog(modal).getByRole("group", { name: "Notes" });
+        expect(within(notes).getByRole("button", { name: MIYO_SETUP })).toBeTruthy();
         pickType(modal, "Notes");
-        expect(groups(modal)).toEqual([["Launch"], [MIYO_SETUP]]);
+        expect(groups(modal)).toEqual([["Launch"]]);
         expect(dialog(modal).queryByText("Download Miyo")).toBeNull();
         expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
         fireEvent.click(dialog(modal).getByRole("button", { name: MIYO_SETUP }));
@@ -752,6 +761,7 @@ describe("CopilotSearchModal", () => {
         });
         const booster = idleBooster();
         const modal = openModal(jest.fn(), booster, app, [], homeWith());
+        pickType(modal, "Notes");
         fireEvent.click(dialog(modal).getByRole("button", { name: "AI boost is off" }));
         expect(mockPrompt).toHaveBeenCalledWith(true, expect.any(Function));
         expect(app.saveLocalStorage).not.toHaveBeenCalled();
@@ -783,11 +793,13 @@ describe("CopilotSearchModal", () => {
           [],
           homeWith()
         );
+        await searchAndWait(modal, "launch");
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
         fireEvent.click(dialog(modal).getByRole("button", { name: "AI boost" }));
         pickType(modal, "Notes");
-        await searchAndWait(modal, "launch");
+        await searchAndWait(modal, "updated");
         expect(dialog(modal).getByRole("button", { name: "AI boost is off" })).toBeTruthy();
-        expect(booster.rerank).not.toHaveBeenCalled();
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
       });
     });
 

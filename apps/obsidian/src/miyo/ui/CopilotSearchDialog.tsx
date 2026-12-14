@@ -52,8 +52,7 @@ export interface CopilotSearchEntry {
 export type CopilotSearchGroupContent =
   | { readonly entries: readonly CopilotSearchEntry[] }
   | { readonly notes: readonly CopilotSearchRow[] }
-  | { readonly message: string }
-  | { readonly miyoSetup: React.MouseEventHandler<HTMLButtonElement> };
+  | { readonly message: string };
 
 interface MiyoSetupLinkProps {
   onSetUp: React.MouseEventHandler<HTMLButtonElement>;
@@ -64,9 +63,9 @@ function MiyoSetupLink({ onSetUp }: MiyoSetupLinkProps) {
     <button
       type="button"
       onClick={onSetUp}
-      className="clickable-icon tw-flex tw-h-auto tw-items-center tw-gap-1.5 tw-whitespace-normal tw-px-3 tw-py-2 tw-text-left tw-text-ui-small tw-text-muted hover:tw-text-normal"
+      className="clickable-icon tw-flex tw-h-auto tw-items-center tw-gap-1.5 tw-whitespace-normal tw-p-1 tw-text-left tw-text-ui-small tw-font-medium tw-text-accent hover:tw-underline"
     >
-      <MiyoLogo className="tw-size-4" />
+      <MiyoLogo className="tw-size-5" />
       <span>Set up Miyo to search notes by meaning</span>
       <ArrowRight aria-hidden="true" className="tw-size-3.5 tw-shrink-0" />
     </button>
@@ -96,6 +95,7 @@ export interface CopilotSearchDialogProps {
   previewEntry?: CopilotSearchEntry | null;
   type?: CopilotSearchType;
   boost?: BoostButtonProps;
+  onSetUpMiyo?: MiyoSetupLinkProps["onSetUp"];
   onTypeChange?: (type: CopilotSearchType) => void;
 }
 
@@ -245,6 +245,7 @@ function optionsIn(content: CopilotSearchGroupContent): number {
 
 interface SearchGroupsProps {
   id: string;
+  noteControl: React.ReactNode;
   groups: readonly CopilotSearchGroup[];
   limit: number;
   activeIndex: number;
@@ -254,6 +255,7 @@ interface SearchGroupsProps {
 
 function SearchGroups({
   id,
+  noteControl,
   groups,
   limit,
   activeIndex,
@@ -275,8 +277,14 @@ function SearchGroups({
         className="tw-flex tw-flex-col tw-gap-0.5"
       >
         {heading !== null && (
-          <div id={`${id}-group-${groupIndex}`} className={HEADING_CLASS}>
-            {heading}
+          <div
+            className={cn(
+              HEADING_CLASS,
+              "tw-flex tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-pr-1"
+            )}
+          >
+            <span id={`${id}-group-${groupIndex}`}>{heading}</span>
+            {"notes" in content && noteControl}
           </div>
         )}
         {"entries" in content &&
@@ -304,7 +312,6 @@ function SearchGroups({
         {"message" in content && (
           <div className="tw-px-3 tw-pb-2 tw-pt-1.5 tw-text-muted">{content.message}</div>
         )}
-        {"miyoSetup" in content && <MiyoSetupLink onSetUp={content.miyoSetup} />}
       </div>
     );
   });
@@ -362,12 +369,11 @@ function BoostButton({ enabled, onClick }: BoostButtonProps) {
 }
 
 interface TypeRowProps {
-  boost?: BoostButtonProps;
   type: CopilotSearchType;
   onTypeChange: (type: CopilotSearchType) => void;
 }
 
-function TypeRow({ type, onTypeChange, boost }: TypeRowProps) {
+function TypeRow({ type, onTypeChange }: TypeRowProps) {
   const types = COPILOT_SEARCH_TYPES;
   const labelId = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -386,36 +392,34 @@ function TypeRow({ type, onTypeChange, boost }: TypeRowProps) {
         Search in
       </span>
       {types.map((option, index) => (
-        <span key={option.type} className="tw-inline-flex tw-items-center">
-          <button
-            ref={(button) => {
-              buttons.current[index] = button;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={option.type === type}
-            tabIndex={option.type === type ? 0 : -1}
-            // A click on a type keeps the cursor in the search box, so the user goes on typing without clicking back into it.
-            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onTypeChange(option.type)}
-            onKeyDown={(event) => {
-              const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-              if (step === 0) return;
-              event.preventDefault();
-              pickBeside(index, step);
-            }}
-            className={cn(
-              "clickable-icon tw-h-[26px] tw-rounded-full tw-px-2.5 tw-py-0 tw-text-ui-small focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
-              option.type === type
-                ? "tw-bg-modifier-hover tw-font-medium tw-text-normal"
-                : "tw-text-muted"
-            )}
-          >
-            {option.label}
-          </button>
-          {option.type === "notes" && boost && <BoostButton {...boost} />}
-        </span>
+        <button
+          key={option.type}
+          ref={(button) => {
+            buttons.current[index] = button;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={option.type === type}
+          tabIndex={option.type === type ? 0 : -1}
+          // A click on a type keeps the cursor in the search box, so the user goes on typing without clicking back into it.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onTypeChange(option.type)}
+          onKeyDown={(event) => {
+            const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+            if (step === 0) return;
+            event.preventDefault();
+            pickBeside(index, step);
+          }}
+          className={cn(
+            "clickable-icon tw-h-[26px] tw-rounded-full tw-px-2.5 tw-py-0 tw-text-ui-small focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
+            option.type === type
+              ? "tw-bg-modifier-hover tw-font-medium tw-text-normal"
+              : "tw-text-muted"
+          )}
+        >
+          {option.label}
+        </button>
       ))}
     </div>
   );
@@ -446,6 +450,7 @@ export function CopilotSearchDialog({
   groups,
   previewEntry = null,
   boost,
+  onSetUpMiyo,
   type,
   onTypeChange,
 }: CopilotSearchDialogProps) {
@@ -458,6 +463,14 @@ export function CopilotSearchDialog({
     : rows.length;
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
+  const noteControl = boost ? (
+    <BoostButton {...boost} />
+  ) : (
+    onSetUpMiyo && <MiyoSetupLink onSetUp={onSetUpMiyo} />
+  );
+  // A first query can still be showing recent chats and edits, which have no relevance scores.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+  const showNoteControlInAll = type === "all" && query.trim() !== "" && !heading;
 
   const shownList = groups ?? rows;
   // Thousands of matching chats drawn at once froze Obsidian for most of a second, so a list draws 50 options at a
@@ -530,7 +543,7 @@ export function CopilotSearchDialog({
         )}
       </SearchBar>
       {type && onTypeChange ? (
-        <TypeRow type={type} onTypeChange={onTypeChange} boost={boost} />
+        <TypeRow type={type} onTypeChange={onTypeChange} />
       ) : (
         boost && (
           <div className="copilot-divider-b tw-flex tw-items-center tw-gap-2 tw-px-4 tw-py-2 tw-text-ui-small tw-text-muted">
@@ -539,7 +552,7 @@ export function CopilotSearchDialog({
           </div>
         )
       )}
-      <div className="tw-flex tw-min-h-0 tw-flex-1">
+      <div className="tw-grid tw-min-h-0 tw-flex-1 tw-grid-cols-1 tw-grid-rows-[minmax(0,1fr)_auto] @[40rem]/search:tw-grid-cols-[24rem_minmax(0,1fr)]">
         <div
           onScroll={(event) => {
             const scroller = event.currentTarget;
@@ -551,11 +564,7 @@ export function CopilotSearchDialog({
               setDrawn({ list: shownList, count: limit + OPTION_STEP });
             }
           }}
-          className={cn(
-            "tw-w-full tw-overflow-y-auto tw-p-2",
-            "@[40rem]/search:tw-w-96 @[40rem]/search:tw-shrink-0",
-            "@[40rem]/search:tw-border-0 @[40rem]/search:tw-border-r @[40rem]/search:tw-border-solid @[40rem]/search:tw-border-border"
-          )}
+          className="tw-overflow-y-auto tw-p-2"
         >
           {headingShown && (
             <div id={`${id}-heading`} className={HEADING_CLASS}>
@@ -579,6 +588,7 @@ export function CopilotSearchDialog({
             ) : groups ? (
               <SearchGroups
                 id={id}
+                noteControl={showNoteControlInAll ? noteControl : null}
                 groups={groups}
                 limit={limit < optionCount ? limit : Infinity}
                 activeIndex={activeIndex}
@@ -604,10 +614,15 @@ export function CopilotSearchDialog({
         </div>
         <div
           ref={previewRef}
-          className="tw-hidden tw-min-w-0 tw-flex-1 tw-overflow-y-auto tw-px-8 tw-pb-7 tw-pt-5 @[40rem]/search:tw-block"
+          className="tw-col-start-2 tw-row-span-2 tw-row-start-1 tw-hidden tw-min-w-0 tw-overflow-y-auto tw-border-0 tw-border-l tw-border-solid tw-border-border tw-px-8 tw-pb-7 tw-pt-5 @[40rem]/search:tw-block"
         >
           {previewEntry && <EntryPreview entry={previewEntry} />}
         </div>
+        {type === "notes" && noteControl && (
+          <div className="copilot-divider-t tw-flex tw-items-center tw-px-3 tw-py-2">
+            {noteControl}
+          </div>
+        )}
       </div>
       {!groups && (
         <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">

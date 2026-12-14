@@ -257,13 +257,6 @@ export class CopilotSearchModal extends Modal {
     };
     if (this.type === "notes") {
       addNotes(null);
-      // Keep setup out of All so it never pushes down local results.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-      if (!this.noteSearch.booster)
-        groups.push({
-          heading: null,
-          content: { miyoSetup: (event) => this.openMiyoSettings(event) },
-        });
     } else if (this.type !== "all") {
       addEntries(
         query ? null : this.type === "chats" ? "Recent chats" : null,
@@ -318,6 +311,7 @@ export class CopilotSearchModal extends Modal {
     this.root?.render(
       createElement(CopilotSearchDialog, {
         query: this.query,
+        onSetUpMiyo: this.noteSearch.booster ? undefined : (event) => this.openMiyoSettings(event),
         boost:
           this.noteSearch.booster && this.searchesNotes
             ? { enabled: isBoostEnabled(this.app), onClick: () => this.toggleBoost() }

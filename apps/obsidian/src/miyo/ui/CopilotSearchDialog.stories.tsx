@@ -303,7 +303,7 @@ const TOP_FIVE_LAUNCH_NOTES: readonly CopilotSearchRow[] = [
   },
 ];
 
-const MIYO_SETUP = { miyoSetup: () => undefined };
+const WITHOUT_MIYO = { boost: undefined, onSetUpMiyo: () => undefined };
 
 const LAUNCH_GROUPS: readonly CopilotSearchGroup[] = [
   { heading: "Notes", content: { notes: LAUNCH_NOTES } },
@@ -507,6 +507,14 @@ export const NewHomeAllNothingTyped: StoryObj<CopilotSearchDialogProps> = {
   ]),
 };
 
+export const AllWithoutMiyo: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...BoostOff.args, ...WITHOUT_MIYO },
+};
+
+export const AllRecentsWithoutMiyo: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...NewHomeAllNothingTyped.args, ...WITHOUT_MIYO },
+};
+
 export const NewHomeAll: StoryObj<CopilotSearchDialogProps> = {
   args: homeArgs("all", "launch", LAUNCH_GROUPS),
 };
@@ -575,12 +583,33 @@ export const NewHomeProjects: StoryObj<CopilotSearchDialogProps> = {
 
 export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
   args: {
-    ...homeArgs("notes", "launch", [
-      { heading: null, content: { notes: UNRANKED_LAUNCH_NOTES } },
-      { heading: null, content: MIYO_SETUP },
-    ]),
-    boost: undefined,
+    ...NotesWithMiyoBoostOff.args,
+    ...WITHOUT_MIYO,
   },
+};
+
+export const NotesNoMatches: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...homeArgs("notes", "zebra crossing", []), mountPreview: null },
+};
+
+export const ManyNotes: StoryObj<CopilotSearchDialogProps> = {
+  args: homeArgs("notes", "launch", [
+    {
+      heading: null,
+      content: {
+        notes: [
+          ...TOP_FIVE_LAUNCH_NOTES,
+          ...Array.from({ length: 16 }, (_, index) => ({
+            id: `Launch/Meetings/Week ${16 - index}.md`,
+            name: `Launch review · Week ${16 - index}`,
+            folder: "Launch/Meetings",
+            badge: null,
+            score: null,
+          })),
+        ],
+      },
+    },
+  ]),
 };
 
 export const NewHomeMiyoUnavailable: StoryObj<CopilotSearchDialogProps> = {
