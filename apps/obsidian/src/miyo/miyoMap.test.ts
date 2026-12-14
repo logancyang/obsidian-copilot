@@ -74,7 +74,7 @@ describe("miyoMap", () => {
       await expect(checkMiyoMap(null, discovery)).resolves.toEqual({ kind: "off" });
     });
 
-    it("is off when Miyo's address cannot be read", async () => {
+    it("is off when Miyo's address cannot be read — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
       discovery.resolveBaseUrl.mockResolvedValue(null);
 
       await expect(checkMiyoMap(null, discovery)).resolves.toEqual({ kind: "off" });

@@ -15,6 +15,8 @@ export async function checkMiyoMap(
   discovery: Pick<MiyoServiceDiscovery, "resolveBaseUrl"> = MiyoServiceDiscovery.getInstance()
 ): Promise<MiyoMapStatus> {
   const baseUrl = await discovery.resolveBaseUrl({ forceRefresh: true });
+  // With no address there is no Miyo on this computer to ask, so the panel leads to installing or opening it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
   if (!baseUrl) return { kind: "off" };
   let response: { status: number } | null;
   try {
