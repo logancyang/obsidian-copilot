@@ -495,6 +495,43 @@ describe("CopilotHomeChats", () => {
       expect(document.activeElement).toBe(moreActions());
     });
 
+    it(`on the home, offers Archive chat on every card and row, tall or short, archiving the chat as its menu's Archive chat does, and puts the keyboard on the chat that takes its place (${ISSUE_1134})`, () => {
+      const onSetChatArchived = jest.fn(async () => {});
+      const needsYou = chat("needs you", { unread: true });
+      const pinned = chat("pinned", { pinnedAt: NOW });
+      const recent = chat("recent");
+      const next = chat("next");
+      const shown = picks({
+        needYou: [needsYou],
+        needYouCount: 1,
+        pinned: [pinned],
+        recent: [recent],
+      });
+      const { update } = renderList({
+        picks: shown,
+        actions: inertChatActions({ onSetChatArchived }),
+      });
+      const archiveButtons = () => screen.getAllByRole("button", { name: "Archive chat" });
+
+      for (const oneLine of [false, true]) {
+        update({ oneLine });
+        expect(archiveButtons()).toHaveLength(3);
+        archiveButtons().forEach((button) => fireEvent.click(button));
+        expect(onSetChatArchived.mock.calls).toEqual([
+          [needsYou.id, true],
+          [pinned.id, true],
+          [recent.id, true],
+        ]);
+        onSetChatArchived.mockClear();
+      }
+
+      const recentArchive = archiveButtons()[2];
+      recentArchive.focus();
+      act(() => recentArchive.blur());
+      update({ oneLine: true, picks: { ...shown, recent: [next] } });
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^next/ }));
+    });
+
     it(`on the home, draws no heading for a group with no chat (${ISSUE_1146})`, () => {
       renderList({ picks: picks({ recent: [chat("read")] }) });
 
