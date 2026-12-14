@@ -7,6 +7,7 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
+import { HOME_TOP_ROW } from "@/agentMode/ui/testing/homeTopRow";
 
 interface FrameStoryProps extends Omit<CopilotHomeFrameProps, "children"> {
   draft: string | null;
@@ -42,7 +43,7 @@ function FrameStory({ draft, chat, ...frame }: FrameStoryProps) {
   return (
     <TooltipProvider>
       <div className="tw-size-full">
-        <CopilotHomeFrame {...frame} showTopLine={!chat}>
+        <CopilotHomeFrame {...HOME_TOP_ROW} {...frame} showTopLine={!chat}>
           {chat ? <ChatFixture /> : <CopilotHomeGreeting />}
           {chat && <AgentChatControls onNewChat={() => undefined} />}
           <div className="tw-mx-2 tw-mb-2">

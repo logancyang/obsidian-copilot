@@ -13,6 +13,7 @@ import {
   useHomeChatFilter,
 } from "@/agentMode/ui/home/CopilotHomeFilter";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import {
   useAgentHistoryControls,
@@ -317,6 +318,20 @@ function CopilotHomeInternal({
           onChange={setChatFilter}
           teammates={teammates.agents}
           projects={newChatProject.projects}
+          container={rootEl}
+        />
+      }
+      relevantNotes={
+        <CopilotHomeRelevantNotes
+          app={plugin.app}
+          onOpenPane={() =>
+            void plugin.activateRelevantNotesView().then(() => {
+              // The pane can open as a tab over Copilot Chat, and the cursor must not go to an input nobody can see.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
+              if (rootEl?.isShown()) focusInput();
+            })
+          }
+          onAddToChat={(note) => void plugin.addNoteToActiveChat(note)}
           container={rootEl}
         />
       }
