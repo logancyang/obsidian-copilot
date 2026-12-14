@@ -20,6 +20,14 @@ import { openCopilotSettings } from "@/settings/openSettings";
 import { act, fireEvent, within } from "@testing-library/react";
 import { type App, type Modifier, TFile } from "obsidian";
 
+const mockPrompt = jest.fn<void, [boolean, () => void]>();
+jest.mock("@/miyo/SearchBoostModal", () => ({
+  SearchBoostModal: jest.fn((_app: App, plus: boolean, enable: () => void) => ({
+    open: () => mockPrompt(plus, enable),
+  })),
+}));
+jest.mock("@/miyo/miyoRuntimePolicy", () => ({ shouldUseMiyo: () => true }));
+jest.mock("@/plusUtils", () => ({ hasVerifiedFeature: () => true }));
 jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn() }));
 jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
 
@@ -78,17 +86,29 @@ function deferredRanking() {
 function appWithLeaf() {
   const openFile = jest.fn().mockResolvedValue(undefined);
   const getLeaf = jest.fn(() => ({ openFile }));
-  return { app: { workspace: { getLeaf } } as unknown as App, getLeaf, openFile };
+  return {
+    app: {
+      loadLocalStorage: jest.fn(() => true),
+      saveLocalStorage: jest.fn(),
+      workspace: { getLeaf },
+    } as unknown as App,
+    getLeaf,
+    openFile,
+  };
 }
 
 function openModal(
   search: (query: string) => Promise<readonly NoteMatch[]>,
-  booster: NoteBooster = idleBooster(),
+  booster: NoteBooster | null = idleBooster(),
   app: App = appWithLeaf().app,
   recentFiles: readonly NoteMatch[] = EMPTY_MIYO_NOTE_MATCHES,
   home: CopilotSearchHome | null = null
 ): CopilotSearchModal {
-  const modal = new CopilotSearchModal(app, { search, booster, recentFiles }, home);
+  const modal = new CopilotSearchModal(
+    app,
+    booster ? { search, booster, recentFiles } : { search, booster: null, recentFiles },
+    home
+  );
   document.body.append(modal.containerEl);
   act(() => {
     CopilotSearchModal.prototype.onOpen.call(modal);
@@ -271,17 +291,14 @@ function openOnHome(
   return openModal(search, booster, appWithLeaf().app, recentFiles, home);
 }
 
-function openOnHomeWithoutMiyo(
-  home: CopilotSearchHome = homeWith(),
-  notes: "setup" | null = "setup",
-  type: "all" | "notes" = "all"
-): CopilotSearchModal {
-  const modal = new CopilotSearchModal(appWithLeaf().app, notes, home, type);
-  document.body.append(modal.containerEl);
-  act(() => {
-    CopilotSearchModal.prototype.onOpen.call(modal);
-  });
-  return modal;
+function openOnHomeWithoutMiyo() {
+  return openModal(
+    jest.fn().mockResolvedValue([match("Launch.md")]),
+    null,
+    appWithLeaf().app,
+    [],
+    homeWith()
+  );
 }
 
 function pickType(modal: CopilotSearchModal, label: string): void {
@@ -293,7 +310,14 @@ function pickType(modal: CopilotSearchModal, label: string): void {
 function groups(modal: CopilotSearchModal): string[][] {
   return dialog(modal)
     .getAllByRole("group")
-    .map((group) => [...group.children].map((line) => line.textContent ?? ""));
+    .map((group) => {
+      const label = group.getAttribute("aria-labelledby");
+      return [...group.children].map((line) =>
+        line.firstElementChild?.id === label
+          ? (line.firstElementChild.textContent ?? "")
+          : (line.textContent ?? "")
+      );
+    });
 }
 
 function headings(modal: CopilotSearchModal): string[] {
@@ -312,8 +336,7 @@ function scored(path: string, aiScore: number): NoteMatch {
   return { ...match(path), aiScore };
 }
 
-const MIYO_SETUP =
-  "Download Miyo, then connect it in Copilot settings to search notes by meaning.Download MiyoSet up in Copilot";
+const MIYO_SETUP = "Set up Miyo to search notes by meaning";
 
 const SIX = ["1", "2", "3", "4", "5", "6"];
 
@@ -405,7 +428,12 @@ describe("CopilotSearchModal", () => {
         expect(modal.close).not.toHaveBeenCalled();
       });
       it(`on the new home, opens with the type its opener picked checked, its hint in the search box and its list, as Chats is picked when opened from a chat (${HOME_ISSUE})`, () => {
-        const modal = new CopilotSearchModal(appWithLeaf().app, null, homeWith(), "chats");
+        const modal = new CopilotSearchModal(
+          appWithLeaf().app,
+          { search: jest.fn(), recentFiles: [], booster: null },
+          homeWith(),
+          "chats"
+        );
         document.body.append(modal.containerEl);
         act(() => {
           CopilotSearchModal.prototype.onOpen.call(modal);
@@ -480,9 +508,10 @@ describe("CopilotSearchModal", () => {
         expect(CHATS[0].run).not.toHaveBeenCalled();
       });
 
-      it(`leaves Enter to a focused button or link, so Tab then Enter works the Miyo setup buttons instead of running the highlighted row (${HOME_ISSUE})`, () => {
+      it(`leaves Enter to a focused button or link, so Tab then Enter works the Miyo setup link instead of running the highlighted row (${HOME_ISSUE})`, () => {
         const modal = openOnHomeWithoutMiyo();
-        const setUp = dialog(modal).getByRole("button", { name: "Set up in Copilot" });
+        pickType(modal, "Notes");
+        const setUp = dialog(modal).getByRole("button", { name: MIYO_SETUP });
         const enter = jest
           .mocked(modal.scope.register)
           .mock.calls.find(([mods, key]) => key === "Enter" && (mods ?? []).length === 0)?.[2];
@@ -683,63 +712,104 @@ describe("CopilotSearchModal", () => {
         }
       );
 
-      it("opens on All if the requested Notes type is unavailable (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
-        const modal = openOnHomeWithoutMiyo(homeWith(), null, "notes");
-        expect(dialog(modal).getByRole("radio", { name: "All", checked: true })).toBeTruthy();
-        expect(headings(modal)).toEqual(["Recent chats", "Actions"]);
-        closeModal(modal);
-      });
-
-      it("without note access, All searches local lists immediately and the arrow keys go straight to Chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
-        const modal = openOnHomeWithoutMiyo(homeWith(), null);
-        const view = dialog(modal);
-        expect(headings(modal)).toEqual(["Recent chats", "Actions"]);
-        expect(view.getByRole("combobox").getAttribute("placeholder")).toBe(
-          "Search chats, actions and more..."
-        );
-        expect(view.queryByRole("radio", { name: "Notes" })).toBeNull();
-
-        await typeAndWait(modal, "launch");
-        expect(headings(modal)).toEqual(["Chats", "Teammates", "Projects"]);
-        expect(isBusy(modal)).toBe(false);
-        expect(view.queryByText("Download Miyo")).toBeNull();
-        fireEvent.keyDown(view.getByRole("radio", { name: "All" }), { key: "ArrowRight" });
-        expect(view.getByRole("radio", { name: "Chats", checked: true })).toBe(
-          document.activeElement
-        );
-
-        pickType(modal, "All");
-        await typeAndWait(modal, "zzqx");
-        expect(emptyText(modal)).toBe("No results.");
-        closeModal(modal);
-      });
-
-      it(`on the new home without Miyo set up, lists every other type's matches and puts Miyo's setup words, Download Miyo and Set up in Copilot last, under Notes, with nothing waiting for notes (${HOME_ISSUE})`, async () => {
+      it("puts Miyo setup immediately after the local notes in All and inside the scrolling Notes pane, away from recent chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const modal = openOnHomeWithoutMiyo();
-        expect(headings(modal)).toEqual(["Recent chats", "Actions", "Notes"]);
-
-        await typeAndWait(modal, "launch");
-
-        expect(groups(modal)).toEqual([
-          ["Chats", "Launch video planFall launch", "Launch email draftArchived2mo"],
-          ["Teammates", "Launch writer"],
-          ["Projects", "Fall launch"],
-          ["Notes", MIYO_SETUP],
-        ]);
-        expect(hasSpinner(modal)).toBe(false);
-        expect(dialog(modal).getByRole("link", { name: "Download Miyo" })).toBeTruthy();
-        fireEvent.click(dialog(modal).getByRole("button", { name: "Set up in Copilot" }));
-        expect(modal.close).toHaveBeenCalled();
+        expect(dialog(modal).queryByText(MIYO_SETUP)).toBeNull();
+        await searchAndWait(modal, "launch");
+        expect(headings(modal)).toEqual(["Notes", "Chats", "Teammates", "Projects"]);
+        const notes = dialog(modal).getByRole("group", { name: "Notes" });
+        expect(within(notes).getByRole("option").nextElementSibling).toBe(
+          within(notes).getByRole("button", { name: MIYO_SETUP })
+        );
+        pickType(modal, "Notes");
+        expect(groups(modal)).toEqual([["Launch"]]);
+        expect(dialog(modal).queryByText("Download Miyo")).toBeNull();
+        expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
+        const setup = dialog(modal).getByRole("button", { name: MIYO_SETUP });
+        expect(dialog(modal).getByRole("listbox").nextElementSibling).toBe(setup);
+        fireEvent.click(setup);
         expect(openCopilotSettings).toHaveBeenCalledWith(modal.app, expect.anything(), "miyo");
       });
-
-      it(`on the new home without Miyo set up, shows only Miyo's setup, with no heading, once Notes is picked (${HOME_ISSUE})`, async () => {
+      it("restarts a local search when Notes is picked after leaving All before the scan started (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const modal = openOnHomeWithoutMiyo();
-        await typeAndWait(modal, "launch");
-
+        const pending = type(modal, "launch");
+        pickType(modal, "Chats");
+        await act(() => pending);
         pickType(modal, "Notes");
-
-        expect(groups(modal)).toEqual([[MIYO_SETUP]]);
+        await searchAndWait(modal, "launch");
+        expect(shown(modal)).toEqual(["Launch"]);
+      });
+      it("starts with AI boost off and never reranks a query before consent (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(null);
+        const booster = idleBooster();
+        const modal = openModal(
+          jest.fn().mockResolvedValue([match("Launch.md")]),
+          booster,
+          app,
+          [],
+          homeWith()
+        );
+        await searchAndWait(modal, "launch");
+        expect(dialog(modal).getByRole("button", { name: "AI boost is off" })).toBeTruthy();
+        expect(booster.rerank).not.toHaveBeenCalled();
+        expect(shown(modal)).toContain("Launch");
+        pickType(modal, "Chats");
+        expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
+      });
+      it("asks before enabling, then remembers consent in the same vault when search reopens (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(null);
+        jest.mocked(app.saveLocalStorage).mockImplementation((_key, v) => {
+          jest.mocked(app.loadLocalStorage).mockReturnValue(v);
+        });
+        const booster = idleBooster();
+        const modal = openModal(jest.fn(), booster, app, [], homeWith());
+        pickType(modal, "Notes");
+        fireEvent.click(dialog(modal).getByRole("button", { name: "AI boost is off" }));
+        expect(mockPrompt).toHaveBeenCalledWith(true, expect.any(Function));
+        expect(app.saveLocalStorage).not.toHaveBeenCalled();
+        act(() => {
+          mockPrompt.mock.calls[0][1]();
+        });
+        expect(dialog(modal).getByRole("button", { name: "AI boost" })).toBeTruthy();
+        closeModal(modal);
+        const reopened = openModal(
+          jest.fn().mockResolvedValue([match("Launch.md")]),
+          booster,
+          app,
+          [],
+          homeWith()
+        );
+        await searchAndWait(reopened, "launch");
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
+      });
+      it("turns boost off without a dialog and restores unscored results for the same query in Notes and All (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.saveLocalStorage).mockImplementation((_key, v) => {
+          jest.mocked(app.loadLocalStorage).mockReturnValue(v);
+        });
+        const booster = boosterAnswering(
+          Promise.resolve([scored("Release dates.md", 0.96), scored("Launch ideas.md", 0.64)])
+        );
+        const modal = openModal(
+          jest.fn().mockResolvedValue([match("Launch ideas.md"), match("Release dates.md")]),
+          booster,
+          app,
+          [],
+          homeWith()
+        );
+        await searchAndWait(modal, "launch");
+        expect(groups(modal)[0]).toEqual(["Notes", "Release dates96%", "Launch ideas64%"]);
+        fireEvent.click(dialog(modal).getByRole("button", { name: "AI boost" }));
+        await typeAndWait(modal, "launch");
+        expect(mockPrompt).not.toHaveBeenCalled();
+        expect(groups(modal)[0]).toEqual(["Notes", "Launch ideas", "Release dates"]);
+        pickType(modal, "Notes");
+        expect(shown(modal)).toEqual(["Launch ideas", "Release dates"]);
+        await searchAndWait(modal, "updated");
+        expect(dialog(modal).getByRole("button", { name: "AI boost is off" })).toBeTruthy();
+        expect(booster.rerank).toHaveBeenCalledTimes(1);
       });
     });
 

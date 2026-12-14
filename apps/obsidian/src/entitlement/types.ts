@@ -1,11 +1,6 @@
 export type EntitlementTier = "free" | "lite" | "plus" | "pro";
 
-export type EntitlementFeature =
-  | "multi_agent"
-  | "self_host"
-  | "connectors"
-  | "custom_agents"
-  | "miyo_note_search";
+export type EntitlementFeature = "multi_agent" | "self_host" | "connectors" | "custom_agents";
 
 export interface EntitlementClaims {
   user_id: string;

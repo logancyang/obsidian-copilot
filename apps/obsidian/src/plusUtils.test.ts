@@ -514,7 +514,6 @@ describe("plusUtils", () => {
 
       expect(hasVerifiedFeature("connectors")).toBe(true);
       expect(hasVerifiedFeature("custom_agents")).toBe(true);
-      expect(hasVerifiedFeature("miyo_note_search")).toBe(true);
       expect(hasVerifiedFeature("self_host")).toBe(false);
     });
 

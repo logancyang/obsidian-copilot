@@ -42,7 +42,9 @@ const noteTexts: Record<string, string> = {
 };
 const cachedRead = jest.fn(async (file: TFile) => noteTexts[file.path] ?? "");
 
+const loadBoost = jest.fn(() => true);
 const app = {
+  loadLocalStorage: loadBoost,
   metadataCache: {
     getFileCache: (file: TFile) => (file === crm ? { frontmatter: { tags: ["crm"] } } : null),
   },
@@ -93,6 +95,7 @@ function appWithFrontMatter(frontmatter: Record<string, unknown>): App {
 describe("reranker", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    setSettings({ enableMiyo: true, miyoConnectionMode: "local" });
     cachedRead.mockImplementation(async (file: TFile) => noteTexts[file.path] ?? "");
   });
 
@@ -206,7 +209,7 @@ describe("reranker", () => {
         ]);
       });
 
-      it("sends no query or note text if the preview expires while the dialog is open (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+      it("sends no query or note text if Plus expires while the dialog is open (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const broca = jest.fn().mockResolvedValue(scored([0, 0.8]));
         const booster = boosterWith(broca);
         jest.mocked(hasVerifiedFeature).mockReturnValueOnce(false);
@@ -215,6 +218,15 @@ describe("reranker", () => {
         expect(broca).not.toHaveBeenCalled();
       });
 
+      it("does not send a request if consent is withdrawn while reading files (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const broca = jest.fn();
+        cachedRead.mockImplementationOnce(async () => {
+          loadBoost.mockReturnValueOnce(false);
+          return "private";
+        });
+        await expect(boosterWith(broca).rerank("kowalczyk", rows)).resolves.toBeNull();
+        expect(broca).not.toHaveBeenCalled();
+      });
       it("keeps the pool's order for candidates with equal scores", async () => {
         const broca = jest.fn().mockResolvedValue(scored([2, 0.5], [1, 0.5], [0, 0.5]));
 

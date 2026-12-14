@@ -1,7 +1,7 @@
 import { logInfo } from "@/logger";
 import { type BoostCandidate, buildBoostPool } from "@/miyo/searchBoost/boostPool";
 import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
-import { hasVerifiedFeature } from "@/plusUtils";
+import { isBoostEnabled } from "@/miyo/searchBoost/access";
 import { getSettings } from "@/settings/model";
 import { getTagsFromNote, withTimeout } from "@/utils";
 import { formatBytes } from "@/utils/formatBytes";
@@ -145,10 +145,9 @@ export class AiBooster {
           if (signal.aborted || request !== this.newestRequest) {
             throw new Error("AI boost was dropped while reading notes");
           }
-          // A license can change while the dialog is open. Never send excerpts after preview access ends.
+          // Consent or Plus access can end while the note excerpts are being read.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-          if (!hasVerifiedFeature("miyo_note_search"))
-            throw new Error("Note search access expired");
+          if (!isBoostEnabled(this.app)) throw new Error("Note search access expired");
           return this.client.broca(
             { query, now: now.toFormat("yyyy-MM-dd cccc HH:mm", { locale: "en-US" }) },
             Object.fromEntries(questions.entries())
@@ -194,7 +193,7 @@ export class AiBooster {
         aiScore: score,
       }));
     } catch (error) {
-      logInfo("[Copilot search] AI boost failed; the list stays in Miyo's order", error);
+      logInfo("[Copilot search] AI boost failed; keeping the combined results", error);
       return null;
     } finally {
       if (this.inFlight === settled) this.inFlight = null;

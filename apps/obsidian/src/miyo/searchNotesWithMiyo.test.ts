@@ -3,6 +3,7 @@ import * as fileNameMatcher from "@/miyo/fileNameMatcher";
 import { MIYO_SEARCH_CANDIDATE_LIMIT } from "@/miyo/searchWithoutMissingFolders";
 import {
   createCopilotSearch,
+  createLocalSearch,
   EMPTY_MIYO_NOTE_MATCHES,
   FILE_NAME_MATCH_LIMIT,
   indexSearchableFiles,
@@ -72,6 +73,33 @@ describe("searchNotesWithMiyo", () => {
     mockResolveBaseUrl.mockResolvedValue("http://127.0.0.1:8742");
   });
 
+  describe("createLocalSearch()", () => {
+    it("finds keyword matches in note bodies and fuzzy filenames without consulting Miyo or reading excluded notes (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+      const body = vaultFile("Planning.md"),
+        name = vaultFile("Launch.md"),
+        hidden = vaultFile("Secret.md");
+      const app = vaultWith([name, body, hidden], [hidden.path]);
+      app.vault.cachedRead = jest.fn(async () => "Ready for LAUNCH");
+      const search = createLocalSearch(app, { files: [name, body], matchFileNames: () => [name] });
+      expect(filesOf(await search("launch", new AbortController().signal))).toEqual([name, body]);
+      expect(app.vault.cachedRead).not.toHaveBeenCalledWith(hidden);
+      expect(mockResolveBaseUrl).not.toHaveBeenCalled();
+    });
+    it("skips file reads for a cancelled search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+      const file = vaultFile("A.md"),
+        app = vaultWith([file]);
+      app.vault.cachedRead = jest.fn();
+      const abort = new AbortController();
+      abort.abort();
+      expect(
+        await createLocalSearch(app, { files: [file], matchFileNames: () => [] })(
+          "launch",
+          abort.signal
+        )
+      ).toHaveLength(0);
+      expect(app.vault.cachedRead).not.toHaveBeenCalled();
+    });
+  });
   describe("createCopilotSearch()", () => {
     it("lists a file whose name fuzzy-matches the query even when Miyo does not return it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1151)", async () => {
       const transcript = vaultFile("Interviews/Transcript 2026-11-30.md");
