@@ -66,7 +66,15 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
 }
 
 function picks(overrides: Partial<HomeChatPicks>): HomeChatPicks {
-  return { needYou: [], needYouCount: 0, pinned: [], recent: [], showAllChats: true, ...overrides };
+  return {
+    needYou: [],
+    needYouCount: 0,
+    pinned: [],
+    recent: [],
+    anyRunning: false,
+    showAllChats: true,
+    ...overrides,
+  };
 }
 
 function cardTitles(container: HTMLElement): string[] {

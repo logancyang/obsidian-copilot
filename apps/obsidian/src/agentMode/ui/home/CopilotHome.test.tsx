@@ -1301,6 +1301,27 @@ describe("CopilotHome", () => {
       expect(chatsButton().textContent).toBe("Chats2 need you");
     });
 
+    it(`shows a spinner on Chats while another chat runs, never for the open chat's own reply, and lists the running chat with its spinner (${ISSUE_1136})`, async () => {
+      CHAT.chatIds = ["chats/pricing.md"];
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/pricing.md", title: "Pricing page copy" }),
+        listedChat({ id: "chats/launch.md", title: "Launch plan" }),
+      ];
+      mockRunning = new Set(["chats/pricing.md"]);
+      renderHome(true);
+      expect(chatsButton().textContent).toBe("Chats");
+      cleanup();
+
+      mockRunning = new Set(["chats/pricing.md", "chats/launch.md"]);
+      renderHome(true);
+      expect(screen.getByRole("button", { name: "Chats responding" })).toBe(chatsButton());
+
+      const list = await openChats();
+      const launch = list.getByText("Launch plan").closest<HTMLElement>("[data-recent-chat-card]")!;
+      expect(within(launch).getByText("Responding")).toBeTruthy();
+      closeChats();
+    });
+
     it(`lists under Chats the home's list by the home's rule, leaving out the open chat: the chats that need the user under "2 need you", then Pinned, then Recent, then All chats, with no archived chat and no Archive (${ISSUE_1136})`, async () => {
       listOtherChats();
       HISTORY.chatHistoryItems.push(
