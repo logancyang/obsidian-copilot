@@ -138,7 +138,7 @@ describe("connectorCards", () => {
       );
     });
 
-    it(`${ISSUE} shows the Connect card to a user without the Supporter preview even when a connection is stored`, async () => {
+    it(`${ISSUE} shows the Connect card to a user without Plus even when a connection is stored`, async () => {
       const chat = chatWithCards();
 
       const result = await toolWith(

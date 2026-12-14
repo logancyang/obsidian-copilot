@@ -9,7 +9,7 @@ import type { App } from "obsidian";
 import { useEffect, useSyncExternalStore } from "react";
 
 export function isConnectorsEnabled(): boolean | undefined {
-  // A stored token still being verified is unknown, so a Supporter's connectors never flash the upsell at startup.
+  // A stored token still being verified is unknown, so a Plus user's connectors never flash the upsell at startup.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/856
   if (isEntitlementVerificationPending()) return undefined;
   return hasVerifiedFeature("connectors");

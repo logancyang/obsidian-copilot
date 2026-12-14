@@ -78,7 +78,7 @@ const agentMentionCategories = [
   { key: "folders", title: "Folders", icon: <Folder className="tw-size-4" /> },
 ];
 
-const lockedAgents = { ...AGENTS_MENTION_CATEGORY, lockedNote: "Supporter preview" };
+const lockedAgents = { ...AGENTS_MENTION_CATEGORY, lockedNote: "Plus only" };
 
 export const AgentMentionMenuWithLockedAgents: StoryObj<TypeaheadMenuContentProps> = {
   args: {
@@ -93,7 +93,7 @@ export const AgentMentionMenuWithLockedAgents: StoryObj<TypeaheadMenuContentProp
 export const AgentMentionSearchWithoutValidLicense: StoryObj<TypeaheadMenuContentProps> = {
   args: {
     options: [
-      ...agentMentionOptions([COCO, MAYA, LEO, NORA], "ma", () => "Supporter preview"),
+      ...agentMentionOptions([COCO, MAYA, LEO, NORA], "ma", () => "Plus only"),
       {
         key: "note-roadmap",
         title: "Roadmap",

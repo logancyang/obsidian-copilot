@@ -95,7 +95,7 @@ export function AtMentionCommandPlugin({
     const inAgents = extendedState.selectedCategory === "agents";
     if (!inAgents && (extendedState.mode === "search" || !currentQuery)) return contextResults;
     const agentOptions = lockedAgentMention
-      ? agentMentionOptions(lockedAgentMention.agents, currentQuery, () => "Supporter preview")
+      ? agentMentionOptions(lockedAgentMention.agents, currentQuery, () => "Plus only")
       : agentMentionOptions(mentionableAgents, currentQuery, (agent) =>
           needsSetup?.has(agent.slug) ? "Needs setup" : undefined
         );
