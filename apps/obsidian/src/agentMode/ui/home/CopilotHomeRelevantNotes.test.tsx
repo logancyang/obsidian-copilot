@@ -3,9 +3,8 @@ import {
   RelevantNotesListButton,
 } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
-import { RELEVANT_NOTES_VIEWTYPE } from "@/constants";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { type App, TFile } from "obsidian";
+import { TFile } from "obsidian";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1139";
@@ -25,28 +24,6 @@ jest.mock("@/components/chat-components/RelevantNotes", () => ({
     </div>
   ),
 }));
-
-function workspaceWithPane(shown: boolean) {
-  const listeners = new Map<string, () => void>();
-  const leaf = { view: { containerEl: { isShown: () => shown } } };
-  const app = {
-    workspace: {
-      getLeavesOfType: (viewType: string) => (viewType === RELEVANT_NOTES_VIEWTYPE ? [leaf] : []),
-      on: (name: string, callback: () => void) => {
-        listeners.set(name, callback);
-        return { name };
-      },
-      offref: () => {},
-    },
-  } as unknown as App;
-  return {
-    app,
-    setPaneShown: (next: boolean) => {
-      shown = next;
-      act(() => listeners.get("layout-change")?.());
-    },
-  };
-}
 
 function renderListButton() {
   const onOpenPane = jest.fn();
@@ -134,7 +111,7 @@ describe("CopilotHomeRelevantNotes", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it(`leaves focus where Open in separate pane's caller puts it, not on the button the pane is about to hide (${ISSUE})`, () => {
+    it(`preserves the focus chosen by the caller of Open in separate pane (${ISSUE})`, () => {
       jest.useFakeTimers();
       const { button, onOpenPane } = renderListButton();
       const settings = screen.getByRole("button", { name: "Copilot settings" });
@@ -201,7 +178,6 @@ describe("CopilotHomeRelevantNotes", () => {
       const onAddToChat = jest.fn();
       render(
         <CopilotHomeRelevantNotes
-          app={workspaceWithPane(false).app}
           onOpenPane={() => {}}
           container={null}
           onAddToChat={onAddToChat}
@@ -217,22 +193,21 @@ describe("CopilotHomeRelevantNotes", () => {
       expect(onAddToChat).toHaveBeenCalledWith(PRICING_PAGE);
     });
 
-    it(`hides the button while the Relevant Notes pane is open and shows it again once the pane closes (${ISSUE})`, () => {
-      const workspace = workspaceWithPane(true);
+    it("keeps the list and Open in separate pane available after opening the pane (https://github.com/Brevilabs/obsidian-copilot-private/issues/1158)", async () => {
+      const onOpenPane = jest.fn();
       render(
-        <CopilotHomeRelevantNotes
-          app={workspace.app}
-          onOpenPane={() => {}}
-          container={null}
-          onAddToChat={() => {}}
-        />
+        <CopilotHomeRelevantNotes onOpenPane={onOpenPane} container={null} onAddToChat={() => {}} />
       );
 
-      expect(screen.queryByRole("button", { name: "Relevant notes" })).toBeNull();
-
-      workspace.setPaneShown(false);
-
-      expect(screen.getByRole("button", { name: "Relevant notes" })).toBeTruthy();
+      for (const count of [1, 2]) {
+        await act(async () =>
+          fireEvent.click(screen.getByRole("button", { name: "Relevant notes" }))
+        );
+        expect(screen.getByText("Pricing page")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Open in separate pane" }));
+        expect(onOpenPane).toHaveBeenCalledTimes(count);
+        expect(screen.queryByRole("dialog")).toBeNull();
+      }
     });
   });
 });

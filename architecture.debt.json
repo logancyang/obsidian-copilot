@@ -1,7 +1,7 @@
 {
   "counts": {
     "imports": 614,
-    "clientAccess": 142
+    "clientAccess": 141
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
@@ -998,7 +998,6 @@
     "apps/obsidian/src/agentMode/ui/renderedDiff/testing/fixtureParserApp.ts",
     "apps/obsidian/src/agentMode/ui/renderedDiff/testing/recordedParserApp.ts",
     "apps/obsidian/src/agentMode/ui/testing/fakeWorkspaceApp.ts",
-    "apps/obsidian/src/agentMode/ui/useRelevantNotesPaneOpen.ts",
     "apps/obsidian/src/agents/agentMode/memorySaveCards.tsx",
     "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.tsx",
     "apps/obsidian/src/agents/agentMode/ui/AgentProfile.tsx",

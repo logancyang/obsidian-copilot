@@ -3,6 +3,7 @@ import { resolveEffort } from "@/lib/model-effort";
 import { OpencodeBackendDescriptor } from "@/agentMode/backends/opencode/descriptor";
 import { logWarn } from "@/logger";
 import { AI_SENDER, USER_SENDER } from "@/constants";
+import { CodexBackendDescriptor } from "@/agentMode/backends/codex/descriptor";
 import { ClaudeBackendDescriptor } from "@/agentMode/backends/claude/descriptor";
 import { waitFor } from "@testing-library/react";
 import { FileSystemAdapter, Notice, type App } from "obsidian";
@@ -5860,27 +5861,65 @@ describe("AgentSession", () => {
           expect(session.getLabel()).toBeNull();
         });
 
-        it("keeps the first-prompt title through the raw prompt Codex sends as a stand-in while it replies, then takes the title it sends after the reply (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
+        it("uses the generated Codex title while the first reply streams and keeps it when the reply ends (https://github.com/Brevilabs/obsidian-copilot-private/issues/714)", async () => {
           const mock = makeMockBackend();
-          const session = makeSession(mock, {
+          const turns = controlTurns(mock);
+          const session = startSession(mock, {
             backendId: "codex",
-            getDescriptor: firstPromptTitleDescriptor,
+            getDescriptor: () => CodexBackendDescriptor,
           });
-
+          await session.ready;
           const { turn } = session.sendPrompt("Review my quarterly planning notes");
-          mock.emitUpdate({
-            sessionUpdate: "session_info_update",
-            title: "<copilot-context>…</copilot-context> Review my quarterly planning notes",
-          });
-          expect(session.getLabel()).toBe("Review my quarterly planning notes");
+          await waitFor(() => expect(turns).toHaveLength(1));
+          const onLabelChanged = jest.fn();
+          subscribeTo(session, { onLabelChanged });
 
-          await turn;
           mock.emitUpdate({
             sessionUpdate: "session_info_update",
             title: "Quarterly planning review",
           });
+
+          expect(session.getLabel()).toBe("Quarterly planning review");
+          expect(onLabelChanged).toHaveBeenCalledTimes(1);
+          turns[0].end();
+          await turn;
           expect(session.getLabel()).toBe("Quarterly planning review");
           expect(session.getLabelSource()).toBe("agent");
+        });
+
+        it("ignores the Codex prompt fallback during and after the reply but accepts a late summary (https://github.com/Brevilabs/obsidian-copilot-private/issues/714)", async () => {
+          const mock = makeMockBackend();
+          const session = startSession(mock, {
+            backendId: "codex",
+            getDescriptor: () => CodexBackendDescriptor,
+            getProjectContextBlock: () => "<project_context>Q4</project_context>",
+          });
+          await session.ready;
+          const { turn } = session.sendPrompt("Review my notes");
+          const fallback =
+            "<project_context>Q4</project_context> <user-message> Review my notes </user-message>";
+          mock.emitUpdate({ sessionUpdate: "session_info_update", title: fallback });
+          expect(session.getLabel()).toBe("Review my notes");
+
+          await turn;
+          mock.emitUpdate({ sessionUpdate: "session_info_update", title: fallback });
+          expect(session.getLabel()).toBe("Review my notes");
+          mock.emitUpdate({ sessionUpdate: "session_info_update", title: "Q4 review" });
+          expect(session.getLabel()).toBe("Q4 review");
+        });
+
+        it("keeps a manual rename when Codex sends its summary during the reply (https://github.com/Brevilabs/obsidian-copilot-private/issues/714)", async () => {
+          const mock = makeMockBackend();
+          const session = makeSession(mock, {
+            backendId: "codex",
+            getDescriptor: () => CodexBackendDescriptor,
+          });
+          const { turn } = session.sendPrompt("Review my notes");
+          session.setLabel("My Q4 notes");
+          mock.emitUpdate({ sessionUpdate: "session_info_update", title: "Q4 review" });
+          await turn;
+          expect(session.getLabel()).toBe("My Q4 notes");
+          expect(session.getLabelSource()).toBe("user");
         });
 
         it("takes the title Claude sends once its turn ends, while the reply is still settling its file changes (https://github.com/Brevilabs/obsidian-copilot-private/issues/30)", async () => {
