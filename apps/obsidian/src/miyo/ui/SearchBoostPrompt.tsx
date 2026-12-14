@@ -92,6 +92,24 @@ export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPrompt
       <BoostExample />
       <div>AI boost uses note excerpts to bring the best matches to the top.</div>
       <div>Select the AI boost badge in search to turn it off at any time.</div>
+      <div
+        role="note"
+        className="tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-bg-secondary tw-p-3 tw-text-muted"
+      >
+        <Info aria-hidden="true" className="tw-mt-0.5 tw-size-4 tw-shrink-0" />
+        <div>
+          Your search text, file details, and note excerpts are sent to Brevilabs for scoring. We
+          don’t retain this data.{" "}
+          <a
+            className="tw-inline-block"
+            href="https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Learn what gets shared
+          </a>
+        </div>
+      </div>
       <div className="tw-flex tw-flex-wrap tw-justify-end tw-gap-2">
         <Button variant="secondary" onClick={onClose}>
           Keep off
@@ -116,24 +134,6 @@ export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPrompt
             </a>
           </Button>
         )}
-      </div>
-      <div
-        role="note"
-        className="tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-bg-secondary tw-p-3 tw-text-muted"
-      >
-        <Info aria-hidden="true" className="tw-mt-0.5 tw-size-4 tw-shrink-0" />
-        <div>
-          Your search text, file details, and note excerpts are sent to Brevilabs for scoring. We
-          don’t retain this data.{" "}
-          <a
-            className="tw-inline-block"
-            href="https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Learn what gets shared
-          </a>
-        </div>
       </div>
     </div>
   );

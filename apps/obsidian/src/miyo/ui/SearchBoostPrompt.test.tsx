@@ -30,14 +30,14 @@ describe("SearchBoostPrompt", () => {
     );
 
     it.each([false, true])(
-      `explains what Brevilabs receives and discards in a note below the actions (Plus: %s) (${ISSUE})`,
+      `ends the instructions with a data retention note before the actions (Plus: %s) (${ISSUE})`,
       (plus) => {
         render(<SearchBoostPrompt plus={plus} onEnable={jest.fn()} onClose={jest.fn()} />);
-        const action = plus
-          ? screen.getByRole("button", { name: "Turn on AI boost" })
-          : screen.getByRole("link", { name: "Upgrade to Plus" });
+        const instructions = screen.getByText(/Select the AI boost badge/);
         const note = screen.getByRole("note");
-        expect(action.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        const keepOff = screen.getByRole("button", { name: "Keep off" });
+        expect(instructions.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(note.compareDocumentPosition(keepOff)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(note.textContent).toContain(
           "Your search text, file details, and note excerpts are sent to Brevilabs for scoring. We don’t retain this data."
         );
