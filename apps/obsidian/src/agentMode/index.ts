@@ -25,7 +25,7 @@ import {
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
 import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
-import { backendRegistry, listBackendDescriptors } from "./backends/registry";
+import { backendRegistry, findBackendForModel, listBackendDescriptors } from "./backends/registry";
 import type { BackendId } from "./session/types";
 import type { BackendStartServices } from "./session/descriptor";
 import { AgentChatPersistenceManager } from "./session/AgentChatPersistenceManager";
@@ -292,6 +292,7 @@ export function createAgentSessionManager(
     store: () => customAgents,
     vaultBase: () => getVaultBase(app),
     listedChat: (chat) => managerRef?.getSessions().find((session) => session === chat) ?? null,
+    backendForModel: (id) => findBackendForModel(getSettings(), id),
     unavailableReason: (agent) => {
       const problem = agentSetupProblem(getSettings(), agent.model);
       return problem && agentSetupReason(agent.name, problem);
