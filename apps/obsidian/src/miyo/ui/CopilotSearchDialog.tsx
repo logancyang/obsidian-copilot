@@ -63,7 +63,7 @@ function MiyoSetupLink({ onSetUp }: MiyoSetupLinkProps) {
     <button
       type="button"
       onClick={onSetUp}
-      className="clickable-icon tw-flex tw-h-auto tw-items-center tw-gap-1.5 tw-whitespace-normal tw-p-1 tw-text-left tw-text-ui-small tw-font-medium tw-text-accent hover:tw-underline"
+      className="clickable-icon tw-flex tw-h-auto tw-w-fit tw-items-center tw-gap-2 tw-whitespace-normal tw-px-3 tw-py-2 tw-text-left tw-text-ui-small tw-font-medium tw-text-accent hover:tw-underline"
     >
       <MiyoLogo className="tw-size-5" />
       <span>Set up Miyo to search notes by meaning</span>
@@ -245,7 +245,8 @@ function optionsIn(content: CopilotSearchGroupContent): number {
 
 interface SearchGroupsProps {
   id: string;
-  noteControl: React.ReactNode;
+  boost?: BoostButtonProps;
+  miyoSetup: React.ReactNode;
   groups: readonly CopilotSearchGroup[];
   limit: number;
   activeIndex: number;
@@ -255,7 +256,8 @@ interface SearchGroupsProps {
 
 function SearchGroups({
   id,
-  noteControl,
+  boost,
+  miyoSetup,
   groups,
   limit,
   activeIndex,
@@ -284,7 +286,7 @@ function SearchGroups({
             )}
           >
             <span id={`${id}-group-${groupIndex}`}>{heading}</span>
-            {"notes" in content && noteControl}
+            {"notes" in content && boost && <BoostButton {...boost} />}
           </div>
         )}
         {"entries" in content &&
@@ -309,6 +311,7 @@ function SearchGroups({
               </span>
             </SearchOption>
           ))}
+        {"notes" in content && miyoSetup}
         {"message" in content && (
           <div className="tw-px-3 tw-pb-2 tw-pt-1.5 tw-text-muted">{content.message}</div>
         )}
@@ -463,11 +466,7 @@ export function CopilotSearchDialog({
     : rows.length;
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
-  const noteControl = boost ? (
-    <BoostButton {...boost} />
-  ) : (
-    onSetUpMiyo && <MiyoSetupLink onSetUp={onSetUpMiyo} />
-  );
+  const miyoSetup = onSetUpMiyo && <MiyoSetupLink onSetUp={onSetUpMiyo} />;
   // A first query can still be showing recent chats and edits, which have no relevance scores.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
   const showNoteControlInAll = type === "all" && query.trim() !== "" && !heading;
@@ -588,7 +587,8 @@ export function CopilotSearchDialog({
             ) : groups ? (
               <SearchGroups
                 id={id}
-                noteControl={showNoteControlInAll ? noteControl : null}
+                boost={showNoteControlInAll ? boost : undefined}
+                miyoSetup={showNoteControlInAll && miyoSetup}
                 groups={groups}
                 limit={limit < optionCount ? limit : Infinity}
                 activeIndex={activeIndex}
@@ -611,6 +611,7 @@ export function CopilotSearchDialog({
               ))
             )}
           </div>
+          {type === "notes" && miyoSetup}
         </div>
         <div
           ref={previewRef}
@@ -618,9 +619,9 @@ export function CopilotSearchDialog({
         >
           {previewEntry && <EntryPreview entry={previewEntry} />}
         </div>
-        {type === "notes" && noteControl && (
+        {type === "notes" && boost && (
           <div className="copilot-divider-t tw-flex tw-items-center tw-px-3 tw-py-2">
-            {noteControl}
+            <BoostButton {...boost} />
           </div>
         )}
       </div>

@@ -712,18 +712,22 @@ describe("CopilotSearchModal", () => {
         }
       );
 
-      it("offers Miyo setup beside local note matches in All and below the Notes list, away from recent chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+      it("puts Miyo setup immediately after the local notes in All and inside the scrolling Notes pane, away from recent chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const modal = openOnHomeWithoutMiyo();
         expect(dialog(modal).queryByText(MIYO_SETUP)).toBeNull();
         await searchAndWait(modal, "launch");
         expect(headings(modal)).toEqual(["Notes", "Chats", "Teammates", "Projects"]);
         const notes = dialog(modal).getByRole("group", { name: "Notes" });
-        expect(within(notes).getByRole("button", { name: MIYO_SETUP })).toBeTruthy();
+        expect(within(notes).getByRole("option").nextElementSibling).toBe(
+          within(notes).getByRole("button", { name: MIYO_SETUP })
+        );
         pickType(modal, "Notes");
         expect(groups(modal)).toEqual([["Launch"]]);
         expect(dialog(modal).queryByText("Download Miyo")).toBeNull();
         expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
-        fireEvent.click(dialog(modal).getByRole("button", { name: MIYO_SETUP }));
+        const setup = dialog(modal).getByRole("button", { name: MIYO_SETUP });
+        expect(dialog(modal).getByRole("listbox").nextElementSibling).toBe(setup);
+        fireEvent.click(setup);
         expect(openCopilotSettings).toHaveBeenCalledWith(modal.app, expect.anything(), "miyo");
       });
       it("restarts a local search when Notes is picked after leaving All before the scan started (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {

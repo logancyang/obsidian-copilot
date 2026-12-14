@@ -592,6 +592,10 @@ export const NotesNoMatches: StoryObj<CopilotSearchDialogProps> = {
   args: { ...homeArgs("notes", "zebra crossing", []), mountPreview: null },
 };
 
+export const LocalNotesNoMatches: StoryObj<CopilotSearchDialogProps> = {
+  args: { ...NotesNoMatches.args, ...WITHOUT_MIYO },
+};
+
 export const ManyNotes: StoryObj<CopilotSearchDialogProps> = {
   args: homeArgs("notes", "launch", [
     {

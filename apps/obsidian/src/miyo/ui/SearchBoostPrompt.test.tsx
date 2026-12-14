@@ -1,10 +1,26 @@
 import { SearchBoostPrompt } from "@/miyo/ui/SearchBoostPrompt";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1143";
 describe("SearchBoostPrompt", () => {
   describe("SearchBoostPrompt()", () => {
+    it.each([false, true])(
+      `shows how a sample result moves up before the user opts in (Plus: %s) (${ISSUE})`,
+      (plus) => {
+        const enable = jest.fn();
+        render(<SearchBoostPrompt plus={plus} onEnable={enable} onClose={jest.fn()} />);
+        const example = within(screen.getByRole("figure"));
+        expect(example.getByText("Example")).toBeTruthy();
+        expect(example.getByText("When do we launch?")).toBeTruthy();
+        const before = example.getByRole("list", { name: "Before" });
+        const boosted = example.getByRole("list", { name: "AI boost" });
+        expect(within(before).getAllByRole("listitem").at(-1)?.textContent).toBe("Release dates");
+        expect(within(boosted).getAllByRole("listitem")[0].textContent).toBe("Release dates");
+        expect(enable).not.toHaveBeenCalled();
+      }
+    );
+
     it(`offers an upgrade without a way to submit note data for free users (${ISSUE})`, () => {
       const onEnable = jest.fn(),
         onClose = jest.fn();
