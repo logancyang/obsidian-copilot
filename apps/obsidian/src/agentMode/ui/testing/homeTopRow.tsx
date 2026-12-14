@@ -12,12 +12,14 @@ export function homeHeader(
     <RelevantNotesListButton onOpenPane={() => {}} container={null}>
       {null}
     </RelevantNotesListButton>
-  )
+  ),
+  tour?: React.ReactNode
 ): React.ReactElement {
   return (
     <AgentChatHeader
       onOpenCopilotSearch={() => {}}
       onOpenSettings={() => {}}
+      tour={tour}
       actions={relevantNotes}
     />
   );

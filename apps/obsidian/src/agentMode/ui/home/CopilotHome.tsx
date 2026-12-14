@@ -20,6 +20,7 @@ import {
   useHomeChatFilter,
 } from "@/agentMode/ui/home/CopilotHomeFilter";
 import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeTour } from "@/agentMode/ui/home/CopilotHomeTour";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
@@ -465,6 +466,19 @@ function CopilotHomeInternal({
           <AgentChatHeader
             onOpenCopilotSearch={openSearch}
             onOpenSettings={openSettings}
+            tour={
+              homeLayoutEl &&
+              !profileOpen && (
+                <CopilotHomeTour
+                  key={sessionId}
+                  historyLoaded={history.historyLoaded}
+                  projectsLoaded={newChatProject.projectsLoaded}
+                  teammatesLoaded={teammates.loaded && teammates.gate !== "pending"}
+                  hasTeammates={teammates.agents.length > 0}
+                  locked={teammates.gate === "locked"}
+                />
+              )
+            }
             actions={relevantNotes}
           />
         ) : (
@@ -616,7 +630,7 @@ function CopilotHomeInternal({
                           oneLine={oneLine}
                         />
                       )}
-                      <div className={oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"}>
+                      <div data-tour="all" className={oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"}>
                         <AllChatsLink
                           buttonRef={allChatsLinkRef}
                           onClick={() => setView("all")}

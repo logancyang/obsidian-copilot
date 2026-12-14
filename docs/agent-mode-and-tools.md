@@ -10,6 +10,10 @@ Your sent messages display Markdown formatting, including headings, lists, code 
 
 Selecting a note in a chat, such as a file on a tool card, a drawing on a Copilot card, a link in a reply, or **Open note** in a change review, switches to the tab where that note is already open, including one in a popout window. A new tab opens only when the note isn't open. To open another tab anyway, Cmd-click (Ctrl-click on Windows and Linux) or middle-click it.
 
+## Explore Copilot home
+
+Select **Tour** next to **Copilot** to see how to start a chat, choose a teammate or project, and return to recent work. If any chats need your attention, the tour highlights them too. Use **Next** and **Back** to move through the steps. **Skip tour** or Esc closes the tour and keeps your draft.
+
 ## Choose an agent
 
 Open [**Settings → Copilot → Basic → Agents**](settings.md#basic). Configure at least one agent, then choose the **Default agent** for new chats.

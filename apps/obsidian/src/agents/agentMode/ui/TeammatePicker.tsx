@@ -69,6 +69,7 @@ export function TeammatePicker({
     return (
       <button
         type="button"
+        data-tour="teammate"
         onClick={newAgent.onClick}
         className={cn(
           LINE_BUTTON_CLASS,
@@ -106,6 +107,7 @@ export function TeammatePicker({
         {/* A long teammate name gives way before it crowds the project button that shares the line.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1137 */}
         <button
+          data-tour="teammate"
           ref={buttonRef}
           type="button"
           className={cn(

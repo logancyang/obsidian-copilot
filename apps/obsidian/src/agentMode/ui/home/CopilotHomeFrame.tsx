@@ -91,7 +91,7 @@ export function CopilotHomeLayout({
         {/* The home counts its chats again when the input or the font sizes change, through elements its count never
             resizes: the input's box and an empty mark as tall as 1rem plus the UI text size.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
-        <div data-chat-room-watch="">
+        <div data-tour="composer" data-chat-room-watch="">
           {input}
           <span
             aria-hidden

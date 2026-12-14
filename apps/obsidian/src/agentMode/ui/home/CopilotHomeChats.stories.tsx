@@ -1,3 +1,4 @@
+import { CopilotHomeTour } from "@/agentMode/ui/home/CopilotHomeTour";
 import { AllChatsLink } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
@@ -92,7 +93,10 @@ const ROUTE = chat("route", 60 * 26, {
 
 function TeammateFixture({ teammates }: { teammates: boolean }) {
   return (
-    <span className="tw-flex tw-items-center tw-gap-1.5 tw-text-ui-small tw-font-semibold">
+    <span
+      data-tour="teammate"
+      className="tw-flex tw-items-center tw-gap-1.5 tw-text-ui-small tw-font-semibold"
+    >
       {teammates ? (
         <>
           <img src={TEAMMATES.maya.faceSrc} alt="" className="tw-size-5 tw-rounded-full" />
@@ -114,6 +118,8 @@ interface HomeStoryProps {
   archived: number;
   oneLine: boolean;
   focusTitle?: string;
+  loading?: boolean;
+  locked?: boolean;
 }
 
 function HomeStory({
@@ -125,6 +131,8 @@ function HomeStory({
   archived,
   oneLine,
   focusTitle,
+  loading,
+  locked,
 }: HomeStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -190,7 +198,18 @@ function HomeStory({
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame header={homeHeader()}>
+        <CopilotHomeFrame
+          header={homeHeader(
+            undefined,
+            <CopilotHomeTour
+              historyLoaded={!loading}
+              teammatesLoaded={!loading}
+              projectsLoaded={!loading}
+              hasTeammates={teammates}
+              locked={!!locked}
+            />
+          )}
+        >
           <LandingFixture>
             <CopilotHomeLayout
               rootRef={setLayout}
@@ -211,7 +230,7 @@ function HomeStory({
                 picks.showAllChats && (
                   <div className={cn("tw-flex tw-flex-col", !oneLine && "tw-mt-9")}>
                     {items.length > 0 && <CopilotHomeChats {...props} />}
-                    <div className="tw-pt-2">
+                    <div data-tour="all" className="tw-pt-2">
                       <AllChatsLink buttonRef={null} onClick={() => {}} />
                     </div>
                   </div>

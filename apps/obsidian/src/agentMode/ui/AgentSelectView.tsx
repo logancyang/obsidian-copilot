@@ -76,7 +76,12 @@ export const AgentSelectView: React.FC<AgentSelectViewProps> = ({
         Select your agent
       </h3>
 
-      <div role="radiogroup" aria-labelledby={headingId} className="tw-flex tw-flex-col tw-gap-1">
+      <div
+        data-tour="agents"
+        role="radiogroup"
+        aria-labelledby={headingId}
+        className="tw-flex tw-flex-col tw-gap-1"
+      >
         {rows.map((row, index) => {
           const isSelected = row.id === selectedId;
           const status = STATUS_BADGES[row.status];
@@ -147,7 +152,13 @@ export const AgentSelectView: React.FC<AgentSelectViewProps> = ({
             {footerNote}
           </span>
         )}
-        <Button size="sm" onClick={onCta} disabled={ctaDisabled} className="tw-shrink-0">
+        <Button
+          data-tour="setup"
+          size="sm"
+          onClick={onCta}
+          disabled={ctaDisabled}
+          className="tw-shrink-0"
+        >
           {ctaLabel}
         </Button>
       </div>

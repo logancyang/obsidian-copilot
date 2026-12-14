@@ -7,6 +7,7 @@ export function ProjectButtonFixture({ name }: { name?: string }): React.ReactEl
     <>
       <span className="tw-flex-1" />
       <button
+        data-tour="project"
         type="button"
         className="clickable-icon tw-flex tw-h-6 tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-overflow-hidden tw-rounded-[6px] tw-py-0 tw-pl-1 tw-pr-1.5 tw-text-ui-smaller tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none"
       >

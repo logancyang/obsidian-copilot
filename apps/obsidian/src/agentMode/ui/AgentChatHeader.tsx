@@ -11,12 +11,14 @@ export const CHAT_HEADER_CLASS =
 export interface AgentChatHeaderProps {
   onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
+  tour?: React.ReactNode;
   actions?: React.ReactNode;
 }
 
 export function AgentChatHeader({
   onOpenCopilotSearch,
   onOpenSettings,
+  tour,
   actions,
 }: AgentChatHeaderProps): React.ReactElement {
   return (
@@ -25,6 +27,7 @@ export function AgentChatHeader({
         <CopilotBrandIcon className="tw-size-4" />
         <span className="tw-text-ui-medium tw-font-semibold tw-text-normal">Copilot</span>
       </span>
+      {tour}
       <div className="tw-flex-1" />
       <Button
         variant="ghost2"

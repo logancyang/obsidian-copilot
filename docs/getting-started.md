@@ -49,6 +49,8 @@ For manual installations, Copilot requires a supported `@agentclientprotocol/cod
 
 ## Start Your First Chat
 
+Select **Tour** at the top of Copilot Chat for a quick walkthrough. If you see **Select your agent**, the tour shows how to get set up. Once the home screen opens, select **Tour** again to explore it. Choose **Skip tour** or press Esc to leave at any time.
+
 1. Click the **Open Copilot Chat** ribbon icon, or run **Open Copilot Chat window** from the command palette.
 2. If **Select your agent** appears, choose an **Installed** agent and select **Start chat**. When the default backend is already ready, Copilot opens its chat automatically.
 3. Pick a model and permission setting beside the message box, then describe the outcome you want.

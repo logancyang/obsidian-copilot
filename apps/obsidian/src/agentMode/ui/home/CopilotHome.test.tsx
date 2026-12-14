@@ -58,12 +58,16 @@ jest.mock("@/agentMode/ui/RenameChatModal", () => ({
 }));
 const mockTeammatePicker = jest.fn(
   (_props: React.ComponentProps<CopilotHomeFeatures["TeammatePicker"]>) => (
-    <button type="button">Maya</button>
+    <button type="button" data-tour="teammate">
+      Maya
+    </button>
   )
 );
 const mockProjectPicker = jest.fn(
   (_props: React.ComponentProps<CopilotHomeFeatures["ProjectPicker"]>) => (
-    <button type="button">Project picker</button>
+    <button type="button" data-tour="project">
+      Project picker
+    </button>
   )
 );
 const mockPickProject = jest.fn();
@@ -367,16 +371,113 @@ describe("CopilotHome", () => {
   });
 
   describe("CopilotHome()", () => {
-    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Open Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
+    function tourButton(name: string) {
+      return (name === "Tour" ? screen : within(screen.getByRole("dialog"))).getByRole("button", {
+        name,
+      });
+    }
+
+    function nextStep() {
+      fireEvent.click(tourButton("Next"));
+      return screen.getByRole("dialog").textContent;
+    }
+
+    it("walks through the composer, teammates, projects, attention and recent chats without changing the draft", () => {
+      mockTeammates = WITH_TEAMMATES;
+      HISTORY.chatHistoryItems = [listedChat({ unread: true }), repliedChat("b", "Plan", NOW)];
+      renderHome(false);
+      const input = screen.getByTestId("composer");
+      const start = tourButton("Tour");
+      fireEvent.click(start);
+      expect(screen.getByRole("dialog").textContent).toContain("Start a chat");
+      expect(document.activeElement).toBe(tourButton("Next"));
+      expect(nextStep()).toContain("Choose a teammate");
+      expect(nextStep()).toContain("Keep a project together");
+      expect(nextStep()).toContain("Needs your attention");
+      expect(nextStep()).toContain("Recent chats");
+      fireEvent.click(tourButton("Back"));
+      expect(screen.getByRole("dialog").textContent).toContain("Needs your attention");
+      nextStep();
+      fireEvent.click(tourButton("Done"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(start);
+      expect(screen.getByTestId("composer")).toBe(input);
+      expect(mockOpenChat).not.toHaveBeenCalled();
+    });
+
+    it("explains an optional first teammate and where chats will appear, then lets the user skip or replay with the keyboard", () => {
+      renderHome(false);
+      const start = tourButton("Tour");
+      fireEvent.click(start);
+      expect(nextStep()).toContain("Add a teammate");
+      nextStep();
+      expect(nextStep()).toContain("After your first chat");
+      fireEvent.click(tourButton("Skip tour"));
+      expect(document.activeElement).toBe(start);
+      fireEvent.click(start);
+      expect(screen.getByRole("dialog").textContent).toContain("Start a chat");
+      fireEvent.keyDown(tourButton("Next"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(start);
+    });
+
+    it("skips unresolved pickers and updates the history step in place when recent chats load", () => {
+      mockTeammates = { ...NO_TEAMMATES, loaded: false };
+      mockProjectsLoaded = false;
+      HISTORY.historyLoaded = false;
+      const { rerender } = renderHome(false);
+      fireEvent.click(tourButton("Tour"));
+      expect(nextStep()).toContain("Loading chats");
+      HISTORY.chatHistoryItems = [repliedChat("a", "Plan", NOW)];
+      HISTORY.historyLoaded = true;
+      mockTeammates = WITH_TEAMMATES;
+      mockProjectsLoaded = true;
+      rerender(false);
+      expect(screen.getByRole("dialog").textContent).toContain("Resume");
+      fireEvent.click(tourButton("Back"));
+      expect(screen.getByRole("dialog").textContent).toContain("Keep a project together");
+    });
+
+    it("shows chats that need attention before Recent when both groups arrive during the loading step", () => {
+      HISTORY.historyLoaded = false;
+      const { rerender } = renderHome(false);
+      fireEvent.click(tourButton("Tour"));
+      nextStep();
+      nextStep();
+      expect(nextStep()).toContain("Loading chats");
+      HISTORY.chatHistoryItems = [listedChat({ unread: true }), repliedChat("b", "Plan", NOW)];
+      HISTORY.historyLoaded = true;
+      rerender(false);
+      expect(screen.getByRole("dialog").textContent).toContain("Needs your attention");
+      expect(nextStep()).toContain("Recent chats");
+    });
+
+    it("moves to All chats if attention clears and only archived chats remain, and closes on leaving home", () => {
+      HISTORY.chatHistoryItems = [listedChat({ unread: true })];
+      const { rerender } = renderHome(false);
+      fireEvent.click(tourButton("Tour"));
+      nextStep();
+      nextStep();
+      expect(nextStep()).toContain("Needs your attention");
+      HISTORY.archivedChatItems = HISTORY.chatHistoryItems;
+      HISTORY.chatHistoryItems = [];
+      rerender(false);
+      expect(screen.getByRole("dialog").textContent).toContain("Open All chats");
+      rerender(true);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Tour" })).toBeNull();
+    });
+
+    it(`puts the chat pane's Copilot header across the home: the name Copilot, Tour, then Open Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
       const { plugin } = renderHome(false);
 
       expect(screen.getByText("Copilot")).toBeTruthy();
       expect(
         screen
           .getAllByRole("button")
-          .slice(0, 3)
+          .slice(0, 4)
           .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-      ).toEqual(["Open Copilot search", "Relevant notes", "Copilot settings"]);
+      ).toEqual(["Tour", "Open Copilot search", "Relevant notes", "Copilot settings"]);
       expect(
         screen
           .getByRole("button", { name: "Open Copilot search" })

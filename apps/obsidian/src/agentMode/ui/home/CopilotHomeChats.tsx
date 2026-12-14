@@ -362,7 +362,11 @@ export function CopilotHomeChats({
   if (picks) {
     const rowGroup = (id: string, label: string, chats: readonly ChatHistoryItem[]) =>
       chats.length > 0 && (
-        <section aria-labelledby={id} className="tw-flex tw-flex-col">
+        <section
+          data-tour={id === recentHeadingId ? "recent" : undefined}
+          aria-labelledby={id}
+          className="tw-flex tw-flex-col"
+        >
           <div id={id} className={cn(GROUP_LABEL_CLASS, oneLine && SHORT_GROUP_LABEL_CLASS)}>
             {label}
           </div>
@@ -381,7 +385,11 @@ export function CopilotHomeChats({
           onFocus={trackFocus}
         >
           {picks.needYouCount > 0 && (
-            <section aria-labelledby={headingId} className="tw-flex tw-flex-col">
+            <section
+              data-tour="attention"
+              aria-labelledby={headingId}
+              className="tw-flex tw-flex-col"
+            >
               <div
                 id={headingId}
                 className={cn(
