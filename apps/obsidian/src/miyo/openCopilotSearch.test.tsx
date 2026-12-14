@@ -1,19 +1,15 @@
 import { AppContext } from "@/context";
-import { verifyEntitlement, type EntitlementFeature } from "@/entitlement";
 import { CopilotSearchModal } from "@/miyo/CopilotSearchModal";
 import { AiBooster } from "@/miyo/searchBoost/reranker";
 import { CopilotSearchSetupModal, openCopilotSearch } from "@/miyo/openCopilotSearch";
 import { indexSearchableFiles } from "@/miyo/searchNotesWithMiyo";
-import { verifyCachedEntitlement } from "@/plusUtils";
 import { setSettings } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { type App, Platform } from "obsidian";
+import type { App } from "obsidian";
 import React from "react";
 
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1113";
-
-jest.mock("@/entitlement");
 
 const mockValidateLicenseKey = jest.fn<Promise<unknown>, [unknown, Record<string, unknown>]>();
 jest.mock("@/LLMProviders/brevilabsClient", () => ({
@@ -79,34 +75,11 @@ jest.mock("@/components/modals/ReactModal", () => {
 const app = {} as App;
 const rerankClient = { broca: jest.fn() };
 
-async function signIn(features: EntitlementFeature[] | null): Promise<void> {
-  setSettings({
-    userId: "user-1",
-    plusLicenseKey: "license-key",
-    entitlementToken: "",
-    enableMiyo: true,
-    miyoServerUrl: "",
-    miyoConnectionMode: "local",
-  });
-  await verifyCachedEntitlement();
-  if (!features) return;
-  jest.mocked(verifyEntitlement).mockResolvedValue({
-    user_id: "user-1",
-    plan: "supporter",
-    tier: "plus",
-    features,
-    iat: 0,
-    exp: 9_999_999_999,
-  });
-  setSettings({ entitlementToken: "stored-entitlement-token" });
-  await verifyCachedEntitlement();
-}
-
 describe("openCopilotSearch", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     openedModals.length = 0;
-    mockValidateLicenseKey.mockResolvedValue({ isValid: undefined });
+    setSettings({ enableMiyo: true, miyoServerUrl: "", miyoConnectionMode: "local" });
   });
 
   describe("CopilotSearchSetupModal", () => {
@@ -121,16 +94,14 @@ describe("openCopilotSearch", () => {
         return modal;
       }
 
-      it(`opens in the Copilot search dialog's frame on guidance that Copilot search needs Miyo, with Download Miyo tracked as the Copilot search dialog (${SETUP_ISSUE})`, () => {
+      it(`guides mobile users to a remote Miyo server in the search dialog (${SETUP_ISSUE})`, () => {
         const modal = renderSetup();
 
         expect(modal).toMatchObject({
           modalClasses: ["copilot-modal-full-bleed", "copilot-search-dialog"],
         });
         expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
-        expect(
-          screen.getByText(/^Download Miyo, then connect it in Copilot settings/)
-        ).toBeTruthy();
+        expect(screen.getByText(/^On mobile, connect to Miyo on a remote server/)).toBeTruthy();
         expect(screen.getByRole("link", { name: "Download Miyo" }).getAttribute("href")).toBe(
           "https://www.miyo.md/?utm_source=obsidian_copilot&utm_medium=miyo_note_search_dialog"
         );
@@ -144,32 +115,18 @@ describe("openCopilotSearch", () => {
         expect(modal.close).toHaveBeenCalledTimes(1);
         expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "miyo");
       });
-
-      it(`asks for a remote Miyo server on mobile, where Miyo can't run on the device (${SETUP_ISSUE})`, () => {
-        const wasMobile = Platform.isMobile;
-        Platform.isMobile = true;
-        try {
-          renderSetup();
-        } finally {
-          Platform.isMobile = wasMobile;
-        }
-
-        expect(screen.getByText(/^On mobile, connect to Miyo on a remote server/)).toBeTruthy();
-      });
     });
   });
 
   describe("openCopilotSearch()", () => {
-    it("on desktop, opens the search window with the home's chats, actions, teammates and projects beside the notes, with the type its caller picked (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
-      await signIn(["multi_agent"]);
-      const home = {
-        chats: jest.fn(),
-        actions: jest.fn(),
-        teammates: jest.fn(),
-        projects: jest.fn(),
-      };
-
-      await openCopilotSearch(app, rerankClient, home, "chats");
+    const home = {
+      chats: jest.fn(),
+      actions: jest.fn(),
+      teammates: jest.fn(),
+      projects: jest.fn(),
+    };
+    it("on desktop, opens the search window with the home's chats, actions, teammates and projects beside the notes, with the type its caller picked (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", () => {
+      openCopilotSearch(app, rerankClient, home, "chats");
 
       expect(CopilotSearchModal).toHaveBeenCalledWith(
         app,
@@ -182,16 +139,10 @@ describe("openCopilotSearch", () => {
 
     it.each([true, false])(
       "gives free desktop users Notes without online validation, with Miyo configured %s (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)",
-      async (enableMiyo) => {
-        await signIn(null);
+      (enableMiyo) => {
         setSettings({ enableMiyo });
-        const home = {
-          chats: jest.fn(),
-          actions: jest.fn(),
-          teammates: jest.fn(),
-          projects: jest.fn(),
-        };
-        await openCopilotSearch(app, rerankClient, home);
+
+        openCopilotSearch(app, rerankClient, home);
         expect(CopilotSearchModal).toHaveBeenCalledWith(
           app,
           {
@@ -207,10 +158,9 @@ describe("openCopilotSearch", () => {
         if (!enableMiyo) expect(AiBooster).not.toHaveBeenCalled();
       }
     );
-    it("lets a free mobile user search notes with remote Miyo (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
-      await signIn(null);
+    it("lets a free mobile user search notes with remote Miyo (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
       setSettings({ miyoConnectionMode: "remote", miyoServerUrl: "https://example.com" });
-      await openCopilotSearch(app, rerankClient);
+      openCopilotSearch(app, rerankClient);
       expect(mockOpenSearch).toHaveBeenCalled();
       expect(mockValidateLicenseKey).not.toHaveBeenCalled();
     });
@@ -222,11 +172,10 @@ describe("openCopilotSearch", () => {
       },
     ])(
       `opens the Copilot search dialog on Miyo setup guidance, without indexing files, when $state (${SETUP_ISSUE})`,
-      async ({ settings }) => {
-        await signIn(["multi_agent"]);
+      ({ settings }) => {
         setSettings(settings);
 
-        await openCopilotSearch(app, rerankClient);
+        openCopilotSearch(app, rerankClient);
 
         expect(openedModals).toEqual([expect.any(CopilotSearchSetupModal)]);
         expect(indexSearchableFiles).not.toHaveBeenCalled();

@@ -151,7 +151,7 @@ export class CopilotSearchModal extends Modal {
     private type: CopilotSearchType = "all"
   ) {
     super(app);
-    this.rows = this.recentFiles;
+    this.rows = this.noteSearch.recentFiles;
     this.rowViews = this.rows.map(toRow);
     this.shown = this.listShown();
     this.modalEl.addClass(FULL_BLEED_MODAL_CLASS, "copilot-search-dialog");
@@ -196,9 +196,12 @@ export class CopilotSearchModal extends Modal {
   }
 
   private searchWantedQuery(): Promise<void> {
-    const noteSearch = this.noteSearch;
     if (!this.wantedQuery) {
-      this.keepNotes(this.recentFiles, COPILOT_SEARCH_PROMPT, COPILOT_SEARCH_RECENTS_LABEL);
+      this.keepNotes(
+        this.noteSearch.recentFiles,
+        COPILOT_SEARCH_PROMPT,
+        COPILOT_SEARCH_RECENTS_LABEL
+      );
       this.showList();
       return Promise.resolve();
     }
@@ -210,7 +213,7 @@ export class CopilotSearchModal extends Modal {
     }
     // Rows render whichever search settles last, so one search runs at a time and every caller waits for the newest query's results.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
-    this.running ??= this.searchNewestQuery(noteSearch);
+    this.running ??= this.searchNewestQuery();
     this.render();
     return this.running;
   }
@@ -222,10 +225,6 @@ export class CopilotSearchModal extends Modal {
       this.dropPendingWork();
     }
     void this.searchWantedQuery();
-  }
-
-  private get recentFiles(): readonly NoteMatch[] {
-    return this.noteSearch.recentFiles;
   }
 
   private get searchesNotes(): boolean {
@@ -307,7 +306,6 @@ export class CopilotSearchModal extends Modal {
 
   private miyoSetup() {
     return {
-      remote: Platform.isMobile,
       downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
       onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => {
         const ownerWindow = event.currentTarget.win;
@@ -413,17 +411,13 @@ export class CopilotSearchModal extends Modal {
       .catch((error) => logError(`Could not open ${row.file.path}`, error));
   }
 
-  private setRows(rows: readonly NoteMatch[]): void {
-    this.rows = rows;
-    this.rowViews = rows.map(toRow);
-  }
-
   private keepNotes(
     rows: readonly NoteMatch[],
     emptyText: string,
     heading: string | null = null
   ): void {
-    this.setRows(rows);
+    this.rows = rows;
+    this.rowViews = rows.map(toRow);
     this.emptyText = emptyText;
     this.heading = heading;
   }
@@ -443,13 +437,13 @@ export class CopilotSearchModal extends Modal {
     this.render();
   }
 
-  private async searchNewestQuery(noteSearch: NoteSearch): Promise<void> {
+  private async searchNewestQuery(): Promise<void> {
     try {
       for (;;) {
         const query = this.wantedQuery;
         if (!query || !this.searchesNotes) return;
         try {
-          const rows = await this.rankNotes(noteSearch, query);
+          const rows = await this.rankNotes(query);
           if (query !== this.wantedQuery || this.scan?.signal.aborted) continue;
           this.shownQuery = query;
           return this.show(rows, COPILOT_SEARCH_NO_MATCHES);
@@ -472,8 +466,8 @@ export class CopilotSearchModal extends Modal {
     }
   }
 
-  private async rankNotes(noteSearch: NoteSearch, query: string): Promise<readonly NoteMatch[]> {
-    const { search, booster } = noteSearch;
+  private async rankNotes(query: string): Promise<readonly NoteMatch[]> {
+    const { search, booster } = this.noteSearch;
     // Wait for a typing pause before scanning the vault, and abandon a stale scan when the user moves on.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
     if (!booster) {

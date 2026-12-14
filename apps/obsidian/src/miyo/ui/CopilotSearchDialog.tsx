@@ -47,17 +47,8 @@ export type CopilotSearchGroupContent =
   | { readonly miyoSetup: MiyoSetup };
 
 export interface MiyoSetup {
-  readonly remote: boolean;
   readonly downloadUrl: string;
   readonly onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
-}
-
-// Mobile can't discover a Miyo running on the device, so there it connects only to a Miyo server's address.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-function miyoSetupDescription(remote: boolean): string {
-  return remote
-    ? "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
-    : "Download Miyo, then connect it in Copilot settings to search notes by meaning.";
 }
 
 export interface CopilotSearchGroup {
@@ -293,7 +284,9 @@ function SearchGroups({
         )}
         {"miyoSetup" in content && (
           <div className="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-2 tw-pt-1.5 tw-leading-normal tw-text-muted">
-            <span>{miyoSetupDescription(content.miyoSetup.remote)}</span>
+            <span>
+              Download Miyo, then connect it in Copilot settings to search notes by meaning.
+            </span>
             <span className="tw-flex tw-flex-wrap tw-gap-1.5">
               <MiyoSetupButtons
                 downloadUrl={content.miyoSetup.downloadUrl}
@@ -600,14 +593,12 @@ export function CopilotSearchDialog({
 
 export interface CopilotSearchSetupDialogProps {
   placeholder: string;
-  remote: boolean;
   miyoDownloadUrl: string;
   onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
 export function CopilotSearchSetupDialog({
   placeholder,
-  remote,
   miyoDownloadUrl,
   onSetUp,
 }: CopilotSearchSetupDialogProps) {
@@ -629,7 +620,7 @@ export function CopilotSearchSetupDialog({
       <div className="tw-flex tw-flex-1 tw-items-center tw-justify-center tw-p-4">
         <MiyoSetupGuidance
           title="Copilot search needs Miyo"
-          description={miyoSetupDescription(remote)}
+          description="On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
           downloadUrl={miyoDownloadUrl}
           onSetUp={onSetUp}
         />

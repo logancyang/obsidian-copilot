@@ -280,6 +280,12 @@ const LAUNCH_NOTES: readonly CopilotSearchRow[] = [
   },
 ];
 
+const UNRANKED_LAUNCH_NOTES = [LAUNCH_NOTES[0], LAUNCH_NOTES[2], LAUNCH_NOTES[1]].map((row) => ({
+  ...row,
+  score: null,
+}));
+const BOOST_OFF = { enabled: false, onClick: () => undefined };
+
 const TOP_FIVE_LAUNCH_NOTES: readonly CopilotSearchRow[] = [
   ...LAUNCH_NOTES,
   {
@@ -300,7 +306,6 @@ const TOP_FIVE_LAUNCH_NOTES: readonly CopilotSearchRow[] = [
 
 const MIYO_SETUP = {
   miyoSetup: {
-    remote: false,
     downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
     onSetUp: () => undefined,
   },
@@ -309,6 +314,7 @@ const MIYO_SETUP = {
 const LAUNCH_GROUPS: readonly CopilotSearchGroup[] = [
   { heading: "Notes", content: { notes: LAUNCH_NOTES } },
   { heading: "Chats", content: { entries: LAUNCH_CHATS } },
+  { heading: "Teammates", content: { entries: TEAMMATES.slice(1, 2) } },
   { heading: "Projects", content: { entries: PROJECTS.slice(0, 1) } },
 ];
 
@@ -338,14 +344,36 @@ function homeArgs(
     rows: [],
     heading: null,
     emptyText: "No results.",
-    mountPreview: previewEntry ? null : mountSamplePreview,
+    mountPreview: previewEntry ? null : query ? mountLaunchPreview : mountSamplePreview,
+  };
+}
+
+function mountLaunchPreview(pane: HTMLElement): () => void {
+  const header = pane.createDiv({
+    cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
+    text: "Launch/Launch plan.md · Modified 2 hours ago",
+  });
+  const body = pane.createDiv({
+    cls: "markdown-preview-view markdown-rendered tw-h-auto tw-overflow-visible tw-p-0",
+  });
+  body.createEl("h1", { text: "Launch plan" });
+  body.createEl("p", {
+    text: "The fall collection launches on October 8. Maya will send the announcement as soon as the pricing page is live.",
+  });
+  body.createEl("h2", { text: "Before launch" });
+  const tasks = body.createEl("ul");
+  tasks.createEl("li", { text: "Approve the final cut of the launch video" });
+  tasks.createEl("li", { text: "Check the links in the announcement" });
+  return () => {
+    header.remove();
+    body.remove();
   };
 }
 
 function mountSamplePreview(pane: HTMLElement): () => void {
   const header = pane.createDiv({
     cls: "tw-mb-3 tw-truncate tw-text-ui-smaller tw-text-faint",
-    text: "Meetings/Meeting with Kowalczyk.md · Modified 3 days ago",
+    text: "Meetings/Meeting with Kowalczyk.md · Modified 3 hours ago",
   });
   const body = pane.createDiv({
     cls: "markdown-preview-view markdown-rendered tw-h-auto tw-overflow-visible tw-p-0",
@@ -365,9 +393,13 @@ function mountSamplePreview(pane: HTMLElement): () => void {
   };
 }
 
+function applySearchFrame(element: HTMLDivElement | null) {
+  element?.closest(".modal")?.addClass("copilot-search-dialog");
+}
+
 function SizedDialog(props: CopilotSearchDialogProps) {
   return (
-    <div className="tw-h-[36rem]">
+    <div ref={applySearchFrame} className="tw-h-[min(40rem,calc(100vh-4rem))]">
       <CopilotSearchDialog {...props} />
     </div>
   );
@@ -424,25 +456,41 @@ export const NoMatches: StoryObj<CopilotSearchDialogProps> = {
   args: { query: "zzqx", rows: [], mountPreview: null, emptyText: "No matching notes." },
 };
 
-function SizedSetupDialog({ remote }: { remote: boolean }) {
-  return (
-    <div className="tw-h-[36rem]">
+export const MiyoNotSetUpOnMobile: StoryObj<CopilotSearchDialogProps> = {
+  render: () => (
+    <div ref={applySearchFrame} className="tw-h-[min(40rem,calc(100vh-4rem))]">
       <CopilotSearchSetupDialog
         placeholder="Search notes by meaning..."
-        remote={remote}
         miyoDownloadUrl={createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog")}
         onSetUp={() => undefined}
       />
     </div>
-  );
-}
-
-export const MiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
-  render: () => <SizedSetupDialog remote={false} />,
+  ),
 };
 
-export const MiyoNotSetUpOnMobile: StoryObj<CopilotSearchDialogProps> = {
-  render: () => <SizedSetupDialog remote />,
+export const MobileBoostOff: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    query: "launch",
+    rows: UNRANKED_LAUNCH_NOTES,
+    boost: BOOST_OFF,
+    mountPreview: mountLaunchPreview,
+  },
+};
+
+export const MobileBoostOn: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    query: "launch",
+    rows: LAUNCH_NOTES,
+    boost: { enabled: true, onClick: () => undefined },
+    mountPreview: mountLaunchPreview,
+  },
+};
+
+export const NotesWithMiyoBoostOff: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...homeArgs("notes", "launch", [{ heading: null, content: { notes: UNRANKED_LAUNCH_NOTES } }]),
+    boost: BOOST_OFF,
+  },
 };
 
 export const BoostOff: StoryObj<CopilotSearchDialogProps> = {
@@ -450,11 +498,11 @@ export const BoostOff: StoryObj<CopilotSearchDialogProps> = {
     ...homeArgs("all", "launch", [
       {
         heading: "Notes",
-        content: { notes: LAUNCH_NOTES.map((row) => ({ ...row, score: null })) },
+        content: { notes: UNRANKED_LAUNCH_NOTES },
       },
       ...LAUNCH_GROUPS.slice(1),
     ]),
-    boost: { enabled: false, onClick: () => undefined },
+    boost: BOOST_OFF,
   },
 };
 
@@ -467,19 +515,13 @@ export const NewHomeAllNothingTyped: StoryObj<CopilotSearchDialogProps> = {
 };
 
 export const NewHomeAll: StoryObj<CopilotSearchDialogProps> = {
-  args: homeArgs("all", "launch", [
-    ...LAUNCH_GROUPS.slice(0, 2),
-    { heading: "Teammates", content: { entries: TEAMMATES.slice(1, 2) } },
-    LAUNCH_GROUPS[2],
-  ]),
+  args: homeArgs("all", "launch", LAUNCH_GROUPS),
 };
 
 export const NewHomeAllManyNotes: StoryObj<CopilotSearchDialogProps> = {
   args: homeArgs("all", "launch", [
     { heading: "Notes", content: { notes: TOP_FIVE_LAUNCH_NOTES } },
-    { heading: "Chats", content: { entries: LAUNCH_CHATS } },
-    { heading: "Teammates", content: { entries: TEAMMATES.slice(1, 2) } },
-    LAUNCH_GROUPS[2],
+    ...LAUNCH_GROUPS.slice(1),
   ]),
 };
 
@@ -488,9 +530,12 @@ export const NewHomeAllStillSearching: StoryObj<CopilotSearchDialogProps> = {
 };
 
 export const NewHomeNotesNothingTyped: StoryObj<CopilotSearchDialogProps> = {
-  args: homeArgs("notes", "", [
-    { heading: "Recently edited", content: { notes: RECENTLY_EDITED_WITH_TIMES } },
-  ]),
+  args: {
+    ...homeArgs("notes", "", [
+      { heading: "Recently edited", content: { notes: RECENTLY_EDITED_WITH_TIMES } },
+    ]),
+    activeIndex: 1,
+  },
 };
 
 export const NewHomeNotes: StoryObj<CopilotSearchDialogProps> = {
@@ -538,7 +583,7 @@ export const NewHomeProjects: StoryObj<CopilotSearchDialogProps> = {
 export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
   args: {
     ...homeArgs("notes", "launch", [
-      { heading: null, content: { notes: LAUNCH_NOTES.map((row) => ({ ...row, score: null })) } },
+      { heading: null, content: { notes: UNRANKED_LAUNCH_NOTES } },
       { heading: null, content: MIYO_SETUP },
     ]),
     boost: undefined,

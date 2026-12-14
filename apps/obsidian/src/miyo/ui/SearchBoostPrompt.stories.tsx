@@ -7,7 +7,10 @@ const meta = {
   parameters: { gallery: { host: "modal", layout: "padded" } },
 } satisfies Meta<React.ComponentProps<typeof SearchBoostPrompt>>;
 export default meta;
-export const Plus: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = {};
+export const Plus: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = {
+  name: "Boost note search",
+};
 export const Free: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = {
+  name: "Boost note search",
   args: { plus: false },
 };

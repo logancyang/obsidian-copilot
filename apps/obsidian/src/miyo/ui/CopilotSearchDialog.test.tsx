@@ -490,29 +490,22 @@ describe("CopilotSearchDialog", () => {
   describe("CopilotSearchSetupDialog()", () => {
     const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1113";
 
-    function renderSetup(remote: boolean) {
+    it(`keeps search disabled and offers remote Miyo setup on mobile (${SETUP_ISSUE})`, () => {
       const onSetUp = jest.fn();
       render(
         <CopilotSearchSetupDialog
           placeholder="Search notes by meaning..."
-          remote={remote}
           miyoDownloadUrl="https://www.miyo.md/?utm_medium=miyo_note_search_dialog"
           onSetUp={onSetUp}
         />
       );
-      return onSetUp;
-    }
-
-    it(`keeps the search box, disabled, and in place of the results says Copilot search needs Miyo, with Download Miyo and Set up in Copilot (${SETUP_ISSUE})`, () => {
-      const onSetUp = renderSetup(false);
-
       const input = screen.getByRole("textbox", { name: "Copilot search" });
       expect((input as HTMLInputElement).disabled).toBe(true);
       expect(input.getAttribute("placeholder")).toBe("Search notes by meaning...");
       expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
       expect(
         screen.getByText(
-          "Download Miyo, then connect it in Copilot settings to search notes by meaning."
+          "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
         )
       ).toBeTruthy();
       expect(screen.getByRole("link", { name: "Download Miyo" }).getAttribute("href")).toBe(
@@ -522,18 +515,6 @@ describe("CopilotSearchDialog", () => {
       expect(screen.queryByText("to open")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Set up in Copilot" }));
       expect(onSetUp).toHaveBeenCalledTimes(1);
-    });
-
-    it(`asks for a remote Miyo server where Miyo can't run on this device (${SETUP_ISSUE})`, () => {
-      renderSetup(true);
-
-      expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
-      expect(
-        screen.getByText(
-          "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
-        )
-      ).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Set up in Copilot" })).toBeTruthy();
     });
   });
 });
