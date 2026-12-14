@@ -355,10 +355,10 @@ function BoostButton({ enabled, onClick }: BoostButtonProps) {
       aria-pressed={enabled}
       onClick={onClick}
       className={cn(
-        "clickable-icon tw-flex tw-shrink-0 tw-cursor-pointer tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-smaller tw-font-medium tw-text-accent focus-visible:tw-ring-2 focus-visible:tw-ring-ring",
+        "clickable-icon tw-flex tw-shrink-0 tw-cursor-pointer tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-smaller tw-font-medium focus-visible:tw-ring-2 focus-visible:tw-ring-ring",
         enabled
-          ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20"
-          : "tw-border tw-border-solid tw-border-interactive-accent/40 hover:tw-border-interactive-accent hover:tw-bg-interactive-accent/10"
+          ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-text-accent"
+          : "tw-border tw-border-solid tw-border-border-hover tw-text-muted hover:tw-bg-modifier-hover hover:tw-text-normal"
       )}
     >
       <Sparkles
