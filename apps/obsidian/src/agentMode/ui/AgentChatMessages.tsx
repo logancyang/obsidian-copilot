@@ -25,6 +25,7 @@ import { USER_SENDER } from "@/constants";
 import { useChatScrolling } from "@/hooks/useChatScrolling";
 import { useDayLabels } from "@/hooks/useDayLabels";
 import { useTailPaging } from "@/hooks/useTailPaging";
+import type { FindableMessage } from "@/hooks/useChatFind";
 import { cn } from "@/lib/utils";
 import { groupResponses, joinResponseText, type ChatMessageRole } from "@/lib/chatResponses";
 import { agentResponseText } from "@/agentMode/ui/agentTrail";
@@ -56,6 +57,7 @@ interface AgentChatMessagesProps {
   chatStates: ChatStates;
   onContinueFrom?: (messageId: string) => Promise<unknown>;
   transcriptClassName?: string;
+  revealMessageId?: string;
 }
 
 function toChatMessageView(m: AgentChatMessage): ChatMessage {
@@ -92,6 +94,27 @@ function addedDurations(replies: readonly AgentChatMessage[]): number | undefine
   return durations.length > 0 ? durations.reduce((sum, ms) => sum + ms, 0) : undefined;
 }
 
+function rendersTrail(message: AgentChatMessage): boolean {
+  const hasParts = (message.parts?.length ?? 0) > 0;
+  // A reply the agent cancelled before any text or tool activity still owes the user its stop notice. https://github.com/logancyang/obsidian-copilot/issues/4062
+  return message.sender !== USER_SENDER && (hasParts || message.agentCancelCause !== undefined);
+}
+
+function findableText(message: AgentChatMessage, isRelay: boolean): string {
+  if (rendersTrail(message)) {
+    return (message.parts ?? [])
+      .flatMap((part) => (part.kind === "text" ? [part.text] : []))
+      .join("\n");
+  }
+  return isRelay ? "" : message.message;
+}
+
+export function agentFindableMessages(messages: readonly AgentChatMessage[]): FindableMessage[] {
+  const visible = messages.filter((m) => m.isVisible);
+  const relays = relayRuns(visible);
+  return visible.map((m) => ({ id: m.id, text: findableText(m, relays.has(m.id)) }));
+}
+
 function lastAssistant(visible: AgentChatMessage[]): AgentChatMessage | undefined {
   for (let i = visible.length - 1; i >= 0; i--) {
     if (visible[i].sender !== USER_SENDER) return visible[i];
@@ -110,6 +133,7 @@ interface AgentMessageRowProps {
   onContinueFrom?: (messageId: string) => void;
   agentReply?: AgentReply;
   relayRun?: AgentMention;
+  revealed: boolean;
 }
 
 // Completed messages retain their object identity across streaming updates, so
@@ -126,12 +150,12 @@ const AgentMessageRow = memo(function AgentMessageRow({
   onContinueFrom,
   agentReply,
   relayRun,
+  revealed,
 }: AgentMessageRowProps) {
   const adaptedMessage = toChatMessageView(message);
   const isAssistant = message.sender !== USER_SENDER;
   const hasParts = (message.parts?.length ?? 0) > 0;
-  // A reply the agent cancelled before any text or tool activity still owes the user its stop notice. https://github.com/logancyang/obsidian-copilot/issues/4062
-  const renderTrail = isAssistant && (hasParts || message.agentCancelCause !== undefined);
+  const renderTrail = rendersTrail(message);
   const endsResponse = responseText !== undefined;
   const runningTurnStartedAtMs = isStreaming ? message.timestamp?.epoch : undefined;
   const completedTurnDuration =
@@ -211,6 +235,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             responseText={responseText}
             hideFooter={isAssistant && !endsResponse}
             onContinue={onContinue}
+            revealed={revealed}
           />
           {runningTurnDuration ? <div className="tw-px-3">{runningTurnDuration}</div> : null}
         </>
@@ -233,6 +258,7 @@ const AgentChatMessages = memo(
     chatStates,
     onContinueFrom,
     transcriptClassName,
+    revealMessageId,
   }: AgentChatMessagesProps) => {
     const { app } = plugin;
     const actionRailLabelId = useId();
@@ -243,7 +269,13 @@ const AgentChatMessages = memo(
       [visible]
     );
     // Rendering a long chat all at once on reopen exhausted Obsidian's memory; older turns load as the user scrolls up. https://github.com/logancyang/obsidian-copilot/issues/4248
-    const { first, sentinelRef } = useTailPaging(visible.length, isUserMessageAt);
+    const revealIndex = revealMessageId ? visible.findIndex((m) => m.id === revealMessageId) : -1;
+    // A find match in an older message loads the chat back to that message. https://github.com/logancyang/obsidian-copilot/issues/4867
+    const { first, sentinelRef } = useTailPaging(
+      visible.length,
+      isUserMessageAt,
+      revealIndex < 0 ? undefined : revealIndex
+    );
     const {
       scrollContainerCallbackRef,
       contentCallbackRef,
@@ -394,6 +426,7 @@ const AgentChatMessages = memo(
                         onContinueFrom={continueFrom}
                         agentReply={relays.get(message.id)?.relay}
                         relayRun={relays.get(message.id)?.run}
+                        revealed={message.id === revealMessageId}
                       />
                     </React.Fragment>
                   );

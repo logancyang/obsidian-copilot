@@ -1,3 +1,4 @@
+import { CHAT_FIND_TEXT } from "@/hooks/useChatFind";
 import { renderFolderMentions } from "@/components/chat-components/renderFolderMentions";
 import { attachedContext } from "@/components/chat-components/attachedContext";
 import { useAgentMentionRenderer } from "@/agents/ui/agentMentionPills";
@@ -294,6 +295,7 @@ interface ChatSingleMessageProps {
   footerStart?: React.ReactNode;
   responseText?: string;
   hideFooter?: boolean;
+  revealed?: boolean;
 }
 
 const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
@@ -308,6 +310,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
   footerStart,
   responseText,
   hideFooter = false,
+  revealed,
 }) => {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const parsedReasoningBlock = useMemo(
@@ -932,11 +935,14 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
           <div className="message-content tw-break-words !tw-leading-[1.6]">
             {message.sender === USER_SENDER ? (
-              <ClampedContent collapsedClassName={COLLAPSED_USER_MESSAGE_CLASS_NAME}>
-                {renderMessageContent()}
+              <ClampedContent
+                collapsedClassName={COLLAPSED_USER_MESSAGE_CLASS_NAME}
+                revealed={revealed}
+              >
+                <div {...CHAT_FIND_TEXT}>{renderMessageContent()}</div>
               </ClampedContent>
             ) : (
-              renderMessageContent()
+              <div {...CHAT_FIND_TEXT}>{renderMessageContent()}</div>
             )}
           </div>
         </div>

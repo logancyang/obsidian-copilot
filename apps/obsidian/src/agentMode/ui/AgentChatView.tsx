@@ -1,6 +1,8 @@
 import { useChatRelevantNotesContext } from "@/agentMode/ui/hooks/useChatRelevantNotesContext";
 import type { AgentChatMessage } from "@/agentMode/session/types";
-import AgentChatMessages from "@/agentMode/ui/AgentChatMessages";
+import { ChatFindBar } from "@/components/chat-components/ChatFindBar";
+import { useChatFind } from "@/hooks/useChatFind";
+import AgentChatMessages, { agentFindableMessages } from "@/agentMode/ui/AgentChatMessages";
 import { ChatQuotePopover, type OpenedChatQuote } from "@/agentMode/ui/ChatQuotePopover";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentChatInput } from "@/agentMode/ui/AgentChatInput";
@@ -84,6 +86,7 @@ export interface AgentChatViewProps {
   controls: AgentChatViewControls;
   composerClassName?: string;
   transcriptClassName?: string;
+  chatCovered?: boolean;
   aboveChat?: React.ReactNode;
   topBar: (startNewChat: () => Promise<void>) => React.ReactNode;
   renderStartScreen: (input: React.ReactNode) => React.ReactNode;
@@ -110,6 +113,7 @@ export function AgentChatView({
   controls,
   composerClassName,
   transcriptClassName,
+  chatCovered,
   aboveChat,
   topBar,
   renderStartScreen,
@@ -260,6 +264,12 @@ export function AgentChatView({
   });
 
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
+  const getFindableMessages = useCallback(() => agentFindableMessages(messages), [messages]);
+  const find = useChatFind(
+    transcriptEl,
+    getFindableMessages,
+    !isLanding && !detailOpen && !chatCovered
+  );
   const isProjectLanding = isLanding && project !== undefined;
   useComposerFocusAfterLandingSend(sessionId, isLanding);
 
@@ -380,7 +390,7 @@ export function AgentChatView({
       <div className="tw-h-full">
         <div className="tw-relative tw-flex tw-h-full tw-flex-col">
           {aboveChat}
-          {!isLanding && topBar(startNewChat)}
+          {!isLanding && (find.open ? <ChatFindBar find={find} /> : topBar(startNewChat))}
           {dropOverlay}
           <div
             className={
@@ -468,6 +478,7 @@ export function AgentChatView({
                         isLoading={isLoading}
                         chatStates={chatStates}
                         onContinueFrom={handleContinueFrom}
+                        revealMessageId={find.revealMessageId}
                         transcriptClassName={transcriptClassName}
                       />
                     </ChatRunsContext.Provider>

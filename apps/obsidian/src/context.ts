@@ -40,6 +40,10 @@ export class ChatViewEventTarget extends EventTarget {
     this.visiblePending = false;
     return pending;
   }
+
+  requestFind(): void {
+    this.dispatchEvent(new CustomEvent(EVENT_NAMES.FIND_IN_CHAT));
+  }
 }
 
 export const EventTargetContext = React.createContext<EventTarget | undefined>(undefined);

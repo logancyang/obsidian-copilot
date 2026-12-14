@@ -7,13 +7,24 @@ const OVERFLOW_TOLERANCE_PX = 1;
 
 export interface ClampedContentProps {
   collapsedClassName: string;
+  revealed?: boolean;
   children: React.ReactNode;
 }
 
-export const ClampedContent: React.FC<ClampedContentProps> = ({ collapsedClassName, children }) => {
+export const ClampedContent: React.FC<ClampedContentProps> = ({
+  collapsedClassName,
+  revealed = false,
+  children,
+}) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isOverflowing, setIsOverflowing] = useState(false);
+  // A search can mount an older message already revealed. Measure it before expanding so Show less stays available. https://github.com/logancyang/obsidian-copilot/issues/4867
+  const [wasRevealed, setWasRevealed] = useState(false);
+  if (isOverflowing && revealed !== wasRevealed) {
+    setWasRevealed(revealed);
+    if (revealed) setIsExpanded(true);
+  }
   const contentId = useId();
 
   useLayoutEffect(() => {

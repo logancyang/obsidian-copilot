@@ -20,6 +20,7 @@ import { AgentMessageActions } from "@/agentMode/ui/AgentMessageActions";
 import { SubAgentCard } from "@/agentMode/ui/SubAgentCard";
 import { ReasoningBlock } from "@/agentMode/ui/ReasoningBlock";
 import { AgentMarkdownText } from "@/agentMode/ui/AgentMarkdownText";
+import { CHAT_FIND_TEXT } from "@/hooks/useChatFind";
 import { planEntryClass, planEntryIcon } from "@/agentMode/ui/planEntryStyles";
 import type { ToolSummaryContext } from "@/agentMode/ui/toolSummaries";
 import { miyoResultPaths } from "@/miyo/agentMode/miyoSearchRun";
@@ -260,13 +261,14 @@ function renderNode(
     }
     case "text":
       return (
-        <AgentMarkdownText
-          key={key}
-          text={node.part.text}
-          streaming={atLiveEdge}
-          app={ctx.app}
-          miyoPaths={ctx.miyoPaths}
-        />
+        <div key={key} {...CHAT_FIND_TEXT}>
+          <AgentMarkdownText
+            text={node.part.text}
+            streaming={atLiveEdge}
+            app={ctx.app}
+            miyoPaths={ctx.miyoPaths}
+          />
+        </div>
       );
     case "plan":
       return <PlanPill key={key} entries={node.part.entries} />;
