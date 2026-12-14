@@ -1,5 +1,6 @@
 import type { ChatChangedFile, ChatReply } from "@/agentMode/session/types";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
+import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
 import type { ChatSelection } from "@/agentMode/ui/hooks/useChatSelection";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
@@ -461,13 +462,7 @@ export const RecentChatCard = memo(function RecentChatCard({
                   </span>
                 )}
               </span>
-              {projectName && !oneLine && (
-                <span className="tw-flex tw-min-w-0 tw-max-w-24 tw-flex-none tw-rounded-md tw-bg-[var(--recent-chat-badge,var(--background-modifier-border))] tw-px-1.5 tw-text-ui-smaller tw-leading-[1.4] tw-text-muted">
-                  <span className="tw-truncate" aria-label={`Project: ${projectName}`}>
-                    {projectName}
-                  </span>
-                </span>
-              )}
+              {projectName && !oneLine && <ChatProjectTag name={projectName} />}
             </span>
             <span
               className={cn(

@@ -32,7 +32,7 @@ interface ProjectMove extends ProjectPick {
   settled?: boolean;
 }
 
-function rememberLastProject(projectId: string): void {
+export function rememberLastProject(projectId: string): void {
   const lastProject = projectId === GLOBAL_SCOPE ? undefined : projectId;
   if (getSettings().agentMode.lastProject === lastProject) return;
   setSettings((cur) => ({ agentMode: { ...cur.agentMode, lastProject } }));

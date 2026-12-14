@@ -1,0 +1,391 @@
+import { startCustomAgentChat } from "@/agents/agentMode/agentChats";
+import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
+import { getCustomAgentsGate } from "@/agents/customAgentsGate";
+import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
+import { createCopilotSearchHome } from "@/agentMode/copilotSearchSources";
+import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
+import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
+import { rememberLastProject } from "@/projects/newChatProject";
+import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
+import type { ProjectFileRecord } from "@/projects/type";
+import { createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { App } from "obsidian";
+import React, { type ReactElement } from "react";
+
+jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn() }));
+jest.mock("@/agents/agentMode/agentChats", () => ({ startCustomAgentChat: jest.fn() }));
+jest.mock("@/agents/customAgentsGate", () => ({ getCustomAgentsGate: jest.fn() }));
+jest.mock("@/agents/ui/CreateAgentModal", () => ({
+  CreateAgentModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
+}));
+jest.mock("@/agentMode/ui/agentModelPickerHelpers", () => ({
+  buildAgentModelChoices: jest.fn(() => ({ groups: [] })),
+}));
+jest.mock("@/agentMode/backends/registry", () => ({ listBackendDescriptors: jest.fn(() => []) }));
+jest.mock("@/settings/model", () => ({ getSettings: jest.fn(() => ({})) }));
+jest.mock("@/projects/state", () => ({
+  getCachedProjectRecords: jest.fn(),
+  getCachedProjectRecordById: jest.fn(),
+}));
+jest.mock("@/projects/newChatProject", () => ({ rememberLastProject: jest.fn() }));
+jest.mock("@/projects/ui/AgentProjectCreateForm", () => ({
+  ...jest.requireActual("@/projects/ui/AgentProjectCreateForm"),
+  createNamedProject: jest.fn().mockResolvedValue("spring"),
+}));
+
+const openedModals: Array<{ renderContent: (close: () => void) => ReactElement }> = [];
+jest.mock("@/components/modals/ReactModal", () => ({
+  ReactModal: class {
+    constructor(
+      readonly app: unknown,
+      readonly title: string
+    ) {}
+    open() {
+      openedModals.push(this as never);
+    }
+  },
+}));
+
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
+const NOW = new Date("2026-12-10T12:00:00Z").getTime();
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const OWNER_WINDOW = window;
+
+const MAYA = { slug: "maya", name: "Maya", faceSrc: "app://maya.png" } as CustomAgent;
+const FALL_LAUNCH = { project: { id: "fall", name: "Fall launch" } } as ProjectFileRecord;
+const ARCHIVED_PROJECT = {
+  project: { id: "old", name: "Old launch", archivedAt: 1 },
+} as ProjectFileRecord;
+
+function chat(title: string, ageMs: number, extra: Partial<ChatHistoryItem> = {}) {
+  return {
+    id: `Chats/${title}.md`,
+    title,
+    createdAt: new Date(NOW - ageMs),
+    lastAccessedAt: new Date(NOW - ageMs),
+    ...extra,
+  } satisfies ChatHistoryItem;
+}
+
+const CUT_VIDEO = chat("What to cut from the launch video", 12 * MINUTE, {
+  agent: "maya",
+  reply: { kind: "reply", text: "Cut the settings tour and the second demo.", images: [] },
+});
+const VIDEO_PLAN = chat("Launch video plan", DAY, { projectId: "fall" });
+const EMAIL_DRAFT = chat("Launch email draft", 3 * DAY, { archivedAt: NOW - DAY });
+const PRICING = chat("Pricing page copy", 2 * DAY);
+
+function fakeSession(messages = false) {
+  return {
+    internalId: "new-session",
+    ready: Promise.resolve(),
+    hasUserVisibleMessages: () => messages,
+  };
+}
+
+const OLD_PROJECT_CHAT = chat("Launch retro", 2 * DAY, { projectId: "old" });
+
+function setUp(chats: ChatHistoryItem[] = [PRICING, EMAIL_DRAFT, CUT_VIDEO, VIDEO_PLAN]) {
+  const session = fakeSession();
+  const manager = {
+    getChatHistoryItems: jest.fn(async (scope?: string) =>
+      scope === EVERY_CHAT_SCOPE ? [...chats, OLD_PROJECT_CHAT] : []
+    ),
+    createSession: jest.fn().mockResolvedValue(session),
+    openProjectLanding: jest.fn().mockResolvedValue(undefined),
+    enterProject: jest.fn().mockResolvedValue(undefined),
+    getActiveSession: jest.fn(() => fakeSession()),
+    getActiveProjectId: jest.fn(() => "__global__"),
+    getWaitingChatIds: jest.fn((): ReadonlySet<string> => new Set()),
+    getRunningChatIds: jest.fn((): ReadonlySet<string> => new Set()),
+    getAttentionChatIds: jest.fn((): ReadonlySet<string> => new Set()),
+  };
+  const plugin = {
+    app: {} as App,
+    newAgentChat: jest.fn().mockResolvedValue(undefined),
+    activateAgentView: jest.fn().mockResolvedValue(null),
+    activateRelevantNotesView: jest.fn().mockResolvedValue(null),
+    openCopilotSettings: jest.fn(),
+    loadChatById: jest.fn().mockResolvedValue(undefined),
+  };
+  const teammates = { getAgents: () => [MAYA] } as unknown as CustomAgentStore;
+  return {
+    manager,
+    plugin,
+    teammates,
+    load: () =>
+      createCopilotSearchHome(plugin, manager as unknown as AgentSessionManager, teammates),
+  };
+}
+
+function titles(entries: readonly CopilotSearchEntry[]): string[] {
+  return entries.map(({ title }) => title);
+}
+
+function named(entries: readonly CopilotSearchEntry[], title: string): CopilotSearchEntry {
+  const found = entries.find((entry) => entry.title === title);
+  if (!found) throw new Error(`No entry ${title}`);
+  return found;
+}
+
+async function run(entry: CopilotSearchEntry): Promise<void> {
+  entry.run(OWNER_WINDOW);
+  await jest.runAllTimersAsync();
+}
+
+describe("copilotSearchSources", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    openedModals.length = 0;
+    jest.useFakeTimers({ now: NOW });
+    jest.mocked(getCustomAgentsGate).mockReturnValue("full");
+    jest.mocked(getCachedProjectRecords).mockReturnValue([FALL_LAUNCH, ARCHIVED_PROJECT]);
+    jest
+      .mocked(getCachedProjectRecordById)
+      .mockImplementation((id) => [FALL_LAUNCH, ARCHIVED_PROJECT].find((r) => r.project.id === id));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  describe("createCopilotSearchHome()", () => {
+    it(`lists Copilot's five actions with nothing typed: New chat, New teammate, New project, Open Relevant Notes and Copilot settings (${ISSUE})`, async () => {
+      const home = await setUp().load();
+
+      expect(titles(home.actions(""))).toEqual([
+        "New chat",
+        "New teammate",
+        "New project",
+        "Open Relevant Notes",
+        "Copilot settings",
+      ]);
+      expect(home.actions("")[0].meta).toBe("Action");
+    });
+
+    it(`lists the most recently active chats with nothing typed, newest first, leaving out archived ones (${ISSUE})`, async () => {
+      const home = await setUp().load();
+
+      expect(titles(home.chats(""))).toEqual([
+        "What to cut from the launch video",
+        "Launch video plan",
+        "Launch retro",
+        "Pricing page copy",
+      ]);
+    });
+
+    it(`lists at most five recent chats with nothing typed (${ISSUE})`, async () => {
+      const many = Array.from({ length: 7 }, (_, i) => chat(`Chat ${i}`, i * MINUTE));
+      const home = await setUp(many).load();
+
+      expect(titles(home.chats(""))).toEqual(["Chat 0", "Chat 1", "Chat 2", "Chat 3", "Chat 4"]);
+    });
+
+    it(`matches the typed words against every chat's title in one load of every chat, marking as archived only the chats the home lists under History, so an archived project's chats stay current as on the home (${ISSUE})`, async () => {
+      const { manager, load } = setUp();
+      const home = await load();
+
+      const matches = home.chats("launch");
+
+      expect(manager.getChatHistoryItems.mock.calls).toEqual([[EVERY_CHAT_SCOPE]]);
+      expect(titles(matches)).toEqual([
+        "What to cut from the launch video",
+        "Launch video plan",
+        "Launch retro",
+        "Launch email draft",
+      ]);
+      expect(matches.map(({ project, archived }) => ({ project, archived }))).toEqual([
+        { project: null, archived: false },
+        { project: "Fall launch", archived: false },
+        { project: "Old launch", archived: false },
+        { project: null, archived: true },
+      ]);
+    });
+
+    it(`lists matching archived chats after every other matching chat, however recent, and orders chats active at the same moment the same way every time (${ISSUE})`, async () => {
+      const justArchived = chat("Zebra email", MINUTE, { archivedAt: NOW });
+      const sameMomentB = chat("Zebra plan B", DAY);
+      const sameMomentA = chat("Zebra plan A", DAY);
+      const home = await setUp([justArchived, sameMomentB, sameMomentA]).load();
+
+      expect(titles(home.chats("zebra"))).toEqual(["Zebra plan A", "Zebra plan B", "Zebra email"]);
+    });
+
+    it(`lists at most the 20 most recent matching chats, so a one-letter query never renders thousands of rows (${ISSUE})`, async () => {
+      const many = Array.from({ length: 30 }, (_, i) => chat(`Note ${i}`, i * MINUTE));
+      const home = await setUp(many).load();
+
+      const matches = home.chats("note");
+
+      expect(matches).toHaveLength(20);
+      expect(matches[0].title).toBe("Note 0");
+      expect(matches[19].title).toBe("Note 19");
+    });
+
+    it(`shows a chat with its teammate's face, its project, how long ago it was last active, and a preview naming the teammate over its last reply (${ISSUE})`, async () => {
+      const home = await setUp().load();
+
+      const [cut] = home.chats("cut");
+      render(<>{cut.icon}</>);
+
+      expect(screen.getByRole("img", { hidden: true }).getAttribute("src")).toBe(MAYA.faceSrc);
+      expect(cut.time).toBe("12m");
+      expect(cut.meta).toBe("Maya · 12 minutes ago");
+      expect(cut.body).toBe("Cut the settings tour and the second demo.");
+    });
+
+    it(`says a chat needs the user in its preview while it waits for them (${ISSUE})`, async () => {
+      const waiting = chat("Approve the edit", MINUTE);
+      const { manager, load } = setUp([waiting]);
+      manager.getWaitingChatIds.mockReturnValue(new Set([waiting.id]));
+
+      expect((await load()).chats("approve")[0].meta).toBe("Copilot · 1 minute ago · needs you");
+    });
+
+    it(`says a chat that replied while the user was elsewhere needs them in its preview, as the home groups it (${ISSUE})`, async () => {
+      const replied = chat("Ready reply check", MINUTE, { unread: true });
+      const home = await setUp([replied]).load();
+
+      expect(home.chats("ready")[0].meta).toBe("Copilot · 1 minute ago · needs you");
+    });
+
+    it("names Copilot in the preview of a chat with no teammate, and shows no text when the chat has no reply yet", async () => {
+      const home = await setUp().load();
+
+      const [pricing] = home.chats("pricing");
+
+      expect(pricing.meta).toBe("Copilot · 2 days ago");
+      expect(pricing.body).toBeNull();
+    });
+
+    it(`opens a chosen chat in Copilot Chat with the cursor in its input, which the window would otherwise leave on the input of the chat it replaces (${ISSUE})`, async () => {
+      const { plugin, load } = setUp();
+      const home = await load();
+
+      await run(home.chats("email")[0]);
+
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
+      expect(plugin.loadChatById).toHaveBeenCalledWith(EMAIL_DRAFT.id);
+      expect(plugin.activateAgentView.mock.invocationCallOrder[0]).toBeLessThan(
+        plugin.loadChatById.mock.invocationCallOrder[0]
+      );
+    });
+
+    it(`for typed words lists only the actions whose names match: Copilot's own, then New chat in each unarchived project whose name matches, and none built from the words themselves (${ISSUE})`, async () => {
+      const home = await setUp().load();
+
+      expect(titles(home.actions("launch"))).toEqual(["New chat in Fall launch"]);
+      expect(titles(home.actions("new"))).toEqual(["New chat", "New teammate", "New project"]);
+      expect(home.actions("zebra crossing")).toEqual([]);
+    });
+
+    it(`describes each action in its preview, naming who a new chat is with (${ISSUE})`, async () => {
+      const home = await setUp().load();
+      const bodies = Object.fromEntries(
+        [...home.actions(""), ...home.actions("fall")].map(({ title, body }) => [title, body])
+      );
+
+      expect(bodies).toEqual({
+        "New chat": "Starts a chat with Copilot.",
+        "New teammate":
+          "Makes a teammate with its own name, face and instruction, then starts a chat with it.",
+        "New project": "Makes a project and starts a chat in it.",
+        "Open Relevant Notes": "Shows the notes related to the note you have open.",
+        "Copilot settings": "Opens Copilot settings.",
+        "New chat in Fall launch": "Starts a chat with Copilot in Fall launch.",
+      });
+    });
+
+    it(`names the open project in New chat's preview, since a new chat starts in the project the home has open (${ISSUE})`, async () => {
+      const { manager, load } = setUp();
+      manager.getActiveProjectId.mockReturnValue("fall");
+      const home = await load();
+
+      expect(named(home.actions(""), "New chat").body).toBe(
+        "Starts a chat with Copilot in Fall launch."
+      );
+    });
+
+    it("shows Open Relevant Notes with the Relevant notes icon", async () => {
+      const home = await setUp().load();
+
+      const { container } = render(<>{named(home.actions(""), "Open Relevant Notes").icon}</>);
+
+      expect(container.querySelector("svg")?.classList).toContain("lucide-waypoints");
+    });
+
+    it(`leaves out New teammate while Copilot Teammates is not available to this license (${ISSUE})`, async () => {
+      jest.mocked(getCustomAgentsGate).mockReturnValue("locked");
+
+      const home = await setUp().load();
+
+      expect(titles(home.actions(""))).not.toContain("New teammate");
+    });
+
+    it(`opens the project's empty chat from New chat in a project, through the manager's own project landing, after making it the project the home starts new chats in, so the home keeps the chat there, and has Copilot Chat focus its input (${ISSUE})`, async () => {
+      const { plugin, manager, load } = setUp();
+      const home = await load();
+
+      await run(named(home.actions("fall"), "New chat in Fall launch"));
+
+      expect(plugin.activateAgentView).toHaveBeenCalledWith(false, true);
+      expect(rememberLastProject).toHaveBeenCalledWith("fall");
+      expect(manager.openProjectLanding).toHaveBeenCalledWith("fall");
+      expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
+        manager.openProjectLanding.mock.invocationCallOrder[0]
+      );
+      expect(manager.createSession).not.toHaveBeenCalled();
+    });
+
+    it("runs New chat, Open Relevant Notes and Copilot settings through Copilot's own commands, opening settings in the window the search was in", async () => {
+      const { plugin, load } = setUp();
+      const actions = (await load()).actions("");
+
+      await run(named(actions, "New chat"));
+      await run(named(actions, "Open Relevant Notes"));
+      await run(named(actions, "Copilot settings"));
+
+      expect(plugin.newAgentChat).toHaveBeenCalled();
+      expect(plugin.activateRelevantNotesView).toHaveBeenCalled();
+      expect(plugin.openCopilotSettings).toHaveBeenCalledWith(OWNER_WINDOW);
+    });
+
+    it("opens the New teammate dialog, and starts a chat with the teammate it creates", async () => {
+      const { plugin, teammates, load } = setUp();
+
+      await run(named((await load()).actions(""), "New teammate"));
+      const options = jest.mocked(CreateAgentModal).mock.calls[0][1];
+      expect(options.store).toBe(teammates);
+      options.onCreated("maya");
+      await jest.runAllTimersAsync();
+
+      expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(startCustomAgentChat).toHaveBeenCalledWith(expect.anything(), MAYA);
+    });
+
+    it(`asks for a project name from New project, then creates the project, makes it the project the home starts new chats in, enters it and shows Copilot Chat (${ISSUE})`, async () => {
+      const { plugin, manager, load } = setUp();
+
+      await run(named((await load()).actions(""), "New project"));
+      const close = jest.fn();
+      render(openedModals[0].renderContent(close));
+      fireEvent.change(screen.getByPlaceholderText("Project name"), {
+        target: { value: "Spring launch" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Create" }));
+      await act(() => jest.runAllTimersAsync());
+
+      expect(createNamedProject).toHaveBeenCalledWith(plugin.app, "Spring launch");
+      expect(rememberLastProject).toHaveBeenCalledWith("spring");
+      expect(manager.enterProject).toHaveBeenCalledWith("spring");
+      expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
+        manager.enterProject.mock.invocationCallOrder[0]
+      );
+      expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(close).toHaveBeenCalled();
+    });
+  });
+});

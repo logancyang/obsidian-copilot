@@ -192,12 +192,48 @@ describe("openCopilotSearch", () => {
       expect(recentlyEditedFiles).toHaveBeenCalledWith(mockSearchableFiles.files);
       expect(CopilotSearchModal).toHaveBeenCalledWith(
         app,
-        mockCopilotSearch,
-        mockBooster,
-        mockRecentFiles
+        { search: mockCopilotSearch, booster: mockBooster, recentFiles: mockRecentFiles },
+        null
       );
       expect(mockOpenSearch).toHaveBeenCalled();
       expect(mockValidateLicenseKey).toHaveBeenCalledWith(app, { trigger: "miyo_note_search" });
+      expect(openedModals).toHaveLength(0);
+    });
+
+    it("on the new home, opens the search window with the home's chats and actions beside the notes (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+      await signIn(["miyo_note_search", "navigation_v2"]);
+      const home = { chats: jest.fn(), actions: jest.fn() };
+
+      await openCopilotSearch(app, rerankClient, home);
+
+      expect(CopilotSearchModal).toHaveBeenCalledWith(
+        app,
+        { search: mockCopilotSearch, booster: mockBooster, recentFiles: mockRecentFiles },
+        home
+      );
+      expect(mockOpenSearch).toHaveBeenCalled();
+    });
+
+    it("on the new home, opens the window with chats and actions and no notes for a license without Copilot search, instead of the upsell (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+      await signIn(["navigation_v2"]);
+      const home = { chats: jest.fn(), actions: jest.fn() };
+
+      await openCopilotSearch(app, rerankClient, home);
+
+      expect(CopilotSearchModal).toHaveBeenCalledWith(app, "hidden", home);
+      expect(indexSearchableFiles).not.toHaveBeenCalled();
+      expect(openedModals).toHaveLength(0);
+    });
+
+    it("on the new home, opens the window with Miyo's setup under Notes, without indexing files, when Miyo is not set up in Copilot (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+      await signIn(["miyo_note_search", "navigation_v2"]);
+      setSettings({ enableMiyo: false });
+      const home = { chats: jest.fn(), actions: jest.fn() };
+
+      await openCopilotSearch(app, rerankClient, home);
+
+      expect(CopilotSearchModal).toHaveBeenCalledWith(app, "set-up-miyo", home);
+      expect(indexSearchableFiles).not.toHaveBeenCalled();
       expect(openedModals).toHaveLength(0);
     });
 
