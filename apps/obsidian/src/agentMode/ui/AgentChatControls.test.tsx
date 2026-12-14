@@ -80,6 +80,14 @@ describe("AgentChatControls", () => {
       ]);
     });
 
+    it("adds the class names it is given to the bar, so the Copilot home can inset its right end as its design does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1137)", () => {
+      const { container } = renderSessionControls({ className: "tw-pr-2" });
+
+      const bar = container.firstElementChild as HTMLElement;
+      expect(bar.classList).toContain("tw-p-1");
+      expect(bar.classList).toContain("tw-pr-2");
+    });
+
     it("shows the running-tasks count alone at the start of the bar (https://github.com/Brevilabs/obsidian-copilot-private/issues/749)", () => {
       const { container } = renderSessionControls({
         tasksIndicator: <span>2 tasks running</span>,
@@ -112,6 +120,42 @@ describe("AgentChatControls", () => {
       fireEvent.click(within(openMoreActions()).getByRole("menuitem", { name: "Copy chat link" }));
 
       expect(onCopyChatLink).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps Rename, Archive chat and Shut down in More actions when New chat moves to the top bar (https://github.com/Brevilabs/obsidian-copilot-private/issues/1154)", () => {
+      const onRenameChat = jest.fn();
+      const onShutDownChat = jest.fn();
+      renderSessionControls({
+        onOpenChatNote: () => {},
+        onCopyChatLink: () => {},
+        onSetChatArchived: async () => {},
+        onNewChat: undefined,
+        onRenameChat,
+        onShutDownChat,
+      });
+
+      const menu = openMoreActions();
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent)
+      ).toEqual(["Rename", "Open chat note", "Copy chat link", "Archive chat", "Shut down"]);
+      expect(within(menu).getByRole("separator").nextElementSibling?.textContent).toBe(
+        "Archive chat"
+      );
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename" }));
+      expect(onRenameChat).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(openMoreActions()).getByRole("menuitem", { name: "Shut down" }));
+      expect(onShutDownChat).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers neither Rename, Shut down nor a divider in More actions when they are not asked for, as in today's chat tabs", () => {
+      renderSessionControls();
+
+      const menu = openMoreActions();
+      expect(within(menu).queryByRole("menuitem", { name: "Rename" })).toBeNull();
+      expect(within(menu).queryByRole("menuitem", { name: "Shut down" })).toBeNull();
+      expect(within(menu).queryByRole("separator")).toBeNull();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/968 archives the open chat from the More actions menu", () => {

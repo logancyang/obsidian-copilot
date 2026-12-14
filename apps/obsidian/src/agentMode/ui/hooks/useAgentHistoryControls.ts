@@ -15,6 +15,7 @@ const EMPTY_CHAT_HISTORY_ITEMS = Object.freeze([]) as unknown as ChatHistoryItem
 
 export interface AgentHistoryControls {
   chatHistoryItems: ChatHistoryItem[];
+  historyLoaded: boolean;
   archivedChatItems: ChatHistoryItem[];
   loadChatHistory: () => Promise<void>;
   loadChat: (id: string) => Promise<void>;
@@ -30,6 +31,7 @@ export interface AgentHistoryControls {
   getChatBookmarkState: (id: string) => Promise<ChatBookmarkState>;
   setChatBookmarked: (id: string, title: string, bookmarked: boolean) => Promise<void>;
   setActiveChatBookmarked: (bookmarked: boolean) => Promise<void>;
+  closeSession: (id: string) => Promise<void>;
 }
 
 function keepOrEmpty(items: ChatHistoryItem[]): ChatHistoryItem[] {
@@ -68,9 +70,9 @@ export function useAgentHistoryControls(
 ): AgentHistoryControls {
   const [chatHistoryItems, setChatHistoryItems] = useState<ChatHistoryItem[]>([]);
   const effectiveScope = scope ?? GLOBAL_SCOPE;
-  const [loadedScope, setLoadedScope] = useState<ProjectScopeId>(effectiveScope);
-  const scopedChatHistoryItems =
-    loadedScope === effectiveScope ? chatHistoryItems : EMPTY_CHAT_HISTORY_ITEMS;
+  const [loadedScope, setLoadedScope] = useState<ProjectScopeId | null>(null);
+  const historyLoaded = loadedScope === effectiveScope;
+  const scopedChatHistoryItems = historyLoaded ? chatHistoryItems : EMPTY_CHAT_HISTORY_ITEMS;
   const visibleChatHistoryItems = useMemo(
     () => keepOrEmpty(scopedChatHistoryItems.filter((item) => item.archivedAt === undefined)),
     [scopedChatHistoryItems]
@@ -403,8 +405,23 @@ export function useAgentHistoryControls(
     [manager, plugin, runWithNotice, setChatBookmarked]
   );
 
+  const closeSession = useCallback(
+    async (id: string) => {
+      try {
+        await manager.closeChatSession(id);
+      } catch (error) {
+        logError("[AgentMode] close chat session failed", error);
+        new Notice(
+          `Could not shut down chat: ${error instanceof Error ? error.message : "Try again."}`
+        );
+      }
+    },
+    [manager]
+  );
+
   return {
     chatHistoryItems: visibleChatHistoryItems,
+    historyLoaded,
     archivedChatItems,
     loadChatHistory,
     loadChat,
@@ -420,5 +437,6 @@ export function useAgentHistoryControls(
     getChatBookmarkState,
     setChatBookmarked,
     setActiveChatBookmarked,
+    closeSession,
   };
 }

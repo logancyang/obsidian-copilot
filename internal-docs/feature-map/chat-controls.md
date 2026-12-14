@@ -4,15 +4,16 @@ The bar above the [chat input](chat-input.md) once a chat has a message, with `U
 
 ## Sub-features
 
-- controls-new-chat: `New chat` replaces the current tab's chat with a new one. The replaced chat leaves the tab strip; it keeps running if the user sent a message in it, reachable from Recent chats, and otherwise stops.
+- controls-new-chat: `New chat` replaces the current tab's chat with a new one and puts the cursor in its input. The replaced chat leaves the tab strip; it keeps running if the user sent a message in it, reachable from Recent chats, and otherwise stops.
 - controls-history: `Chat history` lists past chats as [chat rows](chat-rows.md), grouped by date, with a `Search...` box; choosing one opens it in the current tab.
 - controls-usage: `Usage` shows how full the context window is, and the agent plan's usage when it reports one.
 - controls-tasks: `N tasks running` lists the agent's background tasks; choose one to open it, or `Stop task`.
 - controls-mentioned-agents: while a [teammate you asked](asking-a-teammate.md) works for this chat, the same place reads `Maya is working`; two or three teammates are named (`Maya and Leo are working`), four or more counted (`4 teammates are working`), and the chat's own tasks are added as `· 1 task`. A teammate waiting on the user comes first and turns the line orange: `Leo is waiting for you`, or `Leo needs your OK` for a permission request. Hovering lists one row per teammate before the tasks, with its face, what it was asked, `Waiting for you` or `Needs your OK` when it waits, and `Stop Leo`; choosing a row opens that teammate's conversation, read-only.
 - controls-save-note: `Save chat as note`, shown only when chats are not saved automatically.
 - controls-more: `More actions` → `Open chat note` (once the chat is saved as a note), `Copy chat link`, `Add to bookmarks` / `Remove from bookmarks`, and `Archive chat` / `Unarchive chat`.
-- controls-archived-banner: an archived chat stays open with "This chat is archived." and `Unarchive` above the conversation, wherever it was archived from or opened.
+- controls-archived-banner: an archived chat stays open with "This chat is archived." and `Unarchive` above the conversation, wherever it was archived from or opened. Sending a message in it, or a reply arriving in it, unarchives it.
 - controls-report: `More actions` → `Report an issue` opens [Report an issue](report-issue.md) with this chat's agent, model, and session filled in.
+- controls-copilot-home: in a chat on the [Copilot home](copilot-home.md) the top bar holds `Chats` and `New chat`. The bar above the input omits both `Chat history` and `New chat`. Its `More actions` menu starts with `Rename`, and a divider sets off `Archive chat` with `Shut down` after it. `Shut down` goes back to the home and stops the chat's agent; the chat stays in the home's list.
 
 ## How to get to it
 
@@ -20,7 +21,7 @@ Open Copilot Chat and send a message, or open a past chat from Recent chats on t
 
 ## Driving it
 
-- New chat: in a chat you sent a message in, choose `New chat`. The tab shows a new start screen; the previous chat is in Recent chats and its row still offers `Shut down`.
+- New chat: in a chat you sent a message in, choose `New chat`. The tab shows a new start screen with the cursor in the input; the previous chat is in Recent chats and its row still offers `Shut down`.
 - History: choose `Chat history`, type part of a chat title into `Search...`, and choose the match. Its conversation shows in the current tab.
 - Usage: hover `Usage`. A tooltip shows `Context window` with used / total tokens and a percentage, plus the plan's usage windows (such as `Weekly · resets in …`) when the agent reports them.
 - Tasks: ask the agent to start a shell command in the background. `1 task running` shows at the left of the bar; choose it and the task is listed with `No output yet` or its last output line. Choose the task: its detail view opens, and `Back to chat` returns. Choose `Stop task`: the indicator goes away and the task's card reads `Stopped`.

@@ -1,19 +1,21 @@
-import { CornerChatDot } from "@/agentMode/ui/AgentTabStrip";
 import { Button } from "@/components/ui/button";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { CopilotSearchIcon } from "@/components/ui/CopilotSearchIcon";
+import { COMMAND_IDS, COMMAND_NAMES } from "@/constants";
 import { cn } from "@/lib/utils";
-import { PanelRight, Settings } from "lucide-react";
+import { Search, Settings } from "lucide-react";
 import React from "react";
+
+export const CHAT_HEADER_CLASS =
+  "tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-p-2";
 
 export interface AgentChatHeaderProps {
   breadcrumb?: React.ReactNode;
   onLeaveBreadcrumb?: () => void;
   onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
-  navigatorOpen: boolean;
-  navigatorDot?: boolean;
-  onToggleNavigator: () => void;
+  actions?: React.ReactNode;
+  plainSearchIcon?: boolean;
 }
 
 export function AgentChatHeader({
@@ -21,9 +23,8 @@ export function AgentChatHeader({
   onLeaveBreadcrumb,
   onOpenCopilotSearch,
   onOpenSettings,
-  navigatorOpen,
-  navigatorDot = false,
-  onToggleNavigator,
+  actions,
+  plainSearchIcon = false,
 }: AgentChatHeaderProps): React.ReactElement {
   const brandName = (
     <span
@@ -38,7 +39,7 @@ export function AgentChatHeader({
     </span>
   );
   return (
-    <div className="tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-p-2 tw-@container/chat-header">
+    <div className={cn(CHAT_HEADER_CLASS, "tw-relative tw-@container/chat-header")}>
       {onLeaveBreadcrumb ? (
         <Button
           variant="ghost2"
@@ -67,17 +68,33 @@ export function AgentChatHeader({
       <Button
         variant="ghost2"
         size="icon"
-        aria-label="Find notes with Copilot search"
+        // The new home's search finds chats, actions, teammates and projects too, so it takes the command's name.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+        aria-label={
+          plainSearchIcon
+            ? COMMAND_NAMES[COMMAND_IDS.OPEN_COPILOT_SEARCH]
+            : "Find notes with Copilot search"
+        }
         className={cn(
           "tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
           // In a narrow sidebar the project name would shrink to nothing, so search stays in the command palette there.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1110
           breadcrumb && "tw-hidden @[240px]/chat-header:tw-inline-flex"
         )}
-        onClick={onOpenCopilotSearch}
+        onClick={(event) => {
+          // A click that makes Copilot Chat the active pane moves the cursor into its input before the click lands, and
+          // the search hands the keyboard back to what held it when it opened. https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+          event.currentTarget.focus();
+          onOpenCopilotSearch();
+        }}
       >
-        <CopilotSearchIcon className="tw-size-4" />
+        {plainSearchIcon ? (
+          <Search className="tw-size-4" />
+        ) : (
+          <CopilotSearchIcon className="tw-size-4" />
+        )}
       </Button>
+      {actions}
       <Button
         variant="ghost2"
         size="icon"
@@ -86,22 +103,6 @@ export function AgentChatHeader({
         onClick={(event) => onOpenSettings(event.currentTarget.win)}
       >
         <Settings className="tw-size-4" />
-      </Button>
-      <Button
-        variant="ghost2"
-        size="icon"
-        aria-label="Copilot Navigator"
-        aria-pressed={navigatorOpen}
-        className={cn(
-          "tw-relative tw-h-8 tw-w-7 tw-shrink-0 tw-text-muted hover:tw-text-normal",
-          navigatorOpen && "tw-bg-modifier-hover tw-text-normal"
-        )}
-        onClick={onToggleNavigator}
-      >
-        <PanelRight className="tw-size-4" />
-        {/* A chat that needs the user may be in another project or out of sight, so the Navigator button carries a dot while any tab has one.
-            https://github.com/Brevilabs/obsidian-copilot-private/issues/1103 */}
-        {navigatorDot && <CornerChatDot />}
       </Button>
     </div>
   );

@@ -71,36 +71,7 @@ describe("commands", () => {
       expect(command?.name).not.toBe(COMMAND_NAMES[COMMAND_IDS.NEW_AGENT_CHAT]);
     });
 
-    it("registers a command that opens the Copilot Navigator in Copilot Chat on desktop only, under the id hotkeys for the Navigator sidebar were bound to, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1103", async () => {
-      const register = (): { commands: Command[]; plugin: CopilotPlugin } => {
-        const commands: Command[] = [];
-        const plugin = {
-          addCommand: jest.fn((command: Command) => commands.push(command)),
-          openCopilotNavigator: jest.fn(async () => undefined),
-          app: { workspace: { getActiveFile: jest.fn(() => null) } },
-        } as unknown as CopilotPlugin;
-        registerCommands(plugin, jest.fn());
-        return { commands, plugin };
-      };
-      const find = (commands: Command[]) =>
-        commands.find(({ id }) => id === COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR);
-
-      jest.mocked(isDesktopRuntime).mockReturnValue(false);
-      expect(find(register().commands)).toBeUndefined();
-
-      jest.mocked(isDesktopRuntime).mockReturnValue(true);
-      const { commands, plugin } = register();
-      const command = find(commands);
-      expect(command).toMatchObject({
-        id: "agent-sessions-sidebar-open",
-        name: "Open Copilot Navigator",
-        icon: COMMAND_ICONS[COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR],
-      });
-      await command?.callback?.();
-      expect(plugin.openCopilotNavigator).toHaveBeenCalledTimes(1);
-    });
-
-    it("lists the Navigator command for every user so one without preview access reaches its upsell for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", () => {
+    it("registers no Open Copilot Navigator command on desktop, since the Navigator is gone, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", () => {
       jest.mocked(isDesktopRuntime).mockReturnValue(true);
       const commands: Command[] = [];
       const plugin = {
@@ -110,9 +81,9 @@ describe("commands", () => {
 
       registerCommands(plugin, jest.fn());
 
-      const command = commands.find(({ id }) => id === COMMAND_IDS.OPEN_AGENT_SESSIONS_SIDEBAR);
-      expect(command?.callback).toBeDefined();
-      expect(command?.checkCallback).toBeUndefined();
+      expect(commands.map(({ name }) => name)).toContain("Open Copilot Chat window");
+      expect(commands.map(({ name }) => name)).not.toContain("Open Copilot Navigator");
+      expect(commands.map(({ id }) => id)).not.toContain("agent-sessions-sidebar-open");
     });
 
     it("registers the OpenArtifacts palette command and publishes the active Markdown file", () => {

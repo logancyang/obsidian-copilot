@@ -3,27 +3,18 @@ import { ChatViewEventTarget, EventTargetContext } from "@/context";
 import { useChatInput } from "@/context/ChatInputContext";
 import { useContext, useEffect } from "react";
 
-export interface ChatInputAutoFocusOptions {
-  suspended?: boolean;
-}
-
-export function useChatInputAutoFocus({ suspended = false }: ChatInputAutoFocusOptions = {}): void {
+export function useChatInputAutoFocus(): void {
   const { focusInput } = useChatInput();
   const eventTarget = useContext(EventTargetContext);
 
   useEffect(() => {
     const bus = eventTarget instanceof ChatViewEventTarget ? eventTarget : null;
-    // A panel covering the composer, such as the Copilot Navigator, keeps the keyboard when the chat comes back into view.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
-    const focusUnlessSuspended = () => {
-      if (!suspended) focusInput();
-    };
     const handleVisible = () => {
       bus?.consumePendingVisible();
-      focusUnlessSuspended();
+      focusInput();
     };
     eventTarget?.addEventListener(EVENT_NAMES.CHAT_IS_VISIBLE, handleVisible);
-    if (bus?.consumePendingVisible()) focusUnlessSuspended();
+    if (bus?.consumePendingVisible()) focusInput();
     return () => eventTarget?.removeEventListener(EVENT_NAMES.CHAT_IS_VISIBLE, handleVisible);
-  }, [eventTarget, focusInput, suspended]);
+  }, [eventTarget, focusInput]);
 }

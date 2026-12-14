@@ -37,6 +37,7 @@ import { mergeWebTabContexts } from "@/utils/urlNormalization";
 import { App, Notice, TFile } from "obsidian";
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { v4 as uuidv4 } from "uuid";
+import { cn } from "@/lib/utils";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 interface AgentChatInputProps {
@@ -59,6 +60,7 @@ interface AgentChatInputProps {
   hasChatMovedFrom: (backend: AgentChatBackend) => boolean;
   placeholder?: string;
   onSelectedTextClick?: (id: string, badge: HTMLElement) => void;
+  className?: string;
 }
 
 const dedupeBy = <T,>(items: Iterable<T>, key: (item: T) => string): T[] => {
@@ -172,6 +174,7 @@ export const AgentChatInput = memo(function AgentChatInput({
   hasChatMovedFrom,
   placeholder = "Ask anything • @ to add context • / for commands",
   onSelectedTextClick,
+  className,
 }: AgentChatInputProps) {
   const eventTarget = useContext(EventTargetContext);
   const mentionableAgents = useMentionableAgents();
@@ -527,7 +530,10 @@ export const AgentChatInput = memo(function AgentChatInput({
     <>
       <div
         className={
-          hasPendingPlanPermission || disabled ? "tw-pointer-events-none tw-opacity-50" : undefined
+          cn(
+            className,
+            (hasPendingPlanPermission || disabled) && "tw-pointer-events-none tw-opacity-50"
+          ) || undefined
         }
         aria-disabled={hasPendingPlanPermission || disabled || undefined}
       >

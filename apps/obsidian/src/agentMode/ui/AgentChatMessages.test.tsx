@@ -316,6 +316,16 @@ describe("AgentChatMessages", () => {
       expect(mockScrollState.onResume).toHaveBeenCalledTimes(1);
     });
 
+    it("opens the transcript with the space above the first message that its layout asks for, and none when it asks for none", () => {
+      const { rerender, props } = renderMessages([assistantMessage("response", 1_000)], false);
+      const content = () => screen.getByTestId("chat-messages").firstElementChild!;
+      expect(content().className).toBe("tw-w-full");
+
+      rerender(<AgentChatMessages {...props} transcriptClassName="tw-pt-3" />);
+
+      expect(content().className).toBe("tw-w-full tw-pt-3");
+    });
+
     it("renders only the last 10 messages of a long chat and adds earlier turns as the top comes into view https://github.com/logancyang/obsidian-copilot/issues/4248", () => {
       const originalObserver = window.IntersectionObserver;
       let reportTop: IntersectionObserverCallback = () => undefined;

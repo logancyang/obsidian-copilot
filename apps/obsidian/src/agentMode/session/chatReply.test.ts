@@ -3,6 +3,8 @@ import { summarizeTurnEnd, type TurnEndSession } from "./chatReply";
 import type { AgentChatMessage, AgentMessagePart } from "./types";
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
+const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const VAULT = "/Users/sam/Notes";
 
 const VAULT_FILES: Record<string, { path: string; extension: string }> = {
   "budget.png": { path: "Attachments/budget.png", extension: "png" },
@@ -53,7 +55,7 @@ describe("chatReply", () => {
         ],
       });
 
-      expect(summarizeTurnEnd(finished, resolveImage)).toEqual({
+      expect(summarizeTurnEnd(finished, resolveImage, VAULT)).toEqual({
         kind: "reply",
         text: "The budget is $8k. See the cover:",
         images: [
@@ -85,7 +87,7 @@ describe("chatReply", () => {
         ],
       });
 
-      expect(summarizeTurnEnd(finished, resolveImage).text).toBe(
+      expect(summarizeTurnEnd(finished, resolveImage, VAULT).text).toBe(
         "Launch budget The final number is $8k, per finance and old new plans. See the plan and our plan. Check Budget in snake_case_names. Done echo hi"
       );
     });
@@ -96,7 +98,7 @@ describe("chatReply", () => {
         messages: [message(AI_SENDER, `**${sentence.repeat(20)}**`)],
       });
 
-      expect(summarizeTurnEnd(finished, resolveImage).text).toBe(
+      expect(summarizeTurnEnd(finished, resolveImage, VAULT).text).toBe(
         `${sentence.repeat(20).slice(0, 300).trimEnd()}…`
       );
     });
@@ -111,7 +113,7 @@ describe("chatReply", () => {
         ],
       });
 
-      expect(summarizeTurnEnd(finished, resolveImage)).toEqual({
+      expect(summarizeTurnEnd(finished, resolveImage, VAULT)).toEqual({
         kind: "reply",
         text: "Charts:",
         images: ["Attachments/launch chart.png", "https://example.com/chart(1).png"],
@@ -128,7 +130,9 @@ describe("chatReply", () => {
         ],
       });
 
-      expect(summarizeTurnEnd(finished, resolveImage).images).toEqual(["Attachments/budget.png"]);
+      expect(summarizeTurnEnd(finished, resolveImage, VAULT).images).toEqual([
+        "Attachments/budget.png",
+      ]);
     });
 
     it(`summarizes a turn waiting on a permission by the request the agent made (${ISSUE_1059})`, () => {
@@ -144,11 +148,43 @@ describe("chatReply", () => {
         messages: [message(AI_SENDER, "I'll run it. ![[budget.png]]")],
       });
 
-      expect(summarizeTurnEnd(waiting, resolveImage)).toEqual({
+      expect(summarizeTurnEnd(waiting, resolveImage, VAULT)).toEqual({
         kind: "waiting",
         text: "Run echo hi",
         images: [],
       });
+    });
+
+    it(`names a file the agent asks to change by its path in the vault, with macOS or Windows paths, and keeps a path outside the vault as the agent reported it (${ISSUE_1134})`, () => {
+      const asking = (path: string) =>
+        session({
+          getStatus: () => "awaiting_permission",
+          getPendingToolPermissions: () => [
+            {
+              sessionId: "s1",
+              toolCall: {
+                toolCallId: "t1",
+                title: `Write ${path}`,
+                rawInput: { file_path: path, content: "The fall release ships on the 21st." },
+              },
+              options: [],
+            },
+          ],
+        });
+
+      expect(
+        summarizeTurnEnd(asking(`${VAULT}/Launch/Announcement.md`), resolveImage, VAULT).text
+      ).toBe("Write Launch/Announcement.md");
+      expect(summarizeTurnEnd(asking("/tmp/scratch.md"), resolveImage, VAULT).text).toBe(
+        "Write /tmp/scratch.md"
+      );
+      expect(
+        summarizeTurnEnd(asking("C:\\Notes\\Launch\\Announcement.md"), resolveImage, "C:\\Notes")
+          .text
+      ).toBe("Write Launch/Announcement.md");
+      expect(
+        summarizeTurnEnd(asking("D:\\Scratch\\notes.md"), resolveImage, "C:\\Notes").text
+      ).toBe("Write D:\\Scratch\\notes.md");
     });
 
     it(`summarizes a turn waiting on a question, or on a plan, by what the agent asks (${ISSUE_1059})`, () => {
@@ -175,8 +211,8 @@ describe("chatReply", () => {
         }),
       });
 
-      expect(summarizeTurnEnd(question, resolveImage).text).toBe("Which launch date?");
-      expect(summarizeTurnEnd(plan, resolveImage).text).toBe("Launch checklist");
+      expect(summarizeTurnEnd(question, resolveImage, VAULT).text).toBe("Which launch date?");
+      expect(summarizeTurnEnd(plan, resolveImage, VAULT).text).toBe("Launch checklist");
     });
 
     it(`summarizes a failed turn by its error as reported (${ISSUE_1059})`, () => {
@@ -186,7 +222,7 @@ describe("chatReply", () => {
         messages: [message(AI_SENDER, "Partial\n\n**Error:** Error: 429 Rate limit reached")],
       });
 
-      expect(summarizeTurnEnd(failed, resolveImage)).toEqual({
+      expect(summarizeTurnEnd(failed, resolveImage, VAULT)).toEqual({
         kind: "failed",
         text: "Error: 429 Rate limit reached",
         images: [],
@@ -194,7 +230,7 @@ describe("chatReply", () => {
     });
 
     it(`summarizes a reply with no text as empty (${ISSUE_1059})`, () => {
-      expect(summarizeTurnEnd(session(), resolveImage)).toEqual({
+      expect(summarizeTurnEnd(session(), resolveImage, VAULT)).toEqual({
         kind: "reply",
         text: "",
         images: [],

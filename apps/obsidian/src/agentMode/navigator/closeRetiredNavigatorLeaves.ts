@@ -1,8 +1,8 @@
 import { SESSIONS_SIDEBAR_VIEWTYPE } from "@/constants";
 import type { Workspace } from "obsidian";
 
-// The Navigator lives in Copilot Chat now, so a docked Navigator tab a saved workspace restores is closed.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1103
+// A Copilot Navigator tab that a workspace saved by an older Copilot restores has no view to show, so it is closed.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1133
 export function closeRetiredNavigatorLeaves(workspace: Workspace): void {
   workspace.onLayoutReady(() => workspace.detachLeavesOfType(SESSIONS_SIDEBAR_VIEWTYPE));
 }
