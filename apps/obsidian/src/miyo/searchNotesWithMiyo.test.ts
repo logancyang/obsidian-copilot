@@ -113,6 +113,23 @@ describe("searchNotesWithMiyo", () => {
       expect(filesOf(await search("kowalcyk crm"))).toEqual([transcript, crm]);
     });
 
+    it("keeps scripts and configuration files out of results even when Miyo ranks them first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1156)", async () => {
+      const script = vaultFile("Tools/Import.gs");
+      const config = vaultFile("Data/Settings.JSON");
+      const book = vaultFile("Books/Handbook.epub");
+      mockSearch.mockResolvedValue({
+        results: [
+          chunk("Vault/Tools/Import.gs", 0.9),
+          chunk("Vault/Data/Settings.JSON", 0.8),
+          chunk("Vault/Books/Handbook.epub", 0.7),
+        ],
+      });
+
+      const search = createCopilotSearch(vaultWith([script, config, book]));
+
+      expect(filesOf(await search("onboarding"))).toEqual([book]);
+    });
+
     it("puts a note matched by file name and also found by Miyo above Miyo's top note (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", async () => {
       const transcript = vaultFile("Interviews/Transcript.md");
       const crm = vaultFile("CRM/Kowalczyk.md");
@@ -268,6 +285,20 @@ describe("searchNotesWithMiyo", () => {
       const savedChat = vaultFile("copilot/copilot-conversations/Kowalczyk follow-up.md");
 
       expect(indexSearchableFiles(vaultWith([crm, savedChat])).files).toEqual([crm]);
+    });
+
+    it("keeps notes, documents and media in recent files and name matches while excluding configuration and scripts (https://github.com/Brevilabs/obsidian-copilot-private/issues/1156)", () => {
+      const supported = ["md", "canvas", "base", "PDF", "txt", "docx", "png", "mp3", "mp4"].map(
+        (extension) => vaultFile(`Launch.${extension}`)
+      );
+      const other = ["json", "gs", "JS", "yaml", "py", "zip"].map((extension) =>
+        vaultFile(`Launch.${extension}`)
+      );
+
+      const files = indexSearchableFiles(vaultWith([...other, ...supported]));
+
+      expect(files.files).toEqual(supported);
+      expect(files.matchFileNames("launch")).toEqual(supported);
     });
 
     it("lists no file Obsidian's Excluded files setting hides, so AI boost never sends its name (https://github.com/Brevilabs/obsidian-copilot-private/issues/1096)", () => {
