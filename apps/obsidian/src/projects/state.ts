@@ -19,11 +19,23 @@ function selectProjects(projects: ProjectConfig[], archived: boolean): ProjectCo
   return selected.length === 0 ? EMPTY_PROJECTS : selected;
 }
 
+const EMPTY_PROJECT_NAMES: Readonly<Record<string, string>> = Object.freeze({});
+
+const projectNamesByIdAtom = atom((get) => {
+  const projects = get(projectConfigsAtom);
+  if (projects.length === 0) return EMPTY_PROJECT_NAMES;
+  return Object.fromEntries(projects.map((project) => [project.id, project.name]));
+});
+
 const activeProjectConfigsAtom = atom((get) => selectProjects(get(projectConfigsAtom), false));
 const archivedProjectConfigsAtom = atom((get) => selectProjects(get(projectConfigsAtom), true));
 
 export function useProjects(): ProjectConfig[] {
   return useAtomValue(projectConfigsAtom, { store: projectsStore });
+}
+
+export function useProjectNamesById(): Readonly<Record<string, string>> {
+  return useAtomValue(projectNamesByIdAtom, { store: projectsStore });
 }
 
 export function useActiveProjects(): ProjectConfig[] {
