@@ -242,6 +242,7 @@ export const ListOpenNoOtherChats: Story = {
 
 export const LongTitle: Story = {
   args: {
+    waiting: [LAUNCH.id, INTERVIEW.id],
     title: "Compare the three pricing page drafts and pick the headline for the annual plan",
   },
 };

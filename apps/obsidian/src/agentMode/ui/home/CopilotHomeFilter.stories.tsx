@@ -88,10 +88,11 @@ const CHATS = [ANNOUNCEMENT, CUT, INTERVIEWS, PRICING, ROADMAP, VIDEO];
 interface FilterStoryProps {
   filter: HomeChatFilter;
   withTeammates: boolean;
+  projects: typeof PROJECTS;
   open: boolean;
 }
 
-function FilterStory({ filter: initialFilter, withTeammates, open }: FilterStoryProps) {
+function FilterStory({ filter: initialFilter, withTeammates, projects, open }: FilterStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState(initialFilter);
   useEffect(() => {
@@ -115,7 +116,7 @@ function FilterStory({ filter: initialFilter, withTeammates, open }: FilterStory
                 filter={filter}
                 onChange={setFilter}
                 teammates={withTeammates ? TEAMMATES : []}
-                projects={PROJECTS}
+                projects={projects}
                 container={null}
               />
             }
@@ -155,7 +156,7 @@ function FilterStory({ filter: initialFilter, withTeammates, open }: FilterStory
 const meta = {
   title: "Agent Mode/Copilot Home/Filter",
   component: FilterStory,
-  args: { filter: NO_FILTER, withTeammates: true, open: false },
+  args: { filter: NO_FILTER, withTeammates: true, projects: PROJECTS, open: false },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<FilterStoryProps>;
 export default meta;
@@ -164,6 +165,19 @@ type Story = StoryObj<FilterStoryProps>;
 
 export const FilterOpen: Story = {
   args: { open: true },
+};
+
+export const LongProjectList: Story = {
+  args: {
+    open: true,
+    projects: [
+      ...PROJECTS,
+      ...Array.from({ length: 12 }, (_, index) => ({
+        id: `workshop-${index + 1}`,
+        name: `Writing workshop ${index + 1}`,
+      })),
+    ],
+  },
 };
 
 export const FilteredToOneTeammateWhileAnotherIsPicked: Story = {

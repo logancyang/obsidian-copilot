@@ -79,6 +79,15 @@ type Story = StoryObj<AgentChatControlsProps & { openMoreActions?: boolean }>;
 
 export const Bar: Story = {};
 
+export const WithNewChatInTopBar: Story = {
+  args: {
+    onNewChat: undefined,
+    chatHistoryItems: undefined,
+    onRenameChat: () => undefined,
+    onShutDownChat: () => undefined,
+  },
+};
+
 export const MoreActions: Story = {
   args: { openMoreActions: true },
 };

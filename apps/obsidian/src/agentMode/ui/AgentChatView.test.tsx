@@ -272,7 +272,7 @@ describe("AgentChatView", () => {
       );
     });
 
-    it("hands the layout's top bar the New chat action in a chat, and shows no top bar on the start screen, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", async () => {
+    it("gives New chat to the top bar alone after the first message (https://github.com/Brevilabs/obsidian-copilot-private/issues/1154)", async () => {
       const topBar = jest.fn((startNewChat: () => Promise<void>) => (
         <button type="button" onClick={() => void startNewChat()}>
           Back
@@ -282,6 +282,10 @@ describe("AgentChatView", () => {
       expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
 
       sendFirstMessage();
+      expect(mockControlsProps.mock.lastCall?.[0]).not.toHaveProperty(
+        "onNewChat",
+        expect.any(Function)
+      );
       await act(async () => screen.getByRole("button", { name: "Back" }).click());
 
       expect(manager.startNewChatInPlace).toHaveBeenCalledWith("session-1", "claude");

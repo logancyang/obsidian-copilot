@@ -12,48 +12,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 
 const HOVER_PREVIEW_OPEN_DELAY_MS = 400;
 
-function meterWidth(score: number): string {
-  return `${Math.max(0, Math.min(100, score * 100))}%`;
-}
-
-function meterColor(score: number): string {
-  const pct = score * 100;
-  const k = Math.max(0, Math.min(1, (pct - 30) / 45));
-  return `color-mix(in srgb, var(--interactive-accent) ${Math.round(40 + 60 * k)}%, var(--text-faint))`;
-}
-
-function RelevanceMeter({
-  score,
-  animated,
-  className,
-}: {
-  score: number;
-  animated: boolean;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "tw-h-[3px] tw-w-full tw-overflow-hidden tw-rounded-full tw-bg-modifier-hover",
-        className
-      )}
-    >
-      <div
-        className={cn(
-          "copilot-relevance-meter-fill tw-h-full tw-rounded-full",
-          animated && "tw-transition-[width,background-color] tw-duration-500 tw-ease-out"
-        )}
-        style={
-          {
-            "--relevance-meter-fill": meterWidth(score),
-            "--relevance-meter-color": meterColor(score),
-          } as React.CSSProperties
-        }
-      />
-    </div>
-  );
-}
-
 function LinkBadge({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
     <span className="tw-flex tw-items-center tw-justify-center tw-rounded-sm tw-bg-modifier-hover tw-p-1 tw-text-faint">
@@ -65,13 +23,11 @@ function LinkBadge({ icon, label }: { icon: React.ReactNode; label: string }) {
 
 function RelevantNoteHoverCard({
   note,
-  animated,
   onAddToChat,
   onNavigateToNote,
   children,
 }: {
   note: RelevantNoteEntry;
-  animated: boolean;
   onAddToChat: () => void;
   onNavigateToNote: () => void;
   children: React.ReactNode;
@@ -160,7 +116,6 @@ function RelevantNoteHoverCard({
 
         <div className="tw-flex tw-items-center tw-gap-2">
           <span className="tw-shrink-0 tw-text-xs tw-text-faint">Similarity</span>
-          <RelevanceMeter score={similarity} animated={animated} className="tw-h-1 tw-flex-1" />
           <span className="tw-shrink-0 tw-text-xs tw-font-medium tw-tabular-nums tw-text-normal">
             {(similarity * 100).toFixed(1)}%
           </span>
@@ -234,7 +189,6 @@ export function RelevantNoteRow({
   return (
     <RelevantNoteHoverCard
       note={note}
-      animated={animated}
       onAddToChat={onAddToChat}
       onNavigateToNote={onNavigateToNote}
     >
@@ -312,8 +266,6 @@ export function RelevantNoteRow({
         </div>
 
         <div className="tw-truncate tw-text-xs tw-text-muted">{parentDir(note.note.path)}</div>
-
-        <RelevanceMeter score={similarity} animated={animated} className="tw-mt-1.5" />
       </div>
     </RelevantNoteHoverCard>
   );
