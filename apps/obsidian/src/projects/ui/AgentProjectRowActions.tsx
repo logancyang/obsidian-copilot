@@ -43,6 +43,42 @@ export function leaveDeletedProject(
   manager.exitProject().catch((e) => logError("[AgentMode] exit after delete failed", e));
 }
 
+export interface ProjectNavigation {
+  goHome: () => void;
+  openProjectHome: () => void;
+  enterProject: (project: ProjectConfig) => void;
+}
+
+export function projectNavigation(
+  manager: Pick<
+    AgentSessionManager,
+    "openGlobalLanding" | "openProjectLanding" | "getActiveProjectId" | "enterProject"
+  >
+): ProjectNavigation {
+  return {
+    // Home promises the start screen, so it never brings back a chat left open outside the project.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1087
+    goHome: () => {
+      manager.openGlobalLanding().catch((e) => {
+        logError("[AgentMode] go home failed", e);
+        new Notice("Failed to leave project. Please try again.");
+      });
+    },
+    openProjectHome: () => {
+      manager.openProjectLanding(manager.getActiveProjectId()).catch((e) => {
+        logError("[AgentMode] open project home failed", e);
+        new Notice("Failed to open project. Please try again.");
+      });
+    },
+    enterProject: (project) => {
+      manager.enterProject(project.id).catch((e) => {
+        logError("[AgentMode] enter project failed", e);
+        new Notice("Failed to open project. Please try again.");
+      });
+    },
+  };
+}
+
 export interface AgentProjectRowActionsProps {
   app: App;
   project: ProjectConfig;

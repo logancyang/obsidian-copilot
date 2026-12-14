@@ -50,9 +50,15 @@ export class RenameChatModal extends ReactModal {
   constructor(
     app: App,
     private readonly currentTitle: string,
-    private readonly onRename: (title: string) => Promise<void>
+    private readonly onRename: (title: string) => Promise<void>,
+    private readonly onClosed?: () => void
   ) {
     super(app, "Rename chat");
+  }
+
+  onClose(): void {
+    super.onClose();
+    this.onClosed?.();
   }
 
   protected renderContent(close: () => void): React.ReactElement {

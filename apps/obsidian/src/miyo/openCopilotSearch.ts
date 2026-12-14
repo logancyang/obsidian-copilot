@@ -1,7 +1,11 @@
 import { FullBleedReactModal, ReactModal } from "@/components/modals/ReactModal";
 import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpsell";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
-import { COPILOT_SEARCH_PLACEHOLDER, CopilotSearchModal } from "@/miyo/CopilotSearchModal";
+import {
+  COPILOT_SEARCH_PLACEHOLDER,
+  type CopilotSearchHome,
+  CopilotSearchModal,
+} from "@/miyo/CopilotSearchModal";
 import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
 import { AiBooster, type RerankClient } from "@/miyo/searchBoost/reranker";
 import {
@@ -9,7 +13,7 @@ import {
   indexSearchableFiles,
   recentlyEditedFiles,
 } from "@/miyo/searchNotesWithMiyo";
-import { CopilotSearchSetupDialog } from "@/miyo/ui/CopilotSearchDialog";
+import { CopilotSearchSetupDialog, type CopilotSearchType } from "@/miyo/ui/CopilotSearchDialog";
 import { ensureEntitlement, hasVerifiedFeature } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
@@ -60,27 +64,43 @@ export class CopilotSearchSetupModal extends FullBleedReactModal {
   }
 }
 
-export async function openCopilotSearch(app: App, rerankClient: RerankClient): Promise<void> {
+export async function openCopilotSearch(
+  app: App,
+  rerankClient: RerankClient,
+  home: CopilotSearchHome | null = null,
+  type: CopilotSearchType = "all"
+): Promise<void> {
   // Copilot search is a Supporter preview; the command stays in the palette and explains the preview instead.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
   const unlocked = await ensureEntitlement(app, "miyo_note_search", () =>
     hasVerifiedFeature("miyo_note_search")
   );
+  const miyoSetUp = shouldUseMiyo(getSettings());
+  // On the new home the window also finds chats, actions, teammates and projects, so without notes to search its Notes group holds Miyo's setup instead of the window being replaced; a license without Copilot search gets the same group, which needs no words of its own.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  if (home && (!unlocked || !miyoSetUp)) {
+    new CopilotSearchModal(app, null, home, type).open();
+    return;
+  }
   if (!unlocked) {
     new CopilotSearchUpsellModal(app).open();
     return;
   }
   // Copilot search finds notes through Miyo, so without it the dialog guides the user to set Miyo up instead of searching.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-  if (!shouldUseMiyo(getSettings())) {
+  if (!miyoSetUp) {
     new CopilotSearchSetupModal(app).open();
     return;
   }
   const files = indexSearchableFiles(app);
   new CopilotSearchModal(
     app,
-    createCopilotSearch(app, files),
-    new AiBooster(app, files, rerankClient),
-    recentlyEditedFiles(files.files)
+    {
+      search: createCopilotSearch(app, files),
+      booster: new AiBooster(app, files, rerankClient),
+      recentFiles: recentlyEditedFiles(files.files),
+    },
+    home,
+    type
   ).open();
 }

@@ -19,6 +19,7 @@ export interface AgentSessionIndexEntry {
   model?: ModelSelection;
   teammate?: string;
   lastReplyAtMs?: number;
+  lastMessageAtMs?: number;
   unread?: true;
   reply?: ChatReply;
   changedFiles?: readonly ChatChangedFile[];
@@ -41,6 +42,7 @@ export interface AskedConversation {
 
 interface AgentSessionIndexFile {
   version: 1;
+  replyTimesCopied: true;
   entries: AgentSessionIndexEntry[];
   askedConversations: unknown[];
 }
@@ -91,6 +93,10 @@ function sanitizeEntry(raw: unknown): AgentSessionIndexEntry | null {
     teammate: typeof r.teammate === "string" && r.teammate ? r.teammate : undefined,
     lastReplyAtMs:
       typeof r.lastReplyAtMs === "number" && r.lastReplyAtMs > 0 ? r.lastReplyAtMs : undefined,
+    lastMessageAtMs:
+      typeof r.lastMessageAtMs === "number" && r.lastMessageAtMs > 0
+        ? r.lastMessageAtMs
+        : undefined,
     unread: r.unread === true ? true : undefined,
     reply: sanitizeReply(r.reply),
     changedFiles: sanitizeChangedFiles(r.changedFiles),
@@ -236,6 +242,10 @@ export class AgentSessionIndex {
       model: entry.model ?? existing?.model,
       teammate: entry.teammate ?? existing?.teammate,
       lastReplyAtMs: existing?.lastReplyAtMs,
+      // A reopened chat replays its messages, sometimes without their times, which must not move it in the home's list.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+      lastMessageAtMs:
+        Math.max(entry.lastMessageAtMs ?? 0, existing?.lastMessageAtMs ?? 0) || undefined,
       unread: existing?.unread,
       reply: entry.reply ?? existing?.reply,
       changedFiles: existing?.changedFiles,
@@ -410,6 +420,9 @@ export class AgentSessionIndex {
         const entry = sanitizeEntry(candidate);
         if (entry) this.entries.set(entryKey(entry.backendId, entry.sessionId), entry);
       }
+      // A chat last answered before reply times were kept takes its last-active time as its reply time once; a later
+      // open must not move it, so only an index no build has copied yet is copied. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+      if (raw.replyTimesCopied !== true) this.copyReplyTimes();
       const asked = Array.isArray(raw.askedConversations) ? raw.askedConversations : [];
       for (const candidate of asked) {
         const conversation = sanitizeAskedConversation(candidate);
@@ -423,6 +436,15 @@ export class AgentSessionIndex {
     } catch (e) {
       logWarn(`[AgentMode] failed to load agent session index at ${this.filePath}`, e);
     }
+  }
+
+  private copyReplyTimes(): void {
+    for (const [key, entry] of this.entries) {
+      if (entry.lastReplyAtMs === undefined) {
+        this.entries.set(key, { ...entry, lastReplyAtMs: entry.lastAccessedAtMs });
+      }
+    }
+    this.scheduleSave();
   }
 
   private scheduleSave(): void {
@@ -451,6 +473,7 @@ export class AgentSessionIndex {
     );
     const file: AgentSessionIndexFile = {
       version: 1,
+      replyTimesCopied: true,
       entries: Array.from(this.entries.values()),
       // The file names the asked teammate teammate, while the code still calls it agent.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1000

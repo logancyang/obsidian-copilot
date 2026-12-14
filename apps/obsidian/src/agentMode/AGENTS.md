@@ -28,10 +28,8 @@ file disagree, the file wins.
 8. **`apps/obsidian/src/miyo/agentMode/`** — Miyo's pieces of the agent trail.
 9. **`apps/obsidian/src/connectors/agentMode/`** — Connectors' pieces of the chat: the
    `suggest_connector` tool, its chat state and extension, and its card slot.
-10. **`navigator/`** — Copilot Navigator, the sessions sidebar: its view,
-    components, hooks, and stories. Code whose purpose
-    is the Navigator belongs here; generic helpers it uses belong in shared
-    modules even when the Navigator is their only caller.
+10. **`navigator/`** — the startup cleanup that closes a Copilot Navigator
+    tab a saved workspace restores.
 11. **`apps/obsidian/src/agents/agentMode/`** — Custom agents' pieces of the chat: the
     lines that show a rule an agent saved to its memory, the tool card
     kind that puts them in place of the edit that wrote it, the tools an
