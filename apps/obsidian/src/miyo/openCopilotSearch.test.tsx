@@ -201,8 +201,8 @@ describe("openCopilotSearch", () => {
       expect(openedModals).toHaveLength(0);
     });
 
-    it("on the new home, opens the search window with the home's chats, actions, teammates and projects beside the notes, with the type its caller picked (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
-      await signIn(["miyo_note_search", "navigation_v2"]);
+    it("on desktop, opens the search window with the home's chats, actions, teammates and projects beside the notes, with the type its caller picked (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+      await signIn(["miyo_note_search"]);
       const home = {
         chats: jest.fn(),
         actions: jest.fn(),
@@ -221,24 +221,35 @@ describe("openCopilotSearch", () => {
       expect(mockOpenSearch).toHaveBeenCalled();
     });
 
-    it("on the new home, opens the window with Miyo's setup under Notes for a license without Copilot search, instead of the upsell, as when Miyo is not set up (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
-      await signIn(["navigation_v2"]);
-      const home = {
-        chats: jest.fn(),
-        actions: jest.fn(),
-        teammates: jest.fn(),
-        projects: jest.fn(),
-      };
+    it.each([
+      { who: "a free user with Miyo", features: null, enableMiyo: true },
+      { who: "a free user without Miyo", features: null, enableMiyo: false },
+      { who: "a Plus user", features: ["multi_agent"] as EntitlementFeature[], enableMiyo: true },
+    ])(
+      "opens desktop search for $who without indexing notes, starting AI boost or checking a license online (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)",
+      async ({ features, enableMiyo }) => {
+        await signIn(features);
+        setSettings({ enableMiyo });
+        const home = {
+          chats: jest.fn(),
+          actions: jest.fn(),
+          teammates: jest.fn(),
+          projects: jest.fn(),
+        };
 
-      await openCopilotSearch(app, rerankClient, home, "chats");
+        await openCopilotSearch(app, rerankClient, home, "chats");
 
-      expect(CopilotSearchModal).toHaveBeenCalledWith(app, null, home, "chats");
-      expect(indexSearchableFiles).not.toHaveBeenCalled();
-      expect(openedModals).toHaveLength(0);
-    });
+        expect(CopilotSearchModal).toHaveBeenCalledWith(app, null, home, "chats");
+        expect(mockOpenSearch).toHaveBeenCalled();
+        expect(openedModals).toHaveLength(0);
+        expect(indexSearchableFiles).not.toHaveBeenCalled();
+        expect(AiBooster).not.toHaveBeenCalled();
+        expect(mockValidateLicenseKey).not.toHaveBeenCalled();
+      }
+    );
 
-    it("on the new home, opens the window with Miyo's setup under Notes, without indexing files, when Miyo is not set up in Copilot (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
-      await signIn(["miyo_note_search", "navigation_v2"]);
+    it("on desktop, opens the window with Miyo's setup under Notes, without indexing files, when Miyo is not set up in Copilot (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
+      await signIn(["miyo_note_search"]);
       setSettings({ enableMiyo: false });
       const home = {
         chats: jest.fn(),
@@ -249,7 +260,7 @@ describe("openCopilotSearch", () => {
 
       await openCopilotSearch(app, rerankClient, home, "chats");
 
-      expect(CopilotSearchModal).toHaveBeenCalledWith(app, null, home, "chats");
+      expect(CopilotSearchModal).toHaveBeenCalledWith(app, "setup", home, "chats");
       expect(indexSearchableFiles).not.toHaveBeenCalled();
       expect(openedModals).toHaveLength(0);
     });
@@ -263,7 +274,7 @@ describe("openCopilotSearch", () => {
       { who: "a free user", features: null, enableMiyo: true },
       { who: "a free user without Miyo connected", features: null, enableMiyo: false },
     ])(
-      "shows the Supporter preview upsell instead of searching for $who (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)",
+      "keeps the mobile notes-only preview locked for $who (https://github.com/Brevilabs/obsidian-copilot-private/issues/515)",
       async ({ features, enableMiyo }) => {
         await signIn(features);
         setSettings({ enableMiyo });

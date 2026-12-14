@@ -20,9 +20,8 @@ import {
   useAgentProfileRoute,
   type AgentProfileRoute,
 } from "@/agents/ui/AgentProfileCover";
-import type { LockedRoster } from "@/agents/ui/AgentRoster";
 import { AgentProfileView, countOf } from "@/agents/ui/AgentProfileView";
-import { LockedHomeNote, unlockCustomAgents } from "@/agents/ui/LockedAgentNotices";
+import { unlockCustomAgents } from "@/agents/ui/LockedAgentNotices";
 import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
 import { openLockedAgentProfile } from "@/agents/ui/lockedCustomAgents";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
@@ -50,7 +49,6 @@ export interface AgentProfileProps {
   onNewChat: (agent: CustomAgent) => void;
   setupProblem?: AgentSetupProblem;
   onSetUp: (backendId: BackendId) => void;
-  archivedPlace?: string;
 }
 
 export function agentDeleteNotice(
@@ -84,7 +82,6 @@ export function AgentProfile({
   onNewChat,
   setupProblem,
   onSetUp,
-  archivedPlace,
 }: AgentProfileProps) {
   const facts = useAgentProfileFacts(app, manager, agent);
   const agents = useCustomAgents(store);
@@ -104,7 +101,6 @@ export function AgentProfile({
         memoryRules: facts.memory?.rules ?? null,
         chatCount: chats.length,
         workingIn: hiddenChats?.workingIn(slug) ?? null,
-        archivedPlace,
       },
       () => void deleteAgent()
     ).open();
@@ -207,12 +203,11 @@ export interface AgentHomeProfileOptions {
   isLanding: boolean;
   teammates: AgentHomeTeammates;
   history: Pick<AgentHistoryControls, "chatHistoryItems" | "archivedChatItems" | "loadChat">;
-  archivedPlace?: string;
 }
 
 export interface AgentHomeProfile extends AgentProfileRoute {
   leave: () => void;
-  lockedRoster: LockedRoster | undefined;
+  openLocked?: (slug: string) => void;
   openChat: (id: string) => Promise<void>;
   cover: (chat: React.ReactNode) => React.ReactNode;
 }
@@ -227,7 +222,6 @@ export function useAgentHomeProfile({
   isLanding,
   teammates,
   history,
-  archivedPlace,
 }: AgentHomeProfileOptions): AgentHomeProfile {
   const app = useApp();
   const { agents, select, needsSetup, gate, getModels } = teammates;
@@ -287,18 +281,16 @@ export function useAgentHomeProfile({
       onNewChat={startChat}
       setupProblem={gate === "full" ? needsSetup.get(route.agent.slug) : undefined}
       onSetUp={(backendId) => backendRegistry[backendId].openInstallUI(app, manifest)}
-      archivedPlace={archivedPlace}
     />
   );
-  const lockedRoster =
-    gate === "locked"
-      ? {
-          onOpen: openLocked,
-          note: <LockedHomeNote onUnlock={(ownerWindow) => unlockCustomAgents(app, ownerWindow)} />,
-        }
-      : undefined;
   const cover = (chat: React.ReactNode) => (
     <AgentProfileCover profile={profile}>{chat}</AgentProfileCover>
   );
-  return { ...route, leave, lockedRoster, openChat, cover };
+  return {
+    ...route,
+    leave,
+    openLocked: gate === "locked" ? openLocked : undefined,
+    openChat,
+    cover,
+  };
 }

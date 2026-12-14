@@ -4,15 +4,15 @@ Projects are focused workspaces inside Copilot Chat. Each Project keeps its own 
 
 A Project works with OpenCode, Claude, or Codex. It uses the agent, model, effort, and permission setting selected for the current chat. It does not lock you to a separate model.
 
-On the Copilot Chat home screen, open **Projects** to browse your most recently used Projects. Scroll the list to see more, or use **Search projects** to find a Project by name or description. Search includes every Project, even those you have not scrolled to yet.
+On the Copilot Chat home, select **No project** or the current Project name above the message box. Type part of a name to find a Project. Your choice applies to the next chat. The list of chats on the home still includes other Projects.
 
 ## Create a Project
 
 1. Open **Copilot Chat** from the ribbon or command palette.
-2. From the Copilot Chat home screen, open **Projects** and select **New project**.
+2. Choose **No project** or the current Project name, then **New project**.
 3. Enter a name and select **Create**.
 
-Copilot opens the new Project immediately. Creation asks only for a name. Use **Edit project** to add a description and instructions, and the **Files** tab to add saved context.
+The home now shows the new Project above the message box. Use **More actions → Edit project** in the picker to add a description and instructions. Once you start a chat, select the Project name above the input to browse files and link reusable context.
 
 Each Project has a folder under `<Copilot folder>/projects/`. The default root is `copilot/projects/`. Its `project.md` file stores Project details and the context list. Its `AGENTS.md` file contains the instructions you own and edit.
 
@@ -20,7 +20,7 @@ With [Miyo](vault-search-and-indexing.md), notes you keep in a Project's folder 
 
 ## Add Project instructions
 
-In a Project chat, open the Project info menu beside the name and select **AGENTS.md** under **Project folder**. You can also select **Project settings** beside the name, or **Edit project** from the Projects list, and edit **Project instructions**. Each opens the same Project file.
+In a Project chat, select the Project name above the input, then **AGENTS.md** under **Project folder**. You can also select **Project settings** there, or **More actions → Edit project** in the home picker, and edit **Project instructions**.
 
 Vault-wide instructions still apply. Project instructions are more specific, so they take precedence when the two files conflict. The same Project `AGENTS.md` works with OpenCode, Claude, and Codex.
 
@@ -36,7 +36,7 @@ Keep stable rules in `AGENTS.md` and put one-off requests in chat. Start a new P
 
 ## Browse Project files
 
-A Project opens on its **Files** tab, beside **Recent chats**. It shows the Project folder as a tree, folders first. **Linked** lists the notes, folders, tags, properties, and web and YouTube links linked to the Project.
+In a Project chat, select the Project name above the input. **Project folder** shows folders first. **Linked** lists the notes, folders, tags, properties and links saved for the Project.
 
 - Select a file to open it, or a folder to expand it.
 - Drag a file into the message box to add it to your message.
@@ -44,30 +44,26 @@ A Project opens on its **Files** tab, beside **Recent chats**. It shows the Proj
 
 ### Link notes, folders, tags, properties, and web pages
 
-- Drag a note or folder from the file explorer onto the **Files** tab to link it. Folders at any depth link by their full location.
-- Select **Link context** at the bottom of the **Files** tab, then **Files**, **Folders**, **Tags**, **Properties**, or **Link**. Pick the note, folder, tag, or property to link, or paste a web or YouTube link. For a property, pick a value, or **Any value** to link every note that has the property.
+Choose **Link context** beside **Linked**, then **Files**, **Folders**, **Tags**, **Properties**, or **Link**. Pick a note, folder, tag, or property, or paste a web or YouTube link. For a property, pick a value or **Any value** to link every note that has the property.
+
 - A linked tag shows how many notes have it. Select it to list those notes. A note counts when the tag is in its properties or its text, and a tag also covers the tags nested under it, so `#project` includes `#project/alpha`. The list updates as you tag and untag notes.
 - A linked property, such as `status: active`, works the same way: it shows how many notes have that value and lists them when selected.
 - Select a linked web page or YouTube video to open it in your browser.
 - Select **Unlink** on a linked item to remove it from the Project. The note, folder, tag, or property stays in your vault.
-- Drag a file from your computer onto the **Files** tab to copy it into the Project's `sources/` folder. A notice names the copy. If a file with that name is already there, the copy gets a number added to its name. A file that is already in your vault is linked instead of copied.
-- Folders from your computer can't be added. Move the folder into your vault, or drop the files you need.
 
-Linking never moves a vault file. Dropping on the message box adds the item to that message only. A file from your computer is copied into `sources/` first, and a notice names it.
+Linking keeps the original file in place. Dropping on the message box attaches the item to that message only. A file from your computer is copied into the Project's `sources/` folder first.
 
 ### See what a chat changed
 
-In a Project chat, open the Project info menu beside the name. **Changed in this chat** lists each file the chat created, edited, or deleted, newest first, with **new**, **edited**, or **deleted** and the number of lines added and removed. A file changed in several turns appears once, counted from before the chat first changed it. Select a file to open it.
+Select the Project name above the input. **Changed in this chat** lists each file the chat created, edited, or deleted, newest first. Each file appears once with its total line changes. If two files have the same name, the list includes their folders. Select a file to open it.
 
-Below it are the same **Project folder** and **Linked** sections as the **Files** tab. To link something, use the **Files** tab on the Project's home.
-
-**Changed in this chat** covers the current session only. After you reload Obsidian or reopen the chat, it stays empty until the chat changes another file.
+After you reload Obsidian or reopen a saved chat, the list stays empty until the chat changes another file.
 
 ## Add reusable context
 
-In a Project chat, Relevant Notes suggests from the Project's context until you start typing, then from the chat itself.
+In a Project chat, Relevant Notes uses the Project's context until you start typing. It then uses the chat itself.
 
-Link notes, folders, tags, properties, and web pages from the **Files** tab (see [Link notes, folders, tags, properties, and web pages](#link-notes-folders-tags-properties-and-web-pages)). A property targets notes by a frontmatter field, such as `Topics: Physics`.
+Use [Link context](#link-notes-folders-tags-properties-and-web-pages) to add reusable material. A property targets notes by a frontmatter field, such as `Topics: Physics`.
 
 When a new Project chat starts, Copilot gives the agent a list of the saved context: folders, notes, and files by their location, tags and properties by name, and web pages and YouTube videos as links. Nothing is downloaded or converted in advance. The agent reads each source when a question needs it, and finds the notes that have a linked tag or property itself.
 
@@ -85,17 +81,9 @@ To keep the agent away from a folder, say so in the Project's instructions (`AGE
 
 ## Work with Project chats
 
-Inside a Project:
+**New chat** returns to the home. Copilot remembers the Project you last started a chat in. Choose **No project** to work outside it. Use **All chats** to browse chats across Projects or filter by Project.
 
-- **Recent chats** and **Chat history** show that Project's conversations.
-- **New chat** starts a clean conversation with the latest Project instructions and context.
-- **Home**, at the left of the header, returns to the Copilot Chat home screen.
-- The Project name beside it returns to the Project's home screen.
-- **Project settings** beside the name edits the Project, and **Reveal project folder in vault** shows its folder in the file explorer.
-
-From the Projects list, hover over a Project to **Reveal in vault**, **Edit project**, **Archive**, or **Delete** it. The global **Recent chats** list on the Copilot Chat home screen includes conversations from across Projects.
-
-Archiving a Project puts it away without deleting it. The Project and all of its chats, pinned ones included, disappear from the Projects list, **Recent chats** and **Chat history**. A chat that is still running keeps running. Select **View archived** below **Recent chats** to unarchive the Project, which brings back the Project and every chat in it, or to open it.
+In the home picker, hover over a Project and choose **More actions** to **Reveal in vault**, **Edit project**, **Archive**, or **Delete** it. Archiving removes the Project from the picker and leaves its chats available. Choose **View archived** in the picker and **Unarchive** to bring it back.
 
 Deleting a Project removes its Copilot Project configuration. It does not delete your ordinary vault notes or conversation notes already saved in the vault.
 

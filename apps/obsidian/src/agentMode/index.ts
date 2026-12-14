@@ -89,7 +89,6 @@ import {
   type BuiltinPreferencesUpdate,
 } from "@/settings/builtinSkillPreferences";
 import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
-import { trackTabStripShown } from "@/agentMode/ui/trackTabStripShown";
 import type { CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import { useAgentHomeProfile } from "@/agents/agentMode/ui/AgentProfile";
 import { TeammatePicker } from "@/agents/agentMode/ui/TeammatePicker";
@@ -483,7 +482,6 @@ export function createAgentSessionManager(
       connectorTools.subscribeToToolSetChange(() => copilotMcpServer.notifyToolsChanged())
     );
   }
-  trackTabStripShown(plugin, manager, plugin.homeLayout);
   // `noteSpawnConfigChanged` holds the restart behind Reload while a session is open: a skill
   // file an agent just wrote must not close the conversation that asked for it. https://github.com/Brevilabs/obsidian-copilot-private/issues/475
   skillManager.subscribeToSkillSetChange((backendId) => {

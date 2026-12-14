@@ -2,12 +2,14 @@ import { logInfo } from "@/logger";
 import { BOOST_MIYO_COUNT, type BoostCandidate } from "@/miyo/searchBoost/boostPool";
 import { AiBooster, relevanceQuestion, type RerankClient } from "@/miyo/searchBoost/reranker";
 import type { NoteMatch, SearchableFiles } from "@/miyo/searchNotesWithMiyo";
+import { hasVerifiedFeature } from "@/plusUtils";
 import { setSettings } from "@/settings/model";
 import { readdirSync, readFileSync } from "fs";
 import { DateTime } from "luxon";
 import { type App, TFile } from "obsidian";
 import path from "path";
 
+jest.mock("@/plusUtils", () => ({ hasVerifiedFeature: jest.fn(() => true) }));
 jest.mock("@/logger", () => ({ logInfo: jest.fn() }));
 
 type Ranking = Awaited<ReturnType<RerankClient["broca"]>>;
@@ -202,6 +204,15 @@ describe("reranker", () => {
           { ...rows[2], aiScore: 0.71 },
           { ...rows[0], aiScore: 0.32 },
         ]);
+      });
+
+      it("sends no query or note text if the preview expires while the dialog is open (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const broca = jest.fn().mockResolvedValue(scored([0, 0.8]));
+        const booster = boosterWith(broca);
+        jest.mocked(hasVerifiedFeature).mockReturnValueOnce(false);
+
+        await expect(booster.rerank("kowalczyk", rows)).resolves.toBeNull();
+        expect(broca).not.toHaveBeenCalled();
       });
 
       it("keeps the pool's order for candidates with equal scores", async () => {

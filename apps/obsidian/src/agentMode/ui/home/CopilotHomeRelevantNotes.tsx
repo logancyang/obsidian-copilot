@@ -40,9 +40,6 @@ export function RelevantNotesListButton({
           <Waypoints className="tw-size-4" />
         </Button>
       </PopoverTrigger>
-      {/* The header is a size container, which the list's positioning takes for its frame though the browser does not,
-          so the list is drawn in the home's root and opens from the bottom of the header, which frames this anchor.
-          https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
       <PopoverAnchor className="tw-absolute tw-inset-x-2 tw-top-full" />
       <PopoverContent
         data-relevant-notes
@@ -111,7 +108,7 @@ export function CopilotHomeRelevantNotes({
   return (
     <RelevantNotesListButton onOpenPane={onOpenPane} container={container}>
       <RelevantNotes
-        // The shared list fills a fixed-height shelf or pane; over the home it takes the height of its notes, up to the list's cap.
+        // The shared list fills a fixed-height pane; over the home it takes the height of its notes, up to the list's cap.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         className="[&>div:last-child>div]:tw-static [&>div:last-child]:tw-overflow-y-auto"
         onAddToChat={onAddToChat}

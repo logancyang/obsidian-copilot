@@ -271,8 +271,12 @@ function openOnHome(
   return openModal(search, booster, appWithLeaf().app, recentFiles, home);
 }
 
-function openOnHomeWithoutMiyo(home: CopilotSearchHome = homeWith()): CopilotSearchModal {
-  const modal = new CopilotSearchModal(appWithLeaf().app, null, home);
+function openOnHomeWithoutMiyo(
+  home: CopilotSearchHome = homeWith(),
+  notes: "setup" | null = "setup",
+  type: "all" | "notes" = "all"
+): CopilotSearchModal {
+  const modal = new CopilotSearchModal(appWithLeaf().app, notes, home, type);
   document.body.append(modal.containerEl);
   act(() => {
     CopilotSearchModal.prototype.onOpen.call(modal);
@@ -678,6 +682,37 @@ describe("CopilotSearchModal", () => {
           expect(COPILOT_SEARCH_TYPE_PLACEHOLDERS.all).toBe("Search notes, chats and more...");
         }
       );
+
+      it("opens on All if the requested Notes type is unavailable (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+        const modal = openOnHomeWithoutMiyo(homeWith(), null, "notes");
+        expect(dialog(modal).getByRole("radio", { name: "All", checked: true })).toBeTruthy();
+        expect(headings(modal)).toEqual(["Recent chats", "Actions"]);
+        closeModal(modal);
+      });
+
+      it("without note access, All searches local lists immediately and the arrow keys go straight to Chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const modal = openOnHomeWithoutMiyo(homeWith(), null);
+        const view = dialog(modal);
+        expect(headings(modal)).toEqual(["Recent chats", "Actions"]);
+        expect(view.getByRole("combobox").getAttribute("placeholder")).toBe(
+          "Search chats, actions and more..."
+        );
+        expect(view.queryByRole("radio", { name: "Notes" })).toBeNull();
+
+        await typeAndWait(modal, "launch");
+        expect(headings(modal)).toEqual(["Chats", "Teammates", "Projects"]);
+        expect(isBusy(modal)).toBe(false);
+        expect(view.queryByText("Download Miyo")).toBeNull();
+        fireEvent.keyDown(view.getByRole("radio", { name: "All" }), { key: "ArrowRight" });
+        expect(view.getByRole("radio", { name: "Chats", checked: true })).toBe(
+          document.activeElement
+        );
+
+        pickType(modal, "All");
+        await typeAndWait(modal, "zzqx");
+        expect(emptyText(modal)).toBe("No results.");
+        closeModal(modal);
+      });
 
       it(`on the new home without Miyo set up, lists every other type's matches and puts Miyo's setup words, Download Miyo and Set up in Copilot last, under Notes, with nothing waiting for notes (${HOME_ISSUE})`, async () => {
         const modal = openOnHomeWithoutMiyo();

@@ -5,22 +5,17 @@ import type { AgentChatMessage } from "@/agentMode/session/types";
 import type { AgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
 import type { AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import type { ProjectConfig } from "@/aiParams";
-import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { AppContext } from "@/context";
 import type CopilotPlugin from "@/main";
 import { resetSettings } from "@/settings/model";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { Notice, type App } from "obsidian";
+import type { App } from "obsidian";
 import React from "react";
 
 jest.mock("@/entitlement");
 
-const mockInputProps = jest.fn((_props: { disabled?: boolean }) => {});
 jest.mock("@/agentMode/ui/AgentChatInput", () => ({
-  AgentChatInput: (props: { disabled?: boolean }) => {
-    mockInputProps(props);
-    return <div data-testid="chat-input" />;
-  },
+  AgentChatInput: () => <div data-testid="chat-input" />,
 }));
 const mockControlsProps = jest.fn((_props: object) => {});
 jest.mock("@/agentMode/ui/AgentChatControls", () => ({
@@ -109,10 +104,8 @@ jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 
 const ARCHIVE_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/968";
-const DROP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/461";
 
 const SENT: AgentChatMessage = { id: "m1", sender: "user", message: "Hi" } as AgentChatMessage;
-const HISTORY_ITEMS = [{ id: "chats/a.md" }] as ChatHistoryItem[];
 
 function chatManager(hasMessages: boolean | (() => boolean)): AgentSessionManager {
   const session = {
@@ -184,9 +177,8 @@ function renderView(
         openProfile={() => {}}
         project={undefined}
         projectFolderPath={undefined}
-        projectMissing={false}
-        controls={{ chatHistoryItems: HISTORY_ITEMS, onLoadHistory: jest.fn() }}
-        dropOverlayOnInputOnly={false}
+        controls={{ onShutDownChat: jest.fn() }}
+        topBar={() => null}
         renderStartScreen={(input) => <div data-testid="start-screen">{input}</div>}
         {...overrides}
       />
@@ -237,26 +229,8 @@ describe("AgentChatView", () => {
       expect(screen.getByTestId("chat-messages")).not.toBeNull();
       expect(screen.getByTestId("chat-input")).not.toBeNull();
       expect(mockControlsProps).toHaveBeenLastCalledWith(
-        expect.objectContaining({ chatHistoryItems: HISTORY_ITEMS, chatArchived: false })
+        expect.objectContaining({ chatArchived: false })
       );
-    });
-
-    it("starts a new chat in place of this one from the controls' New chat, leaving this chat to run on its own", () => {
-      const { manager } = renderView(true);
-      const { onNewChat } = mockControlsProps.mock.lastCall?.[0] as { onNewChat: () => void };
-
-      onNewChat();
-
-      expect(manager.startNewChatInPlace).toHaveBeenCalledWith("session-1", "claude");
-    });
-
-    it("puts the cursor in the input of the chat New chat starts, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
-      renderView(true);
-      const { onNewChat } = mockControlsProps.mock.lastCall?.[0] as { onNewChat: () => void };
-
-      onNewChat();
-
-      expect(mockFocusAfterNewChat).toHaveBeenCalledTimes(1);
     });
 
     it("hands the layout's transcript class to the chat's messages, and none for a layout that gives none", () => {
@@ -312,14 +286,6 @@ describe("AgentChatView", () => {
       expect(screen.getByTestId("above-chat")).not.toBeNull();
     });
 
-    it("disables the chat input and says so in a notice when the chat's project no longer exists", () => {
-      renderView(false, { projectMissing: true });
-
-      expect(landing()).toBe("project");
-      expect(mockInputProps).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }));
-      expect(Notice).toHaveBeenCalledWith("This project no longer exists.");
-    });
-
     it(`says an open chat is archived and unarchives it from the banner (${ARCHIVE_ISSUE})`, () => {
       mockChatArchived = true;
       const { history } = renderView(true);
@@ -335,32 +301,6 @@ describe("AgentChatView", () => {
       renderView(false);
 
       expect(screen.queryByText("This chat is archived.")).toBeNull();
-    });
-
-    it(`places the file-drop overlay over the start screen's input when the layout asks for it (${DROP_ISSUE})`, () => {
-      mockDragActive = true;
-      renderView(false, { dropOverlayOnInputOnly: true });
-
-      const startScreen = within(screen.getByTestId("start-screen"));
-
-      expect(startScreen.getByText("Drop files here...")).not.toBeNull();
-    });
-
-    it("keeps the same chat input, with its cursor, when the first message turns a start screen given as content into the chat, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
-      const { sendFirstMessage } = renderView(false, {
-        renderStartScreen: undefined,
-        startScreen: <div data-testid="home-content" />,
-      });
-      const input = screen.getByTestId("chat-input");
-      expect(screen.getByTestId("home-content")).not.toBeNull();
-      expect(screen.queryByTestId("chat-controls")).toBeNull();
-
-      sendFirstMessage();
-
-      expect(screen.queryByTestId("home-content")).toBeNull();
-      expect(screen.getByTestId("chat-messages")).not.toBeNull();
-      expect(screen.getByTestId("chat-controls")).not.toBeNull();
-      expect(screen.getByTestId("chat-input")).toBe(input);
     });
 
     it("places the file-drop overlay over the whole chat by default", () => {

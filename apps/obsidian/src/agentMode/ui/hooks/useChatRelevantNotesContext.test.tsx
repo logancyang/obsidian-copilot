@@ -1,6 +1,5 @@
-import { AgentHomeShelf } from "@/agentMode/ui/AgentHomeShelf";
+import { RelevantNotesListButton } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import React from "react";
-import { RelevantNotesShelfPanel } from "@/agentMode/ui/RelevantNotesShelfPanel";
 import { useChatRelevantNotesContext } from "@/agentMode/ui/hooks/useChatRelevantNotesContext";
 import type { AgentInputDraftControls } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import type { AgentChatMessage } from "@/agentMode/session/types";
@@ -478,19 +477,11 @@ describe("useChatRelevantNotesContext", () => {
       void act(() => listener({ view: Object.create(MarkdownView.prototype) }));
       expect(getChatRelevantNotesStore(app).getSnapshot()).toBeNull();
     });
-    it("keeps the previously selected chat when opening the Relevant Notes shelf tab in another chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/383)", () => {
+    it("keeps the previously selected chat when opening the Relevant notes list in another chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/383)", () => {
       const { getByRole } = render(
-        <AgentHomeShelf
-          sections={[
-            { id: "chats", icon: <span />, title: "Chats", renderBody: () => <span /> },
-            {
-              id: "relevant-notes",
-              icon: <span />,
-              title: "Relevant Notes",
-              renderBody: () => <span />,
-            },
-          ]}
-        />,
+        <RelevantNotesListButton container={root} onOpenPane={jest.fn()}>
+          <span>Notes</span>
+        </RelevantNotesListButton>,
         { container: root }
       );
       renderHook(() => useChatRelevantNotesContext(app, root, "one", draft, []));
@@ -501,11 +492,10 @@ describe("useChatRelevantNotesContext", () => {
       };
       const store = getChatRelevantNotesStore(app);
       store.select(other);
-      const tab = getByRole("tab", { name: "Relevant Notes" });
+      const button = getByRole("button", { name: "Relevant notes" });
       void act(() => {
-        tab.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-        tab.focus();
-        tab.click();
+        button.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        button.focus();
       });
       expect(store.getSnapshot()).toBe(other);
     });
@@ -545,19 +535,6 @@ describe("useChatRelevantNotesContext", () => {
         id: "second-chat",
         request: { draft: "How does lexical search work?" },
       });
-    });
-
-    it("keeps the editor as the source when clicking the Relevant Notes popout control (https://github.com/Brevilabs/obsidian-copilot-private/issues/383)", () => {
-      const { getByRole } = render(
-        <RelevantNotesShelfPanel onPopOut={jest.fn()}>
-          <span>Notes</span>
-        </RelevantNotesShelfPanel>,
-        { container: root }
-      );
-      const shelf = getByRole("button", { name: "Open in separate pane" });
-      renderHook(() => useChatRelevantNotesContext(app, root, "one", draft, []));
-      void act(() => shelf.dispatchEvent(new Event("pointerdown", { bubbles: true })));
-      expect(getChatRelevantNotesStore(app).getSnapshot()).toBeNull();
     });
   });
 });

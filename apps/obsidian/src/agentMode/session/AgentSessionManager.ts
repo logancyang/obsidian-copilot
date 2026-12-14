@@ -67,10 +67,7 @@ import {
   subscribeToProjectRecords,
 } from "@/projects/state";
 import type { ProjectFileRecord } from "@/projects/type";
-import {
-  getProjectContextSignature,
-  getProjectLandingCaptureSignature,
-} from "@/projects/projectContextSignature";
+import { getProjectContextSignature } from "@/projects/projectContextSignature";
 import { ProjectContentTracker } from "@/projects/projectContentTracker";
 import { buildProjectContextUpdatesBlock } from "@/context/contextUpdatesBlockBuilder";
 import { ensureAgentsFileForDiscovery } from "@/instructions/agentsFile";
@@ -103,7 +100,6 @@ import type { BackendStartServices } from "./descriptor";
 const AUTOSAVE_DEBOUNCE_MS = 500;
 export const IDLE_SESSION_SHUTDOWN_MS = 60 * 60_000;
 
-export type TabStrip = "shown" | "hidden" | "none";
 export const MAX_LOADED_SESSIONS = 5;
 
 function sessionRefFromFrontmatter(
@@ -215,7 +211,7 @@ export class AgentSessionManager {
   private activeProjectId: ProjectScopeId = GLOBAL_SCOPE;
   private scopeSeq = 0;
   private readonly lastActiveByScope = new Map<ProjectScopeId, string>();
-  private readonly detachedFromTabIds = new Set<string>();
+  private readonly detachedSessionIds = new Set<string>();
   private readonly whenToolsLoaded = (): Promise<void> =>
     this.opts.copilotMcpServer?.whenToolsLoaded() ?? Promise.resolve();
   private historyRevision = 0;
@@ -223,7 +219,6 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/808
   private historyLoadTail: Promise<unknown> = Promise.resolve();
   private readonly queuedHistoryLoads = new Map<ProjectScopeId, Promise<ChatHistoryItem[]>>();
-  private readonly landingCaptureSignatures = new Map<string, string>();
   private readonly contentTracker: ProjectContentTracker;
   private readonly lastSeenProjectContentEpochBySession = new Map<string, number>();
   private previousProjectRecords: ProjectFileRecord[] = [];
@@ -268,9 +263,6 @@ export class AgentSessionManager {
     { session: AgentSession; backend: BackendProcess; askedFrom?: BackendId } | null
   >();
   private lastShownSessionId: string | null = null;
-  // A visible tab strip keeps every chat in it open until the user closes its tab, so leaving a chat there releases nothing.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/849
-  private tabStrip: TabStrip = "hidden";
   /**
    * `backendId:baseModelId` pairs already warned about; the read runs on every session create.
    * https://github.com/Brevilabs/obsidian-copilot-private/issues/474
@@ -577,16 +569,12 @@ export class AgentSessionManager {
     }
   }
 
-  /**
-   * Closing a tab is navigation; only the history action releases the backend resource.
-   * https://github.com/Brevilabs/obsidian-copilot-private/issues/429
-   */
-  detachSessionFromTab(id: string): void {
+  private detachSession(id: string): void {
     const session = this.sessions.get(id);
-    if (!session || this.detachedFromTabIds.has(id)) return;
+    if (!session || this.detachedSessionIds.has(id)) return;
     const scopeIdsBefore = this.getSessionIdsForScope(session.projectId);
     const closedIndex = scopeIdsBefore.indexOf(id);
-    this.detachedFromTabIds.add(id);
+    this.detachedSessionIds.add(id);
 
     if (this.lastActiveByScope.get(session.projectId) === id) {
       this.lastActiveByScope.delete(session.projectId);
@@ -615,18 +603,9 @@ export class AgentSessionManager {
     );
   }
 
-  setTabStrip(tabStrip: TabStrip): void {
-    if (tabStrip === this.tabStrip || this.disposed) return;
-    this.tabStrip = tabStrip;
-    if (tabStrip !== "shown")
-      for (const id of Array.from(this.sessions.keys())) this.closeSessionIfLeft(id);
-    this.trackIdleSessions();
-  }
-
   private closeSessionIfLeft(id: string): void {
     const session = this.sessions.get(id);
     if (!session || id === this.activeSessionId || this.keepsSessionWhenLeft(session)) return;
-    if (this.tabStrip === "shown" && !this.detachedFromTabIds.has(id)) return;
     // A starting chat has no agent session to release yet, so it closes once it has started.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/812
     if (session.getStatus() === "starting") {
@@ -639,14 +618,12 @@ export class AgentSessionManager {
     );
   }
 
-  // Loaded sessions otherwise pile up until the user shuts each one down, so an idle one shuts down after a while, the least recently used first past the cap; reopening resumes it from history. Only a chat whose tab the user closed qualifies, so closing and reopening Copilot Chat gives back every tab.
+  // Loaded sessions otherwise pile up until the user shuts each one down, so an idle one shuts down after a while, the least recently used first past the cap; reopening resumes it from history.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1121
-  // The new home has no tabs, so there every chat but the open one has been left: https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
   private isIdleLoadedSession(session: AgentSession): boolean {
     const id = session.internalId;
     if (!session.getBackendSessionId() || this.closingSessions.has(id)) return false;
     if (id === this.activeSessionId) return false;
-    if (this.tabStrip !== "none" && !this.detachedFromTabIds.has(id)) return false;
     return (
       isIdle(session) &&
       !this.retainedChatInputIds.has(session.chatInputId) &&
@@ -913,10 +890,6 @@ export class AgentSessionManager {
 
     await this.ensureScopeInstructions(projectId, projectRecord);
 
-    const landingCaptureSignature = projectRecord
-      ? getProjectLandingCaptureSignature(this.app, projectRecord)
-      : undefined;
-
     const cwd = this.resolveSessionCwd(projectId);
     const agent = await this.loadAgent(agentSlug);
 
@@ -975,12 +948,7 @@ export class AgentSessionManager {
       this.pendingQuotes.delete(projectId);
       this.appendQuotes(resolvedChatInputId, pendingQuotes);
     }
-    if (landingCaptureSignature) {
-      this.landingCaptureSignatures.set(session.internalId, landingCaptureSignature);
-    } else {
-      this.landingCaptureSignatures.delete(session.internalId);
-    }
-    this.detachedFromTabIds.delete(session.internalId);
+    this.detachedSessionIds.delete(session.internalId);
     this.lastActiveByScope.set(projectId, session.internalId);
     // A restart reselects the user's chat once every chat is rebuilt; a rebuilt chat taking the selection meanwhile would receive the user's next message.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/877
@@ -1199,126 +1167,34 @@ export class AgentSessionManager {
     const scoped: AgentSession[] = [];
     for (const session of this.sessions.values()) {
       if (session.projectId !== projectId) continue;
-      if (this.detachedFromTabIds.has(session.internalId)) continue;
+      if (this.detachedSessionIds.has(session.internalId)) continue;
       scoped.push(session);
     }
     return scoped.length === 0 ? EMPTY_SESSIONS : scoped;
   }
 
   private getSessionIdsForScope(projectId: ProjectScopeId): string[] {
-    const ids: string[] = [];
-    for (const session of this.sessions.values()) {
-      if (session.projectId !== projectId) continue;
-      if (this.detachedFromTabIds.has(session.internalId)) continue;
-      ids.push(session.internalId);
-    }
-    return ids;
+    return this.getSessionsForScope(projectId).map((session) => session.internalId);
   }
 
-  async enterProject(projectId: ProjectScopeId): Promise<void> {
+  async startNewProjectChat(projectId: ProjectScopeId): Promise<void> {
     if (this.disposed) return;
-    if (projectId !== GLOBAL_SCOPE && !getCachedProjectRecordById(projectId)) {
+    if (!getCachedProjectRecordById(projectId)) {
       new Notice("This project no longer exists. Restore it to open its chats.");
       return;
     }
-    const current = this.getActiveSession();
-    if (
-      projectId === this.activeProjectId &&
-      current &&
-      current.projectId === projectId &&
-      current.getStatus() !== "closed"
-    ) {
-      return;
-    }
-
-    const previousActiveProjectId = this.activeProjectId;
-    const previousActiveSessionId = this.activeSessionId;
+    const previousProjectId = this.activeProjectId;
+    const previousSessionId = this.activeSessionId;
     const scopeSeq = this.setActiveScope(projectId);
-
-    if (projectId !== GLOBAL_SCOPE) {
-      const reusable = this.pickReusableLandingSession(projectId);
-      this.detachSessionsForProjectEntry(projectId, { includeEmpty: !reusable });
-      if (reusable) {
-        this.detachedFromTabIds.delete(reusable.internalId);
-        this.activeSessionId = reusable.internalId;
-        this.lastActiveByScope.set(projectId, reusable.internalId);
-        this.markSessionOpened(reusable);
-        this.notify();
-        this.touchProjectUsage(projectId);
-        return;
-      }
-      this.activeSessionId = null;
-      this.notify();
-      await this.spawnEnteredScopeOrRollback(
-        previousActiveProjectId,
-        previousActiveSessionId,
-        scopeSeq
-      );
-      this.touchProjectUsage(projectId);
-      return;
-    }
-
-    const restored = this.restoreScopeActiveSession(projectId);
-    if (restored) {
-      this.activeSessionId = restored.internalId;
-      this.lastActiveByScope.set(projectId, restored.internalId);
-      this.markSessionOpened(restored);
-      this.notify();
-      this.touchProjectUsage(projectId);
-      return;
-    }
-
     this.activeSessionId = null;
     this.notify();
-    await this.getOrCreateActiveSession();
+    try {
+      await this.getOrCreateActiveSession();
+    } catch (error) {
+      this.rollbackOptimisticScopeSwitch(previousProjectId, scopeSeq, previousSessionId);
+      throw error;
+    }
     this.touchProjectUsage(projectId);
-  }
-
-  private detachSessionsForProjectEntry(
-    projectId: ProjectScopeId,
-    opts: { includeEmpty: boolean }
-  ): void {
-    for (const session of this.sessions.values()) {
-      if (session.projectId !== projectId) continue;
-      if (session.getStatus() === "closed") continue;
-      if (!opts.includeEmpty && !session.hasUserVisibleMessages()) continue;
-      this.detachedFromTabIds.add(session.internalId);
-    }
-  }
-
-  private pickReusableLandingSession(projectId: ProjectScopeId): AgentSession | null {
-    const expected = this.currentLandingCaptureSignature(projectId);
-    if (projectId !== GLOBAL_SCOPE && !expected) return null;
-    const isReusable = (session: AgentSession): boolean =>
-      this.isReusableLandingShell(session, projectId) &&
-      !this.detachedFromTabIds.has(session.internalId) &&
-      (projectId === GLOBAL_SCOPE ||
-        this.landingCaptureSignatures.get(session.internalId) === expected);
-
-    const mruId = this.lastActiveByScope.get(projectId);
-    const mru = mruId ? this.sessions.get(mruId) : undefined;
-    if (mru && isReusable(mru)) return mru;
-
-    let fallback: AgentSession | null = null;
-    for (const session of this.sessions.values()) {
-      if (isReusable(session)) fallback = session;
-    }
-    return fallback;
-  }
-
-  private isReusableLandingShell(session: AgentSession, projectId: ProjectScopeId): boolean {
-    return (
-      session.projectId === projectId &&
-      this.isOpenSession(session) &&
-      (session.getStatus() === "idle" || session.getStatus() === "starting") &&
-      !session.hasUserVisibleMessages()
-    );
-  }
-
-  private currentLandingCaptureSignature(projectId: ProjectScopeId): string | null {
-    if (projectId === GLOBAL_SCOPE) return null;
-    const record = getCachedProjectRecordById(projectId);
-    return record ? getProjectLandingCaptureSignature(this.app, record) : null;
   }
 
   private async ensureScopeInstructions(
@@ -1343,44 +1219,11 @@ export class AgentSessionManager {
     void ProjectFileManager.getInstance(this.app).touchProjectLastUsed(projectId);
   }
 
-  async exitProject(): Promise<void> {
-    await this.enterProject(GLOBAL_SCOPE);
-  }
-
-  async openGlobalLanding(): Promise<void> {
-    await this.openProjectLanding(GLOBAL_SCOPE);
-  }
-
-  async openProjectLanding(projectId: ProjectScopeId): Promise<void> {
-    await this.enterProject(projectId);
-    if (this.activeProjectId !== projectId) return;
-    const active = this.getActiveSession();
-    if (active?.projectId === projectId && !active.hasUserVisibleMessages()) return;
-    // Repeated New chat clicks reuse the empty chat left behind instead of stacking another.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/803
-    const reusable = this.pickReusableLandingSession(projectId);
-    if (reusable) {
-      this.setActiveSession(reusable.internalId);
-      return;
-    }
-    await this.createSession(undefined, projectId);
-  }
-
   private parkActiveScope(): void {
     const active = this.getActiveSession();
     if (active && active.getStatus() !== "closed") {
       this.lastActiveByScope.set(active.projectId, active.internalId);
     }
-  }
-
-  private restoreScopeActiveSession(projectId: ProjectScopeId): AgentSession | null {
-    const mruId = this.lastActiveByScope.get(projectId);
-    if (mruId) {
-      const mru = this.sessions.get(mruId);
-      if (mru && this.isOpenSession(mru)) return mru;
-    }
-    const scoped = this.getSessionsForScope(projectId).filter((s) => this.isOpenSession(s));
-    return scoped.length > 0 ? scoped[scoped.length - 1] : null;
   }
 
   private setActiveScope(projectId: ProjectScopeId): number {
@@ -1392,30 +1235,14 @@ export class AgentSessionManager {
 
   private rollbackOptimisticScopeSwitch(
     previousProjectId: ProjectScopeId,
-    attemptedScopeVersion: number
+    attemptedScopeVersion: number,
+    previousSessionId = this.activeSessionId
   ): void {
     if (this.scopeSeq === attemptedScopeVersion) {
       this.activeProjectId = previousProjectId;
+      this.activeSessionId = previousSessionId;
       this.scopeSeq++;
       this.notify();
-    }
-  }
-
-  private async spawnEnteredScopeOrRollback(
-    previousProjectId: ProjectScopeId,
-    previousActiveSessionId: string | null,
-    attemptedScopeVersion: number
-  ): Promise<void> {
-    try {
-      await this.getOrCreateActiveSession();
-    } catch (err) {
-      if (this.scopeSeq === attemptedScopeVersion) {
-        this.activeProjectId = previousProjectId;
-        this.scopeSeq++;
-        this.activeSessionId = previousActiveSessionId;
-        this.notify();
-      }
-      throw err;
     }
   }
 
@@ -1805,9 +1632,8 @@ export class AgentSessionManager {
       this.promptedChatInputIds.delete(session.chatInputId);
     }
     this.chatUIStates.delete(id);
-    this.landingCaptureSignatures.delete(id);
     this.lastSeenProjectContentEpochBySession.delete(id);
-    this.detachedFromTabIds.delete(id);
+    this.detachedSessionIds.delete(id);
     if (this.lastActiveByScope.get(closedScope) === id) {
       this.lastActiveByScope.delete(closedScope);
     }
@@ -1834,7 +1660,7 @@ export class AgentSessionManager {
     if (session.projectId !== this.activeProjectId) {
       this.setActiveScope(session.projectId);
     }
-    this.detachedFromTabIds.delete(id);
+    this.detachedSessionIds.delete(id);
     this.activeSessionId = id;
     this.lastActiveByScope.set(session.projectId, id);
     this.markSessionOpened(session);
@@ -1926,7 +1752,7 @@ export class AgentSessionManager {
       if (loaded.label) created.setLabel(loaded.label);
     }
     if (options.projectId !== undefined) this.setActiveSession(created.internalId);
-    this.moveIntoTabSlot(created.internalId, oldIdx);
+    this.moveIntoSessionSlot(created.internalId, oldIdx);
     void this.closeSession(oldId).catch((e) =>
       logWarn(`[AgentMode] closeSession during replaceSessionInPlace failed`, e)
     );
@@ -1956,16 +1782,30 @@ export class AgentSessionManager {
   }
 
   async startNewChatInPlace(oldId: string, backendId?: BackendId): Promise<AgentSession> {
-    const oldIdx = Array.from(this.sessions.keys()).indexOf(oldId);
-    const created = await this.createSession(
-      backendId,
-      this.sessions.get(oldId)?.projectId ?? this.activeProjectId
+    const sessions = this.getSessions();
+    // A first draft has no saved row in All chats, so returning home is the only way back to it.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1153
+    let home = sessions.findLast(
+      (session) =>
+        session.internalId !== oldId &&
+        this.isOpenSession(session) &&
+        !session.hasUserVisibleMessages() &&
+        hasUnsentInput(this.drafts.get(session.chatInputId))
     );
-    this.moveIntoTabSlot(created.internalId, oldIdx);
-    // The chat New chat replaces leaves its tab as closing the tab would: a chat the user worked in keeps running, reachable from Recent chats.
+    if (home) {
+      this.setActiveSession(home.internalId);
+    } else {
+      const oldIdx = sessions.findIndex((session) => session.internalId === oldId);
+      home = await this.createSession(
+        backendId,
+        this.sessions.get(oldId)?.projectId ?? this.activeProjectId
+      );
+      this.moveIntoSessionSlot(home.internalId, oldIdx);
+    }
+    // A chat the user worked in keeps running after New chat, reachable from All chats.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/849
-    this.detachSessionFromTab(oldId);
-    return created;
+    this.detachSession(oldId);
+    return home;
   }
 
   async continueChatFrom(sourceId: string, messageId: string): Promise<AgentSession> {
@@ -2002,22 +1842,19 @@ export class AgentSessionManager {
     return this.loadSessionFromHistory(note);
   }
 
-  private moveIntoTabSlot(id: string, slot: number): void {
+  private moveIntoSessionSlot(id: string, slot: number): void {
     if (slot < 0) return;
-    this.moveMapEntry(this.sessions, id, slot);
-    this.moveMapEntry(this.chatUIStates, id, slot);
+    this.moveSession(id, slot);
     this.notify();
   }
 
-  private moveMapEntry<V>(map: Map<string, V>, key: string, targetIdx: number): void {
-    if (!map.has(key)) return;
-    const entries = Array.from(map.entries());
+  private moveSession(key: string, targetIdx: number): void {
+    const entries = Array.from(this.sessions.entries());
     const fromIdx = entries.findIndex(([k]) => k === key);
     if (fromIdx === -1 || fromIdx === targetIdx) return;
     const [entry] = entries.splice(fromIdx, 1);
     entries.splice(targetIdx, 0, entry);
-    map.clear();
-    for (const [k, v] of entries) map.set(k, v);
+    this.sessions = new Map(entries);
   }
 
   renameSession(id: string, label: string | null): void {
@@ -2064,10 +1901,6 @@ export class AgentSessionManager {
       return session;
     }
     return null;
-  }
-
-  getChatUIState(id: string): AgentChatUIState | null {
-    return this.chatUIStates.get(id) ?? null;
   }
 
   getActiveSession(): AgentSession | null {
@@ -2193,13 +2026,12 @@ export class AgentSessionManager {
     this.opts.copilotMcpServer?.dispose();
     this.sessions.clear();
     this.chatUIStates.clear();
-    this.landingCaptureSignatures.clear();
     this.lastSeenProjectContentEpochBySession.clear();
     this.activeSessionId = null;
     this.activeProjectId = GLOBAL_SCOPE;
     this.scopeSeq++;
     this.lastActiveByScope.clear();
-    this.detachedFromTabIds.clear();
+    this.detachedSessionIds.clear();
     this.firstSessionPromiseByScope.clear();
 
     const allBackends = Array.from(this.backends.values());
@@ -2287,7 +2119,7 @@ export class AgentSessionManager {
       // A chat its agent can no longer resume opens in a new, already selected session, so its unread state stays under the old one.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1059
       if (!resumed) this.markSessionOpened(session, loaded.sessionId);
-      this.absorbIntoEmptyActiveTab(session, previousActiveId);
+      this.absorbIntoEmptyChat(session, previousActiveId);
       this.notify();
     }
     return session;
@@ -2353,7 +2185,7 @@ export class AgentSessionManager {
     );
   }
 
-  private absorbIntoEmptyActiveTab(loaded: AgentSession, previousActiveId: string | null): void {
+  private absorbIntoEmptyChat(loaded: AgentSession, previousActiveId: string | null): void {
     if (!previousActiveId || previousActiveId === loaded.internalId) return;
     const previous = this.sessions.get(previousActiveId);
     // An empty chat holding unsent text is kept like any chat left with a draft, so opening a saved chat cannot discard it.
@@ -2362,11 +2194,10 @@ export class AgentSessionManager {
       return;
     const oldIdx = Array.from(this.sessions.keys()).indexOf(previousActiveId);
     if (oldIdx >= 0) {
-      this.moveMapEntry(this.sessions, loaded.internalId, oldIdx);
-      this.moveMapEntry(this.chatUIStates, loaded.internalId, oldIdx);
+      this.moveSession(loaded.internalId, oldIdx);
     }
     void this.closeSession(previousActiveId).catch((e) =>
-      logWarn(`[AgentMode] closing empty tab during history load failed`, e)
+      logWarn(`[AgentMode] closing empty chat during history load failed`, e)
     );
   }
 
@@ -2389,7 +2220,7 @@ export class AgentSessionManager {
     await this.opts.sessionIndex?.touch(backendId, sessionId);
     if (requestId === this.latestHistoryLoadRequestId) {
       this.setActiveSession(session.internalId);
-      this.absorbIntoEmptyActiveTab(session, previousActiveId);
+      this.absorbIntoEmptyChat(session, previousActiveId);
       this.notify();
     }
     return session;
@@ -2622,7 +2453,7 @@ export class AgentSessionManager {
     }
     this.sessions.set(session.internalId, session);
     this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
-    this.detachedFromTabIds.delete(session.internalId);
+    this.detachedSessionIds.delete(session.internalId);
     this.attachAutoSave(session);
     this.attachAttentionTracking(session);
     this.lastError = null;
@@ -3147,9 +2978,8 @@ export class AgentSessionManager {
         this.opts.copilotMcpServer?.disconnect(s.internalId);
         this.sessions.delete(s.internalId);
         this.chatUIStates.delete(s.internalId);
-        this.landingCaptureSignatures.delete(s.internalId);
         this.lastSeenProjectContentEpochBySession.delete(s.internalId);
-        this.detachedFromTabIds.delete(s.internalId);
+        this.detachedSessionIds.delete(s.internalId);
         if (this.lastActiveByScope.get(s.projectId) === s.internalId) {
           this.lastActiveByScope.delete(s.projectId);
         }
@@ -3159,7 +2989,7 @@ export class AgentSessionManager {
       if (this.activeSessionId && !this.sessions.has(this.activeSessionId)) {
         let next: AgentSession | undefined;
         for (const s of this.sessions.values()) {
-          if (!this.detachedFromTabIds.has(s.internalId)) {
+          if (!this.detachedSessionIds.has(s.internalId)) {
             next = s;
             break;
           }
@@ -3317,7 +3147,7 @@ export class AgentSessionManager {
             // https://github.com/logancyang/obsidian-copilot/issues/3319
             seedSelection: session.getState()?.model?.current,
             agentSlug: session.agentSlug ?? undefined,
-            detached: this.detachedFromTabIds.has(session.internalId),
+            detached: this.detachedSessionIds.has(session.internalId),
             recoveryMessages:
               session.getStatus() === "error" ? session.store.getDisplayMessages() : undefined,
             // A card that just connected a service is why the user reloads, and its outcome is still owed to the agent.
@@ -3381,7 +3211,7 @@ export class AgentSessionManager {
               rebuilt.loadDisplayMessages(replacement.recoveryMessages);
             }
             rebuilt.restoreChatStates(replacement.chatStates);
-            if (replacement.detached) this.detachedFromTabIds.add(rebuilt.internalId);
+            if (replacement.detached) this.detachedSessionIds.add(rebuilt.internalId);
             if (replacement.internalId === activeSessionId) reselectId = rebuilt.internalId;
           }
         }

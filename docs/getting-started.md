@@ -59,7 +59,7 @@ Try a concrete first request such as: “Review the unfinished tasks in this vau
 
 ### Keep Work Focused with Projects
 
-From the Copilot Chat home screen, open **Projects** and select **New project**. A project keeps its own instructions, reusable context, and chat history, so work for one client or topic stays together. See [Projects](projects.md) for supported context sources and setup.
+From the Copilot Chat home screen, choose **No project** or the current project name above the input, then **New project**. A project keeps its own instructions, reusable context, and chat history, so work for one client or topic stays together. See [Projects](projects.md) for supported context sources and setup.
 
 ### Share Skills Across Agents
 

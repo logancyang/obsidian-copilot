@@ -1,4 +1,3 @@
-import { HOME_GREETING } from "@/agentMode/ui/AgentHomeHeading";
 import { cn } from "@/lib/utils";
 import React from "react";
 
@@ -34,7 +33,7 @@ export function CopilotHomeFrame({
 export function CopilotHomeGreeting(): React.ReactElement {
   return (
     <div className="tw-px-1 tw-pb-3.5 tw-text-2xl tw-font-semibold tw-leading-[1.4] tw-text-normal">
-      {HOME_GREETING}
+      What can I do for you?
     </div>
   );
 }

@@ -501,11 +501,11 @@ describe("plusUtils", () => {
       expect(hasVerifiedFeature("multi_agent")).toBe(false);
     });
 
-    it("keeps granting the features it knows when the token also carries names this version does not, such as navigator and navigation_v2, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", async () => {
+    it("keeps granting the features it knows when the token also carries names this version does not, such as navigator and future_feature, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", async () => {
       await verifySessionFeatures([
         "multi_agent",
         "navigator",
-        "navigation_v2",
+        "future_feature",
         "connectors",
         "custom_agents",
         "miyo_note_search",

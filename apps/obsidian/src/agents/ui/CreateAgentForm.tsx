@@ -243,11 +243,11 @@ export function CreateAgentForm({
             {nameTaken ? (
               <FieldError>{nameTaken}</FieldError>
             ) : (
-              // Names have no length limit, but tabs cut them short.
+              // The teammate menu truncates long names even though the form accepts them.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/939
               [...trimmedName].length > LONG_NAME_LENGTH && (
                 <div className="tw-text-ui-smaller tw-text-muted">
-                  Long names get cut off in tabs.
+                  Long names get cut off in the teammate menu.
                 </div>
               )
             )}

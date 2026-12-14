@@ -443,6 +443,14 @@ export const MiyoNotSetUpOnMobile: StoryObj<CopilotSearchDialogProps> = {
   render: () => <SizedSetupDialog remote />,
 };
 
+export const AllWithoutNoteSearch: StoryObj<CopilotSearchDialogProps> = {
+  args: {
+    ...homeArgs("all", "launch", LAUNCH_GROUPS.slice(1), LAUNCH_CHATS[0]),
+    placeholder: "Search chats, actions and more...",
+    showNotes: false,
+  },
+};
+
 export const NewHomeAllNothingTyped: StoryObj<CopilotSearchDialogProps> = {
   args: homeArgs("all", "", [
     { heading: "Recently edited", content: { notes: RECENTLY_EDITED } },

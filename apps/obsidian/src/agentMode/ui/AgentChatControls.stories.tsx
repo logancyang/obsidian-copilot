@@ -4,7 +4,6 @@ import { QueuedMessageList } from "@/agentMode/ui/QueuedMessageList";
 import { RunningTasksIndicator } from "@/agentMode/ui/RunningTasksIndicator";
 import { makeCommandTask, makeTask } from "@/agentMode/ui/testing/taskFixtures";
 import type { ChatBookmarkState } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
@@ -12,15 +11,6 @@ import React, { useEffect, useRef } from "react";
 type AgentChatControlsProps = React.ComponentProps<typeof AgentChatControls>;
 
 const TIMESTAMP = new Date("2026-10-12T09:30:00-07:00");
-const CHAT_HISTORY: ChatHistoryItem[] = [
-  {
-    id: "chats/agent__Plan the Q4 roadmap.md",
-    title: "Plan the Q4 roadmap",
-    createdAt: TIMESTAMP,
-    lastAccessedAt: TIMESTAMP,
-  },
-];
-
 const withBookmarkState = (state: ChatBookmarkState): Partial<AgentChatControlsProps> => ({
   getChatBookmarkState: async () => state,
   onCopyChatLink: () => undefined,
@@ -36,7 +26,7 @@ function ControlsStory({
   useEffect(() => {
     if (!openMoreActions) return;
     rootRef.current
-      ?.querySelector('button[title="More actions"]')
+      ?.querySelector('button[aria-label="More actions"]')
       ?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
   }, [openMoreActions]);
 
@@ -53,12 +43,9 @@ const meta = {
   title: "Agent Mode/Chat Controls",
   component: ControlsStory,
   args: {
-    onNewChat: () => undefined,
+    onRenameChat: () => undefined,
+    onShutDownChat: () => undefined,
     onSaveAsNote: () => undefined,
-    chatHistoryItems: CHAT_HISTORY,
-    onLoadChat: async () => {},
-    onUpdateChatTitle: async () => {},
-    onDeleteChat: async () => {},
     onSetChatBookmarked: async () => {},
     onOpenChatNote: () => undefined,
     onReportError: () => undefined,
@@ -71,22 +58,13 @@ const meta = {
     ),
     ...withBookmarkState("not-bookmarked"),
   },
-  parameters: { gallery: { host: "popover", layout: "padded" } },
+  parameters: { gallery: { host: "leaf", layout: "padded" } },
 } satisfies Meta<AgentChatControlsProps & { openMoreActions?: boolean }>;
 export default meta;
 
 type Story = StoryObj<AgentChatControlsProps & { openMoreActions?: boolean }>;
 
 export const Bar: Story = {};
-
-export const WithNewChatInTopBar: Story = {
-  args: {
-    onNewChat: undefined,
-    chatHistoryItems: undefined,
-    onRenameChat: () => undefined,
-    onShutDownChat: () => undefined,
-  },
-};
 
 export const MoreActions: Story = {
   args: { openMoreActions: true },

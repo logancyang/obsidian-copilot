@@ -2,7 +2,6 @@ import { AgentFace } from "@/agents/ui/AgentFace";
 import { render } from "@testing-library/react";
 import React from "react";
 
-const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/938";
 const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 
 describe("AgentFace", () => {
@@ -17,25 +16,6 @@ describe("AgentFace", () => {
       expect(face.className).toContain("tw-rounded-full");
       expect(face.className).toContain("tw-size-7");
       expect(face.className).toContain("tw-mb-1");
-    });
-
-    it(`draws a spinning ring around the face while its chat runs, keeping the face visible (${ISSUE})`, () => {
-      const { container } = render(
-        <AgentFace src="face:leo" size="xs" running className="group-hover:tw-hidden" />
-      );
-
-      const wrapper = container.firstElementChild as HTMLElement;
-      expect(wrapper.className).toContain("group-hover:tw-hidden");
-      expect(wrapper.querySelector("img")?.getAttribute("src")).toBe("face:leo");
-      expect(wrapper.querySelector('[data-agent-face-ring="running"]')?.className).toContain(
-        "tw-animate-spin"
-      );
-    });
-
-    it("draws no running ring while the chat is idle", () => {
-      const { container } = render(<AgentFace src="face:leo" size="xs" />);
-
-      expect(container.querySelector('[data-agent-face-ring="running"]')).toBeNull();
     });
 
     it(`greys a locked agent's face and puts a lock on its corner (${LOCKED_ISSUE})`, () => {
@@ -57,16 +37,6 @@ describe("AgentFace", () => {
       const face = container.querySelector("img") as HTMLImageElement;
       expect(face.className).toContain("tw-size-9");
       expect(face.className).toContain("tw-outline-[3px]");
-      expect(face.className).toContain("tw-outline-[color:var(--interactive-accent)]");
-    });
-
-    it(`rings a selected 42px row face 2px wide so the ring stays clear of the next face (https://github.com/Brevilabs/obsidian-copilot-private/issues/588)`, () => {
-      const { container } = render(<AgentFace src="face:maya" size="roster" selected />);
-
-      const face = container.querySelector("img") as HTMLImageElement;
-      expect(face.className).toContain("tw-size-[42px]");
-      expect(face.className).toContain("tw-outline-2");
-      expect(face.className).not.toContain("tw-outline-[3px]");
       expect(face.className).toContain("tw-outline-[color:var(--interactive-accent)]");
     });
 
