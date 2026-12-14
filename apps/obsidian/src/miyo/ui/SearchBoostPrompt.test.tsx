@@ -1,0 +1,21 @@
+import { SearchBoostPrompt } from "@/miyo/ui/SearchBoostPrompt";
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+
+const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1143";
+describe("SearchBoostPrompt", () => {
+  describe("SearchBoostPrompt()", () => {
+    it(`offers an upgrade without a way to submit note data for free users (${ISSUE})`, () => {
+      const onEnable = jest.fn(),
+        onClose = jest.fn();
+      render(<SearchBoostPrompt plus={false} onEnable={onEnable} onClose={onClose} />);
+      expect(screen.getByRole("link", { name: "Upgrade to Plus" }).getAttribute("href")).toContain(
+        "/pricing"
+      );
+      expect(screen.queryByRole("button", { name: "Turn on AI boost" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Keep off" }));
+      expect(onClose).toHaveBeenCalled();
+      expect(onEnable).not.toHaveBeenCalled();
+    });
+  });
+});

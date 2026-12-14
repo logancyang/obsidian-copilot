@@ -1,7 +1,7 @@
 import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
 import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
 import { cn } from "@/lib/utils";
-import { Archive, CircleX, File, LoaderCircle, Search } from "lucide-react";
+import { Archive, CircleX, File, LoaderCircle, Search, Sparkles, Info } from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
@@ -16,8 +16,6 @@ export const COPILOT_SEARCH_TYPES: readonly { type: CopilotSearchType; label: st
   { type: "teammates", label: "Teammates" },
   { type: "projects", label: "Projects" },
 ];
-
-const SEARCH_TYPES_WITHOUT_NOTES = COPILOT_SEARCH_TYPES.filter(({ type }) => type !== "notes");
 
 export interface CopilotSearchRow {
   readonly id: string;
@@ -84,7 +82,7 @@ export interface CopilotSearchDialogProps {
   groups?: readonly CopilotSearchGroup[];
   previewEntry?: CopilotSearchEntry | null;
   type?: CopilotSearchType;
-  showNotes?: boolean;
+  boost?: { enabled: boolean; onClick: () => void };
   onTypeChange?: (type: CopilotSearchType) => void;
 }
 
@@ -333,12 +331,12 @@ function EntryPreview({ entry }: { entry: CopilotSearchEntry }) {
 }
 
 interface TypeRowProps {
-  types: typeof COPILOT_SEARCH_TYPES;
   type: CopilotSearchType;
   onTypeChange: (type: CopilotSearchType) => void;
 }
 
-function TypeRow({ types, type, onTypeChange }: TypeRowProps) {
+function TypeRow({ type, onTypeChange }: TypeRowProps) {
+  const types = COPILOT_SEARCH_TYPES;
   const labelId = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const pickBeside = (index: number, step: number) => {
@@ -413,7 +411,7 @@ export function CopilotSearchDialog({
   onChoose,
   groups,
   previewEntry = null,
-  showNotes = true,
+  boost,
   type,
   onTypeChange,
 }: CopilotSearchDialogProps) {
@@ -496,14 +494,28 @@ export function CopilotSearchDialog({
             />
           </button>
         )}
+        {boost && (
+          <button
+            type="button"
+            aria-pressed={boost.enabled}
+            onClick={boost.onClick}
+            className={cn(
+              "clickable-icon tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-small",
+              boost.enabled
+                ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-font-medium tw-text-accent"
+                : "tw-text-muted hover:tw-text-normal"
+            )}
+          >
+            <Sparkles
+              aria-hidden="true"
+              className={cn("tw-size-3.5", boost.enabled && "tw-fill-current tw-text-accent")}
+            />
+            {boost.enabled ? "AI boost" : "AI boost is off"}
+            {!boost.enabled && <Info aria-hidden="true" className="tw-size-3.5" />}
+          </button>
+        )}
       </SearchBar>
-      {type && onTypeChange && (
-        <TypeRow
-          types={showNotes ? COPILOT_SEARCH_TYPES : SEARCH_TYPES_WITHOUT_NOTES}
-          type={type}
-          onTypeChange={onTypeChange}
-        />
-      )}
+      {type && onTypeChange && <TypeRow type={type} onTypeChange={onTypeChange} />}
       <div className="tw-flex tw-min-h-0 tw-flex-1">
         <div
           onScroll={(event) => {

@@ -10,19 +10,24 @@ Use **↑** and **↓** to highlight a result, **Enter** to choose it, and **Esc
 
 ## Searching notes
 
-**Notes** is a Supporter preview. Without preview access, the Notes tab and note results stay hidden even if you have Miyo. You can use the other search types without installing Miyo.
+Choose **Notes** to see recently edited files or search for a note. **All** also includes note results.
 
-With preview access, choose **Download Miyo** or **Set up in Copilot** in the Notes section to [connect Miyo](miyo-setup.md). Once connected, **All** and **Notes** show recently edited files before you type. On mobile, Copilot search only searches notes and requires preview access and a [remote Miyo connection](miyo-remote-setup.md).
+- **Without Miyo**, desktop search matches file names even with small typing mistakes. After a short pause, searches of two or more characters also look for the exact text in Markdown notes, ignoring case. File name matches come first, with up to 50 results in total. This runs on your device. Scanning a large vault can take time.
+- **With Miyo**, you can search by meaning as well as by file name. To get started, choose **Download Miyo** or **Set up in Copilot** in the Notes tab and [connect Miyo](miyo-setup.md). On mobile, Copilot search only searches notes and needs a [remote Miyo connection](miyo-remote-setup.md).
 
-**AI boost runs automatically in the preview.** Even if you're looking for a chat, typing in **All** can send your query and note excerpts for scoring. To search only chats on your device, select **Chats** before typing.
+## Turn AI boost on or off
+
+AI boost is optional and **off by default**. With Miyo connected, choose **AI boost is off** in the search bar in **All** or **Notes**. Copilot explains what it sends before you decide. If you have Plus, choose **Turn on AI boost** to apply it to your current search and future note searches. Otherwise, you can choose **Upgrade to Plus**. Buying Plus alone leaves boost off.
+
+To stop scoring, select **AI boost** with the colored star. The label changes to **AI boost is off**. Your choice applies to this vault on this device. You can keep searching with Miyo either way.
 
 ## What gets shared
 
-On desktop, **Chats**, **Actions**, **Teammates** and **Projects** search on your device. When you search in one of those tabs, Copilot skips note search and AI boost.
+**Chats**, **Actions**, **Teammates** and **Projects** search on your device. Pick the specific tab before typing if you want to skip note search. **All** searches notes too, even if you were looking for a chat.
 
-With note search connected, **All** and **Notes** send your search text to your configured Miyo server. This can be a local server on your device or a remote server. **Even with local Miyo, AI boost uses a separate online service.**
+With Miyo connected, **All** and **Notes** send your search text to your configured Miyo server. That server can be on your device or remote. With AI boost off, Copilot sends no query or note content to Brevilabs for ranking.
 
-When you pause typing with at least three characters and there are matches, Copilot sends your search text, the current date and time, and details of up to 25 matching files to Brevilabs. Brevilabs uses TypeSafe AI’s Jev to score those matches. This can happen before you press **Enter** or open a file.
+**With AI boost on**, even local Miyo searches use a separate online service for scoring. After you pause typing with at least three characters and there are matches, Copilot sends your search text, the current date and time, and details of up to 25 matching files to Brevilabs. Brevilabs uses TypeSafe AI’s Jev to score the matches. This can happen before you press **Enter** or open a file.
 
 | Information         | What AI boost receives                                                          |
 | ------------------- | ------------------------------------------------------------------------------- |
@@ -31,12 +36,12 @@ When you pause typing with at least three characters and there are matches, Copi
 | Markdown text       | The first 1,000 characters after the properties, even if the match is elsewhere |
 | Matching passage    | Up to 1,000 characters from the matching part of a top Miyo result              |
 
-For a short note, the excerpt can include the entire text. The preview has no separate switch for AI boost. To avoid sending note content for scoring, use a specific non-note tab or Obsidian’s built-in Search for notes.
+For a short note, the excerpt can include the entire text. Turning off AI boost stops future requests. It cannot recall information already sent.
 
 ## How results are ranked
 
-Copilot combines Miyo’s results with up to 50 fuzzy file name matches from Obsidian. Each list contributes equally by position. A file found in both gets credit for both positions. Obsidian’s excluded files stay hidden.
+When Miyo is connected, Copilot combines Miyo’s results with up to 50 fuzzy file name matches from Obsidian. Each list contributes equally by position. A file found in both gets credit for both positions. Obsidian’s excluded files stay hidden.
 
-AI boost considers up to 20 Miyo matches and five file name matches, counting each file once. When scoring succeeds, Copilot shows scored results in order of relevance. Green means 80% or higher and yellow means 40% to 79%. Desktop search hides results below 10%. For shorter queries or when scoring fails, you see the combined results without percentages.
+When enabled, AI boost considers up to 20 Miyo matches and five file name matches, counting each file once. When scoring succeeds, Copilot shows scored results in order of relevance. Green means 80% or higher and yellow means 40% to 79%. Desktop search hides results below 10%. For shorter queries or when scoring fails, you see the combined results without percentages.
 
 While results update, the list dims and **Enter** waits. In a wide window the highlighted file appears on the right. Click or press **Enter** to open it, or **Cmd/Ctrl+Enter** to open it in a new tab.

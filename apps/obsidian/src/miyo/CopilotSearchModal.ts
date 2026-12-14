@@ -1,4 +1,6 @@
 import { FULL_BLEED_MODAL_CLASS } from "@/components/modals/ReactModal";
+import { SearchBoostModal } from "@/miyo/SearchBoostModal";
+import { BOOST_KEY, canBoost, isBoostEnabled } from "@/miyo/searchBoost/access";
 import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import {
@@ -55,11 +57,16 @@ export interface NoteBooster {
   logOpened(file: TFile): void;
 }
 
-export interface NoteSearch {
-  readonly search: (query: string) => Promise<readonly NoteMatch[]>;
-  readonly booster: NoteBooster;
-  readonly recentFiles: readonly NoteMatch[];
-}
+export type NoteSearch = { readonly recentFiles: readonly NoteMatch[] } & (
+  | {
+      readonly search: (query: string) => Promise<readonly NoteMatch[]>;
+      readonly booster: NoteBooster;
+    }
+  | {
+      readonly search: (query: string, signal: AbortSignal) => Promise<readonly NoteMatch[]>;
+      readonly booster: null;
+    }
+);
 
 export interface CopilotSearchHome {
   chats(query: string): readonly CopilotSearchEntry[];
@@ -135,21 +142,15 @@ export class CopilotSearchModal extends Modal {
   private settled: Promise<void> = Promise.resolve();
   private wake: () => void = ignore;
   private shown: ShownList;
-  private readonly noteSearch: NoteSearch | null;
-  private readonly showNotes: boolean;
+  private scan?: AbortController;
 
   constructor(
     app: App,
-    notes: NoteSearch | "setup" | null,
+    private readonly noteSearch: NoteSearch,
     private readonly home: CopilotSearchHome | null = null,
     private type: CopilotSearchType = "all"
   ) {
     super(app);
-    // A missing preview must hide even recent files and Miyo setup, which would otherwise promise unavailable note search.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-    this.noteSearch = notes === "setup" ? null : notes;
-    this.showNotes = notes !== null;
-    if (!this.showNotes && type === "notes") this.type = "all";
     this.rows = this.recentFiles;
     this.rowViews = this.rows.map(toRow);
     this.shown = this.listShown();
@@ -186,7 +187,6 @@ export class CopilotSearchModal extends Modal {
     this.wantedQuery = wanted;
     this.shownQuery = null;
     this.dropPendingWork();
-    if (!this.noteSearch) return this.searchWantedQuery();
     // A keystroke that returned to the query Miyo was still answering cancelled that query's pause and left its list loading, so the pause restarts with every keystroke.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
     this.settled = new Promise((done) => {
@@ -197,7 +197,7 @@ export class CopilotSearchModal extends Modal {
 
   private searchWantedQuery(): Promise<void> {
     const noteSearch = this.noteSearch;
-    if (!this.wantedQuery || !noteSearch) {
+    if (!this.wantedQuery) {
       this.keepNotes(this.recentFiles, COPILOT_SEARCH_PROMPT, COPILOT_SEARCH_RECENTS_LABEL);
       this.showList();
       return Promise.resolve();
@@ -218,11 +218,14 @@ export class CopilotSearchModal extends Modal {
   private pickType(type: CopilotSearchType): void {
     if (type === this.type) return;
     this.type = type;
+    if (!this.searchesNotes) {
+      this.dropPendingWork();
+    }
     void this.searchWantedQuery();
   }
 
   private get recentFiles(): readonly NoteMatch[] {
-    return this.noteSearch?.recentFiles ?? EMPTY_MIYO_NOTE_MATCHES;
+    return this.noteSearch.recentFiles;
   }
 
   private get searchesNotes(): boolean {
@@ -256,15 +259,17 @@ export class CopilotSearchModal extends Modal {
     };
     if (this.type === "notes") {
       addNotes(null);
+      // Keep setup out of All so it never pushes down local results.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+      if (!this.noteSearch.booster)
+        groups.push({ heading: null, content: { miyoSetup: this.miyoSetup() } });
     } else if (this.type !== "all") {
       addEntries(
         query ? null : this.type === "chats" ? "Recent chats" : null,
         home[this.type](query)
       );
     } else {
-      // Notes lead All, but Miyo's setup opens nothing and is waited on by nothing, so it comes last.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-      if (this.noteSearch) addNotes("Notes", query ? ALL_MATCHES_SHOWN : ALL_RECENT_NOTES_SHOWN);
+      addNotes("Notes", query ? ALL_MATCHES_SHOWN : ALL_RECENT_NOTES_SHOWN);
       if (query) {
         for (const [type, heading] of ENTRY_GROUPS) {
           addEntries(heading, home[type](query).slice(0, ALL_MATCHES_SHOWN));
@@ -273,7 +278,6 @@ export class CopilotSearchModal extends Modal {
         addEntries("Recent chats", home.chats("").slice(0, ALL_RECENT_CHATS_SHOWN));
         addEntries("Actions", home.actions(""));
       }
-      if (this.showNotes && !this.noteSearch) addNotes("Notes");
     }
     return { groups, options };
   }
@@ -282,9 +286,6 @@ export class CopilotSearchModal extends Modal {
     heading: string | null,
     shownCount: number
   ): { group: CopilotSearchGroup; notes: readonly NoteMatch[] } | null {
-    if (!this.noteSearch) {
-      return { group: { heading, content: { miyoSetup: this.miyoSetup() } }, notes: [] };
-    }
     // Only a score says a note is unrelated, so a note AI boost failed to score stays listed as it is today.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
     const notes = this.rows.filter((row) => !scoredUnderCut(row)).slice(0, shownCount);
@@ -322,12 +323,13 @@ export class CopilotSearchModal extends Modal {
     this.root?.render(
       createElement(CopilotSearchDialog, {
         query: this.query,
-        showNotes: this.showNotes,
-        placeholder: !this.home
-          ? COPILOT_SEARCH_PLACEHOLDER
-          : !this.showNotes && this.type === "all"
-            ? "Search chats, actions and more..."
-            : COPILOT_SEARCH_TYPE_PLACEHOLDERS[this.type],
+        boost:
+          this.noteSearch.booster && this.searchesNotes
+            ? { enabled: isBoostEnabled(this.app), onClick: () => this.toggleBoost() }
+            : undefined,
+        placeholder: this.home
+          ? COPILOT_SEARCH_TYPE_PLACEHOLDERS[this.type]
+          : COPILOT_SEARCH_PLACEHOLDER,
         rows: this.rowViews,
         heading: this.heading,
         activeIndex: this.activeIndex,
@@ -345,6 +347,20 @@ export class CopilotSearchModal extends Modal {
         onTypeChange: (type) => this.pickType(type),
       })
     );
+  }
+
+  private toggleBoost(): void {
+    const apply = (enabled: boolean) => {
+      if (enabled && !canBoost()) return;
+      this.app.saveLocalStorage(BOOST_KEY, enabled);
+      this.dropPendingWork();
+      this.shownQuery = null;
+      void this.searchWantedQuery();
+    };
+    // Disabling must stop a pending score immediately. Enabling always requires a separate privacy decision.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+    if (isBoostEnabled(this.app)) apply(false);
+    else new SearchBoostModal(this.app, canBoost(), () => apply(true)).open();
   }
 
   private updatePreview(row: NoteMatch | null): void {
@@ -390,7 +406,7 @@ export class CopilotSearchModal extends Modal {
       row.run(this.containerEl.win);
       return;
     }
-    this.noteSearch?.booster.logOpened(row.file);
+    this.noteSearch.booster?.logOpened(row.file);
     this.app.workspace
       .getLeaf(Keymap.isModEvent(evt))
       .openFile(row.file)
@@ -434,7 +450,7 @@ export class CopilotSearchModal extends Modal {
         if (!query || !this.searchesNotes) return;
         try {
           const rows = await this.rankNotes(noteSearch, query);
-          if (query !== this.wantedQuery) continue;
+          if (query !== this.wantedQuery || this.scan?.signal.aborted) continue;
           this.shownQuery = query;
           return this.show(rows, COPILOT_SEARCH_NO_MATCHES);
         } catch (error) {
@@ -456,16 +472,23 @@ export class CopilotSearchModal extends Modal {
     }
   }
 
-  private async rankNotes(
-    { search, booster }: NoteSearch,
-    query: string
-  ): Promise<readonly NoteMatch[]> {
+  private async rankNotes(noteSearch: NoteSearch, query: string): Promise<readonly NoteMatch[]> {
+    const { search, booster } = noteSearch;
+    // Wait for a typing pause before scanning the vault, and abandon a stale scan when the user moves on.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+    if (!booster) {
+      this.scan = new AbortController();
+      await this.untilQueryChanges(this.settled);
+      if (this.scan.signal.aborted) return EMPTY_MIYO_NOTE_MATCHES;
+      return search(query, this.scan.signal);
+    }
     const startedAt = Date.now();
     const matches = await search(query);
     if (query !== this.wantedQuery) return matches;
     const miyoLatencyMs = Date.now() - startedAt;
-    // Showing Miyo's order and then re-sorting it moved rows under the user, and a short query's list showing at once made the first query's list change twice, so every query's list waits for the typing to settle.
+    // When boost is enabled, moving rows under the user as scoring finishes makes it easy to open the wrong file.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
+    if (!isBoostEnabled(this.app)) return matches;
     await this.untilQueryChanges(this.settled);
     if (query !== this.wantedQuery) return matches;
     // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
@@ -477,7 +500,13 @@ export class CopilotSearchModal extends Modal {
     });
     // An empty list or a query this short gives AI boost nothing useful to rank, so it shows in Miyo's order.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    if (matches.length === 0 || query.length < AI_BOOST_MIN_QUERY_LENGTH) return matches;
+    if (
+      !this.searchesNotes ||
+      !isBoostEnabled(this.app) ||
+      matches.length === 0 ||
+      query.length < AI_BOOST_MIN_QUERY_LENGTH
+    )
+      return matches;
     return (await this.untilQueryChanges(booster.rerank(query, matches))) ?? matches;
   }
 
@@ -492,9 +521,11 @@ export class CopilotSearchModal extends Modal {
 
   private dropPendingWork(): void {
     window.clearTimeout(this.settleTimer);
+    this.settled = Promise.resolve();
     this.wake();
+    this.scan?.abort();
     // A boost waiting for the call in flight would still send its query after a newer query or a closed dialog.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
-    this.noteSearch?.booster.cancel();
+    this.noteSearch.booster?.cancel();
   }
 }

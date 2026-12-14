@@ -1,5 +1,4 @@
-import { FullBleedReactModal, ReactModal } from "@/components/modals/ReactModal";
-import { SupporterPreviewUpsell } from "@/components/modals/SupporterPreviewUpsell";
+import { FullBleedReactModal } from "@/components/modals/ReactModal";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import {
   COPILOT_SEARCH_PLACEHOLDER,
@@ -10,39 +9,15 @@ import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
 import { AiBooster, type RerankClient } from "@/miyo/searchBoost/reranker";
 import {
   createCopilotSearch,
+  createLocalSearch,
   indexSearchableFiles,
   recentlyEditedFiles,
 } from "@/miyo/searchNotesWithMiyo";
 import { CopilotSearchSetupDialog, type CopilotSearchType } from "@/miyo/ui/CopilotSearchDialog";
-import { ensureEntitlement, hasVerifiedFeature } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { type App, Platform } from "obsidian";
 import { createElement, type ReactElement } from "react";
-
-export const COPILOT_SEARCH_UPSELL_TITLE = "Copilot search is a preview for Supporters";
-
-const COPILOT_SEARCH_POINTS = [
-  "Type an idea, a question, or a half-remembered phrase",
-  "Open any match in the current tab or a new one",
-  "Searches only this vault, through your own Miyo",
-];
-
-export class CopilotSearchUpsellModal extends ReactModal {
-  constructor(app: App) {
-    super(app, COPILOT_SEARCH_UPSELL_TITLE);
-  }
-
-  protected renderContent(close: () => void): ReactElement {
-    return createElement(SupporterPreviewUpsell, {
-      description:
-        "Find a note by what it is about, even when you can't remember its name or the words in it. Miyo lists the matching notes, most relevant first.",
-      points: COPILOT_SEARCH_POINTS,
-      medium: "miyo_note_search_dialog",
-      onClose: close,
-    });
-  }
-}
 
 export class CopilotSearchSetupModal extends FullBleedReactModal {
   constructor(app: App) {
@@ -70,32 +45,25 @@ export async function openCopilotSearch(
   home: CopilotSearchHome | null = null,
   type: CopilotSearchType = "all"
 ): Promise<void> {
-  // Desktop search works offline without the preview. Only Notes can send queries and note excerpts for scoring.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-  if (home && !hasVerifiedFeature("miyo_note_search")) {
-    new CopilotSearchModal(app, null, home, type).open();
-    return;
-  }
-  const unlocked = await ensureEntitlement(app, "miyo_note_search", () =>
-    hasVerifiedFeature("miyo_note_search")
-  );
-  if (!unlocked) {
-    new CopilotSearchUpsellModal(app).open();
-    return;
-  }
-  // Copilot search finds notes through Miyo, so without it the dialog guides the user to set Miyo up instead of searching.
+  const miyo = shouldUseMiyo(getSettings());
+  // The mobile command has no desktop search sources and needs a remote Miyo connection.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-  if (!shouldUseMiyo(getSettings())) {
-    if (home) new CopilotSearchModal(app, "setup", home, type).open();
-    else new CopilotSearchSetupModal(app).open();
+  if (!home && !miyo) {
+    new CopilotSearchSetupModal(app).open();
     return;
   }
   const files = indexSearchableFiles(app);
   new CopilotSearchModal(
     app,
     {
-      search: createCopilotSearch(app, files),
-      booster: new AiBooster(app, files, rerankClient),
+      // Without Miyo the vault stays searchable and no remote scoring is available.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+      ...(miyo
+        ? {
+            search: createCopilotSearch(app, files),
+            booster: new AiBooster(app, files, rerankClient),
+          }
+        : { search: createLocalSearch(app, files), booster: null }),
       recentFiles: recentlyEditedFiles(files.files),
     },
     home,

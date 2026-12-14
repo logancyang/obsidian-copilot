@@ -329,6 +329,8 @@ function homeArgs(
   return {
     type,
     onTypeChange: () => undefined,
+    boost:
+      type === "notes" || type === "all" ? { enabled: true, onClick: () => undefined } : undefined,
     placeholder: placeholders[type],
     query,
     groups,
@@ -443,11 +445,16 @@ export const MiyoNotSetUpOnMobile: StoryObj<CopilotSearchDialogProps> = {
   render: () => <SizedSetupDialog remote />,
 };
 
-export const AllWithoutNoteSearch: StoryObj<CopilotSearchDialogProps> = {
+export const BoostOff: StoryObj<CopilotSearchDialogProps> = {
   args: {
-    ...homeArgs("all", "launch", LAUNCH_GROUPS.slice(1), LAUNCH_CHATS[0]),
-    placeholder: "Search chats, actions and more...",
-    showNotes: false,
+    ...homeArgs("all", "launch", [
+      {
+        heading: "Notes",
+        content: { notes: LAUNCH_NOTES.map((row) => ({ ...row, score: null })) },
+      },
+      ...LAUNCH_GROUPS.slice(1),
+    ]),
+    boost: { enabled: false, onClick: () => undefined },
   },
 };
 
@@ -529,18 +536,12 @@ export const NewHomeProjects: StoryObj<CopilotSearchDialogProps> = {
 };
 
 export const NewHomeMiyoNotSetUp: StoryObj<CopilotSearchDialogProps> = {
-  args: homeArgs(
-    "all",
-    "launch",
-    [...LAUNCH_GROUPS.slice(1), { heading: "Notes", content: MIYO_SETUP }],
-    LAUNCH_CHATS[0]
-  ),
-};
-
-export const NewHomeMiyoNotSetUpUnderNotes: StoryObj<CopilotSearchDialogProps> = {
   args: {
-    ...homeArgs("notes", "launch", [{ heading: null, content: MIYO_SETUP }]),
-    mountPreview: null,
+    ...homeArgs("notes", "launch", [
+      { heading: null, content: { notes: LAUNCH_NOTES.map((row) => ({ ...row, score: null })) } },
+      { heading: null, content: MIYO_SETUP },
+    ]),
+    boost: undefined,
   },
 };
 
