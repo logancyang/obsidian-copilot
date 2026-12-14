@@ -470,6 +470,7 @@ describe("AgentProfile", () => {
         selected: null,
         select: jest.fn(async () => {}),
         switching: false,
+        defaultSlug: null,
         needsSetup,
         gate,
         newAgent: undefined,
