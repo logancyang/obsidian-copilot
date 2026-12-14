@@ -42,21 +42,11 @@ describe("AgentDeleteModal", () => {
       renderForm();
 
       const chats = screen.getByText(
-        "23 chats with Coco will be archived, not deleted. You can find them under View archived."
+        "23 chats with Coco will be archived, not deleted. You can find them under Archive."
       );
       expect(chats.closest("ul")).toBeNull();
       expect(
         screen.getByText("What Coco said in chats with other teammates stays there.")
-      ).not.toBeNull();
-    });
-
-    it(`names Archive as where the chats go when the dialog opens from the new Copilot home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)`, () => {
-      renderForm({ archivedPlace: "Archive" });
-
-      expect(
-        screen.getByText(
-          "23 chats with Coco will be archived, not deleted. You can find them under Archive."
-        )
       ).not.toBeNull();
     });
 
@@ -71,7 +61,7 @@ describe("AgentDeleteModal", () => {
       expect(screen.queryByText("Coco's face")).toBeNull();
       expect(
         screen.getByText(
-          "1 chat with Coco will be archived, not deleted. You can find it under View archived."
+          "1 chat with Coco will be archived, not deleted. You can find it under Archive."
         )
       ).not.toBeNull();
     });

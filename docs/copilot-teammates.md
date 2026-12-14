@@ -4,16 +4,14 @@ A teammate is an AI helper you set up for one kind of work, such as running your
 
 ![Two teammates answer the same question: Nora with family plans, Kai with client work](https://images.brevilabs.com/newsletters/2026-11-copilot-teammates/personal-business-apart-8267aacb.png)
 
-Copilot Teammates is a preview for Supporters and works in Copilot Chat on desktop. Without a Supporter license, **New** on the start screen shows a lock; click it to see plans or enter your license key.
+Copilot Teammates requires Plus and works in Copilot Chat on desktop. Without a Plus license, choose **Add a teammate** or **New teammate** to see plans or enter your license key. Choose a locked teammate to see its profile.
 
 ## Make a teammate yourself
 
-1. Open Copilot Chat. On the start screen, click **New** (**+**) next to the faces, or **Create your first teammate**.
+1. On the Copilot Chat home, choose **Add a teammate**. If you already have teammates, open the teammate menu above the input and choose **New teammate**.
 2. Fill in **Name**, an optional **Title**, and **What _name_ handles**: in your own words, what the teammate does, where things live in your vault, and how it should talk.
 3. Click the face to pick another one, or **Upload image** to use your own.
 4. Pick a **Model**, then click **Create**.
-
-![The start screen with New and the Create your first teammate card](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-start-screen-673bbb39.png)
 
 The first time, the dialog is filled in as **Coco**, a chief of staff who knows your whole vault. Change anything you like, or click **Create** as is.
 
@@ -33,22 +31,17 @@ Nothing is created until you click **Create**. **Not now** removes the card.
 
 ## Talk to a teammate
 
-On the start screen, click the teammate's face and send a message. You can also run **Start a chat with a teammate** from the command palette.
+Choose a teammate from the menu above the input on the Copilot Chat home and send a message. You can also run **Start a chat with a teammate** from the command palette.
 
-![The start screen with Maya picked: her face, name, and title above the row of faces](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-pick-a-teammate-85b066e3.png)
+At the top of a chat, hover over the teammate's face to see its name and title, or click it to open its profile. To find earlier chats with that teammate, choose **All chats** on the home, then **Filter chats** and the teammate's name.
 
-The chat shows the teammate's face, name, and title at the top, so you always know who you're talking to. With a teammate picked, **Recent chats** lists only that teammate's chats. A new chat starts with the teammate you used last; click **Copilot** for a chat with no teammate.
-
-![Coco's chat with her name and title at the top](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-chat-header-84f5769c.png)
+To start new chats with a particular teammate, open the teammate menu, hover over the teammate, and choose **More actions** → **Set as default**. If the default teammate can't chat on this device, Copilot picks the first available teammate. When none is available, you can chat with Copilot.
 
 ## Pin a teammate
 
-Pin the teammates you talk to most to keep them at the front of the row of faces on the start screen.
+Open the teammate menu, hover over a teammate, and choose **More actions** → **Pin** or **Unpin**. You can also pin a teammate from its profile.
 
-- Open the teammate's profile and click **Pin** at the right of the **Back to chat** bar. Click **Unpin** to undo it.
-- Or right-click the teammate's face in the row and choose **Pin** or **Unpin**. The same menu has **Edit profile**, which opens the profile. Right-clicking needs a valid Supporter license.
-
-Pinned teammates sit right after Copilot, in the order you pinned them. A thin line separates them from the rest, which follow by name. The `@` menu lists teammates in the same order. The pin is saved as a `pinnedAt` property in the teammate's `instructions.md`, so it syncs with your vault.
+The menu lists pinned teammates first, in the order you pinned them, followed by the rest by name. The `@` menu lists teammates in the same order. The pin is saved as a `pinnedAt` property in the teammate's `instructions.md`, so it syncs with your vault.
 
 ## Get a second opinion
 
@@ -71,6 +64,8 @@ More you can do:
 - Check in: "How's Maya doing?"
 - Change course or stop: "Tell Maya to skip the outro." or "Tell Maya to stop."
 
+If you change a teammate’s **Model** in its profile, it finishes any work in progress on the original model. The next time you ask, even after a failed reply, it uses the new model. Switching models within the same agent keeps the earlier exchange. Switching agents, for example from OpenCode to Claude, starts a fresh chat for that teammate.
+
 ## Ask a teammate to remember
 
 Tell the teammate a rule in plain words, such as "Remember this: when you list open work, put an owner next to each item." The chat shows **_name_ remembered** with the rule. Click it to see the whole rule, then click **MEMORY** to open the teammate's memory at that rule.
@@ -88,7 +83,7 @@ To see or edit every rule, open the teammate's profile and click **Rules _name_ 
 
 The instruction is the description the teammate reads at the start of every chat. Only you change it.
 
-1. Click the teammate's name at the top of its chat, or the gear on its face on the start screen, to open its profile.
+1. Click the teammate's face at the top of its chat, or choose **More actions** → **Edit profile** in the teammate menu.
 2. Click **What _name_ handles**. The instruction opens as a note.
 3. Edit the note.
 
@@ -98,4 +93,4 @@ The instruction is the description the teammate reads at the start of every chat
 
 New chats use the new instruction; chats already open keep the one they started with. If you ask a teammate to change its own instruction, it replies with an **Open instruction** link instead. Keep the instruction under 4,000 characters; the profile shows it in orange when it's longer than the teammate follows well.
 
-On the profile you can also rename the teammate, change its title, face, and model, **Pin** it, start a **New chat with _name_**, or delete it. Deleting archives the teammate's chats; you can find them under **View archived**.
+On the profile you can also rename the teammate, change its title, face, and model, **Pin** it, start a **New chat with _name_**, or delete it. Deleting a teammate moves its chats to **All chats** → **Archive**.

@@ -79,7 +79,7 @@ describe("verify", () => {
     });
 
     it("accepts a token carrying feature names this version does not know, keeping every name it carries, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", async () => {
-      const features = ["multi_agent", "navigator", "navigation_v2", "connectors"];
+      const features = ["multi_agent", "navigator", "future_feature", "connectors"];
       const token = await signToken(keyPair.privateKey, { ...plusClaims(), features });
 
       const claims = await verify(token, { publicKeys, expectedUserId: USER_ID });

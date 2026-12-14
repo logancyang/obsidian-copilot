@@ -25,7 +25,6 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 | Getting a newer version of an agent or of Copilot           | update                                                         | upgrade                               |
 | A failed reply                                              | `<agent>` ran into a problem                                   | session error, backend error          |
 | An agent that quits                                         | `<agent>` stopped unexpectedly                                 | backend exited                        |
-| Closing a chat's tab                                        | Close tab                                                      | Close chat                            |
 | Stopping a chat's agent from a chat list                    | Shut down                                                      | Close chat, Close session, Stop agent |
 | A chat whose agent is running                               | Running                                                        | Session open, Session live            |
 | A chat whose agent is replying                              | Responding                                                     | Running                               |

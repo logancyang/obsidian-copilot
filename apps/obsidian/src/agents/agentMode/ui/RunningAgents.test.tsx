@@ -224,6 +224,7 @@ describe("RunningAgents", () => {
         vaultBase: () => "/vault",
         listedChat: (chat) => (chat === coco ? coco : null),
         unavailableReason: () => null,
+        backendForModel: () => undefined,
         startChat,
         askedConversations: createMemorySessionIndex(),
       });

@@ -116,18 +116,3 @@ export function LockedAgentChat({
     </div>
   );
 }
-
-export function LockedHomeNote({ onUnlock }: LockedProfile): React.ReactElement {
-  return (
-    <>
-      Your teammates need a valid Plus license to chat.{" "}
-      <button
-        type="button"
-        onClick={(event) => onUnlock(event.currentTarget.win)}
-        className="clickable-icon tw-inline-flex tw-h-auto tw-gap-1 tw-bg-transparent tw-p-0 tw-align-baseline tw-text-ui-small tw-text-accent tw-shadow-none"
-      >
-        Enter license key
-      </button>
-    </>
-  );
-}

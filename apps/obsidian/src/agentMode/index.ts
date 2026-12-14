@@ -25,7 +25,7 @@ import {
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
 import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
-import { backendRegistry, listBackendDescriptors } from "./backends/registry";
+import { backendRegistry, findBackendForModel, listBackendDescriptors } from "./backends/registry";
 import type { BackendId } from "./session/types";
 import type { BackendStartServices } from "./session/descriptor";
 import { AgentChatPersistenceManager } from "./session/AgentChatPersistenceManager";
@@ -89,7 +89,6 @@ import {
   type BuiltinPreferencesUpdate,
 } from "@/settings/builtinSkillPreferences";
 import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
-import { trackTabStripShown } from "@/agentMode/ui/trackTabStripShown";
 import type { CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import { useAgentHomeProfile } from "@/agents/agentMode/ui/AgentProfile";
 import { TeammatePicker } from "@/agents/agentMode/ui/TeammatePicker";
@@ -292,6 +291,7 @@ export function createAgentSessionManager(
     store: () => customAgents,
     vaultBase: () => getVaultBase(app),
     listedChat: (chat) => managerRef?.getSessions().find((session) => session === chat) ?? null,
+    backendForModel: (id) => findBackendForModel(getSettings(), id),
     unavailableReason: (agent) => {
       const problem = agentSetupProblem(getSettings(), agent.model);
       return problem && agentSetupReason(agent.name, problem);
@@ -482,7 +482,6 @@ export function createAgentSessionManager(
       connectorTools.subscribeToToolSetChange(() => copilotMcpServer.notifyToolsChanged())
     );
   }
-  trackTabStripShown(plugin, manager, plugin.homeLayout);
   // `noteSpawnConfigChanged` holds the restart behind Reload while a session is open: a skill
   // file an agent just wrote must not close the conversation that asked for it. https://github.com/Brevilabs/obsidian-copilot-private/issues/475
   skillManager.subscribeToSkillSetChange((backendId) => {

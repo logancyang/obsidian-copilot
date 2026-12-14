@@ -7,6 +7,7 @@ import type { ProjectScopeId } from "@/agentMode/session/scope";
 import { buildChatFileChanges } from "@/agentMode/session/turnFileChanges";
 import { PERMISSION_REJECT_KINDS } from "@/agentMode/session/types";
 import type {
+  BackendDescriptor,
   BackendId,
   CopilotMode,
   PermissionDecision,
@@ -42,6 +43,9 @@ export interface HiddenAgentChatsHost {
   vaultBase: () => string | null;
   listedChat: (chat: ChatStateHost) => AgentSession | null;
   unavailableReason: (agent: CustomAgent) => string | null;
+  backendForModel: (
+    baseModelId: string
+  ) => Pick<BackendDescriptor, "id" | "applySelection"> | undefined;
   startChat: (start: HiddenChatStart) => Promise<AgentSession>;
   askedConversations: Pick<
     AgentSessionIndex,
@@ -172,10 +176,7 @@ export class HiddenAgentChats {
     const reason = this.host.unavailableReason(agent);
     if (reason) return { kind: "cannot_run", agent, reason };
     const from = agents.find((other) => other.slug === parent.agentSlug)?.name ?? "Copilot";
-    const hidden =
-      existing?.started && existing.started.getStatus() !== "closed"
-        ? existing
-        : this.open(parent, agent, from, store);
+    const hidden = this.continueChat(existing, agent) ?? this.open(parent, agent, from, store);
     this.chats.set(key, hidden);
     void this.run(hidden, message);
     return { kind: "asked", agent };
@@ -382,6 +383,35 @@ export class HiddenAgentChats {
       ?.cancel()
       .catch((error) => logWarn("[Custom agents] stopping an asked agent's turn failed", error));
     return true;
+  }
+
+  // A retry after a profile edit must not bill the old model, even when the previous ask failed. https://github.com/logancyang/obsidian-copilot/issues/4947
+  private continueChat(hidden: HiddenChat | undefined, agent: CustomAgent): HiddenChat | null {
+    const session = hidden?.started;
+    if (!hidden || !session || session.getStatus() === "closed") return null;
+    const previous = hidden.agent.model;
+    const { model } = agent;
+    if (previous?.baseModelId === model?.baseModelId && previous?.effort === model?.effort) {
+      return hidden;
+    }
+    const backend = model && this.host.backendForModel(model.baseModelId);
+    if (!model || backend?.id !== session.backendId) {
+      void stopSession(session);
+      return null;
+    }
+    // Follow-ups sent during the switch must wait too. A partially applied selection cannot safely take another ask. https://github.com/logancyang/obsidian-copilot/issues/4947
+    hidden.session = backend.applySelection(session, model).then(
+      () => {
+        hidden.agent = agent;
+        return session;
+      },
+      async (error) => {
+        await stopSession(session);
+        hidden.started = null;
+        throw error;
+      }
+    );
+    return hidden;
   }
 
   private open(

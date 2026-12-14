@@ -7,18 +7,8 @@ import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import type { CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import type CopilotPlugin from "@/main";
-import { CopilotHomeLayout, NEW_HOME_SHOWN_STORAGE_KEY } from "@/settings/copilotHomeLayout";
-import { resetSettings } from "@/settings/model";
-import {
-  applyLicense,
-  removeLicense,
-  setHomeLayoutAccess,
-  verifyStoredToken,
-} from "@/settings/testing/homeLayoutAccess";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import React from "react";
-
-jest.mock("@/entitlement");
 
 let mockInstallAction = { kind: "idle" } as { kind: string; label?: string; percent?: number };
 let mockAuthStatus: { signedIn: boolean } | null = { signedIn: true };
@@ -45,10 +35,6 @@ jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 
-const mockAgentHome = jest.fn((_props: object) => <div data-testid="agent-home" />);
-jest.mock("@/agentMode/ui/AgentHome", () => ({
-  AgentHome: (props: object) => mockAgentHome(props),
-}));
 const HOME_FEATURES = {} as CopilotHomeFeatures;
 const mockCopilotHome = jest.fn((_props: object) => <div data-testid="copilot-home" />);
 jest.mock("@/agentMode/ui/home/CopilotHome", () => ({
@@ -97,11 +83,8 @@ function makeManager({
   return { manager, getOrCreateActiveSession };
 }
 
-let homeLayout: CopilotHomeLayout;
-let deviceStorage: Map<string, unknown>;
-
 function pluginFor(manager: AgentSessionManager): CopilotPlugin {
-  return { app: {}, agentSessionManager: manager, homeLayout } as unknown as CopilotPlugin;
+  return { app: {}, agentSessionManager: manager } as unknown as CopilotPlugin;
 }
 
 function renderChat(manager: AgentSessionManager) {
@@ -130,12 +113,6 @@ function renderOpenChat() {
   return manager;
 }
 
-function shownLayout(): "new home" | "today's layout" | "none" {
-  if (screen.queryByTestId("copilot-home")) return "new home";
-  if (screen.queryByTestId("agent-home")) return "today's layout";
-  return "none";
-}
-
 function renderFallback(installState: InstallState, lastError: string | null, starting = false) {
   mockInstallState = installState;
   const { manager } = makeManager({
@@ -149,17 +126,6 @@ function renderFallback(installState: InstallState, lastError: string | null, st
 }
 
 describe("AgentModeChat", () => {
-  beforeEach(() => {
-    resetSettings();
-    deviceStorage = new Map();
-    homeLayout = new CopilotHomeLayout({
-      loadLocalStorage: (key) => deviceStorage.get(key) ?? null,
-      saveLocalStorage: (key, value) => {
-        deviceStorage.set(key, value);
-      },
-    });
-  });
-
   describe("AgentModeChat()", () => {
     afterEach(() => {
       mockHasAuth = false;
@@ -253,7 +219,7 @@ describe("AgentModeChat", () => {
       expect(getOrCreateActiveSession).not.toHaveBeenCalled();
     });
 
-    it("hands the open chat's Agent Home the custom agent store and the asked agents' chats it was given, which the plugin no longer holds (https://github.com/Brevilabs/obsidian-copilot-private/issues/984)", () => {
+    it("hands the open chat's Copilot home the custom agent store and the asked agents' chats it was given, which the plugin no longer holds (https://github.com/Brevilabs/obsidian-copilot-private/issues/984)", () => {
       const { manager } = makeManager({
         activeProjectId: GLOBAL_SCOPE,
         scopeSessions: [session("global-1")],
@@ -275,56 +241,16 @@ describe("AgentModeChat", () => {
         />
       );
 
-      expect(screen.getByTestId("agent-home")).toBeTruthy();
-      expect(mockAgentHome).toHaveBeenLastCalledWith(
+      expect(screen.getByTestId("copilot-home")).toBeTruthy();
+      expect(mockCopilotHome).toHaveBeenLastCalledWith(
         expect.objectContaining({ customAgents, hiddenAgentChats })
       );
     });
 
-    it.each([
-      {
-        license: "a verified license carrying navigation_v2",
-        access: "supporter",
-        shown: "new home",
-      },
-      {
-        license: "a verified license without navigation_v2",
-        access: "plus-without-new-home",
-        shown: "today's layout",
-      },
-      { license: "no license", access: "free", shown: "today's layout" },
-    ] as const)("opens the open chat on the $shown with $license", async ({ access, shown }) => {
-      await setHomeLayoutAccess(access);
-
-      renderOpenChat();
-
-      expect(shownLayout()).toBe(shown);
-    });
-
-    it.each([
-      { lastShown: true, shown: "new home" },
-      { lastShown: false, shown: "today's layout" },
-    ] as const)(
-      "opens on the layout this device showed last ($shown) while a stored license is still being checked, and switches only once the check finishes, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132",
-      async ({ lastShown, shown }) => {
-        deviceStorage.set(NEW_HOME_SHOWN_STORAGE_KEY, lastShown);
-        await setHomeLayoutAccess("unverified");
-
-        renderOpenChat();
-        expect(shownLayout()).toBe(shown);
-
-        await act(() => verifyStoredToken(!lastShown));
-        expect(shownLayout()).toBe(lastShown ? "today's layout" : "new home");
-      }
-    );
-
-    it("switches to the new home when a license is entered and back when it is removed, without a reload and on the same chat and draft", async () => {
-      await setHomeLayoutAccess("free");
+    it("opens Copilot home with the active chat and draft without a license (https://github.com/Brevilabs/obsidian-copilot-private/issues/1153)", () => {
       const manager = renderOpenChat();
-      expect(shownLayout()).toBe("today's layout");
 
-      await act(() => applyLicense(true));
-      expect(shownLayout()).toBe("new home");
+      expect(screen.getByTestId("copilot-home")).toBeTruthy();
       expect(mockCopilotHome).toHaveBeenLastCalledWith(
         expect.objectContaining({
           manager,
@@ -333,21 +259,6 @@ describe("AgentModeChat", () => {
           features: HOME_FEATURES,
         })
       );
-
-      act(() => removeLicense());
-      expect(shownLayout()).toBe("today's layout");
-      expect(mockAgentHome).toHaveBeenLastCalledWith(
-        expect.objectContaining({ manager, sessionId: "s-1", chatInputId: "chat-1" })
-      );
-    });
-
-    it("shows Select your agent on the new home, as on today's layout, when no agent can start", async () => {
-      await setHomeLayoutAccess("supporter");
-
-      renderFallback({ kind: "absent" }, null);
-
-      expect(screen.getByTestId("select-panel")).toBeTruthy();
-      expect(shownLayout()).toBe("none");
     });
 
     it("routes an outdated auto-detected backend without managed installation to setup (https://github.com/Brevilabs/obsidian-copilot-private/issues/532)", () => {
@@ -437,7 +348,7 @@ describe("AgentModeChat", () => {
         (manager.getActiveSession as jest.Mock).mockReturnValue(active);
         (manager.getActiveChatUIState as jest.Mock).mockReturnValue({});
         const { rerender } = renderChat(manager);
-        const home = screen.getByTestId("agent-home");
+        const home = screen.getByTestId("copilot-home");
         mockInstallState = state;
         mockHasAuth = signedOut;
         mockAuthStatus = { signedIn: !signedOut };
@@ -452,7 +363,7 @@ describe("AgentModeChat", () => {
             updateUserMessageHistory={() => {}}
           />
         );
-        expect(screen.getByTestId("agent-home")).toBe(home);
+        expect(screen.getByTestId("copilot-home")).toBe(home);
       }
     );
     it("waits for authentication before auto-starting and starts after sign-in (https://github.com/Brevilabs/obsidian-copilot-private/issues/532)", () => {

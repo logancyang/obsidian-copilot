@@ -16,7 +16,6 @@ export function homeHeader(
 ): React.ReactElement {
   return (
     <AgentChatHeader
-      plainSearchIcon
       onOpenCopilotSearch={() => {}}
       onOpenSettings={() => {}}
       actions={relevantNotes}

@@ -119,7 +119,6 @@ import { ensureCopilotSubfolders, getEffectiveConversationsFolder } from "@/sett
 import { revealHiddenCopilotFolder } from "@/settings/revealCopilotFolder";
 import { buildUpgradeRelocationEntries } from "@/settings/upgradeNotice";
 import { DeviceLicenseState } from "@/settings/deviceLicenseState";
-import { CopilotHomeLayout } from "@/settings/copilotHomeLayout";
 import { dehydrateDeviceProfile, hydrateDeviceProfile } from "@/settings/deviceProfiles";
 import { getDeviceId } from "@/utils/deviceId";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
@@ -215,10 +214,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private startupMigrationItems: StartupMigrationItem[] = [];
   private loadedCopilotFolder: unknown;
   private readonly deviceLicenseState = new DeviceLicenseState({
-    loadLocalStorage: (key) => this.app.loadLocalStorage(key),
-    saveLocalStorage: (key, value) => this.app.saveLocalStorage(key, value),
-  });
-  readonly homeLayout = new CopilotHomeLayout({
     loadLocalStorage: (key) => this.app.loadLocalStorage(key),
     saveLocalStorage: (key, value) => this.app.saveLocalStorage(key, value),
   });
@@ -1067,7 +1062,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   }
 
   async openCopilotSearch(type?: CopilotSearchType): Promise<void> {
-    const home = this.homeLayout.isNewHome() ? await this.loadCopilotSearchHome?.() : undefined;
+    const home = await this.loadCopilotSearchHome?.();
     // Search opened while a chat is open is most often for another chat, so the command picks Chats there and All elsewhere.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
     const chatOpen =

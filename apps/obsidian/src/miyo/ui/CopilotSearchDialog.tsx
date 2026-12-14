@@ -1,7 +1,16 @@
 import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
-import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
+import { MiyoLogo } from "@/miyo/ui/MiyoLogo";
 import { cn } from "@/lib/utils";
-import { Archive, CircleX, File, LoaderCircle, Search } from "lucide-react";
+import {
+  Archive,
+  ArrowRight,
+  CircleX,
+  File,
+  LoaderCircle,
+  Search,
+  Sparkles,
+  Info,
+} from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
@@ -17,12 +26,17 @@ export const COPILOT_SEARCH_TYPES: readonly { type: CopilotSearchType; label: st
   { type: "projects", label: "Projects" },
 ];
 
+interface NoteScoreProps {
+  readonly percent: number;
+  readonly tone: AiScoreTone;
+}
+
 export interface CopilotSearchRow {
   readonly id: string;
   readonly name: string;
   readonly badge: string | null;
   readonly folder: string;
-  readonly score: { readonly percent: number; readonly tone: AiScoreTone } | null;
+  readonly score: NoteScoreProps | null;
   readonly time?: string;
 }
 
@@ -43,21 +57,24 @@ export interface CopilotSearchEntry {
 export type CopilotSearchGroupContent =
   | { readonly entries: readonly CopilotSearchEntry[] }
   | { readonly notes: readonly CopilotSearchRow[] }
-  | { readonly message: string }
-  | { readonly miyoSetup: MiyoSetup };
+  | { readonly message: string };
 
-export interface MiyoSetup {
-  readonly remote: boolean;
-  readonly downloadUrl: string;
-  readonly onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
+interface MiyoSetupLinkProps {
+  onSetUp: React.MouseEventHandler<HTMLButtonElement>;
 }
 
-// Mobile can't discover a Miyo running on the device, so there it connects only to a Miyo server's address.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1113
-function miyoSetupDescription(remote: boolean): string {
-  return remote
-    ? "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
-    : "Download Miyo, then connect it in Copilot settings to search notes by meaning.";
+function MiyoSetupLink({ onSetUp }: MiyoSetupLinkProps) {
+  return (
+    <button
+      type="button"
+      onClick={onSetUp}
+      className="clickable-icon tw-flex tw-h-auto tw-w-fit tw-items-center tw-gap-2 tw-whitespace-normal tw-px-3 tw-py-2 tw-text-left tw-text-ui-small tw-font-medium tw-text-accent hover:tw-underline"
+    >
+      <MiyoLogo className="tw-size-5" />
+      <span>Set up Miyo to search notes by meaning</span>
+      <ArrowRight aria-hidden="true" className="tw-size-3.5 tw-shrink-0" />
+    </button>
+  );
 }
 
 export interface CopilotSearchGroup {
@@ -82,6 +99,8 @@ export interface CopilotSearchDialogProps {
   groups?: readonly CopilotSearchGroup[];
   previewEntry?: CopilotSearchEntry | null;
   type?: CopilotSearchType;
+  boost?: BoostButtonProps;
+  onSetUpMiyo?: MiyoSetupLinkProps["onSetUp"];
   onTypeChange?: (type: CopilotSearchType) => void;
 }
 
@@ -157,22 +176,26 @@ function SearchOption({
   );
 }
 
+export function NoteScore({ percent, tone }: NoteScoreProps) {
+  return (
+    <span
+      className={cn(
+        "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
+        AI_SCORE_TONE_CLASS[tone]
+      )}
+    >
+      {percent}%
+    </span>
+  );
+}
+
 function NoteRowText({ row }: { row: CopilotSearchRow }) {
   return (
     <>
       <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
         <span className="tw-truncate tw-text-normal">{row.name}</span>
         {row.badge && <span className={BADGE_CLASS}>{row.badge}</span>}
-        {row.score && (
-          <span
-            className={cn(
-              "tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-tabular-nums",
-              AI_SCORE_TONE_CLASS[row.score.tone]
-            )}
-          >
-            {row.score.percent}%
-          </span>
-        )}
+        {row.score && <NoteScore {...row.score} />}
         {row.time && (
           <span className="tw-ml-auto tw-shrink-0 tw-pl-2 tw-text-ui-smaller tw-text-muted">
             {row.time}
@@ -231,6 +254,8 @@ function optionsIn(content: CopilotSearchGroupContent): number {
 
 interface SearchGroupsProps {
   id: string;
+  boost?: BoostButtonProps;
+  miyoSetup: React.ReactNode;
   groups: readonly CopilotSearchGroup[];
   limit: number;
   activeIndex: number;
@@ -240,6 +265,8 @@ interface SearchGroupsProps {
 
 function SearchGroups({
   id,
+  boost,
+  miyoSetup,
   groups,
   limit,
   activeIndex,
@@ -261,8 +288,14 @@ function SearchGroups({
         className="tw-flex tw-flex-col tw-gap-0.5"
       >
         {heading !== null && (
-          <div id={`${id}-group-${groupIndex}`} className={HEADING_CLASS}>
-            {heading}
+          <div
+            className={cn(
+              HEADING_CLASS,
+              "tw-flex tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-pr-1"
+            )}
+          >
+            <span id={`${id}-group-${groupIndex}`}>{heading}</span>
+            {"notes" in content && boost && <BoostButton {...boost} />}
           </div>
         )}
         {"entries" in content &&
@@ -287,19 +320,9 @@ function SearchGroups({
               </span>
             </SearchOption>
           ))}
+        {"notes" in content && miyoSetup}
         {"message" in content && (
           <div className="tw-px-3 tw-pb-2 tw-pt-1.5 tw-text-muted">{content.message}</div>
-        )}
-        {"miyoSetup" in content && (
-          <div className="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-2 tw-pt-1.5 tw-leading-normal tw-text-muted">
-            <span>{miyoSetupDescription(content.miyoSetup.remote)}</span>
-            <span className="tw-flex tw-flex-wrap tw-gap-1.5">
-              <MiyoSetupButtons
-                downloadUrl={content.miyoSetup.downloadUrl}
-                onSetUp={content.miyoSetup.onSetUp}
-              />
-            </span>
-          </div>
         )}
       </div>
     );
@@ -329,29 +352,58 @@ function EntryPreview({ entry }: { entry: CopilotSearchEntry }) {
   );
 }
 
+interface BoostButtonProps {
+  enabled: boolean;
+  onClick: () => void;
+}
+
+function BoostButton({ enabled, onClick }: BoostButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={enabled}
+      onClick={onClick}
+      className={cn(
+        "clickable-icon tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-smaller",
+        enabled
+          ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-font-medium tw-text-accent"
+          : "tw-text-muted hover:tw-text-normal"
+      )}
+    >
+      <Sparkles
+        aria-hidden="true"
+        className={cn("tw-size-3.5", enabled && "tw-fill-current tw-text-accent")}
+      />
+      {enabled ? "AI boost" : "AI boost is off"}
+      {!enabled && <Info aria-hidden="true" className="tw-size-3.5" />}
+    </button>
+  );
+}
+
 interface TypeRowProps {
   type: CopilotSearchType;
   onTypeChange: (type: CopilotSearchType) => void;
 }
 
 function TypeRow({ type, onTypeChange }: TypeRowProps) {
+  const types = COPILOT_SEARCH_TYPES;
   const labelId = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const pickBeside = (index: number, step: number) => {
-    const next = (index + step + COPILOT_SEARCH_TYPES.length) % COPILOT_SEARCH_TYPES.length;
+    const next = (index + step + types.length) % types.length;
     buttons.current[next]?.focus();
-    onTypeChange(COPILOT_SEARCH_TYPES[next].type);
+    onTypeChange(types[next].type);
   };
   return (
     <div
       role="radiogroup"
       aria-labelledby={labelId}
-      className="copilot-divider-b tw-flex tw-shrink-0 tw-gap-1 tw-px-3 tw-py-2"
+      className="copilot-divider-b tw-flex tw-shrink-0 tw-flex-wrap tw-items-center tw-gap-1 tw-px-3 tw-py-2"
     >
       <span id={labelId} className="tw-sr-only">
         Search in
       </span>
-      {COPILOT_SEARCH_TYPES.map((option, index) => (
+      {types.map((option, index) => (
         <button
           key={option.type}
           ref={(button) => {
@@ -409,6 +461,8 @@ export function CopilotSearchDialog({
   onChoose,
   groups,
   previewEntry = null,
+  boost,
+  onSetUpMiyo,
   type,
   onTypeChange,
 }: CopilotSearchDialogProps) {
@@ -421,6 +475,10 @@ export function CopilotSearchDialog({
     : rows.length;
   const activeId = optionCount > 0 ? `${id}-option-${activeIndex}` : undefined;
   const headingShown = !groups && heading !== null && rows.length > 0;
+  const miyoSetup = onSetUpMiyo && <MiyoSetupLink onSetUp={onSetUpMiyo} />;
+  // A first query can still be showing recent chats and edits, which have no relevance scores.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+  const showNoteControlInAll = type === "all" && query.trim() !== "" && !heading;
 
   const shownList = groups ?? rows;
   // Thousands of matching chats drawn at once froze Obsidian for most of a second, so a list draws 50 options at a
@@ -492,8 +550,17 @@ export function CopilotSearchDialog({
           </button>
         )}
       </SearchBar>
-      {type && onTypeChange && <TypeRow type={type} onTypeChange={onTypeChange} />}
-      <div className="tw-flex tw-min-h-0 tw-flex-1">
+      {type && onTypeChange ? (
+        <TypeRow type={type} onTypeChange={onTypeChange} />
+      ) : (
+        boost && (
+          <div className="copilot-divider-b tw-flex tw-items-center tw-gap-2 tw-px-4 tw-py-2 tw-text-ui-small tw-text-muted">
+            <span>Notes</span>
+            <BoostButton {...boost} />
+          </div>
+        )
+      )}
+      <div className="tw-grid tw-min-h-0 tw-flex-1 tw-grid-cols-1 tw-grid-rows-[minmax(0,1fr)_auto] @[40rem]/search:tw-grid-cols-[24rem_minmax(0,1fr)]">
         <div
           onScroll={(event) => {
             const scroller = event.currentTarget;
@@ -505,11 +572,7 @@ export function CopilotSearchDialog({
               setDrawn({ list: shownList, count: limit + OPTION_STEP });
             }
           }}
-          className={cn(
-            "tw-w-full tw-overflow-y-auto tw-p-2",
-            "@[40rem]/search:tw-w-96 @[40rem]/search:tw-shrink-0",
-            "@[40rem]/search:tw-border-0 @[40rem]/search:tw-border-r @[40rem]/search:tw-border-solid @[40rem]/search:tw-border-border"
-          )}
+          className="tw-overflow-y-auto tw-p-2"
         >
           {headingShown && (
             <div id={`${id}-heading`} className={HEADING_CLASS}>
@@ -533,6 +596,8 @@ export function CopilotSearchDialog({
             ) : groups ? (
               <SearchGroups
                 id={id}
+                boost={showNoteControlInAll ? boost : undefined}
+                miyoSetup={showNoteControlInAll && miyoSetup}
                 groups={groups}
                 limit={limit < optionCount ? limit : Infinity}
                 activeIndex={activeIndex}
@@ -555,13 +620,19 @@ export function CopilotSearchDialog({
               ))
             )}
           </div>
+          {type === "notes" && miyoSetup}
         </div>
         <div
           ref={previewRef}
-          className="tw-hidden tw-min-w-0 tw-flex-1 tw-overflow-y-auto tw-px-8 tw-pb-7 tw-pt-5 @[40rem]/search:tw-block"
+          className="tw-col-start-2 tw-row-span-2 tw-row-start-1 tw-hidden tw-min-w-0 tw-overflow-y-auto tw-border-0 tw-border-l tw-border-solid tw-border-border tw-px-8 tw-pb-7 tw-pt-5 @[40rem]/search:tw-block"
         >
           {previewEntry && <EntryPreview entry={previewEntry} />}
         </div>
+        {type === "notes" && boost && (
+          <div className="copilot-divider-t tw-flex tw-items-center tw-px-3 tw-py-2">
+            <BoostButton {...boost} />
+          </div>
+        )}
       </div>
       {!groups && (
         <div className="copilot-divider-t tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-px-4 tw-py-2 tw-text-ui-smaller tw-text-faint">
@@ -575,19 +646,11 @@ export function CopilotSearchDialog({
   );
 }
 
-export interface CopilotSearchSetupDialogProps {
+export interface CopilotSearchSetupDialogProps extends MiyoSetupLinkProps {
   placeholder: string;
-  remote: boolean;
-  miyoDownloadUrl: string;
-  onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
-export function CopilotSearchSetupDialog({
-  placeholder,
-  remote,
-  miyoDownloadUrl,
-  onSetUp,
-}: CopilotSearchSetupDialogProps) {
+export function CopilotSearchSetupDialog({ placeholder, onSetUp }: CopilotSearchSetupDialogProps) {
   const id = useId();
   return (
     <div className="tw-flex tw-h-full tw-flex-col">
@@ -604,12 +667,7 @@ export function CopilotSearchSetupDialog({
         />
       </SearchBar>
       <div className="tw-flex tw-flex-1 tw-items-center tw-justify-center tw-p-4">
-        <MiyoSetupGuidance
-          title="Copilot search needs Miyo"
-          description={miyoSetupDescription(remote)}
-          downloadUrl={miyoDownloadUrl}
-          onSetUp={onSetUp}
-        />
+        <MiyoSetupLink onSetUp={onSetUp} />
       </div>
     </div>
   );

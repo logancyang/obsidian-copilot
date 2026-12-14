@@ -5,7 +5,6 @@ import {
 } from "@/agents/customAgentsGate";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { AGENTS_MENTION_CATEGORY } from "@/agents/ui/agentMentionOptions";
-import type { NewAgentButtonProps } from "@/agents/ui/AgentRoster";
 import {
   CustomAgentsUpsellModal,
   type CustomAgentsUpsellMedium,
@@ -57,21 +56,20 @@ export function openLockedAgentProfile(app: App, openProfile: () => void): Promi
   return checkLicenseOnce(app, openProfile);
 }
 
-export interface NewAgentButtonOptions {
-  emphasized: boolean;
-  onCreate: () => void;
+export interface NewAgentAction {
+  locked?: boolean;
+  onClick: () => void;
 }
 
 export function useNewAgentAction(
   gate: CustomAgentsGate,
-  { emphasized, onCreate }: NewAgentButtonOptions
-): NewAgentButtonProps | undefined {
+  onCreate: () => void
+): NewAgentAction | undefined {
   const app = useApp();
   const agents = useCustomAgents(useContext(CustomAgentStoreContext));
-  if (gate === "full") return { emphasized, onClick: onCreate };
+  if (gate === "full") return { onClick: onCreate };
   if (gate === "locked") {
     return {
-      emphasized,
       locked: true,
       onClick: () => void openLockedCustomAgents(app, "custom_agent_dialog", agents, onCreate),
     };

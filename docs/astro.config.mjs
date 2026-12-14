@@ -23,7 +23,12 @@ const sidebar = [
   },
   {
     label: "Everyday tools",
-    items: [{ slug: "custom-commands" }, { slug: "chat-interface" }, { slug: "relevant-notes" }],
+    items: [
+      { slug: "copilot-search" },
+      { slug: "custom-commands" },
+      { slug: "chat-interface" },
+      { slug: "relevant-notes" },
+    ],
   },
   {
     label: "Models, plans, and Miyo",

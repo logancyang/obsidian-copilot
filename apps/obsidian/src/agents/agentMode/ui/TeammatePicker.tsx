@@ -1,6 +1,5 @@
 import { toggleAgentPin } from "@/agents/agentMode/ui/AgentProfile";
 import { AgentFace } from "@/agents/ui/AgentFace";
-import type { RosterAgent } from "@/agents/ui/AgentRoster";
 import { saveDefaultTeammate, type AgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
 import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import {
@@ -31,8 +30,8 @@ export interface TeammatePickerProps {
   teammates: AgentHomeTeammates;
   store: Parameters<typeof toggleAgentPin>[0] | undefined;
   openProfile: (slug: string) => void;
-  locked: { onOpen: (slug: string) => void } | undefined;
-  teammateTitle: (teammate: RosterAgent) => string;
+  openLocked?: (slug: string) => void;
+  teammateTitle: (teammate: AgentHomeTeammates["agents"][number]) => string;
   focusInput: () => void;
   container: HTMLElement | null;
 }
@@ -56,7 +55,7 @@ export function TeammatePicker({
   teammates,
   store,
   openProfile,
-  locked,
+  openLocked,
   teammateTitle,
   focusInput,
   container,
@@ -83,13 +82,13 @@ export function TeammatePicker({
       </button>
     );
   }
-  const selected = locked ? null : teammates.selected;
+  const selected = openLocked ? null : teammates.selected;
   const lockOf = (slug: string): TeammateLock | undefined =>
-    locked ? "license" : needsSetup.has(slug) ? "setup" : undefined;
+    openLocked ? "license" : needsSetup.has(slug) ? "setup" : undefined;
   const choose = (slug: string) => {
     const lock = lockOf(slug);
     handled.current = true;
-    if (lock === "license") locked?.onOpen(slug);
+    if (lock === "license") openLocked?.(slug);
     else if (lock === "setup") onMenuGone.current = () => openProfile(slug);
     else {
       if (slug !== selected?.slug) void teammates.select(slug);
@@ -197,7 +196,7 @@ export function TeammatePicker({
 }
 
 interface TeammateRowProps {
-  agent: RosterAgent;
+  agent: AgentHomeTeammates["agents"][number];
   title: string;
   picked: boolean;
   isDefault: boolean;

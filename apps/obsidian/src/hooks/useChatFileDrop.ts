@@ -39,11 +39,6 @@ export function useChatFileDrop(props: UseChatFileDropProps): UseChatFileDropRet
     if (!container) return;
 
     const handleDragOver = (e: DragEvent) => {
-      const target = e.target instanceof HTMLElement ? e.target : null;
-      if (target?.closest("[data-copilot-drop-zone]")) {
-        setIsDragActive(false);
-        return;
-      }
       if (!e.dataTransfer || !carriesAttachableItems(app, e.dataTransfer)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
@@ -61,8 +56,6 @@ export function useChatFileDrop(props: UseChatFileDropProps): UseChatFileDropRet
     };
 
     const handleDrop = (e: DragEvent) => {
-      const target = e.target instanceof HTMLElement ? e.target : null;
-      if (target?.closest("[data-copilot-drop-zone]")) return;
       // A dragged tab carries no file and Obsidian moves it from its own window drop listener, so only drags with
       // files or folders are taken. https://github.com/Brevilabs/obsidian-copilot-private/issues/1084
       if (!e.dataTransfer || !carriesAttachableItems(app, e.dataTransfer)) return;

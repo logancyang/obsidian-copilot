@@ -258,6 +258,24 @@ describe("CopilotChatBarChats", () => {
       expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
     });
 
+    it(`shows only All chats when a short pane cannot fit the other recent chat (${ISSUE})`, () => {
+      renderChats({
+        room: roomOfHeight(BELOW_CHATS_PX),
+        oneLine: true,
+        candidates: {
+          items: [chat("roadmap", 1)],
+          live: NO_LIVE,
+          nowMs: NOW,
+          leaveOut: NONE,
+          archivedCount: 0,
+        },
+      });
+
+      expect(cards()).toHaveLength(0);
+      expect(screen.queryByText("No other chats")).toBeNull();
+      expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
+    });
+
     it(`opens a chat it lists and opens All chats from its link (${ISSUE})`, () => {
       const { onOpen, onOpenAllChats } = renderChats({
         candidates: {

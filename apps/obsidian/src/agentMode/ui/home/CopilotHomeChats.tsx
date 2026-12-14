@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
 import { debounce } from "@/utils/debounce";
 import { isNativeChatId } from "@/utils/nativeChatId";
+import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import { resolveImageSrc } from "@/utils/vaultPath";
 import React, {
   useCallback,
@@ -269,7 +270,7 @@ export function CopilotHomeChats({
   const oneLine = picks ? paneIsShort : keptPlaceOneLine;
   const { onSetChatArchived } = actions;
   const archive = useCallback(
-    (id: string) => void onSetChatArchived(id, true),
+    (id: string) => safeAsyncHandler(onSetChatArchived)(id, true),
     [onSetChatArchived]
   );
   const lastFocusRef = useRef<{

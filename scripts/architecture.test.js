@@ -136,9 +136,7 @@ describe("architecture", () => {
     });
 
     it(`puts a feature's components and hooks in its client box and its other files in its host box (${ISSUE})`, () => {
-      expect(boxOf("apps/obsidian/src/agents/ui/AgentRoster.tsx")).toBe(
-        "client/features/teammates"
-      );
+      expect(boxOf("apps/obsidian/src/agents/ui/AgentFace.tsx")).toBe("client/features/teammates");
       expect(boxOf("apps/obsidian/src/agents/agentMode/ui/AgentProfile.tsx")).toBe(
         "client/features/teammates"
       );

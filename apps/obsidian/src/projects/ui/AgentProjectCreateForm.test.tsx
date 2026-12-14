@@ -1,10 +1,8 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import {
   AgentProjectCreateForm,
   createNamedProject,
-  createProjectAndEnter,
   makeNewProjectConfig,
 } from "@/projects/ui/AgentProjectCreateForm";
 import { ProjectFileManager } from "@/projects/ProjectFileManager";
@@ -95,37 +93,6 @@ describe("AgentProjectCreateForm", () => {
       const id = await createNamedProject({} as App, "Research");
 
       expect(createProject.mock.calls[0][0]).toMatchObject({ id, name: "Research" });
-    });
-  });
-
-  describe("createProjectAndEnter()", () => {
-    const app = {} as App;
-    const buildManager = () => ({ enterProject: jest.fn().mockResolvedValue(undefined) });
-    const mockCreateProject = (createProject: jest.Mock) =>
-      jest.mocked(ProjectFileManager.getInstance).mockReturnValue({ createProject } as never);
-
-    it("creates the named project and then opens it in the chat view", async () => {
-      const createProject = jest.fn().mockResolvedValue(undefined);
-      mockCreateProject(createProject);
-      const manager = buildManager();
-
-      await createProjectAndEnter(app, manager as unknown as AgentSessionManager, "Research");
-
-      const created = createProject.mock.calls[0][0];
-      expect(created.name).toBe("Research");
-      expect(manager.enterProject).toHaveBeenCalledWith(created.id);
-    });
-
-    it("rethrows the creation error and does not open a project", async () => {
-      mockCreateProject(
-        jest.fn().mockRejectedValue(new Error('A project with the name "Research" already exists'))
-      );
-      const manager = buildManager();
-
-      await expect(
-        createProjectAndEnter(app, manager as unknown as AgentSessionManager, "Research")
-      ).rejects.toThrow('A project with the name "Research" already exists');
-      expect(manager.enterProject).not.toHaveBeenCalled();
     });
   });
 });

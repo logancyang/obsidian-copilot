@@ -6,7 +6,6 @@ import type { BuiltinSkillRuntime } from "./skills/SkillManager";
 import { createAgentSessionManager, isCopilotToolOn, startCustomAgentChat } from "./index";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
-import { trackTabStripShown } from "./ui/trackTabStripShown";
 import { AgentSessionManager } from "./session/AgentSessionManager";
 import { AgentModelPreloader } from "./session/AgentModelPreloader";
 import { reconcileBuiltinSkills } from "./skills/builtin/reconcileBuiltinSkills";
@@ -107,7 +106,6 @@ jest.mock("./ui/permissionPrompter", () => ({
 }));
 jest.mock("./ui/CopilotAgentView", () => ({}));
 jest.mock("./ui/useBackendDescriptor", () => ({}));
-jest.mock("./ui/trackTabStripShown", () => ({ trackTabStripShown: jest.fn() }));
 jest.mock("./backends/opencode/opencodeProbePartition", () => ({}));
 jest.mock("./backends/opencode/opencodeModelResolve", () => ({}));
 jest.mock("./ui/AgentDefaultModelSetting", () => ({}));
@@ -238,7 +236,6 @@ describe("agentMode", () => {
       } as unknown as CustomAgentStore;
       plugin = {
         manifest: { id: "copilot", version: "4.1.0" },
-        homeLayout: { isNewHome: () => false, subscribe: () => () => {} },
         register: jest.fn(),
         getChatHistoryLastAccessedAtManager: () => chatHistoryLastAccessedAt,
         modelManagement: {
@@ -328,12 +325,6 @@ describe("agentMode", () => {
 
       expect(resolved).toBe(agent);
       expect(loadAgentSessionPrompt).toHaveBeenCalledWith(store, "coco", "/vault");
-    });
-
-    it("tells the manager whether a tab strip holds its chats as the workspace layout and the home layout change for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", () => {
-      const { manager } = createAgentSessionManager({} as App, plugin, customAgents);
-
-      expect(trackTabStripShown).toHaveBeenCalledWith(plugin, manager, plugin.homeLayout);
     });
 
     it("waits for each backend upgrade before preloading while other agents remain usable (https://github.com/Brevilabs/obsidian-copilot-private/issues/530)", async () => {

@@ -2,6 +2,7 @@ export type ProviderType = "anthropic" | "openai-compatible" | "google";
 
 export interface ModelInfo {
   id: string;
+  resolvedModelId?: string;
   displayName: string;
   description?: string;
   modalities?: { input?: string[]; output?: string[] };

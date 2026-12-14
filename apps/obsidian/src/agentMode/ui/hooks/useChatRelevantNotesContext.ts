@@ -136,9 +136,7 @@ export function useChatRelevantNotesContext(
       ownedPrevious ||
       (root?.doc.hasFocus() &&
         root.contains(root.doc.activeElement) &&
-        !root.doc.activeElement?.closest(
-          '[data-relevant-notes], [data-section-id="relevant-notes"]'
-        ))
+        !root.doc.activeElement?.closest("[data-relevant-notes]"))
     )
       store.select(current);
     else store.update(current);
@@ -152,14 +150,9 @@ export function useChatRelevantNotesContext(
   useEffect(() => {
     if (!root) return;
     const focus = (event: Event) => {
-      // Shelf controls are inside AgentHome but must preserve the previous source.
+      // Opening Relevant notes from the home must preserve the previous source.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/383
-      if (
-        (event.target as Element | null)?.closest?.(
-          '[data-relevant-notes], [data-section-id="relevant-notes"]'
-        )
-      )
-        return;
+      if ((event.target as Element | null)?.closest?.("[data-relevant-notes]")) return;
       store.select(currentRef.current);
     };
     root.addEventListener("focusin", focus);

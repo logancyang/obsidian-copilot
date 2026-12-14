@@ -153,10 +153,22 @@ describe("RecentChatCard", () => {
       expect(screen.queryByLabelText("Project: Travel")).toBeNull();
     });
 
-    it(`shows a pin right after a pinned chat's title, and none on an unpinned chat (${ISSUE_1134})`, () => {
-      const { rerender } = renderCard({ item: chat({ pinnedAt: 1 }), projectName: "Travel" });
-      const pin = screen.getByText("Pinned").parentElement!;
-      expect(screen.getByText("Q4 reading list").nextElementSibling).toBe(pin);
+    it(`marks a pinned chat with a pin badge on the top right corner of its face, a teammate's or the agent icon of a Copilot chat, never on the title line, and an unpinned chat with none (${ISSUE_1134})`, () => {
+      const { rerender } = renderCard({
+        item: chat({ pinnedAt: 1 }),
+        projectName: "Travel",
+        teammate: { name: "Leo", faceSrc: "app://leo.png" },
+      });
+      const badge = screen.getByText("Pinned").parentElement!;
+      expect(openCard().firstElementChild!.contains(badge)).toBe(true);
+      expect(badge.className.split(" ")).toEqual(
+        expect.arrayContaining(["tw-absolute", "-tw-right-1", "-tw-top-1", "tw-rounded-full"])
+      );
+      expect(within(headerLine()).queryByText("Pinned")).toBeNull();
+      expect(screen.getByRole("button", { name: /Pinned/ })).toBe(openCard());
+
+      rerender({ item: chat({ pinnedAt: 1 }), projectName: "Travel" });
+      expect(openCard().firstElementChild!.contains(screen.getByText("Pinned"))).toBe(true);
 
       rerender({});
       expect(screen.queryByText("Pinned")).toBeNull();
@@ -369,7 +381,7 @@ describe("RecentChatCard", () => {
       expect(headerLine().className).toContain("group-hover:tw-pr-[54px]");
     });
 
-    it(`draws a one-line row in a short pane: a 20px face, the title, the pin and the time on a 30px line with no project, reply, images or changed files, keeping the hover buttons and the room they take (${ISSUE_1140})`, () => {
+    it(`draws a one-line row in a short pane: a 20px face with its pin badge, the title and the time on a 30px line with no project, reply, images or changed files, keeping the hover buttons and the room they take (${ISSUE_1140})`, () => {
       renderCard({
         oneLine: true,
         status: "idle",
@@ -387,7 +399,7 @@ describe("RecentChatCard", () => {
       expect(within(headerLine()).getByText("Q4 reading list").className).toContain(
         "tw-font-normal"
       );
-      expect(screen.getByText("Pinned")).toBeTruthy();
+      expect(openCard().firstElementChild!.contains(screen.getByText("Pinned"))).toBe(true);
       expect(screen.getByText("5m")).toBeTruthy();
       expect(headerLine().nextElementSibling).toBeNull();
       expect(screen.queryByLabelText("Project: Travel")).toBeNull();
@@ -398,6 +410,16 @@ describe("RecentChatCard", () => {
       expect(
         screen.getByRole("button", { name: "Archive chat" }).parentElement!.className
       ).toContain("tw-inset-y-0");
+    });
+
+    it(`ignores the second click of an Archive chat double-click and still accepts keyboard activation (${ISSUE_1134})`, () => {
+      const { onArchive } = renderCard();
+      const button = screen.getByRole("button", { name: "Archive chat" });
+      fireEvent.click(button, { detail: 1 });
+      fireEvent.click(button, { detail: 2 });
+      expect(onArchive).toHaveBeenCalledTimes(1);
+      fireEvent.click(button, { detail: 0 });
+      expect(onArchive).toHaveBeenCalledTimes(2);
     });
 
     it(`on the home, offers Archive chat beside More actions on a row, after Mark as read on an unread card, archiving the chat without opening it, with the time giving way to their width while the row is pointed at or focused, and keeps Archive chat in the right-click menu (${ISSUE_1134})`, () => {
@@ -429,7 +451,7 @@ describe("RecentChatCard", () => {
       expect(menuEntries()).toContain("Archive chat");
     });
 
-    it(`on the home, keeps the project beside a one-line row's title and the pin beside a pinned chat that needs the user (${ISSUE_1146})`, () => {
+    it(`on the home, keeps the project beside a one-line row's title, with the pin of a pinned chat on its face (${ISSUE_1146})`, () => {
       renderCard({
         size: "home",
         oneLine: true,
@@ -438,7 +460,21 @@ describe("RecentChatCard", () => {
       });
 
       expect(screen.getByLabelText("Project: Travel")).toBeTruthy();
-      expect(screen.getByText("Pinned")).toBeTruthy();
+      expect(openCard().firstElementChild!.contains(screen.getByText("Pinned"))).toBe(true);
+    });
+
+    it(`draws one 14px pin badge holding a 10px pin on every face, the card's 28px face and the 26px, 22px and 20px row faces, sized in pixels like the row faces so a larger font size never grows it over the face (${ISSUE_1134})`, () => {
+      const badge = () => screen.getByText("Pinned").parentElement!;
+      const pin = () => badge().querySelector("svg")!;
+      const { rerender } = renderCard({ item: chat({ pinnedAt: 1 }) });
+      expect(badge().className.split(" ")).toContain("tw-size-[14px]");
+      expect(pin().getAttribute("class")!.split(" ")).toContain("tw-size-[10px]");
+
+      for (const size of ["home", "home-short", "list"] as const) {
+        rerender({ item: chat({ pinnedAt: 1 }), size, oneLine: true });
+        expect(badge().className.split(" ")).toContain("tw-size-[14px]");
+        expect(pin().getAttribute("class")!.split(" ")).toContain("tw-size-[10px]");
+      }
     });
 
     it(`sets a card's title in 15px type and its reply in 14px, and a home row 44px tall with a 26px face and a 15px title, 36px with a 22px face and a 14px title in a short pane, where a list's row stays 30px (${ISSUE_1146})`, () => {
@@ -610,7 +646,7 @@ describe("RecentChatCard", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Archive 2 chats" }));
 
       expect(jest.mocked(ConfirmModal).mock.lastCall?.[2]).toBe(
-        "Archive 2 chats? You can find them under Archive."
+        "Archive 2 chats? Any running tasks in these chats will stop. You can find them under Archive."
       );
     });
 

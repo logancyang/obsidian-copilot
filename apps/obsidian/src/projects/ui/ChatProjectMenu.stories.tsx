@@ -102,12 +102,7 @@ function ChatProjectMenuStory({ projectName, changes, open }: ChatProjectMenuSto
           >
             {() => (
               <ProjectInfoPanel changes={changes} onOpenFile={noop}>
-                <ProjectFolderSection
-                  folderPath={ROOT}
-                  nodes={TREE}
-                  onToggleFolder={noop}
-                  {...handlers}
-                />
+                <ProjectFolderSection nodes={TREE} onToggleFolder={noop} {...handlers} />
                 <LinkedSection
                   onLink={noop}
                   rows={LINKED}

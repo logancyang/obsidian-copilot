@@ -1,8 +1,9 @@
 import { backendRegistry } from "@/agentMode/backends/registry";
 import { formatChatDeleteNotice, formatChatsResultNotice } from "@/lib/chatDeleteText";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import { GLOBAL_SCOPE, type ProjectScopeId } from "@/agentMode/session/scope";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import { confirmStopAndArchive } from "@/agentMode/ui/RecentChatMenu";
 import { logError } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { buildChatDeepLink, getSavedChatDeepLinkId } from "@/utils/chatDeepLink";
@@ -63,23 +64,23 @@ async function deleteChatAndBookmark(
   }
 }
 
+function hasActiveTask(manager: AgentSessionManager, id: string): boolean {
+  return manager.getRunningChatIds().has(id) || manager.getWaitingChatIds().has(id);
+}
+
 export function useAgentHistoryControls(
   manager: AgentSessionManager,
-  plugin: CopilotPlugin,
-  scope?: ProjectScopeId
+  plugin: CopilotPlugin
 ): AgentHistoryControls {
-  const [chatHistoryItems, setChatHistoryItems] = useState<ChatHistoryItem[]>([]);
-  const effectiveScope = scope ?? GLOBAL_SCOPE;
-  const [loadedScope, setLoadedScope] = useState<ProjectScopeId | null>(null);
-  const historyLoaded = loadedScope === effectiveScope;
-  const scopedChatHistoryItems = historyLoaded ? chatHistoryItems : EMPTY_CHAT_HISTORY_ITEMS;
+  const [chatHistoryItems, setChatHistoryItems] = useState(EMPTY_CHAT_HISTORY_ITEMS);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const visibleChatHistoryItems = useMemo(
-    () => keepOrEmpty(scopedChatHistoryItems.filter((item) => item.archivedAt === undefined)),
-    [scopedChatHistoryItems]
+    () => keepOrEmpty(chatHistoryItems.filter((item) => item.archivedAt === undefined)),
+    [chatHistoryItems]
   );
   const archivedChatItems = useMemo(
-    () => keepOrEmpty(scopedChatHistoryItems.filter((item) => item.archivedAt !== undefined)),
-    [scopedChatHistoryItems]
+    () => keepOrEmpty(chatHistoryItems.filter((item) => item.archivedAt !== undefined)),
+    [chatHistoryItems]
   );
 
   const isMountedRef = useRef(false);
@@ -89,11 +90,6 @@ export function useAgentHistoryControls(
       isMountedRef.current = false;
     };
   }, []);
-
-  const latestScopeRef = useRef(effectiveScope);
-  useEffect(() => {
-    latestScopeRef.current = effectiveScope;
-  }, [effectiveScope]);
 
   const runWithNotice = useCallback(
     async <T>(label: string, action: () => Promise<T>, rethrow = false): Promise<T | void> => {
@@ -114,20 +110,15 @@ export function useAgentHistoryControls(
   const historyRequestRef = useRef(0);
 
   const loadChatHistory = useCallback(async () => {
-    const requestScope = scope ?? GLOBAL_SCOPE;
     const request = ++historyRequestRef.current;
-    const isCurrent = () =>
-      isMountedRef.current &&
-      latestScopeRef.current === requestScope &&
-      historyRequestRef.current === request;
     await runWithNotice("load chat history", async () => {
-      const items = await manager.getChatHistoryItems(scope);
-      if (isCurrent()) {
-        setLoadedScope(requestScope);
-        setChatHistoryItems(items);
+      const items = await manager.getChatHistoryItems(EVERY_CHAT_SCOPE);
+      if (isMountedRef.current && historyRequestRef.current === request) {
+        setChatHistoryItems(keepOrEmpty(items));
+        setHistoryLoaded(true);
       }
     });
-  }, [manager, runWithNotice, scope]);
+  }, [manager, runWithNotice]);
 
   // A chat note renamed or deleted outside Copilot would leave a row pointing at a path that no longer exists.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/801
@@ -256,19 +247,29 @@ export function useAgentHistoryControls(
   );
 
   const writeChatArchived = useCallback(
-    async (id: string, archived: boolean) => {
-      const chat = await manager.setChatArchived(id, archived);
+    async (id: string, archived: boolean, selectionConfirmed = false) => {
+      let path = id;
+      // A chat waiting for approval is still working. A finished unread reply needs no confirmation. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+      if (archived && hasActiveTask(manager, id)) {
+        if (!selectionConfirmed && !(await confirmStopAndArchive(plugin.app))) return;
+        // Closing an unsaved chat would lose its live messages. Stop before marking the note so the final save cannot undo Archive. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+        path = await manager.ensureChatNote(id);
+        await manager.closeChatSession(id);
+      }
+      const chat = await manager.setChatArchived(path, archived);
       if (!isMountedRef.current) return;
       historyRequestRef.current++;
       // A reload right after the frontmatter write reads the metadata cache's previous archive state.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/805
       setChatHistoryItems((items) =>
         items.map((item) =>
-          item.id === id ? { ...item, id: chat.id, archivedAt: chat.archivedAt } : item
+          item.id === id || item.id === chat.id
+            ? { ...item, id: chat.id, archivedAt: chat.archivedAt }
+            : item
         )
       );
     },
-    [manager]
+    [manager, plugin]
   );
 
   const setChatArchived = useCallback(
@@ -288,6 +289,9 @@ export function useAgentHistoryControls(
         archived ? "archive chat" : "unarchive chat",
         async () => {
           const session = manager.getActiveSession();
+          // Cancel must leave a running chat unsaved if it had no note. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
+          const id = archived && session && manager.getSessionChatIds(session.internalId)[0];
+          if (id && hasActiveTask(manager, id)) return writeChatArchived(id, true);
           // The archive flag lives in the chat's note, so archiving saves the chat first; an archived chat already has one.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/968
           const path = archived
@@ -307,7 +311,7 @@ export function useAgentHistoryControls(
       let archived = 0;
       for (const id of ids) {
         try {
-          await writeChatArchived(id, true);
+          await writeChatArchived(id, true, true);
           archived++;
         } catch (error) {
           logError("[AgentMode] archive chat failed", error);

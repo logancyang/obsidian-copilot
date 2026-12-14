@@ -254,7 +254,7 @@ export async function createCopilotSearchHome(
           // The home moves its empty chat to the project its next chat starts in, so the new project is made that one first.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
           rememberLastProject(projectId);
-          await manager.enterProject(projectId);
+          await manager.startNewProjectChat(projectId);
           await plugin.activateAgentView();
         }).open()
     ),

@@ -139,3 +139,36 @@ export function createCopilotSearch(
     );
   };
 }
+
+// A new query or a closed dialog should stop disk reads in large vaults. The chat retriever can send terms to a model.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+export function createLocalSearch(app: App, files: SearchableFiles) {
+  const notes = files.files.filter((file) => file.extension === "md");
+  return async (query: string, signal: AbortSignal): Promise<readonly NoteMatch[]> => {
+    const needle = query.toLowerCase();
+    const names = files.matchFileNames(query);
+    const matches = new Set(names);
+    const batchSize = 30;
+    for (
+      let i = 0;
+      needle.length > 1 && i < notes.length && matches.size < FILE_NAME_MATCH_LIMIT;
+      i += batchSize
+    ) {
+      if (signal.aborted) return EMPTY_MIYO_NOTE_MATCHES;
+      const batch = notes.slice(i, i + batchSize);
+      const found = await Promise.all(
+        batch.map(async (file) => {
+          if (matches.has(file)) return false;
+          const text = await app.vault.cachedRead(file).catch(() => "");
+          return text.toLowerCase().includes(needle);
+        })
+      );
+      batch.forEach((file, index) => {
+        if (found[index]) matches.add(file);
+      });
+    }
+    return [...matches]
+      .slice(0, FILE_NAME_MATCH_LIMIT)
+      .map((file) => ({ file, miyoScore: null, snippet: null }));
+  };
+}

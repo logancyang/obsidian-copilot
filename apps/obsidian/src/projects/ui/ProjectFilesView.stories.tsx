@@ -1,8 +1,6 @@
 import {
-  FilesDropOverlay,
   LinkedSection,
   type LinkedProjectRow,
-  ProjectFilesPanel,
   type LinkedMatchRow,
   ProjectFolderSection,
   type ProjectFolderSectionProps,
@@ -26,7 +24,6 @@ const meta = {
   title: "Agent Mode/Project Files View",
   component: ProjectFolderSection,
   args: {
-    folderPath: ROOT,
     nodes: [],
     onToggleFolder: () => {},
     onOpenFile: () => {},
@@ -57,7 +54,6 @@ export const Populated: StoryObj<ProjectFolderSectionProps> = {
 
 export const DeeplyNested: StoryObj<ProjectFolderSectionProps> = {
   args: {
-    folderPath: "Work/Clients/Northwind Traders/copilot/projects/2026 regional expansion research",
     nodes: [
       folder("outputs", [
         folder("outputs/research", [
@@ -186,7 +182,6 @@ const LINKED_URLS: UrlItem[] = [
 
 function renderWithLinked(
   rows: LinkedProjectRow[],
-  isDragOver: boolean,
   matches: LinkedMatchRow[] = [],
   urls: UrlItem[] = []
 ) {
@@ -194,22 +189,20 @@ function renderWithLinked(
     return (
       <div className="tw-h-96 tw-max-h-96 tw-min-h-0 tw-overflow-y-auto tw-rounded-md tw-border tw-border-solid tw-border-border">
         <div className="tw-relative tw-flex tw-h-full tw-min-h-full tw-flex-col tw-pb-1">
-          <ProjectFilesPanel onLink={() => {}}>
-            <ProjectFolderSection {...props} />
-            <LinkedSection
-              rows={rows}
-              matches={matches}
-              urls={urls}
-              onUnlink={() => {}}
-              onOpenUrl={() => {}}
-              onUnlinkUrl={() => {}}
-              onToggleFolder={() => {}}
-              onOpenFile={() => {}}
-              onShowFileMenu={() => {}}
-              onDragFile={() => {}}
-            />
-          </ProjectFilesPanel>
-          {isDragOver && <FilesDropOverlay />}
+          <ProjectFolderSection {...props} />
+          <LinkedSection
+            onLink={() => {}}
+            rows={rows}
+            matches={matches}
+            urls={urls}
+            onUnlink={() => {}}
+            onOpenUrl={() => {}}
+            onUnlinkUrl={() => {}}
+            onToggleFolder={() => {}}
+            onOpenFile={() => {}}
+            onShowFileMenu={() => {}}
+            onDragFile={() => {}}
+          />
         </div>
       </div>
     );
@@ -219,17 +212,12 @@ function renderWithLinked(
 
 export const LinkedEmpty: StoryObj<ProjectFolderSectionProps> = {
   args: { nodes: POPULATED_NODES },
-  render: renderWithLinked([], false),
+  render: renderWithLinked([]),
 };
 
 export const LinkedPopulated: StoryObj<ProjectFolderSectionProps> = {
   args: { nodes: POPULATED_NODES },
-  render: renderWithLinked(LINKED_ROWS, false),
-};
-
-export const LinkedDragOver: StoryObj<ProjectFolderSectionProps> = {
-  args: { nodes: POPULATED_NODES },
-  render: renderWithLinked(LINKED_ROWS, true),
+  render: renderWithLinked(LINKED_ROWS),
 };
 
 const LONG_LINKED_ROWS: LinkedProjectRow[] = Array.from({ length: 24 }, (_, index) =>
@@ -246,15 +234,15 @@ const LONG_LINKED_ROWS: LinkedProjectRow[] = Array.from({ length: 24 }, (_, inde
 
 export const LinkedLong: StoryObj<ProjectFolderSectionProps> = {
   args: { nodes: POPULATED_NODES },
-  render: renderWithLinked(LONG_LINKED_ROWS, false),
+  render: renderWithLinked(LONG_LINKED_ROWS),
 };
 
 export const LinkedTagsAndLinks: StoryObj<ProjectFolderSectionProps> = {
   args: { nodes: POPULATED_NODES },
-  render: renderWithLinked(LINKED_ROWS.slice(0, 2), false, LINKED_TAGS, LINKED_URLS),
+  render: renderWithLinked(LINKED_ROWS.slice(0, 2), LINKED_TAGS, LINKED_URLS),
 };
 
 export const LinkedProperties: StoryObj<ProjectFolderSectionProps> = {
   args: { nodes: POPULATED_NODES },
-  render: renderWithLinked(LINKED_ROWS.slice(3, 4), false, LINKED_PROPERTIES),
+  render: renderWithLinked(LINKED_ROWS.slice(3, 4), LINKED_PROPERTIES),
 };
