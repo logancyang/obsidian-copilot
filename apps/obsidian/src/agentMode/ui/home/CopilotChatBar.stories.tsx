@@ -229,6 +229,10 @@ export const ListOpenShortPane: Story = {
   args: { listOpen: true, oneLine: true },
 };
 
+export const ShortPaneWithRecentChat: Story = {
+  args: { otherChats: [NEWSLETTER], waiting: [], running: [], listOpen: true, oneLine: true },
+};
+
 export const ListOpenNothingNeedsYou: Story = {
   args: {
     otherChats: [INTERVIEW, CHECKLIST, NEWSLETTER, ROADMAP, WEEKLY, OFFSITE],

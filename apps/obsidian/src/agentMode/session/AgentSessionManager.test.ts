@@ -8015,14 +8015,14 @@ describe("AgentSessionManager", () => {
         expect(persistence.setArchivedAt).toHaveBeenCalledWith(ARCHIVED_NOTE, null);
       });
 
-      it(`is unarchived when a reply arrives in it (${ISSUE_1135})`, async () => {
+      it(`stays archived when a late reply arrives (${ISSUE_1135})`, async () => {
         const { manager, persistence, handle } = await openSavedChat(4_000);
 
         handle.setStatus("running");
         handle.setStatus("idle");
         await manager.saveActiveSession();
 
-        expect(persistence.setArchivedAt).toHaveBeenCalledWith(ARCHIVED_NOTE, null);
+        expect(persistence.setArchivedAt).not.toHaveBeenCalled();
       });
 
       it("leaves a chat that was never archived untouched when the user sends a message in it", async () => {

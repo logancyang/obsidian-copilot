@@ -25,3 +25,10 @@ export const Destructive: StoryObj<ConfirmModalContentProps> = {
     confirmButtonVariant: "destructive",
   },
 };
+
+export const ArchiveRunningChat: StoryObj<ConfirmModalContentProps> = {
+  args: {
+    content: "This chat has a running task. Do you want to stop it and archive the chat?",
+    confirmButtonText: "Stop and archive",
+  },
+};

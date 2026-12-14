@@ -412,6 +412,16 @@ describe("RecentChatCard", () => {
       ).toContain("tw-inset-y-0");
     });
 
+    it(`ignores the second click of an Archive chat double-click and still accepts keyboard activation (${ISSUE_1134})`, () => {
+      const { onArchive } = renderCard();
+      const button = screen.getByRole("button", { name: "Archive chat" });
+      fireEvent.click(button, { detail: 1 });
+      fireEvent.click(button, { detail: 2 });
+      expect(onArchive).toHaveBeenCalledTimes(1);
+      fireEvent.click(button, { detail: 0 });
+      expect(onArchive).toHaveBeenCalledTimes(2);
+    });
+
     it(`on the home, offers Archive chat beside More actions on a row, after Mark as read on an unread card, archiving the chat without opening it, with the time giving way to their width while the row is pointed at or focused, and keeps Archive chat in the right-click menu (${ISSUE_1134})`, () => {
       const buttonNames = () =>
         within(screen.getByRole("button", { name: "More actions" }).parentElement!)
@@ -636,7 +646,7 @@ describe("RecentChatCard", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Archive 2 chats" }));
 
       expect(jest.mocked(ConfirmModal).mock.lastCall?.[2]).toBe(
-        "Archive 2 chats? You can find them under Archive."
+        "Archive 2 chats? Any running tasks in these chats will stop. You can find them under Archive."
       );
     });
 

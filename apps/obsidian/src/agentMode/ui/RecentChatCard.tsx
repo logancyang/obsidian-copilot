@@ -554,7 +554,10 @@ export const RecentChatCard = memo(function RecentChatCard({
         <RowActionButton
           label="Archive chat"
           className={HOME_ROW_BUTTON_CLASS}
-          onClick={() => onArchive(item.id)}
+          onClick={(event) => {
+            // The next chat can move under the pointer between clicks. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+            if (event.detail <= 1) onArchive(item.id);
+          }}
         >
           <Archive className="tw-size-3.5" />
         </RowActionButton>
