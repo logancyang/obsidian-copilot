@@ -81,6 +81,28 @@ describe("CopilotHomeRelevantNotes", () => {
       expect(button.getAttribute("aria-expanded")).toBe("true");
     });
 
+    it(`opens the list from the bottom of the header it sits in, 9px under its button, and draws it in the home's root rather than in the header, whose container query would shift it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, async () => {
+      const home = document.createElement("div");
+      document.body.append(home);
+      render(
+        <div data-testid="header">
+          <RelevantNotesListButton onOpenPane={jest.fn()} container={home}>
+            <span>Pricing page</span>
+          </RelevantNotesListButton>
+        </div>
+      );
+
+      await act(async () =>
+        fireEvent.click(screen.getByRole("button", { name: "Relevant notes" }))
+      );
+
+      const list = screen.getByRole("dialog");
+      expect(home.contains(list)).toBe(true);
+      const anchor = screen.getByTestId("header").querySelector(".tw-absolute")!;
+      expect(anchor.className).toContain("tw-top-full");
+      home.remove();
+    });
+
     it(`puts focus on the opened list itself, so no control in it shows a focus ring until the user moves to it (${ISSUE})`, async () => {
       const { button } = renderListButton();
 

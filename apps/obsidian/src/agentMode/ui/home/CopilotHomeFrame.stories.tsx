@@ -1,5 +1,6 @@
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
-import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { LandingFixture, ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
@@ -40,11 +41,24 @@ function FrameStory({ draft, chat }: FrameStoryProps) {
     <TooltipProvider>
       <div className="tw-size-full">
         <CopilotHomeFrame header={!chat && homeHeader()}>
-          {chat ? <ChatFixture /> : <CopilotHomeGreeting />}
-          {chat && <AgentChatControls onNewChat={() => undefined} />}
-          <div className="tw-mx-2 tw-mb-2">
-            <ComposerFixture draft={draft} />
-          </div>
+          {chat ? (
+            <>
+              <ChatFixture />
+              <AgentChatControls onNewChat={() => undefined} />
+              <div className="tw-mx-2 tw-mb-2">
+                <ComposerFixture draft={draft} />
+              </div>
+            </>
+          ) : (
+            <LandingFixture>
+              <CopilotHomeLayout
+                centered
+                who={<ProjectButtonFixture />}
+                input={<ComposerFixture draft={draft} />}
+                below={null}
+              />
+            </LandingFixture>
+          )}
         </CopilotHomeFrame>
       </div>
     </TooltipProvider>

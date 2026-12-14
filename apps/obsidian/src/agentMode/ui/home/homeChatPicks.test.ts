@@ -13,6 +13,7 @@ const NOW = Date.UTC(2026, 11, 11, 12, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+const ROOMY = 99;
 const NO_IDS: ReadonlySet<string> = new Set();
 
 function chat(id: string, lastReplyAt: number, overrides: Partial<ChatHistoryItem> = {}) {
@@ -38,6 +39,7 @@ function pick(
     items,
     live: live(),
     nowMs: NOW,
+    room: ROOMY,
     leaveOut: NO_IDS,
     archivedCount: 0,
     ...overrides,
@@ -64,6 +66,7 @@ describe("homeChatPicks", () => {
       const picks = pick(items, { live: live({ waiting: new Set(["waiting"]) }) });
 
       expect(ids(picks.needYou)).toEqual(["waiting", "unread", "problem"]);
+      expect(picks.needYouCount).toBe(3);
       expect(ids(picks.pinned)).toEqual(["pinned-late", "pinned-early"]);
       expect(ids(picks.recent)).toEqual(["quiet-hour", "yesterday"]);
     });
@@ -192,10 +195,33 @@ describe("homeChatPicks", () => {
       const picks = pick(items);
 
       expect(ids(picks.needYou)).toEqual([]);
+      expect(picks.needYouCount).toBe(0);
       expect(ids(picks.recent)).toEqual(["w1", "w2"]);
     });
 
-    it(`leaves out the chats it is told to, as the chat open behind the list, from every group (${ISSUE_1146})`, () => {
+    it(`fills the room in priority order: the chats that need the user, newest first as their group lists them, then the pinned chats, then the recent ones, with the heading still counting every chat that needs the user (${ISSUE_1146})`, () => {
+      const needing = [1, 2, 3, 4, 5].map((n) =>
+        chat(`need-${n}`, NOW - n * HOUR, { unread: true })
+      );
+      const pinned = chat("pinned", NOW - 9 * DAY, { pinnedAt: NOW });
+      const recent = [1, 2, 3].map((n) => chat(`recent-${n}`, NOW - n * MINUTE));
+      const items = [...needing, pinned, ...recent];
+
+      const roomForFour = pick(items, { room: 4 });
+      const roomForSeven = pick(items, { room: 7 });
+      const noRoom = pick(items, { room: 0 });
+
+      expect(ids(roomForFour.needYou)).toEqual(["need-1", "need-2", "need-3", "need-4"]);
+      expect(roomForFour.needYouCount).toBe(5);
+      expect(ids(roomForFour.pinned)).toEqual([]);
+      expect(ids(roomForFour.recent)).toEqual([]);
+      expect(ids(roomForSeven.pinned)).toEqual(["pinned"]);
+      expect(ids(roomForSeven.recent)).toEqual(["recent-1"]);
+      expect(ids(noRoom.needYou)).toEqual([]);
+      expect(noRoom.needYouCount).toBe(5);
+    });
+
+    it(`leaves out the chats it is told to, as the chat open behind the list, from every group and from the count (${ISSUE_1146})`, () => {
       const items = [
         chat("open-unread", NOW - HOUR, { unread: true }),
         chat("other-unread", NOW - 2 * HOUR, { unread: true }),
@@ -205,6 +231,7 @@ describe("homeChatPicks", () => {
       const picks = pick(items, { leaveOut: new Set(["open-unread", "open-pinned"]) });
 
       expect(ids(picks.needYou)).toEqual(["other-unread"]);
+      expect(picks.needYouCount).toBe(1);
       expect(ids(picks.pinned)).toEqual([]);
     });
 

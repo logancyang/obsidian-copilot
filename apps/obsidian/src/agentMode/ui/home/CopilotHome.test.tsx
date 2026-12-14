@@ -18,7 +18,7 @@ const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
     {props.topBar?.(mockStartNewChat, NO_INPUT_BOX)}
     {props.aboveChat}
-    {props.startScreen}
+    {props.renderStartScreen?.(<div data-testid="composer" className={props.composerClassName} />)}
   </div>
 ));
 function MockChatView(props: Partial<AgentChatViewProps>) {
@@ -370,7 +370,7 @@ describe("CopilotHome", () => {
   });
 
   describe("CopilotHome()", () => {
-    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Find notes with Copilot search, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
+    it(`puts the chat pane's Copilot header across the home: the name Copilot, then Find notes with Copilot search under the plain search icon, Relevant notes and Copilot settings, with no search field, no filter and no chat tabs (${ISSUE_1146})`, () => {
       const { plugin } = renderHome(false);
 
       expect(screen.getByText("Copilot")).toBeTruthy();
@@ -380,7 +380,12 @@ describe("CopilotHome", () => {
           .slice(0, 3)
           .map((button) => button.getAttribute("aria-label") ?? button.textContent)
       ).toEqual(["Find notes with Copilot search", "Relevant notes", "Copilot settings"]);
-      expect(screen.queryByRole("button", { name: "Search chats, notes, actions" })).toBeNull();
+      expect(
+        screen
+          .getByRole("button", { name: "Find notes with Copilot search" })
+          .querySelector("svg.lucide-search")
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Find notes with Copilot search" }));
       fireEvent.click(screen.getByRole("button", { name: "Copilot settings" }));
@@ -402,18 +407,18 @@ describe("CopilotHome", () => {
           .getAllByRole("button")
           .map((button) => button.getAttribute("aria-label"))
       ).toEqual(["Back"]);
-      const searchField = screen.getByRole("button", { name: "Search chats, notes, actions" });
+      const searchField = screen.getByRole("button", { name: "Search chats" });
       expect(searchField.nextElementSibling).toBe(
         screen.getByRole("button", { name: "Filter chats" })
       );
       expect(screen.queryByRole("button", { name: "Relevant notes" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Copilot settings" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Search chats, notes, actions" }));
+      fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
       expect(plugin.openCopilotSearch).toHaveBeenCalledTimes(1);
 
       leaveAllChats();
       expect(screen.getByRole("button", { name: "Find notes with Copilot search" })).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Search chats, notes, actions" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
 
       rerender(true);
       expect(screen.queryByRole("button", { name: "Find notes with Copilot search" })).toBeNull();
@@ -483,11 +488,24 @@ describe("CopilotHome", () => {
       }
     );
 
-    it("hands the chat view the greeting What can I do for you? in place of the messages, so the first message keeps the input where it is, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
+    it(`stacks the greeting What can I do for you?, the teammate and project pickers, the input, the chats and All chats in that order, with or without teammates (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      mockTeammates = WITH_TEAMMATES;
       renderHome(false);
+      const inOrder = [
+        screen.getByText("What can I do for you?"),
+        screen.getByRole("button", { name: "Maya" }),
+        screen.getByTestId("composer"),
+        screen.getByRole("button", { name: /Launch plan/ }),
+        allChatsLink(),
+      ];
 
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
-      expect(chatViewProps().renderStartScreen).toBeUndefined();
+      inOrder.slice(1).forEach((element, index) => {
+        expect(
+          inOrder[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+      });
+      expect(chatViewProps().startScreen).toBeUndefined();
     });
 
     it("gives the chat view the picked teammate, the profile and no chat history controls", () => {
@@ -693,18 +711,18 @@ describe("CopilotHome", () => {
       expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
-    it(`draws nothing between the top line and the input until the chats are known, so neither a user with chats nor a new user sees the home change shape as it starts (${ISSUE_1134})`, () => {
+    it(`draws the greeting, the pickers and the input but no chats until the chats are known, so a new user never sees a list flash up (${ISSUE_1134})`, () => {
       HISTORY.historyLoaded = false;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       const { rerender } = renderHome(false);
-      expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Maya" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Launch plan/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "All chats" })).toBeNull();
 
       HISTORY.historyLoaded = true;
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       rerender(false);
       expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
     });
 
     it(`greets and lists nothing on a home with no chats, with no All chats link or Archive row (${ISSUE_1146})`, () => {
@@ -856,6 +874,130 @@ describe("CopilotHome", () => {
       expect(listed()).toHaveLength(5);
     });
 
+    it(`shows on the home only the chats that fit under the input, in priority order, so the home never scrolls, and lets more in as the pane grows (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+      );
+      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      const realRect = Element.prototype.getBoundingClientRect;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLElement) {
+          return 500 + 100 * this.querySelectorAll("[data-recent-chat-card]").length;
+        },
+      });
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const index = cards().indexOf(this);
+        return index === -1
+          ? realRect.call(this)
+          : ({ top: 100 * index, bottom: 100 * (index + 1) } as DOMRect);
+      };
+      try {
+        renderHome(false);
+        expect(cards().map((card) => card.getAttribute("data-recent-chat-card"))).toEqual([
+          "chats/a.md",
+          "chats/b.md",
+          "chats/c.md",
+        ]);
+        expect(allChatsLink()).toBeTruthy();
+
+        resizePane(2000);
+        expect(cards()).toHaveLength(5);
+      } finally {
+        Element.prototype.getBoundingClientRect = realRect;
+        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+      }
+    });
+
+    it(`gives the home's input 16px type in a box at least 128px tall with 12px corners on the page's background with a soft shadow, 84px with its hint on one line in a pane shorter than 600px, and keeps a chat's input inset 8px from the pane's sides and bottom (${ISSUE_1146})`, () => {
+      renderHome(false);
+      const composer = () => screen.getByTestId("composer").className.split(" ");
+      expect(composer()).toEqual(
+        expect.arrayContaining([
+          "[&_[contenteditable]]:tw-text-text",
+          "[&>div]:tw-min-h-32",
+          "[&>div]:tw-rounded-lg",
+          "[&>div]:tw-bg-primary",
+          "[&>div]:tw-shadow-[shadow:var(--shadow-s)]",
+        ])
+      );
+
+      resizePane(414);
+      expect(composer()).toContain("[&>div]:tw-min-h-[84px]");
+      expect(composer()).toContain("[&_[contenteditable]~div]:tw-line-clamp-1");
+      cleanup();
+
+      renderHome(true);
+      expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
+    });
+
+    it(`in a short pane, holds a long draft to 96px that scrolls inside the input, so All chats and the chats keep their place on a home that never scrolls, while a tall pane keeps the input's own growth (${ISSUE_1146})`, () => {
+      renderHome(false);
+      const composer = () => screen.getByTestId("composer").className.split(" ");
+      expect(composer().some((name) => name.startsWith("[&_[contenteditable]]:tw-max-h"))).toBe(
+        false
+      );
+
+      resizePane(414);
+      expect(composer()).toContain("[&_[contenteditable]]:tw-max-h-24");
+    });
+
+    it(`counts the chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+      );
+      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      const rowHeight = (card: Element) =>
+        card.querySelector(":scope > button")!.className.split(" ").includes("tw-h-11") ? 100 : 50;
+      const bottom = (index: number) =>
+        cards()
+          .slice(0, index + 1)
+          .reduce((sum, card) => sum + rowHeight(card), 0);
+      const realRect = Element.prototype.getBoundingClientRect;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLElement) {
+          const inside = Array.from(this.querySelectorAll("[data-recent-chat-card]"));
+          return 500 + inside.reduce((sum, card) => sum + rowHeight(card), 0);
+        },
+      });
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const index = cards().indexOf(this);
+        return index === -1
+          ? realRect.call(this)
+          : ({ top: bottom(index) - rowHeight(this), bottom: bottom(index) } as DOMRect);
+      };
+      try {
+        paneHeight = 414;
+        renderHome(false);
+        resizePane(800);
+
+        expect(cards()).toHaveLength(3);
+      } finally {
+        Element.prototype.getBoundingClientRect = realRect;
+        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+      }
+    });
+
+    it(`gives every chat one line and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          ...repliedChat("chats/waiting.md", "Reply waiting", NOW - HOUR),
+          unread: true,
+          reply: { kind: "reply", text: "Two headlines.", images: [] },
+        }),
+      ];
+      renderHome(false);
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.getByText("Two headlines.")).toBeTruthy();
+
+      resizePane(414);
+
+      expect(screen.queryByText("What can I do for you?")).toBeNull();
+      expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(screen.getByRole("button", { name: /Reply waiting/ })).toBeTruthy();
+    });
+
     it(`takes a chat off the home once its last message turns 48 hours old while the home is open, and keeps it in All chats (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [
         ...["a", "b", "c", "d"].map((id) =>
@@ -934,6 +1076,18 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
+    it(`keeps the same input, hidden, while All chats is open, so a draft and its cursor are there on coming back (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      renderHome(false);
+      const composer = screen.getByTestId("composer");
+
+      openAllChats();
+      expect(screen.getByTestId("composer")).toBe(composer);
+      leaveAllChats();
+
+      expect(screen.getByTestId("composer")).toBe(composer);
+    });
+
     it(`comes back to the home, not All chats, after a chat opened from All chats (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
       const { rerender } = renderHome(false);
@@ -945,22 +1099,6 @@ describe("CopilotHome", () => {
 
       expect(allChatsLink()).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
-    });
-
-    it(`drops the greeting once a chat is listed, with or without teammates, and lists the chats above the teammate button (${ISSUE_1134})`, () => {
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
-      renderHome(false);
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
-      cleanup();
-
-      mockTeammates = WITH_TEAMMATES;
-      renderHome(false);
-      expect(screen.queryByText("What can I do for you?")).toBeNull();
-      const chat = screen.getByRole("button", { name: /Launch plan/ });
-      expect(
-        chat.compareDocumentPosition(screen.getByRole("button", { name: "Maya" })) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
     });
 
     it(`archives no chat for its age: chats whose last reply is a minute short of 48 hours, 3 days and 30 days old stay listed, no agent is shut down, and a request waited on for 30 days stays (${ISSUE_1135})`, () => {
