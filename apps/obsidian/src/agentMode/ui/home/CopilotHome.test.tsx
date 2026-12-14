@@ -149,7 +149,6 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const mockRelevantNotes = jest.fn(
   (_props: {
-    app: unknown;
     onOpenPane: () => void;
     onAddToChat: (note: unknown) => void;
     container: HTMLElement | null;
@@ -491,7 +490,6 @@ describe("CopilotHome", () => {
       props?.onOpenPane();
       props?.onAddToChat(note);
 
-      expect(props?.app).toBe(plugin.app);
       expect(
         props?.container?.contains(screen.getByRole("button", { name: "Copilot settings" }))
       ).toBe(true);

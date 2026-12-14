@@ -125,3 +125,12 @@ export const ListOpenWithNotes: Story = {
 export const ListOpenWithNone: Story = {
   args: { status: "no-matches", notes: [], open: true },
 };
+
+export const HomeBesideOpenPane: Story = {
+  render: () => (
+    <div className="tw-grid tw-size-full tw-grid-cols-2 tw-divide-x">
+      <RelevantNotesList {...meta.args} />
+      <RelevantNotesStory {...meta.args} />
+    </div>
+  ),
+};

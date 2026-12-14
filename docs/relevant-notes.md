@@ -10,7 +10,7 @@ Use desktop Copilot 4.0.8 or newer with Miyo 0.2.27 or newer, running and connec
 
 ## 1. Open Relevant Notes
 
-Open the Copilot Chat view and choose **Relevant Notes**. Use **Open in separate pane** if you want to keep the suggestions visible beside your editor or chat.
+Open the Copilot Chat view and choose **Relevant Notes**. Use **Open in separate pane** if you want to keep the suggestions visible beside your editor or chat. You can still open the list from the home. Choosing **Open in separate pane** again brings the existing pane into view.
 
 The percentage beside each note shows how closely it matches. Hover over a note to see the percentage to one decimal place in the preview.
 

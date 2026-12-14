@@ -1,5 +1,4 @@
 import { TOP_LINE_BUTTON } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { useRelevantNotesPaneOpen } from "@/agentMode/ui/useRelevantNotesPaneOpen";
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -62,7 +61,7 @@ export function RelevantNotesListButton({
         // The cursor can sit in the chat input while the list is open, and Esc there must only close the list.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onEscapeKeyDown={(event) => event.stopPropagation()}
-        // Open in separate pane hides this button, so focus goes where the caller puts it rather than to a button that is about to go.
+        // Restoring focus to the button would override the focus chosen by the home when it opens the pane.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
         onCloseAutoFocus={(event) => {
           if (handedOff.current) event.preventDefault();
@@ -89,22 +88,16 @@ export function RelevantNotesListButton({
 }
 
 export interface CopilotHomeRelevantNotesProps {
-  app: Parameters<typeof useRelevantNotesPaneOpen>[0];
   onOpenPane: () => void;
   container: HTMLElement | null;
   onAddToChat: React.ComponentProps<typeof RelevantNotes>["onAddToChat"];
 }
 
 export function CopilotHomeRelevantNotes({
-  app,
   onOpenPane,
   container,
   onAddToChat,
-}: CopilotHomeRelevantNotesProps): React.ReactElement | null {
-  // The Relevant Notes pane already shows the same notes, so the home hides its button while the pane is open.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1139
-  const paneOpen = useRelevantNotesPaneOpen(app);
-  if (paneOpen) return null;
+}: CopilotHomeRelevantNotesProps): React.ReactElement {
   return (
     <RelevantNotesListButton onOpenPane={onOpenPane} container={container}>
       <RelevantNotes
