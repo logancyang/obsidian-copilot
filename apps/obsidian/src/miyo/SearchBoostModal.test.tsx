@@ -5,12 +5,19 @@ const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
 describe("SearchBoostModal", () => {
   describe("SearchBoostModal", () => {
     describe("renderContent()", () => {
-      it(`discloses the destination and amount before a Plus user explicitly enables scoring (${ISSUE})`, () => {
+      it(`discloses what goes to Brevilabs before a Plus user explicitly enables scoring (${ISSUE})`, () => {
         const enable = jest.fn(),
           close = jest.fn();
         const modal = new SearchBoostModal({} as App, true, enable);
         render(modal["renderContent"](close));
-        expect(screen.getByText(/up to 25 files to Brevilabs/)).toBeTruthy();
+        expect(
+          screen.getByText(
+            /Your search text, file details, and note excerpts are sent to Brevilabs/
+          )
+        ).toBeTruthy();
+        expect(screen.getByText("You can turn off AI boost in search at any time.")).toBeTruthy();
+        expect(screen.queryByText("What leaves your device")).toBeNull();
+        expect(screen.queryByText("AI boost for Copilot Plus")).toBeNull();
         expect(
           screen.getByRole("link", { name: "Learn what gets shared" }).getAttribute("href")
         ).toBe("https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared");

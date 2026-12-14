@@ -8,9 +8,9 @@ const meta = {
 } satisfies Meta<React.ComponentProps<typeof SearchBoostPrompt>>;
 export default meta;
 export const Plus: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = {
-  name: "Boost note search",
+  name: "AI boost for Copilot Plus",
 };
 export const Free: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = {
-  name: "Boost note search",
+  name: "AI boost for Copilot Plus",
   args: { plus: false },
 };

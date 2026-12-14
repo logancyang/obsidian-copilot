@@ -12,7 +12,6 @@ import {
   type CopilotSearchType,
 } from "@/miyo/ui/CopilotSearchDialog";
 import { renderCopilotSearchPreview } from "@/miyo/copilotSearchPreview";
-import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
@@ -261,7 +260,10 @@ export class CopilotSearchModal extends Modal {
       // Keep setup out of All so it never pushes down local results.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
       if (!this.noteSearch.booster)
-        groups.push({ heading: null, content: { miyoSetup: this.miyoSetup() } });
+        groups.push({
+          heading: null,
+          content: { miyoSetup: (event) => this.openMiyoSettings(event) },
+        });
     } else if (this.type !== "all") {
       addEntries(
         query ? null : this.type === "chats" ? "Recent chats" : null,
@@ -304,15 +306,10 @@ export class CopilotSearchModal extends Modal {
     return { group: { heading: this.heading ?? heading, content: { notes: rows } }, notes };
   }
 
-  private miyoSetup() {
-    return {
-      downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
-      onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => {
-        const ownerWindow = event.currentTarget.win;
-        this.close();
-        openCopilotSettings(this.app, ownerWindow, "miyo");
-      },
-    };
+  private openMiyoSettings(event: React.MouseEvent<HTMLButtonElement>): void {
+    const ownerWindow = event.currentTarget.win;
+    this.close();
+    openCopilotSettings(this.app, ownerWindow, "miyo");
   }
 
   private render(): void {
@@ -387,7 +384,7 @@ export class CopilotSearchModal extends Modal {
   }
 
   private chooseFromKeyboard(evt: KeyboardEvent): boolean {
-    // The Miyo setup buttons are reached with Tab, and Enter on one of them must press it rather than run the highlighted row.
+    // Enter on a focused control must leave the highlighted search result alone.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
     if ((evt.target as Element).closest("a, button")) return true;
     // While the typed query loads, the list still holds the previous query's rows, and Enter would open one of them.

@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
-import { Sparkles } from "lucide-react";
 import React from "react";
 
 interface SearchBoostPromptProps {
@@ -12,21 +11,9 @@ interface SearchBoostPromptProps {
 export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPromptProps) {
   return (
     <div className="tw-flex tw-flex-col tw-gap-4 tw-text-ui-small">
-      <div className="tw-flex tw-items-center tw-gap-2 tw-text-ui-medium tw-font-semibold">
-        <Sparkles aria-hidden="true" className="tw-size-5 tw-text-accent" />
-        AI boost for Copilot Plus
-      </div>
+      <div>AI boost moves the most relevant notes to the top of your results.</div>
       <div>
-        AI boost checks which notes best answer your search and moves the most relevant matches to
-        the top.
-      </div>
-      <div className="tw-flex tw-flex-col tw-gap-2 tw-rounded-lg tw-bg-secondary tw-p-3">
-        <strong>What leaves your device</strong>
-        <div>
-          When you search notes, including in All, Copilot sends your search text, file details and
-          excerpts from up to 25 files to Brevilabs and its AI provider, TypeSafe AI. This also
-          applies when Miyo runs locally.
-        </div>
+        Your search text, file details, and note excerpts are sent to Brevilabs for scoring.{" "}
         <a
           href="https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared"
           target="_blank"
@@ -35,7 +22,7 @@ export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPrompt
           Learn what gets shared
         </a>
       </div>
-      <div>You can turn off AI boost in search at any time. Miyo will keep working.</div>
+      <div>You can turn off AI boost in search at any time.</div>
       <div className="tw-flex tw-flex-wrap tw-justify-end tw-gap-2">
         <Button variant="secondary" onClick={onClose}>
           Keep off

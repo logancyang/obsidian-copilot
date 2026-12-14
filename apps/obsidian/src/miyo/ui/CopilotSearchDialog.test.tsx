@@ -459,6 +459,32 @@ describe("CopilotSearchDialog", () => {
       expect(screen.queryByRole("radiogroup")).toBeNull();
     });
 
+    it("keeps AI boost beside Notes and separate from Clear search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      const onClick = jest.fn();
+      const { rerender } = renderDialog({
+        groups: GROUPS,
+        type: "all",
+        onTypeChange: jest.fn(),
+        boost: { enabled: false, onClick },
+      });
+      const off = screen.getByRole("button", { name: "AI boost is off" });
+      expect(screen.getByRole("radio", { name: "Notes" }).nextElementSibling).toBe(off);
+      expect(screen.getByRole("button", { name: "Clear search" }).nextElementSibling).toBeNull();
+      fireEvent.click(off);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      rerender({ type: "notes", boost: { enabled: true, onClick } });
+      expect(screen.getByRole("radio", { name: "Notes" }).nextElementSibling).toBe(
+        screen.getByRole("button", { name: "AI boost", pressed: true })
+      );
+    });
+
+    it("pairs boost with the Notes label on mobile without taking space from the search field (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      renderDialog({ boost: { enabled: false, onClick: jest.fn() } });
+      expect(screen.getByText("Notes").nextElementSibling).toBe(
+        screen.getByRole("button", { name: "AI boost is off" })
+      );
+    });
+
     it(`reports a clicked type and keeps the cursor in the search box, so the typed words stay ready for more typing (${HOME_ISSUE})`, () => {
       const onTypeChange = jest.fn();
       renderDialog({ groups: GROUPS, type: "all", onTypeChange });
@@ -493,27 +519,17 @@ describe("CopilotSearchDialog", () => {
     it(`keeps search disabled and offers remote Miyo setup on mobile (${SETUP_ISSUE})`, () => {
       const onSetUp = jest.fn();
       render(
-        <CopilotSearchSetupDialog
-          placeholder="Search notes by meaning..."
-          miyoDownloadUrl="https://www.miyo.md/?utm_medium=miyo_note_search_dialog"
-          onSetUp={onSetUp}
-        />
+        <CopilotSearchSetupDialog placeholder="Search notes by meaning..." onSetUp={onSetUp} />
       );
       const input = screen.getByRole("textbox", { name: "Copilot search" });
       expect((input as HTMLInputElement).disabled).toBe(true);
       expect(input.getAttribute("placeholder")).toBe("Search notes by meaning...");
-      expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
-      expect(
-        screen.getByText(
-          "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
-        )
-      ).toBeTruthy();
-      expect(screen.getByRole("link", { name: "Download Miyo" }).getAttribute("href")).toBe(
-        "https://www.miyo.md/?utm_medium=miyo_note_search_dialog"
-      );
+      expect(screen.queryByRole("link", { name: "Download Miyo" })).toBeNull();
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(screen.queryByText("to open")).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Set up in Copilot" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Set up Miyo to search notes by meaning" })
+      );
       expect(onSetUp).toHaveBeenCalledTimes(1);
     });
   });

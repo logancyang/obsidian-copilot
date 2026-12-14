@@ -1,4 +1,3 @@
-import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { cn } from "@/lib/utils";
 import type { Meta, StoryObj } from "@/lib/story";
 import {
@@ -304,12 +303,7 @@ const TOP_FIVE_LAUNCH_NOTES: readonly CopilotSearchRow[] = [
   },
 ];
 
-const MIYO_SETUP = {
-  miyoSetup: {
-    downloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
-    onSetUp: () => undefined,
-  },
-};
+const MIYO_SETUP = { miyoSetup: () => undefined };
 
 const LAUNCH_GROUPS: readonly CopilotSearchGroup[] = [
   { heading: "Notes", content: { notes: LAUNCH_NOTES } },
@@ -461,7 +455,6 @@ export const MiyoNotSetUpOnMobile: StoryObj<CopilotSearchDialogProps> = {
     <div ref={applySearchFrame} className="tw-h-[min(40rem,calc(100vh-4rem))]">
       <CopilotSearchSetupDialog
         placeholder="Search notes by meaning..."
-        miyoDownloadUrl={createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog")}
         onSetUp={() => undefined}
       />
     </div>

@@ -8,7 +8,7 @@ export class SearchBoostModal extends ReactModal {
     private readonly plus: boolean,
     private readonly onEnable: () => void
   ) {
-    super(app, "Boost note search");
+    super(app, "AI boost for Copilot Plus");
   }
   protected renderContent(close: () => void) {
     return createElement(SearchBoostPrompt, {

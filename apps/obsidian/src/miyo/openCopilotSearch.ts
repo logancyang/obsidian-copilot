@@ -1,5 +1,4 @@
 import { FullBleedReactModal } from "@/components/modals/ReactModal";
-import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import {
   COPILOT_SEARCH_PLACEHOLDER,
   type CopilotSearchHome,
@@ -28,7 +27,6 @@ export class CopilotSearchSetupModal extends FullBleedReactModal {
   protected renderContent(close: () => void): ReactElement {
     return createElement(CopilotSearchSetupDialog, {
       placeholder: COPILOT_SEARCH_PLACEHOLDER,
-      miyoDownloadUrl: createProductUrl(PRODUCT_URLS.MIYO, "miyo_note_search_dialog"),
       onSetUp: (event) => {
         const ownerWindow = event.currentTarget.win;
         close();

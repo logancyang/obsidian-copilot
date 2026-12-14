@@ -1,7 +1,16 @@
 import { ChatProjectTag } from "@/agentMode/ui/ChatProjectTag";
-import { MiyoSetupButtons, MiyoSetupGuidance } from "@/components/chat-components/ui/GuidancePanel";
+import { MiyoLogo } from "@/miyo/ui/MiyoLogo";
 import { cn } from "@/lib/utils";
-import { Archive, CircleX, File, LoaderCircle, Search, Sparkles, Info } from "lucide-react";
+import {
+  Archive,
+  ArrowRight,
+  CircleX,
+  File,
+  LoaderCircle,
+  Search,
+  Sparkles,
+  Info,
+} from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 
 export type AiScoreTone = "strong" | "possible" | "weak";
@@ -44,11 +53,24 @@ export type CopilotSearchGroupContent =
   | { readonly entries: readonly CopilotSearchEntry[] }
   | { readonly notes: readonly CopilotSearchRow[] }
   | { readonly message: string }
-  | { readonly miyoSetup: MiyoSetup };
+  | { readonly miyoSetup: React.MouseEventHandler<HTMLButtonElement> };
 
-export interface MiyoSetup {
-  readonly downloadUrl: string;
-  readonly onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
+interface MiyoSetupLinkProps {
+  onSetUp: React.MouseEventHandler<HTMLButtonElement>;
+}
+
+function MiyoSetupLink({ onSetUp }: MiyoSetupLinkProps) {
+  return (
+    <button
+      type="button"
+      onClick={onSetUp}
+      className="clickable-icon tw-flex tw-h-auto tw-items-center tw-gap-1.5 tw-whitespace-normal tw-px-3 tw-py-2 tw-text-left tw-text-ui-small tw-text-muted hover:tw-text-normal"
+    >
+      <MiyoLogo className="tw-size-4" />
+      <span>Set up Miyo to search notes by meaning</span>
+      <ArrowRight aria-hidden="true" className="tw-size-3.5 tw-shrink-0" />
+    </button>
+  );
 }
 
 export interface CopilotSearchGroup {
@@ -73,7 +95,7 @@ export interface CopilotSearchDialogProps {
   groups?: readonly CopilotSearchGroup[];
   previewEntry?: CopilotSearchEntry | null;
   type?: CopilotSearchType;
-  boost?: { enabled: boolean; onClick: () => void };
+  boost?: BoostButtonProps;
   onTypeChange?: (type: CopilotSearchType) => void;
 }
 
@@ -282,19 +304,7 @@ function SearchGroups({
         {"message" in content && (
           <div className="tw-px-3 tw-pb-2 tw-pt-1.5 tw-text-muted">{content.message}</div>
         )}
-        {"miyoSetup" in content && (
-          <div className="tw-flex tw-flex-col tw-gap-2 tw-px-3 tw-pb-2 tw-pt-1.5 tw-leading-normal tw-text-muted">
-            <span>
-              Download Miyo, then connect it in Copilot settings to search notes by meaning.
-            </span>
-            <span className="tw-flex tw-flex-wrap tw-gap-1.5">
-              <MiyoSetupButtons
-                downloadUrl={content.miyoSetup.downloadUrl}
-                onSetUp={content.miyoSetup.onSetUp}
-              />
-            </span>
-          </div>
-        )}
+        {"miyoSetup" in content && <MiyoSetupLink onSetUp={content.miyoSetup} />}
       </div>
     );
   });
@@ -323,12 +333,41 @@ function EntryPreview({ entry }: { entry: CopilotSearchEntry }) {
   );
 }
 
+interface BoostButtonProps {
+  enabled: boolean;
+  onClick: () => void;
+}
+
+function BoostButton({ enabled, onClick }: BoostButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={enabled}
+      onClick={onClick}
+      className={cn(
+        "clickable-icon tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-smaller",
+        enabled
+          ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-font-medium tw-text-accent"
+          : "tw-text-muted hover:tw-text-normal"
+      )}
+    >
+      <Sparkles
+        aria-hidden="true"
+        className={cn("tw-size-3.5", enabled && "tw-fill-current tw-text-accent")}
+      />
+      {enabled ? "AI boost" : "AI boost is off"}
+      {!enabled && <Info aria-hidden="true" className="tw-size-3.5" />}
+    </button>
+  );
+}
+
 interface TypeRowProps {
+  boost?: BoostButtonProps;
   type: CopilotSearchType;
   onTypeChange: (type: CopilotSearchType) => void;
 }
 
-function TypeRow({ type, onTypeChange }: TypeRowProps) {
+function TypeRow({ type, onTypeChange, boost }: TypeRowProps) {
   const types = COPILOT_SEARCH_TYPES;
   const labelId = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -341,40 +380,42 @@ function TypeRow({ type, onTypeChange }: TypeRowProps) {
     <div
       role="radiogroup"
       aria-labelledby={labelId}
-      className="copilot-divider-b tw-flex tw-shrink-0 tw-gap-1 tw-px-3 tw-py-2"
+      className="copilot-divider-b tw-flex tw-shrink-0 tw-flex-wrap tw-items-center tw-gap-1 tw-px-3 tw-py-2"
     >
       <span id={labelId} className="tw-sr-only">
         Search in
       </span>
       {types.map((option, index) => (
-        <button
-          key={option.type}
-          ref={(button) => {
-            buttons.current[index] = button;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={option.type === type}
-          tabIndex={option.type === type ? 0 : -1}
-          // A click on a type keeps the cursor in the search box, so the user goes on typing without clicking back into it.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => onTypeChange(option.type)}
-          onKeyDown={(event) => {
-            const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-            if (step === 0) return;
-            event.preventDefault();
-            pickBeside(index, step);
-          }}
-          className={cn(
-            "clickable-icon tw-h-[26px] tw-rounded-full tw-px-2.5 tw-py-0 tw-text-ui-small focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
-            option.type === type
-              ? "tw-bg-modifier-hover tw-font-medium tw-text-normal"
-              : "tw-text-muted"
-          )}
-        >
-          {option.label}
-        </button>
+        <span key={option.type} className="tw-inline-flex tw-items-center">
+          <button
+            ref={(button) => {
+              buttons.current[index] = button;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={option.type === type}
+            tabIndex={option.type === type ? 0 : -1}
+            // A click on a type keeps the cursor in the search box, so the user goes on typing without clicking back into it.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onTypeChange(option.type)}
+            onKeyDown={(event) => {
+              const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              if (step === 0) return;
+              event.preventDefault();
+              pickBeside(index, step);
+            }}
+            className={cn(
+              "clickable-icon tw-h-[26px] tw-rounded-full tw-px-2.5 tw-py-0 tw-text-ui-small focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
+              option.type === type
+                ? "tw-bg-modifier-hover tw-font-medium tw-text-normal"
+                : "tw-text-muted"
+            )}
+          >
+            {option.label}
+          </button>
+          {option.type === "notes" && boost && <BoostButton {...boost} />}
+        </span>
       ))}
     </div>
   );
@@ -487,28 +528,17 @@ export function CopilotSearchDialog({
             />
           </button>
         )}
-        {boost && (
-          <button
-            type="button"
-            aria-pressed={boost.enabled}
-            onClick={boost.onClick}
-            className={cn(
-              "clickable-icon tw-flex tw-shrink-0 tw-items-center tw-gap-1 tw-rounded-full tw-px-2 tw-py-1 tw-text-ui-small",
-              boost.enabled
-                ? "tw-bg-gradient-to-r tw-from-purple-rgb/20 tw-via-pink-rgb/10 tw-to-cyan-rgb/20 tw-font-medium tw-text-accent"
-                : "tw-text-muted hover:tw-text-normal"
-            )}
-          >
-            <Sparkles
-              aria-hidden="true"
-              className={cn("tw-size-3.5", boost.enabled && "tw-fill-current tw-text-accent")}
-            />
-            {boost.enabled ? "AI boost" : "AI boost is off"}
-            {!boost.enabled && <Info aria-hidden="true" className="tw-size-3.5" />}
-          </button>
-        )}
       </SearchBar>
-      {type && onTypeChange && <TypeRow type={type} onTypeChange={onTypeChange} />}
+      {type && onTypeChange ? (
+        <TypeRow type={type} onTypeChange={onTypeChange} boost={boost} />
+      ) : (
+        boost && (
+          <div className="copilot-divider-b tw-flex tw-items-center tw-gap-2 tw-px-4 tw-py-2 tw-text-ui-small tw-text-muted">
+            <span>Notes</span>
+            <BoostButton {...boost} />
+          </div>
+        )
+      )}
       <div className="tw-flex tw-min-h-0 tw-flex-1">
         <div
           onScroll={(event) => {
@@ -591,17 +621,11 @@ export function CopilotSearchDialog({
   );
 }
 
-export interface CopilotSearchSetupDialogProps {
+export interface CopilotSearchSetupDialogProps extends MiyoSetupLinkProps {
   placeholder: string;
-  miyoDownloadUrl: string;
-  onSetUp: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
-export function CopilotSearchSetupDialog({
-  placeholder,
-  miyoDownloadUrl,
-  onSetUp,
-}: CopilotSearchSetupDialogProps) {
+export function CopilotSearchSetupDialog({ placeholder, onSetUp }: CopilotSearchSetupDialogProps) {
   const id = useId();
   return (
     <div className="tw-flex tw-h-full tw-flex-col">
@@ -618,12 +642,7 @@ export function CopilotSearchSetupDialog({
         />
       </SearchBar>
       <div className="tw-flex tw-flex-1 tw-items-center tw-justify-center tw-p-4">
-        <MiyoSetupGuidance
-          title="Copilot search needs Miyo"
-          description="On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
-          downloadUrl={miyoDownloadUrl}
-          onSetUp={onSetUp}
-        />
+        <MiyoSetupLink onSetUp={onSetUp} />
       </div>
     </div>
   );

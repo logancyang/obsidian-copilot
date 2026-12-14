@@ -329,8 +329,7 @@ function scored(path: string, aiScore: number): NoteMatch {
   return { ...match(path), aiScore };
 }
 
-const MIYO_SETUP =
-  "Download Miyo, then connect it in Copilot settings to search notes by meaning.Download MiyoSet up in Copilot";
+const MIYO_SETUP = "Set up Miyo to search notes by meaning";
 
 const SIX = ["1", "2", "3", "4", "5", "6"];
 
@@ -502,10 +501,10 @@ describe("CopilotSearchModal", () => {
         expect(CHATS[0].run).not.toHaveBeenCalled();
       });
 
-      it(`leaves Enter to a focused button or link, so Tab then Enter works the Miyo setup buttons instead of running the highlighted row (${HOME_ISSUE})`, () => {
+      it(`leaves Enter to a focused button or link, so Tab then Enter works the Miyo setup link instead of running the highlighted row (${HOME_ISSUE})`, () => {
         const modal = openOnHomeWithoutMiyo();
         pickType(modal, "Notes");
-        const setUp = dialog(modal).getByRole("button", { name: "Set up in Copilot" });
+        const setUp = dialog(modal).getByRole("button", { name: MIYO_SETUP });
         const enter = jest
           .mocked(modal.scope.register)
           .mock.calls.find(([mods, key]) => key === "Enter" && (mods ?? []).length === 0)?.[2];
@@ -710,11 +709,12 @@ describe("CopilotSearchModal", () => {
         const modal = openOnHomeWithoutMiyo();
         await searchAndWait(modal, "launch");
         expect(headings(modal)).toEqual(["Notes", "Chats", "Teammates", "Projects"]);
-        expect(dialog(modal).queryByText("Download Miyo")).toBeNull();
+        expect(dialog(modal).queryByText(MIYO_SETUP)).toBeNull();
         pickType(modal, "Notes");
         expect(groups(modal)).toEqual([["Launch"], [MIYO_SETUP]]);
+        expect(dialog(modal).queryByText("Download Miyo")).toBeNull();
         expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
-        fireEvent.click(dialog(modal).getByRole("button", { name: "Set up in Copilot" }));
+        fireEvent.click(dialog(modal).getByRole("button", { name: MIYO_SETUP }));
         expect(openCopilotSettings).toHaveBeenCalledWith(modal.app, expect.anything(), "miyo");
       });
       it("restarts a local search when Notes is picked after leaving All before the scan started (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {

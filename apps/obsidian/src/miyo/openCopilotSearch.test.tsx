@@ -100,17 +100,18 @@ describe("openCopilotSearch", () => {
         expect(modal).toMatchObject({
           modalClasses: ["copilot-modal-full-bleed", "copilot-search-dialog"],
         });
-        expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
-        expect(screen.getByText(/^On mobile, connect to Miyo on a remote server/)).toBeTruthy();
-        expect(screen.getByRole("link", { name: "Download Miyo" }).getAttribute("href")).toBe(
-          "https://www.miyo.md/?utm_source=obsidian_copilot&utm_medium=miyo_note_search_dialog"
-        );
+        expect(
+          screen.getByRole("button", { name: "Set up Miyo to search notes by meaning" })
+        ).toBeTruthy();
+        expect(screen.queryByRole("link")).toBeNull();
       });
 
-      it(`closes the dialog and opens Copilot's Miyo settings from Set up in Copilot (${SETUP_ISSUE})`, () => {
+      it(`closes the dialog and opens Copilot's Miyo settings from the Miyo setup link (${SETUP_ISSUE})`, () => {
         const modal = renderSetup();
 
-        fireEvent.click(screen.getByRole("button", { name: "Set up in Copilot" }));
+        fireEvent.click(
+          screen.getByRole("button", { name: "Set up Miyo to search notes by meaning" })
+        );
 
         expect(modal.close).toHaveBeenCalledTimes(1);
         expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "miyo");
