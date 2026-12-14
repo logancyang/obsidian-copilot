@@ -264,6 +264,8 @@ describe("main", () => {
     });
 
     describe("openCopilotSearch()", () => {
+      beforeEach(() => jest.clearAllMocks());
+
       it("opens Copilot search the way its command does, with the plugin's AI boost client — https://github.com/Brevilabs/obsidian-copilot-private/issues/1110", async () => {
         const plugin = createPluginUnderTest([]);
         const brevilabsClient = { broca: jest.fn() };
@@ -276,23 +278,58 @@ describe("main", () => {
 
         await plugin.openCopilotSearch();
 
-        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, null);
+        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, null, "all");
         expect(loadCopilotSearchHome).not.toHaveBeenCalled();
       });
 
-      it("on the new home, opens Copilot search with the chats and actions loaded from Copilot Chat — https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", async () => {
+      function onNewHome(chatOpen: boolean | null) {
         const plugin = createPluginUnderTest([]);
         const brevilabsClient = { broca: jest.fn() };
-        const home = { chats: jest.fn(), actions: jest.fn() };
+        const home = {
+          chats: jest.fn(),
+          actions: jest.fn(),
+          teammates: jest.fn(),
+          projects: jest.fn(),
+        };
         Object.assign(plugin, {
+          app: {
+            workspace: {
+              getLeavesOfType: jest.fn((type: string) =>
+                type === CHAT_AGENT_VIEWTYPE && chatOpen !== null ? [{}] : []
+              ),
+            },
+          },
           brevilabsClient,
           homeLayout: { isNewHome: () => true },
           loadCopilotSearchHome: jest.fn().mockResolvedValue(home),
+          agentSessionManager: {
+            getActiveSession: () => ({ hasUserVisibleMessages: () => chatOpen === true }),
+          },
         });
+        return { plugin, brevilabsClient, home };
+      }
 
-        await plugin.openCopilotSearch();
+      it.each([
+        { where: "the home", chatOpen: false, type: "all" },
+        { where: "Copilot Chat closed", chatOpen: null, type: "all" },
+        { where: "a chat open", chatOpen: true, type: "chats" },
+      ])(
+        "on the new home, opens Copilot search with the home's chats, actions, teammates and projects, with $type picked when opened with $where showing — https://github.com/Brevilabs/obsidian-copilot-private/issues/1142",
+        async ({ chatOpen, type }) => {
+          const { plugin, brevilabsClient, home } = onNewHome(chatOpen);
 
-        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, home);
+          await plugin.openCopilotSearch();
+
+          expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, home, type);
+        }
+      );
+
+      it("on the new home, opens Copilot search with the type its caller asks for, even while a chat is open — https://github.com/Brevilabs/obsidian-copilot-private/issues/1142", async () => {
+        const { plugin, brevilabsClient, home } = onNewHome(true);
+
+        await plugin.openCopilotSearch("all");
+
+        expect(openCopilotSearch).toHaveBeenCalledWith(plugin.app, brevilabsClient, home, "all");
       });
     });
 
