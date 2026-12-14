@@ -7,7 +7,7 @@ The map holds what has been mapped so far, not everything the product does. An e
 ## Baseline
 
 - This working tree's build is deployed into your own scratch vault, per [`TESTING_GUIDE.md`](../TESTING_GUIDE.md), "End-to-end testing". Never drive a vault you did not create for this run.
-- Copilot Chat is open, its agent has finished starting, and Recent chats lists at least two past chats.
+- Copilot Chat is open, its agent has finished starting, and `All chats` lists at least two past chats.
 - Find controls by their visible name or tooltip, within the pane under test.
 - Replies stream. Wait for the reply to finish, not for a fixed time.
 - "Sent a message" means a message sent since Obsidian started.
@@ -18,23 +18,20 @@ The feature file a change touches defines its coverage set. Also drive every jou
 
 - Exercise every entry point and every path the change can affect.
 - Record the action and the resulting screen, not only the final one.
-- A chat's agent is running when its row offers `Shut down` or shows `Running`.
+- A chat's agent is running when `More actions` on its row offers `Shut down`.
 - When a path is unreachable, name it and what blocks it (license, OS, an agent not installed), then cover the closest path that remains.
 
 ## Start
 
-- [start-screen](start-screen.md): the start screen of a new chat: the row of faces, the chat input for the first message, and the Recent chats / Relevant Notes / Projects shelf.
-- [copilot-home](copilot-home.md): with a Supporter license, the home and chat without tabs: the top line, the chat input at the bottom, `New chat` back to the home.
-- [copilot-search](copilot-search.md): the Copilot search window: on the Copilot home it finds chats, actions and notes; elsewhere, notes.
+- [copilot-home](copilot-home.md): start a chat, pick a teammate and project, switch chats and browse `All chats`.
+- [copilot-search](copilot-search.md): search notes, chats, actions, teammates and projects. With Miyo connected, Plus users can turn on AI boost.
 - [new-teammate-dialog](new-teammate-dialog.md): the `New teammate` dialog that makes a teammate.
 
 ## Chats
 
-- [chat-tabs](chat-tabs.md): tabs across the top of the chat, one per open chat.
-- [chat-header](chat-header.md): the row above the tabs: Copilot, Copilot search, Copilot settings, and the project breadcrumb.
 - [teammate-profile](teammate-profile.md): a teammate's page in the sidebar: its name, face and title, its two files, its model, a new chat with it, and Delete.
 - [chat-rows](chat-rows.md): one chat in a list, wherever chats are listed.
-- [chat-controls](chat-controls.md): the bar above the chat input: New chat, Chat history, Usage, More actions.
+- [chat-controls](chat-controls.md): project files, Usage, tasks, saving and More actions above the chat input.
 
 ## Conversation
 
@@ -50,8 +47,8 @@ The feature file a change touches defines its coverage set. Also drive every jou
 
 ## Projects and setup
 
-- [projects](projects.md): create, enter, project header and info, project files and context.
-- [relevant-notes](relevant-notes.md): Relevant Notes in the start screen's shelf and in its own pane.
+- [projects](projects.md): create and pick a project, manage its files and link context in a chat.
+- [relevant-notes](relevant-notes.md): Relevant Notes over the Copilot home and in its own pane.
 - [builtin-skills](builtin-skills.md): bundled skills, Plus availability, and saved agent choices.
 - [agent-setup](agent-setup.md): choose and install an agent, sign in, default model and effort.
 - [report-issue](report-issue.md): the Report an issue flow.

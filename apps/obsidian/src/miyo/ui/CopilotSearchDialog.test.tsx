@@ -6,6 +6,7 @@ import {
   type CopilotSearchGroup,
   type CopilotSearchRow,
   CopilotSearchSetupDialog,
+  NoteScore,
 } from "@/miyo/ui/CopilotSearchDialog";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
@@ -96,6 +97,23 @@ describe("CopilotSearchDialog", () => {
     Element.prototype.scrollIntoView = jest.fn();
   });
 
+  describe("NoteScore()", () => {
+    it("renders strong scores in green, possible matches in yellow and weak scores in muted text", () => {
+      render(
+        <>
+          <NoteScore percent={91} tone="strong" />
+          <NoteScore percent={62} tone="possible" />
+          <NoteScore percent={30} tone="weak" />
+        </>
+      );
+
+      const [strong, possible, weak] = ["91%", "62%", "30%"].map((text) => screen.getByText(text));
+      expect(strong.classList.contains("tw-text-success")).toBe(true);
+      expect(possible.classList.contains("tw-text-[color:var(--color-yellow)]")).toBe(true);
+      expect(weak.classList.contains("tw-text-muted")).toBe(true);
+    });
+  });
+
   describe("CopilotSearchDialog()", () => {
     it("shows each result as its name, a type badge for files that are not Markdown notes and the AI score, over its folder, with no snippet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1109)", () => {
       renderDialog();
@@ -105,21 +123,6 @@ describe("CopilotSearchDialog", () => {
         [["Q3 freight invoices", "PDF", "66%"], ["Docs"]],
         [["Inbox"]],
       ]);
-    });
-
-    it("colors the AI score by its tone, keeping a weak score in the muted text color", () => {
-      renderDialog({
-        rows: [
-          { ...ROWS[0], score: { percent: 91, tone: "strong" } },
-          { ...ROWS[1], score: { percent: 62, tone: "possible" } },
-          { ...ROWS[2], score: { percent: 30, tone: "weak" } },
-        ],
-      });
-
-      const [strong, possible, weak] = ["91%", "62%", "30%"].map((text) => screen.getByText(text));
-      expect(strong.classList.contains("tw-text-success")).toBe(true);
-      expect(possible.classList.contains("tw-text-[color:var(--color-yellow)]")).toBe(true);
-      expect(weak.classList.contains("tw-text-muted")).toBe(true);
     });
 
     it("marks the highlighted row as the selected option of a labelled search combobox", () => {
@@ -459,6 +462,62 @@ describe("CopilotSearchDialog", () => {
       expect(screen.queryByRole("radiogroup")).toBeNull();
     });
 
+    it("puts boost beside the Notes results in All, away from the tabs and Clear search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      const onClick = jest.fn();
+      renderDialog({
+        groups: GROUPS,
+        type: "all",
+        onTypeChange: jest.fn(),
+        boost: { enabled: false, onClick },
+      });
+      const notes = within(screen.getByRole("group", { name: "Notes" }));
+      const off = notes.getByRole("button", { name: "AI boost is off", pressed: false });
+      expect(notes.getByText("Notes").nextElementSibling).toBe(off);
+      expect(screen.getByRole("button", { name: "Clear search" }).nextElementSibling).toBeNull();
+      fireEvent.click(off);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the Notes toggle outside the scrolling results even with no matches (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      const onClick = jest.fn();
+      renderDialog({
+        type: "notes",
+        groups: [],
+        onTypeChange: jest.fn(),
+        boost: { enabled: true, onClick },
+      });
+      const toggle = screen.getByRole("button", { name: "AI boost", pressed: true });
+      expect(screen.getByRole("radiogroup").contains(toggle)).toBe(false);
+      expect(screen.getByRole("listbox").parentElement?.contains(toggle)).toBe(false);
+      fireEvent.click(toggle);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves recents and chat-only results free of note controls in All (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      const { rerender } = renderDialog({
+        type: "all",
+        query: "",
+        onTypeChange: jest.fn(),
+        boost: { enabled: false, onClick: jest.fn() },
+        groups: [
+          { heading: "Recently edited", content: { notes: ROWS } },
+          { heading: "Recent chats", content: { entries: [CHAT] } },
+        ],
+      });
+      expect(screen.queryByText(/AI boost/)).toBeNull();
+      rerender({ query: "launch", heading: "Recently edited", loading: true });
+      expect(screen.queryByText(/AI boost/)).toBeNull();
+      rerender({ query: "launch", groups: [GROUPS[1]] });
+      expect(screen.queryByText(/AI boost/)).toBeNull();
+    });
+
+    it("pairs boost with the Notes label on mobile without taking space from the search field (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", () => {
+      renderDialog({ boost: { enabled: false, onClick: jest.fn() } });
+      expect(screen.getByText("Notes").nextElementSibling).toBe(
+        screen.getByRole("button", { name: "AI boost is off" })
+      );
+    });
+
     it(`reports a clicked type and keeps the cursor in the search box, so the typed words stay ready for more typing (${HOME_ISSUE})`, () => {
       const onTypeChange = jest.fn();
       renderDialog({ groups: GROUPS, type: "all", onTypeChange });
@@ -490,50 +549,21 @@ describe("CopilotSearchDialog", () => {
   describe("CopilotSearchSetupDialog()", () => {
     const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1113";
 
-    function renderSetup(remote: boolean) {
+    it(`keeps search disabled and offers remote Miyo setup on mobile (${SETUP_ISSUE})`, () => {
       const onSetUp = jest.fn();
       render(
-        <CopilotSearchSetupDialog
-          placeholder="Search notes by meaning..."
-          remote={remote}
-          miyoDownloadUrl="https://www.miyo.md/?utm_medium=miyo_note_search_dialog"
-          onSetUp={onSetUp}
-        />
+        <CopilotSearchSetupDialog placeholder="Search notes by meaning..." onSetUp={onSetUp} />
       );
-      return onSetUp;
-    }
-
-    it(`keeps the search box, disabled, and in place of the results says Copilot search needs Miyo, with Download Miyo and Set up in Copilot (${SETUP_ISSUE})`, () => {
-      const onSetUp = renderSetup(false);
-
       const input = screen.getByRole("textbox", { name: "Copilot search" });
       expect((input as HTMLInputElement).disabled).toBe(true);
       expect(input.getAttribute("placeholder")).toBe("Search notes by meaning...");
-      expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
-      expect(
-        screen.getByText(
-          "Download Miyo, then connect it in Copilot settings to search notes by meaning."
-        )
-      ).toBeTruthy();
-      expect(screen.getByRole("link", { name: "Download Miyo" }).getAttribute("href")).toBe(
-        "https://www.miyo.md/?utm_medium=miyo_note_search_dialog"
-      );
+      expect(screen.queryByRole("link", { name: "Download Miyo" })).toBeNull();
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(screen.queryByText("to open")).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Set up in Copilot" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Set up Miyo to search notes by meaning" })
+      );
       expect(onSetUp).toHaveBeenCalledTimes(1);
-    });
-
-    it(`asks for a remote Miyo server where Miyo can't run on this device (${SETUP_ISSUE})`, () => {
-      renderSetup(true);
-
-      expect(screen.getByText("Copilot search needs Miyo")).toBeTruthy();
-      expect(
-        screen.getByText(
-          "On mobile, connect to Miyo on a remote server in Copilot settings to search notes by meaning."
-        )
-      ).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Set up in Copilot" })).toBeTruthy();
     });
   });
 });

@@ -1,6 +1,5 @@
 import {
   LockedAgentChat,
-  LockedHomeNote,
   LockedProfileBanner,
   SetupLockedProfileBanner,
   unlockCustomAgents,
@@ -125,20 +124,6 @@ describe("LockedAgentNotices", () => {
       render(<SetupLockedProfileBanner reason="Coco's model, gpt-6, isn't available." />);
 
       expect(screen.queryByRole("button")).toBeNull();
-    });
-  });
-
-  describe("LockedHomeNote()", () => {
-    it(`says the agents need a valid Plus license to chat, with Enter license key (${ISSUE})`, () => {
-      const onUnlock = jest.fn();
-      const { container } = render(<LockedHomeNote onUnlock={onUnlock} />);
-
-      expect(container.textContent).toBe(
-        "Your teammates need a valid Plus license to chat. Enter license key"
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Enter license key" }));
-
-      expect(onUnlock).toHaveBeenCalledTimes(1);
     });
   });
 

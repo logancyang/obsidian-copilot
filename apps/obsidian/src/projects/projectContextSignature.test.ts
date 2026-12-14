@@ -1,9 +1,7 @@
 import type { ProjectConfig } from "@/aiParams";
 import type { ProjectFileRecord } from "@/projects/type";
-import { App, TFile } from "obsidian";
 import {
   getProjectContextSignature,
-  getProjectLandingCaptureSignature,
   normalizeProjectContextSource,
 } from "./projectContextSignature";
 
@@ -25,23 +23,6 @@ function makeRecord(
 ): ProjectFileRecord {
   return { project, filePath, folderName: "One" };
 }
-
-function makeApp(agentsFiles: Record<string, { mtime: number; size: number }> = {}): App {
-  return {
-    vault: {
-      getAbstractFileByPath: (path: string) => {
-        const stat = agentsFiles[path];
-        if (!stat) return null;
-        const file = new (TFile as unknown as new (path: string) => TFile)(path);
-        file.stat = { ctime: 0, mtime: stat.mtime, size: stat.size };
-        return file;
-      },
-    },
-  } as unknown as App;
-}
-
-const AGENTS_PATH = "Projects/One/AGENTS.md";
-const noAgents = makeApp();
 
 describe("projectContextSignature", () => {
   describe("normalizeProjectContextSource()", () => {
@@ -94,58 +75,6 @@ describe("projectContextSignature", () => {
       const before = makeRecord(project, "Projects/One/project.md");
       const after = makeRecord(project, "Projects/Renamed/project.md");
       expect(getProjectContextSignature(before)).not.toBe(getProjectContextSignature(after));
-    });
-  });
-
-  describe("getProjectLandingCaptureSignature()", () => {
-    it("resolves AGENTS.md beside the record's own project.md, not under the live root", () => {
-      const record = makeRecord(makeProject(), "old-root/projects/One/project.md");
-      const app = makeApp({ "old-root/projects/One/AGENTS.md": { mtime: 1000, size: 40 } });
-
-      expect(getProjectLandingCaptureSignature(app, record)).toContain("agents:1000:40");
-    });
-
-    it("tracks the project's AGENTS.md, not the inert project.md body", () => {
-      const record = makeRecord(makeProject({ systemPrompt: "unchanged" }));
-      const before = makeApp({ [AGENTS_PATH]: { mtime: 1000, size: 40 } });
-      const after = makeApp({ [AGENTS_PATH]: { mtime: 2000, size: 55 } });
-      expect(getProjectLandingCaptureSignature(before, record)).not.toBe(
-        getProjectLandingCaptureSignature(after, record)
-      );
-
-      const app = makeApp({ [AGENTS_PATH]: { mtime: 1000, size: 40 } });
-      expect(
-        getProjectLandingCaptureSignature(app, makeRecord(makeProject({ systemPrompt: "old" })))
-      ).toBe(
-        getProjectLandingCaptureSignature(app, makeRecord(makeProject({ systemPrompt: "new" })))
-      );
-    });
-
-    it("falls back to the project.md body until AGENTS.md exists", () => {
-      const before = makeRecord(makeProject({ systemPrompt: "old" }));
-      const after = makeRecord(makeProject({ systemPrompt: "new" }));
-      expect(getProjectContextSignature(before)).toBe(getProjectContextSignature(after));
-      expect(getProjectLandingCaptureSignature(noAgents, before)).not.toBe(
-        getProjectLandingCaptureSignature(noAgents, after)
-      );
-    });
-
-    it("changes on a context-source edit", () => {
-      const before = makeRecord(makeProject({ contextSource: { webUrls: "https://a.com" } }));
-      const after = makeRecord(
-        makeProject({ contextSource: { webUrls: "https://a.com\nhttps://b.com" } })
-      );
-      expect(getProjectLandingCaptureSignature(noAgents, before)).not.toBe(
-        getProjectLandingCaptureSignature(noAgents, after)
-      );
-    });
-
-    it("does NOT change on a usage-timestamp-only touch", () => {
-      const before = makeRecord(makeProject({ systemPrompt: "same", UsageTimestamps: 1 }));
-      const after = makeRecord(makeProject({ systemPrompt: "same", UsageTimestamps: 999 }));
-      expect(getProjectLandingCaptureSignature(noAgents, before)).toBe(
-        getProjectLandingCaptureSignature(noAgents, after)
-      );
     });
   });
 });

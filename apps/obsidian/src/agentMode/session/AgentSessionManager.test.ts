@@ -645,33 +645,24 @@ function closedSessions(): unknown[] {
   return mockSessionCancel.mock.contexts;
 }
 
-async function enterLandingWithDraft(
-  mgr: AgentSessionManager,
-  projectId: string
-): Promise<AgentSession> {
-  await mgr.enterProject(projectId);
-  const landing = mgr.getActiveSession()!;
-  mgr.drafts.update(landing.chatInputId, (draft) => ({ ...draft, input: "unsent question" }));
-  return landing;
-}
-
 async function hideChats(mgr: AgentSessionManager, count: number): Promise<AgentSession[]> {
   const chats: AgentSession[] = [];
-  for (let i = 0; i < count; i++) chats.push(await createWorkedSession(mgr));
-  await mgr.createSession();
-  for (const chat of chats) mgr.detachSessionFromTab(chat.internalId);
+  for (let i = 0; i < count; i++) {
+    const chat = await createWorkedSession(mgr);
+    chats.push(chat);
+    await mgr.startNewChatInPlace(chat.internalId);
+  }
   return chats;
 }
 
-async function enterWithConversation(
+async function startProjectConversation(
   mgr: AgentSessionManager,
   projectId: string
 ): Promise<AgentSession> {
-  await mgr.enterProject(projectId);
+  await mgr.startNewProjectChat(projectId);
   const session = mgr.getActiveSession()!;
   getSessionTestHandle(session).sendPrompt();
   getSessionTestHandle(session).setHasUserVisibleMessages(true);
-  await mgr.exitProject();
   return session;
 }
 
@@ -1209,13 +1200,81 @@ describe("AgentSessionManager", () => {
     });
 
     describe("createSession()", () => {
-      it("shuts down the chat whose tab closed longest ago, passing over a busy one, once a new chat loads one more than the cap, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
+      it("keeps a chat without a sent message open while its composer holds unsent text, which closing would discard, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
+        const mgr = buildManager();
+        const drafted = await mgr.createSession();
+        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, input: "half-written" }));
+        await mgr.createSession();
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.drafts.get(drafted.chatInputId)?.input).toBe("half-written");
+      });
+
+      it("keeps a chat without a sent message open while its composer holds an attached note, which closing would discard, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
+        const mgr = buildManager();
+        const drafted = await mgr.createSession();
+        const note = mockTFile({ path: "notes/Context.md" });
+        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, contextNotes: [note] }));
+        await mgr.createSession();
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.drafts.get(drafted.chatInputId)?.contextNotes).toEqual([note]);
+      });
+
+      it("keeps a chat without a sent message open while its composer holds an attached folder, which closing would discard, for https://github.com/logancyang/obsidian-copilot/issues/3858", async () => {
+        const mgr = buildManager();
+        const drafted = await mgr.createSession();
+        mgr.drafts.update(drafted.chatInputId, (draft) => ({
+          ...draft,
+          contextFolders: ["Research"],
+        }));
+        await mgr.createSession();
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.drafts.get(drafted.chatInputId)?.contextFolders).toEqual(["Research"]);
+      });
+
+      it("keeps a chat without a sent message open while its composer holds a quoted passage, which closing would discard, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", async () => {
+        const mgr = buildManager();
+        const drafted = await mgr.createSession();
+        const quote = {
+          id: "q1",
+          sourceType: "chat" as const,
+          content: "Use Postgres",
+          comment: "Why?",
+        };
+        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, quotes: [quote] }));
+        await mgr.createSession();
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.drafts.get(drafted.chatInputId)?.quotes).toEqual([quote]);
+      });
+
+      it("closes a chat left while it was still starting once it has started for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
+        const mgr = buildManager();
+        const started = deferred();
+        sessionCreateSpy.mockImplementationOnce((opts) =>
+          makeMockSession({ ...opts, cwd: opts.cwd ?? undefined, ready: started.promise })
+        );
+        const starting = await mgr.createSession();
+        getSessionTestHandle(starting).setStatus("starting");
+        await createWorkedSession(mgr);
+
+        expect(closedSessions()).toEqual([]);
+        const closed = untilClosed(mgr, starting);
+        getSessionTestHandle(starting).setStatus("idle");
+        started.resolve();
+        await closed;
+
+        expect(closedSessions()).toEqual([starting]);
+      });
+
+      it("shuts down the least recently used chat, passing over a busy one, once a new chat loads one more than the cap, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
         const chats: AgentSession[] = [];
-        for (let i = 0; i < MAX_LOADED_SESSIONS; i++) chats.push(await createWorkedSession(mgr));
-        for (const chat of chats.slice(0, -1)) {
-          mgr.detachSessionFromTab(chat.internalId);
+        for (let i = 0; i < MAX_LOADED_SESSIONS; i++) {
+          chats.push(await createWorkedSession(mgr));
           await jest.advanceTimersByTimeAsync(1000);
         }
         getSessionTestHandle(chats[0]).setStatus("running");
@@ -1253,7 +1312,6 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([session]);
         expect(mgr.getActiveSession()).toBe(session);
         expect(mgr.getActiveChatUIState()).not.toBeNull();
-        expect(mgr.getChatUIState(session.internalId)).toBe(mgr.getActiveChatUIState());
       });
 
       it("starts a chat as the custom agent it names, giving the backend that agent's part", async () => {
@@ -1667,12 +1725,11 @@ describe("AgentSessionManager", () => {
         seedProjects("proj-hooks");
         const mgr = buildManager();
 
-        await mgr.enterProject("proj-hooks");
+        await mgr.createSession(undefined, "proj-hooks");
         const projectOpts = sessionCreateSpy.mock.calls[0][0];
         expect(typeof projectOpts.getProjectContextUpdates).toBe("function");
         expect(typeof projectOpts.markProjectContextUpdatesDelivered).toBe("function");
 
-        await mgr.exitProject();
         sessionCreateSpy.mockClear();
         await mgr.createSession();
         const globalOpts = sessionCreateSpy.mock.calls[0][0];
@@ -2150,7 +2207,7 @@ describe("AgentSessionManager", () => {
         const projectId = "project-before-failed-draft";
         seedProjects(projectId);
         const mgr = buildManager();
-        await mgr.enterProject(projectId);
+        await mgr.startNewProjectChat(projectId);
         const previousSession = mgr.getActiveSession();
         expect(previousSession).not.toBeNull();
         let failedChatInputId: string | undefined;
@@ -2400,11 +2457,11 @@ describe("AgentSessionManager", () => {
         expect(saved?.unread).toBeUndefined();
       });
 
-      it("re-attaches a session detached from its tab when it is surfaced", async () => {
+      it("re-attaches a chat left in the background by New chat when it is surfaced", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
-        await mgr.enterProject("proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
         expect(mgr.getSessionsForScope("proj-detach")).not.toContain(old);
 
         mgr.setActiveSession(old.internalId);
@@ -2473,17 +2530,6 @@ describe("AgentSessionManager", () => {
         expect(mgr.getAttentionChatIds()).toContain(nativeIdOf(worked));
       });
 
-      it("keeps the shown chat without a sent message open when another chat's tab closes for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
-        const mgr = buildManager();
-        const worked = await createWorkedSession(mgr);
-        const shown = await mgr.createSession();
-
-        mgr.detachSessionFromTab(worked.internalId);
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.getActiveSession()).toBe(shown);
-      });
-
       it("ignores a chat whose session is still closing after it was left without a sent message for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
         const mgr = buildManager();
         const worked = await createWorkedSession(mgr);
@@ -2497,13 +2543,11 @@ describe("AgentSessionManager", () => {
         expect(mgr.getActiveSession()).toBe(worked);
       });
 
-      it("shuts down a chat whose tab the user closed once it has sat idle for the idle timeout, and no sooner, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
+      it("shuts down a background chat once it has sat idle for the idle timeout, and no sooner, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStrip("shown");
         const left = await createWorkedSession(mgr);
         const shown = await createWorkedSession(mgr);
-        mgr.detachSessionFromTab(left.internalId);
 
         await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS - 1);
         expect(mgr.getOpenChatIds()).toContain(nativeIdOf(left));
@@ -2521,14 +2565,12 @@ describe("AgentSessionManager", () => {
       it("restarts a chat's idle clock when the user shows it again, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
         jest.useFakeTimers();
         const mgr = buildManager();
-        mgr.setTabStrip("shown");
         const left = await createWorkedSession(mgr);
-        await createWorkedSession(mgr);
-        mgr.detachSessionFromTab(left.internalId);
+        const other = await createWorkedSession(mgr);
         await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS - 1000);
 
         mgr.setActiveSession(left.internalId);
-        mgr.detachSessionFromTab(left.internalId);
+        mgr.setActiveSession(other.internalId);
         await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS - 1000);
 
         expect(closedSessions()).toEqual([]);
@@ -2552,14 +2594,12 @@ describe("AgentSessionManager", () => {
             mgr.drafts.update(s.chatInputId, (draft) => ({ ...draft, input: "unsent question" })),
         ],
       ])(
-        "keeps a chat whose tab the user closed loaded past the idle timeout while it %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121",
+        "keeps a background chat loaded past the idle timeout while it %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121",
         async (_label, background) => {
           jest.useFakeTimers();
           const mgr = buildManager();
-          mgr.setTabStrip("shown");
           const worked = await createWorkedSession(mgr);
           await createWorkedSession(mgr);
-          mgr.detachSessionFromTab(worked.internalId);
 
           background(worked, mgr);
           await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
@@ -2568,129 +2608,6 @@ describe("AgentSessionManager", () => {
           expect(mgr.getOpenChatIds()).toContain(nativeIdOf(worked));
         }
       );
-
-      it("keeps the shown chat and every chat still in a tab loaded however long Copilot Chat stays closed, so reopening it gives back every tab, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
-        jest.useFakeTimers();
-        const mgr = buildManager();
-        mgr.setTabStrip("shown");
-        const tab = await createWorkedSession(mgr);
-        const shown = await createWorkedSession(mgr);
-
-        mgr.setTabStrip("hidden");
-        await jest.advanceTimersByTimeAsync(3 * IDLE_SESSION_SHUTDOWN_MS);
-        mgr.setTabStrip("shown");
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.getSessionsForScope(GLOBAL_SCOPE)).toEqual([tab, shown]);
-        expect(mgr.getActiveSession()).toBe(shown);
-      });
-    });
-
-    describe("setTabStrip()", () => {
-      it("keeps a chat in a tab loaded past the idle timeout until the user closes its tab for https://github.com/Brevilabs/obsidian-copilot-private/issues/1121", async () => {
-        jest.useFakeTimers();
-        const mgr = buildManager();
-        mgr.setTabStrip("shown");
-        const tab = await createWorkedSession(mgr);
-        await createWorkedSession(mgr);
-
-        await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
-        expect(closedSessions()).toEqual([]);
-
-        mgr.detachSessionFromTab(tab.internalId);
-        const closed = untilClosed(mgr, tab);
-        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
-        await closed;
-
-        expect(closedSessions()).toEqual([tab]);
-      });
-
-      it.each([
-        ["a new chat", (_s: AgentSession) => {}],
-        [
-          "a chat reopened from history and only read",
-          (s: AgentSession) => getSessionTestHandle(s).setHasUserVisibleMessages(true),
-        ],
-      ])(
-        "keeps %s open in its tab while the user switches tabs and starts a new chat before a message was sent in it for https://github.com/Brevilabs/obsidian-copilot-private/issues/849",
-        async (_label, prepare) => {
-          const mgr = buildManager();
-          mgr.setTabStrip("shown");
-          const left = await mgr.createSession();
-          prepare(left);
-          const other = await mgr.createSession();
-
-          mgr.setActiveSession(left.internalId);
-          const created = await mgr.createSession();
-
-          expect(closedSessions()).toEqual([]);
-          expect(mgr.getSessionsForScope(GLOBAL_SCOPE)).toEqual([left, other, created]);
-          expect(mgr.getActiveSession()).toBe(created);
-        }
-      );
-
-      it("releases a tab the user closes before a message was sent in it for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
-        const mgr = buildManager();
-        mgr.setTabStrip("shown");
-        const closedTab = await mgr.createSession();
-        await mgr.createSession();
-        const closed = untilClosed(mgr, closedTab);
-
-        mgr.detachSessionFromTab(closedTab.internalId);
-        await closed;
-
-        expect(closedSessions()).toEqual([closedTab]);
-      });
-
-      it("releases every chat left behind without a sent message once the tab strip is no longer shown, keeping worked-in chats and the shown chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
-        const mgr = buildManager();
-        mgr.setTabStrip("shown");
-        const worked = await createWorkedSession(mgr);
-        const left = await mgr.createSession();
-        const shown = await mgr.createSession();
-        const closed = untilClosed(mgr, left);
-
-        mgr.setTabStrip("hidden");
-        await closed;
-
-        expect(closedSessions()).toEqual([left]);
-        expect(mgr.getSessions()).toEqual([worked, shown]);
-        expect(mgr.getActiveSession()).toBe(shown);
-      });
-
-      it("shuts down every worked-in chat but the shown one once it has sat idle on the new home, which has no tabs to hold it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
-        jest.useFakeTimers();
-        const mgr = buildManager();
-        mgr.setTabStrip("shown");
-        const tab = await createWorkedSession(mgr);
-        const shown = await createWorkedSession(mgr);
-
-        mgr.setTabStrip("none");
-        const closed = untilClosed(mgr, tab);
-        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
-        await closed;
-
-        expect(closedSessions()).toEqual([tab]);
-        expect(mgr.getActiveSession()).toBe(shown);
-      });
-
-      it("shuts down a chat left on the new home once it sits idle there again after an hour back in today's tabs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", async () => {
-        jest.useFakeTimers();
-        const mgr = buildManager();
-        mgr.setTabStrip("none");
-        const left = await createWorkedSession(mgr);
-        await createWorkedSession(mgr);
-        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS / 2);
-
-        mgr.setTabStrip("shown");
-        await jest.advanceTimersByTimeAsync(2 * IDLE_SESSION_SHUTDOWN_MS);
-        expect(closedSessions()).toEqual([]);
-
-        mgr.setTabStrip("none");
-        await jest.advanceTimersByTimeAsync(IDLE_SESSION_SHUTDOWN_MS);
-
-        expect(closedSessions()).toEqual([left]);
-      });
     });
 
     describe("closeSession()", () => {
@@ -2805,11 +2722,11 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([]);
       });
 
-      it("picks a visible neighbor, never a session detached from its tab", async () => {
+      it("picks a visible neighbor, never a chat left in the background by New chat", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
-        await mgr.enterProject("proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
         const fresh = mgr.getActiveSession()!;
 
         await mgr.closeSession(fresh.internalId);
@@ -2926,15 +2843,19 @@ describe("AgentSessionManager", () => {
         expect(mgr.getActiveSession()).toBe(replacement);
       });
 
-      it("gives the replacement the old tab's chat UI state slot", async () => {
+      it("keeps the other chat's UI state when the current chat is replaced", async () => {
         const mgr = buildManager();
         const a = await createWorkedSession(mgr);
         const b = await createWorkedSession(mgr);
+        const otherState = mgr.getActiveChatUIState();
         mgr.setActiveSession(a.internalId);
-        const replacement = await mgr.replaceSessionInPlace(a.internalId);
+        const previous = mgr.getActiveChatUIState();
+        await mgr.replaceSessionInPlace(a.internalId);
         await flushBackgroundClose();
-        expect(mgr.getActiveChatUIState()).toBe(mgr.getChatUIState(replacement.internalId));
-        expect(mgr.getChatUIState(b.internalId)).not.toBeNull();
+        expect(mgr.getActiveChatUIState()).not.toBeNull();
+        expect(mgr.getActiveChatUIState()).not.toBe(previous);
+        mgr.setActiveSession(b.internalId);
+        expect(mgr.getActiveChatUIState()).toBe(otherState);
       });
 
       it("closes the old session in the background", async () => {
@@ -3282,19 +3203,48 @@ describe("AgentSessionManager", () => {
       });
     });
     describe("startNewChatInPlace()", () => {
-      it("puts the new chat in the replaced chat's tab slot, gives it its own chat input, and shows it", async () => {
+      it("shows the new chat with its own empty input", async () => {
         const mgr = buildManager();
-        mgr.setTabStrip("shown");
-        const a = await mgr.createSession();
-        const b = await mgr.createSession();
-        const c = await mgr.createSession();
-        mgr.setActiveSession(b.internalId);
+        const previous = await createWorkedSession(mgr);
 
-        const created = await mgr.startNewChatInPlace(b.internalId);
+        const created = await mgr.startNewChatInPlace(previous.internalId);
 
-        expect(mgr.getSessionsForScope(GLOBAL_SCOPE)).toEqual([a, created, c]);
-        expect(created.chatInputId).not.toBe(b.chatInputId);
+        expect(created.chatInputId).not.toBe(previous.chatInputId);
         expect(mgr.getActiveSession()).toBe(created);
+      });
+
+      it("restores the first unsent message and its project on returning home from a saved chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1153", async () => {
+        seedProjectRecords([{ id: "launch" }]);
+        const loadFile = jest.fn().mockResolvedValue({
+          backendId: "opencode",
+          projectId: GLOBAL_SCOPE,
+          messages: [{ message: "Saved chat" }],
+        });
+        const mgr = buildManager({ persistence: { loadFile } });
+        await mgr.startNewProjectChat("launch");
+        const draft = mgr.getActiveSession()!;
+        mgr.drafts.update(draft.chatInputId, (state) => ({ ...state, input: "Plan the launch" }));
+        const saved = await mgr.loadSessionFromHistory(mockTFile({ path: "chat/Saved.md" }));
+        expect(mgr.getActiveSession()).toBe(saved);
+
+        const home = await mgr.startNewChatInPlace(saved.internalId, saved.backendId);
+
+        expect(mgr.getActiveSession()).toBe(draft);
+        expect(mgr.getActiveProjectId()).toBe("launch");
+        expect(mgr.drafts.get(home.chatInputId)?.input).toBe("Plan the launch");
+      });
+
+      it("leaves a draft reply in its chat when returning home from another chat for https://github.com/Brevilabs/obsidian-copilot-private/issues/1153", async () => {
+        const mgr = buildManager();
+        const chat = await createWorkedSession(mgr);
+        getSessionTestHandle(chat).setHasUserVisibleMessages(true);
+        mgr.drafts.update(chat.chatInputId, (state) => ({ ...state, input: "Revise the plan" }));
+        const other = await createWorkedSession(mgr);
+
+        const home = await mgr.startNewChatInPlace(other.internalId);
+
+        expect(home.chatInputId).not.toBe(chat.chatInputId);
+        expect(mgr.drafts.get(chat.chatInputId)?.input).toBe("Revise the plan");
       });
 
       it("updates the manually saved file and drains later turns on New chat with autosave off for https://github.com/logancyang/obsidian-copilot/issues/3225", async () => {
@@ -3333,10 +3283,9 @@ describe("AgentSessionManager", () => {
         ["is idle", (_s: AgentSession) => {}],
         ["is responding", (s: AgentSession) => getSessionTestHandle(s).setStatus("running")],
       ])(
-        "keeps a chat the user sent a message in running out of its tab when New chat replaces it while it %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/849",
+        "keeps a chat the user sent a message in running when New chat replaces it while it %s for https://github.com/Brevilabs/obsidian-copilot-private/issues/849",
         async (_label, background) => {
           const mgr = buildManager();
-          mgr.setTabStrip("shown");
           const worked = await createWorkedSession(mgr);
           background(worked);
 
@@ -3348,9 +3297,8 @@ describe("AgentSessionManager", () => {
         }
       );
 
-      it("releases a chat reopened from history and only read when New chat replaces it, though the tab strip holds its chats, for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
+      it("releases a chat reopened from history and only read when New chat replaces it, for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", async () => {
         const mgr = buildManager();
-        mgr.setTabStrip("shown");
         const read = await mgr.createSession();
         getSessionTestHandle(read).setHasUserVisibleMessages(true);
         const closed = untilClosed(mgr, read);
@@ -3534,7 +3482,7 @@ describe("AgentSessionManager", () => {
           otherDescriptors: [buildDescriptor({ id: "claude" })],
           persistence: fixture.persistence,
         });
-        await mgr.enterProject(HISTORY_PROJECT_ID);
+        await mgr.startNewProjectChat(HISTORY_PROJECT_ID);
         const source = await mgr.createSession("claude", HISTORY_PROJECT_ID);
         const model = { baseModelId: "sonnet", effort: "high" };
         Object.assign(source, { getState: () => ({ model: { current: model } }) });
@@ -3661,161 +3609,6 @@ describe("AgentSessionManager", () => {
         expect(mgr.getOpenChatIds()).toEqual(new Set([idleId, runningId]));
         await mgr.closeChatSession(idleId);
         expect(mgr.getOpenChatIds()).toEqual(new Set([runningId]));
-      });
-    });
-
-    describe("detachSessionFromTab()", () => {
-      it(`clears the saved unread state of the chat it selects in place of the closed tab (${ISSUE_1059})`, async () => {
-        const { mgr, index } = buildIndexedManager();
-        const { active, background } = await finishBackgroundReply(mgr);
-        const cleared = untilHistoryChanged(mgr);
-
-        mgr.detachSessionFromTab(active.internalId);
-        await cleared;
-
-        expect(mgr.getActiveSession()).toBe(background);
-        expect(background.getNeedsAttention()).toBe(false);
-        expect(await savedUnread(index, background)).toBeUndefined();
-      });
-
-      it("keeps a chat the user sent a message in open and discoverable in history for https://github.com/Brevilabs/obsidian-copilot-private/issues/429", async () => {
-        const mgr = buildManager();
-        const session = await mgr.createSession();
-        getSessionTestHandle(session).sendPrompt();
-        const proc = mgr.getBackendProcess(session.backendId)!;
-
-        mgr.detachSessionFromTab(session.internalId);
-
-        expect(mgr.getSessionsForScope(session.projectId)).not.toContain(session);
-        expect(mgr.getSessions()).toContain(session);
-        expect(mgr.getOpenChatIds()).toContain(nativeIdOf(session));
-        expect(proc.closeSession).not.toHaveBeenCalled();
-        expect(mockSessionCancel).not.toHaveBeenCalled();
-        expect(mockSessionDispose).not.toHaveBeenCalled();
-      });
-
-      it("closes the session of a chat whose tab closes before any message was sent in it for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
-        const mgr = buildManager();
-        const unsent = await mgr.createSession();
-        const kept = await mgr.createSession();
-        const closed = untilClosed(mgr, unsent);
-
-        mgr.detachSessionFromTab(unsent.internalId);
-        await closed;
-
-        expect(closedSessions()).toEqual([unsent]);
-        expect(mgr.getOpenChatIds()).toEqual(new Set([nativeIdOf(kept)]));
-      });
-
-      it("keeps every chat the user sent a message in open when their tabs close for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
-        const mgr = buildManager();
-        const chats: AgentSession[] = [];
-        for (let i = 0; i < 4; i++) {
-          const chat = await mgr.createSession();
-          getSessionTestHandle(chat).sendPrompt();
-          chats.push(chat);
-        }
-        await mgr.createSession();
-
-        for (const chat of chats) mgr.detachSessionFromTab(chat.internalId);
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.getSessions()).toEqual(expect.arrayContaining(chats));
-      });
-
-      it("keeps a chat without a sent message open while its composer holds unsent text, which closing would discard, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
-        const mgr = buildManager();
-        const drafted = await mgr.createSession();
-        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, input: "half-written" }));
-        await mgr.createSession();
-
-        mgr.detachSessionFromTab(drafted.internalId);
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.drafts.get(drafted.chatInputId)?.input).toBe("half-written");
-      });
-
-      it("keeps a chat without a sent message open while its composer holds an attached note, which closing would discard, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
-        const mgr = buildManager();
-        const drafted = await mgr.createSession();
-        const note = mockTFile({ path: "notes/Context.md" });
-        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, contextNotes: [note] }));
-        await mgr.createSession();
-
-        mgr.detachSessionFromTab(drafted.internalId);
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.drafts.get(drafted.chatInputId)?.contextNotes).toEqual([note]);
-      });
-
-      it("keeps a chat without a sent message open while its composer holds an attached folder, which closing would discard, for https://github.com/logancyang/obsidian-copilot/issues/3858", async () => {
-        const mgr = buildManager();
-        const drafted = await mgr.createSession();
-        mgr.drafts.update(drafted.chatInputId, (draft) => ({
-          ...draft,
-          contextFolders: ["Research"],
-        }));
-        await mgr.createSession();
-
-        mgr.detachSessionFromTab(drafted.internalId);
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.drafts.get(drafted.chatInputId)?.contextFolders).toEqual(["Research"]);
-      });
-
-      it("keeps a chat without a sent message open while its composer holds a quoted passage, which closing would discard, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1045", async () => {
-        const mgr = buildManager();
-        const drafted = await mgr.createSession();
-        const quote = {
-          id: "q1",
-          sourceType: "chat" as const,
-          content: "Use Postgres",
-          comment: "Why?",
-        };
-        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, quotes: [quote] }));
-        await mgr.createSession();
-
-        mgr.detachSessionFromTab(drafted.internalId);
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.drafts.get(drafted.chatInputId)?.quotes).toEqual([quote]);
-      });
-
-      it("keeps an empty chat holding unsent text when a saved chat is opened from it, which would otherwise take its place and discard the text, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
-        const loadFile = jest.fn().mockResolvedValue({
-          backendId: "opencode",
-          projectId: GLOBAL_SCOPE,
-          messages: [{ message: "Loaded" }],
-        });
-        const mgr = buildManager({ persistence: { loadFile } });
-        const drafted = await mgr.createSession();
-        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, input: "half-written" }));
-
-        await mgr.loadSessionFromHistory(mockTFile({ path: "chat/Loaded.md" }));
-
-        expect(closedSessions()).toEqual([]);
-        expect(mgr.getSessions()).toContain(drafted);
-        expect(mgr.drafts.get(drafted.chatInputId)?.input).toBe("half-written");
-      });
-
-      it("closes a chat left while it was still starting once it has started for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
-        const mgr = buildManager();
-        const started = deferred();
-        sessionCreateSpy.mockImplementationOnce((opts) =>
-          makeMockSession({ ...opts, cwd: opts.cwd ?? undefined, ready: started.promise })
-        );
-        const starting = await mgr.createSession();
-        getSessionTestHandle(starting).setStatus("starting");
-        await createWorkedSession(mgr);
-
-        mgr.detachSessionFromTab(starting.internalId);
-        expect(closedSessions()).toEqual([]);
-        const closed = untilClosed(mgr, starting);
-        getSessionTestHandle(starting).setStatus("idle");
-        started.resolve();
-        await closed;
-
-        expect(closedSessions()).toEqual([starting]);
       });
     });
 
@@ -4048,13 +3841,13 @@ describe("AgentSessionManager", () => {
         expect(listener).toHaveBeenCalledTimes(2);
       });
 
-      it("keeps a session detached from its tab listed as running so history shows its spinner", async () => {
+      it("keeps a chat left in the background by New chat listed as running so history shows its spinner", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
         getSessionTestHandle(old).setStatus("running");
 
-        await mgr.enterProject("proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
 
         expect(mgr.getSessionsForScope("proj-detach")).not.toContain(old);
         expect(mgr.getRunningChatIds().has(nativeIdOf(old))).toBe(true);
@@ -4129,13 +3922,13 @@ describe("AgentSessionManager", () => {
         expect(mgr.getAttentionChatIds()).toBe(first);
       });
 
-      it("keeps a session detached from its tab listed so history shows its attention dot", async () => {
+      it("keeps a chat left in the background by New chat listed so history shows its attention dot", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
         old.markNeedsAttention();
 
-        await mgr.enterProject("proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
 
         expect(mgr.getSessionsForScope("proj-detach")).not.toContain(old);
         expect(mgr.getAttentionChatIds().has(nativeIdOf(old))).toBe(true);
@@ -4325,151 +4118,6 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("openGlobalLanding()", () => {
-      it("keeps the active empty global chat as the landing instead of creating another for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager();
-        const landing = await mgr.createSession();
-
-        await mgr.openGlobalLanding();
-        await mgr.openGlobalLanding();
-
-        expect(mgr.getActiveSession()).toBe(landing);
-        expect(mgr.getSessions()).toEqual([landing]);
-      });
-
-      it("starts a fresh global chat beside the active conversation, which stays open, for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        const mgr = buildManager();
-        const conversation = await mgr.createSession();
-        getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
-
-        await mgr.openGlobalLanding();
-
-        const landing = mgr.getActiveSession()!;
-        expect(landing).not.toBe(conversation);
-        expect(landing.projectId).toBe(GLOBAL_SCOPE);
-        expect(landing.hasUserVisibleMessages()).toBe(false);
-        expect(mgr.getSessions()).toEqual([conversation, landing]);
-      });
-
-      it("asks for the hourly release check when a fresh global chat starts for https://github.com/Brevilabs/obsidian-copilot-private/issues/837", async () => {
-        const mgr = buildManager();
-        const conversation = await mgr.createSession();
-        getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
-        jest.mocked(refreshLatestVersion).mockClear();
-
-        await mgr.openGlobalLanding();
-
-        expect(refreshLatestVersion).toHaveBeenCalledTimes(1);
-      });
-
-      it("leaves the project and lands on a global chat when a project chat is open for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        seedProjects("proj-landing");
-        const mgr = buildManager();
-        await mgr.enterProject("proj-landing");
-        getSessionTestHandle(mgr.getActiveSession()!).setHasUserVisibleMessages(true);
-
-        await mgr.openGlobalLanding();
-
-        expect(mgr.getActiveProjectId()).toBe(GLOBAL_SCOPE);
-        expect(mgr.getActiveSession()!.projectId).toBe(GLOBAL_SCOPE);
-        expect(mgr.getActiveSession()!.hasUserVisibleMessages()).toBe(false);
-      });
-
-      it("returns to the project-free landing the user left when its unsent draft keeps it open for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
-        seedProjects("proj-landing");
-        const mgr = buildManager();
-        const globalLanding = await mgr.createSession();
-        mgr.drafts.update(globalLanding.chatInputId, (draft) => ({ ...draft, input: "unsent" }));
-        await mgr.enterProject("proj-landing");
-
-        await mgr.openGlobalLanding();
-
-        expect(mgr.getActiveSession()).toBe(globalLanding);
-      });
-    });
-
-    describe("openProjectLanding()", () => {
-      const PROJECT = "proj-landing";
-      beforeEach(() => seedProjects(PROJECT));
-
-      it("opens the project's empty landing from the global scope https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
-        const mgr = buildManager();
-        await mgr.createSession();
-
-        await mgr.openProjectLanding(PROJECT);
-
-        expect(mgr.getActiveProjectId()).toBe(PROJECT);
-        expect(mgr.getActiveSession()!.projectId).toBe(PROJECT);
-        expect(mgr.getActiveSession()!.hasUserVisibleMessages()).toBe(false);
-      });
-
-      it("starts a fresh project chat beside the project chat already open, which stays open https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT);
-        const conversation = mgr.getActiveSession()!;
-        getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
-
-        await mgr.openProjectLanding(PROJECT);
-
-        const landing = mgr.getActiveSession()!;
-        expect(landing).not.toBe(conversation);
-        expect(landing.projectId).toBe(PROJECT);
-        expect(landing.hasUserVisibleMessages()).toBe(false);
-        expect(mgr.getSessions()).toContain(conversation);
-      });
-
-      it("keeps the active empty project landing instead of creating another https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
-        const mgr = buildManager();
-        await mgr.openProjectLanding(PROJECT);
-        const landing = mgr.getActiveSession();
-
-        await mgr.openProjectLanding(PROJECT);
-
-        expect(mgr.getActiveSession()).toBe(landing);
-        expect(mgr.getSessions()).toEqual([landing]);
-      });
-
-      it("creates no session for a project that no longer exists https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
-        const mgr = buildManager();
-        const globalLanding = await mgr.createSession();
-
-        await mgr.openProjectLanding("deleted-project");
-
-        expect(mgr.getActiveSession()).toBe(globalLanding);
-        expect(mgr.getSessions()).toEqual([globalLanding]);
-      });
-
-      it("reuses the empty project chat left behind when returning from a chat with messages instead of stacking another https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT);
-        const conversation = mgr.getActiveSession()!;
-        getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
-        await mgr.openProjectLanding(PROJECT);
-        const landing = mgr.getActiveSession()!;
-        mgr.setActiveSession(conversation.internalId);
-
-        await mgr.openProjectLanding(PROJECT);
-
-        expect(mgr.getActiveSession()).toBe(landing);
-        expect(mgr.getSessions()).toEqual([conversation, landing]);
-      });
-
-      it("reuses the global chat left behind with an unsent draft when returning from a chat with messages instead of stacking another https://github.com/Brevilabs/obsidian-copilot-private/issues/803", async () => {
-        const mgr = buildManager();
-        const conversation = await createWorkedSession(mgr);
-        getSessionTestHandle(conversation).setHasUserVisibleMessages(true);
-        await mgr.openGlobalLanding();
-        const landing = mgr.getActiveSession()!;
-        mgr.drafts.update(landing.chatInputId, (draft) => ({ ...draft, input: "unsent" }));
-        mgr.setActiveSession(conversation.internalId);
-
-        await mgr.openGlobalLanding();
-
-        expect(mgr.getActiveSession()).toBe(landing);
-        expect(mgr.getSessions()).toEqual([conversation, landing]);
-      });
-    });
-
     describe("noteSpawnConfigChanged()", () => {
       it("keeps an open session alive and holds the restart for the user (https://github.com/Brevilabs/obsidian-copilot-private/issues/475)", async () => {
         const mgr = buildManager();
@@ -4619,10 +4267,9 @@ describe("AgentSessionManager", () => {
         const projectId = "project-with-drafts";
         seedProjects(projectId);
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, projectId);
-        const global = mgr.getActiveSession()!;
-        await mgr.enterProject(projectId);
-        const landing = mgr.getActiveSession()!;
+        const old = await startProjectConversation(mgr, projectId);
+        const global = await mgr.createSession(undefined, GLOBAL_SCOPE);
+        const landing = await mgr.startNewChatInPlace(old.internalId);
         await mgr.noteSpawnConfigChanged("opencode", "models changed");
         await mgr.applyHeldConfigChange("opencode");
         expect(new Set(mgr.getLiveChatInputIds())).toEqual(
@@ -7321,7 +6968,7 @@ describe("AgentSessionManager", () => {
 
       it("lists nothing for a new chat that has no message yet (https://github.com/Brevilabs/obsidian-copilot-private/issues/803)", async () => {
         const { manager } = buildHistoryHarness();
-        await manager.openGlobalLanding();
+        await manager.createSession();
 
         expect(await manager.getChatHistoryItems()).toHaveLength(0);
       });
@@ -8052,6 +7699,23 @@ describe("AgentSessionManager", () => {
     });
 
     describe("loadSessionFromHistory()", () => {
+      it("keeps an empty chat holding unsent text when a saved chat is opened from it, which would otherwise take its place and discard the text, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
+        const loadFile = jest.fn().mockResolvedValue({
+          backendId: "opencode",
+          projectId: GLOBAL_SCOPE,
+          messages: [{ message: "Loaded" }],
+        });
+        const mgr = buildManager({ persistence: { loadFile } });
+        const drafted = await mgr.createSession();
+        mgr.drafts.update(drafted.chatInputId, (draft) => ({ ...draft, input: "half-written" }));
+
+        await mgr.loadSessionFromHistory(mockTFile({ path: "chat/Loaded.md" }));
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.getSessions()).toContain(drafted);
+        expect(mgr.drafts.get(drafted.chatInputId)?.input).toBe("half-written");
+      });
+
       const savedAt = formatDateTime(new Date("2026-01-02T03:04:05Z"));
       const savedChat = (messages: AgentChatMessage[]) =>
         jest.fn().mockResolvedValue({
@@ -9265,7 +8929,7 @@ describe("AgentSessionManager", () => {
       it("keeps the chat shown and its project when a chat from another project fails to load", async () => {
         seedProjects("proj-rollback");
         const mgr = buildManager();
-        await mgr.enterProject("proj-rollback");
+        await mgr.startNewProjectChat("proj-rollback");
         const projectSession = mgr.getActiveSession();
         expect(mgr.getActiveProjectId()).toBe("proj-rollback");
 
@@ -9328,22 +8992,18 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("enterProject()", () => {
+    describe("startNewProjectChat()", () => {
       const PROJECT_ID = "proj-enter";
 
-      function makeRecord(
-        contextSource: ProjectConfig["contextSource"],
-        usageTimestamps = 0,
-        systemPrompt = ""
-      ): ProjectFileRecord {
+      function makeRecord(contextSource: ProjectConfig["contextSource"]): ProjectFileRecord {
         return {
           project: {
             id: PROJECT_ID,
             name: PROJECT_ID,
-            systemPrompt,
+            systemPrompt: "",
             contextSource,
             created: 0,
-            UsageTimestamps: usageTimestamps,
+            UsageTimestamps: 0,
           },
           filePath: `Projects/${PROJECT_ID}/project.md`,
           folderName: PROJECT_ID,
@@ -9360,43 +9020,28 @@ describe("AgentSessionManager", () => {
         const mgr = buildManager();
         const worked = await createWorkedSession(mgr);
         getSessionTestHandle(worked).setHasUserVisibleMessages(true);
-        await mgr.openGlobalLanding();
+        await mgr.createSession();
         const landing = mgr.getActiveSession()!;
         const closed = untilClosed(mgr, landing);
 
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         await closed;
 
         expect(closedSessions()).toEqual([landing]);
         expect(mgr.getSessions()).toContain(worked);
       });
 
-      it("shows a new global chat, not the one left without a sent message, when the project is left before that chat finishes closing, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
+      it("opens a chat in the newly created project and records its use (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
         const mgr = buildManager();
-        const left = await mgr.createSession();
-        const cancelled = deferred<undefined>();
-        mockSessionCancel.mockImplementationOnce(() => cancelled.promise);
-        await mgr.enterProject(PROJECT_ID);
-
-        await mgr.exitProject();
-        const shown = mgr.getActiveSession();
-        cancelled.resolve(undefined);
-
-        expect(shown).not.toBeNull();
-        expect(shown).not.toBe(left);
-        expect(shown?.projectId).toBe(GLOBAL_SCOPE);
-      });
-
-      it("touches last-used after a successful enter that spawns a session", async () => {
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
+        expect(mgr.getActiveSession()?.projectId).toBe(PROJECT_ID);
         expect(ProjectFileManager.getInstance).toHaveBeenCalled();
         expect(mockTouchProjectLastUsed).toHaveBeenCalledWith(PROJECT_ID);
       });
 
       it("ensures vault-root instruction discovery before a project session, not just global", async () => {
         const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         expect(ensureAgentsFileForDiscoverySpy).toHaveBeenCalledWith(expect.anything(), "");
         expect(ensureAgentsFileForDiscoverySpy).toHaveBeenCalledWith(
           expect.anything(),
@@ -9404,34 +9049,11 @@ describe("AgentSessionManager", () => {
         );
       });
 
-      it("touches last-used on the restored-session path (no re-spawn)", async () => {
-        const mgr = buildManager();
-        await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.exitProject();
-        mockTouchProjectLastUsed.mockClear();
-        sessionCreateSpy.mockClear();
-
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mockTouchProjectLastUsed).toHaveBeenCalledWith(PROJECT_ID);
-      });
-
-      it("does not touch a re-click of the already-active project", async () => {
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
-        mockTouchProjectLastUsed.mockClear();
-
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(mockTouchProjectLastUsed).not.toHaveBeenCalled();
-      });
-
       it("does not touch when the spawn fails", async () => {
         const mgr = buildManager();
         mockBackendStart.mockRejectedValueOnce(new Error("spawn boom"));
 
-        await expect(mgr.enterProject(PROJECT_ID)).rejects.toThrow();
+        await expect(mgr.startNewProjectChat(PROJECT_ID)).rejects.toThrow();
 
         expect(mockTouchProjectLastUsed).not.toHaveBeenCalled();
       });
@@ -9441,8 +9063,8 @@ describe("AgentSessionManager", () => {
         seedProjects(PROJECT_ID, OTHER_ID);
         const mgr = buildManager();
 
-        const enterStale = mgr.enterProject(PROJECT_ID);
-        const enterWinner = mgr.enterProject(OTHER_ID);
+        const enterStale = mgr.startNewProjectChat(PROJECT_ID);
+        const enterWinner = mgr.startNewProjectChat(OTHER_ID);
         await Promise.all([enterStale, enterWinner]);
 
         expect(mockTouchProjectLastUsed).toHaveBeenCalledWith(OTHER_ID);
@@ -9453,146 +9075,17 @@ describe("AgentSessionManager", () => {
         const OTHER_ID = "proj-other-fail";
         seedProjects(PROJECT_ID, OTHER_ID);
         const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         const projectSession = mgr.getActiveSession();
         expect(mgr.getActiveProjectId()).toBe(PROJECT_ID);
 
         sessionCreateSpy.mockImplementationOnce(() => {
           throw new Error("spawn boom");
         });
-        await expect(mgr.enterProject(OTHER_ID)).rejects.toThrow();
+        await expect(mgr.startNewProjectChat(OTHER_ID)).rejects.toThrow();
 
         expect(mgr.getActiveProjectId()).toBe(PROJECT_ID);
         expect(mgr.getActiveSession()).toBe(projectSession);
-      });
-
-      it("detaches a conversational session on re-entry and spawns a fresh one", async () => {
-        const mgr = buildManager();
-        const old = await enterWithConversation(mgr, PROJECT_ID);
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        const visible = mgr.getSessionsForScope(PROJECT_ID);
-        expect(visible).toHaveLength(1);
-        expect(visible[0].internalId).not.toBe(old.internalId);
-        expect(mgr.getSessions()).toContain(old);
-      });
-
-      it("reuses a landing holding an unsent draft instead of stacking a blank tab", async () => {
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.exitProject();
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(landing);
-        expect(mgr.getSessionsForScope(PROJECT_ID)).toHaveLength(1);
-      });
-
-      it("does not reuse an error-state landing holding a draft; spawns a fresh session instead", async () => {
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        getSessionTestHandle(landing).setStatus("error");
-        await mgr.exitProject();
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        expect(mgr.getActiveSession()).not.toBe(landing);
-      });
-
-      it("replaces a drafted landing on re-entry after the project's sources change", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }));
-        const mgr = buildManager();
-
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.exitProject();
-
-        publish(makeRecord({ webUrls: "https://a.com\nhttps://b.com" }));
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        const visible = mgr.getSessionsForScope(PROJECT_ID);
-        expect(visible).toHaveLength(1);
-        expect(visible[0]).not.toBe(landing);
-      });
-
-      it("reuses the replacement landing on a later re-entry when nothing changed since", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }));
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
-        await mgr.exitProject();
-
-        publish(makeRecord({ webUrls: "https://a.com\nhttps://b.com" }));
-        await mgr.enterProject(PROJECT_ID);
-        await flushTimers();
-        const fresh = mgr.getActiveSession()!;
-        mgr.drafts.update(fresh.chatInputId, (draft) => ({ ...draft, input: "unsent question" }));
-        await mgr.exitProject();
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(fresh);
-      });
-
-      it("reuses a drafted landing after a usage-timestamp-only touch", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }));
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.exitProject();
-
-        publish(makeRecord({ webUrls: "https://a.com" }, 12345));
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(landing);
-      });
-
-      it("does not reuse a drafted landing after a System-Prompt-only edit", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }, 0, "old instructions"));
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.exitProject();
-
-        publish(makeRecord({ webUrls: "https://a.com" }, 0, "new instructions"));
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        expect(mgr.getActiveSession()).not.toBe(landing);
-      });
-
-      it("reuses a drafted landing after vault content inside the project's sources changes, building its context at the first message", async () => {
-        jest.useFakeTimers();
-        publish(makeRecord({ inclusions: "Notes" }));
-        const app = buildApp();
-        const mgr = buildManager({ app });
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.exitProject();
-
-        const onModify = (app.vault.on as jest.Mock).mock.calls.find(
-          ([event]) => event === "modify"
-        )![1];
-        onModify(mockTFile({ path: "Notes/topic.md", extension: "md" }));
-        jest.advanceTimersByTime(2000);
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(landing);
       });
 
       it("leaves the first message without an update note, since its context block is built from the current vault", async () => {
@@ -9600,7 +9093,7 @@ describe("AgentSessionManager", () => {
         publish(makeRecord({ inclusions: "Notes" }));
         const app = buildApp();
         const mgr = buildManager({ app });
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         const hooks = sessionCreateSpy.mock.calls.at(-1)![0];
 
         const onModify = (app.vault.on as jest.Mock).mock.calls.find(
@@ -9615,7 +9108,7 @@ describe("AgentSessionManager", () => {
       it("hands a project session the update note once per change until it acknowledges the epoch", async () => {
         publish(makeRecord({ webUrls: "https://a.com" }));
         const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         await flushTimers();
         const hooks = sessionCreateSpy.mock.calls.at(-1)![0];
         expect(hooks.getProjectContextUpdates!()).toBeNull();
@@ -9626,21 +9119,6 @@ describe("AgentSessionManager", () => {
         expect(update?.block).toContain("<project_context_updates>");
         hooks.markProjectContextUpdatesDelivered!(update!.epoch);
         expect(hooks.getProjectContextUpdates!()).toBeNull();
-      });
-    });
-
-    describe("exitProject()", () => {
-      const PROJECT_ID = "proj-exit";
-
-      it("does not touch last-used when returning to the global scope", async () => {
-        seedProjects(PROJECT_ID);
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
-        mockTouchProjectLastUsed.mockClear();
-
-        await mgr.exitProject();
-
-        expect(mockTouchProjectLastUsed).not.toHaveBeenCalled();
       });
     });
   });

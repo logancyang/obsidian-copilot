@@ -1,7 +1,6 @@
 import type { TurnFileChange } from "@/agentMode/session/types";
 import {
   LinkedSection,
-  ProjectFilesPanel,
   type LinkedProjectRow,
   ProjectFolderSection,
   type ProjectTreeNode,
@@ -89,9 +88,10 @@ const noop = (): void => {};
 function FilesView({ nodes }: { nodes: ProjectTreeNode[] }): React.ReactElement {
   const handlers = { onOpenFile: noop, onShowFileMenu: noop, onDragFile: noop };
   return (
-    <ProjectFilesPanel>
-      <ProjectFolderSection folderPath={ROOT} nodes={nodes} onToggleFolder={noop} {...handlers} />
+    <>
+      <ProjectFolderSection nodes={nodes} onToggleFolder={noop} {...handlers} />
       <LinkedSection
+        onLink={noop}
         rows={LINKED_ROWS}
         matches={[]}
         urls={[]}
@@ -101,7 +101,7 @@ function FilesView({ nodes }: { nodes: ProjectTreeNode[] }): React.ReactElement 
         onToggleFolder={noop}
         {...handlers}
       />
-    </ProjectFilesPanel>
+    </>
   );
 }
 

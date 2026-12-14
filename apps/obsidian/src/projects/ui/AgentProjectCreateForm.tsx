@@ -1,26 +1,18 @@
-import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { ProjectConfig } from "@/aiParams";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { logError } from "@/logger";
 import { ProjectFileManager } from "@/projects/ProjectFileManager";
 import { err2String, randomUUID } from "@/utils";
 import { Notice, type App } from "obsidian";
 import React, { useState } from "react";
 
 interface AgentProjectCreateFormProps {
-  title?: string;
-  titleId?: string;
-  subtitle?: string;
   onSave: (data: { name: string }) => Promise<void>;
   onCancel: () => void;
 }
 
 export function AgentProjectCreateForm({
-  title,
-  titleId,
-  subtitle,
   onSave,
   onCancel,
 }: AgentProjectCreateFormProps): React.ReactElement {
@@ -60,22 +52,9 @@ export function AgentProjectCreateForm({
 
   return (
     <div className="tw-flex tw-flex-col tw-gap-4">
-      {title && (
-        <div className="tw-flex tw-flex-col tw-gap-1">
-          <div id={titleId} className="tw-text-base tw-font-semibold tw-text-normal">
-            {title}
-          </div>
-          {subtitle && <div className="tw-text-sm tw-text-muted">{subtitle}</div>}
-        </div>
-      )}
-      {title ? (
-        nameInput
-      ) : (
-        <FormField label="Name" required>
-          {nameInput}
-        </FormField>
-      )}
-
+      <FormField label="Name" required>
+        {nameInput}
+      </FormField>
       <div className="tw-flex tw-justify-end tw-gap-2">
         <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
           Cancel
@@ -104,17 +83,4 @@ export async function createNamedProject(app: App, name: string): Promise<string
   const project = makeNewProjectConfig(name);
   await ProjectFileManager.getInstance(app).createProject(project);
   return project.id;
-}
-
-export async function createProjectAndEnter(
-  app: App,
-  manager: AgentSessionManager,
-  name: string
-): Promise<void> {
-  try {
-    await manager.enterProject(await createNamedProject(app, name));
-  } catch (e) {
-    logError("[AgentMode] create project failed", e);
-    throw e;
-  }
 }

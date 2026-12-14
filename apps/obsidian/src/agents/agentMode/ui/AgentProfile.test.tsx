@@ -429,12 +429,7 @@ describe("AgentProfile", () => {
         teammates: { ...teammates, agents },
       });
       onProfile(profile);
-      return (
-        <>
-          {profile.cover(<div data-testid="chat">The chat</div>)}
-          {profile.lockedRoster?.note}
-        </>
-      );
+      return <>{profile.cover(<div data-testid="chat">The chat</div>)}</>;
     }
 
     async function setupHome({
@@ -443,9 +438,7 @@ describe("AgentProfile", () => {
       needsSetup = new Map(),
       chatHistoryItems = [],
       archivedChatItems = [],
-      archivedPlace,
     }: {
-      archivedPlace?: string;
       isLanding?: boolean;
       gate?: AgentHomeTeammates["gate"];
       needsSetup?: AgentHomeTeammates["needsSetup"];
@@ -497,7 +490,6 @@ describe("AgentProfile", () => {
                   chatInputId: "input-1",
                   isLanding,
                   history: { chatHistoryItems, archivedChatItems, loadChat },
-                  archivedPlace,
                 }}
               />
             </TooltipProvider>
@@ -525,19 +517,6 @@ describe("AgentProfile", () => {
 
       expect(profile().agent?.slug).toBe("coco");
       expect(screen.getByTestId("chat")).not.toBeNull();
-    });
-
-    it(`tells the delete dialog where the teammate's archived chats will be found (${ARCHIVED_ISSUE})`, async () => {
-      const { profile } = await setupHome({ archivedPlace: "Archive" });
-      await openCocoProfile(profile);
-      jest.mocked(AgentDeleteModal).mockClear();
-
-      fireEvent.click(screen.getByRole("button", { name: "Delete Coco…" }));
-      await waitFor(() => expect(AgentDeleteModal).toHaveBeenCalledTimes(1));
-
-      expect(jest.mocked(AgentDeleteModal).mock.calls[0][1]).toMatchObject({
-        archivedPlace: "Archive",
-      });
     });
 
     it(`closes the profile and goes back to the chat on leave (${ISSUE})`, async () => {
@@ -619,17 +598,16 @@ describe("AgentProfile", () => {
       expect(profile().agent?.slug).toBe("coco");
     });
 
-    it(`gives the roster a locked note and locked face handler only while teammates are locked (${LOCKED_ISSUE})`, async () => {
+    it(`gives the picker a locked profile handler only while teammates are locked (${LOCKED_ISSUE})`, async () => {
       const { profile } = await setupHome({ gate: "locked" });
 
-      expect(typeof profile().lockedRoster?.onOpen).toBe("function");
-      expect(screen.getByRole("button", { name: "Enter license key" })).not.toBeNull();
+      expect(typeof profile().openLocked).toBe("function");
     });
 
-    it("gives the roster no locked handlers when teammates are unlocked", async () => {
+    it("gives the picker no locked handlers when teammates are unlocked", async () => {
       const { profile } = await setupHome({ gate: "full" });
 
-      expect(profile().lockedRoster).toBeUndefined();
+      expect(profile().openLocked).toBeUndefined();
     });
   });
 

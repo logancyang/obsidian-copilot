@@ -3,7 +3,7 @@ import type { App } from "obsidian";
 import { useEffect, useState } from "react";
 
 function hasVisiblePane(app: App): boolean {
-  // Hidden tabs and collapsed sidebars must not suppress the chat shelf.
+  // Hidden tabs and collapsed sidebars must not suppress the Relevant notes button.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/468
   return app.workspace
     .getLeavesOfType(RELEVANT_NOTES_VIEWTYPE)

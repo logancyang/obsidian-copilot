@@ -1,8 +1,5 @@
 import type { ProjectConfig } from "@/aiParams";
-import { AGENTS_FILE_NAME, findCachedInstructionFile } from "@/instructions/agentsFile";
-import { getProjectAnchorFromConfigPath } from "@/projects/projectPaths";
 import type { ProjectFileRecord } from "@/projects/type";
-import { App, normalizePath } from "obsidian";
 
 interface NormalizedContextSource {
   inclusions: string;
@@ -35,19 +32,4 @@ export function getProjectContextSignature(record: ProjectFileRecord): string {
     source: normalizeProjectContextSource(record.project),
     filePath: record.filePath,
   });
-}
-
-export function getProjectLandingCaptureSignature(app: App, record: ProjectFileRecord): string {
-  return JSON.stringify({
-    context: getProjectContextSignature(record),
-    instructions: getInstructionsFingerprint(app, record),
-  });
-}
-
-function getInstructionsFingerprint(app: App, record: ProjectFileRecord): string {
-  const projectFolderPath = getProjectAnchorFromConfigPath(record.filePath).projectFolderPath;
-  const agentsPath = normalizePath(`${projectFolderPath}/${AGENTS_FILE_NAME}`);
-  const file = findCachedInstructionFile(app, agentsPath);
-  if (file) return `agents:${file.stat.mtime}:${file.stat.size}`;
-  return `legacy:${record.project.systemPrompt ?? ""}`;
 }
