@@ -86,7 +86,7 @@ describe("MiyoMapView", () => {
         expect(view.containerEl.querySelector("iframe")).toBe(frame);
       });
 
-      it("asks Miyo nothing while the panel is hidden", async () => {
+      it("asks Miyo nothing while the panel is hidden — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
         const { view } = makeView();
         await open(view);
 

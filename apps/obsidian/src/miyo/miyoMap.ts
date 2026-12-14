@@ -47,17 +47,23 @@ export async function openMiyoMapFile(
     const vaultPath = folder?.absolute_path
       ? toPathInVault(app, [folder.absolute_path, ...rest].join("/"))
       : null;
+    // Miyo can index folders outside this vault; naming the folder tells the user where the file is instead of failing silently.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
     if (vaultPath === null) {
       new Notice(`This file is outside this vault. It is in the Miyo folder "${folderName}".`);
       return;
     }
     const file = app.vault.getAbstractFileByPath(vaultPath);
+    // The Map can be older than the vault, so a file deleted since Miyo last looked gets a notice, not an empty tab.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
     if (!(file instanceof TFile)) {
       new Notice("This file is no longer in the vault.");
       return;
     }
     await openFileInTab(app, file);
   } catch (error) {
+    // Miyo can stop between drawing the Map and answering the folder lookup; the click then says what to check.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
     logWarn("Could not open a file from the Miyo Map", error);
     new Notice("Could not open this file. Check that Miyo is running.");
   }

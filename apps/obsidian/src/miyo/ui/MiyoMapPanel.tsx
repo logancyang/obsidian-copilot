@@ -59,6 +59,8 @@ export function MiyoMapPanel({
   return (
     <div className="tw-flex tw-size-full tw-overflow-y-auto tw-px-4 tw-py-6">
       <div className="tw-m-auto tw-flex tw-w-full tw-max-w-xl tw-flex-col tw-gap-4">
+        {/* Offline, the sample cannot load; the words and buttons still lead to Miyo without a broken player. https://github.com/Brevilabs/obsidian-copilot-private/issues/1104 */}
+        {/* Reduced motion keeps the sample still until the user plays it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1104 */}
         {!sampleFailed && (
           <video
             autoPlay={!reducedMotion}

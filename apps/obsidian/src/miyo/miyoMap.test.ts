@@ -155,7 +155,7 @@ describe("miyoMap", () => {
       expect(openFileInTab).toHaveBeenCalledWith(app, note);
     });
 
-    it("names the Miyo folder of a file outside the vault, even when the vault has a note at the same path", async () => {
+    it("names the Miyo folder of a file outside the vault, even when the vault has a note at the same path — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
       await openMiyoMapFile(
         appAt("/Users/me/Vault"),
         clientWith({ Work: "/Users/me/Work" }),
@@ -169,7 +169,7 @@ describe("miyoMap", () => {
       ]);
     });
 
-    it("says so when the note was deleted after the Map was drawn", async () => {
+    it("says so when the note was deleted after the Map was drawn — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
       await openMiyoMapFile(
         appAt("/Users/me/Vault", []),
         clientWith({ Vault: "/Users/me/Vault" }),
@@ -181,7 +181,7 @@ describe("miyoMap", () => {
       expect(notices()).toEqual(["This file is no longer in the vault."]);
     });
 
-    it("says the file could not be opened when Miyo stops before it answers", async () => {
+    it("says the file could not be opened when Miyo stops before it answers — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
       const client = { getFolder: jest.fn().mockRejectedValue(new Error("refused")) };
 
       await openMiyoMapFile(appAt("/Users/me/Vault"), client, BASE_URL, "Vault/Ideas/Tea.md");

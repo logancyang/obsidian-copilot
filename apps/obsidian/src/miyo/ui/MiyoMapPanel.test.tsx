@@ -59,7 +59,7 @@ describe("MiyoMapPanel", () => {
       expect(screen.queryByRole("button", { name: "Open Miyo" })).toBeNull();
     });
 
-    it("keeps the words and buttons when the sample cannot load, such as offline", () => {
+    it("keeps the words and buttons when the sample cannot load, such as offline — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", () => {
       renderPanel({ kind: "off" });
 
       fireEvent.error(sample()!);
@@ -68,7 +68,7 @@ describe("MiyoMapPanel", () => {
       expect(screen.getByRole("link", { name: "Download Miyo" })).toBeTruthy();
     });
 
-    it("shows the sample as a still picture to people who prefer reduced motion", () => {
+    it("shows the sample as a still picture to people who prefer reduced motion — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", () => {
       jest.mocked(useReducedMotion).mockReturnValue(true);
 
       renderPanel({ kind: "off" });

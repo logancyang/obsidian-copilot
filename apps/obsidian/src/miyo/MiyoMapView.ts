@@ -47,6 +47,8 @@ export class MiyoMapView extends ItemView {
     if (!isDesktopRuntime()) return;
     this.registerInterval(
       window.setInterval(() => {
+        // A Miyo Map tab left open in the background must not keep asking Miyo every few seconds.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
         if (this.containerEl.isShown()) void this.refresh();
       }, CHECK_INTERVAL_MS)
     );
