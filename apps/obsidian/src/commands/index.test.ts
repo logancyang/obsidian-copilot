@@ -86,6 +86,15 @@ describe("commands", () => {
       expect(commands.map(({ id }) => id)).not.toContain("agent-sessions-sidebar-open");
     });
 
+    it("registers Open Relevant Notes with the Waypoints icon from Copilot home", () => {
+      const addCommand = jest.fn();
+      registerCommands({ addCommand } as unknown as CopilotPlugin, jest.fn());
+
+      expect(addCommand).toHaveBeenCalledWith(
+        expect.objectContaining({ id: COMMAND_IDS.OPEN_RELEVANT_NOTES_VIEW, icon: "waypoints" })
+      );
+    });
+
     it("registers the OpenArtifacts palette command and publishes the active Markdown file", () => {
       const activeFile = markdownFile("Notes/Active.md");
       const commands: Command[] = [];
