@@ -2,7 +2,7 @@ import { CONNECTOR_CATALOG } from "@/connectors/catalog";
 import { ConnectionManager, type ConnectorAuthPort } from "@/connectors/connectionManager";
 import {
   ensureConnectorsEntitlement,
-  useIsConnectorsEnabled,
+  useIsConnectorsEnabledWithRecheck,
 } from "@/connectors/connectorsEntitlement";
 import type { ConnectorLoginTarget, LoginOutcome } from "@/connectors/oauth/connectorAuth";
 import { ConnectorChatCard, type ConnectorChatCardProps } from "@/connectors/ui/ConnectorChatCard";
@@ -15,12 +15,12 @@ import React from "react";
 
 jest.mock("@/connectors/connectorsEntitlement", () => ({
   ensureConnectorsEntitlement: jest.fn(),
-  useIsConnectorsEnabled: jest.fn(),
+  useIsConnectorsEnabledWithRecheck: jest.fn(),
 }));
 jest.mock("@/plusUtils", () => ({ navigateToPlusPage: jest.fn() }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/860";
-const mockedEnabled = jest.mocked(useIsConnectorsEnabled);
+const mockedEnabled = jest.mocked(useIsConnectorsEnabledWithRecheck);
 const mockedEnsure = jest.mocked(ensureConnectorsEntitlement);
 
 function fakeServices(loggedIn: string[] = []) {

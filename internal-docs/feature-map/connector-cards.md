@@ -30,5 +30,6 @@ Cards the agent shows below its reply when the request needs a service that is n
 ## Gotchas
 
 - The agent decides when to show a card. Nothing connects until the user chooses `Connect` or `Reconnect`.
+- A card that shows `See plans` checks the license again; when the license now includes Connectors, it turns into the `Connect` card without a restart.
 - An open chat can use a service connected from its card from its next message on; no Reload is needed.
 - A login started from a card blocks every other `Connect` and `Reconnect`, in other chats and in the [Connectors tab](connectors-tab.md), until it finishes or is cancelled.
