@@ -7,12 +7,15 @@ import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
 
 const mockFocusInput = jest.fn();
+const mockStartNewChat = jest.fn(async () => {});
+const NO_INPUT_BOX = { current: null };
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
+    {props.topBar?.(mockStartNewChat, NO_INPUT_BOX)}
     {props.aboveChat}
     {props.startScreen}
   </div>
@@ -37,6 +40,14 @@ const mockUseTeammates = jest.fn(
 const mockOpenProfile = jest.fn();
 const mockOpenChat = jest.fn(async (_id: string) => {});
 const LOCKED_ROSTER = { onOpen: jest.fn() };
+let mockLockedRoster: typeof LOCKED_ROSTER | undefined = LOCKED_ROSTER;
+const mockRenameModal = jest.fn();
+jest.mock("@/agentMode/ui/RenameChatModal", () => ({
+  RenameChatModal: jest.fn().mockImplementation((...args: unknown[]) => {
+    mockRenameModal(...args);
+    return { open: jest.fn() };
+  }),
+}));
 const mockProfileOptions = jest.fn(
   (_options: Parameters<CopilotHomeFeatures["useProfile"]>[0]) => {}
 );
@@ -60,7 +71,7 @@ const FEATURES: CopilotHomeFeatures = {
       open: mockOpenProfile,
       openChat: mockOpenChat,
       cover: (chat) => chat,
-      lockedRoster: LOCKED_ROSTER,
+      lockedRoster: mockLockedRoster,
     };
   },
   TeammatePicker: (props) => mockTeammatePicker(props),
@@ -79,6 +90,7 @@ const HISTORY: {
   historyLoaded: boolean;
   loadChatHistory: jest.Mock;
   setChatArchived: jest.Mock;
+  closeSession: jest.Mock;
   setActiveChatArchived: jest.Mock;
 } = {
   chatHistoryItems: [],
@@ -86,6 +98,7 @@ const HISTORY: {
   historyLoaded: true,
   loadChatHistory: jest.fn(async () => {}),
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
+  closeSession: jest.fn(async (_id: string) => {}),
   setActiveChatArchived: jest.fn(async (_archived: boolean) => {}),
 };
 const mockUseHistory = jest.fn((..._args: unknown[]) => HISTORY);
@@ -94,18 +107,41 @@ jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 
+const CHAT = {
+  label: "Pricing page copy" as string | null,
+  agentSlug: null as string | null,
+  chatIds: ["chats/pricing.md"],
+  onLabelChanged: () => {},
+};
+const mockRenameSession = jest.fn((_id: string, _label: string) => {});
+
 function renderHome(
   hasMessages: boolean,
   projectId = "global",
   activeChatHasMessages?: boolean,
   sessionId = "session-1"
 ) {
+  const session = {
+    internalId: "session-1",
+    backendId: "claude",
+    get agentSlug() {
+      return CHAT.agentSlug;
+    },
+    hasUserVisibleMessages: () => hasMessages,
+    getLabel: () => CHAT.label,
+    subscribe: (listener: { onLabelChanged: () => void }) => {
+      CHAT.onLabelChanged = listener.onLabelChanged;
+      return () => {};
+    },
+  };
   const manager = {
-    getSession: (id: string) =>
-      id === "session-1" ? { hasUserVisibleMessages: () => hasMessages } : null,
-    getActiveSession: () => ({
-      hasUserVisibleMessages: () => activeChatHasMessages ?? hasMessages,
-    }),
+    getSession: (id: string) => (id === "closed-session" ? null : session),
+    getActiveSession: () =>
+      activeChatHasMessages === undefined
+        ? session
+        : { ...session, hasUserVisibleMessages: () => activeChatHasMessages },
+    renameSession: mockRenameSession,
+    getSessionChatIds: () => CHAT.chatIds,
     getActiveProjectId: () => projectId,
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
@@ -153,6 +189,7 @@ let mockRunning = NO_IDS;
 let mockWaiting = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const HOUR = 60 * 60_000;
 
@@ -196,6 +233,10 @@ describe("CopilotHome", () => {
     })) as unknown as typeof IntersectionObserver;
     jest.clearAllMocks();
     mockTeammates = NO_TEAMMATES;
+    mockLockedRoster = LOCKED_ROSTER;
+    CHAT.label = "Pricing page copy";
+    CHAT.agentSlug = null;
+    CHAT.chatIds = ["chats/pricing.md"];
     HISTORY.chatHistoryItems = [];
     HISTORY.archivedChatItems = [];
     HISTORY.historyLoaded = true;
@@ -236,8 +277,9 @@ describe("CopilotHome", () => {
         teammates: NO_TEAMMATES,
         history: { ...HISTORY, setActiveChatArchived: expect.any(Function) },
         openProfile: mockOpenProfile,
-        controls: {},
       });
+      expect(chatViewProps().controls).not.toHaveProperty("chatHistoryItems");
+      expect(chatViewProps().controls).not.toHaveProperty("onLoadChat");
     });
 
     it("hands the chat view the open chat's project and its folder, so a file attached in a project chat is kept with the project, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
@@ -247,6 +289,12 @@ describe("CopilotHome", () => {
         project: FALL_LAUNCH,
         projectFolderPath: "copilot/projects/fall-launch",
       });
+    });
+
+    it("starts a chat's messages 16px below its top bar, 12px of it above the first message's own margin, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", () => {
+      renderHome(true);
+
+      expect(chatViewProps().transcriptClassName).toBe("tw-pt-3");
     });
 
     it("shows only the chat, without the home's top line, once the chat has messages, and the top line again when New chat returns to the home", () => {
@@ -499,6 +547,154 @@ describe("CopilotHome", () => {
 
       expect(HISTORY.setActiveChatArchived.mock.calls).toEqual([[true], [false]]);
       expect(mockFocusInput).toHaveBeenCalledTimes(1);
+    });
+
+    it(`gives a chat a top bar with Back and the chat's title, and Back goes to the home the way New chat does (${ISSUE_1136})`, () => {
+      renderHome(true);
+
+      expect(screen.getByText("Pricing page copy")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+      expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+    });
+
+    it(`shows the title the chat is renamed to, and the chat's listed title until the chat has one of its own (${ISSUE_1136})`, () => {
+      CHAT.label = null;
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/pricing.md", title: "Tighten the pricing page" }),
+      ];
+      renderHome(true);
+      const barTitle = () =>
+        screen.getByRole("button", { name: "Back" }).parentElement!.children[2].textContent;
+      expect(barTitle()).toBe("Tighten the pricing page");
+
+      CHAT.label = "Annual plan first";
+      act(() => CHAT.onLabelChanged());
+
+      expect(barTitle()).toBe("Annual plan first");
+    });
+
+    it(`opens the profile of the chat's teammate from its face, through the lock while teammates are locked (${ISSUE_1136})`, () => {
+      mockTeammates = WITH_TEAMMATES;
+      CHAT.agentSlug = "maya";
+      const barFace = () =>
+        within(screen.getByRole("button", { name: "Back" }).parentElement!).getByRole("button", {
+          name: "Maya",
+        });
+      renderHome(true);
+
+      fireEvent.click(barFace());
+      expect(LOCKED_ROSTER.onOpen).toHaveBeenCalledWith("maya");
+
+      cleanup();
+      mockLockedRoster = undefined;
+      renderHome(true);
+      fireEvent.click(barFace());
+      expect(mockOpenProfile).toHaveBeenCalledWith("maya");
+    });
+
+    it(`renames the open chat from More actions and puts the cursor back in its input once the dialog closes (${ISSUE_1136})`, () => {
+      renderHome(true);
+
+      act(() => chatViewProps().controls?.onRenameChat?.());
+      const [, title, onRename, onClosed] = mockRenameModal.mock.lastCall as [
+        unknown,
+        string,
+        (title: string) => Promise<void>,
+        () => void,
+      ];
+      void onRename("Annual plan first");
+      onClosed();
+
+      expect(title).toBe("Pricing page copy");
+      expect(mockRenameSession).toHaveBeenCalledWith("session-1", "Annual plan first");
+      expect(mockFocusInput).toHaveBeenCalled();
+    });
+
+    it(`shuts down the open chat from More actions (${ISSUE_1136})`, () => {
+      renderHome(true);
+
+      chatViewProps().controls?.onShutDownChat?.();
+
+      expect(HISTORY.closeSession).toHaveBeenCalledWith("chats/pricing.md");
+    });
+
+    const chatsButton = () => screen.getByRole("button", { name: /^Chats/ });
+    const openChats = async () => {
+      fireEvent.click(chatsButton());
+      return within(await screen.findByRole("dialog"));
+    };
+    const closeChats = () => {
+      fireEvent.keyDown(chatsButton(), { key: "Escape" });
+      act(() => jest.runOnlyPendingTimers());
+    };
+    function listOtherChats(): void {
+      CHAT.chatIds = ["chats/pricing.md"];
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/pricing.md", title: "Pricing page copy", needsAttention: true }),
+        listedChat({ id: "chats/launch.md", title: "Launch plan", unread: true }),
+        listedChat({ id: "chats/budget.md", title: "Q3 budget" }),
+        listedChat({ id: "chats/notes.md", title: "Meeting notes" }),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/hand.md", title: "Hand archived", unread: true }),
+      ];
+      mockWaiting = new Set(["chats/budget.md"]);
+    }
+
+    it(`counts on Chats the other chats that need the user, never the open chat even when its last turn failed, nor a chat archived by hand (${ISSUE_1136})`, () => {
+      listOtherChats();
+      renderHome(true);
+
+      expect(chatsButton().textContent).toBe("Chats2 need you");
+    });
+
+    it(`lists under Chats the other chats in the home's groups, without the open chat, archived chats or Archive (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      renderHome(true);
+
+      const list = await openChats();
+
+      expect(list.getByText("2 need you")).toBeTruthy();
+      const titles = list
+        .getAllByRole("button")
+        .map((button) => button.textContent ?? "")
+        .filter((text) => /Launch plan|Q3 budget|Meeting notes/.test(text));
+      expect(titles).toHaveLength(3);
+      expect(list.queryByText("Pricing page copy")).toBeNull();
+      expect(list.queryByText("Hand archived")).toBeNull();
+      expect(list.queryByRole("button", { name: "Archive" })).toBeNull();
+      closeChats();
+    });
+
+    it(`opens the chat chosen under Chats and closes the list (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      renderHome(true);
+
+      fireEvent.click((await openChats()).getByRole("button", { name: /Launch plan/ }));
+
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/launch.md");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it(`closes the list when another chat opens in the view by any route other than the list, such as a command (${ISSUE_1136})`, async () => {
+      listOtherChats();
+      const { showChat } = renderHome(true);
+      await openChats();
+
+      CHAT.chatIds = ["chats/launch.md"];
+      showChat("session-2");
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it(`shows no count on Chats and says No other chats when the open chat is the only listed one (${ISSUE_1136})`, async () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/pricing.md", title: "Pricing" })];
+      renderHome(true);
+
+      expect(chatsButton().textContent).toBe("Chats");
+      expect((await openChats()).getByText("No other chats")).toBeTruthy();
+      closeChats();
     });
 
     it("puts the cursor in the input when a teammate's profile closes on its own, as when the teammate is deleted from it, so the keyboard does not drop to the page, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1132", () => {
