@@ -1,7 +1,8 @@
+import { highlightLayer, rangeAt } from "@/utils/dom/textHighlights";
 import { EVENT_NAMES } from "@/constants";
 import { EventTargetContext } from "@/context";
 import { getScrollableParent } from "@/utils/dom/scrollableParent";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 
 export const CHAT_FIND_TEXT = { "data-chat-find-text": "" } as const;
 
@@ -38,31 +39,16 @@ export function findMatches(
   );
 }
 
-function rangeOver(nodes: readonly Text[], start: number, end: number): Range {
-  const range = nodes[0].ownerDocument.createRange();
-  let seen = 0;
-  for (const node of nodes) {
-    if (start >= seen && start < seen + node.length) range.setStart(node, start - seen);
-    if (end > seen && end <= seen + node.length) {
-      range.setEnd(node, end - seen);
-      break;
-    }
-    seen += node.length;
-  }
-  return range;
-}
-
 export function findTextRanges(root: Element, query: string): Range[] {
   const pattern = queryPattern(query);
   if (!pattern) return [];
   return Array.from(root.querySelectorAll(FIND_TEXT_SELECTOR)).flatMap((region) => {
-    const walker = region.ownerDocument.createTreeWalker(region, NodeFilter.SHOW_TEXT);
-    const nodes: Text[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
-    const text = nodes.map((node) => node.data).join("");
-    return Array.from(text.matchAll(pattern), (match) =>
-      rangeOver(nodes, match.index, match.index + match[0].length)
-    );
+    const ranges: Range[] = [];
+    for (const match of (region.textContent ?? "").matchAll(pattern)) {
+      const range = rangeAt(region, match.index, match.index + match[0].length);
+      if (range) ranges.push(range);
+    }
+    return ranges;
   });
 }
 
@@ -94,16 +80,8 @@ function useFindHighlights(
   useEffect(() => {
     const view = scopeEl?.ownerDocument.defaultView;
     if (!scopeEl || !view || !query) return;
-    const layer = (name: string, priority: number) => {
-      const existing = view.CSS.highlights.get(name);
-      if (existing) return existing;
-      const created = new view.Highlight();
-      created.priority = priority;
-      view.CSS.highlights.set(name, created);
-      return created;
-    };
-    const all = layer(FIND_HIGHLIGHT, 0);
-    const current = layer(CURRENT_FIND_HIGHLIGHT, 1);
+    const all = highlightLayer(view, FIND_HIGHLIGHT, 0);
+    const current = highlightLayer(view, CURRENT_FIND_HIGHLIGHT, 1);
     // Older messages keep rendering and resizing after a jump and push the match away, so the view follows it until the user scrolls. https://github.com/logancyang/obsidian-copilot/issues/4867
     let following = true;
     let currentMatch: { range: Range; row: HTMLElement } | undefined;
@@ -145,11 +123,6 @@ function useFindHighlights(
   }, [scopeEl, query, targetId, targetOccurrence]);
 }
 
-interface FindPosition {
-  query: string;
-  index: number;
-}
-
 export interface ChatFind {
   open: boolean;
   focusRequest: number;
@@ -165,62 +138,54 @@ export interface ChatFind {
 
 export function useChatFind(
   scopeEl: HTMLElement | null,
-  messages: readonly FindableMessage[],
+  getMessages: () => readonly FindableMessage[],
   enabled: boolean
 ): ChatFind {
   const eventTarget = useContext(EventTargetContext);
-  const [requested, setRequested] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const [query, setQuery] = useState("");
-  const [position, setPosition] = useState<FindPosition | null>(null);
-  if (requested && !enabled) setRequested(false);
-  const open = enabled && requested;
+  const [index, setIndex] = useState<number | null>(null);
+  const open = focusRequest > 0;
+  function close() {
+    setFocusRequest(0);
+    setIndex(null);
+  }
+  if (open && !enabled) close();
 
   useEffect(() => {
-    const handleFind = () => {
-      setRequested(true);
-      setFocusRequest((count) => count + 1);
-    };
+    if (!enabled) return;
+    const handleFind = () => setFocusRequest((count) => count + 1);
     eventTarget?.addEventListener(EVENT_NAMES.FIND_IN_CHAT, handleFind);
     return () => eventTarget?.removeEventListener(EVENT_NAMES.FIND_IN_CHAT, handleFind);
-  }, [eventTarget]);
+  }, [eventTarget, enabled]);
 
   const shownQuery = open ? query : "";
-  const matches = useMemo(() => findMatches(messages, shownQuery), [messages, shownQuery]);
+  const matches = useMemo(
+    () => (shownQuery ? findMatches(getMessages(), shownQuery) : EMPTY_MATCHES),
+    [getMessages, shownQuery]
+  );
   const total = matches.length;
-  // A new search starts at the newest match, beside the latest messages the user is reading. https://github.com/logancyang/obsidian-copilot/issues/4867
-  const current =
-    total === 0
-      ? -1
-      : position?.query === shownQuery
-        ? Math.min(position.index, total - 1)
-        : total - 1;
-  const target = current >= 0 ? matches[current] : undefined;
+  // Each new query starts at the newest match, even when the user clears and retypes it. https://github.com/logancyang/obsidian-copilot/issues/4867
+  const current = Math.min(index ?? total - 1, total - 1);
+  const target = matches[current];
   useFindHighlights(scopeEl, shownQuery, target);
 
-  const step = useCallback(
-    (by: number) => {
-      if (total === 0) return;
-      setPosition({ query, index: (current + by + total) % total });
-    },
-    [query, current, total]
-  );
-  const next = useCallback(() => step(1), [step]);
-  const previous = useCallback(() => step(-1), [step]);
-  const close = useCallback(() => {
-    setRequested(false);
-    setPosition(null);
-  }, []);
+  function step(by: number) {
+    if (total) setIndex((current + by + total) % total);
+  }
 
   return {
     open,
     focusRequest,
     query,
-    setQuery,
+    setQuery(value) {
+      setQuery(value);
+      setIndex(null);
+    },
     current,
     total,
-    next,
-    previous,
+    next: () => step(1),
+    previous: () => step(-1),
     close,
     revealMessageId: target?.messageId,
   };

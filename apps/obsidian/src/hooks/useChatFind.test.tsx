@@ -43,7 +43,7 @@ function Harness({
   onFind,
 }: HarnessProps) {
   const [scopeEl, setScopeEl] = useState<HTMLElement | null>(null);
-  onFind(useChatFind(scopeEl, messages, enabled));
+  onFind(useChatFind(scopeEl, () => messages, enabled));
   return (
     <div ref={setScopeEl}>
       <div data-testid="scroller" style={{ overflowY: "auto" }}>
@@ -205,6 +205,16 @@ describe("useChatFind", () => {
 
       expect(find().current).toBe(1);
       expect(find().revealMessageId).toBe("answer");
+    });
+
+    it("starts at the newest match after clearing and retyping a previous query, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const { target, find } = renderFind();
+      search(find, target, "quoted");
+      act(() => find().next());
+      act(() => find().setQuery(""));
+      act(() => find().setQuery("quoted"));
+
+      expect(find().revealMessageId).toBe("follow-up");
     });
 
     it("reports no current match when nothing matches", () => {

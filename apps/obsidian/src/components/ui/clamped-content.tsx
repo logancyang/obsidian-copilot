@@ -18,13 +18,13 @@ export const ClampedContent: React.FC<ClampedContentProps> = ({
 }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
-  // A find match can sit in the clipped part, so revealing the content expands it; Show less still collapses it. https://github.com/logancyang/obsidian-copilot/issues/4867
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  // A search can mount an older message already revealed. Measure it before expanding so Show less stays available. https://github.com/logancyang/obsidian-copilot/issues/4867
   const [wasRevealed, setWasRevealed] = useState(false);
-  if (revealed !== wasRevealed) {
+  if (isOverflowing && revealed !== wasRevealed) {
     setWasRevealed(revealed);
     if (revealed) setIsExpanded(true);
   }
-  const [isOverflowing, setIsOverflowing] = useState(false);
   const contentId = useId();
 
   useLayoutEffect(() => {

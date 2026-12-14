@@ -86,6 +86,16 @@ describe("ChatFindBar", () => {
       expect(find.close).toHaveBeenCalledTimes(2);
     });
 
+    it("closes on Escape after using a match button, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const { find } = renderBar();
+      const next = screen.getByRole("button", { name: "Next match" });
+      next.focus();
+      fireEvent.click(next);
+      fireEvent.keyDown(next, { key: "Escape" });
+
+      expect(find.close).toHaveBeenCalledTimes(1);
+    });
+
     it("moves between matches with the arrow buttons", () => {
       const { find } = renderBar();
 

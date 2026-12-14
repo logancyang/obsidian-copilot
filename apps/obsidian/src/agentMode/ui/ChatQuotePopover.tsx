@@ -1,3 +1,4 @@
+import { highlightLayer, rangeAt } from "@/utils/dom/textHighlights";
 import { QuotedPassage } from "@/components/chat-components/ContextBadges";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -107,26 +108,6 @@ function textOffset(root: Element, node: Node, offset: number): number {
   return before.toString().length;
 }
 
-function rangeAt(root: Element, start: number, end: number): Range | null {
-  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const range = root.ownerDocument.createRange();
-  let seen = 0;
-  let started = false;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const length = (node as Text).length;
-    if (!started && start <= seen + length) {
-      range.setStart(node, start - seen);
-      started = true;
-    }
-    if (started && end <= seen + length) {
-      range.setEnd(node, end - seen);
-      return range;
-    }
-    seen += length;
-  }
-  return null;
-}
-
 function quoteRange(scopeEl: HTMLElement, quote: QuoteContext): Range | null {
   const anchor = quote.sourceType === "chat" ? quote.anchor : undefined;
   if (!anchor) return null;
@@ -187,16 +168,8 @@ function useQuoteHighlights(
   useEffect(() => {
     const view = scopeEl?.ownerDocument.defaultView;
     if (!scopeEl || !view) return;
-    const highlight = (name: string, priority: number) => {
-      const existing = view.CSS.highlights.get(name);
-      if (existing) return existing;
-      const created = new view.Highlight();
-      created.priority = priority;
-      view.CSS.highlights.set(name, created);
-      return created;
-    };
-    const quoted = highlight(QUOTE_HIGHLIGHT, 0);
-    const open = highlight(OPEN_QUOTE_HIGHLIGHT, 1);
+    const quoted = highlightLayer(view, QUOTE_HIGHLIGHT, 0);
+    const open = highlightLayer(view, OPEN_QUOTE_HIGHLIGHT, 1);
     let drawn: [Highlight, Range][] = [];
     const clear = () => drawn.forEach(([layer, range]) => layer.delete(range));
     const draw = () => {

@@ -933,16 +933,16 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
             />
           )}
 
-          <div className="message-content tw-break-words !tw-leading-[1.6]" {...CHAT_FIND_TEXT}>
+          <div className="message-content tw-break-words !tw-leading-[1.6]">
             {message.sender === USER_SENDER ? (
               <ClampedContent
                 collapsedClassName={COLLAPSED_USER_MESSAGE_CLASS_NAME}
                 revealed={revealed}
               >
-                {renderMessageContent()}
+                <div {...CHAT_FIND_TEXT}>{renderMessageContent()}</div>
               </ClampedContent>
             ) : (
-              renderMessageContent()
+              <div {...CHAT_FIND_TEXT}>{renderMessageContent()}</div>
             )}
           </div>
         </div>

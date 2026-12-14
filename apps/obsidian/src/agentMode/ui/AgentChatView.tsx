@@ -57,7 +57,7 @@ import { logError, logWarn } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { useSettingsValue } from "@/settings/model";
 import { Notice } from "obsidian";
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 export type AgentChatViewControls = Pick<
@@ -264,10 +264,10 @@ export function AgentChatView({
   });
 
   const isLanding = !manager.getActiveSession()?.hasUserVisibleMessages();
-  const findableMessages = useMemo(() => agentFindableMessages(messages), [messages]);
+  const getFindableMessages = useCallback(() => agentFindableMessages(messages), [messages]);
   const find = useChatFind(
     transcriptEl,
-    findableMessages,
+    getFindableMessages,
     !isLanding && !detailOpen && !chatCovered
   );
   const isProjectLanding = isLanding && project !== undefined;

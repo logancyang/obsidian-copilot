@@ -108,6 +108,18 @@ describe("clamped-content", () => {
       expect(screen.getByTestId("clamped-content").classList.contains("tw-max-h-[5lh]")).toBe(true);
     });
 
+    it("offers Show less when a long message first loads at a search result, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      restoreContentHeight = stubContentDimensions(1000, 100);
+      render(
+        <ClampedContent collapsedClassName="tw-max-h-[5lh]" revealed>
+          Older long message
+        </ClampedContent>
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /show less/i }));
+      expect(screen.getByRole("button", { name: /show more/i })).toBeTruthy();
+    });
+
     it("points the toggle at the region it controls (https://github.com/Brevilabs/obsidian-copilot-private/issues/151)", () => {
       restoreContentHeight = stubContentDimensions(1000, 100);
 

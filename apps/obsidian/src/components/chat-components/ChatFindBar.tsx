@@ -22,12 +22,13 @@ export function ChatFindBar({ find }: ChatFindBarProps) {
     inputRef.current?.select();
   }, [focusRequest]);
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
+    // Escape also closes Find after a click moves focus to a match button. https://github.com/logancyang/obsidian-copilot/issues/4867
     if (event.key === "Escape") {
       event.preventDefault();
       close();
-    } else if (event.key === "Enter") {
+    } else if (event.key === "Enter" && event.target === inputRef.current) {
       event.preventDefault();
       if (event.shiftKey) previous();
       else next();
@@ -37,6 +38,7 @@ export function ChatFindBar({ find }: ChatFindBarProps) {
   return (
     <div
       role="search"
+      onKeyDown={handleKeyDown}
       className="tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-gap-1 tw-bg-primary tw-px-2 tw-duration-150 tw-animate-in tw-slide-in-from-top-full motion-reduce:tw-animate-none"
     >
       <Input
@@ -45,7 +47,6 @@ export function ChatFindBar({ find }: ChatFindBarProps) {
         placeholder="Find in chat"
         value={query}
         onChange={(event) => find.setQuery(event.target.value)}
-        onKeyDown={handleKeyDown}
         className="!tw-h-7 tw-min-w-0 tw-flex-1"
       />
       <span aria-live="polite" className="tw-shrink-0 tw-text-xs tw-tabular-nums tw-text-muted">
