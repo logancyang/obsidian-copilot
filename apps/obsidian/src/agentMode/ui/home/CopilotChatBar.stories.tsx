@@ -82,6 +82,8 @@ const WEEKLY = chat("weekly", 60 * 5, {
   },
 });
 
+const TRIP = chat("trip", 60 * 24 * 6, { title: "Plan the Kyoto trip", agent: "maya" });
+
 const MORE_RECENT = [
   "Draft the onboarding email",
   "Summarize the user interviews",
@@ -99,7 +101,10 @@ const MORE_RECENT = [
   chat(`more-${index}`, 60 * (10 + index), { title, agent: index % 2 ? "maya" : "coco" })
 );
 
-interface ChatStoryProps extends Omit<CopilotChatBarProps, "needYouCount" | "chats"> {
+interface ChatStoryProps extends Omit<
+  CopilotChatBarProps,
+  "needYouCount" | "othersRunning" | "chats"
+> {
   otherChats: readonly ChatHistoryItem[];
   waiting: readonly string[];
   running: readonly string[];
@@ -122,11 +127,13 @@ function ChatStory({ otherChats, waiting, running, listOpen, oneLine, ...bar }: 
     }),
     [otherChats, waiting, running]
   );
+  const { needYouCount, anyRunning } = pickHomeChats({ ...candidates, room: 0 });
   return (
     <div ref={ref} className="tw-relative tw-flex tw-size-full tw-flex-col">
       <CopilotChatBar
         {...bar}
-        needYouCount={pickHomeChats({ ...candidates, room: 0 }).needYouCount}
+        needYouCount={needYouCount}
+        othersRunning={anyRunning}
         chats={(closeList, room) => (
           <CopilotChatBarChats
             candidates={candidates}
@@ -183,10 +190,28 @@ export default meta;
 type Story = StoryObj<ChatStoryProps>;
 
 export const CopilotChat: Story = {
-  args: { title: "Weekly review template", teammate: undefined, otherChats: [NEWSLETTER] },
+  args: {
+    title: "Weekly review template",
+    teammate: undefined,
+    otherChats: [NEWSLETTER],
+    running: [],
+  },
 };
 
 export const TeammateChat: Story = {};
+
+export const OtherChatsRunning: Story = {
+  args: { otherChats: [INTERVIEW, NEWSLETTER, ROADMAP, WEEKLY], waiting: [] },
+};
+
+export const ListOpenRunningChat: Story = {
+  args: {
+    otherChats: [INTERVIEW, CHECKLIST, ...MORE_RECENT, TRIP],
+    waiting: [],
+    running: [TRIP.id],
+    listOpen: true,
+  },
+};
 
 export const ListOpenTwoNeedYou: Story = {
   args: { listOpen: true },

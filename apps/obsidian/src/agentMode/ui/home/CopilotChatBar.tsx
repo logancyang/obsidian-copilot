@@ -3,7 +3,7 @@ import { ChatFace, type RecentChatCardTeammate } from "@/agentMode/ui/RecentChat
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { ChevronLeft, MessagesSquare } from "lucide-react";
+import { ChevronLeft, LoaderCircle, MessagesSquare } from "lucide-react";
 import React, { useRef, useState } from "react";
 
 // A click on Chats while another pane is active also moves the cursor into Copilot Chat's input, which would close the list.
@@ -38,6 +38,7 @@ export interface CopilotChatBarProps {
   onBack: () => void;
   onOpenProfile: () => void;
   needYouCount: number;
+  othersRunning: boolean;
   chats: (closeList: () => void, room: HTMLElement | null) => React.ReactNode;
 }
 
@@ -48,6 +49,7 @@ export function CopilotChatBar({
   onBack,
   onOpenProfile,
   needYouCount,
+  othersRunning,
   chats,
 }: CopilotChatBarProps): React.ReactElement {
   const AgentIcon = chatBackendIcon({ backendId });
@@ -98,13 +100,20 @@ export function CopilotChatBar({
               >
                 <MessagesSquare className="tw-size-3.5 tw-text-muted" />
                 Chats
-                {needYouCount > 0 && (
+                {needYouCount > 0 ? (
                   <span className="tw-flex tw-h-4 tw-min-w-4 tw-items-center tw-justify-center tw-rounded-full tw-bg-[var(--color-blue)] tw-px-1 tw-text-ui-smallest tw-font-semibold tw-text-on-accent">
                     {needYouCount}
                     <span className="tw-sr-only">
                       {needYouCount === 1 ? " needs you" : " need you"}
                     </span>
                   </span>
+                ) : (
+                  othersRunning && (
+                    <span className="tw-flex tw-size-4 tw-items-center tw-justify-center">
+                      <LoaderCircle className="tw-size-3.5 tw-animate-spin tw-text-accent" />
+                      <span className="tw-sr-only"> responding</span>
+                    </span>
+                  )
                 )}
               </Button>
             </PopoverPrimitive.Trigger>

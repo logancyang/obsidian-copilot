@@ -9,6 +9,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
+const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const NOW = Date.UTC(2026, 11, 11, 12, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -219,6 +220,46 @@ describe("homeChatPicks", () => {
       expect(ids(roomForSeven.recent)).toEqual(["recent-1"]);
       expect(ids(noRoom.needYou)).toEqual([]);
       expect(noRoom.needYouCount).toBe(5);
+    });
+
+    it(`gives the room to the running chats before the idle pinned and recent ones when it is short, so Chats' spinner always has a running chat to show, and keeps each group in its own order (${ISSUE_1136})`, () => {
+      const pinned = [1, 2, 3].map((n) =>
+        chat(`pinned-${n}`, NOW - n * HOUR, { pinnedAt: NOW - n })
+      );
+      const items = [
+        ...pinned,
+        chat("recent", NOW - HOUR),
+        chat("busy-for-days", NOW - 5 * DAY),
+        chat("busy-pinned", NOW - 2 * DAY, { pinnedAt: NOW - 9 * DAY }),
+      ];
+      const running = live({ running: new Set(["busy-for-days", "busy-pinned"]) });
+
+      const roomForThree = pick(items, { live: running, room: 3 });
+      const roomForAll = pick(items, { live: running });
+
+      expect(ids(roomForThree.pinned)).toEqual(["pinned-1", "busy-pinned"]);
+      expect(ids(roomForThree.recent)).toEqual(["busy-for-days"]);
+      expect(ids(roomForAll.pinned)).toEqual(["pinned-1", "pinned-2", "pinned-3", "busy-pinned"]);
+      expect(ids(roomForAll.recent)).toEqual(["recent", "busy-for-days"]);
+    });
+
+    it(`tells whether a chat it lists is running, which a chat left out, an archived chat and a chat waiting on the user never are (${ISSUE_1136})`, () => {
+      const items = [
+        chat("open", NOW - HOUR),
+        chat("archived", NOW - HOUR, { archivedAt: NOW }),
+        chat("asking", NOW - HOUR),
+        chat("quiet", NOW - HOUR),
+      ];
+      const busy = (...running: string[]) =>
+        pick(items, {
+          live: live({ running: new Set(running), waiting: new Set(["asking"]) }),
+          leaveOut: new Set(["open"]),
+          room: 0,
+        }).anyRunning;
+
+      expect(busy()).toBe(false);
+      expect(busy("open", "archived", "asking")).toBe(false);
+      expect(busy("quiet")).toBe(true);
     });
 
     it(`leaves out the chats it is told to, as the chat open behind the list, from every group and from the count (${ISSUE_1146})`, () => {

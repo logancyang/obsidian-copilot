@@ -372,7 +372,10 @@ function CopilotHomeInternal({
     () => ({ ...candidates, leaveOut: new Set(openChatIdsKey.split("\n")) }),
     [candidates, openChatIdsKey]
   );
-  const needYouCount = pickHomeChats({ ...chatsCandidates, room: 0 }).needYouCount;
+  const { needYouCount, anyRunning: othersRunning } = pickHomeChats({
+    ...chatsCandidates,
+    room: 0,
+  });
   const chatTeammateSlug = activeSession?.agentSlug;
   const openTeammate = profile.lockedRoster?.onOpen ?? profile.open;
   const { closeSession } = history;
@@ -561,6 +564,7 @@ function CopilotHomeInternal({
                 onBack={() => void startNewChat()}
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
                 needYouCount={needYouCount}
+                othersRunning={othersRunning}
                 chats={(closeList, room) => (
                   <CopilotChatBarChats
                     {...chatData}

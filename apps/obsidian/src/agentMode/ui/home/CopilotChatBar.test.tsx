@@ -42,6 +42,7 @@ function renderBar(props: Partial<CopilotChatBarProps> = {}) {
       onBack={onBack}
       onOpenProfile={onOpenProfile}
       needYouCount={0}
+      othersRunning={false}
       chats={listOfOneChat}
       {...props}
       {...next}
@@ -153,6 +154,23 @@ describe("CopilotChatBar", () => {
 
       rerender({ needYouCount: 0 });
       expect(chatsButton().textContent).toBe("Chats");
+    });
+
+    it(`shows a spinner in the count's place while another chat runs and none needs the user, read as "Chats responding", and nothing once none runs (${ISSUE})`, () => {
+      const { rerender } = renderBar({ othersRunning: true });
+      expect(screen.getByRole("button", { name: "Chats responding" })).toBe(chatsButton());
+      expect(chatsButton().querySelector(".tw-animate-spin")).not.toBeNull();
+
+      rerender({ othersRunning: false });
+      expect(chatsButton().textContent).toBe("Chats");
+      expect(chatsButton().querySelector(".tw-animate-spin")).toBeNull();
+    });
+
+    it(`shows the count and no spinner when another chat needs the user while others run (${ISSUE})`, () => {
+      renderBar({ needYouCount: 1, othersRunning: true });
+
+      expect(chatsButton().textContent).toBe("Chats1 needs you");
+      expect(chatsButton().querySelector(".tw-animate-spin")).toBeNull();
     });
 
     it(`opens the list of the other chats from Chats with the focus left on Chats, so Tab goes on into the list (${ISSUE})`, async () => {

@@ -24,6 +24,7 @@ export interface HomeChatPicks {
   needYouCount: number;
   pinned: readonly ChatHistoryItem[];
   recent: readonly ChatHistoryItem[];
+  anyRunning: boolean;
   showAllChats: boolean;
 }
 
@@ -56,14 +57,20 @@ export function pickHomeChats({
     fill === 0
       ? inPlay
       : [...inPlay, ...unpinned.filter((item) => !inPlay.includes(item)).slice(0, fill)];
-  const needYouRoom = Math.max(0, room);
-  const pinnedRoom = Math.max(0, needYouRoom - needYou.length);
-  const recentRoom = Math.max(0, pinnedRoom - pinned.length);
+  const running = (item: ChatHistoryItem) => live.running.has(item.id);
+  // Chats shows a spinner while another chat runs, so a running chat takes the room before the idle ones and the list
+  // it opens always shows one. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+  const shown = new Set(
+    [...pinned, ...recent]
+      .sort((a, b) => Number(running(b)) - Number(running(a)))
+      .slice(0, Math.max(0, room - needYou.length))
+  );
   return {
-    needYou: orEmpty(needYou.slice(0, needYouRoom)),
+    needYou: orEmpty(needYou.slice(0, Math.max(0, room))),
     needYouCount: needYou.length,
-    pinned: orEmpty(pinned.slice(0, pinnedRoom)),
-    recent: orEmpty(recent.slice(0, recentRoom)),
+    pinned: orEmpty(pinned.filter((item) => shown.has(item))),
+    recent: orEmpty(recent.filter((item) => shown.has(item))),
+    anyRunning: regular.some(running),
     showAllChats: items.length > 0 || archivedCount > 0,
   };
 }

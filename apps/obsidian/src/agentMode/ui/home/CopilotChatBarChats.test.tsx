@@ -187,6 +187,24 @@ describe("CopilotChatBarChats", () => {
       expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
     });
 
+    it(`keeps a running chat in a list too short for every chat, ahead of idle pinned and newer recent chats, drawn with its spinner (${ISSUE})`, () => {
+      const items = [
+        chat("pinned", 1, { pinnedAt: NOW }),
+        chat("newer", 2),
+        chat("busy-for-days", 120),
+      ];
+      const live = { ...NO_LIVE, running: new Set(["chats/busy-for-days.md"]) };
+      renderChats({
+        candidates: { items, live, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+        live,
+        room: roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX),
+      });
+
+      expect(cardTitles()).toEqual(["pinned", "busy-for-days"]);
+      const busy = cards().find((card) => card.textContent?.includes("busy-for-days"))!;
+      expect(within(busy).getByText("Responding")).toBeTruthy();
+    });
+
     it(`counts again when its chats grow in a room of the same height, as after a larger font, and settles on the chats that fit (${ISSUE})`, () => {
       const items = [
         chat("first", 1, { unread: true }),
