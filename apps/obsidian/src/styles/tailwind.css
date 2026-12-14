@@ -1107,3 +1107,16 @@ body:not(.is-mobile) .modal.copilot-search-dialog .modal-close-button,
 body:not(.is-mobile) .modal.copilot-search-dialog .modal-header-button {
   display: none;
 }
+
+/* Find-in-chat matches are CSS Custom Highlight ranges, which only ::highlight() can style.
+   https://github.com/logancyang/obsidian-copilot/issues/4867 */
+::highlight(copilot-chat-find) {
+  background-color: var(
+    --text-highlight-bg,
+    color-mix(in srgb, var(--color-yellow) 30%, transparent)
+  );
+}
+
+::highlight(copilot-chat-find-current) {
+  background-color: color-mix(in srgb, var(--color-orange) 60%, transparent);
+}

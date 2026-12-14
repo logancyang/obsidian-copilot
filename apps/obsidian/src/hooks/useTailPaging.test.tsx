@@ -8,11 +8,13 @@ const everyItemStartsAPage = () => true;
 function TailList({
   total,
   isPageStart = everyItemStartsAPage,
+  revealIndex,
 }: {
   total: number;
   isPageStart?: (index: number) => boolean;
+  revealIndex?: number;
 }) {
-  const { first, sentinelRef } = useTailPaging(total, isPageStart);
+  const { first, sentinelRef } = useTailPaging(total, isPageStart, revealIndex);
   return (
     <>
       <output>{first}</output>
@@ -126,6 +128,16 @@ describe("useTailPaging", () => {
       rerender(<TailList total={140} />);
 
       expect(firstShown()).toBe(90);
+    });
+
+    it("loads back to a revealed older item with a page of items above it, and keeps them loaded, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
+      const { rerender } = render(<TailList total={180} />);
+
+      rerender(<TailList total={180} revealIndex={42} />);
+      expect(firstShown()).toBe(32);
+
+      rerender(<TailList total={180} />);
+      expect(firstShown()).toBe(32);
     });
 
     it("stops observing once every item is shown", () => {
