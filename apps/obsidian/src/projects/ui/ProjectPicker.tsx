@@ -104,7 +104,10 @@ export function ProjectPicker({
           >
             <Folder className="tw-size-3.5 tw-shrink-0" />
             <span
-              className={cn("tw-min-w-0 tw-truncate", picked && "tw-font-semibold tw-text-normal")}
+              className={cn(
+                "tw-min-w-0 tw-truncate",
+                picked ? "tw-font-semibold tw-text-normal" : "tw-text-faint"
+              )}
             >
               {picked?.name ?? "No project"}
             </span>
