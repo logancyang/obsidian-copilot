@@ -2,15 +2,17 @@
 
 On desktop, open **Copilot search** from the top of the Copilot Chat home or run **Open Copilot search** from the command palette. Everyone can search chats, actions and projects on this device. If you have Copilot Teammates, you can also search by teammate name.
 
-- **All** starts with recent chats and actions. Type to see up to five matches of each kind. Choose a type to see all its matches without retyping your search.
+- **All** starts with recently edited files, recent chats and actions. Type to see up to five matches of each kind. Choose a type to see all its matches without retyping your search.
 - **Chats** matches titles, including archived chats, with the latest message first. The preview shows the last message. **Search chats** on **All chats** and the command while a chat is open start here.
 - **Actions** lets you run a command such as **New chat** or **Copilot settings**. Choose a project or teammate to start a chat with it.
 
 Use **↑** and **↓** to highlight a result, **Enter** to choose it, and **Esc** to close search. Press **Tab** to reach the search types and use **←** and **→** to switch.
 
+Reopen search after checking a file to see your last search text and selected tab with refreshed results. The home search and **Search chats** remember separate searches until you reload the vault. Choose **Clear search** to start fresh.
+
 ## Searching notes
 
-Choose **Notes** to see recently edited files or search for a note. **All** also includes note results.
+Choose **Notes** to see recently edited files or search for a note. **All** also includes note results. Both show notes, canvases, bases, common documents and media. Configuration files and scripts such as `.json`, `.gs` and `.js` stay hidden.
 
 - **Without Miyo**, desktop search matches file names even with small typing mistakes. After a short pause, searches of two or more characters also look for the exact text in Markdown notes, ignoring case. File name matches come first, with up to 50 results in total. This runs on your device. Scanning a large vault can take time.
 - **With Miyo**, you can search by meaning as well as by file name. Choose **Set up Miyo to search notes by meaning** just below the last note in **All** or **Notes** to [connect Miyo](miyo-setup.md). On mobile, Copilot search only searches notes and needs a [remote Miyo connection](miyo-remote-setup.md).
@@ -27,7 +29,7 @@ To stop scoring, select **AI boost** with the colored star. It turns off immedia
 
 **Chats**, **Actions**, **Teammates** and **Projects** search on your device. Pick the specific tab before typing if you want to skip note search. **All** searches notes too, even if you were looking for a chat.
 
-With Miyo connected, **All** and **Notes** send your search text to your configured Miyo server. That server can be on your device or remote. With AI boost off, Copilot sends no query or note content to Brevilabs for ranking.
+With Miyo connected, **All** and **Notes** send your search text to your configured Miyo server, including when you reopen a search. That server can be on your device or remote. With AI boost off, Copilot sends no query or note content to Brevilabs for ranking.
 
 **With AI boost on**, even local Miyo searches use a separate online service for scoring. After you pause typing with at least three characters and there are matches, Copilot sends your search text, the current date and time, and details of up to 25 matching files to Brevilabs. Brevilabs uses TypeSafe AI’s Jev to score the matches. This can happen before you press **Enter** or open a file.
 

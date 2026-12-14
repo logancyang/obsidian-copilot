@@ -124,8 +124,18 @@ function toRow({ file, aiScore }: NoteMatch): CopilotSearchRow {
   };
 }
 
+interface PreviousSearch {
+  query: string;
+  type: CopilotSearchType;
+}
+
+// Restoring the words without their tab could send a chat-only query to Miyo when search reopens.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1157
+const previousSearches = new WeakMap<App, Partial<Record<CopilotSearchType, PreviousSearch>>>();
+
 export class CopilotSearchModal extends Modal {
-  private query = "";
+  private query: string;
+  private type: CopilotSearchType;
   private wantedQuery = "";
   private running: Promise<void> | null = null;
   private shownQuery: string | null = null;
@@ -147,9 +157,12 @@ export class CopilotSearchModal extends Modal {
     app: App,
     private readonly noteSearch: NoteSearch,
     private readonly home: CopilotSearchHome | null = null,
-    private type: CopilotSearchType = "all"
+    private readonly initialType: CopilotSearchType = "all"
   ) {
     super(app);
+    const previous = previousSearches.get(app)?.[initialType];
+    this.query = previous?.query ?? "";
+    this.type = previous?.type ?? initialType;
     this.rows = this.noteSearch.recentFiles;
     this.rowViews = this.rows.map(toRow);
     this.shown = this.listShown();
@@ -162,10 +175,15 @@ export class CopilotSearchModal extends Modal {
 
   onOpen(): void {
     this.root = createPluginRoot(this.contentEl, this.app);
-    this.render();
+    if (this.query) void this.search(this.query);
+    else this.render();
   }
 
   onClose(): void {
+    previousSearches.set(this.app, {
+      ...previousSearches.get(this.app),
+      [this.initialType]: this.wantedQuery ? { query: this.query, type: this.type } : undefined,
+    });
     // A search still running when the dialog closes would otherwise land as the wanted query and start AI boost.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.wantedQuery = "";

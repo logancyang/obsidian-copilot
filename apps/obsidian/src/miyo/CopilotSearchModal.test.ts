@@ -14,7 +14,7 @@ import {
   type NoteBooster,
   NOTE_MATCH_MIN_PERCENT,
 } from "@/miyo/CopilotSearchModal";
-import type { CopilotSearchEntry } from "@/miyo/ui/CopilotSearchDialog";
+import type { CopilotSearchEntry, CopilotSearchType } from "@/miyo/ui/CopilotSearchDialog";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { act, fireEvent, within } from "@testing-library/react";
@@ -102,12 +102,14 @@ function openModal(
   booster: NoteBooster | null = idleBooster(),
   app: App = appWithLeaf().app,
   recentFiles: readonly NoteMatch[] = EMPTY_MIYO_NOTE_MATCHES,
-  home: CopilotSearchHome | null = null
+  home: CopilotSearchHome | null = null,
+  type: CopilotSearchType = "all"
 ): CopilotSearchModal {
   const modal = new CopilotSearchModal(
     app,
     booster ? { search, booster, recentFiles } : { search, booster: null, recentFiles },
-    home
+    home,
+    type
   );
   document.body.append(modal.containerEl);
   act(() => {
@@ -538,6 +540,62 @@ describe("CopilotSearchModal", () => {
         expect(dialog(modal).getByRole("option", { selected: true }).textContent).toBe("Inbox");
         expect(previewed(modal)).toBe("Inbox.md");
         expect(isDimmed(modal)).toBe(false);
+        expect(search).not.toHaveBeenCalled();
+      });
+
+      it("restores the query and refreshes Notes after opening a file, until the user clears search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1157)", async () => {
+        const { app, openFile } = appWithLeaf();
+        const search = jest
+          .fn()
+          .mockResolvedValueOnce([match("Launch.md")])
+          .mockResolvedValue([match("Launch plan.md")]);
+        const open = () => openModal(search, null, app, [], homeWith());
+        const first = open();
+        pickType(first, "Notes");
+        await searchAndWait(first, "Launch");
+        press(first, "Enter");
+        expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path: "Launch.md" }));
+        closeModal(first);
+
+        const next = open();
+        expect(dialog(next).getByRole<HTMLInputElement>("combobox").value).toBe("Launch");
+        expect(dialog(next).getByRole("radio", { checked: true }).textContent).toBe("Notes");
+        await settle();
+        expect(shown(next)).toEqual(["Launch plan"]);
+
+        fireEvent.click(dialog(next).getByRole("button", { name: "Clear search" }));
+        closeModal(next);
+        const fresh = open();
+        expect(dialog(fresh).getByRole<HTMLInputElement>("combobox").value).toBe("");
+        expect(headings(fresh)).toEqual(["Recent chats", "Actions"]);
+      });
+
+      it("restores a chat-only query without searching notes or sharing the text with another vault (https://github.com/Brevilabs/obsidian-copilot-private/issues/1157)", async () => {
+        const { app } = appWithLeaf();
+        const search = jest.fn();
+        const first = openModal(search, idleBooster(), app, [], homeWith());
+        pickType(first, "Chats");
+        await typeAndWait(first, "Pricing");
+        closeModal(first);
+
+        const next = openModal(search, idleBooster(), app, [], homeWith());
+        expect(shown(next)).toEqual(["Pricing page copy"]);
+        expect(search).not.toHaveBeenCalled();
+        expect(dialog(openOnHome(search)).getByRole<HTMLInputElement>("combobox").value).toBe("");
+      });
+
+      it("opens Search chats separately from the home search (https://github.com/Brevilabs/obsidian-copilot-private/issues/1157)", async () => {
+        const { app } = appWithLeaf();
+        const search = jest.fn();
+        const chats = () => openModal(search, idleBooster(), app, [], homeWith(), "chats");
+        const first = chats();
+        await typeAndWait(first, "Pricing");
+        closeModal(first);
+
+        const home = openModal(search, idleBooster(), app, [], homeWith());
+        expect(dialog(home).getByRole<HTMLInputElement>("combobox").value).toBe("");
+        closeModal(home);
+        expect(shown(chats())).toEqual(["Pricing page copy"]);
         expect(search).not.toHaveBeenCalled();
       });
 
