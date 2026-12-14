@@ -122,13 +122,14 @@ describe("AgentChatControls", () => {
       expect(onCopyChatLink).toHaveBeenCalledTimes(1);
     });
 
-    it("puts Rename first, and a divider before Archive chat with Shut down after it, in More actions when the new Copilot home asks for them, https://github.com/Brevilabs/obsidian-copilot-private/issues/1136", () => {
+    it("keeps Rename, Archive chat and Shut down in More actions when New chat moves to the top bar (https://github.com/Brevilabs/obsidian-copilot-private/issues/1154)", () => {
       const onRenameChat = jest.fn();
       const onShutDownChat = jest.fn();
       renderSessionControls({
         onOpenChatNote: () => {},
         onCopyChatLink: () => {},
         onSetChatArchived: async () => {},
+        onNewChat: undefined,
         onRenameChat,
         onShutDownChat,
       });

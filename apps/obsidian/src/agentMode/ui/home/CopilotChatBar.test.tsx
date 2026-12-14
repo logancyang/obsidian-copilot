@@ -110,6 +110,16 @@ describe("CopilotChatBar", () => {
       expect(onBack).toHaveBeenCalledTimes(1);
     });
 
+    it("starts a fresh chat from New chat to the right of Chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1154)", () => {
+      const { onBack } = renderBar();
+      const newChat = screen.getByRole("button", { name: "New chat" });
+      expect(chatsButton().nextElementSibling).toBe(newChat);
+
+      fireEvent.click(newChat);
+
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
     it(`shows the teammate's name, title and the chat they are working in when pointing at the face, and opens the teammate's profile from it (${ISSUE})`, async () => {
       const { onOpenProfile } = renderBar();
       const face = screen.getByRole("button", { name: "Maya" });
@@ -142,10 +152,11 @@ describe("CopilotChatBar", () => {
       for (const child of children.filter((child) => child !== title)) {
         expect(child.className).toMatch(/tw-shrink-0/);
       }
-      expect(children.at(-1)).toBe(chatsButton());
+      expect(children.at(-2)).toBe(chatsButton());
+      expect(children.at(-1)).toBe(screen.getByRole("button", { name: "New chat" }));
     });
 
-    it(`ends the bar with Chats and a count of the other chats that need the user, read as "2 need you", and no count at zero (${ISSUE})`, () => {
+    it(`shows Chats with a count of the other chats that need the user, read as "2 need you", and no count at zero (${ISSUE})`, () => {
       const { rerender } = renderBar({ needYouCount: 2 });
       expect(chatsButton().textContent).toBe("Chats2 need you");
 

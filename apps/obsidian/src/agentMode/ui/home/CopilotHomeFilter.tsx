@@ -198,7 +198,7 @@ export function CopilotHomeFilter({
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the list opens, which would close it at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
         onFocusOutside={(event) => event.preventDefault()}
-        className="tw-max-h-[var(--radix-dropdown-menu-content-available-height)] tw-w-[230px] tw-max-w-[var(--radix-dropdown-menu-content-available-width)] tw-overflow-y-auto tw-rounded-[8px] tw-shadow-[shadow:var(--menu-shadow)]"
+        className="tw-max-h-[min(400px,var(--radix-dropdown-menu-content-available-height))] tw-w-[230px] tw-max-w-[var(--radix-dropdown-menu-content-available-width)] tw-overflow-y-auto tw-rounded-[8px] tw-shadow-[shadow:var(--menu-shadow)]"
       >
         {/* With no teammates every chat is Copilot's, so there is no one to filter by.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/1138 */}

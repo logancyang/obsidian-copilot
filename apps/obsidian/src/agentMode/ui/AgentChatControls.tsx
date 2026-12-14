@@ -176,7 +176,9 @@ export const AgentChatControls: React.FC<AgentChatControlsProps> = ({
             <TooltipContent>Chat history</TooltipContent>
           </Tooltip>
         )}
-        {onNewChat && (
+        {/* Chats with New chat in the top bar still need More actions for Rename and Shut down.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1154 */}
+        {(onNewChat || onShutDownChat) && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
