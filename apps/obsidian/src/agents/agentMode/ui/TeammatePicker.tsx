@@ -34,6 +34,7 @@ export interface TeammatePickerProps {
   locked: { onOpen: (slug: string) => void } | undefined;
   teammateTitle: (teammate: RosterAgent) => string;
   focusInput: () => void;
+  container: HTMLElement | null;
 }
 
 type TeammateLock = "license" | "setup";
@@ -58,6 +59,7 @@ export function TeammatePicker({
   locked,
   teammateTitle,
   focusInput,
+  container,
 }: TeammatePickerProps): React.ReactElement | null {
   const handled = useRef(false);
   const onMenuGone = useRef<(() => void) | null>(null);
@@ -130,6 +132,9 @@ export function TeammatePicker({
         side="top"
         align="start"
         sideOffset={16}
+        // A pane split top and bottom leaves little room above the input, so the list stays inside Copilot Chat and scrolls.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+        collisionBoundary={container}
         collisionPadding={8}
         // A click that makes Copilot Chat the active pane moves the cursor into its input just after the menu opens, which would close the menu at once.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132

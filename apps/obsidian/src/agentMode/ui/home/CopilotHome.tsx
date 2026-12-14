@@ -24,6 +24,7 @@ import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
+import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, {
   useCallback,
@@ -74,6 +75,7 @@ export interface CopilotHomeFeatures {
     locked: LockedTeammates | undefined;
     teammateTitle: (teammate: Teammate) => string;
     focusInput: () => void;
+    container: HTMLElement | null;
   }>;
   ProjectPicker: React.ComponentType<{
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
@@ -81,6 +83,7 @@ export interface CopilotHomeFeatures {
     projectId: string;
     onPick: (projectId: string | null) => void;
     focusInput: () => void;
+    container: HTMLElement | null;
     onViewArchived: (onClosed: () => void) => void;
   }>;
   useNewChatProject: (
@@ -128,6 +131,9 @@ type CopilotHomeProps = Pick<
 > & { features: CopilotHomeFeatures };
 
 const KEEP_TEAMMATE_PICKED = Object.freeze({ keepTeammatePicked: true });
+// Under this height, as in a sidebar split top and bottom, cards with previews would push the chats that need the user
+// out of view, so each chat takes one line. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+const SHORT_PANE_PX = 600;
 
 function useChatLabel(session: ReturnType<Manager["getActiveSession"]>): string | null {
   const subscribe = useCallback(
@@ -170,6 +176,7 @@ function CopilotHomeInternal({
 }: CopilotHomeProps) {
   const { focusInput } = useChatInput();
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const oneLine = useIsShorterThan(rootEl, SHORT_PANE_PX);
   // The home can render on its own before the view hands it the chat just made active, still empty while it loads, so it
   // reads the chat it was handed; one that has closed since is no home, or the home's picks would apply to a dead chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -392,6 +399,7 @@ function CopilotHomeInternal({
                       }}
                       onFocusLost={focusInput}
                       overChat
+                      oneLine={oneLine}
                     />
                   ) : null
                 }
@@ -420,6 +428,7 @@ function CopilotHomeInternal({
                         projectNamesById={projectNamesById}
                         onOpen={openListedChat}
                         onFocusLost={focusInput}
+                        oneLine={oneLine}
                       />
                     )
                   }
@@ -427,6 +436,7 @@ function CopilotHomeInternal({
                   getTeammate={getTeammate}
                   onOpen={openListedChat}
                   onUnarchive={unarchiveChat}
+                  oneLine={oneLine}
                 />
               ) : (
                 <CopilotHomeGreeting />
@@ -439,6 +449,7 @@ function CopilotHomeInternal({
                   locked={profile.lockedRoster}
                   teammateTitle={teammateTitle}
                   focusInput={focusInput}
+                  container={rootEl}
                 />
                 <ProjectPicker
                   projects={newChatProject.projects}
@@ -447,6 +458,7 @@ function CopilotHomeInternal({
                   projectId={newChatProject.projectId}
                   onPick={newChatProject.pick}
                   focusInput={focusInput}
+                  container={rootEl}
                 />
               </div>
             </>

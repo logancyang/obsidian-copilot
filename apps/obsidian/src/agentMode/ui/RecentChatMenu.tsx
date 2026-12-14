@@ -92,7 +92,8 @@ interface RecentChatMenuProps {
 
 // The new home's menu follows its design board: Obsidian's menu shadow, compact rows and an inset divider.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-const HOME_MENU_CLASS = "tw-w-[200px] tw-shadow-[shadow:var(--menu-shadow)]";
+const HOME_MENU_CLASS =
+  "tw-max-h-[var(--radix-dropdown-menu-content-available-height)] tw-overflow-y-auto tw-w-[200px] tw-shadow-[shadow:var(--menu-shadow)]";
 const HOME_MENU_ITEM_CLASS =
   "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
 export const HOME_ROW_BUTTON_CLASS =
@@ -207,10 +208,11 @@ export function RecentChatMenu({
     [getChatBookmarkState, item.id]
   );
   const [rowBody, setRowBody] = useState<HTMLElement | null>(null);
-  const trackRowBody = useCallback(
-    (node: HTMLButtonElement | null) => setRowBody(node?.ownerDocument.body ?? null),
-    []
-  );
+  const [homeRoot, setHomeRoot] = useState<HTMLElement | null>(null);
+  const trackRowBody = useCallback((node: HTMLButtonElement | null) => {
+    setRowBody(node?.ownerDocument.body ?? null);
+    setHomeRoot(node?.closest<HTMLElement>("[data-copilot-home]") ?? null);
+  }, []);
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
       <DropdownMenuTrigger asChild>
@@ -231,6 +233,10 @@ export function RecentChatMenu({
           align="end"
           container={rowBody}
           className={home ? HOME_MENU_CLASS : undefined}
+          // A pane split top and bottom leaves little room, so the home's menu stays inside Copilot Chat and scrolls.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+          collisionBoundary={home ? homeRoot : undefined}
+          collisionPadding={home ? 8 : undefined}
           sideOffset={home ? 9 : undefined}
           alignOffset={home ? -2 : undefined}
           onFocusOutside={home ? keepOpenOnFocusMove : undefined}

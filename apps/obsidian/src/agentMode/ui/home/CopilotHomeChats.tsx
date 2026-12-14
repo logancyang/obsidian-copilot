@@ -10,7 +10,11 @@ import {
   homeChatStatus,
   type LiveChatIds,
 } from "@/agentMode/ui/home/homeChatGroups";
-import { RecentChatCard, type RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
+import {
+  ONE_LINE_ROW_PX,
+  RecentChatCard,
+  type RecentChatCardTeammate,
+} from "@/agentMode/ui/RecentChatCard";
 import type { RecentChatActions } from "@/agentMode/ui/RecentChatMenu";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -44,6 +48,7 @@ export interface CopilotHomeChatsProps {
   onMarkRead: (id: string) => void;
   onFocusLost: () => void;
   overChat?: boolean;
+  oneLine?: boolean;
 }
 
 const STEP = 50;
@@ -75,7 +80,9 @@ function HomeChatStep({
   oneLine,
 }: HomeChatStepProps): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const [restHeight, setRestHeight] = useState<number | null>(null);
+  const oneLineRef = useRef(oneLine);
+  oneLineRef.current = oneLine;
+  const [rest, setRest] = useState<{ height: number; oneLine: boolean } | null>(null);
   const [nearView, setNearView] = useState(false);
   useEffect(() => {
     if (nearView) onNearView?.();
@@ -88,9 +95,9 @@ function HomeChatStep({
       (entries) => {
         const near = !!entries.at(-1)?.isIntersecting;
         setNearView(near);
-        if (near) setRestHeight(null);
+        if (near) setRest(null);
         else if (![step, step.previousElementSibling, step.nextElementSibling].some(holdsUser)) {
-          setRestHeight(step.offsetHeight);
+          setRest({ height: step.offsetHeight, oneLine: oneLineRef.current });
         }
       },
       { root: step.closest("[data-recent-chat-list]"), rootMargin: "100% 0px" }
@@ -98,6 +105,11 @@ function HomeChatStep({
     observer.observe(step);
     return () => observer.disconnect();
   }, []);
+  // A step measured before the pane crossed the short-pane height holds the other layout's height; one-line rows have
+  // a fixed height, and a step of cards measures itself again as it nears the view.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+  const restHeight =
+    rest === null ? null : rest.oneLine === oneLine ? rest.height : items.length * ONE_LINE_ROW_PX;
   return (
     <div
       ref={ref}
@@ -107,6 +119,70 @@ function HomeChatStep({
       {restHeight === null && items.map(renderCard)}
     </div>
   );
+}
+
+interface ListPlace {
+  id: string;
+  offset: number;
+  focusedId: string | undefined;
+}
+
+function placeInList(list: HTMLElement): ListPlace | null {
+  const { top, bottom } = list.getBoundingClientRect();
+  const cards = Array.from(list.querySelectorAll<HTMLElement>("[data-recent-chat-card]"));
+  const focused = cards.find((card) => card.contains(card.ownerDocument.activeElement));
+  const focusedRect = focused?.getBoundingClientRect();
+  const anchor =
+    focusedRect && focusedRect.top < bottom && focusedRect.bottom > top
+      ? focused
+      : cards.find((card) => card.getBoundingClientRect().top >= top);
+  return anchor
+    ? {
+        id: anchor.dataset.recentChatCard ?? "",
+        offset: anchor.getBoundingClientRect().top - top,
+        focusedId: focused?.dataset.recentChatCard,
+      }
+    : null;
+}
+
+function findCard(list: HTMLElement, id: string | undefined): HTMLElement | undefined {
+  return Array.from(list.querySelectorAll<HTMLElement>("[data-recent-chat-card]")).find(
+    (card) => card.dataset.recentChatCard === id
+  );
+}
+
+// Rows that change height turn off the browser's scroll anchoring, so as the pane crosses the short-pane height the
+// list draws the old layout once more to note the chat in view, then puts that chat back in its place. A one-line row
+// drops its changed files, so a file that held the keyboard hands it to its chat.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
+function useLayoutKeepingPlace(
+  listRef: React.RefObject<HTMLDivElement>,
+  oneLine: boolean
+): boolean {
+  const [shown, setShown] = useState(oneLine);
+  const placeRef = useRef<ListPlace | null>(null);
+  useLayoutEffect(() => {
+    if (oneLine === shown) return;
+    placeRef.current = listRef.current && placeInList(listRef.current);
+    setShown(oneLine);
+  }, [listRef, oneLine, shown]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const place = placeRef.current;
+    placeRef.current = null;
+    if (!list || !place) return;
+    const doc = list.ownerDocument;
+    if (doc.activeElement === doc.body) {
+      findCard(list, place.focusedId)
+        ?.querySelector<HTMLElement>(":scope > button")
+        ?.focus({ preventScroll: true });
+    }
+    const card = findCard(list, place.id);
+    if (!card) return;
+    list.scrollTop +=
+      card.getBoundingClientRect().top - list.getBoundingClientRect().top - place.offset;
+  }, [listRef, shown]);
+  return shown;
 }
 
 type HomeChatStepsProps = Omit<HomeChatStepProps, "onNearView">;
@@ -150,12 +226,14 @@ export function CopilotHomeChats({
   onMarkRead,
   onFocusLost,
   overChat = false,
+  oneLine: paneIsShort = false,
 }: CopilotHomeChatsProps): React.ReactElement | null {
   const headingId = useId();
   const { needYou, regular } = useMemo(() => groupHomeChats(items, live), [items, live]);
   const listed = useMemo(() => [...needYou, ...regular], [needYou, regular]);
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
+  const oneLine = useLayoutKeepingPlace(listRef, paneIsShort);
   const { onSetChatArchived } = actions;
   const archive = useCallback(
     (id: string) => void onSetChatArchived(id, true),
@@ -207,6 +285,7 @@ export function CopilotHomeChats({
       isNoteBacked={!isNativeChatId(item.id)}
       isSessionOpen={openChatIds.has(item.id)}
       selection={selection}
+      oneLine={oneLine}
     />
   );
   return (
@@ -231,7 +310,8 @@ export function CopilotHomeChats({
             aria-labelledby={headingId}
             className={cn(
               "tw-mx-2 tw-mb-0.5 tw-mt-1 tw-flex tw-shrink-0 tw-flex-col tw-rounded-[10px] tw-bg-modifier-hover tw-py-0.5 [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]",
-              overChat && "tw-mx-1.5 tw-mt-1.5"
+              overChat && "tw-mx-1.5 tw-mt-1.5",
+              oneLine && "tw-mb-0 tw-py-0"
             )}
           >
             <div
@@ -240,17 +320,20 @@ export function CopilotHomeChats({
             >
               {needYou.length} {needYou.length === 1 ? "needs" : "need"} you
             </div>
-            <div className="tw-flex tw-flex-col tw-gap-0.5">{needYou.map(renderCard)}</div>
+            <div className={cn("tw-flex tw-flex-col tw-gap-0.5", oneLine && "tw-gap-0 tw-pb-0.5")}>
+              {needYou.map(renderCard)}
+            </div>
           </section>
         )}
         {regular.length > 0 && (
           <div
             className={cn(
               "tw-flex tw-shrink-0 tw-flex-col tw-gap-0.5 tw-px-2 tw-py-1",
-              overChat && "tw-px-1.5"
+              overChat && "tw-px-1.5",
+              oneLine && "tw-gap-0 tw-pb-0.5 tw-pt-0"
             )}
           >
-            <HomeChatSteps items={regular} renderCard={renderCard} oneLine={false} />
+            <HomeChatSteps items={regular} renderCard={renderCard} oneLine={oneLine} />
           </div>
         )}
       </div>
