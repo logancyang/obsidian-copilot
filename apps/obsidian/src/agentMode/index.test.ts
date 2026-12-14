@@ -21,6 +21,10 @@ import { RecentUsageManager } from "@/utils/recentUsageManager";
 import { AGENT_DRAFT_CARD, AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 
 jest.mock("@/constants", () => ({}));
+jest.mock("@/agents/agentMode/ui/AgentProfile", () => ({}));
+jest.mock("@/agents/ui/useAgentHomeSelection", () => ({}));
+jest.mock("@/agents/ui/useCustomAgents", () => ({ CustomAgentStoreContext: {} }));
+jest.mock("@/components/release-update/AgentHomeReleaseUpdate", () => ({}));
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/miyo/MiyoClient", () => ({ MiyoClient: jest.fn() }));
 jest.mock("@/utils", () => ({ err2String: jest.fn() }));
@@ -233,6 +237,7 @@ describe("agentMode", () => {
       } as unknown as CustomAgentStore;
       plugin = {
         manifest: { id: "copilot", version: "4.1.0" },
+        homeLayout: { isNewHome: () => false, subscribe: () => () => {} },
         register: jest.fn(),
         getChatHistoryLastAccessedAtManager: () => chatHistoryLastAccessedAt,
         modelManagement: {
@@ -324,10 +329,10 @@ describe("agentMode", () => {
       expect(loadAgentSessionPrompt).toHaveBeenCalledWith(store, "coco", "/vault");
     });
 
-    it("tells the manager whether a tab strip holds its chats as the workspace layout changes for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", () => {
+    it("tells the manager whether a tab strip holds its chats as the workspace layout and the home layout change for https://github.com/Brevilabs/obsidian-copilot-private/issues/849", () => {
       const { manager } = createAgentSessionManager({} as App, plugin, customAgents);
 
-      expect(trackTabStripShown).toHaveBeenCalledWith(plugin, manager);
+      expect(trackTabStripShown).toHaveBeenCalledWith(plugin, manager, plugin.homeLayout);
     });
 
     it("waits for each backend upgrade before preloading while other agents remain usable (https://github.com/Brevilabs/obsidian-copilot-private/issues/530)", async () => {

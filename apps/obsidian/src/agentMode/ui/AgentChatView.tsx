@@ -21,6 +21,7 @@ import { useIsChatArchived } from "@/agentMode/ui/hooks/useIsChatArchived";
 import { useAgentInputDrafts } from "@/agentMode/ui/hooks/useAgentInputDrafts";
 import { useChatInputAutoFocus } from "@/agentMode/ui/hooks/useChatInputAutoFocus";
 import { useComposerFocusAfterLandingSend } from "@/agentMode/ui/hooks/useComposerFocusAfterLandingSend";
+import { useComposerFocusAfterNewChat } from "@/agentMode/ui/hooks/useComposerFocusAfterNewChat";
 import { useComposerFocusAfterTaskView } from "@/agentMode/ui/hooks/useComposerFocusAfterTaskView";
 import { useAgentModelPicker } from "@/agentMode/ui/useAgentModelPicker";
 import { useAgentModePicker } from "@/agentMode/ui/useAgentModePicker";
@@ -88,8 +89,10 @@ export interface AgentChatViewProps {
   projectMissing: boolean;
   controls: AgentChatViewControls;
   dropOverlayOnInputOnly: boolean;
+  composerClassName?: string;
   aboveChat?: React.ReactNode;
-  renderStartScreen: (input: React.ReactNode) => React.ReactNode;
+  renderStartScreen?: (input: React.ReactNode) => React.ReactNode;
+  startScreen?: React.ReactNode;
 }
 
 export function AgentChatView({
@@ -111,8 +114,10 @@ export function AgentChatView({
   projectMissing,
   controls,
   dropOverlayOnInputOnly,
+  composerClassName,
   aboveChat,
   renderStartScreen,
+  startScreen,
 }: AgentChatViewProps) {
   const appContext = useContext(AppContext);
   const app = plugin.app || appContext;
@@ -189,11 +194,13 @@ export function AgentChatView({
     }
   }, [manager]);
 
+  const focusAfterNewChat = useComposerFocusAfterNewChat(sessionId);
   const handleNewChat = useCallback(() => {
     if (manager.getIsStarting()) return;
     const active = manager.getActiveSession();
     if (!active || !active.hasUserVisibleMessages()) return;
     const oldId = active.internalId;
+    focusAfterNewChat();
     void (async () => {
       try {
         await manager.startNewChatInPlace(oldId, active.backendId);
@@ -202,7 +209,7 @@ export function AgentChatView({
         new Notice("Failed to start a new chat. Please try again.");
       }
     })();
-  }, [manager]);
+  }, [manager, focusAfterNewChat]);
 
   const handleContinueFrom = useCallback(
     (messageId: string) =>
@@ -311,6 +318,7 @@ export function AgentChatView({
           hasChatMovedFrom={hasChatMovedFrom}
           placeholder={agentComposerHint(selected)}
           onSelectedTextClick={openQuoteFromBadge}
+          className={composerClassName}
         />
       </OpenQuoteIdContext.Provider>
     </ChatAgentsContext.Provider>
@@ -387,7 +395,7 @@ export function AgentChatView({
           {!dropOverlayOnInputOnly && dropOverlay}
           <div
             className={
-              isLanding
+              isLanding && renderStartScreen
                 ? "tw-flex tw-size-full tw-flex-col tw-overflow-y-auto tw-px-2"
                 : "tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
             }
@@ -418,7 +426,7 @@ export function AgentChatView({
                 }}
               />
             )}
-            {isLanding ? (
+            {isLanding && renderStartScreen ? (
               renderStartScreen(
                 <>
                   {queuedMessagesNode}
@@ -464,56 +472,64 @@ export function AgentChatView({
                     detailOpen && "tw-invisible tw-absolute tw-inset-0"
                   )}
                 >
-                  <ChatAgentsContext.Provider value={chatAgents}>
-                    <ChatRunsContext.Provider value={hasRun}>
-                      <AgentChatMessages
-                        sourcePath={activeSourcePath}
-                        key={sessionId}
-                        messages={messages}
-                        plugin={plugin}
-                        currentPlan={currentPlan}
-                        pendingToolPermissions={pendingToolPermissions}
-                        pendingAskUserQuestions={pendingAskUserQuestions}
-                        chatBackend={backend}
-                        isLoading={isLoading}
-                        chatStates={chatStates}
-                        onContinueFrom={handleContinueFrom}
-                      />
-                    </ChatRunsContext.Provider>
-                  </ChatAgentsContext.Provider>
+                  {/* The start screen takes the messages' place, so the first message leaves the input where it is, cursor and all.
+                    https://github.com/Brevilabs/obsidian-copilot-private/issues/1132 */}
+                  {isLanding ? (
+                    startScreen
+                  ) : (
+                    <ChatAgentsContext.Provider value={chatAgents}>
+                      <ChatRunsContext.Provider value={hasRun}>
+                        <AgentChatMessages
+                          sourcePath={activeSourcePath}
+                          key={sessionId}
+                          messages={messages}
+                          plugin={plugin}
+                          currentPlan={currentPlan}
+                          pendingToolPermissions={pendingToolPermissions}
+                          pendingAskUserQuestions={pendingAskUserQuestions}
+                          chatBackend={backend}
+                          isLoading={isLoading}
+                          chatStates={chatStates}
+                          onContinueFrom={handleContinueFrom}
+                        />
+                      </ChatRunsContext.Provider>
+                    </ChatAgentsContext.Provider>
+                  )}
                   {queuedMessagesNode}
-                  <AgentChatControls
-                    {...controls}
-                    onCopyChatLink={
-                      activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
-                    }
-                    getChatBookmarkState={
-                      activeSession?.hasUserVisibleMessages()
-                        ? getActiveChatBookmarkState
-                        : undefined
-                    }
-                    onSetChatBookmarked={setActiveChatBookmarked}
-                    chatArchived={activeChatArchived}
-                    onSetChatArchived={
-                      activeSession?.hasUserVisibleMessages() ? setActiveChatArchived : undefined
-                    }
-                    onOpenChatNote={handleOpenChatNote}
-                    onReportError={handleReportError}
-                    onNewChat={handleNewChat}
-                    onSaveAsNote={handleSaveAsNote}
-                    usageMeter={<AgentContextMeter backend={backend} />}
-                    tasksIndicator={
-                      <RunningTasksIndicator
-                        tasks={tasks}
-                        permissions={pendingToolPermissions}
-                        onOpenTask={handleOpenTask}
-                        onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
-                        container={container}
-                        runs={runningAgents}
-                      />
-                    }
-                  />
-                  {lockedChatAgent ? (
+                  {!isLanding && (
+                    <AgentChatControls
+                      {...controls}
+                      onCopyChatLink={
+                        activeSession?.hasUserVisibleMessages() ? handleCopyChatLink : undefined
+                      }
+                      getChatBookmarkState={
+                        activeSession?.hasUserVisibleMessages()
+                          ? getActiveChatBookmarkState
+                          : undefined
+                      }
+                      onSetChatBookmarked={setActiveChatBookmarked}
+                      chatArchived={activeChatArchived}
+                      onSetChatArchived={
+                        activeSession?.hasUserVisibleMessages() ? setActiveChatArchived : undefined
+                      }
+                      onOpenChatNote={handleOpenChatNote}
+                      onReportError={handleReportError}
+                      onNewChat={handleNewChat}
+                      onSaveAsNote={handleSaveAsNote}
+                      usageMeter={<AgentContextMeter backend={backend} />}
+                      tasksIndicator={
+                        <RunningTasksIndicator
+                          tasks={tasks}
+                          permissions={pendingToolPermissions}
+                          onOpenTask={handleOpenTask}
+                          onStopTask={backend.canStopTasks() ? handleStopTask : undefined}
+                          container={container}
+                          runs={runningAgents}
+                        />
+                      }
+                    />
+                  )}
+                  {!isLanding && lockedChatAgent ? (
                     <LockedAgentChat
                       name={lockedChatAgent.name}
                       onNewChat={handleNewChat}

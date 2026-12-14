@@ -2,6 +2,7 @@ import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { Platform } from "obsidian";
 
+import { usePortalContainer } from "@/lib/portalContainer";
 import { cn } from "@/lib/utils";
 
 const Popover = PopoverPrimitive.Root;
@@ -16,7 +17,7 @@ const PopoverContent = React.forwardRef<
     container?: HTMLElement | null;
   }
 >(({ className, align = "center", sideOffset = 4, container, ...props }, ref) => (
-  <PopoverPrimitive.Portal container={container ?? activeDocument.body}>
+  <PopoverPrimitive.Portal container={usePortalContainer(container)}>
     <PopoverPrimitive.Content
       ref={ref}
       align={align}

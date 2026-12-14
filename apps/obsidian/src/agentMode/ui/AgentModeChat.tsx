@@ -2,6 +2,7 @@ import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
 import { useBackendAuthState } from "@/agentMode/session/useBackendAuthState";
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
 import { AgentHome } from "@/agentMode/ui/AgentHome";
+import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import { AgentModeStatus } from "@/agentMode/ui/AgentModeStatus";
 import { AgentSelectPanel } from "@/agentMode/ui/AgentSelectPanel";
 import { AgentSelectPane } from "@/agentMode/ui/AgentSelectPane";
@@ -14,12 +15,13 @@ import type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import type CopilotPlugin from "@/main";
 import { logError } from "@/logger";
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 
 interface Props {
   plugin: CopilotPlugin;
   customAgents: CustomAgentStore | undefined;
   hiddenAgentChats: HiddenAgentChats | undefined;
+  homeFeatures: CopilotHomeFeatures;
   onSaveChat: (saveAsNote: () => Promise<void>) => void;
   updateUserMessageHistory: (newMessage: string) => void;
 }
@@ -28,6 +30,7 @@ export const AgentModeChat: React.FC<Props> = ({
   plugin,
   customAgents,
   hiddenAgentChats,
+  homeFeatures,
   onSaveChat,
   updateUserMessageHistory,
 }) => {
@@ -41,6 +44,8 @@ export const AgentModeChat: React.FC<Props> = ({
   const signedOut = Boolean(descriptor.auth && auth.status?.signedIn === false);
   const managedInstall = useManagedInstallActionState(descriptor, plugin);
   const [tick, setTick] = React.useState(0);
+  const { homeLayout } = plugin;
+  const newHome = useSyncExternalStore(homeLayout.subscribe, homeLayout.isNewHome);
 
   React.useEffect(() => {
     if (!manager) return;
@@ -78,18 +83,21 @@ export const AgentModeChat: React.FC<Props> = ({
   const activeSession = manager.getActiveSession();
   const backend = manager.getActiveChatUIState();
   if (activeSession && backend) {
-    return (
-      <AgentHome
-        backend={backend}
-        sessionId={activeSession.internalId}
-        chatInputId={activeSession.chatInputId}
-        manager={manager}
-        plugin={plugin}
-        customAgents={customAgents}
-        hiddenAgentChats={hiddenAgentChats}
-        onSaveChat={onSaveChat}
-        updateUserMessageHistory={updateUserMessageHistory}
-      />
+    const homeProps = {
+      backend,
+      sessionId: activeSession.internalId,
+      chatInputId: activeSession.chatInputId,
+      manager,
+      plugin,
+      customAgents,
+      hiddenAgentChats,
+      onSaveChat,
+      updateUserMessageHistory,
+    };
+    return newHome ? (
+      <CopilotHome {...homeProps} features={homeFeatures} />
+    ) : (
+      <AgentHome {...homeProps} />
     );
   }
 
