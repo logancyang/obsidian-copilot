@@ -25,6 +25,7 @@ jest.mock("@/entitlement");
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/944";
+const MODEL_CHANGE = "https://github.com/logancyang/obsidian-copilot/issues/4947";
 const LOCKED_AGENTS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const CONTROL = "https://github.com/Brevilabs/obsidian-copilot-private/issues/945";
 const RUNNING = "https://github.com/Brevilabs/obsidian-copilot-private/issues/948";
@@ -57,6 +58,7 @@ let starts: HiddenChatStart[];
 let startWaiters: Set<() => void>;
 let startChat: jest.Mock<Promise<AgentSession>, [HiddenChatStart]>;
 let unavailableReason: jest.Mock<string | null, [CustomAgent]>;
+let applySelection: jest.MockedFunction<BackendDescriptor["applySelection"]>;
 let index: AgentSessionIndex;
 let nextChat = 1;
 
@@ -253,6 +255,7 @@ beforeEach(async () => {
   starts = [];
   startWaiters = new Set();
   unavailableReason = jest.fn((_agent: CustomAgent): string | null => null);
+  applySelection = jest.fn(async (session, model) => session.applyModelWireId(model.baseModelId));
   startChat = jest.fn(async (start: HiddenChatStart) => {
     starts.push(start);
     const session = AgentSession.start({
@@ -276,6 +279,7 @@ beforeEach(async () => {
     vaultBase: () => "/vault",
     listedChat: (chat) => listed.find((session) => session === chat) ?? null,
     unavailableReason,
+    backendForModel: (id) => ({ id: id === "sonnet" ? "claude" : "fake", applySelection }),
     startChat,
     askedConversations: index,
   });
@@ -551,6 +555,75 @@ describe("hiddenAgentChats", () => {
 
         expect(await fake.untilPrompt(sessionIdOf(maya), 2)).toContain("Second question.");
         expect(startChat).toHaveBeenCalledTimes(1);
+      });
+
+      it(`retries a failed ask on the new profile model in the same chat and keeps it for follow-ups (${MODEL_CHANGE})`, async () => {
+        const coco = await openChat({ agentSlug: "coco" });
+        await store.updateAgent("maya", { model: { baseModelId: "openai/gpt", effort: "medium" } });
+        jest.spyOn(fake.backend, "prompt").mockRejectedValueOnce(new Error("No credits"));
+        chats.ask(coco, "Maya", "Review the plan.");
+        const maya = await untilAgentChatStarted();
+        expect(await fake.untilPrompt(sessionIdOf(coco))).toContain("Maya didn't finish");
+        fake.endTurn(sessionIdOf(coco));
+
+        const model = { baseModelId: "copilot-plus/flash", effort: null };
+        jest.spyOn(fake.backend, "setSessionModel").mockResolvedValue({
+          model: { current: model, availableModels: [], apply: { kind: "setModel" } },
+          mode: null,
+        });
+        await store.updateAgent("maya", { model });
+        chats.ask(coco, "Maya", "Try again.");
+        expect(await fake.untilPrompt(sessionIdOf(maya))).toContain("Try again.");
+        expect(applySelection).toHaveBeenCalledWith(maya, model);
+        expect(await index.getAskedConversations()).toMatchObject([
+          { sessionId: sessionIdOf(maya), asks: 2, model },
+        ]);
+        answer(maya, "Shorten the intro.");
+        await fake.untilPrompt(sessionIdOf(coco), 2);
+        fake.endTurn(sessionIdOf(coco));
+
+        chats.ask(coco, "Maya", "How much?");
+        expect(await fake.untilPrompt(sessionIdOf(maya), 2)).toContain("How much?");
+        expect(applySelection).toHaveBeenCalledTimes(1);
+      });
+
+      it(`keeps active work on its agent and starts the next ask on the newly chosen agent (${MODEL_CHANGE})`, async () => {
+        const coco = await openChat({ agentSlug: "coco" });
+        const maya = await askedAndPrompted(coco);
+        const model = { baseModelId: "sonnet", effort: "medium" };
+        await store.updateAgent("maya", { model });
+        expect(chats.ask(coco, "Maya", "Skip the intro.").kind).toBe("sent");
+        fake.endTurn(sessionIdOf(maya));
+        expect(await fake.untilPrompt(sessionIdOf(maya), 2)).toContain("Skip the intro.");
+        answer(maya, "Done.");
+        await fake.untilPrompt(sessionIdOf(coco));
+        fake.endTurn(sessionIdOf(coco));
+
+        const next = await askedAndPrompted(coco, "Review the ending.");
+        expect(next).not.toBe(maya);
+        expect(starts[1].agent.model).toEqual(model);
+        expect(fake.promptsTo(sessionIdOf(next))[0]).toContain("Review the ending.");
+        await untilStatus(maya, (status) => status === "closed");
+        expect(fake.closeSession).toHaveBeenCalledWith({ sessionId: sessionIdOf(maya) });
+        expect(applySelection).not.toHaveBeenCalled();
+      });
+
+      it(`reports a rejected effort change without sending the request on the old selection (${MODEL_CHANGE})`, async () => {
+        const coco = await openChat({ agentSlug: "coco" });
+        await store.updateAgent("maya", { model: { baseModelId: "gpt", effort: "medium" } });
+        const maya = await askedAndPrompted(coco);
+        answer(maya, "Done.");
+        await fake.untilPrompt(sessionIdOf(coco));
+        fake.endTurn(sessionIdOf(coco));
+        await store.updateAgent("maya", { model: { baseModelId: "gpt", effort: "high" } });
+        applySelection.mockRejectedValueOnce(new Error("Effort unavailable"));
+        chats.ask(coco, "Maya", "Check the numbers.");
+        chats.ask(coco, "Maya", "Include October.");
+        expect(await fake.untilPrompt(sessionIdOf(coco), 2)).toContain(
+          "Maya didn't finish (Effort unavailable)"
+        );
+        expect(fake.promptsTo(sessionIdOf(maya))).toHaveLength(1);
+        expect(maya.getStatus()).toBe("closed");
       });
 
       it(`records the conversation when the ask starts, with the asked agent, who asked, the asking chat and the first ask, then its answer and that it finished (${RECALL})`, async () => {
@@ -973,6 +1046,7 @@ describe("hiddenAgentChats", () => {
           vaultBase: () => null,
           listedChat: (chat) => listed.find((session) => session === chat) ?? null,
           unavailableReason,
+          backendForModel: () => undefined,
           startChat,
           askedConversations: index,
         });

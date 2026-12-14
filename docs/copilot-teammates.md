@@ -71,6 +71,8 @@ More you can do:
 - Check in: "How's Maya doing?"
 - Change course or stop: "Tell Maya to skip the outro." or "Tell Maya to stop."
 
+If you change a teammate’s **Model** in its profile, it finishes any work in progress on the original model. The next time you ask, even after a failed reply, it uses the new model. Switching models within the same agent keeps the earlier exchange. Switching agents, for example from OpenCode to Claude, starts a fresh chat for that teammate.
+
 ## Ask a teammate to remember
 
 Tell the teammate a rule in plain words, such as "Remember this: when you list open work, put an owner next to each item." The chat shows **_name_ remembered** with the rule. Click it to see the whole rule, then click **MEMORY** to open the teammate's memory at that rule.
