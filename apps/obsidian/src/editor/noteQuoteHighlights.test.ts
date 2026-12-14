@@ -628,7 +628,7 @@ describe("noteQuoteHighlights", () => {
       expect(marked()).toEqual([["**launch** plan", editing]]);
     });
 
-    it(`${ISSUE_1149} opens a table quote's comment form at the click on its highlighted text, not for a click beside it or on a link inside it`, async () => {
+    it(`${ISSUE_1149} opens a table quote's comment form on a direct click and ignores links, nearby clicks and drag selections`, async () => {
       const note = openRoster();
       const { setQuotes, source, extensions } = setUp([], [note.leaf]);
       install(note.cm, extensions);
@@ -642,8 +642,11 @@ describe("noteQuoteHighlights", () => {
 
       clickAt(cell, 300, 248);
       clickAt(link, 100, 248);
+      document.getSelection()!.selectAllChildren(cell);
+      clickAt(cell, 100, 248);
       expect(source.open).not.toHaveBeenCalled();
 
+      document.getSelection()!.removeAllRanges();
       clickAt(cell, 100, 248);
       expect(source.open).toHaveBeenCalledWith(reviewedPlan, note.cm.dom, expect.any(Function));
       const anchor = jest.mocked(source.open).mock.lastCall![2];

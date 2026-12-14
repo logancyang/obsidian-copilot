@@ -144,7 +144,12 @@ function renderedQuoteHighlights(
       }
 
       private readonly click = (event: MouseEvent) => {
-        if ((event.target as Element).closest("a")) return;
+        // A click ending a drag must leave the selection toolbar available. https://github.com/Brevilabs/obsidian-copilot-private/issues/1149
+        if (
+          (event.target as Element).closest("a") ||
+          !this.cm.dom.ownerDocument.getSelection()?.isCollapsed
+        )
+          return;
         const { clientX: x, clientY: y } = event;
         const hit = Array.from(this.marked).findLast(([, range]) =>
           Array.from(range.getClientRects()).some(
