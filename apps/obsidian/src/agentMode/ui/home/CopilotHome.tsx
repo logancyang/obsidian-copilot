@@ -392,7 +392,6 @@ function CopilotHomeInternal({
 
   const relevantNotes = (
     <CopilotHomeRelevantNotes
-      app={plugin.app}
       onOpenPane={() =>
         void plugin.activateRelevantNotesView().then(() => {
           // The pane can open as a tab over Copilot Chat, and the cursor must not go to an input nobody can see.

@@ -1,5 +1,5 @@
 import { RelevantNotes } from "@/components/chat-components/RelevantNotes";
-import { RELEVANT_NOTES_VIEWTYPE } from "@/constants";
+import { RELEVANT_NOTES_ICON_ID, RELEVANT_NOTES_VIEWTYPE } from "@/constants";
 import { EventTargetContext } from "@/context";
 import { createPluginRoot } from "@/utils/react/createPluginRoot";
 import { registerActiveLeafChangeBridge } from "@/utils/registerActiveLeafChangeBridge";
@@ -24,7 +24,7 @@ export default class RelevantNotesView extends ItemView {
   }
 
   getIcon(): string {
-    return "files";
+    return RELEVANT_NOTES_ICON_ID;
   }
 
   getTitle(): string {
