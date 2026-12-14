@@ -1,5 +1,57 @@
 # Release Notes
 
+# v4.1.3 - Copilot Teammates and Connectors for Plus, Copilot search and a new home for everyone
+
+All our Supporter previews are graduating. **Copilot Teammates** and **Connectors** are moving to **Plus**. Give a teammate a job like keeping your renovation on budget, then connect Todoist so it can check deadlines alongside your notes. ([#4954](https://github.com/logancyang/obsidian-copilot/pull/4954), [#4958](https://github.com/logancyang/obsidian-copilot/pull/4958), @zeroliu)
+
+Everyone on desktop can now use **Copilot search**, with optional **AI boost** for Plus. And **Copilot Navigator** has become the new home for Copilot Chat.
+
+## 🏠 The new Copilot home
+
+When you come back to several chats, you can see which ones need you first. The new home brings **Activity** right into your chat list, with unread replies, questions and approval requests above your pinned and recent chats.
+
+![Coco and Kitchen renovation are selected above the message box. Two unread chats appear under 5 need you, with All chats below.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.3/home-f87b7bd2.png)
+
+Pick a project above the message box to start your next chat. If you use Copilot Teammates, you can also pick a teammate and set a favorite as your default. ([#4927](https://github.com/logancyang/obsidian-copilot/pull/4927), [#4912](https://github.com/logancyang/obsidian-copilot/pull/4912), [#4913](https://github.com/logancyang/obsidian-copilot/pull/4913), @zeroliu)
+
+**Chats** replaces the row of tabs. Switch chats from there or filter **All chats** by project or teammate. Older chats stay there until you archive or delete them. ([#4963](https://github.com/logancyang/obsidian-copilot/pull/4963), [#4938](https://github.com/logancyang/obsidian-copilot/pull/4938), [#4940](https://github.com/logancyang/obsidian-copilot/pull/4940), [#4924](https://github.com/logancyang/obsidian-copilot/pull/4924), [#4917](https://github.com/logancyang/obsidian-copilot/pull/4917), @zeroliu)
+
+## ✨ Enhancements
+
+- Find a note, a chat or a project in one place with **Copilot search**. On desktop, you can search file names and the text of Markdown notes on your device without setting up Miyo. When you reopen search after checking a result, your query and tab are still there. ([#4937](https://github.com/logancyang/obsidian-copilot/pull/4937), [#4948](https://github.com/logancyang/obsidian-copilot/pull/4948), [#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), [#4968](https://github.com/logancyang/obsidian-copilot/pull/4968), @zeroliu)
+  ![A search for kitchen finds notes and chats and previews the Kitchen cost review note with a table of estimates.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.3/search-1c8548e8.png)
+- Connect Miyo to find notes by meaning, even if you can’t remember the exact words. With Plus, you can turn on **AI boost** to put the closest matches first and see how relevant each one is. ([#4931](https://github.com/logancyang/obsidian-copilot/pull/4931), [#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), [#4975](https://github.com/logancyang/obsidian-copilot/pull/4975), [#4976](https://github.com/logancyang/obsidian-copilot/pull/4976), @zeroliu)
+  ![The AI boost dialog shows Release dates moving to the top for the question “When do we launch?” and explains what Brevilabs receives for scoring and that it does not retain the data.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.3/boost-95f99f43.png)
+- Press **Cmd+F** on Mac or **Ctrl+F** on Windows and Linux to open **Find in chat**. Type a word to highlight matches across the conversation, including older messages. Use **Enter** and **Shift+Enter** to move between them. ([#4869](https://github.com/logancyang/obsidian-copilot/pull/4869), @zeroliu)
+  ![Find in chat shows 1 of 6 for Stonecraft. The current match is orange and the next one is yellow.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.3/find-9b5f3c50.png)
+- Select text in a **Live Preview table** or a **PDF** and choose **Add to chat** to comment on it. Click the quote in chat to jump back to the highlighted passage and edit your comment. ([#4898](https://github.com/logancyang/obsidian-copilot/pull/4898), [#4942](https://github.com/logancyang/obsidian-copilot/pull/4942), [#4896](https://github.com/logancyang/obsidian-copilot/pull/4896), [#4944](https://github.com/logancyang/obsidian-copilot/pull/4944), @zeroliu)
+  ![The comment “Backsplash included?” appears on the $6,400 table cell and in the chat input.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.3/table-245d79d3.png)
+  ![The comment “How much extra?” points to the highlighted PDF line “Backsplash quoted separately.” Both comments are ready in chat.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.3/pdf-18c9234f.png)
+- You can also comment on LaTeX source by selecting a line in a `.tex` file in **LaTeX Live** and choosing **Add to chat**. ([#4897](https://github.com/logancyang/obsidian-copilot/pull/4897), @zeroliu)
+  ![Add to chat above the selected budget formula in a LaTeX Live source file.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.3/latex-0818fea5.png)
+- You can now turn on **GPT-6.3 Astra** in the model settings for Codex. ([#4949](https://github.com/logancyang/obsidian-copilot/pull/4949), @zeroliu)
+- Copilot asks before stopping work when you archive an active chat. A late reply won’t bring it back out of the archive. ([#4961](https://github.com/logancyang/obsidian-copilot/pull/4961), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- You can open links in a reply while the agent is still writing it. ([#4951](https://github.com/logancyang/obsidian-copilot/pull/4951), @zeroliu)
+- When you change a teammate’s model, the next task you give it with `@` uses the new model. ([#4966](https://github.com/logancyang/obsidian-copilot/pull/4966), @zeroliu)
+- The Claude Code models you turn on stay selected when Claude changes which version a name points to. ([#4962](https://github.com/logancyang/obsidian-copilot/pull/4962), @zeroliu)
+- Quoted passages in notes and chat replies are easier to see in dark mode. ([#4900](https://github.com/logancyang/obsidian-copilot/pull/4900), @zeroliu)
+
+## ⚠️ Compatibility Notes
+
+- **AI boost** is off by default, even if you used the preview. Turning it on sends your search and [details and excerpts from matching notes](https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared) to Brevilabs for ranking. ([#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), @zeroliu)
+- If Copilot installed Codex for you, it updates the Codex adapter to 2.14.1 automatically. Your own installation stays as it is. ([#4949](https://github.com/logancyang/obsidian-copilot/pull/4949), @zeroliu)
+- Copilot now reads the context size reported by each **Ollama** model. If you added Ollama before this update, re-add it using the Ollama template to get the correct size. ([#4711](https://github.com/logancyang/obsidian-copilot/pull/4711), @paulosincos)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
 # v4.1.2 - Comments on notes, Copilot search, Activity view
 
 [![Demo video: Obsidian Copilot 4.1.2: Comment on Notes, Copilot Search, Activity View](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/wyneKfQhtas-horizontal-addf9caf.png)](https://www.youtube.com/shorts/wyneKfQhtas)
