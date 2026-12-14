@@ -51,7 +51,7 @@ describe("MiyoMapPanel", () => {
       expect(screen.queryByRole("link", { name: "Download Miyo" })).toBeNull();
     });
 
-    it("says on a phone or tablet that the live Map needs a computer, and offers the download alone", () => {
+    it("says on a phone or tablet that the live Map needs a computer, and offers the download alone — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", () => {
       renderPanel({ kind: "needs-computer" });
 
       expect(screen.getByText(/Your own map needs Obsidian and Miyo on a computer\./)).toBeTruthy();

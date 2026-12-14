@@ -137,7 +137,7 @@ describe("MiyoMapView", () => {
         openWindow.mockRestore();
       });
 
-      it("shows the sample on a phone or tablet and never looks for Miyo there", async () => {
+      it("shows the sample on a phone or tablet and never looks for Miyo there — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
         jest.mocked(isDesktopRuntime).mockReturnValue(false);
         const { view, screen } = makeView();
 

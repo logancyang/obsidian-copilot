@@ -34,6 +34,8 @@ export class MiyoMapView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
+    // Miyo runs only on a computer, so a phone or tablet explains that instead of looking for a Miyo it can never reach.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
     if (!isDesktopRuntime()) this.status = { kind: "needs-computer" };
     this.viewRoot = mountPluginViewRoot(this.containerEl, this.app, () =>
       createElement(MiyoMapPanel, {
