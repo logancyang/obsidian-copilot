@@ -1,5 +1,5 @@
 import { useAgentHistoryControls } from "@/agentMode/ui/hooks/useAgentHistoryControls";
-import { GLOBAL_SCOPE } from "@/agentMode/session/scope";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { confirmStopAndArchive } from "@/agentMode/ui/RecentChatMenu";
@@ -121,10 +121,8 @@ function makeBookmarkingPlugin(bookmarks: ReturnType<typeof makeBookmarks> | nul
 
 const plugin = makeBookmarkingPlugin(null);
 
-const renderControls = (manager: AgentSessionManager, scope?: string) =>
-  renderHook(({ s }: { s?: string }) => useAgentHistoryControls(manager, plugin, s), {
-    initialProps: { s: scope },
-  });
+const renderControls = (manager: AgentSessionManager) =>
+  renderHook(() => useAgentHistoryControls(manager, plugin));
 
 describe("useAgentHistoryControls", () => {
   beforeEach(() => {
@@ -133,7 +131,7 @@ describe("useAgentHistoryControls", () => {
   });
 
   describe("useAgentHistoryControls()", () => {
-    it("loads the history of every chat when no scope is given", async () => {
+    it("loads home history across all projects (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)", async () => {
       const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
       const { result } = renderControls(manager);
 
@@ -141,7 +139,7 @@ describe("useAgentHistoryControls", () => {
         await result.current.loadChatHistory();
       });
 
-      expect(manager.getChatHistoryItems).toHaveBeenCalledWith(undefined);
+      expect(manager.getChatHistoryItems).toHaveBeenCalledWith(EVERY_CHAT_SCOPE);
       expect(result.current.chatHistoryItems).toHaveLength(2);
     });
 
@@ -197,108 +195,30 @@ describe("useAgentHistoryControls", () => {
       expect(manager.getChatHistoryItems).toHaveBeenCalledTimes(2);
     });
 
-    it("loads only the chats of the given project scope", async () => {
-      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
-      const { result } = renderControls(manager, "project-1");
-
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-
-      expect(manager.getChatHistoryItems).toHaveBeenCalledWith("project-1");
-    });
-
-    it("hides the previous scope's chats after a scope change until the new scope's load lands", async () => {
-      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
-      const { result, rerender } = renderControls(manager, "project-1");
-
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-      expect(result.current.chatHistoryItems).toHaveLength(2);
-
-      rerender({ s: "project-2" });
-      expect(result.current.chatHistoryItems).toHaveLength(0);
-
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-      expect(manager.getChatHistoryItems).toHaveBeenLastCalledWith("project-2");
-      expect(result.current.chatHistoryItems).toHaveLength(2);
-    });
-
-    it("tells a scope whose history has not loaded yet apart from one with no chats, so the home can wait instead of showing an empty layout first (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)", async () => {
-      const manager = makeManager() as AgentSessionManager & { getChatHistoryItems: jest.Mock };
+    it("distinguishes loading from an empty home (https://github.com/Brevilabs/obsidian-copilot-private/issues/1134)", async () => {
+      const manager = makeManager();
       manager.getChatHistoryItems.mockResolvedValue([]);
-      const { result, rerender } = renderControls(manager, "project-1");
+      const { result } = renderControls(manager);
       expect(result.current.historyLoaded).toBe(false);
 
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
+      await act(() => result.current.loadChatHistory());
       expect(result.current.historyLoaded).toBe(true);
       expect(result.current.chatHistoryItems).toHaveLength(0);
-
-      rerender({ s: "project-2" });
-      expect(result.current.historyLoaded).toBe(false);
-      await act(async () => {
-        await result.current.loadChatHistory();
-      });
-      expect(result.current.historyLoaded).toBe(true);
     });
 
-    it("ignores a load that resolves after its scope was replaced by another scope", async () => {
-      const resolvers: Record<string, (items: ChatHistoryItem[]) => void> = {};
-      const manager = {
-        getChatHistoryItems: jest.fn(
-          (s?: string) =>
-            new Promise<ChatHistoryItem[]>((resolve) => {
-              resolvers[s ?? GLOBAL_SCOPE] = resolve;
-            })
-        ),
-        updateChatTitle: jest.fn(async () => {}),
-        deleteChatHistory: jest.fn(async () => {}),
-      } as unknown as AgentSessionManager & { getChatHistoryItems: jest.Mock };
-
-      const { result, rerender } = renderControls(manager, "project-1");
-
-      let loadA!: Promise<void>;
-      act(() => {
-        loadA = result.current.loadChatHistory();
-      });
-
-      rerender({ s: "project-2" });
-      let loadB!: Promise<void>;
-      act(() => {
-        loadB = result.current.loadChatHistory();
-      });
-
-      await act(async () => {
-        resolvers["project-2"]([item("b1"), item("b2")]);
-        await loadB;
-      });
-      expect(result.current.chatHistoryItems).toHaveLength(2);
-
-      await act(async () => {
-        resolvers["project-1"]([item("a1")]);
-        await loadA;
-      });
-      expect(result.current.chatHistoryItems).toHaveLength(2);
-    });
-
-    it("deletes the chat and reloads the history of the same scope", async () => {
+    it("deletes the chat and refreshes the combined history", async () => {
       const manager = makeManager() as AgentSessionManager & {
         getChatHistoryItems: jest.Mock;
         deleteChatHistory: jest.Mock;
       };
-      const { result } = renderControls(manager, "project-1");
+      const { result } = renderControls(manager);
 
       await act(async () => {
         await result.current.deleteChat("a");
       });
 
       expect(manager.deleteChatHistory).toHaveBeenCalledWith("a");
-      expect(manager.getChatHistoryItems).toHaveBeenCalledWith("project-1");
+      expect(manager.getChatHistoryItems).toHaveBeenCalledWith(EVERY_CHAT_SCOPE);
     });
 
     it.each([["claude", "Claude Code"]])(
@@ -948,7 +868,7 @@ describe("useAgentHistoryControls", () => {
   describe("deleteChats()", () => {
     it("https://github.com/logancyang/obsidian-copilot/issues/3553 deletes every given chat, shows one notice with the count, and reloads the history once", async () => {
       const manager = makeManager();
-      const { result } = renderControls(manager, "project-1");
+      const { result } = renderControls(manager);
 
       await act(async () => {
         await result.current.deleteChats(["a", "b"]);
@@ -958,7 +878,7 @@ describe("useAgentHistoryControls", () => {
       expect(Notice).toHaveBeenCalledTimes(1);
       expect(Notice).toHaveBeenCalledWith("2 chats deleted from Copilot.");
       expect(manager.getChatHistoryItems).toHaveBeenCalledTimes(1);
-      expect(manager.getChatHistoryItems).toHaveBeenCalledWith("project-1");
+      expect(manager.getChatHistoryItems).toHaveBeenCalledWith(EVERY_CHAT_SCOPE);
     });
 
     it("https://github.com/logancyang/obsidian-copilot/issues/3553 keeps deleting the rest when one chat fails, and reports what was and was not deleted in one notice", async () => {

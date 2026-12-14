@@ -3,7 +3,7 @@ import {
   type AgentChatViewControls,
   type AgentChatViewProps,
 } from "@/agentMode/ui/AgentChatView";
-import { EVERY_CHAT_SCOPE, type AgentChatMessage } from "@/agentMode/session/types";
+import type { AgentChatMessage } from "@/agentMode/session/types";
 import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
 import {
   AllChatsLink,
@@ -251,7 +251,7 @@ function CopilotHomeInternal({
   const project = useProject(projectId);
   // The home lists every chat of every project, whichever project the next message goes to.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const history = useAgentHistoryControls(manager, plugin, EVERY_CHAT_SCOPE);
+  const history = useAgentHistoryControls(manager, plugin);
   const chatData = useHomeChatData(manager, plugin, history);
   const projectNamesById = useProjectNames();
   const newChatProject = useNewChatProject(manager, { sessionId, chatInputId, isLanding });

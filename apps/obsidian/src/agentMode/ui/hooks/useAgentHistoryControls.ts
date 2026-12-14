@@ -1,7 +1,7 @@
 import { backendRegistry } from "@/agentMode/backends/registry";
 import { formatChatDeleteNotice, formatChatsResultNotice } from "@/lib/chatDeleteText";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import { GLOBAL_SCOPE, type ProjectScopeId } from "@/agentMode/session/scope";
+import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { confirmStopAndArchive } from "@/agentMode/ui/RecentChatMenu";
 import { logError } from "@/logger";
@@ -70,21 +70,17 @@ function hasActiveTask(manager: AgentSessionManager, id: string): boolean {
 
 export function useAgentHistoryControls(
   manager: AgentSessionManager,
-  plugin: CopilotPlugin,
-  scope?: ProjectScopeId
+  plugin: CopilotPlugin
 ): AgentHistoryControls {
-  const [chatHistoryItems, setChatHistoryItems] = useState<ChatHistoryItem[]>([]);
-  const effectiveScope = scope ?? GLOBAL_SCOPE;
-  const [loadedScope, setLoadedScope] = useState<ProjectScopeId | null>(null);
-  const historyLoaded = loadedScope === effectiveScope;
-  const scopedChatHistoryItems = historyLoaded ? chatHistoryItems : EMPTY_CHAT_HISTORY_ITEMS;
+  const [chatHistoryItems, setChatHistoryItems] = useState(EMPTY_CHAT_HISTORY_ITEMS);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const visibleChatHistoryItems = useMemo(
-    () => keepOrEmpty(scopedChatHistoryItems.filter((item) => item.archivedAt === undefined)),
-    [scopedChatHistoryItems]
+    () => keepOrEmpty(chatHistoryItems.filter((item) => item.archivedAt === undefined)),
+    [chatHistoryItems]
   );
   const archivedChatItems = useMemo(
-    () => keepOrEmpty(scopedChatHistoryItems.filter((item) => item.archivedAt !== undefined)),
-    [scopedChatHistoryItems]
+    () => keepOrEmpty(chatHistoryItems.filter((item) => item.archivedAt !== undefined)),
+    [chatHistoryItems]
   );
 
   const isMountedRef = useRef(false);
@@ -94,11 +90,6 @@ export function useAgentHistoryControls(
       isMountedRef.current = false;
     };
   }, []);
-
-  const latestScopeRef = useRef(effectiveScope);
-  useEffect(() => {
-    latestScopeRef.current = effectiveScope;
-  }, [effectiveScope]);
 
   const runWithNotice = useCallback(
     async <T>(label: string, action: () => Promise<T>, rethrow = false): Promise<T | void> => {
@@ -119,20 +110,15 @@ export function useAgentHistoryControls(
   const historyRequestRef = useRef(0);
 
   const loadChatHistory = useCallback(async () => {
-    const requestScope = scope ?? GLOBAL_SCOPE;
     const request = ++historyRequestRef.current;
-    const isCurrent = () =>
-      isMountedRef.current &&
-      latestScopeRef.current === requestScope &&
-      historyRequestRef.current === request;
     await runWithNotice("load chat history", async () => {
-      const items = await manager.getChatHistoryItems(scope);
-      if (isCurrent()) {
-        setLoadedScope(requestScope);
-        setChatHistoryItems(items);
+      const items = await manager.getChatHistoryItems(EVERY_CHAT_SCOPE);
+      if (isMountedRef.current && historyRequestRef.current === request) {
+        setChatHistoryItems(keepOrEmpty(items));
+        setHistoryLoaded(true);
       }
     });
-  }, [manager, runWithNotice, scope]);
+  }, [manager, runWithNotice]);
 
   // A chat note renamed or deleted outside Copilot would leave a row pointing at a path that no longer exists.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/801

@@ -642,16 +642,6 @@ function closedSessions(): unknown[] {
   return mockSessionCancel.mock.contexts;
 }
 
-async function enterLandingWithDraft(
-  mgr: AgentSessionManager,
-  projectId: string
-): Promise<AgentSession> {
-  await mgr.enterProject(projectId);
-  const landing = mgr.getActiveSession()!;
-  mgr.drafts.update(landing.chatInputId, (draft) => ({ ...draft, input: "unsent question" }));
-  return landing;
-}
-
 async function hideChats(mgr: AgentSessionManager, count: number): Promise<AgentSession[]> {
   const chats: AgentSession[] = [];
   for (let i = 0; i < count; i++) {
@@ -662,15 +652,14 @@ async function hideChats(mgr: AgentSessionManager, count: number): Promise<Agent
   return chats;
 }
 
-async function enterWithConversation(
+async function startProjectConversation(
   mgr: AgentSessionManager,
   projectId: string
 ): Promise<AgentSession> {
-  await mgr.enterProject(projectId);
+  await mgr.startNewProjectChat(projectId);
   const session = mgr.getActiveSession()!;
   getSessionTestHandle(session).sendPrompt();
   getSessionTestHandle(session).setHasUserVisibleMessages(true);
-  await mgr.enterProject(GLOBAL_SCOPE);
   return session;
 }
 
@@ -1320,7 +1309,6 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([session]);
         expect(mgr.getActiveSession()).toBe(session);
         expect(mgr.getActiveChatUIState()).not.toBeNull();
-        expect(mgr.getChatUIState(session.internalId)).toBe(mgr.getActiveChatUIState());
       });
 
       it("starts a chat as the custom agent it names, giving the backend that agent's part", async () => {
@@ -1734,12 +1722,11 @@ describe("AgentSessionManager", () => {
         seedProjects("proj-hooks");
         const mgr = buildManager();
 
-        await mgr.enterProject("proj-hooks");
+        await mgr.createSession(undefined, "proj-hooks");
         const projectOpts = sessionCreateSpy.mock.calls[0][0];
         expect(typeof projectOpts.getProjectContextUpdates).toBe("function");
         expect(typeof projectOpts.markProjectContextUpdatesDelivered).toBe("function");
 
-        await mgr.enterProject(GLOBAL_SCOPE);
         sessionCreateSpy.mockClear();
         await mgr.createSession();
         const globalOpts = sessionCreateSpy.mock.calls[0][0];
@@ -2217,7 +2204,7 @@ describe("AgentSessionManager", () => {
         const projectId = "project-before-failed-draft";
         seedProjects(projectId);
         const mgr = buildManager();
-        await mgr.enterProject(projectId);
+        await mgr.startNewProjectChat(projectId);
         const previousSession = mgr.getActiveSession();
         expect(previousSession).not.toBeNull();
         let failedChatInputId: string | undefined;
@@ -2467,11 +2454,11 @@ describe("AgentSessionManager", () => {
         expect(saved?.unread).toBeUndefined();
       });
 
-      it("re-attaches a session detached from its tab when it is surfaced", async () => {
+      it("re-attaches a chat left in the background by New chat when it is surfaced", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
-        await mgr.enterProject("proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
         expect(mgr.getSessionsForScope("proj-detach")).not.toContain(old);
 
         mgr.setActiveSession(old.internalId);
@@ -2732,11 +2719,11 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toEqual([]);
       });
 
-      it("picks a visible neighbor, never a session detached from its tab", async () => {
+      it("picks a visible neighbor, never a chat left in the background by New chat", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
-        await mgr.enterProject("proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
         const fresh = mgr.getActiveSession()!;
 
         await mgr.closeSession(fresh.internalId);
@@ -2853,15 +2840,19 @@ describe("AgentSessionManager", () => {
         expect(mgr.getActiveSession()).toBe(replacement);
       });
 
-      it("gives the replacement the old tab's chat UI state slot", async () => {
+      it("keeps the other chat's UI state when the current chat is replaced", async () => {
         const mgr = buildManager();
         const a = await createWorkedSession(mgr);
         const b = await createWorkedSession(mgr);
+        const otherState = mgr.getActiveChatUIState();
         mgr.setActiveSession(a.internalId);
-        const replacement = await mgr.replaceSessionInPlace(a.internalId);
+        const previous = mgr.getActiveChatUIState();
+        await mgr.replaceSessionInPlace(a.internalId);
         await flushBackgroundClose();
-        expect(mgr.getActiveChatUIState()).toBe(mgr.getChatUIState(replacement.internalId));
-        expect(mgr.getChatUIState(b.internalId)).not.toBeNull();
+        expect(mgr.getActiveChatUIState()).not.toBeNull();
+        expect(mgr.getActiveChatUIState()).not.toBe(previous);
+        mgr.setActiveSession(b.internalId);
+        expect(mgr.getActiveChatUIState()).toBe(otherState);
       });
 
       it("closes the old session in the background", async () => {
@@ -3454,7 +3445,7 @@ describe("AgentSessionManager", () => {
           otherDescriptors: [buildDescriptor({ id: "claude" })],
           persistence: fixture.persistence,
         });
-        await mgr.enterProject(HISTORY_PROJECT_ID);
+        await mgr.startNewProjectChat(HISTORY_PROJECT_ID);
         const source = await mgr.createSession("claude", HISTORY_PROJECT_ID);
         const model = { baseModelId: "sonnet", effort: "high" };
         Object.assign(source, { getState: () => ({ model: { current: model } }) });
@@ -3813,13 +3804,13 @@ describe("AgentSessionManager", () => {
         expect(listener).toHaveBeenCalledTimes(2);
       });
 
-      it("keeps a session detached from its tab listed as running so history shows its spinner", async () => {
+      it("keeps a chat left in the background by New chat listed as running so history shows its spinner", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
         getSessionTestHandle(old).setStatus("running");
 
-        await mgr.enterProject("proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
 
         expect(mgr.getSessionsForScope("proj-detach")).not.toContain(old);
         expect(mgr.getRunningChatIds().has(nativeIdOf(old))).toBe(true);
@@ -3894,13 +3885,13 @@ describe("AgentSessionManager", () => {
         expect(mgr.getAttentionChatIds()).toBe(first);
       });
 
-      it("keeps a session detached from its tab listed so history shows its attention dot", async () => {
+      it("keeps a chat left in the background by New chat listed so history shows its attention dot", async () => {
         seedProjects("proj-detach");
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, "proj-detach");
+        const old = await startProjectConversation(mgr, "proj-detach");
         old.markNeedsAttention();
 
-        await mgr.enterProject("proj-detach");
+        await mgr.startNewChatInPlace(old.internalId);
 
         expect(mgr.getSessionsForScope("proj-detach")).not.toContain(old);
         expect(mgr.getAttentionChatIds().has(nativeIdOf(old))).toBe(true);
@@ -4239,10 +4230,9 @@ describe("AgentSessionManager", () => {
         const projectId = "project-with-drafts";
         seedProjects(projectId);
         const mgr = buildManager();
-        const old = await enterWithConversation(mgr, projectId);
-        const global = mgr.getActiveSession()!;
-        await mgr.enterProject(projectId);
-        const landing = mgr.getActiveSession()!;
+        const old = await startProjectConversation(mgr, projectId);
+        const global = await mgr.createSession(undefined, GLOBAL_SCOPE);
+        const landing = await mgr.startNewChatInPlace(old.internalId);
         await mgr.noteSpawnConfigChanged("opencode", "models changed");
         await mgr.applyHeldConfigChange("opencode");
         expect(new Set(mgr.getLiveChatInputIds())).toEqual(
@@ -8861,7 +8851,7 @@ describe("AgentSessionManager", () => {
       it("keeps the chat shown and its project when a chat from another project fails to load", async () => {
         seedProjects("proj-rollback");
         const mgr = buildManager();
-        await mgr.enterProject("proj-rollback");
+        await mgr.startNewProjectChat("proj-rollback");
         const projectSession = mgr.getActiveSession();
         expect(mgr.getActiveProjectId()).toBe("proj-rollback");
 
@@ -8924,22 +8914,18 @@ describe("AgentSessionManager", () => {
       });
     });
 
-    describe("enterProject()", () => {
+    describe("startNewProjectChat()", () => {
       const PROJECT_ID = "proj-enter";
 
-      function makeRecord(
-        contextSource: ProjectConfig["contextSource"],
-        usageTimestamps = 0,
-        systemPrompt = ""
-      ): ProjectFileRecord {
+      function makeRecord(contextSource: ProjectConfig["contextSource"]): ProjectFileRecord {
         return {
           project: {
             id: PROJECT_ID,
             name: PROJECT_ID,
-            systemPrompt,
+            systemPrompt: "",
             contextSource,
             created: 0,
-            UsageTimestamps: usageTimestamps,
+            UsageTimestamps: 0,
           },
           filePath: `Projects/${PROJECT_ID}/project.md`,
           folderName: PROJECT_ID,
@@ -8960,39 +8946,24 @@ describe("AgentSessionManager", () => {
         const landing = mgr.getActiveSession()!;
         const closed = untilClosed(mgr, landing);
 
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         await closed;
 
         expect(closedSessions()).toEqual([landing]);
         expect(mgr.getSessions()).toContain(worked);
       });
 
-      it("shows a new global chat, not the one left without a sent message, when the project is left before that chat finishes closing, for https://github.com/Brevilabs/obsidian-copilot-private/issues/812", async () => {
+      it("opens a chat in the newly created project and records its use (https://github.com/Brevilabs/obsidian-copilot-private/issues/1142)", async () => {
         const mgr = buildManager();
-        const left = await mgr.createSession();
-        const cancelled = deferred<undefined>();
-        mockSessionCancel.mockImplementationOnce(() => cancelled.promise);
-        await mgr.enterProject(PROJECT_ID);
-
-        await mgr.enterProject(GLOBAL_SCOPE);
-        const shown = mgr.getActiveSession();
-        cancelled.resolve(undefined);
-
-        expect(shown).not.toBeNull();
-        expect(shown).not.toBe(left);
-        expect(shown?.projectId).toBe(GLOBAL_SCOPE);
-      });
-
-      it("touches last-used after a successful enter that spawns a session", async () => {
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
+        expect(mgr.getActiveSession()?.projectId).toBe(PROJECT_ID);
         expect(ProjectFileManager.getInstance).toHaveBeenCalled();
         expect(mockTouchProjectLastUsed).toHaveBeenCalledWith(PROJECT_ID);
       });
 
       it("ensures vault-root instruction discovery before a project session, not just global", async () => {
         const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         expect(ensureAgentsFileForDiscoverySpy).toHaveBeenCalledWith(expect.anything(), "");
         expect(ensureAgentsFileForDiscoverySpy).toHaveBeenCalledWith(
           expect.anything(),
@@ -9000,34 +8971,11 @@ describe("AgentSessionManager", () => {
         );
       });
 
-      it("touches last-used on the restored-session path (no re-spawn)", async () => {
-        const mgr = buildManager();
-        await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.enterProject(GLOBAL_SCOPE);
-        mockTouchProjectLastUsed.mockClear();
-        sessionCreateSpy.mockClear();
-
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mockTouchProjectLastUsed).toHaveBeenCalledWith(PROJECT_ID);
-      });
-
-      it("does not touch a re-click of the already-active project", async () => {
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
-        mockTouchProjectLastUsed.mockClear();
-
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(mockTouchProjectLastUsed).not.toHaveBeenCalled();
-      });
-
       it("does not touch when the spawn fails", async () => {
         const mgr = buildManager();
         mockBackendStart.mockRejectedValueOnce(new Error("spawn boom"));
 
-        await expect(mgr.enterProject(PROJECT_ID)).rejects.toThrow();
+        await expect(mgr.startNewProjectChat(PROJECT_ID)).rejects.toThrow();
 
         expect(mockTouchProjectLastUsed).not.toHaveBeenCalled();
       });
@@ -9037,8 +8985,8 @@ describe("AgentSessionManager", () => {
         seedProjects(PROJECT_ID, OTHER_ID);
         const mgr = buildManager();
 
-        const enterStale = mgr.enterProject(PROJECT_ID);
-        const enterWinner = mgr.enterProject(OTHER_ID);
+        const enterStale = mgr.startNewProjectChat(PROJECT_ID);
+        const enterWinner = mgr.startNewProjectChat(OTHER_ID);
         await Promise.all([enterStale, enterWinner]);
 
         expect(mockTouchProjectLastUsed).toHaveBeenCalledWith(OTHER_ID);
@@ -9049,146 +8997,17 @@ describe("AgentSessionManager", () => {
         const OTHER_ID = "proj-other-fail";
         seedProjects(PROJECT_ID, OTHER_ID);
         const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         const projectSession = mgr.getActiveSession();
         expect(mgr.getActiveProjectId()).toBe(PROJECT_ID);
 
         sessionCreateSpy.mockImplementationOnce(() => {
           throw new Error("spawn boom");
         });
-        await expect(mgr.enterProject(OTHER_ID)).rejects.toThrow();
+        await expect(mgr.startNewProjectChat(OTHER_ID)).rejects.toThrow();
 
         expect(mgr.getActiveProjectId()).toBe(PROJECT_ID);
         expect(mgr.getActiveSession()).toBe(projectSession);
-      });
-
-      it("detaches a conversational session on re-entry and spawns a fresh one", async () => {
-        const mgr = buildManager();
-        const old = await enterWithConversation(mgr, PROJECT_ID);
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        const visible = mgr.getSessionsForScope(PROJECT_ID);
-        expect(visible).toHaveLength(1);
-        expect(visible[0].internalId).not.toBe(old.internalId);
-        expect(mgr.getSessions()).toContain(old);
-      });
-
-      it("reuses a landing holding an unsent draft instead of stacking a blank tab", async () => {
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(landing);
-        expect(mgr.getSessionsForScope(PROJECT_ID)).toHaveLength(1);
-      });
-
-      it("does not reuse an error-state landing holding a draft; spawns a fresh session instead", async () => {
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        getSessionTestHandle(landing).setStatus("error");
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        expect(mgr.getActiveSession()).not.toBe(landing);
-      });
-
-      it("replaces a drafted landing on re-entry after the project's sources change", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }));
-        const mgr = buildManager();
-
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        publish(makeRecord({ webUrls: "https://a.com\nhttps://b.com" }));
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        const visible = mgr.getSessionsForScope(PROJECT_ID);
-        expect(visible).toHaveLength(1);
-        expect(visible[0]).not.toBe(landing);
-      });
-
-      it("reuses the replacement landing on a later re-entry when nothing changed since", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }));
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        publish(makeRecord({ webUrls: "https://a.com\nhttps://b.com" }));
-        await mgr.enterProject(PROJECT_ID);
-        await flushTimers();
-        const fresh = mgr.getActiveSession()!;
-        mgr.drafts.update(fresh.chatInputId, (draft) => ({ ...draft, input: "unsent question" }));
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(fresh);
-      });
-
-      it("reuses a drafted landing after a usage-timestamp-only touch", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }));
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        publish(makeRecord({ webUrls: "https://a.com" }, 12345));
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(landing);
-      });
-
-      it("does not reuse a drafted landing after a System-Prompt-only edit", async () => {
-        publish(makeRecord({ webUrls: "https://a.com" }, 0, "old instructions"));
-        const mgr = buildManager();
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        publish(makeRecord({ webUrls: "https://a.com" }, 0, "new instructions"));
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
-        expect(mgr.getActiveSession()).not.toBe(landing);
-      });
-
-      it("reuses a drafted landing after vault content inside the project's sources changes, building its context at the first message", async () => {
-        jest.useFakeTimers();
-        publish(makeRecord({ inclusions: "Notes" }));
-        const app = buildApp();
-        const mgr = buildManager({ app });
-        const landing = await enterLandingWithDraft(mgr, PROJECT_ID);
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        const onModify = (app.vault.on as jest.Mock).mock.calls.find(
-          ([event]) => event === "modify"
-        )![1];
-        onModify(mockTFile({ path: "Notes/topic.md", extension: "md" }));
-        jest.advanceTimersByTime(2000);
-
-        sessionCreateSpy.mockClear();
-        await mgr.enterProject(PROJECT_ID);
-
-        expect(sessionCreateSpy).not.toHaveBeenCalled();
-        expect(mgr.getActiveSession()).toBe(landing);
       });
 
       it("leaves the first message without an update note, since its context block is built from the current vault", async () => {
@@ -9196,7 +9015,7 @@ describe("AgentSessionManager", () => {
         publish(makeRecord({ inclusions: "Notes" }));
         const app = buildApp();
         const mgr = buildManager({ app });
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         const hooks = sessionCreateSpy.mock.calls.at(-1)![0];
 
         const onModify = (app.vault.on as jest.Mock).mock.calls.find(
@@ -9211,7 +9030,7 @@ describe("AgentSessionManager", () => {
       it("hands a project session the update note once per change until it acknowledges the epoch", async () => {
         publish(makeRecord({ webUrls: "https://a.com" }));
         const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
+        await mgr.startNewProjectChat(PROJECT_ID);
         await flushTimers();
         const hooks = sessionCreateSpy.mock.calls.at(-1)![0];
         expect(hooks.getProjectContextUpdates!()).toBeNull();
@@ -9222,16 +9041,6 @@ describe("AgentSessionManager", () => {
         expect(update?.block).toContain("<project_context_updates>");
         hooks.markProjectContextUpdatesDelivered!(update!.epoch);
         expect(hooks.getProjectContextUpdates!()).toBeNull();
-      });
-      it("does not touch last-used when returning to the global scope", async () => {
-        seedProjects(PROJECT_ID);
-        const mgr = buildManager();
-        await mgr.enterProject(PROJECT_ID);
-        mockTouchProjectLastUsed.mockClear();
-
-        await mgr.enterProject(GLOBAL_SCOPE);
-
-        expect(mockTouchProjectLastUsed).not.toHaveBeenCalled();
       });
     });
   });

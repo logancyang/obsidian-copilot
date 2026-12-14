@@ -67,10 +67,7 @@ import {
   subscribeToProjectRecords,
 } from "@/projects/state";
 import type { ProjectFileRecord } from "@/projects/type";
-import {
-  getProjectContextSignature,
-  getProjectLandingCaptureSignature,
-} from "@/projects/projectContextSignature";
+import { getProjectContextSignature } from "@/projects/projectContextSignature";
 import { ProjectContentTracker } from "@/projects/projectContentTracker";
 import { buildProjectContextUpdatesBlock } from "@/context/contextUpdatesBlockBuilder";
 import { ensureAgentsFileForDiscovery } from "@/instructions/agentsFile";
@@ -222,7 +219,6 @@ export class AgentSessionManager {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/808
   private historyLoadTail: Promise<unknown> = Promise.resolve();
   private readonly queuedHistoryLoads = new Map<ProjectScopeId, Promise<ChatHistoryItem[]>>();
-  private readonly landingCaptureSignatures = new Map<string, string>();
   private readonly contentTracker: ProjectContentTracker;
   private readonly lastSeenProjectContentEpochBySession = new Map<string, number>();
   private previousProjectRecords: ProjectFileRecord[] = [];
@@ -894,10 +890,6 @@ export class AgentSessionManager {
 
     await this.ensureScopeInstructions(projectId, projectRecord);
 
-    const landingCaptureSignature = projectRecord
-      ? getProjectLandingCaptureSignature(this.app, projectRecord)
-      : undefined;
-
     const cwd = this.resolveSessionCwd(projectId);
     const agent = await this.loadAgent(agentSlug);
 
@@ -955,11 +947,6 @@ export class AgentSessionManager {
     if (pendingQuotes) {
       this.pendingQuotes.delete(projectId);
       this.appendQuotes(resolvedChatInputId, pendingQuotes);
-    }
-    if (landingCaptureSignature) {
-      this.landingCaptureSignatures.set(session.internalId, landingCaptureSignature);
-    } else {
-      this.landingCaptureSignatures.delete(session.internalId);
     }
     this.detachedSessionIds.delete(session.internalId);
     this.lastActiveByScope.set(projectId, session.internalId);
@@ -1187,119 +1174,27 @@ export class AgentSessionManager {
   }
 
   private getSessionIdsForScope(projectId: ProjectScopeId): string[] {
-    const ids: string[] = [];
-    for (const session of this.sessions.values()) {
-      if (session.projectId !== projectId) continue;
-      if (this.detachedSessionIds.has(session.internalId)) continue;
-      ids.push(session.internalId);
-    }
-    return ids;
+    return this.getSessionsForScope(projectId).map((session) => session.internalId);
   }
 
-  async enterProject(projectId: ProjectScopeId): Promise<void> {
+  async startNewProjectChat(projectId: ProjectScopeId): Promise<void> {
     if (this.disposed) return;
-    if (projectId !== GLOBAL_SCOPE && !getCachedProjectRecordById(projectId)) {
+    if (!getCachedProjectRecordById(projectId)) {
       new Notice("This project no longer exists. Restore it to open its chats.");
       return;
     }
-    const current = this.getActiveSession();
-    if (
-      projectId === this.activeProjectId &&
-      current &&
-      current.projectId === projectId &&
-      current.getStatus() !== "closed"
-    ) {
-      return;
-    }
-
-    const previousActiveProjectId = this.activeProjectId;
-    const previousActiveSessionId = this.activeSessionId;
+    const previousProjectId = this.activeProjectId;
+    const previousSessionId = this.activeSessionId;
     const scopeSeq = this.setActiveScope(projectId);
-
-    if (projectId !== GLOBAL_SCOPE) {
-      const reusable = this.pickReusableLandingSession(projectId);
-      this.detachSessionsForProjectEntry(projectId, { includeEmpty: !reusable });
-      if (reusable) {
-        this.detachedSessionIds.delete(reusable.internalId);
-        this.activeSessionId = reusable.internalId;
-        this.lastActiveByScope.set(projectId, reusable.internalId);
-        this.markSessionOpened(reusable);
-        this.notify();
-        this.touchProjectUsage(projectId);
-        return;
-      }
-      this.activeSessionId = null;
-      this.notify();
-      await this.spawnEnteredScopeOrRollback(
-        previousActiveProjectId,
-        previousActiveSessionId,
-        scopeSeq
-      );
-      this.touchProjectUsage(projectId);
-      return;
-    }
-
-    const restored = this.restoreScopeActiveSession(projectId);
-    if (restored) {
-      this.activeSessionId = restored.internalId;
-      this.lastActiveByScope.set(projectId, restored.internalId);
-      this.markSessionOpened(restored);
-      this.notify();
-      this.touchProjectUsage(projectId);
-      return;
-    }
-
     this.activeSessionId = null;
     this.notify();
-    await this.getOrCreateActiveSession();
+    try {
+      await this.getOrCreateActiveSession();
+    } catch (error) {
+      this.rollbackOptimisticScopeSwitch(previousProjectId, scopeSeq, previousSessionId);
+      throw error;
+    }
     this.touchProjectUsage(projectId);
-  }
-
-  private detachSessionsForProjectEntry(
-    projectId: ProjectScopeId,
-    opts: { includeEmpty: boolean }
-  ): void {
-    for (const session of this.sessions.values()) {
-      if (session.projectId !== projectId) continue;
-      if (session.getStatus() === "closed") continue;
-      if (!opts.includeEmpty && !session.hasUserVisibleMessages()) continue;
-      this.detachedSessionIds.add(session.internalId);
-    }
-  }
-
-  private pickReusableLandingSession(projectId: ProjectScopeId): AgentSession | null {
-    const expected = this.currentLandingCaptureSignature(projectId);
-    if (projectId !== GLOBAL_SCOPE && !expected) return null;
-    const isReusable = (session: AgentSession): boolean =>
-      this.isReusableLandingShell(session, projectId) &&
-      !this.detachedSessionIds.has(session.internalId) &&
-      (projectId === GLOBAL_SCOPE ||
-        this.landingCaptureSignatures.get(session.internalId) === expected);
-
-    const mruId = this.lastActiveByScope.get(projectId);
-    const mru = mruId ? this.sessions.get(mruId) : undefined;
-    if (mru && isReusable(mru)) return mru;
-
-    let fallback: AgentSession | null = null;
-    for (const session of this.sessions.values()) {
-      if (isReusable(session)) fallback = session;
-    }
-    return fallback;
-  }
-
-  private isReusableLandingShell(session: AgentSession, projectId: ProjectScopeId): boolean {
-    return (
-      session.projectId === projectId &&
-      this.isOpenSession(session) &&
-      (session.getStatus() === "idle" || session.getStatus() === "starting") &&
-      !session.hasUserVisibleMessages()
-    );
-  }
-
-  private currentLandingCaptureSignature(projectId: ProjectScopeId): string | null {
-    if (projectId === GLOBAL_SCOPE) return null;
-    const record = getCachedProjectRecordById(projectId);
-    return record ? getProjectLandingCaptureSignature(this.app, record) : null;
   }
 
   private async ensureScopeInstructions(
@@ -1331,16 +1226,6 @@ export class AgentSessionManager {
     }
   }
 
-  private restoreScopeActiveSession(projectId: ProjectScopeId): AgentSession | null {
-    const mruId = this.lastActiveByScope.get(projectId);
-    if (mruId) {
-      const mru = this.sessions.get(mruId);
-      if (mru && this.isOpenSession(mru)) return mru;
-    }
-    const scoped = this.getSessionsForScope(projectId).filter((s) => this.isOpenSession(s));
-    return scoped.length > 0 ? scoped[scoped.length - 1] : null;
-  }
-
   private setActiveScope(projectId: ProjectScopeId): number {
     if (projectId === this.activeProjectId) return this.scopeSeq;
     this.parkActiveScope();
@@ -1350,30 +1235,14 @@ export class AgentSessionManager {
 
   private rollbackOptimisticScopeSwitch(
     previousProjectId: ProjectScopeId,
-    attemptedScopeVersion: number
+    attemptedScopeVersion: number,
+    previousSessionId = this.activeSessionId
   ): void {
     if (this.scopeSeq === attemptedScopeVersion) {
       this.activeProjectId = previousProjectId;
+      this.activeSessionId = previousSessionId;
       this.scopeSeq++;
       this.notify();
-    }
-  }
-
-  private async spawnEnteredScopeOrRollback(
-    previousProjectId: ProjectScopeId,
-    previousActiveSessionId: string | null,
-    attemptedScopeVersion: number
-  ): Promise<void> {
-    try {
-      await this.getOrCreateActiveSession();
-    } catch (err) {
-      if (this.scopeSeq === attemptedScopeVersion) {
-        this.activeProjectId = previousProjectId;
-        this.scopeSeq++;
-        this.activeSessionId = previousActiveSessionId;
-        this.notify();
-      }
-      throw err;
     }
   }
 
@@ -1763,7 +1632,6 @@ export class AgentSessionManager {
       this.promptedChatInputIds.delete(session.chatInputId);
     }
     this.chatUIStates.delete(id);
-    this.landingCaptureSignatures.delete(id);
     this.lastSeenProjectContentEpochBySession.delete(id);
     this.detachedSessionIds.delete(id);
     if (this.lastActiveByScope.get(closedScope) === id) {
@@ -1962,20 +1830,17 @@ export class AgentSessionManager {
 
   private moveIntoSessionSlot(id: string, slot: number): void {
     if (slot < 0) return;
-    this.moveMapEntry(this.sessions, id, slot);
-    this.moveMapEntry(this.chatUIStates, id, slot);
+    this.moveSession(id, slot);
     this.notify();
   }
 
-  private moveMapEntry<V>(map: Map<string, V>, key: string, targetIdx: number): void {
-    if (!map.has(key)) return;
-    const entries = Array.from(map.entries());
+  private moveSession(key: string, targetIdx: number): void {
+    const entries = Array.from(this.sessions.entries());
     const fromIdx = entries.findIndex(([k]) => k === key);
     if (fromIdx === -1 || fromIdx === targetIdx) return;
     const [entry] = entries.splice(fromIdx, 1);
     entries.splice(targetIdx, 0, entry);
-    map.clear();
-    for (const [k, v] of entries) map.set(k, v);
+    this.sessions = new Map(entries);
   }
 
   renameSession(id: string, label: string | null): void {
@@ -2022,10 +1887,6 @@ export class AgentSessionManager {
       return session;
     }
     return null;
-  }
-
-  getChatUIState(id: string): AgentChatUIState | null {
-    return this.chatUIStates.get(id) ?? null;
   }
 
   getActiveSession(): AgentSession | null {
@@ -2151,7 +2012,6 @@ export class AgentSessionManager {
     this.opts.copilotMcpServer?.dispose();
     this.sessions.clear();
     this.chatUIStates.clear();
-    this.landingCaptureSignatures.clear();
     this.lastSeenProjectContentEpochBySession.clear();
     this.activeSessionId = null;
     this.activeProjectId = GLOBAL_SCOPE;
@@ -2320,8 +2180,7 @@ export class AgentSessionManager {
       return;
     const oldIdx = Array.from(this.sessions.keys()).indexOf(previousActiveId);
     if (oldIdx >= 0) {
-      this.moveMapEntry(this.sessions, loaded.internalId, oldIdx);
-      this.moveMapEntry(this.chatUIStates, loaded.internalId, oldIdx);
+      this.moveSession(loaded.internalId, oldIdx);
     }
     void this.closeSession(previousActiveId).catch((e) =>
       logWarn(`[AgentMode] closing empty chat during history load failed`, e)
@@ -3105,7 +2964,6 @@ export class AgentSessionManager {
         this.opts.copilotMcpServer?.disconnect(s.internalId);
         this.sessions.delete(s.internalId);
         this.chatUIStates.delete(s.internalId);
-        this.landingCaptureSignatures.delete(s.internalId);
         this.lastSeenProjectContentEpochBySession.delete(s.internalId);
         this.detachedSessionIds.delete(s.internalId);
         if (this.lastActiveByScope.get(s.projectId) === s.internalId) {

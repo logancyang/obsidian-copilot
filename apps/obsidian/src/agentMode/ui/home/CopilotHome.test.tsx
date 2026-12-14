@@ -3,7 +3,6 @@ import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/Copil
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { AppContext } from "@/context";
 import { App } from "obsidian";
-import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
@@ -144,9 +143,8 @@ const HISTORY: {
   closeSession: jest.fn(async (_id: string) => {}),
   setActiveChatArchived: jest.fn(async (_archived: boolean) => {}),
 };
-const mockUseHistory = jest.fn((..._args: unknown[]) => HISTORY);
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
-  useAgentHistoryControls: (...args: unknown[]) => mockUseHistory(...args),
+  useAgentHistoryControls: () => HISTORY,
 }));
 /* eslint-enable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
 const mockRelevantNotes = jest.fn(
@@ -715,11 +713,6 @@ describe("CopilotHome", () => {
 
       renderHome(false, "fall-launch");
 
-      expect(mockUseHistory).toHaveBeenLastCalledWith(
-        expect.anything(),
-        expect.anything(),
-        EVERY_CHAT_SCOPE
-      );
       expect(screen.getByLabelText("Project: Fall launch")).toBeTruthy();
       expect(screen.getByLabelText("Project: Old trip")).toBeTruthy();
       expect(screen.getByRole("img", { hidden: true, name: "" }).getAttribute("src")).toBe(

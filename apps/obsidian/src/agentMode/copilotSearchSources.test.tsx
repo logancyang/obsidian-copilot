@@ -141,7 +141,7 @@ function setUp(
     getActiveSession: jest.fn((): object | null => fakeSession(true)),
     setActiveSession: jest.fn(),
     closeSession: jest.fn().mockResolvedValue(undefined),
-    enterProject: jest.fn().mockResolvedValue(undefined),
+    startNewProjectChat: jest.fn().mockResolvedValue(undefined),
     getWaitingChatIds: jest.fn((): ReadonlySet<string> => new Set()),
     getRunningChatIds: jest.fn((): ReadonlySet<string> => new Set()),
     getAttentionChatIds: jest.fn((): ReadonlySet<string> => new Set()),
@@ -619,9 +619,9 @@ describe("copilotSearchSources", () => {
 
       expect(createNamedProject).toHaveBeenCalledWith(plugin.app, "Spring launch");
       expect(rememberLastProject).toHaveBeenCalledWith("spring");
-      expect(manager.enterProject).toHaveBeenCalledWith("spring");
+      expect(manager.startNewProjectChat).toHaveBeenCalledWith("spring");
       expect(jest.mocked(rememberLastProject).mock.invocationCallOrder[0]).toBeLessThan(
-        manager.enterProject.mock.invocationCallOrder[0]
+        manager.startNewProjectChat.mock.invocationCallOrder[0]
       );
       expect(plugin.activateAgentView).toHaveBeenCalled();
       expect(close).toHaveBeenCalled();
