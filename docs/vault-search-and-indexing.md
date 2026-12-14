@@ -90,7 +90,7 @@ Desktop search finds notes by file name and keyword. Connect Miyo to search by m
 
 Hover over a relevant note to read its Markdown preview, with formatted headings, lists, code, and links. The preview hides note properties and scrolls for longer notes.
 
-On the Copilot Chat home, select **Relevant notes**, then **Open in separate pane** to keep suggestions beside your chat. The button on the home returns when you close the separate pane. You can also find **Open Relevant Notes** under **Actions** in Copilot search.
+On the Copilot Chat home, select **Relevant notes**, then **Open in separate pane** to keep suggestions beside your chat. You can still use **Relevant notes** on the home while the pane is open. You can also find **Open Relevant Notes** under **Actions** in Copilot search.
 
 Miyo is the source of Relevant Notes results and similarity percentages; Copilot's legacy local embedding index no longer scores this pane. Copilot keeps Miyo's result order. Direct links and backlinks annotate notes returned by Miyo but never add their own rows. Relevant Notes does not apply Copilot's inclusion or exclusion patterns; the registered folder's Miyo scope determines which notes can appear.
 

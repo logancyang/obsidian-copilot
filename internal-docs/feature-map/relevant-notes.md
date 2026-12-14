@@ -10,7 +10,7 @@ Miyo finds notes related to the current note or chat, shown over the [Copilot ho
 - rn-add-to-chat: `Add to chat` attaches the note to the [chat input](chat-input.md).
 - rn-open: `Open note` or the note's title opens it in a new tab.
 - rn-live: the `Live` switch re-ranks the notes as the source changes.
-- rn-pane: `Open in separate pane` opens the standalone pane and closes the list on the home.
+- rn-pane: `Open in separate pane` opens or reveals the standalone pane and closes the list on the home.
 - rn-miyo: with Miyo off, the list offers `Add semantic matches with Miyo`, `Download Miyo`, and `Set up in Copilot`; other Miyo states, such as `Miyo is not connected`, explain why there are no matches.
 
 ## How to get to it
@@ -26,7 +26,7 @@ Miyo finds notes related to the current note or chat, shown over the [Copilot ho
 - Add to chat: hover a row and choose `Add to chat`. The note shows as a chip in the chat input.
 - Open: hover a row and choose `Open note`. The note opens in a new tab.
 - Live: with `Live` on, edit the open note. The percentages and order update without reopening the note.
-- Pane: choose `Open in separate pane`. The Copilot Relevant Notes pane opens and the home hides its `Relevant notes` button. Close the pane. The button returns. `Open Relevant Notes` opens the same pane.
+- Pane: choose `Open in separate pane`. With the pane open, choose `Relevant notes` on the home and then `Open in separate pane` again. The list closes and the same pane comes into view. `Open Relevant Notes` opens the same pane.
 - Without Miyo: turn Miyo off in Copilot settings. The list shows `Add semantic matches with Miyo` with `Download Miyo` and `Set up in Copilot`.
 - Miyo not reachable: with Miyo on but not running, or the vault not registered in it, the list shows `Miyo is not connected` with `Open Miyo settings`.
 
