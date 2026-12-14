@@ -6,6 +6,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useRef } from "react";
+import { ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 
 const MINUTE = 60_000;
 const NONE: ReadonlySet<string> = new Set();
@@ -102,6 +103,7 @@ function TeammateLineFixture({ teammates }: { teammates: boolean }) {
       ) : (
         <span className="tw-text-muted">Add a teammate</span>
       )}
+      <ProjectButtonFixture />
     </div>
   );
 }

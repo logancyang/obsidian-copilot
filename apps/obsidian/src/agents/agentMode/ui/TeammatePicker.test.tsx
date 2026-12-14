@@ -23,6 +23,7 @@ function teammates(overrides: Partial<AgentHomeTeammates> = {}): AgentHomeTeamma
     select: jest.fn(() => Promise.resolve()),
     switching: false,
     defaultSlug: "maya",
+    loaded: true,
     needsSetup: new Map(),
     gate: "full",
     newAgent: { onClick: jest.fn() },

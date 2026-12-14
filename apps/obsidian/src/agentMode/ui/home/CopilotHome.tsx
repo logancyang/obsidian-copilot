@@ -7,6 +7,11 @@ import { EVERY_CHAT_SCOPE, type AgentChatMessage } from "@/agentMode/session/typ
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
+import {
+  CopilotHomeFilter,
+  useFilteredHome,
+  useHomeChatFilter,
+} from "@/agentMode/ui/home/CopilotHomeFilter";
 import { CopilotHomeFrame, CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import {
@@ -84,6 +89,7 @@ export interface CopilotHomeFeatures {
     projectId: string;
     pick: (projectId: string | null) => void;
     projects: readonly NonNullable<AgentChatViewProps["project"]>[];
+    projectsLoaded: boolean;
     archivedProjects: readonly NonNullable<AgentChatViewProps["project"]>[];
   };
   ChatProject: React.ComponentType<{
@@ -223,6 +229,17 @@ function CopilotHomeInternal({
     history,
     archivedPlace: "Archive",
   });
+  const [chatFilter, setChatFilter] = useHomeChatFilter(
+    plugin.app,
+    teammates.loaded ? teammates.agents : null,
+    newChatProject.projectsLoaded ? newChatProject.projects : null
+  );
+  const filtered = useFilteredHome(
+    chatFilter,
+    projectNamesById,
+    chatHistoryItems,
+    archivedChatItems
+  );
   const { openChat } = profile;
   // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -294,6 +311,15 @@ function CopilotHomeInternal({
       showTopLine={isLanding}
       rootRef={setRootEl}
       onOpenSettings={(ownerWindow) => plugin.openCopilotSettings(ownerWindow)}
+      filter={
+        <CopilotHomeFilter
+          filter={chatFilter}
+          onChange={setChatFilter}
+          teammates={teammates.agents}
+          projects={newChatProject.projects}
+          container={rootEl}
+        />
+      }
     >
       {profile.cover(
         <AgentChatView
@@ -364,12 +390,17 @@ function CopilotHomeInternal({
               {!history.historyLoaded ? (
                 <div className="tw-flex-1" />
               ) : chatHistoryItems.length > 0 || archivedChatItems.length > 0 ? (
+                // A filter that leaves nothing keeps Archive as the list's one row, as when every chat is archived.
+                // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
                 <CopilotHomeArchived
                   list={
-                    chatHistoryItems.length > 0 && (
+                    filtered.listed.length > 0 && (
+                      // A pick lists other chats, so the list starts over at its first step at the top instead of
+                      // mounting every step the last list had loaded. https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
                       <CopilotHomeChats
+                        key={[chatFilter.teammate, String(chatFilter.project)].join("/")}
                         {...chatData}
-                        items={chatHistoryItems}
+                        items={filtered.listed}
                         getTeammate={getTeammate}
                         projectNamesById={projectNamesById}
                         onOpen={openListedChat}
@@ -377,7 +408,7 @@ function CopilotHomeInternal({
                       />
                     )
                   }
-                  chats={archivedChatItems}
+                  chats={filtered.archived}
                   getTeammate={getTeammate}
                   onOpen={openListedChat}
                   onUnarchive={unarchiveChat}

@@ -974,6 +974,16 @@ describe("useAgentHomeSelection", () => {
       mockSetupProblems = new Map();
     });
 
+    it(`reports whether the store has read the teammates folder yet (https://github.com/Brevilabs/obsidian-copilot-private/issues/1138)`, () => {
+      const { store, publish } = fakeAgentStore([], { loaded: false });
+      const { result } = renderTeammates(teammatesManager(null), store);
+      expect(result.current.loaded).toBe(false);
+
+      publish([COCO]);
+
+      expect(result.current.loaded).toBe(true);
+    });
+
     it("selects the teammate of the chat under way, read from the manager's session", () => {
       const manager = teammatesManager("maya");
       const { store } = fakeAgentStore([COCO, MAYA]);
