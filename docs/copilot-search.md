@@ -40,7 +40,7 @@ With Miyo connected, **All** and **Notes** send your search text to your configu
 | Markdown text       | The first 1,000 characters after the properties, even if the match is elsewhere |
 | Matching passage    | Up to 1,000 characters from the matching part of a top Miyo result              |
 
-For a short note, the excerpt can include the entire text. Turning off AI boost stops future requests. It cannot recall information already sent.
+For a short note, the excerpt can include the entire text. [Brevilabs does not retain this content](https://www.obsidiancopilot.com/en/privacy) after returning the scores. Turning off AI boost stops future requests. It cannot recall information already sent.
 
 ## How results are ranked
 

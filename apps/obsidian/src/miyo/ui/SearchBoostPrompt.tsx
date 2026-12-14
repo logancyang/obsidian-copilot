@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { cn } from "@/lib/utils";
 import { NoteScore } from "@/miyo/ui/CopilotSearchDialog";
-import { FileText, Search, Sparkles } from "lucide-react";
+import { FileText, Info, Search, Sparkles } from "lucide-react";
 import React, { useId } from "react";
 
 const EXAMPLE_LIST = "tw-m-0 tw-list-none tw-p-0 tw-text-muted";
@@ -91,17 +91,6 @@ export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPrompt
     <div className="tw-flex tw-flex-col tw-gap-4 tw-text-ui-small">
       <BoostExample />
       <div>AI boost uses note excerpts to bring the best matches to the top.</div>
-      <div>
-        Your search text, file details, and note excerpts are sent to Brevilabs for scoring.{" "}
-        <a
-          className="tw-inline-block"
-          href="https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Learn what gets shared
-        </a>
-      </div>
       <div>Select the AI boost badge in search to turn it off at any time.</div>
       <div className="tw-flex tw-flex-wrap tw-justify-end tw-gap-2">
         <Button variant="secondary" onClick={onClose}>
@@ -127,6 +116,24 @@ export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPrompt
             </a>
           </Button>
         )}
+      </div>
+      <div
+        role="note"
+        className="tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-bg-secondary tw-p-3 tw-text-muted"
+      >
+        <Info aria-hidden="true" className="tw-mt-0.5 tw-size-4 tw-shrink-0" />
+        <div>
+          Your search text, file details, and note excerpts are sent to Brevilabs for scoring. We
+          don’t retain this data.{" "}
+          <a
+            className="tw-inline-block"
+            href="https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Learn what gets shared
+          </a>
+        </div>
       </div>
     </div>
   );
