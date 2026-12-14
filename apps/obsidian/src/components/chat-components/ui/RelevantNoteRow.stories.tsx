@@ -132,6 +132,7 @@ export default meta;
 export const StrongMatch: StoryObj<RelevantNoteRowProps> = {};
 
 export const MarkdownPreview: StoryObj<RelevantNoteRowProps> = {
+  args: { note: entry("Design principles", 0.864) },
   render: MarkdownHoverPreview,
 };
 

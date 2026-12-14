@@ -1,4 +1,5 @@
 import { AgentChatControls } from "@/agentMode/ui/AgentChatControls";
+import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { LandingFixture, ProjectButtonFixture } from "@/agentMode/ui/testing/homeLine";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -43,8 +44,18 @@ function FrameStory({ draft, chat }: FrameStoryProps) {
         <CopilotHomeFrame header={!chat && homeHeader()}>
           {chat ? (
             <>
+              <CopilotChatBar
+                title="Q4 roadmap"
+                backendId="claude"
+                teammate={undefined}
+                onBack={() => undefined}
+                onOpenProfile={() => undefined}
+                needYouCount={0}
+                othersRunning={false}
+                chats={() => "No other chats"}
+              />
               <ChatFixture />
-              <AgentChatControls onNewChat={() => undefined} />
+              <AgentChatControls onRenameChat={() => undefined} onShutDownChat={() => undefined} />
               <div className="tw-mx-2 tw-mb-2">
                 <ComposerFixture draft={draft} />
               </div>
