@@ -5,11 +5,15 @@ import { cn } from "@/lib/utils";
 import { Settings } from "lucide-react";
 import React from "react";
 
+export const CHAT_HEADER_CLASS =
+  "tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-p-2";
+
 export interface AgentChatHeaderProps {
   breadcrumb?: React.ReactNode;
   onLeaveBreadcrumb?: () => void;
   onOpenCopilotSearch: () => void;
   onOpenSettings: (ownerWindow: Window) => void;
+  actions?: React.ReactNode;
 }
 
 export function AgentChatHeader({
@@ -17,6 +21,7 @@ export function AgentChatHeader({
   onLeaveBreadcrumb,
   onOpenCopilotSearch,
   onOpenSettings,
+  actions,
 }: AgentChatHeaderProps): React.ReactElement {
   const brandName = (
     <span
@@ -31,7 +36,7 @@ export function AgentChatHeader({
     </span>
   );
   return (
-    <div className="tw-flex tw-w-full tw-shrink-0 tw-items-center tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-p-2 tw-@container/chat-header">
+    <div className={cn(CHAT_HEADER_CLASS, "tw-@container/chat-header")}>
       {onLeaveBreadcrumb ? (
         <Button
           variant="ghost2"
@@ -71,6 +76,7 @@ export function AgentChatHeader({
       >
         <CopilotSearchIcon className="tw-size-4" />
       </Button>
+      {actions}
       <Button
         variant="ghost2"
         size="icon"

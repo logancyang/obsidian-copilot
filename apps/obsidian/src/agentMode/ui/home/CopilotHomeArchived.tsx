@@ -1,5 +1,4 @@
 import { HomeChatSteps } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeGreeting } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { chatLastMessageAt } from "@/agentMode/ui/home/homeChatGroups";
 import {
   ChatAvatar,
@@ -12,8 +11,8 @@ import { HOME_ROW_BUTTON_CLASS, RowActionButton } from "@/agentMode/ui/RecentCha
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
-import { Archive, ArchiveRestore, ChevronLeft, ChevronRight } from "lucide-react";
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Archive, ArchiveRestore, ChevronRight } from "lucide-react";
+import React, { useLayoutEffect, useMemo, useRef } from "react";
 
 export interface CopilotHomeArchivedProps {
   list: React.ReactElement | false;
@@ -21,6 +20,9 @@ export interface CopilotHomeArchivedProps {
   getTeammate: (item: ChatHistoryItem) => RecentChatCardTeammate | undefined;
   onOpen: (id: string) => void;
   onUnarchive: (id: string) => void;
+  opened: boolean;
+  onOpenArchive: () => void;
+  onFocusLost: () => void;
   oneLine?: boolean;
 }
 
@@ -84,9 +86,7 @@ function ArchivedChatRow({
   );
 }
 
-interface ArchivedListProps extends Omit<CopilotHomeArchivedProps, "list"> {
-  onFocusLost: () => void;
-}
+type ArchivedListProps = Omit<CopilotHomeArchivedProps, "list" | "opened" | "onOpenArchive">;
 
 function ArchivedList({
   chats,
@@ -159,17 +159,19 @@ function ArchiveRow({ buttonRef, onClick, oneLine }: ArchiveRowProps): React.Rea
 
 export function CopilotHomeArchived({
   list,
+  opened,
+  onOpenArchive,
   oneLine = false,
   ...archived
 }: CopilotHomeArchivedProps) {
-  const [view, setView] = useState<"list" | "archive" | "back">("list");
   const archiveRef = useRef<HTMLButtonElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
-  // Coming back from Archive puts the keyboard on the row that opened it.
+  const wasOpened = useRef(opened);
+  // Coming back from the archive puts the keyboard on the row that opened it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   useLayoutEffect(() => {
-    if (view === "back") archiveRef.current?.focus();
-  }, [view]);
+    if (wasOpened.current && !opened) archiveRef.current?.focus();
+    wasOpened.current = opened;
+  }, [opened]);
   return (
     // The board's 120px least height holds the top row too, so a short pane keeps 78px here and the input stays whole.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
@@ -179,53 +181,18 @@ export function CopilotHomeArchived({
         oneLine && "tw-min-h-[78px]"
       )}
     >
-      {/* The list stays laid out, unseen, under Archive, so going back finds it scrolled and loaded as the user left it.
-          https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-      <div
-        className={cn(
-          "tw-flex tw-min-h-0 tw-flex-1 tw-flex-col",
-          view === "archive" && "tw-invisible"
-        )}
-      >
+      {/* The list stays laid out, unseen, under the archive, so going back finds it scrolled and loaded as the user left
+          it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
+      <div className={cn("tw-flex tw-min-h-0 tw-flex-1 tw-flex-col", opened && "tw-invisible")}>
         {list}
-        <ArchiveRow buttonRef={archiveRef} onClick={() => setView("archive")} oneLine={oneLine} />
-        {/* The greeting keeps no place to come back to, so Archive drops it instead of hiding it, and nothing in it
-            can show through the archived rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-        {!list && view !== "archive" && <CopilotHomeGreeting />}
+        <ArchiveRow buttonRef={archiveRef} onClick={onOpenArchive} oneLine={oneLine} />
       </div>
-      {view === "archive" && (
+      {opened && (
         <div
-          className="tw-absolute tw-inset-0 tw-flex tw-flex-col"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            setView("back");
-          }}
+          data-recent-chat-list=""
+          className="tw-absolute tw-inset-0 tw-flex tw-flex-col tw-overflow-y-auto"
         >
-          <button
-            ref={backRef}
-            type="button"
-            autoFocus
-            onClick={() => setView("back")}
-            className={cn(
-              PLAIN_BUTTON_CLASS,
-              "tw-mx-0.5 tw-flex tw-h-8 tw-w-auto tw-shrink-0 tw-items-center tw-justify-start tw-gap-1 tw-rounded-[6px] tw-px-2.5 tw-py-0 tw-text-ui-small tw-font-bold tw-text-normal hover:tw-bg-modifier-hover"
-            )}
-          >
-            <ChevronLeft aria-hidden="true" className="tw-size-4 tw-shrink-0 tw-text-muted" />
-            Archive
-          </button>
-          <div
-            data-recent-chat-list=""
-            className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-y-auto"
-          >
-            <ArchivedList
-              {...archived}
-              oneLine={oneLine}
-              onFocusLost={() => backRef.current?.focus()}
-            />
-          </div>
+          <ArchivedList {...archived} oneLine={oneLine} />
         </div>
       )}
     </div>
