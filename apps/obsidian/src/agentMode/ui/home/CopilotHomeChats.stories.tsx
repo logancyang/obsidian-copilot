@@ -253,7 +253,13 @@ export const TwoNeedYou: Story = {
 
 export const PinnedChat: Story = {
   args: {
-    items: [READING, WEEKLY, GROCERY, { ...EMBEDS, pinnedAt: Date.now() }, ROUTE],
+    items: [
+      READING,
+      { ...WEEKLY, pinnedAt: Date.now() - MINUTE },
+      GROCERY,
+      { ...EMBEDS, pinnedAt: Date.now() },
+      ROUTE,
+    ],
   },
 };
 
@@ -290,7 +296,12 @@ export const ShortPaneTwoNeedYou: Story = {
 export const ShortPaneRowFocused: Story = {
   args: {
     oneLine: true,
-    items: [READING, WEEKLY, { ...EMBEDS, pinnedAt: Date.now() }, GROCERY],
+    items: [
+      READING,
+      { ...WEEKLY, pinnedAt: Date.now() - MINUTE },
+      { ...EMBEDS, pinnedAt: Date.now() },
+      GROCERY,
+    ],
     focusTitle: EMBEDS.title,
   },
 };
@@ -319,6 +330,10 @@ export const PinnedChatNeedsYou: Story = {
     items: [{ ...LISBON, pinnedAt: Date.now() }, READING, WEEKLY, GROCERY, EMBEDS],
     waiting: [LISBON.id],
   },
+};
+
+export const PinnedChatNeedsYouFocused: Story = {
+  args: { ...PinnedChatNeedsYou.args, focusTitle: LISBON.title },
 };
 
 export const EveryChatArchived: Story = {
