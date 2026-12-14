@@ -250,6 +250,48 @@ export const PinnedInProject: StoryObj<RecentChatCardProps> = {
   },
 };
 
+const PINNED_ROW = {
+  ...ActivityRead.args,
+  projectName: "Reading",
+  item: {
+    ...Q4_READING_LIST,
+    title: "Q4 reading list with the four themes and the three papers left to open",
+    unread: undefined,
+    pinnedAt: Date.now(),
+  },
+};
+
+export const PinnedCopilotChat: StoryObj<RecentChatCardProps> = {
+  args: { ...PINNED_ROW, teammate: undefined },
+};
+
+export const PinnedRows: StoryObj<RecentChatCardProps> = {
+  render: () => (
+    <div className="tw-flex tw-flex-col tw-gap-1">
+      {(["home", "home-short", "list"] as const).flatMap((size) => [
+        <CardStory key={`${size}-teammate`} {...PINNED_ROW} oneLine size={size} />,
+        <CardStory
+          key={`${size}-copilot`}
+          {...PINNED_ROW}
+          teammate={undefined}
+          oneLine
+          size={size}
+        />,
+      ])}
+    </div>
+  ),
+};
+
+export const PinnedRowMenuOpen: StoryObj<RecentChatCardProps> = {
+  args: { ...PINNED_ROW, oneLine: true, size: "home" },
+  render: MenuOpenStory,
+};
+
+export const PinnedShortRowMenuOpen: StoryObj<RecentChatCardProps> = {
+  args: { ...PINNED_ROW, teammate: undefined, oneLine: true, size: "home-short" },
+  render: MenuOpenStory,
+};
+
 export const MenuOpenWithLongTitle: StoryObj<RecentChatCardProps> = {
   args: LongNamesTruncate.args,
   render: MenuOpenStory,

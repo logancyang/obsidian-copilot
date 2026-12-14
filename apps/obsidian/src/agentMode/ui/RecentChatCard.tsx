@@ -77,6 +77,17 @@ const ROW_SIZE: Record<RecentChatCardSize, { row: string; face: string; title: s
   },
 };
 
+// The pin sits on the face so the hover buttons that take the title line's end never stand beside it.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+function PinBadge(): React.ReactElement {
+  return (
+    <span className="tw-absolute -tw-right-1 -tw-top-1 tw-flex tw-size-[14px] tw-items-center tw-justify-center tw-rounded-full tw-bg-primary tw-text-muted tw-ring-1 tw-ring-[var(--background-modifier-border)]">
+      <Pin aria-hidden="true" className="tw-size-[10px]" />
+      <span className="tw-sr-only">Pinned</span>
+    </span>
+  );
+}
+
 // The home lists its cards in two groups, so the next card can sit in the other group.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
 function neighborCard(card: Element): { card: Element; moved: boolean } | undefined {
@@ -306,11 +317,13 @@ export function ChatFace({
   chatTitle,
   oneLine = false,
   rowFaceClassName = ONE_LINE_FACE_CLASS,
+  pinned,
 }: ChatFaceProps & {
   onOpenProfile?: () => void;
   chatTitle?: string;
   oneLine?: boolean;
   rowFaceClassName?: string;
+  pinned?: boolean;
 }): React.ReactElement {
   const face = (className: string) => (
     <ChatAvatar
@@ -337,7 +350,7 @@ export function ChatFace({
             <span className="tw-sr-only">{teammate?.name ?? "Copilot"}</span>
           </Button>
         ) : (
-          <span className="tw-flex">
+          <span className="tw-relative tw-flex">
             {oneLine ? (
               <ChatAvatar
                 item={item}
@@ -348,6 +361,7 @@ export function ChatFace({
             ) : (
               face("tw-size-7")
             )}
+            {pinned && <PinBadge />}
           </span>
         )}
       </TooltipTrigger>
@@ -478,29 +492,22 @@ export const RecentChatCard = memo(function RecentChatCard({
           teammate={teammate}
           oneLine={oneLine}
           rowFaceClassName={rowSize.face}
+          pinned={isPinned(item)}
         />
         <span className={cn("tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5", oneLine && "tw-flex-1")}>
           <span className={cn("tw-flex tw-min-w-0 tw-items-center tw-gap-1.5", roomForActions)}>
             {/* A project badge with no room beside the title wraps onto the clipped second line, so the title keeps the room.
                 https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
             <span className="tw-flex tw-h-5 tw-min-w-0 tw-flex-1 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-3 tw-overflow-hidden">
-              <span className="tw-flex tw-min-w-0 tw-max-w-full tw-flex-none tw-items-center tw-gap-1">
-                <span
-                  className={cn(
-                    "tw-min-w-0 tw-truncate tw-text-ui-medium tw-font-semibold tw-leading-5",
-                    oneLine && cn("tw-text-ui-small tw-font-normal", rowSize.title),
-                    dimmed ? "tw-text-muted" : "tw-text-normal"
-                  )}
-                  title={item.title}
-                >
-                  {item.title}
-                </span>
-                {isPinned(item) && (
-                  <span className="tw-flex tw-shrink-0 tw-text-muted">
-                    <Pin aria-hidden="true" className="tw-size-3" />
-                    <span className="tw-sr-only">Pinned</span>
-                  </span>
+              <span
+                className={cn(
+                  "tw-min-w-0 tw-max-w-full tw-flex-none tw-truncate tw-text-ui-medium tw-font-semibold tw-leading-5",
+                  oneLine && cn("tw-text-ui-small tw-font-normal", rowSize.title),
+                  dimmed ? "tw-text-muted" : "tw-text-normal"
                 )}
+                title={item.title}
+              >
+                {item.title}
               </span>
               {/* The home's rows keep each chat's project, where a short pane's list drops it for room.
                   https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
