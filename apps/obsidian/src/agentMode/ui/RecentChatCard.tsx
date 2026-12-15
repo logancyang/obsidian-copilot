@@ -459,8 +459,7 @@ export const RecentChatCard = memo(function RecentChatCard({
         oneLine && !onHome && "tw-rounded-[6px]",
         // The current chat needs a marker distinct from hover and multi-selection, even when its actions show.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
-        current &&
-          "tw-bg-interactive-accent-hsl/10 tw-shadow-[inset_3px_0_0_var(--interactive-accent)]",
+        current && "tw-bg-interactive-accent-hsl/10",
         menuOpen && "tw-bg-modifier-hover",
         selected && SELECTED_CHAT_ROW_CLASS
       )}

@@ -23,7 +23,7 @@ import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/Copilot
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
-import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
+import { useRecentChatPicks } from "@/agentMode/ui/home/useRecentChatPicks";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -353,8 +353,13 @@ function CopilotHomeInternal({
     [chatHistoryItems, chatData.live, now, archivedChatItems.length]
   );
   const laidOut = useMemo(() => ({ candidates, oneLine }), [candidates, oneLine]);
-  const room = useHomeChatRoom(homeLayoutEl, history.historyLoaded && laidOut);
-  const picks = useMemo(() => pickHomeChats({ ...candidates, room }), [candidates, room]);
+  const picks = useRecentChatPicks(
+    homeLayoutEl,
+    history.historyLoaded && laidOut,
+    candidates,
+    manager,
+    chatData.openChatIds
+  );
   const homeChatCount = picks.needYou.length + picks.pinned.length + picks.recent.length;
   // The current row shows where the user is, but the button should only call attention to other chats.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161

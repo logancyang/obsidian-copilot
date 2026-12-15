@@ -4,6 +4,7 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { AppContext } from "@/context";
 import { App } from "obsidian";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import type { ChatReply } from "@/agentMode/session/types";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
@@ -47,6 +48,9 @@ const mockUseTeammates = jest.fn(
 );
 const mockOpenProfile = jest.fn();
 const mockOpenChat = jest.fn(async (_id: string) => {});
+const mockWatchChatPreview = jest.fn(
+  (_id: string, _publish: (preview: ChatReply) => void) => () => {}
+);
 const OPEN_LOCKED = jest.fn();
 let mockOpenLocked: typeof OPEN_LOCKED | undefined = OPEN_LOCKED;
 const mockRenameModal = jest.fn();
@@ -194,7 +198,7 @@ function renderHome(
         : { ...session, hasUserVisibleMessages: () => activeChatHasMessages },
     renameSession: mockRenameSession,
     getSessionChatIds: () => CHAT.chatIds,
-    watchChatPreview: () => () => {},
+    watchChatPreview: mockWatchChatPreview,
     getActiveProjectId: () => projectId,
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
@@ -700,6 +704,36 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
+    it(`shows each Recent chat on the home as a card with its latest message, first from the saved preview and then from the chat as it changes, as Chats does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)`, () => {
+      HISTORY.chatHistoryItems = [
+        {
+          ...repliedChat("chats/a.md", "Chat a", NOW - HOUR),
+          reply: { kind: "reply", text: "Older reply.", images: [] },
+          lastMessage: { kind: "reply", text: "Can you shorten it?", images: [] },
+        },
+        {
+          ...repliedChat("chats/b.md", "Chat b", NOW - 2 * HOUR),
+          reply: { kind: "reply", text: "Here is the plan.", images: [] },
+        },
+      ];
+      renderHome(false);
+      const recent = () => screen.getByRole("region", { name: "Recent" });
+
+      expect(within(recent()).getByText("Can you shorten it?")).toBeTruthy();
+      expect(within(recent()).getByText("Here is the plan.")).toBeTruthy();
+      expect(within(recent()).queryByText("Older reply.")).toBeNull();
+      expect(new Set(mockWatchChatPreview.mock.calls.map(([id]) => id))).toEqual(
+        new Set(["chats/a.md", "chats/b.md"])
+      );
+
+      const [, publish] = mockWatchChatPreview.mock.calls
+        .filter(([id]) => id === "chats/a.md")
+        .at(-1)!;
+      act(() => publish({ kind: "reply", text: "Shortened to two lines.", images: [] }));
+
+      expect(within(recent()).getByText("Shortened to two lines.")).toBeTruthy();
+    });
+
     it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked (${ISSUE_1134})`, () => {
       mockTeammates = {
         ...WITH_TEAMMATES,
@@ -976,10 +1010,11 @@ describe("CopilotHome", () => {
       expect(composer()).toContain("[&_[contenteditable]]:tw-max-h-24");
     });
 
-    it(`counts the chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
-      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
-        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
-      );
+    it(`counts the pinned chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) => ({
+        ...repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR),
+        pinnedAt: NOW - index,
+      }));
       const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
       const rowHeight = (card: Element) =>
         card.querySelector(":scope > button")!.className.split(" ").includes("tw-h-11") ? 100 : 50;

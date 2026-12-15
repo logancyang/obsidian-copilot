@@ -446,7 +446,7 @@ describe("CopilotHomeChats", () => {
       expect(document.activeElement).toBe(screen.getByRole("button", { name: /^edited/ }));
     });
 
-    it(`on the home, draws the chats it picked in three groups: those that need the user as tinted cards with their replies under the blue heading counting all of them, then Pinned and Recent as one-line rows with their projects, with no scrolling of its own (${ISSUE_1146})`, () => {
+    it(`on the home, draws the chats it picked in three groups: those that need the user as tinted cards with their replies under the blue heading counting all of them, then Pinned as one-line rows and Recent as cards with their latest message, both with their projects, with no scrolling of its own (${ISSUE_1146}, https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)`, () => {
       const { container } = renderList({
         picks: picks({
           needYou: [
@@ -476,7 +476,7 @@ describe("CopilotHomeChats", () => {
       );
       expect(cardTitles(screen.getByRole("region", { name: "Pinned" }))).toEqual(["pinned"]);
       expect(cardTitles(recent)).toEqual(["read"]);
-      expect(within(recent).queryByText("Pick three.")).toBeNull();
+      expect(within(recent).getByText("Pick three.")).toBeTruthy();
       expect(within(recent).getByLabelText("Project: Fall launch")).toBeTruthy();
       expect(container.querySelector("[data-recent-chat-list]")!.className).not.toContain(
         "tw-overflow-y-auto"

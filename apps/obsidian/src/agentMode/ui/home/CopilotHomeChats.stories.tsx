@@ -8,8 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
-import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
-import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
+import { useRecentChatPicks } from "@/agentMode/ui/home/useRecentChatPicks";
 import { cn } from "@/lib/utils";
 import {
   HomeComposerFixture,
@@ -77,6 +76,11 @@ const WEEKLY = chat("weekly", 2, {
 const GROCERY = chat("grocery", 40, {
   title: "Grocery planner",
   reply: { kind: "reply", text: "Added oat milk and the pasta ingredients.", images: [] },
+  lastMessage: {
+    kind: "reply",
+    text: "Can you plan three dinners around what's left?",
+    images: [],
+  },
 });
 const EMBEDS = chat("embeds", 180, {
   title: "Fix broken embeds in the launch plan and the three meeting notes linked from it",
@@ -170,8 +174,7 @@ function HomeStory({
     }),
     [items, waiting, running, archived]
   );
-  const room = useHomeChatRoom(layout, candidates);
-  const picks = pickHomeChats({ ...candidates, room });
+  const picks = useRecentChatPicks(layout, candidates, candidates, undefined, NONE);
   const { live } = candidates;
   const props: CopilotHomeChatsProps = {
     picks,

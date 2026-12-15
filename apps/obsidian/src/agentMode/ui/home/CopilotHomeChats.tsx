@@ -51,7 +51,6 @@ export interface CopilotHomeChatsProps {
   onMarkRead: (id: string) => void;
   onFocusLost: () => void;
   oneLine?: boolean;
-  showRecentPreviews?: boolean;
   currentChatId?: string;
 }
 
@@ -252,7 +251,6 @@ export function CopilotHomeChats({
   onMarkRead,
   onFocusLost,
   oneLine: paneIsShort = false,
-  showRecentPreviews = false,
   currentChatId,
 }: CopilotHomeChatsProps): React.ReactElement | null {
   const headingId = useId();
@@ -407,7 +405,9 @@ export function CopilotHomeChats({
             </section>
           )}
           {rowGroup(pinnedHeadingId, "Pinned", picks.pinned, true)}
-          {rowGroup(recentHeadingId, "Recent", picks.recent, !showRecentPreviews)}
+          {/* A title alone gives little context to tell chats apart, even in a short pane.
+              https://github.com/Brevilabs/obsidian-copilot-private/issues/1060 */}
+          {rowGroup(recentHeadingId, "Recent", picks.recent, false)}
         </div>
       </TooltipProvider>
     );
