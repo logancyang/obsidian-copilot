@@ -203,12 +203,14 @@ function renderHome(
         ? session
         : { ...session, hasUserVisibleMessages: () => activeChatHasMessages },
     renameSession: mockRenameSession,
-    getSessionChatIds: () => CHAT.chatIds,
+    getSessions: () => mockLiveSessions,
+    getSessionChatIds: (id: string) =>
+      mockLiveSessions.find((live) => live.internalId === id)?.chatIds ?? CHAT.chatIds,
     watchChatPreview: mockWatchChatPreview,
     getActiveProjectId: () => projectId,
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
-    getOpenChatIds: () => NO_IDS,
+    getOpenChatIds: () => mockOpenChatIds,
     getRunningChatIds: () => mockRunning,
     getWaitingChatIds: () => mockWaiting,
     getAttentionChatIds: () => mockWaiting,
@@ -255,6 +257,14 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 
 const NO_IDS: ReadonlySet<string> = new Set();
 let mockRunning = NO_IDS;
+let mockOpenChatIds = NO_IDS;
+let mockLiveSessions: {
+  internalId: string;
+  backendId: string;
+  agentSlug: string | null;
+  chatIds: string[];
+  getLabel: () => string | null;
+}[] = [];
 let mockWaiting = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
@@ -393,6 +403,8 @@ describe("CopilotHome", () => {
     HISTORY.archivedChatItems = [];
     HISTORY.historyLoaded = true;
     mockRunning = NO_IDS;
+    mockOpenChatIds = NO_IDS;
+    mockLiveSessions = [];
     mockWaiting = NO_IDS;
     jest.useFakeTimers({ now: NOW });
     mockProfileAgent = null;
@@ -2002,6 +2014,61 @@ describe("CopilotHome", () => {
 
         expect(mockRenameSession).toHaveBeenCalledWith("session-1", "Annual plan pricing");
         expect(HISTORY.updateChatTitle).not.toHaveBeenCalled();
+      });
+
+      it(`gives a chat its tab back when it is reopened from the home after its tab was closed there (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        home.showChat("session-2", false);
+
+        fireEvent.click(within(tabFor("A")).getByRole("button", { name: "Close tab" }));
+        expect(screen.queryByRole("tab")).toBeNull();
+        visitChat(home, "session-1", ["chats/a.md"]);
+
+        expect(tabTitles()).toEqual(["A"]);
+        expect(selectedTabTitle()).toBe("A");
+      });
+
+      describe(`a live chat not saved to history yet (${ISSUE_1162})`, () => {
+        beforeEach(() => {
+          enableTabs(true);
+          mockLiveSessions = [
+            {
+              internalId: "session-live",
+              backendId: "claude",
+              agentSlug: null,
+              chatIds: ["claude:live"],
+              getLabel: () => "Draft pricing",
+            },
+          ];
+          mockOpenChatIds = new Set(["claude:live"]);
+          mockRunning = mockOpenChatIds;
+        });
+
+        it(`keeps its tab, title and spinning icon after the user switches to another chat, and opens it from the tab (${ISSUE_1162})`, () => {
+          const home = renderHome(true, "global", undefined, "session-live");
+          visitChat(home, "session-2", ["chats/b.md"]);
+
+          expect(tabTitles()).toEqual(["Draft pricing", "B"]);
+          expect(tabFor("Draft pricing").querySelector(".tw-animate-spin")).not.toBeNull();
+          fireEvent.click(tabFor("Draft pricing"));
+          expect(mockOpenChat).toHaveBeenCalledWith("claude:live");
+        });
+
+        it(`renames that chat, not the open one, from its tab's right-click → Rename (${ISSUE_1162})`, () => {
+          const home = renderHome(true, "global", undefined, "session-live");
+          visitChat(home, "session-2", ["chats/b.md"]);
+
+          fireEvent.contextMenu(tabFor("Draft pricing"));
+          fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+          const input = screen.getByDisplayValue("Draft pricing");
+          fireEvent.change(input, { target: { value: "Annual plan pricing" } });
+          fireEvent.keyDown(input, { key: "Enter" });
+
+          expect(mockRenameSession).toHaveBeenCalledWith("session-live", "Annual plan pricing");
+          expect(HISTORY.updateChatTitle).not.toHaveBeenCalled();
+        });
       });
 
       it(`drops a deleted chat's tab (${ISSUE_1162})`, () => {

@@ -391,7 +391,12 @@ function CopilotHomeInternal({
   );
   const tabVisitedSessionId = useRef<string | null>(null);
   useEffect(() => {
-    if (shownChatIds.length === 0) return;
+    // A chat reopened from the home keeps its session, so the home forgets the visit or a tab closed there stays closed.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1162
+    if (shownChatIds.length === 0) {
+      tabVisitedSessionId.current = null;
+      return;
+    }
     if (tabsEnabled && tabVisitedSessionId.current !== sessionId) tabStore.open(shownChatIds);
     else tabStore.update(shownChatIds);
     tabVisitedSessionId.current = tabsEnabled ? sessionId : null;
@@ -407,6 +412,22 @@ function CopilotHomeInternal({
     return byId;
   }, [chatHistoryItems, archivedChatItems]);
   const { openChatIds } = chatData;
+  // A new chat's first reply can stream before history lists it, so its tab reads the live chat until then.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1162
+  const liveSessionByChatId = useMemo(() => {
+    const byId = new Map<string, NonNullable<ReturnType<Manager["getSession"]>>>();
+    for (const session of manager.getSessions()) {
+      for (const id of manager.getSessionChatIds(session.internalId)) {
+        if (openChatIds.has(id)) byId.set(id, session);
+      }
+    }
+    return byId;
+  }, [manager, openChatIds]);
+  const tabChat = (tab: readonly string[] | undefined) => {
+    const item = tab?.map((id) => chatItemById.get(id)).find(Boolean);
+    const liveId = item ? undefined : tab?.find((id) => liveSessionByChatId.has(id));
+    return { item, liveId, live: liveId ? liveSessionByChatId.get(liveId) : undefined };
+  };
   useEffect(() => {
     if (!history.historyLoaded) return;
     tabStore.retain(
@@ -416,32 +437,44 @@ function CopilotHomeInternal({
   const activeTab = shownChatIds.length > 0 ? findChatTab(chatTabs, shownChatIds) : -1;
   const tabItems: CopilotChatTabItem[] = tabsEnabled
     ? chatTabs.flatMap((tab, index) => {
-        const item = tab.map((id) => chatItemById.get(id)).find(Boolean);
+        const { item, liveId, live } = tabChat(tab);
         const active = index === activeTab;
-        if (!item && !active) return [];
+        if (!item && !live && !active) return [];
+        const { waiting } = chatData.live;
+        const liveStatus =
+          liveId && waiting.has(liveId)
+            ? "waiting"
+            : liveId && running.has(liveId)
+              ? "running"
+              : "idle";
         return [
           {
             key: tab[0],
-            title: (active && chatTitle) || item?.title || "",
-            status: item ? homeChatStatus(item, chatData.live) : "idle",
+            title: (active && chatTitle) || item?.title || live?.getLabel() || "",
+            status: item ? homeChatStatus(item, chatData.live) : liveStatus,
             active,
-            backendId: item?.backendId ?? (active ? activeSession?.backendId : undefined),
-            teammate: item && getTeammate(item),
+            backendId:
+              item?.backendId ?? live?.backendId ?? (active ? activeSession?.backendId : undefined),
+            teammate: item
+              ? getTeammate(item)
+              : live?.agentSlug
+                ? teammateBySlug.get(live.agentSlug)
+                : undefined,
           },
         ];
       })
     : [];
   const openTab = (key: string) => {
     const tab = chatTabs.find((ids) => ids[0] === key);
-    const item = tab?.map((id) => chatItemById.get(id)).find(Boolean);
+    const { item, liveId } = tabChat(tab);
+    const chatId = item?.id ?? liveId;
     if (tab && findChatTab([tab], shownChatIds) === 0) focusInput();
-    else if (item) openListedChat(item.id);
+    else if (chatId) openListedChat(chatId);
   };
   const renameTab = (key: string, title: string) => {
-    const tab = chatTabs.find((ids) => ids[0] === key);
-    const item = tab?.map((id) => chatItemById.get(id)).find(Boolean);
+    const { item, live } = tabChat(chatTabs.find((ids) => ids[0] === key));
     if (item) void history.updateChatTitle(item.id, title);
-    else manager.renameSession(sessionId, title);
+    else manager.renameSession(live?.internalId ?? sessionId, title);
   };
   const closeTab = (key: string, goHome?: () => void) => {
     const index = tabItems.findIndex((tab) => tab.key === key);
