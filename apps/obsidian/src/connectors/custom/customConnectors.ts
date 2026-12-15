@@ -76,6 +76,8 @@ export interface CustomServerProcess extends McpRequester {
 }
 
 export interface CustomConnectorsDeps {
+  authorizeActivation: () => Promise<boolean>;
+  authorizeTool: () => boolean;
   keychain: Pick<
     KeychainService,
     "getVaultId" | "getSecretById" | "setSecretById" | "deleteSecretById"
@@ -128,6 +130,7 @@ const EMPTY_CUSTOM_CONNECTORS: readonly CustomConnectorState[] = Object.freeze([
 
 export class CustomConnectors {
   private readonly runs = new Map<string, Run>();
+  private readonly awaitingActivation = new Set<string>();
   private readonly logins = new Map<string, CustomConnectorStatus>();
   private readonly listeners = new Set<() => void>();
   private snapshot: CustomConnectorsSnapshot;
@@ -152,7 +155,10 @@ export class CustomConnectors {
     for (const { config, secrets } of connectors) this.saveSecrets(config.id, secrets);
     updateSetting("customConnectors", [...configs(), ...connectors.map(({ config }) => config)]);
     this.publish();
-    for (const { config } of connectors) this.startIfRunnable(config.id);
+    for (const { config } of connectors) {
+      this.awaitingActivation.add(config.id);
+      this.startIfRunnable(config.id, true);
+    }
   }
 
   edit(id: string, text: string): CustomConnectorParse {
@@ -160,6 +166,7 @@ export class CustomConnectors {
     if (!parsed.ok) return parsed;
     const [{ config, secrets }] = parsed.connectors;
     const edited = { ...config, id };
+    this.awaitingActivation.delete(id);
     const previous = configs().find((existing) => existing.id === id);
     this.cancelLogin(id);
     if (previous && serverUrl(previous) !== serverUrl(edited)) this.dropLogin(previous);
@@ -179,6 +186,7 @@ export class CustomConnectors {
   }
 
   remove(id: string): void {
+    this.awaitingActivation.delete(id);
     const config = configs().find((existing) => existing.id === id);
     this.stopRun(id);
     this.cancelLogin(id);
@@ -227,7 +235,7 @@ export class CustomConnectors {
         return;
       }
       this.logins.delete(id);
-      if (outcome.status === "connected") this.restart(id);
+      if (outcome.status === "connected") this.restart(id, this.awaitingActivation.has(id));
       else this.publish();
     });
     return login;
@@ -275,7 +283,7 @@ export class CustomConnectors {
     this.listeners.clear();
   }
 
-  private start(config: CustomConnectorConfig, previous?: Run): Promise<void> {
+  private start(config: CustomConnectorConfig, previous?: Run, activating = false): Promise<void> {
     const run: Run = {
       config,
       restarts: previous ? previous.restarts + 1 : 0,
@@ -287,7 +295,20 @@ export class CustomConnectors {
     };
     this.runs.set(config.id, run);
     run.started = withTimeout(() => this.open(run), START_TIMEOUT_MS, `Starting ${config.name}`)
-      .then((tools) => {
+      .then(async (tools) => {
+        if (this.runs.get(config.id) !== run || !run.session) return;
+        // Only a new configuration reaching usable tools (possibly after login) activates access. Restores and crash retries only rediscover tools.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/862
+        if (activating) {
+          const allowed = await this.deps.authorizeActivation();
+          if (this.runs.get(config.id) !== run || !run.session) return;
+          if (!allowed || !this.deps.isEnabled()) {
+            this.stopRun(config.id);
+            this.publish();
+            return;
+          }
+        }
+        this.awaitingActivation.delete(config.id);
         run.tools = tools;
         this.setRunStatus(run, { kind: "connected", tools: tools.tools });
       })
@@ -370,7 +391,9 @@ export class CustomConnectors {
   private async forward(run: Run, toolName: string, args: unknown): Promise<ConnectorToolResult> {
     const { config, session } = run;
     const { name } = config;
-    if (!session) return toolText(`${name} isn't running right now. Try again in a moment.`);
+    if (!session || run.status.kind !== "connected")
+      return toolText(`${name} isn't running right now. Try again in a moment.`);
+    if (!this.deps.authorizeTool()) return toolText("Connectors are locked.");
     try {
       const result = await session.request(
         "tools/call",
@@ -462,16 +485,16 @@ export class CustomConnectors {
     if (login?.kind === "logging-in") login.cancel();
   }
 
-  private restart(id: string): void {
+  private restart(id: string, activating = false): void {
     this.stopRun(id);
     this.publish();
-    this.startIfRunnable(id);
+    this.startIfRunnable(id, activating);
   }
 
-  private startIfRunnable(id: string): void {
+  private startIfRunnable(id: string, activating = false): void {
     if (!this.deps.isEnabled()) return;
     const config = this.runnableConfigs().find((runnable) => runnable.id === id);
-    if (config) void this.start(config);
+    if (config) void this.start(config, undefined, activating);
   }
 
   private stopRun(id: string): void {

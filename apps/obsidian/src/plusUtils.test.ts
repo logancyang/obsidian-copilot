@@ -69,6 +69,7 @@ import {
   applyLicenseSettings,
   isUsingLicensedModels,
   checkIsPaidUser,
+  requestLicenseCheck,
   ensureEntitlement,
   hasVerifiedFeature,
   isEntitlementExpired,
@@ -721,7 +722,8 @@ describe("plusUtils", () => {
         };
       });
 
-      expect(await applyEntitlement("token")).toBe(true);
+      expect(await applyEntitlement("token")).toBe(false);
+      expect(mockSetSettings).not.toHaveBeenCalled();
       mockGetSettings.mockReturnValue(
         tokenBackedSettings({ plusLicenseKey: "a-different-key", enableSelfHostMode: true })
       );
@@ -813,6 +815,17 @@ describe("plusUtils", () => {
 
       expect(isSelfHostModeValid()).toBe(false);
       expect(hasVerifiedFeature("multi_agent")).toBe(false);
+    });
+  });
+
+  describe("requestLicenseCheck()", () => {
+    it("keeps an offline result distinct from a verified grant (https://github.com/Brevilabs/obsidian-copilot-private/issues/834)", async () => {
+      await verifySessionFeatures(["custom_agents"]);
+      mockValidateLicenseKey.mockRejectedValue(new Error("offline"));
+      expect(await requestLicenseCheck(undefined, { trigger: "teammate_chat" })).toEqual({
+        isValid: undefined,
+      });
+      expect(hasVerifiedFeature("custom_agents")).toBe(true);
     });
   });
 

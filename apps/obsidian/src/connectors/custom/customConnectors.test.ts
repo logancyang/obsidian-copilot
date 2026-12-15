@@ -45,7 +45,10 @@ function setUp(options: { enabled?: boolean } = {}) {
   remote.validTokens.add("acme-1");
   remote.tools = [{ name: "search", annotations: { readOnlyHint: true } }];
   const login = fakeAuth();
+  const authorizeActivation = jest.fn(async () => true);
   const deps: CustomConnectorsDeps = {
+    authorizeActivation,
+    authorizeTool: () => true,
     auth: login.auth,
     keychain,
     deviceStorage: {
@@ -72,7 +75,18 @@ function setUp(options: { enabled?: boolean } = {}) {
     custom.add(parsed.connectors);
     await custom.refresh();
   };
-  return { custom, deps, secrets, device, processes, remote, login, statusOf, add };
+  return {
+    custom,
+    authorizeActivation,
+    deps,
+    secrets,
+    device,
+    processes,
+    remote,
+    login,
+    statusOf,
+    add,
+  };
 }
 
 async function loggedIn(json: string) {
@@ -127,6 +141,35 @@ describe("customConnectors", () => {
     });
 
     describe("add()", () => {
+      it("authorizes new custom tools only once after discovery, never on restore or refresh (https://github.com/Brevilabs/obsidian-copilot-private/issues/862)", async () => {
+        const fake = setUp();
+        await fake.add(LOCAL_JSON);
+        await fake.custom.refresh();
+        const restored = new CustomConnectors(fake.deps);
+        await restored.refresh();
+        restored.dispose();
+        expect(fake.authorizeActivation.mock.calls).toEqual([[]]);
+      });
+      it("never offers newly discovered tools when activation is refused (https://github.com/Brevilabs/obsidian-copilot-private/issues/862)", async () => {
+        const fake = setUp();
+        fake.authorizeActivation.mockResolvedValueOnce(false);
+        await fake.add(LOCAL_JSON);
+        expect(fake.custom.listed()).toEqual([]);
+        expect(fake.custom.call("echo_echo", {})).toBeNull();
+      });
+      it("waits for the first explicit login when custom discovery requires OAuth (https://github.com/Brevilabs/obsidian-copilot-private/issues/862)", async () => {
+        const fake = setUp();
+        fake.remote.publishesLoginMetadata = true;
+        fake.remote.validTokens.add(LOGIN_TOKEN);
+        await fake.add(LOGIN_JSON);
+        await fake.custom.refresh();
+        expect(fake.authorizeActivation).not.toHaveBeenCalled();
+        const login = fake.custom.logIn("acme");
+        fake.login.finishLogin({ status: "connected" });
+        await login.outcome;
+        await fake.custom.refresh();
+        expect(fake.authorizeActivation.mock.calls).toEqual([[]]);
+      });
       it(`syncs the config with env and header names only and keeps every value in this device's keychain: ${ISSUE}`, async () => {
         const fake = setUp();
 

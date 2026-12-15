@@ -46,7 +46,11 @@ function fakeServices(loggedIn: string[] = []) {
     }),
     disconnect: jest.fn(async () => {}),
   } satisfies ConnectorAuthPort;
-  const manager = new ConnectionManager({ auth, catalog: CONNECTOR_CATALOG });
+  const manager = new ConnectionManager({
+    authorizeActivation: async () => true,
+    auth,
+    catalog: CONNECTOR_CATALOG,
+  });
   const finish = (serviceName: string, outcome: LoginOutcome) =>
     act(() => finishes.get(serviceName)?.(outcome));
   return { manager, auth, finish };

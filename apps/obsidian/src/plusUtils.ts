@@ -135,6 +135,14 @@ export async function ensureEntitlement(
   return isGranted();
 }
 
+export function requestLicenseCheck(app: App | undefined, context: LicenseCheckContext) {
+  const brevilabsClient = BrevilabsClient.getInstance();
+  return brevilabsClient.validateLicenseKey(app, context).catch((error) => {
+    logInfo("License validation unreachable; falling back to the cached entitlement:", error);
+    return { isValid: undefined };
+  });
+}
+
 export async function checkIsPaidUser(
   app: App | undefined,
   context: LicenseCheckContext
@@ -143,11 +151,7 @@ export async function checkIsPaidUser(
     turnOffPaid(app);
     return false;
   }
-  const brevilabsClient = BrevilabsClient.getInstance();
-  const result = await brevilabsClient.validateLicenseKey(app, context).catch((error) => {
-    logInfo("License validation unreachable; falling back to the cached entitlement:", error);
-    return { isValid: undefined };
-  });
+  const result = await requestLicenseCheck(app, context);
   return result.isValid ?? (hasLiveEntitlement() && verified.paid);
 }
 
@@ -303,7 +307,11 @@ export function turnOffPaid(app?: App): void {
 export async function applyEntitlement(token: string): Promise<boolean> {
   const { userId, plusLicenseKey } = getSettings();
   const claims = await verifyEntitlement(token, { expectedUserId: userId });
-  if (!claims) {
+  if (
+    !claims ||
+    getSettings().plusLicenseKey !== plusLicenseKey ||
+    getSettings().userId !== userId
+  ) {
     return false;
   }
   // Announcing a renewed token before it is stored reads as unverified, which open agent chats took for a connector change and answered with Reload.

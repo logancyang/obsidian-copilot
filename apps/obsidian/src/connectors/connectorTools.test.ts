@@ -104,7 +104,11 @@ function setUp(
       logins.delete(connectionId);
     }),
   } satisfies ConnectorAuthPort;
-  const manager = new ConnectionManager({ auth, catalog: [NOTION, ATLASSIAN, LINEAR] });
+  const manager = new ConnectionManager({
+    authorizeActivation: async () => true,
+    auth,
+    catalog: [NOTION, ATLASSIAN, LINEAR],
+  });
 
   const notion = new FakeMcpService(NOTION.serverUrl);
   notion.validTokens.add("notion-1");
@@ -120,7 +124,10 @@ function setUp(
   let enabled = options.enabled ?? true;
   const enabledListeners = new Set<() => void>();
   const processes: FakeProcess[] = [];
+  const authorizeTool = jest.fn(() => true);
   const custom = new CustomConnectors({
+    authorizeTool,
+    authorizeActivation: async () => true,
     auth,
     keychain: fakeKeychain().keychain,
     deviceStorage: { load: () => null, save: () => {} },
@@ -138,6 +145,7 @@ function setUp(
     if (parsed.ok) custom.add(parsed.connectors);
   };
   const tools = new ConnectorTools({
+    authorizeTool,
     custom,
     manager,
     catalog: [NOTION, ATLASSIAN, LINEAR],
@@ -159,6 +167,7 @@ function setUp(
     auth,
     logins,
     refreshed,
+    authorizeTool,
     manager,
     notion,
     atlassian,
@@ -604,6 +613,19 @@ describe("connectorTools", () => {
     });
 
     describe("call()", () => {
+      it(`only authorizes resolved tools and refuses both transports when access is lost (${ISSUE})`, async () => {
+        const fake = setUp();
+        fake.addCustom(ECHO_JSON);
+        await fake.tools.refresh();
+        expect(fake.tools.call("missing", {})).toBeNull();
+        expect(fake.authorizeTool).not.toHaveBeenCalled();
+        fake.authorizeTool.mockReturnValue(false);
+        for (const tool of ["notion_search_notes", "echo_echo"]) {
+          expect(await fake.tools.call(tool, { text: "private" })).toMatchObject({ isError: true });
+        }
+        expect(fake.authorizeTool.mock.calls).toEqual([[], []]);
+        expect(fake.notion.callsOf("tools/call")).toHaveLength(0);
+      });
       it("forwards a call to the service's own tool with the connection's token and returns the service's result", async () => {
         const fake = setUp();
         fake.notion.answer = (name, args) => ({
@@ -660,6 +682,7 @@ describe("connectorTools", () => {
         fake.refreshed.set("c-notion", connected("notion-2"));
 
         const result = await fake.tools.call("notion_search_notes", {});
+        expect(fake.authorizeTool).toHaveBeenCalledTimes(1);
 
         expect(textOf(result!)).toBe("ran search_notes");
         expect(fake.auth.accessToken).toHaveBeenCalledWith("c-notion", { forceRefresh: true });

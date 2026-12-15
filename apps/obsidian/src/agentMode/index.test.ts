@@ -30,6 +30,9 @@ import { RecentUsageManager } from "@/utils/recentUsageManager";
 import { AGENT_DRAFT_CARD, AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 
 jest.mock("@/constants", () => ({}));
+jest.mock("@/entitlement/paidActions", () => ({
+  createUsageGate: () => ({ isEnabled: () => true, refresh: jest.fn(), dispose: jest.fn() }),
+}));
 jest.mock("@/agents/agentMode/ui/AgentProfile", () => ({}));
 jest.mock("@/agents/ui/useAgentHomeSelection", () => ({}));
 jest.mock("@/agents/ui/useCustomAgents", () => ({ CustomAgentStoreContext: {} }));
