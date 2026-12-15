@@ -154,22 +154,17 @@ function ChatStory({
     }),
     [currentChat, otherChats, waiting, running]
   );
-  const { needYouCount, anyRunning } = pickHomeChats({
-    ...candidates,
-    leaveOut: new Set([currentChat.id]),
-    room: 0,
-  });
+  const others = pickHomeChats({ ...candidates, leaveOut: new Set([currentChat.id]) });
   return (
     <div ref={ref} className="tw-relative tw-flex tw-size-full tw-flex-col">
       <CopilotChatBar
         {...bar}
-        needYouCount={needYouCount}
-        othersRunning={anyRunning}
-        chats={(closeList, room) => (
+        needYouCount={others.needYou.length}
+        othersRunning={others.anyRunning}
+        chats={(closeList) => (
           <CopilotChatBarChats
             candidates={candidates}
             currentChatId={currentChat.id}
-            room={room}
             oneLine={oneLine}
             live={candidates.live}
             openChatIds={NONE}

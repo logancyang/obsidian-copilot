@@ -4,7 +4,6 @@ import {
   type HomeChatPickInput,
   type HomeChatPicks,
 } from "@/agentMode/ui/home/homeChatPicks";
-import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { useEffect, useMemo, useState } from "react";
 
@@ -13,19 +12,14 @@ export interface ChatPreviewSource {
 }
 
 export function useRecentChatPicks(
-  layout: HTMLElement | null,
-  laidOut: unknown,
-  candidates: Omit<HomeChatPickInput, "room">,
+  candidates: HomeChatPickInput,
   previewSource: ChatPreviewSource | undefined,
   openChatIds: ReadonlySet<string>
 ): HomeChatPicks {
   const [previews, setPreviews] = useState<ReadonlyMap<ChatHistoryItem, ChatReply>>();
-  const room = useHomeChatRoom(layout, laidOut, previews);
-  const picks = useMemo(() => pickHomeChats({ ...candidates, room }), [candidates, room]);
-  // The first layout measures every candidate. Only the rows that fit should read notes or follow live messages.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+  const picks = useMemo(() => pickHomeChats(candidates), [candidates]);
   useEffect(() => {
-    if (!previewSource || !Number.isFinite(room)) return;
+    if (!previewSource) return;
     const latest = new Map<ChatHistoryItem, ChatReply>();
     const stops = picks.recent.map((item) =>
       previewSource.watchChatPreview(item.id, (preview) => {
@@ -34,7 +28,7 @@ export function useRecentChatPicks(
       })
     );
     return () => stops.forEach((stop) => stop());
-  }, [previewSource, room, picks.recent, openChatIds]);
+  }, [previewSource, picks.recent, openChatIds]);
 
   const { running } = candidates.live;
   return useMemo(

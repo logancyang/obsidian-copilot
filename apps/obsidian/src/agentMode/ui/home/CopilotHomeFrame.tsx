@@ -73,8 +73,8 @@ export function CopilotHomeLayout({
       {top}
       <div
         className={cn(
-          "tw-flex tw-w-full tw-max-w-[680px] tw-flex-col tw-px-3",
-          !centered && "tw-min-h-0 tw-flex-1"
+          "tw-flex tw-min-h-0 tw-w-full tw-max-w-[680px] tw-flex-col tw-px-3",
+          !centered && "tw-flex-1"
         )}
       >
         {centered && !compact && <CopilotHomeGreeting />}
@@ -88,17 +88,7 @@ export function CopilotHomeLayout({
             {who}
           </div>
         )}
-        {/* The home counts its chats again when the input or the font sizes change, through elements its count never
-            resizes: the input's box and an empty mark as tall as 1rem plus the UI text size.
-            https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
-        <div data-chat-room-watch="">
-          {input}
-          <span
-            aria-hidden
-            data-chat-room-watch=""
-            className="tw-invisible tw-absolute tw-left-0 tw-top-0 tw-h-[calc(1rem+var(--font-ui-medium))] tw-w-0"
-          />
-        </div>
+        <div className="tw-shrink-0">{input}</div>
         {below}
       </div>
       {room}

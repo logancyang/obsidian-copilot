@@ -267,7 +267,7 @@ export function CopilotHomeChats({
   const selection = useChatSelection(listed);
   const listRef = useRef<HTMLDivElement>(null);
   const keptPlaceOneLine = useLayoutKeepingPlace(listRef, paneIsShort);
-  // The home never scrolls and counts the chats that fit as the pane resizes, so its rows change height at once.
+  // Keeping a chat in place serves All chats' own scrolling list; the home's rows change height at once.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
   const oneLine = picks ? paneIsShort : keptPlaceOneLine;
   const { onSetChatArchived } = actions;
@@ -367,19 +367,19 @@ export function CopilotHomeChats({
       id: string,
       label: string,
       chats: readonly ChatHistoryItem[],
-      compact: boolean
+      row = oneLine
     ) =>
       chats.length > 0 && (
         <section aria-labelledby={id} className="tw-flex tw-flex-col">
           <div id={id} className={cn(GROUP_LABEL_CLASS, oneLine && SHORT_GROUP_LABEL_CLASS)}>
             {label}
           </div>
-          {chats.map((item) => renderCard(item, compact))}
+          {chats.map((item) => renderCard(item, row))}
         </section>
       );
     return (
-      // The home lists only the chats that fit, so it never scrolls on its own: the chats that need the user are cards
-      // with their replies, the pinned and recent ones one-line rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+      // The chats that need the user are cards with their replies and the pinned ones one-line rows; a short pane draws
+      // every group as one-line rows. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
       <TooltipProvider>
         <div
           ref={listRef}
@@ -388,7 +388,7 @@ export function CopilotHomeChats({
           onKeyDown={selection.handleKeyDown}
           onFocus={trackFocus}
         >
-          {picks.needYouCount > 0 && (
+          {picks.needYou.length > 0 && (
             <section aria-labelledby={headingId} className="tw-flex tw-flex-col">
               <div
                 id={headingId}
@@ -397,7 +397,7 @@ export function CopilotHomeChats({
                   oneLine && cn("tw-text-ui-small", SHORT_GROUP_LABEL_CLASS)
                 )}
               >
-                {needYouHeading(picks.needYouCount)}
+                {needYouHeading(picks.needYou.length)}
               </div>
               <div className={cn("tw-flex tw-flex-col tw-gap-2", oneLine && "tw-gap-0")}>
                 {needYou.map((item) => (oneLine ? renderCard(item) : tinted(item)))}
@@ -405,9 +405,9 @@ export function CopilotHomeChats({
             </section>
           )}
           {rowGroup(pinnedHeadingId, "Pinned", picks.pinned, true)}
-          {/* A title alone gives little context to tell chats apart, even in a short pane.
+          {/* Recent rows show their latest message, except in a short pane, where every row is its title alone.
               https://github.com/Brevilabs/obsidian-copilot-private/issues/1060 */}
-          {rowGroup(recentHeadingId, "Recent", picks.recent, false)}
+          {rowGroup(recentHeadingId, "Recent", picks.recent)}
         </div>
       </TooltipProvider>
     );

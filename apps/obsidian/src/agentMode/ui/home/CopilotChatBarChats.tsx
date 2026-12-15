@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { AllChatsLink } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
 import type { HomeChatPickInput } from "@/agentMode/ui/home/homeChatPicks";
@@ -8,9 +9,8 @@ export interface CopilotChatBarChatsProps extends Omit<
   CopilotHomeChatsProps,
   "items" | "picks" | "onFocusLost" | "oneLine"
 > {
-  candidates: Omit<HomeChatPickInput, "room" | "currentChatId">;
+  candidates: Omit<HomeChatPickInput, "currentChatId">;
   previewSource?: ChatPreviewSource;
-  room: HTMLElement | null;
   oneLine: boolean;
   onOpenAllChats: () => void;
 }
@@ -18,7 +18,6 @@ export interface CopilotChatBarChatsProps extends Omit<
 export function CopilotChatBarChats({
   candidates,
   previewSource,
-  room,
   oneLine,
   onOpenAllChats,
   ...chats
@@ -29,22 +28,27 @@ export function CopilotChatBarChats({
     () => ({ ...candidates, currentChatId }),
     [candidates, currentChatId]
   );
-  const laidOut = useMemo(() => ({ candidates: withCurrent, oneLine }), [withCurrent, oneLine]);
-  const picks = useRecentChatPicks(room, laidOut, withCurrent, previewSource, chats.openChatIds);
+  const picks = useRecentChatPicks(withCurrent, previewSource, chats.openChatIds);
 
   const focusAllChats = useCallback(() => allChatsRef.current?.focus(), []);
-  // A short pane can fit All chats alone even with other chats available. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
   const listed = candidates.items.some(
     (item) => !candidates.leaveOut.has(item.id) && item.archivedAt === undefined
   );
   return (
-    <div className="tw-flex tw-flex-col tw-px-3">
+    <div className="tw-flex tw-min-h-0 tw-flex-col tw-px-3">
       {listed ? (
-        <CopilotHomeChats {...chats} picks={picks} oneLine={oneLine} onFocusLost={focusAllChats} />
+        <div className="tw-min-h-0 tw-overflow-y-auto">
+          <CopilotHomeChats
+            {...chats}
+            picks={picks}
+            oneLine={oneLine}
+            onFocusLost={focusAllChats}
+          />
+        </div>
       ) : (
         <p className="tw-m-0 tw-px-1 tw-py-1.5 tw-text-ui-small tw-text-muted">No other chats</p>
       )}
-      <div className={oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"}>
+      <div className={cn("tw-shrink-0", oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2")}>
         <AllChatsLink buttonRef={allChatsRef} onClick={onOpenAllChats} short={oneLine} />
       </div>
     </div>

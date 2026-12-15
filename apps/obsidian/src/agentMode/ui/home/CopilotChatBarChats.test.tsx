@@ -17,10 +17,6 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_LIVE = { waiting: NONE, running: NONE, attention: NONE };
 const HOUR = 3_600_000;
 const NOW = Date.parse("2026-12-10T12:00:00Z");
-const CARD_PX = 100;
-let cardPx = CARD_PX;
-let lastCardExtraPx = 0;
-const BELOW_CHATS_PX = 60;
 
 function chat(id: string, hoursAgo: number, overrides: Partial<ChatHistoryItem> = {}) {
   return {
@@ -30,27 +26,6 @@ function chat(id: string, hoursAgo: number, overrides: Partial<ChatHistoryItem> 
     lastAccessedAt: new Date(NOW),
     ...overrides,
   } satisfies ChatHistoryItem;
-}
-
-const observers: FakeResizeObserver[] = [];
-
-class FakeResizeObserver {
-  readonly targets = new Set<Element>();
-  constructor(readonly callback: () => void) {
-    observers.push(this);
-  }
-  observe(target: Element): void {
-    this.targets.add(target);
-  }
-  disconnect(): void {
-    this.targets.clear();
-  }
-}
-
-function resize(target: Element): void {
-  act(() => {
-    for (const observer of observers) if (observer.targets.has(target)) observer.callback();
-  });
 }
 
 function cards(within: ParentNode = document): HTMLElement[] {
@@ -63,18 +38,7 @@ function cardTitles(within?: ParentNode): string[] {
   );
 }
 
-function roomOfHeight(height: number): HTMLElement {
-  const room = document.createElement("div");
-  document.body.append(room);
-  Object.defineProperty(room, "clientHeight", { get: () => height });
-  Object.defineProperty(room, "scrollHeight", {
-    get: () => Math.max(height, cards(room).length * cardPx + lastCardExtraPx + BELOW_CHATS_PX),
-  });
-  return room;
-}
-
-function renderChats(props: Partial<CopilotChatBarChatsProps> & { room?: HTMLElement }) {
-  const room = props.room ?? roomOfHeight(2000);
+function renderChats(props: Partial<CopilotChatBarChatsProps>) {
   const onOpenAllChats = jest.fn();
   const onOpen = jest.fn();
   const element = (next: Partial<CopilotChatBarChatsProps>) => (
@@ -87,7 +51,6 @@ function renderChats(props: Partial<CopilotChatBarChatsProps> & { room?: HTMLEle
           leaveOut: NONE,
           archivedCount: 0,
         }}
-        room={room}
         oneLine={false}
         live={NO_LIVE}
         openChatIds={NONE}
@@ -104,7 +67,7 @@ function renderChats(props: Partial<CopilotChatBarChatsProps> & { room?: HTMLEle
       />
     </AppContext.Provider>
   );
-  const view = render(element({}), { container: room });
+  const view = render(element({}));
   return {
     ...view,
     onOpen,
@@ -116,26 +79,10 @@ function renderChats(props: Partial<CopilotChatBarChatsProps> & { room?: HTMLEle
 describe("CopilotChatBarChats", () => {
   beforeEach(() => {
     installRadixMenuPolyfills();
-    (window as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
-    const realRect = Element.prototype.getBoundingClientRect;
-    jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
-      this: Element
-    ) {
-      const rows = cards();
-      const index = rows.indexOf(this as HTMLElement);
-      const extra = index === rows.length - 1 ? lastCardExtraPx : 0;
-      return index === -1
-        ? realRect.call(this)
-        : ({ top: cardPx * index, bottom: cardPx * (index + 1) + extra } as DOMRect);
-    });
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
-    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
-    observers.length = 0;
-    cardPx = CARD_PX;
-    lastCardExtraPx = 0;
     document.body.innerHTML = "";
   });
 
@@ -181,7 +128,7 @@ describe("CopilotChatBarChats", () => {
       expect(screen.queryByText(/Ran into a problem/)).toBeNull();
     });
 
-    it(`watches only visible Recent rows and refits the far-down current card as its answer grows (${ACTIVITY_CARD}, ${ISSUE_1161})`, () => {
+    it(`follows every Recent row's latest message, the current chat's live answer included, and stops when the list closes (${ACTIVITY_CARD}, ${ISSUE_1161})`, () => {
       const items = [chat("first", 1), chat("second", 2), chat("third", 3), chat("current", 120)];
       const current = items[3];
       const stop = jest.fn();
@@ -189,51 +136,40 @@ describe("CopilotChatBarChats", () => {
         (_id: string, _publish: (value: NonNullable<ChatHistoryItem["lastMessage"]>) => void) =>
           stop
       );
-      const room = roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX);
       const { unmount } = renderChats({
-        room,
-        oneLine: true,
         currentChatId: current.id,
         previewSource: { watchChatPreview },
         candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
       });
-      expect(watchChatPreview.mock.calls.map(([id]) => id)).toEqual([items[0].id, current.id]);
-      const publish = watchChatPreview.mock.calls[1][1];
+      expect(watchChatPreview.mock.calls.map(([id]) => id)).toEqual(items.map((item) => item.id));
+      const publish = watchChatPreview.mock.calls[3][1];
       act(() => publish({ kind: "reply", text: "New question", images: [] }));
-      expect(screen.getByText("New question")).toBeTruthy();
-      lastCardExtraPx = 30;
       act(() => publish({ kind: "reply", text: "Partial answer", images: [] }));
-      expect(cardTitles()).toEqual(["current"]);
       expect(
         within(screen.getByRole("button", { current: true })).getByText("Partial answer")
       ).toBeTruthy();
       expect(screen.queryByText("New question")).toBeNull();
-      expect(room.scrollHeight).toBeLessThanOrEqual(room.clientHeight);
       unmount();
       expect(stop).toHaveBeenCalledTimes(watchChatPreview.mock.calls.length);
     });
 
-    it.each([false, true])(
-      `shows the pending user question on a running current card in either pane size (${ACTIVITY_CARD}, short=%s)`,
-      (oneLine) => {
-        const old = { kind: "reply" as const, text: "Old answer", images: [] };
-        const history = { reply: old, lastMessage: { ...old, text: "New question" } };
-        const item = chat("June", 1, history);
-        const live = { ...NO_LIVE, running: new Set([item.id]) };
-        const { onOpen } = renderChats({
-          oneLine,
-          currentChatId: item.id,
-          live,
-          candidates: { items: [item], live, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
-        });
-        const card = screen.getByRole("button", { current: true });
-        expect(within(card).getByText("New question")).toBeTruthy();
-        expect(within(card).getByText("Responding")).toBeTruthy();
-        expect(screen.queryByText("Old answer")).toBeNull();
-        fireEvent.click(card);
-        expect(onOpen).toHaveBeenCalledWith(item.id);
-      }
-    );
+    it(`shows the pending user question on a running current card (${ACTIVITY_CARD})`, () => {
+      const old = { kind: "reply" as const, text: "Old answer", images: [] };
+      const history = { reply: old, lastMessage: { ...old, text: "New question" } };
+      const item = chat("June", 1, history);
+      const live = { ...NO_LIVE, running: new Set([item.id]) };
+      const { onOpen } = renderChats({
+        currentChatId: item.id,
+        live,
+        candidates: { items: [item], live, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+      });
+      const card = screen.getByRole("button", { current: true });
+      expect(within(card).getByText("New question")).toBeTruthy();
+      expect(within(card).getByText("Responding")).toBeTruthy();
+      expect(screen.queryByText("Old answer")).toBeNull();
+      fireEvent.click(card);
+      expect(onOpen).toHaveBeenCalledWith(item.id);
+    });
 
     it(`omits a legacy reply when a newer message is known but the text is unavailable (${ACTIVITY_CARD})`, () => {
       const reply = { kind: "reply" as const, text: "Previous answer", images: [] };
@@ -297,25 +233,27 @@ describe("CopilotChatBarChats", () => {
       expect(buttons.at(-1)).toBe(screen.getByRole("button", { name: "All chats" }));
     });
 
-    it(`fits the list into the room under the top bar without scrolling: every chat that needs the user counts in the heading, and the pinned and recent chats take the room that is left, in that order (${ISSUE})`, () => {
+    it(`lists every chat in play in a scrolling area, the heading counting the chats that need the user, with All chats fixed under it (${ISSUE})`, () => {
       const items = [
         chat("first", 1, { unread: true }),
         chat("second", 2, { unread: true }),
         chat("pinned", 3, { pinnedAt: NOW }),
-        chat("recent", 4),
-        chat("older", 5),
+        ...[4, 5, 6, 7, 8, 9].map((hours) => chat(`recent-${hours}`, hours)),
       ];
       renderChats({
         candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
-        room: roomOfHeight(3 * CARD_PX + BELOW_CHATS_PX),
       });
 
       expect(screen.getByRole("region", { name: "2 need you" })).toBeTruthy();
-      expect(cardTitles()).toEqual(["first", "second", "pinned"]);
-      expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
+      expect(cards()).toHaveLength(9);
+      const scroller = cards()[0].closest(".tw-overflow-y-auto")!;
+      const allChats = screen.getByRole("button", { name: "All chats" });
+      expect(scroller.className.split(" ")).toContain("tw-min-h-0");
+      expect(scroller.contains(allChats)).toBe(false);
+      expect(allChats.closest(".tw-shrink-0")).not.toBeNull();
     });
 
-    it(`keeps a running chat in a list too short for every chat, ahead of idle pinned and newer recent chats, drawn with its spinner (${ISSUE})`, () => {
+    it(`lists a running chat among Recent however old its last reply, drawn with its spinner and preview (${ISSUE})`, () => {
       const items = [
         chat("pinned", 1, { pinnedAt: NOW }),
         chat("newer", 2),
@@ -327,63 +265,23 @@ describe("CopilotChatBarChats", () => {
       renderChats({
         candidates: { items, live, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
         live,
-        room: roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX),
       });
 
-      expect(cardTitles()).toEqual(["pinned", "busy-for-days"]);
+      expect(cardTitles()).toEqual(["pinned", "newer", "busy-for-days"]);
       const busy = cards().find((card) => card.textContent?.includes("busy-for-days"))!;
       expect(within(busy).getByText("Responding")).toBeTruthy();
       expect(within(busy).getByText("Three notes left.")).toBeTruthy();
     });
 
-    it(`keeps All chats in reach when a taller responding card takes a compact pinned row's place (${ISSUE})`, () => {
-      const items = [
-        chat("first", 1, { pinnedAt: NOW }),
-        chat("second", 2, { pinnedAt: NOW - HOUR }),
-        chat("busy", 3, {
-          reply: { kind: "reply", text: "Three notes left.", images: [] },
-        }),
-      ];
-      const live = { ...NO_LIVE, running: new Set(["chats/busy.md"]) };
-      lastCardExtraPx = 50;
-      const room = roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX);
-      renderChats({
-        candidates: { items, live, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
-        live,
-        room,
-      });
-
-      expect(cardTitles()).toEqual(["busy"]);
-      expect(screen.getByText("Responding")).toBeTruthy();
-      expect(room.scrollHeight).toBeLessThanOrEqual(room.clientHeight);
-    });
-
-    it(`counts again when its chats grow in a room of the same height, as after a larger font, and settles on the chats that fit (${ISSUE})`, () => {
-      const items = [
-        chat("first", 1, { unread: true }),
-        chat("second", 2, { unread: true }),
-        chat("pinned", 3, { pinnedAt: NOW }),
-        chat("recent", 4),
-      ];
-      const room = roomOfHeight(3 * CARD_PX + BELOW_CHATS_PX);
-      renderChats({
-        candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
-        room,
-      });
-      expect(cardTitles()).toEqual(["first", "second", "pinned"]);
-
-      cardPx = 150;
-      resize(room);
-
-      expect(cardTitles()).toEqual(["first", "second"]);
-      expect(screen.getByRole("region", { name: "2 need you" })).toBeTruthy();
-    });
-
-    it(`keeps the Recent preview in a pane shorter than 600px while chats needing the user stay compact (${ACTIVITY_CARD})`, () => {
+    it(`draws every group as title-only rows in a pane shorter than 600px: chats that need the user, pinned and recent (${ACTIVITY_CARD})`, () => {
       const items = [
         chat("launch", 2, {
           unread: true,
           reply: { kind: "reply", text: "Two headlines.", images: [] },
+        }),
+        chat("interview", 4, {
+          pinnedAt: NOW,
+          reply: { kind: "reply", text: "The guide is ready.", images: [] },
         }),
         chat("roadmap", 3, {
           reply: { kind: "reply", text: "Move search to Q2.", images: [] },
@@ -395,61 +293,37 @@ describe("CopilotChatBarChats", () => {
       });
 
       expect(cardTitles(screen.getByRole("region", { name: "1 needs you" }))).toEqual(["launch"]);
-      expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(cardTitles(screen.getByRole("region", { name: "Pinned" }))).toEqual(["interview"]);
       expect(cardTitles(screen.getByRole("region", { name: "Recent" }))).toEqual(["roadmap"]);
-      expect(screen.getByText("Move search to Q2.")).toBeTruthy();
+      expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(screen.queryByText("The guide is ready.")).toBeNull();
+      expect(screen.queryByText("Move search to Q2.")).toBeNull();
     });
 
-    it.each([6, 120])(
-      `replaces only the last visible Recent card with the current chat from %i hours ago above All chats (${ISSUE_1161})`,
-      (hours) => {
-        const current = chat("current", hours, {
-          reply: { kind: "reply", text: "Here are the dates.", images: [] },
-        });
-        const items = [
-          chat("unread", 1, { unread: true }),
-          chat("pinned", 2, { pinnedAt: NOW }),
-          chat("newest", 3),
-          chat("next", 4),
-          chat("older", 5),
-          current,
-        ];
-        const props = {
-          currentChatId: current.id,
-          candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
-          room: roomOfHeight(4 * CARD_PX + BELOW_CHATS_PX),
-          oneLine: true,
-        };
-        renderChats(props);
-
-        expect(cardTitles()).toEqual(["unread", "pinned", "newest", "current"]);
-        const recent = screen.getByRole("region", { name: "Recent" });
-        expect(within(recent).getByRole("button", { current: true }).textContent).toContain(
-          "Here are the dates."
-        );
-        expect(screen.getAllByRole("button").at(-1)).toBe(
-          screen.getByRole("button", { name: "All chats" })
-        );
-        expect(props.room.scrollHeight).toBeLessThanOrEqual(props.room.clientHeight);
-      }
-    );
-
-    it(`leaves attention and pinned rows intact when there is no Recent slot for the current chat (${ISSUE_1161})`, () => {
-      const current = chat("current", 3);
+    it(`adds the current chat from five days ago at the end of Recent, above All chats, marked as current (${ISSUE_1161})`, () => {
+      const current = chat("current", 120, {
+        reply: { kind: "reply", text: "Here are the dates.", images: [] },
+      });
       const items = [
         chat("unread", 1, { unread: true }),
         chat("pinned", 2, { pinnedAt: NOW }),
+        chat("newest", 3),
+        chat("next", 4),
         current,
       ];
-      const props = {
+      renderChats({
         currentChatId: current.id,
         candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
-        room: roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX),
-      };
-      renderChats(props);
+      });
 
-      expect(cardTitles()).toEqual(["unread", "pinned"]);
-      expect(screen.queryByRole("button", { current: true })).toBeNull();
+      expect(cardTitles()).toEqual(["unread", "pinned", "newest", "next", "current"]);
+      const recent = screen.getByRole("region", { name: "Recent" });
+      expect(within(recent).getByRole("button", { current: true }).textContent).toContain(
+        "Here are the dates."
+      );
+      expect(screen.getAllByRole("button").at(-1)).toBe(
+        screen.getByRole("button", { name: "All chats" })
+      );
     });
 
     it(`says No other chats for an empty history and still offers All chats (${ISSUE})`, () => {
@@ -457,24 +331,6 @@ describe("CopilotChatBarChats", () => {
 
       expect(screen.getByText("No other chats")).toBeTruthy();
       expect(cards()).toHaveLength(0);
-      expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
-    });
-
-    it(`shows only All chats when a short pane cannot fit the other recent chat (${ISSUE})`, () => {
-      renderChats({
-        room: roomOfHeight(BELOW_CHATS_PX),
-        oneLine: true,
-        candidates: {
-          items: [chat("roadmap", 1)],
-          live: NO_LIVE,
-          nowMs: NOW,
-          leaveOut: NONE,
-          archivedCount: 0,
-        },
-      });
-
-      expect(cards()).toHaveLength(0);
-      expect(screen.queryByText("No other chats")).toBeNull();
       expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
     });
 

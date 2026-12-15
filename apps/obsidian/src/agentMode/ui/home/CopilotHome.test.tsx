@@ -911,7 +911,7 @@ describe("CopilotHome", () => {
       expect(screen.queryByText("Old trip notes")).toBeNull();
     });
 
-    it(`lists on the home the chats that need the user with their replies, then the chats with a message in the last 48 hours, filling up to four with the latest older chats, while All chats lists every one (${ISSUE_1146})`, () => {
+    it(`lists on the home the chats that need the user with their replies, then the chats with a message in the last 48 hours and no older one, while All chats lists every one (${ISSUE_1146})`, () => {
       const DAY = 24 * HOUR;
       HISTORY.chatHistoryItems = [
         listedChat({
@@ -931,50 +931,24 @@ describe("CopilotHome", () => {
         );
 
       expect(screen.getByText("Two headlines.")).toBeTruthy();
-      expect(listed()).toEqual([
-        "chats/waiting.md",
-        "chats/fresh.md",
-        "chats/three.md",
-        "chats/four.md",
-      ]);
+      expect(listed()).toEqual(["chats/waiting.md", "chats/fresh.md"]);
 
       openAllChats();
       expect(listed()).toHaveLength(5);
     });
 
-    it(`shows on the home only the chats that fit under the input, in priority order, so the home never scrolls, and lets more in as the pane grows (${ISSUE_1146})`, () => {
-      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
-        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+    it(`lists every chat in play on the home however many there are, in an area that scrolls under the input with All chats fixed under it (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = Array.from({ length: 12 }, (_, index) =>
+        repliedChat(`chats/${index}.md`, `Chat ${index}`, NOW - (index + 1) * HOUR)
       );
-      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
-      const realRect = Element.prototype.getBoundingClientRect;
-      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
-        configurable: true,
-        get(this: HTMLElement) {
-          return 500 + 100 * this.querySelectorAll("[data-recent-chat-card]").length;
-        },
-      });
-      Element.prototype.getBoundingClientRect = function (this: Element) {
-        const index = cards().indexOf(this);
-        return index === -1
-          ? realRect.call(this)
-          : ({ top: 100 * index, bottom: 100 * (index + 1) } as DOMRect);
-      };
-      try {
-        renderHome(false);
-        expect(cards().map((card) => card.getAttribute("data-recent-chat-card"))).toEqual([
-          "chats/a.md",
-          "chats/b.md",
-          "chats/c.md",
-        ]);
-        expect(allChatsLink()).toBeTruthy();
+      renderHome(false);
 
-        resizePane(2000);
-        expect(cards()).toHaveLength(5);
-      } finally {
-        Element.prototype.getBoundingClientRect = realRect;
-        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-      }
+      const cards = Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      expect(cards).toHaveLength(12);
+      const scroller = cards[0].closest(".tw-overflow-y-auto")!;
+      expect(scroller.className.split(" ")).toContain("tw-min-h-0");
+      expect(scroller.contains(allChatsLink())).toBe(false);
+      expect(allChatsLink().closest(".tw-shrink-0")).not.toBeNull();
     });
 
     it(`gives the home's input 16px type in a box at least 128px tall with 12px corners on the page's background with a soft shadow, 84px with its hint on one line in a pane shorter than 600px, and keeps a chat's input inset 8px from the pane's sides and bottom (${ISSUE_1146})`, () => {
@@ -999,7 +973,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
     });
 
-    it(`in a short pane, holds a long draft to 96px that scrolls inside the input, so All chats and the chats keep their place on a home that never scrolls, while a tall pane keeps the input's own growth (${ISSUE_1146})`, () => {
+    it(`in a short pane, holds a long draft to 96px that scrolls inside the input, so the chats and All chats keep their room under it, while a tall pane keeps the input's own growth (${ISSUE_1146})`, () => {
       renderHome(false);
       const composer = () => screen.getByTestId("composer").className.split(" ");
       expect(composer().some((name) => name.startsWith("[&_[contenteditable]]:tw-max-h"))).toBe(
@@ -1010,60 +984,29 @@ describe("CopilotHome", () => {
       expect(composer()).toContain("[&_[contenteditable]]:tw-max-h-24");
     });
 
-    it(`counts the pinned chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
-      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) => ({
-        ...repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR),
-        pinnedAt: NOW - index,
-      }));
-      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
-      const rowHeight = (card: Element) =>
-        card.querySelector(":scope > button")!.className.split(" ").includes("tw-h-11") ? 100 : 50;
-      const bottom = (index: number) =>
-        cards()
-          .slice(0, index + 1)
-          .reduce((sum, card) => sum + rowHeight(card), 0);
-      const realRect = Element.prototype.getBoundingClientRect;
-      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
-        configurable: true,
-        get(this: HTMLElement) {
-          const inside = Array.from(this.querySelectorAll("[data-recent-chat-card]"));
-          return 500 + inside.reduce((sum, card) => sum + rowHeight(card), 0);
-        },
-      });
-      Element.prototype.getBoundingClientRect = function (this: Element) {
-        const index = cards().indexOf(this);
-        return index === -1
-          ? realRect.call(this)
-          : ({ top: bottom(index) - rowHeight(this), bottom: bottom(index) } as DOMRect);
-      };
-      try {
-        paneHeight = 414;
-        renderHome(false);
-        resizePane(800);
-
-        expect(cards()).toHaveLength(3);
-      } finally {
-        Element.prototype.getBoundingClientRect = realRect;
-        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-      }
-    });
-
-    it(`gives every chat one line and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
+    it(`gives every chat, recent ones included, one line with its title alone and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [
         listedChat({
           ...repliedChat("chats/waiting.md", "Reply waiting", NOW - HOUR),
           unread: true,
           reply: { kind: "reply", text: "Two headlines.", images: [] },
         }),
+        listedChat({
+          ...repliedChat("chats/read.md", "Roadmap", NOW - 2 * HOUR),
+          reply: { kind: "reply", text: "Move search to Q2.", images: [] },
+        }),
       ];
       renderHome(false);
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.getByText("Two headlines.")).toBeTruthy();
+      expect(screen.getByText("Move search to Q2.")).toBeTruthy();
 
       resizePane(414);
 
       expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(screen.queryByText("Move search to Q2.")).toBeNull();
+      expect(screen.getByRole("button", { name: /Roadmap/ })).toBeTruthy();
       expect(screen.getByRole("button", { name: /Reply waiting/ })).toBeTruthy();
     });
 
@@ -1124,13 +1067,12 @@ describe("CopilotHome", () => {
       expect(screen.getByRole("button", { name: /Launch plan/ })).toBe(card);
     });
 
-    it(`lets the next chat by the rule take an archived chat's place on the home with the keyboard on it, and puts the keyboard on All chats once no chat is left to list (${ISSUE_1146})`, () => {
+    it(`puts the keyboard on the next chat on the home when the focused one is archived, and on All chats once no chat is left to list (${ISSUE_1146})`, () => {
       const chats = ["a", "b", "c", "d", "e"].map((id, index) =>
-        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * 72 * HOUR)
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
       );
       HISTORY.chatHistoryItems = chats;
       const { rerender } = renderHome(false);
-      expect(screen.queryByRole("button", { name: /Chat e/ })).toBeNull();
       screen.getByRole("button", { name: /Chat d/ }).focus();
 
       HISTORY.chatHistoryItems = chats.filter((item) => item.id !== "chats/d.md");
@@ -1171,7 +1113,7 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     });
 
-    it(`archives no chat for its age: chats whose last reply is a minute short of 48 hours, 3 days and 30 days old stay listed, no agent is shut down, and a request waited on for 30 days stays (${ISSUE_1135})`, () => {
+    it(`archives no chat for its age: chats whose last reply is a minute short of 48 hours, 3 days and 30 days old stay on the home or in All chats, no agent is shut down, and a request waited on for 30 days stays (${ISSUE_1135})`, () => {
       HISTORY.chatHistoryItems = [
         repliedChat("chats/day.md", "Launch plan", NOW - 48 * HOUR + 60_000),
         repliedChat("chats/old.md", "Old budget", NOW - 72 * HOUR),
@@ -1184,10 +1126,11 @@ describe("CopilotHome", () => {
         jest.advanceTimersByTime(2 * 60_000);
       });
 
-      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
-      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
       expect(screen.getByRole("button", { name: /Vendor contract/ })).toBeTruthy();
       expect(screen.getByText("1 needs you")).toBeTruthy();
+      openAllChats();
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
       expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
       expect(HISTORY.setChatArchived).not.toHaveBeenCalled();
     });
