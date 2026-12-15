@@ -149,9 +149,9 @@ export function CopilotChatBar({
               onPointerDownOutside={keepOpenUnderDialog}
               onEscapeKeyDown={closeListOnEscape}
               // The list shows only the chats that fit, so it is laid out in a room as tall as the pane allows under the
-              // bar, at most about eight chats in rem so the count holds at any font size, and only its card takes
+              // bar, at most about six preview cards in rem so the count holds at any font size, and only its card takes
               // clicks. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-              className="tw-pointer-events-none tw-z-popover tw-h-[min(var(--radix-popover-content-available-height),27.5rem)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
+              className="tw-pointer-events-none tw-z-popover tw-h-[min(var(--radix-popover-content-available-height),37rem)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
             >
               {/* The room counts its chats again only when what is marked for watching resizes, so the card sits in a
                   full-height box and an empty mark as tall as 1rem plus the UI text size stands in for the font sizes,

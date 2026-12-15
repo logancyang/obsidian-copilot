@@ -267,13 +267,13 @@ describe("CopilotChatBar", () => {
       viewport.mockRestore();
     });
 
-    it(`stops the list's room at 27.5rem, about eight one-line chats at Obsidian's default font size and as many at any font size, or at the room under the bar when that is shorter, so a tall pane never lists every chat (${ISSUE})`, async () => {
+    it(`stops the list's room at 37rem, about six two-line preview cards at Obsidian's default font size and as many at any font size, or at the room under the bar when that is shorter, so a tall pane never lists every chat (${ISSUE})`, async () => {
       renderBar();
 
       await openChats();
 
       expect(screen.getByRole("dialog").className.split(" ")).toContain(
-        "tw-h-[min(var(--radix-popover-content-available-height),27.5rem)]"
+        "tw-h-[min(var(--radix-popover-content-available-height),37rem)]"
       );
     });
 
