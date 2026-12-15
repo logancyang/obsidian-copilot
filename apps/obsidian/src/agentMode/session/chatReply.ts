@@ -46,6 +46,30 @@ const MARKDOWN_SYNTAX: ReadonlyArray<readonly [RegExp, string]> = [
   [/(^|[^\w*])([*_])(\S(?:.*?\S)?)\2(?![\w*])/gm, "$1$3"],
 ];
 
+const EMPTY_PREVIEW: ChatReply = Object.freeze({ kind: "reply", text: "", images: NO_IMAGES });
+
+function preview(text: string, body: string, resolveImage: ResolveReplyImage): ChatReply {
+  const images = replyImages(body, resolveImage);
+  return {
+    kind: "reply",
+    text: cut(plainText(text.replace(EMBED, ""))),
+    images: images.length > 0 ? images : NO_IMAGES,
+  };
+}
+
+// An empty response while thinking or after Stop must not hide the user's latest question.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+export function summarizeLastMessage(
+  messages: readonly AgentChatMessage[],
+  resolveImage: ResolveReplyImage
+): ChatReply {
+  const last = messages.findLast(
+    (message) =>
+      message.isVisible !== false && (message.sender === USER_SENDER || message.message.trim())
+  );
+  return last ? preview(last.message, last.message, resolveImage) : EMPTY_PREVIEW;
+}
+
 export function summarizeTurnEnd(
   session: TurnEndSession,
   resolveImage: ResolveReplyImage,
@@ -60,13 +84,7 @@ export function summarizeTurnEnd(
       const reply = session.store
         .getDisplayMessages()
         .findLast((message) => message.sender !== USER_SENDER);
-      if (!reply) return { kind: "reply", text: "", images: NO_IMAGES };
-      const images = replyImages(reply.message, resolveImage);
-      return {
-        kind: "reply",
-        text: cut(plainText(closingText(reply).replace(EMBED, ""))),
-        images: images.length > 0 ? images : NO_IMAGES,
-      };
+      return reply ? preview(closingText(reply), reply.message, resolveImage) : EMPTY_PREVIEW;
     }
   }
 }

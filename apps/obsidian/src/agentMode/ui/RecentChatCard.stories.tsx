@@ -242,6 +242,10 @@ export const ActivityRead: StoryObj<RecentChatCardProps> = {
   },
 };
 
+export const CurrentChat: StoryObj<RecentChatCardProps> = {
+  args: { ...ActivityRead.args, current: true },
+};
+
 export const PinnedInProject: StoryObj<RecentChatCardProps> = {
   args: {
     ...ActivityRead.args,

@@ -4,8 +4,11 @@ import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManage
 import { AppContext } from "@/context";
 import { App } from "obsidian";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
+import type { ChatReply } from "@/agentMode/session/types";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
+import { setSettings, useSettingsValue } from "@/settings/model";
+import { CHAT_TABS_STORAGE_KEY } from "@/agentMode/ui/home/chatTabs";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
@@ -14,7 +17,8 @@ const mockFocusInput = jest.fn();
 const mockStartNewChat = jest.fn(async () => {});
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
-    {props.topBar?.(mockStartNewChat)}
+    {props.manager?.getActiveSession()?.hasUserVisibleMessages() &&
+      props.topBar?.(mockStartNewChat)}
     {props.aboveChat}
     {props.manager?.getActiveSession()?.hasUserVisibleMessages()
       ? null
@@ -47,6 +51,9 @@ const mockUseTeammates = jest.fn(
 );
 const mockOpenProfile = jest.fn();
 const mockOpenChat = jest.fn(async (_id: string) => {});
+const mockWatchChatPreview = jest.fn(
+  (_id: string, _publish: (preview: ChatReply) => void) => () => {}
+);
 const OPEN_LOCKED = jest.fn();
 let mockOpenLocked: typeof OPEN_LOCKED | undefined = OPEN_LOCKED;
 const mockRenameModal = jest.fn();
@@ -124,6 +131,7 @@ const FEATURES: CopilotHomeFeatures = {
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
+  useTabManagement: () => useSettingsValue().enableTabManagement,
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
@@ -134,6 +142,7 @@ const HISTORY: {
   setChatArchived: jest.Mock;
   closeSession: jest.Mock;
   setActiveChatArchived: jest.Mock;
+  updateChatTitle: jest.Mock;
 } = {
   chatHistoryItems: [],
   archivedChatItems: [],
@@ -142,6 +151,7 @@ const HISTORY: {
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
   closeSession: jest.fn(async (_id: string) => {}),
   setActiveChatArchived: jest.fn(async (_archived: boolean) => {}),
+  updateChatTitle: jest.fn(async (_id: string, _title: string) => {}),
 };
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: () => HISTORY,
@@ -193,11 +203,14 @@ function renderHome(
         ? session
         : { ...session, hasUserVisibleMessages: () => activeChatHasMessages },
     renameSession: mockRenameSession,
-    getSessionChatIds: () => CHAT.chatIds,
+    getSessions: () => mockLiveSessions,
+    getSessionChatIds: (id: string) =>
+      mockLiveSessions.find((live) => live.internalId === id)?.chatIds ?? CHAT.chatIds,
+    watchChatPreview: mockWatchChatPreview,
     getActiveProjectId: () => projectId,
     subscribe: () => () => {},
     getHistoryRevision: () => 0,
-    getOpenChatIds: () => NO_IDS,
+    getOpenChatIds: () => mockOpenChatIds,
     getRunningChatIds: () => mockRunning,
     getWaitingChatIds: () => mockWaiting,
     getAttentionChatIds: () => mockWaiting,
@@ -244,10 +257,19 @@ function chatViewProps(): Partial<AgentChatViewProps> {
 
 const NO_IDS: ReadonlySet<string> = new Set();
 let mockRunning = NO_IDS;
+let mockOpenChatIds = NO_IDS;
+let mockLiveSessions: {
+  internalId: string;
+  backendId: string;
+  agentSlug: string | null;
+  chatIds: string[];
+  getLabel: () => string | null;
+}[] = [];
 let mockWaiting = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
+const ISSUE_1161 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1161";
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const HOUR = 60 * 60_000;
 
@@ -287,6 +309,7 @@ let paneHeight = 800;
 let resizeObservers: Array<() => void> = [];
 
 const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
+const ISSUE_1162 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1162";
 
 function allChatsLink(): HTMLElement {
   return screen.getByRole("button", { name: "All chats" });
@@ -312,6 +335,32 @@ function openArchive() {
 function leaveAllChats() {
   fireEvent.click(backButton());
 }
+
+function enableTabs(on: boolean) {
+  act(() => setSettings({ enableTabManagement: on }));
+}
+
+function tabTitles(): (string | null)[] {
+  return screen.queryAllByRole("tab").map((tab) => tab.textContent);
+}
+
+function selectedTabTitle(): string | null | undefined {
+  return screen.queryAllByRole("tab").find((tab) => tab.getAttribute("aria-selected") === "true")
+    ?.textContent;
+}
+
+function tabFor(title: string): HTMLElement {
+  return screen.getByRole("tab", { name: title });
+}
+
+function visitChat(home: ReturnType<typeof renderHome>, sessionId: string, chatIds: string[]) {
+  CHAT.chatIds = chatIds;
+  home.showChat(sessionId, true);
+}
+
+const TAB_CHATS = ["A", "B", "C", "D"].map((title, i) =>
+  repliedChat(`chats/${title.toLowerCase()}.md`, title, NOW - (i + 1) * HOUR)
+);
 
 function resizePane(height: number) {
   paneHeight = height;
@@ -354,12 +403,15 @@ describe("CopilotHome", () => {
     HISTORY.archivedChatItems = [];
     HISTORY.historyLoaded = true;
     mockRunning = NO_IDS;
+    mockOpenChatIds = NO_IDS;
+    mockLiveSessions = [];
     mockWaiting = NO_IDS;
     jest.useFakeTimers({ now: NOW });
     mockProfileAgent = null;
   });
 
   afterEach(() => {
+    act(() => setSettings({ enableTabManagement: false }));
     jest.useRealTimers();
     window.IntersectionObserver = RealIntersectionObserver;
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
@@ -698,6 +750,36 @@ describe("CopilotHome", () => {
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
     });
 
+    it(`shows each Recent chat on the home as a card with its latest message, first from the saved preview and then from the chat as it changes, as Chats does (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)`, () => {
+      HISTORY.chatHistoryItems = [
+        {
+          ...repliedChat("chats/a.md", "Chat a", NOW - HOUR),
+          reply: { kind: "reply", text: "Older reply.", images: [] },
+          lastMessage: { kind: "reply", text: "Can you shorten it?", images: [] },
+        },
+        {
+          ...repliedChat("chats/b.md", "Chat b", NOW - 2 * HOUR),
+          reply: { kind: "reply", text: "Here is the plan.", images: [] },
+        },
+      ];
+      renderHome(false);
+      const recent = () => screen.getByRole("region", { name: "Recent" });
+
+      expect(within(recent()).getByText("Can you shorten it?")).toBeTruthy();
+      expect(within(recent()).getByText("Here is the plan.")).toBeTruthy();
+      expect(within(recent()).queryByText("Older reply.")).toBeNull();
+      expect(new Set(mockWatchChatPreview.mock.calls.map(([id]) => id))).toEqual(
+        new Set(["chats/a.md", "chats/b.md"])
+      );
+
+      const [, publish] = mockWatchChatPreview.mock.calls
+        .filter(([id]) => id === "chats/a.md")
+        .at(-1)!;
+      act(() => publish({ kind: "reply", text: "Shortened to two lines.", images: [] }));
+
+      expect(within(recent()).getByText("Shortened to two lines.")).toBeTruthy();
+    });
+
     it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked (${ISSUE_1134})`, () => {
       mockTeammates = {
         ...WITH_TEAMMATES,
@@ -875,7 +957,7 @@ describe("CopilotHome", () => {
       expect(screen.queryByText("Old trip notes")).toBeNull();
     });
 
-    it(`lists on the home the chats that need the user with their replies, then the chats with a message in the last 48 hours, filling up to four with the latest older chats, while All chats lists every one (${ISSUE_1146})`, () => {
+    it(`lists on the home the chats that need the user with their replies, then the chats with a message in the last 48 hours and no older one, while All chats lists every one (${ISSUE_1146})`, () => {
       const DAY = 24 * HOUR;
       HISTORY.chatHistoryItems = [
         listedChat({
@@ -895,50 +977,24 @@ describe("CopilotHome", () => {
         );
 
       expect(screen.getByText("Two headlines.")).toBeTruthy();
-      expect(listed()).toEqual([
-        "chats/waiting.md",
-        "chats/fresh.md",
-        "chats/three.md",
-        "chats/four.md",
-      ]);
+      expect(listed()).toEqual(["chats/waiting.md", "chats/fresh.md"]);
 
       openAllChats();
       expect(listed()).toHaveLength(5);
     });
 
-    it(`shows on the home only the chats that fit under the input, in priority order, so the home never scrolls, and lets more in as the pane grows (${ISSUE_1146})`, () => {
-      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
-        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
+    it(`lists every chat in play on the home however many there are, in an area that scrolls under the input with All chats fixed under it (${ISSUE_1146})`, () => {
+      HISTORY.chatHistoryItems = Array.from({ length: 12 }, (_, index) =>
+        repliedChat(`chats/${index}.md`, `Chat ${index}`, NOW - (index + 1) * HOUR)
       );
-      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
-      const realRect = Element.prototype.getBoundingClientRect;
-      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
-        configurable: true,
-        get(this: HTMLElement) {
-          return 500 + 100 * this.querySelectorAll("[data-recent-chat-card]").length;
-        },
-      });
-      Element.prototype.getBoundingClientRect = function (this: Element) {
-        const index = cards().indexOf(this);
-        return index === -1
-          ? realRect.call(this)
-          : ({ top: 100 * index, bottom: 100 * (index + 1) } as DOMRect);
-      };
-      try {
-        renderHome(false);
-        expect(cards().map((card) => card.getAttribute("data-recent-chat-card"))).toEqual([
-          "chats/a.md",
-          "chats/b.md",
-          "chats/c.md",
-        ]);
-        expect(allChatsLink()).toBeTruthy();
+      renderHome(false);
 
-        resizePane(2000);
-        expect(cards()).toHaveLength(5);
-      } finally {
-        Element.prototype.getBoundingClientRect = realRect;
-        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-      }
+      const cards = Array.from(document.querySelectorAll("[data-recent-chat-card]"));
+      expect(cards).toHaveLength(12);
+      const scroller = cards[0].closest(".tw-overflow-y-auto")!;
+      expect(scroller.className.split(" ")).toContain("tw-min-h-0");
+      expect(scroller.contains(allChatsLink())).toBe(false);
+      expect(allChatsLink().closest(".tw-shrink-0")).not.toBeNull();
     });
 
     it(`gives the home's input 16px type in a box at least 128px tall with 12px corners on the page's background with a soft shadow, 84px with its hint on one line in a pane shorter than 600px, and keeps a chat's input inset 8px from the pane's sides and bottom (${ISSUE_1146})`, () => {
@@ -963,7 +1019,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().composerClassName).toBe("tw-mx-2 tw-mb-2");
     });
 
-    it(`in a short pane, holds a long draft to 96px that scrolls inside the input, so All chats and the chats keep their place on a home that never scrolls, while a tall pane keeps the input's own growth (${ISSUE_1146})`, () => {
+    it(`in a short pane, holds a long draft to 96px that scrolls inside the input, so the chats and All chats keep their room under it, while a tall pane keeps the input's own growth (${ISSUE_1146})`, () => {
       renderHome(false);
       const composer = () => screen.getByTestId("composer").className.split(" ");
       expect(composer().some((name) => name.startsWith("[&_[contenteditable]]:tw-max-h"))).toBe(
@@ -974,59 +1030,29 @@ describe("CopilotHome", () => {
       expect(composer()).toContain("[&_[contenteditable]]:tw-max-h-24");
     });
 
-    it(`counts the chats that fit by their full-height rows once a short pane grows past 600px, so the taller rows never overflow the home (${ISSUE_1146})`, () => {
-      HISTORY.chatHistoryItems = ["a", "b", "c", "d", "e"].map((id, index) =>
-        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
-      );
-      const cards = () => Array.from(document.querySelectorAll("[data-recent-chat-card]"));
-      const rowHeight = (card: Element) =>
-        card.querySelector(":scope > button")!.className.split(" ").includes("tw-h-11") ? 100 : 50;
-      const bottom = (index: number) =>
-        cards()
-          .slice(0, index + 1)
-          .reduce((sum, card) => sum + rowHeight(card), 0);
-      const realRect = Element.prototype.getBoundingClientRect;
-      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
-        configurable: true,
-        get(this: HTMLElement) {
-          const inside = Array.from(this.querySelectorAll("[data-recent-chat-card]"));
-          return 500 + inside.reduce((sum, card) => sum + rowHeight(card), 0);
-        },
-      });
-      Element.prototype.getBoundingClientRect = function (this: Element) {
-        const index = cards().indexOf(this);
-        return index === -1
-          ? realRect.call(this)
-          : ({ top: bottom(index) - rowHeight(this), bottom: bottom(index) } as DOMRect);
-      };
-      try {
-        paneHeight = 414;
-        renderHome(false);
-        resizePane(800);
-
-        expect(cards()).toHaveLength(3);
-      } finally {
-        Element.prototype.getBoundingClientRect = realRect;
-        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-      }
-    });
-
-    it(`gives every chat one line and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
+    it(`gives every chat, recent ones included, one line with its title alone and drops the greeting in a pane shorter than 600px (${ISSUE_1146})`, () => {
       HISTORY.chatHistoryItems = [
         listedChat({
           ...repliedChat("chats/waiting.md", "Reply waiting", NOW - HOUR),
           unread: true,
           reply: { kind: "reply", text: "Two headlines.", images: [] },
         }),
+        listedChat({
+          ...repliedChat("chats/read.md", "Roadmap", NOW - 2 * HOUR),
+          reply: { kind: "reply", text: "Move search to Q2.", images: [] },
+        }),
       ];
       renderHome(false);
       expect(screen.getByText("What can I do for you?")).toBeTruthy();
       expect(screen.getByText("Two headlines.")).toBeTruthy();
+      expect(screen.getByText("Move search to Q2.")).toBeTruthy();
 
       resizePane(414);
 
       expect(screen.queryByText("What can I do for you?")).toBeNull();
       expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(screen.queryByText("Move search to Q2.")).toBeNull();
+      expect(screen.getByRole("button", { name: /Roadmap/ })).toBeTruthy();
       expect(screen.getByRole("button", { name: /Reply waiting/ })).toBeTruthy();
     });
 
@@ -1087,13 +1113,12 @@ describe("CopilotHome", () => {
       expect(screen.getByRole("button", { name: /Launch plan/ })).toBe(card);
     });
 
-    it(`lets the next chat by the rule take an archived chat's place on the home with the keyboard on it, and puts the keyboard on All chats once no chat is left to list (${ISSUE_1146})`, () => {
+    it(`puts the keyboard on the next chat on the home when the focused one is archived, and on All chats once no chat is left to list (${ISSUE_1146})`, () => {
       const chats = ["a", "b", "c", "d", "e"].map((id, index) =>
-        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * 72 * HOUR)
+        repliedChat(`chats/${id}.md`, `Chat ${id}`, NOW - (index + 1) * HOUR)
       );
       HISTORY.chatHistoryItems = chats;
       const { rerender } = renderHome(false);
-      expect(screen.queryByRole("button", { name: /Chat e/ })).toBeNull();
       screen.getByRole("button", { name: /Chat d/ }).focus();
 
       HISTORY.chatHistoryItems = chats.filter((item) => item.id !== "chats/d.md");
@@ -1134,7 +1159,7 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     });
 
-    it(`archives no chat for its age: chats whose last reply is a minute short of 48 hours, 3 days and 30 days old stay listed, no agent is shut down, and a request waited on for 30 days stays (${ISSUE_1135})`, () => {
+    it(`archives no chat for its age: chats whose last reply is a minute short of 48 hours, 3 days and 30 days old stay on the home or in All chats, no agent is shut down, and a request waited on for 30 days stays (${ISSUE_1135})`, () => {
       HISTORY.chatHistoryItems = [
         repliedChat("chats/day.md", "Launch plan", NOW - 48 * HOUR + 60_000),
         repliedChat("chats/old.md", "Old budget", NOW - 72 * HOUR),
@@ -1147,10 +1172,11 @@ describe("CopilotHome", () => {
         jest.advanceTimersByTime(2 * 60_000);
       });
 
-      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
-      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
       expect(screen.getByRole("button", { name: /Vendor contract/ })).toBeTruthy();
       expect(screen.getByText("1 needs you")).toBeTruthy();
+      openAllChats();
+      expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Old budget/ })).toBeTruthy();
       expect(mockShutDownChats).toHaveBeenLastCalledWith(new Set());
       expect(HISTORY.setChatArchived).not.toHaveBeenCalled();
     });
@@ -1313,7 +1339,7 @@ describe("CopilotHome", () => {
       closeChats();
     });
 
-    it(`lists under Chats the home's list by the home's rule, leaving out the open chat: the chats that need the user under "2 need you", then Pinned, then Recent, then All chats, with no archived chat and no Archive (${ISSUE_1136})`, async () => {
+    it(`keeps the current chat in its group while the Chats button counts only other chats and archived chats stay hidden (${ISSUE_1161})`, async () => {
       listOtherChats();
       HISTORY.chatHistoryItems.push(
         listedChat({ id: "chats/guide.md", title: "Interview guide", pinnedAt: NOW })
@@ -1328,19 +1354,54 @@ describe("CopilotHome", () => {
             .getByRole("region", { name })
             .querySelectorAll("[data-recent-chat-card] > button .tw-truncate")
         ).map((title) => title.textContent);
-      expect(titles("2 need you")).toEqual(["Launch plan", "Q3 budget"]);
+      expect(titles("3 need you")).toEqual(["Pricing page copy", "Launch plan", "Q3 budget"]);
       expect(titles("Pinned")).toEqual(["Interview guide"]);
       expect(titles("Recent")).toEqual(["Meeting notes"]);
       expect(list.getAllByRole("button").at(-1)).toBe(
         list.getByRole("button", { name: "All chats" })
       );
-      expect(list.queryByText("Pricing page copy")).toBeNull();
+      expect(list.getByRole("button", { current: true })).toBe(
+        list.getByText("Pricing page copy").closest("button")
+      );
+      expect(chatsButton().textContent).toBe("Chats2 need you");
       expect(list.queryByText("Hand archived")).toBeNull();
       expect(list.queryByRole("button", { name: "Archive" })).toBeNull();
       closeChats();
     });
 
-    it(`lists the other chats under Chats on one line too in a pane shorter than 600px (${ISSUE_1136})`, async () => {
+    it(`moves the current marker through three chats on repeated switches without changing their order or previews (${ISSUE_1161})`, async () => {
+      const items = ["Pricing", "Launch", "Budget"].map((title, index) =>
+        listedChat({
+          id: `chats/${title.toLowerCase()}.md`,
+          title,
+          lastMessageAt: NOW - index * HOUR,
+          reply: { kind: "reply", text: `${title} is ready.`, images: [] },
+        })
+      );
+      HISTORY.chatHistoryItems = items;
+      const { showChat } = renderHome(true);
+      for (const [index, item] of items.entries()) {
+        const list = await openChats();
+        const recent = within(list.getByRole("region", { name: "Recent" }));
+        expect(recent.getAllByText(/is ready\./).map((line) => line.textContent)).toEqual([
+          "Pricing is ready.",
+          "Launch is ready.",
+          "Budget is ready.",
+        ]);
+        expect(list.getByRole("button", { current: true })).toBe(
+          recent.getByText(item.title).closest("button")
+        );
+        const next = items[(index + 1) % items.length];
+        fireEvent.click(recent.getByText(next.title));
+        expect(mockOpenChat).toHaveBeenLastCalledWith(next.id);
+        await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
+        CHAT.chatIds = [next.id];
+        showChat(next.id);
+        expect(screen.queryByRole("dialog")).toBeNull();
+      }
+    });
+
+    it(`keeps chats needing the user compact below 600px (${ISSUE_1136})`, async () => {
       listOtherChats();
       paneHeight = 400;
       renderHome(true);
@@ -1486,13 +1547,18 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it(`shows no count on Chats and says No other chats when the open chat is the only listed one (${ISSUE_1136})`, async () => {
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/pricing.md", title: "Pricing" })];
+    it(`recognizes the current chat by either ID and returns focus without reloading it when picked (${ISSUE_1161})`, async () => {
+      CHAT.chatIds = ["chats/pricing.md", "copilot-agent-session://claude/pricing"];
+      HISTORY.chatHistoryItems = [listedChat({ id: CHAT.chatIds[1], title: "Pricing" })];
+      mockRunning = new Set(CHAT.chatIds);
       renderHome(true);
 
       expect(chatsButton().textContent).toBe("Chats");
-      expect((await openChats()).getByText("No other chats")).toBeTruthy();
-      closeChats();
+      const list = await openChats();
+      fireEvent.click(list.getByRole("button", { current: true, name: /Pricing.*Responding/ }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(mockOpenChat).not.toHaveBeenCalled();
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     const COCO_AND_MAYA = {
@@ -1745,6 +1811,278 @@ describe("CopilotHome", () => {
       rerender(true);
 
       expect(screen.queryByRole("region", { name: "Release update" })).toBeNull();
+    });
+
+    describe("with Enable tab management", () => {
+      let stripWidth: jest.SpyInstance;
+      beforeEach(() => {
+        CHAT.label = null;
+        HISTORY.chatHistoryItems = TAB_CHATS;
+        stripWidth = jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+      });
+      afterEach(() => stripWidth.mockRestore());
+
+      it(`shows no tab bar and keeps no tabs for chats visited while the setting is off, the default (${ISSUE_1162})`, () => {
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        expect(screen.queryByRole("tablist")).toBeNull();
+        expect(mockVaultStorage.get(CHAT_TABS_STORAGE_KEY)).toBeUndefined();
+
+        expect(screen.getByRole("button", { name: "Chats" })).toBeTruthy();
+      });
+
+      it(`puts the tab strip with its New chat button in place of a chat's header, and keeps the home's header with the strip below it, on the home and on All chats (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        const stripFollows = (header: HTMLElement) =>
+          header.compareDocumentPosition(screen.getByRole("tablist")) &
+          Node.DOCUMENT_POSITION_FOLLOWING;
+
+        expect(tabTitles()).toEqual(["A"]);
+        expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Chats" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+
+        home.showChat("session-2", false);
+        expect(stripFollows(screen.getByRole("button", { name: "Copilot settings" }))).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
+
+        openAllChats();
+        expect(stripFollows(screen.getByRole("heading", { name: "All chats" }))).toBeTruthy();
+      });
+
+      it(`opens a tab for each chat opened, selects the open chat's tab, and selects the existing tab instead of adding a second when a chat opens again (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(selectedTabTitle()).toBe("B");
+
+        visitChat(home, "session-3", ["chats/a.md"]);
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(selectedTabTitle()).toBe("A");
+      });
+
+      it(`keeps one tab for a chat whose note is saved after it opened, when the chat is known first by its agent's id and then also by its note (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        HISTORY.chatHistoryItems = [
+          { ...TAB_CHATS[0], backendId: "claude", sessionId: "s1" },
+          TAB_CHATS[1],
+        ];
+        CHAT.chatIds = ["claude:s1"];
+        const home = renderHome(true);
+        visitChat(home, "session-1", ["chats/a.md", "claude:s1"]);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        visitChat(home, "session-3", ["chats/a.md"]);
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(mockVaultStorage.get(CHAT_TABS_STORAGE_KEY)).toEqual([
+          ["claude:s1", "chats/a.md"],
+          ["chats/b.md"],
+        ]);
+      });
+
+      it(`keeps the A and B tabs while the setting is off and adds none for C visited meanwhile, so turning it back on while D is open shows A, B and D (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        enableTabs(false);
+        expect(screen.queryByRole("tablist")).toBeNull();
+        visitChat(home, "session-3", ["chats/c.md"]);
+        visitChat(home, "session-4", ["chats/d.md"]);
+        enableTabs(true);
+
+        expect(tabTitles()).toEqual(["A", "B", "D"]);
+        expect(selectedTabTitle()).toBe("D");
+      });
+
+      it(`starts a new chat from the chat header's New chat with tabs off and from the tab strip's with tabs on, and gives an empty new chat no tab however often it is started (${ISSUE_1162})`, () => {
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+
+        enableTabs(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(mockStartNewChat).toHaveBeenCalledTimes(2);
+
+        CHAT.chatIds = ["claude:empty-1"];
+        home.showChat("session-new-1", false);
+        CHAT.chatIds = ["claude:empty-2"];
+        home.showChat("session-new-2", false);
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(selectedTabTitle()).toBeUndefined();
+        expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
+      });
+
+      it(`opens a tab's chat the way the Chats list does, and returns the cursor to the input when the open chat's own tab is chosen (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        mockFocusInput.mockClear();
+
+        fireEvent.click(tabFor("A"));
+        expect(mockOpenChat).toHaveBeenCalledWith("chats/a.md");
+
+        mockOpenChat.mockClear();
+        fireEvent.click(tabFor("B"));
+        expect(mockOpenChat).not.toHaveBeenCalled();
+        expect(mockFocusInput).toHaveBeenCalled();
+      });
+
+      it(`shows a responding chat's tab with the spinning icon and never stops, shuts down or deletes a chat when its tab closes or the tab bar is hidden (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        mockRunning = new Set(["chats/a.md"]);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        expect(tabFor("A").querySelector(".tw-animate-spin")).not.toBeNull();
+
+        fireEvent.click(within(tabFor("A")).getByRole("button", { name: "Close tab" }));
+        enableTabs(false);
+        enableTabs(true);
+
+        expect(tabTitles()).toEqual(["B"]);
+        expect(mockOpenChat).not.toHaveBeenCalled();
+        expect(HISTORY.closeSession).not.toHaveBeenCalled();
+        for (const [ids] of mockShutDownChats.mock.calls) expect(ids.has("chats/a.md")).toBe(false);
+      });
+
+      it(`opens the next tab's chat when the open chat's tab closes, or the one before it when it was the last tab (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        visitChat(home, "session-3", ["chats/c.md"]);
+
+        fireEvent.click(within(tabFor("C")).getByRole("button", { name: "Close tab" }));
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(mockOpenChat).toHaveBeenCalledWith("chats/b.md");
+      });
+
+      it(`goes back to the home, without stopping the chat, when the last tab closes (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        renderHome(true);
+
+        fireEvent.click(within(tabFor("A")).getByRole("button", { name: "Close tab" }));
+
+        expect(screen.queryByRole("tab")).toBeNull();
+        expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+        expect(mockOpenChat).not.toHaveBeenCalled();
+        expect(HISTORY.closeSession).not.toHaveBeenCalled();
+      });
+
+      it(`renames a tab's chat from right-click → Rename the way the home's chat cards do (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        fireEvent.contextMenu(tabFor("A"));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+        const input = screen.getByDisplayValue("A");
+        fireEvent.change(input, { target: { value: "Annual plan pricing" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+
+        expect(HISTORY.updateChatTitle).toHaveBeenCalledWith("chats/a.md", "Annual plan pricing");
+      });
+
+      it(`renames the open chat's tab through its live chat while the chat is not in history yet (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.label = "Draft pricing";
+        CHAT.chatIds = ["chats/unsaved.md"];
+        renderHome(true);
+
+        fireEvent.contextMenu(tabFor("Draft pricing"));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+        const input = screen.getByDisplayValue("Draft pricing");
+        fireEvent.change(input, { target: { value: "Annual plan pricing" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+
+        expect(mockRenameSession).toHaveBeenCalledWith("session-1", "Annual plan pricing");
+        expect(HISTORY.updateChatTitle).not.toHaveBeenCalled();
+      });
+
+      it(`gives a chat its tab back when it is reopened from the home after its tab was closed there (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        home.showChat("session-2", false);
+
+        fireEvent.click(within(tabFor("A")).getByRole("button", { name: "Close tab" }));
+        expect(screen.queryByRole("tab")).toBeNull();
+        visitChat(home, "session-1", ["chats/a.md"]);
+
+        expect(tabTitles()).toEqual(["A"]);
+        expect(selectedTabTitle()).toBe("A");
+      });
+
+      describe(`a live chat not saved to history yet (${ISSUE_1162})`, () => {
+        beforeEach(() => {
+          enableTabs(true);
+          mockLiveSessions = [
+            {
+              internalId: "session-live",
+              backendId: "claude",
+              agentSlug: null,
+              chatIds: ["claude:live"],
+              getLabel: () => "Draft pricing",
+            },
+          ];
+          mockOpenChatIds = new Set(["claude:live"]);
+          mockRunning = mockOpenChatIds;
+        });
+
+        it(`keeps its tab, title and spinning icon after the user switches to another chat, and opens it from the tab (${ISSUE_1162})`, () => {
+          const home = renderHome(true, "global", undefined, "session-live");
+          visitChat(home, "session-2", ["chats/b.md"]);
+
+          expect(tabTitles()).toEqual(["Draft pricing", "B"]);
+          expect(tabFor("Draft pricing").querySelector(".tw-animate-spin")).not.toBeNull();
+          fireEvent.click(tabFor("Draft pricing"));
+          expect(mockOpenChat).toHaveBeenCalledWith("claude:live");
+        });
+
+        it(`renames that chat, not the open one, from its tab's right-click → Rename (${ISSUE_1162})`, () => {
+          const home = renderHome(true, "global", undefined, "session-live");
+          visitChat(home, "session-2", ["chats/b.md"]);
+
+          fireEvent.contextMenu(tabFor("Draft pricing"));
+          fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+          const input = screen.getByDisplayValue("Draft pricing");
+          fireEvent.change(input, { target: { value: "Annual plan pricing" } });
+          fireEvent.keyDown(input, { key: "Enter" });
+
+          expect(mockRenameSession).toHaveBeenCalledWith("session-live", "Annual plan pricing");
+          expect(HISTORY.updateChatTitle).not.toHaveBeenCalled();
+        });
+      });
+
+      it(`drops a deleted chat's tab (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        HISTORY.chatHistoryItems = TAB_CHATS.filter((item) => item.title !== "A");
+        home.rerender(true);
+
+        expect(tabTitles()).toEqual(["B"]);
+        expect(mockVaultStorage.get(CHAT_TABS_STORAGE_KEY)).toEqual([["chats/b.md"]]);
+      });
     });
   });
 });

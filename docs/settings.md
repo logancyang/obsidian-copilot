@@ -158,8 +158,10 @@ See [`AGENTS.md` examples](agents-md-examples.md) and [Projects](projects.md) fo
 
 | Control                        | Default                    | What it does                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Autosave chats as Markdown** | On                         | Writes a Markdown conversation note after each user message and response under `<Copilot folder>/copilot-conversations/`. Turning it off skips the note until you save the chat or select **Copy chat link**. Chats still appear in **All chats**, and Quick Chat offers **Save chat as note**.                                        |
+| **Autosave chats as Markdown** | On                         | Writes a Markdown note under `<Copilot folder>/copilot-conversations/` after each user message and response. Turning this off skips automatic note creation. Copilot Chat keeps existing notes up to date. **Copy chat link** creates a note if needed. Quick Chat offers **Save chat as note**.                                       |
 | **Chat note name template**    | `{$topic}@{$date}_{$time}` | Expand the disclosure, edit the template, then select **Apply**. It controls automatic and manual conversation-note names. The template must contain `{$topic}`, `{$date}`, and `{$time}` and cannot add backslashes, slashes, colons, asterisks, question marks, quotes, angle brackets, or vertical bars outside those placeholders. |
+
+**Local chat history stays on when Markdown autosave is off.** Copilot Chat keeps titles, reply summaries and last-message previews on this device so you can find conversations in **All chats** after restarting Obsidian. A preview can include up to 300 characters of your question, plus an ellipsis if shortened. If you stop before any reply text arrives, the question stays in the preview. Once Copilot saves a partial or complete reply in local history, that text replaces the question in the preview. Your first question can still appear in the chat title.
 
 ## BYOK
 
@@ -335,7 +337,13 @@ All controls below the main switch are disabled while Self-Host Mode is off. See
 
 ## Advanced
 
-Advanced contains diagnostic controls.
+Advanced contains the Copilot Chat tab switch and diagnostic controls.
+
+### Copilot Chat
+
+| Control                   | Default | What it does                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enable tab management** | Off     | Shows a tab for each chat you open in Copilot Chat, so you can return to it in one click. In a chat, the tabs and a **New chat** (+) button take the place of the chat's header; on the home they sit below its header. Opening a chat that already has a tab selects it. Closing a tab, or turning this off, never stops or deletes the chat. Turning it back on shows the tabs you had. |
 
 ### Debugging & support
 

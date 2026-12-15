@@ -31,6 +31,7 @@ export interface RecentChatCardTeammate {
 export interface RecentChatCardProps {
   item: ChatHistoryItem;
   status: SessionStatus;
+  current?: boolean;
   teammate?: RecentChatCardTeammate;
   projectName?: string;
   resolveImageSrc: (image: string) => string | undefined;
@@ -365,29 +366,55 @@ export function ChatFace({
           </span>
         )}
       </TooltipTrigger>
-      <TooltipContent
-        side="bottom"
-        align="start"
+      <ChatIdentityCard
+        item={item}
+        teammate={teammate}
+        chatTitle={chatTitle}
         sideOffset={onOpenProfile ? 7.5 : -1}
         alignOffset={onOpenProfile ? -29 : 28}
-        className="tw-flex tw-max-w-[300px] tw-items-center tw-gap-2.5 tw-rounded-md tw-bg-primary tw-px-3 tw-py-2.5 tw-shadow-[shadow:var(--menu-shadow)]"
-      >
-        {face("tw-size-7")}
-        <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
-          <span className="tw-text-sm tw-font-semibold tw-text-normal">
-            {teammate?.name ?? "Copilot"}
-          </span>
-          {teammate?.title && (
-            <span className="tw-text-ui-smaller tw-text-muted">{teammate.title}</span>
-          )}
-          {chatTitle && (
-            <span className="tw-text-ui-smaller tw-text-faint">
-              Working with you in {chatTitle}
-            </span>
-          )}
-        </span>
-      </TooltipContent>
+      />
     </Tooltip>
+  );
+}
+
+export function ChatIdentityCard({
+  item,
+  teammate,
+  chatTitle,
+  sideOffset,
+  alignOffset,
+}: ChatFaceProps & {
+  chatTitle?: string;
+  sideOffset?: number;
+  alignOffset?: number;
+}): React.ReactElement {
+  return (
+    <TooltipContent
+      side="bottom"
+      align="start"
+      sideOffset={sideOffset}
+      alignOffset={alignOffset}
+      className="tw-flex tw-max-w-[300px] tw-items-center tw-gap-2.5 tw-rounded-md tw-bg-primary tw-px-3 tw-py-2.5 tw-shadow-[shadow:var(--menu-shadow)]"
+    >
+      <ChatAvatar
+        item={item}
+        teammate={teammate}
+        className="tw-size-7"
+        tileClassName="tw-rounded-md"
+        iconClassName="tw-size-4"
+      />
+      <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
+        <span className="tw-text-sm tw-font-semibold tw-text-normal">
+          {teammate?.name ?? "Copilot"}
+        </span>
+        {teammate?.title && (
+          <span className="tw-text-ui-smaller tw-text-muted">{teammate.title}</span>
+        )}
+        {chatTitle && (
+          <span className="tw-text-ui-smaller tw-text-faint">Working with you in {chatTitle}</span>
+        )}
+      </span>
+    </TooltipContent>
   );
 }
 
@@ -402,6 +429,7 @@ const ROOM_FOR_ACTIONS: Record<2 | 3, { open: string; atRest: string }> = {
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
+  current,
   teammate,
   projectName,
   resolveImageSrc,
@@ -455,6 +483,9 @@ export const RecentChatCard = memo(function RecentChatCard({
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
         oneLine && !onHome && "tw-rounded-[6px]",
+        // The current chat needs a marker distinct from hover and multi-selection, even when its actions show.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+        current && "tw-bg-interactive-accent-hsl/10",
         menuOpen && "tw-bg-modifier-hover",
         selected && SELECTED_CHAT_ROW_CLASS
       )}
@@ -465,6 +496,7 @@ export const RecentChatCard = memo(function RecentChatCard({
     >
       <button
         ref={openRef}
+        aria-current={current || undefined}
         type="button"
         aria-describedby={teammateNameId}
         onClick={(event) => {

@@ -68,7 +68,6 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
 function picks(overrides: Partial<HomeChatPicks>): HomeChatPicks {
   return {
     needYou: [],
-    needYouCount: 0,
     pinned: [],
     recent: [],
     anyRunning: false,
@@ -446,7 +445,7 @@ describe("CopilotHomeChats", () => {
       expect(document.activeElement).toBe(screen.getByRole("button", { name: /^edited/ }));
     });
 
-    it(`on the home, draws the chats it picked in three groups: those that need the user as tinted cards with their replies under the blue heading counting all of them, then Pinned and Recent as one-line rows with their projects, with no scrolling of its own (${ISSUE_1146})`, () => {
+    it(`on the home, draws the chats it picked in three groups: those that need the user as tinted cards with their replies under the blue heading counting them, then Pinned as one-line rows and Recent as cards with their latest message, both with their projects, leaving the scrolling to the home around it (${ISSUE_1146}, https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)`, () => {
       const { container } = renderList({
         picks: picks({
           needYou: [
@@ -455,7 +454,6 @@ describe("CopilotHomeChats", () => {
               reply: { kind: "reply", text: "Two headlines.", images: [] },
             }),
           ],
-          needYouCount: 3,
           pinned: [chat("pinned", { pinnedAt: NOW })],
           recent: [
             chat("read", {
@@ -466,7 +464,7 @@ describe("CopilotHomeChats", () => {
         }),
         projectNamesById: { fall: "Fall launch" },
       });
-      const group = screen.getByRole("region", { name: "3 need you" });
+      const group = screen.getByRole("region", { name: "1 needs you" });
       const recent = screen.getByRole("region", { name: "Recent" });
 
       expect(cardTitles(group)).toEqual(["unread"]);
@@ -476,7 +474,7 @@ describe("CopilotHomeChats", () => {
       );
       expect(cardTitles(screen.getByRole("region", { name: "Pinned" }))).toEqual(["pinned"]);
       expect(cardTitles(recent)).toEqual(["read"]);
-      expect(within(recent).queryByText("Pick three.")).toBeNull();
+      expect(within(recent).getByText("Pick three.")).toBeTruthy();
       expect(within(recent).getByLabelText("Project: Fall launch")).toBeTruthy();
       expect(container.querySelector("[data-recent-chat-list]")!.className).not.toContain(
         "tw-overflow-y-auto"
@@ -487,7 +485,7 @@ describe("CopilotHomeChats", () => {
       const unread = chat("unread", { unread: true });
       const read = chat("unread");
       const pinned = chat("unread", { pinnedAt: NOW });
-      const { update } = renderList({ picks: picks({ needYou: [unread], needYouCount: 1 }) });
+      const { update } = renderList({ picks: picks({ needYou: [unread] }) });
       const card = () => document.querySelector<HTMLElement>("[data-recent-chat-card]")!;
       const moreActions = () => within(card()).getByRole("button", { name: "More actions" });
 
@@ -511,7 +509,6 @@ describe("CopilotHomeChats", () => {
       const next = chat("next");
       const shown = picks({
         needYou: [needsYou],
-        needYouCount: 1,
         pinned: [pinned],
         recent: [recent],
       });
@@ -557,7 +554,6 @@ describe("CopilotHomeChats", () => {
               reply: { kind: "reply", text: "Two headlines.", images: [] },
             }),
           ],
-          needYouCount: 1,
         }),
         oneLine: true,
       });

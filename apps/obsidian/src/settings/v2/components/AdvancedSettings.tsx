@@ -1,5 +1,6 @@
 import { DebuggingSupportSection } from "@/settings/v2/components/DebuggingSupportSection";
-import { LegacyChatPromptsNotice } from "@/settings/v2/components/LegacyChatPromptsNotice";
+import { SettingItem } from "@/components/ui/setting-item";
+import { SettingSection } from "@/components/ui/setting-section";
 import { usePlugin } from "@/contexts/PluginContext";
 import { setSettings, updateSetting, useSettingsValue } from "@/settings/model";
 import { Notice } from "obsidian";
@@ -75,7 +76,15 @@ export const AdvancedSettings: React.FC = () => {
 
   return (
     <div className="tw-space-y-4">
-      <LegacyChatPromptsNotice />
+      <SettingSection label="Copilot Chat">
+        <SettingItem
+          type="switch"
+          title="Enable tab management"
+          description="Show a tab for each chat you open in Copilot Chat, so you can return to it in one click. Closing a tab never stops or deletes its chat."
+          checked={settings.enableTabManagement}
+          onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
+        />
+      </SettingSection>
 
       <DebuggingSupportSection
         debug={settings.debug}

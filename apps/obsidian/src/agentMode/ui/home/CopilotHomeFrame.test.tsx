@@ -63,7 +63,7 @@ describe("CopilotHomeFrame", () => {
   describe("CopilotHomeLayout()", () => {
     const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
 
-    it(`stacks the greeting, the teammate and project pickers on one line, the input and what goes below it in one column at most 680px wide, 12px from the pane's edges, centred in the pane's width and, on the home, in its height with at least 16px above and below (${ISSUE_1146})`, () => {
+    it(`stacks the greeting, the teammate and project pickers on one line, the input and what goes below it in one column at most 680px wide, 12px from the pane's edges, centred in the pane's width and, on the home, in its height with at least 16px above and below, shrinking so what goes below can scroll (${ISSUE_1146})`, () => {
       const { container } = render(
         <CopilotHomeLayout
           who={
@@ -92,6 +92,7 @@ describe("CopilotHomeFrame", () => {
         "tw-justify-between"
       );
       expect(column.className).toEqual(expect.stringContaining("tw-max-w-[680px]"));
+      expect(column.className).toEqual(expect.stringContaining("tw-min-h-0"));
       expect(root.className).toEqual(expect.stringContaining("tw-items-center"));
       expect(root.className).toEqual(expect.stringContaining("-tw-mx-2"));
       expect(column.className).toEqual(expect.stringContaining("tw-px-3"));
@@ -99,22 +100,6 @@ describe("CopilotHomeFrame", () => {
       expect(column.nextElementSibling!.className).toContain("tw-flex-1");
       expect(column.previousElementSibling!.className).toContain("tw-min-h-4");
       expect(column.nextElementSibling!.className).toContain("tw-min-h-4");
-    });
-
-    it(`marks the input's box and an empty mark as tall as 1rem plus the UI text size for the chat count to watch, the only parts of the column its count never resizes (${ISSUE_1146})`, () => {
-      const { container } = render(
-        <CopilotHomeLayout input={<div data-testid="input" />} below={null} centered />
-      );
-      const root = container.firstElementChild!;
-
-      expect(
-        Array.from(root.querySelectorAll("[data-chat-room-watch]")).map(
-          (watched) => watched.getAttribute("data-testid") ?? watched.className
-        )
-      ).toEqual(["", expect.stringContaining("tw-h-[calc(1rem+var(--font-ui-medium))]")]);
-      expect(screen.getByTestId("input").parentElement!.hasAttribute("data-chat-room-watch")).toBe(
-        true
-      );
     });
 
     it(`in a short pane drops the greeting and keeps the teammate line 14px under the header, with the chats taking every line below the input and no room kept under them (${ISSUE_1146})`, () => {

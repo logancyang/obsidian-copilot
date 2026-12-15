@@ -71,6 +71,7 @@ export interface CopilotSettings {
   autosaveChat: boolean;
   autoAttachActiveNote: boolean;
   noteSelectionToolbar: boolean;
+  enableTabManagement: boolean;
   customPromptsFolder: string;
   chatNoteContextPath: string;
   chatNoteContextTags: string[];
@@ -609,6 +610,10 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
   // Settings saved before this switch existed must keep auto-attaching the active note. https://github.com/logancyang/obsidian-copilot/issues/3663
   if (typeof sanitizedSettings.autoAttachActiveNote !== "boolean") {
     sanitizedSettings.autoAttachActiveNote = DEFAULT_SETTINGS.autoAttachActiveNote;
+  }
+
+  if (typeof sanitizedSettings.enableTabManagement !== "boolean") {
+    sanitizedSettings.enableTabManagement = DEFAULT_SETTINGS.enableTabManagement;
   }
 
   // Settings saved before this switch existed must keep showing the note selection toolbar. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105

@@ -6,10 +6,9 @@ import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
-import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
-import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
+import { useRecentChatPicks } from "@/agentMode/ui/home/useRecentChatPicks";
 import { cn } from "@/lib/utils";
 import {
   HomeComposerFixture,
@@ -77,6 +76,11 @@ const WEEKLY = chat("weekly", 2, {
 const GROCERY = chat("grocery", 40, {
   title: "Grocery planner",
   reply: { kind: "reply", text: "Added oat milk and the pasta ingredients.", images: [] },
+  lastMessage: {
+    kind: "reply",
+    text: "Can you plan three dinners around what's left?",
+    images: [],
+  },
 });
 const EMBEDS = chat("embeds", 180, {
   title: "Fix broken embeds in the launch plan and the three meeting notes linked from it",
@@ -89,6 +93,16 @@ const ROUTE = chat("route", 60 * 26, {
   projectId: "travel",
   reply: { kind: "reply", text: "Here's the walking route for day two.", images: [] },
 });
+
+const MORE_TODAY = [
+  ["budget", "Q1 budget review", "The travel line is 12% over; I flagged the two biggest items."],
+  ["standup", "Standup notes", "Three blockers, all waiting on the design review."],
+  ["essay", "Essay outline", "I reordered the sections so the argument builds to the example."],
+  ["hiring", "Hiring rubric", "Added a row for written communication with three levels."],
+  ["garden", "Spring garden plan", "Tomatoes go in after the last frost, around April 20."],
+].map(([id, title, text], index) =>
+  chat(id, 60 * (4 + index * 3), { title, reply: { kind: "reply", text, images: [] } })
+);
 
 function TeammateFixture({ teammates }: { teammates: boolean }) {
   return (
@@ -159,7 +173,6 @@ function HomeStory({
     focusChat();
     return () => observer.disconnect();
   }, [focusTitle]);
-  const [layout, setLayout] = useState<HTMLDivElement | null>(null);
   const candidates = useMemo(
     () => ({
       items,
@@ -170,8 +183,7 @@ function HomeStory({
     }),
     [items, waiting, running, archived]
   );
-  const room = useHomeChatRoom(layout, candidates);
-  const picks = pickHomeChats({ ...candidates, room });
+  const picks = useRecentChatPicks(candidates, undefined, NONE);
   const { live } = candidates;
   const props: CopilotHomeChatsProps = {
     picks,
@@ -193,7 +205,6 @@ function HomeStory({
         <CopilotHomeFrame header={homeHeader()}>
           <LandingFixture>
             <CopilotHomeLayout
-              rootRef={setLayout}
               centered
               compact={oneLine}
               who={
@@ -209,9 +220,13 @@ function HomeStory({
               }
               below={
                 picks.showAllChats && (
-                  <div className={cn("tw-flex tw-flex-col", !oneLine && "tw-mt-9")}>
-                    {items.length > 0 && <CopilotHomeChats {...props} />}
-                    <div className="tw-pt-2">
+                  <div className={cn("tw-flex tw-min-h-0 tw-flex-col", !oneLine && "tw-mt-9")}>
+                    {items.length > 0 && (
+                      <div className="tw-min-h-0 tw-overflow-y-auto">
+                        <CopilotHomeChats {...props} />
+                      </div>
+                    )}
+                    <div className="tw-shrink-0 tw-pt-2">
                       <AllChatsLink buttonRef={null} onClick={() => {}} />
                     </div>
                   </div>
@@ -323,6 +338,17 @@ export const SixNeedYou: Story = {
     ],
     waiting: [LISBON.id, READING.id, WEEKLY.id, GROCERY.id, EMBEDS.id, ROUTE.id],
   },
+};
+
+export const ManyChatsToday: Story = {
+  args: {
+    items: [LISBON, READING, WEEKLY, GROCERY, EMBEDS, ...MORE_TODAY, ROUTE],
+    waiting: [LISBON.id],
+  },
+};
+
+export const ManyChatsTodayShortPane: Story = {
+  args: { ...ManyChatsToday.args, oneLine: true },
 };
 
 export const PinnedChatNeedsYou: Story = {
