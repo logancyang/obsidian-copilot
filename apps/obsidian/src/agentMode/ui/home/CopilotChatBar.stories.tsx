@@ -64,6 +64,7 @@ const NEWSLETTER = chat("newsletter", 45, {
   title: "December newsletter",
   agent: "coco",
   reply: { kind: "reply", text: "The draft is in Newsletter/December.md.", images: [] },
+  lastMessage: { kind: "reply", text: "Can you add a link to the annual plan?", images: [] },
 });
 const INTERVIEW = chat("interview", 60 * 24 * 5, {
   title: "Interview guide for churned users",

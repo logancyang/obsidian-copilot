@@ -194,6 +194,7 @@ function renderHome(
         : { ...session, hasUserVisibleMessages: () => activeChatHasMessages },
     renameSession: mockRenameSession,
     getSessionChatIds: () => CHAT.chatIds,
+    watchChatPreview: () => () => {},
     getActiveProjectId: () => projectId,
     subscribe: () => () => {},
     getHistoryRevision: () => 0,

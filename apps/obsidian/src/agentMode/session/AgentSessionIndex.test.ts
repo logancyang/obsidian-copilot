@@ -90,6 +90,23 @@ function asked(overrides: Partial<AskedConversation> = {}): AskedConversation {
 
 describe("AgentSessionIndex", () => {
   describe("recordSession()", () => {
+    it("keeps a follow-up across metadata touches and reload without replacing the older reply (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
+      const storage = makeStorage();
+      const index = new AgentSessionIndex(storage, INDEX_PATH);
+      const lastMessage = { kind: "reply" as const, text: "What about June?", images: [] };
+      await index.recordSession(entry({ reply: FINISHED_REPLY }));
+      await index.recordSession(entry({ lastMessage }));
+      await index.recordSession(entry({ title: "Renamed" }));
+      await index.flush();
+      expect(
+        await new AgentSessionIndex(storage, INDEX_PATH).getEntry("opencode", "s1")
+      ).toMatchObject({
+        lastMessage,
+        reply: FINISHED_REPLY,
+        title: "Renamed",
+      });
+    });
+
     it("records sessions and lists them", async () => {
       const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
       await index.recordSession(entry());

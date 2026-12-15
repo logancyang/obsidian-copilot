@@ -554,6 +554,7 @@ function CopilotHomeInternal({
                     {...chatData}
                     candidates={candidates}
                     currentChatId={currentChat?.id}
+                    previewSource={manager}
                     room={room}
                     oneLine={oneLine}
                     getTeammate={getTeammate}

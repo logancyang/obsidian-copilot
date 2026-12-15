@@ -41,7 +41,7 @@ import type { QuoteContext } from "@/types/message";
 import { App, FileSystemAdapter, Notice, Platform, TFile } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 import { AgentSession, ATTENTION_TRIGGER_STATUSES } from "./AgentSession";
-import { summarizeTurnEnd } from "./chatReply";
+import { summarizeLastMessage, summarizeTurnEnd } from "./chatReply";
 import type { AgentChatPersistenceManager, LoadedAgentChat } from "./AgentChatPersistenceManager";
 import type { AgentModelPreloader } from "./AgentModelPreloader";
 import { buildNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -536,6 +536,36 @@ export class AgentSessionManager {
       for (const id of this.recentChatIdsForSession(internalId, session)) ids.add(id);
     }
     return ids.size === 0 ? EMPTY_RECENT_CHAT_IDS : ids;
+  }
+
+  // A follow-up can stream longer than the index debounce, so visible Recent cards follow their open chat directly.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+  watchChatPreview(id: string, publish: (preview: ChatReply) => void): () => void {
+    for (const [internalId, session] of this.sessions) {
+      if (
+        !this.isOpenSession(session) ||
+        !this.recentChatIdsForSession(internalId, session).includes(id)
+      )
+        continue;
+      const update = () =>
+        publish(summarizeLastMessage(session.store.getDisplayMessages(), this.resolvePreviewImage));
+      update();
+      return session.subscribe({ onMessagesChanged: update, onStatusChanged: () => {} });
+    }
+    const persistence = this.opts.persistenceManager;
+    const file = !parseNativeChatId(id) && this.app.vault.getAbstractFileByPath(id);
+    let active = true;
+    if (persistence && file instanceof TFile) {
+      void persistence
+        .getLastMessage(file)
+        .then((preview) => {
+          if (active) publish(preview);
+        })
+        .catch((error) => logWarn("[AgentMode] Could not read chat preview", error));
+    }
+    return () => {
+      active = false;
+    };
   }
 
   getSessionChatIds(internalId: string): readonly string[] {
@@ -2491,6 +2521,11 @@ export class AgentSessionManager {
       },
       onPromptSent: () => {
         this.getSessionState(session.internalId).withholdsSessionId = false;
+        // A continuous response can keep resetting the debounce before the first question ever reaches Recent.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+        void this.flushIndexTouch(session).catch((error) =>
+          logWarn("[AgentMode] Could not index sent message", error)
+        );
         // A late reply must not undo Archive. Only a new send restores the chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/1135
         this.unarchiveSavedChat(session);
         this.unarchiveSessionProject(session);
@@ -2578,6 +2613,7 @@ export class AgentSessionManager {
       createdAtMs: messages[0]?.timestamp?.epoch ?? now,
       lastAccessedAtMs: now,
       lastMessageAtMs: messages.at(-1)?.timestamp?.epoch,
+      lastMessage: summarizeLastMessage(messages, this.resolvePreviewImage),
       projectId: session.projectId === GLOBAL_SCOPE ? undefined : session.projectId,
       model: session.getState()?.model?.current,
       teammate: session.agentSlug ?? undefined,
@@ -2860,12 +2896,11 @@ export class AgentSessionManager {
     });
   }
 
+  private readonly resolvePreviewImage = (linkpath: string) =>
+    this.app.metadataCache.getFirstLinkpathDest(linkpath, "");
+
   private summarizeReply(session: AgentSession): ChatReply {
-    return summarizeTurnEnd(
-      session,
-      (linkpath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, ""),
-      getVaultBase(this.app)
-    );
+    return summarizeTurnEnd(session, this.resolvePreviewImage, getVaultBase(this.app));
   }
 
   private isSessionFocused(session: AgentSession): boolean {

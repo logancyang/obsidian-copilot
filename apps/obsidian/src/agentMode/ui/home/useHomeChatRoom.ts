@@ -32,7 +32,11 @@ interface MeasuredRoom {
 // The home shows only the chats that fit under the input, so it lays every candidate out once, counts how many fit,
 // and lays out again before the pane paints, whenever the pane or what it holds, as a growing draft, changes size.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-export function useHomeChatRoom(layout: HTMLElement | null, chats: unknown): number {
+export function useHomeChatRoom(
+  layout: HTMLElement | null,
+  chats: unknown,
+  previews?: unknown
+): number {
   const [resizes, setResizes] = useState(0);
   const [measured, setMeasured] = useState<MeasuredRoom | null>(null);
   useLayoutEffect(() => {
@@ -58,6 +62,6 @@ export function useHomeChatRoom(layout: HTMLElement | null, chats: unknown): num
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
     const fitting = fittingChatCount(layout);
     if (fitting < room) setMeasured({ chats, resizes, room: fitting });
-  }, [layout, room, chats, resizes]);
+  }, [layout, room, chats, resizes, previews]);
   return room;
 }

@@ -140,6 +140,114 @@ describe("CopilotChatBarChats", () => {
   });
 
   describe("CopilotChatBarChats()", () => {
+    it(`a newer question synced into a saved note takes precedence over a locally indexed failure (${ACTIVITY_CARD})`, () => {
+      const item = chat("synced", 1, {
+        lastReplyAt: NOW,
+        reply: { kind: "failed", text: "Connection lost", images: [] },
+        lastMessage: { kind: "reply", text: "Error: Connection lost", images: [] },
+      });
+      renderChats({
+        candidates: { items: [item], live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+        previewSource: {
+          watchChatPreview(_id, publish) {
+            publish({ kind: "reply", text: "Synced question", images: [] });
+            return () => {};
+          },
+        },
+      });
+      expect(screen.getByText("Synced question")).toBeTruthy();
+      expect(screen.queryByText(/Ran into a problem/)).toBeNull();
+    });
+
+    it(`keeps the failure label on a failed turn and drops it when a new question starts (${ACTIVITY_CARD})`, () => {
+      const item = chat("billing", 1, {
+        lastReplyAt: NOW,
+        reply: { kind: "failed", text: "Connection lost", images: [] },
+        lastMessage: { kind: "reply", text: "Error: Connection lost", images: [] },
+      });
+      const candidates = {
+        items: [item],
+        live: NO_LIVE,
+        nowMs: NOW,
+        leaveOut: NONE,
+        archivedCount: 0,
+      };
+      const { rerender } = renderChats({ candidates });
+      expect(screen.getByText(/Ran into a problem/)).toBeTruthy();
+      const live = { ...NO_LIVE, running: new Set([item.id]) };
+      const retry = { ...item, lastMessage: { ...item.lastMessage!, text: "Try again" } };
+      rerender({ live, candidates: { ...candidates, items: [retry], live } });
+      expect(screen.getByText("Try again")).toBeTruthy();
+      expect(screen.queryByText(/Ran into a problem/)).toBeNull();
+    });
+
+    it(`watches only visible Recent rows and refits the far-down current card as its answer grows (${ACTIVITY_CARD}, ${ISSUE_1161})`, () => {
+      const items = [chat("first", 1), chat("second", 2), chat("third", 3), chat("current", 120)];
+      const current = items[3];
+      const stop = jest.fn();
+      const watchChatPreview = jest.fn(
+        (_id: string, _publish: (value: NonNullable<ChatHistoryItem["lastMessage"]>) => void) =>
+          stop
+      );
+      const room = roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX);
+      const { unmount } = renderChats({
+        room,
+        oneLine: true,
+        currentChatId: current.id,
+        previewSource: { watchChatPreview },
+        candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+      });
+      expect(watchChatPreview.mock.calls.map(([id]) => id)).toEqual([items[0].id, current.id]);
+      const publish = watchChatPreview.mock.calls[1][1];
+      act(() => publish({ kind: "reply", text: "New question", images: [] }));
+      expect(screen.getByText("New question")).toBeTruthy();
+      lastCardExtraPx = 30;
+      act(() => publish({ kind: "reply", text: "Partial answer", images: [] }));
+      expect(cardTitles()).toEqual(["current"]);
+      expect(
+        within(screen.getByRole("button", { current: true })).getByText("Partial answer")
+      ).toBeTruthy();
+      expect(screen.queryByText("New question")).toBeNull();
+      expect(room.scrollHeight).toBeLessThanOrEqual(room.clientHeight);
+      unmount();
+      expect(stop).toHaveBeenCalledTimes(watchChatPreview.mock.calls.length);
+    });
+
+    it.each([false, true])(
+      `shows the pending user question on a running current card in either pane size (${ACTIVITY_CARD}, short=%s)`,
+      (oneLine) => {
+        const old = { kind: "reply" as const, text: "Old answer", images: [] };
+        const history = { reply: old, lastMessage: { ...old, text: "New question" } };
+        const item = chat("June", 1, history);
+        const live = { ...NO_LIVE, running: new Set([item.id]) };
+        const { onOpen } = renderChats({
+          oneLine,
+          currentChatId: item.id,
+          live,
+          candidates: { items: [item], live, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+        });
+        const card = screen.getByRole("button", { current: true });
+        expect(within(card).getByText("New question")).toBeTruthy();
+        expect(within(card).getByText("Responding")).toBeTruthy();
+        expect(screen.queryByText("Old answer")).toBeNull();
+        fireEvent.click(card);
+        expect(onOpen).toHaveBeenCalledWith(item.id);
+      }
+    );
+
+    it(`omits a legacy reply when a newer message is known but the text is unavailable (${ACTIVITY_CARD})`, () => {
+      const reply = { kind: "reply" as const, text: "Previous answer", images: [] };
+      const items = [
+        chat("newer", 1, { lastMessageAt: NOW, lastReplyAt: NOW - HOUR, reply }),
+        chat("older", 2, { reply }),
+      ];
+      renderChats({
+        candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+      });
+      expect(within(cards()[0]).queryByText(reply.text)).toBeNull();
+      expect(within(cards()[1]).getByText(reply.text)).toBeTruthy();
+    });
+
     it(`shows each Recent preview and keeps the current pinned chat in its compact row (${ACTIVITY_CARD}, ${ISSUE_1161})`, () => {
       const items = [
         chat("launch", 2, {

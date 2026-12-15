@@ -20,6 +20,7 @@ export interface AgentSessionIndexEntry {
   teammate?: string;
   lastReplyAtMs?: number;
   lastMessageAtMs?: number;
+  lastMessage?: ChatReply;
   unread?: true;
   reply?: ChatReply;
   changedFiles?: readonly ChatChangedFile[];
@@ -98,6 +99,7 @@ function sanitizeEntry(raw: unknown): AgentSessionIndexEntry | null {
         ? r.lastMessageAtMs
         : undefined,
     unread: r.unread === true ? true : undefined,
+    lastMessage: sanitizeReply(r.lastMessage),
     reply: sanitizeReply(r.reply),
     changedFiles: sanitizeChangedFiles(r.changedFiles),
   };
@@ -247,6 +249,7 @@ export class AgentSessionIndex {
       lastMessageAtMs:
         Math.max(entry.lastMessageAtMs ?? 0, existing?.lastMessageAtMs ?? 0) || undefined,
       unread: existing?.unread,
+      lastMessage: entry.lastMessage ?? existing?.lastMessage,
       reply: entry.reply ?? existing?.reply,
       changedFiles: existing?.changedFiles,
     });
