@@ -6,9 +6,12 @@ import { getMiyoFolderName, isMiyoParseActive, isMiyoSearchActive } from "@/miyo
 import {
   getSettings,
   subscribeToSettingsChange,
+  updateSetting,
   useSettingsValue,
   type CopilotSettings,
 } from "@/settings/model";
+import { openCopilotSettings } from "@/settings/openSettings";
+import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
 import { copilotAppDataDir, getVaultId } from "@/utils/appPaths";
@@ -147,6 +150,20 @@ export { frameSink as acpFrameSink, setFrameSinkVaultBasePath } from "./session/
 export { MAX_PROVIDED_TOOL_NAME_LENGTH } from "./session/copilotMcpServer";
 export { getManagedSkills, SkillManager, SkillsSettings } from "./skills";
 export type { Skill } from "./skills";
+function useChatTabsTip(): ReturnType<CopilotHomeFeatures["useChatTabsTip"]> {
+  const app = useApp();
+  const { enableTabManagement, chatTabsTipDismissed } = useSettingsValue();
+  if (enableTabManagement || chatTabsTipDismissed) return null;
+  const dismiss = () => updateSetting("chatTabsTipDismissed", true);
+  return {
+    dismiss,
+    openSettings: (ownerWindow) => {
+      dismiss();
+      openCopilotSettings(app, ownerWindow, "advanced");
+    },
+  };
+}
+
 function isAgentModeEnabled(): boolean {
   return !Platform.isMobile;
 }
@@ -164,6 +181,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
   useTabManagement: () => useSettingsValue().enableTabManagement,
+  useChatTabsTip,
   teammateTitle: agentTitle,
 };
 

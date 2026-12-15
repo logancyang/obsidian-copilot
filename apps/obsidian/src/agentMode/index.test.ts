@@ -3,7 +3,16 @@ import type CopilotPlugin from "@/main";
 import type { CopilotSettings } from "@/settings/model";
 import type { InstallState } from "./session/types";
 import type { BuiltinSkillRuntime } from "./skills/SkillManager";
-import { createAgentSessionManager, isCopilotToolOn, startCustomAgentChat } from "./index";
+import {
+  copilotHomeFeatures,
+  createAgentSessionManager,
+  isCopilotToolOn,
+  startCustomAgentChat,
+} from "./index";
+import { AppContext } from "@/context";
+import { openCopilotSettings } from "@/settings/openSettings";
+import { renderHook } from "@testing-library/react";
+import React from "react";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { AgentSessionManager } from "./session/AgentSessionManager";
@@ -32,8 +41,13 @@ jest.mock("@/modelManagement", () => ({
   BackendConfigRegistry: jest.requireActual("@/modelManagement/backends/BackendConfigRegistry")
     .BackendConfigRegistry,
 }));
+jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
 jest.mock("@/settings/model", () => ({
   getSettings: () => mockSettings,
+  useSettingsValue: () => mockSettings,
+  updateSetting: (key: keyof CopilotSettings, value: unknown) => {
+    mockSettings = { ...mockSettings, [key]: value };
+  },
   setSettings: (update: (settings: CopilotSettings) => Partial<CopilotSettings>) => {
     emitSettingsChange(mockSettings, { ...mockSettings, ...update(mockSettings) });
   },
@@ -1034,6 +1048,38 @@ describe("agentMode", () => {
       expect(reconcile).toHaveBeenLastCalledWith(
         expect.objectContaining({ availableAgents: ["claude"] })
       );
+    });
+  });
+
+  describe("copilotHomeFeatures.useChatTabsTip()", () => {
+    const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
+    const app = {} as App;
+    const renderTip = () =>
+      renderHook(() => copilotHomeFeatures.useChatTabsTip(), {
+        wrapper: ({ children }) =>
+          React.createElement(AppContext.Provider, { value: app }, children),
+      }).result.current;
+
+    it(`offers the tip while chat tabs are off and it was never dismissed, and offers none once tabs are on or it was dismissed (${ISSUE_1164})`, () => {
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsTipDismissed: false };
+      expect(renderTip()).not.toBeNull();
+
+      mockSettings = { ...mockSettings, enableTabManagement: true };
+      expect(renderTip()).toBeNull();
+
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsTipDismissed: true };
+      expect(renderTip()).toBeNull();
+    });
+
+    it(`dismisses the tip for good from its X, and from Open settings, which opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsTipDismissed: false };
+      renderTip()!.dismiss();
+      expect(mockSettings.chatTabsTipDismissed).toBe(true);
+
+      mockSettings = { ...mockSettings, chatTabsTipDismissed: false };
+      renderTip()!.openSettings(window);
+      expect(mockSettings.chatTabsTipDismissed).toBe(true);
+      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "advanced");
     });
   });
 

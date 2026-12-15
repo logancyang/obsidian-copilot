@@ -100,6 +100,8 @@ const mockOpenArchivedProjects = jest.fn(
 );
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 let mockProfileAgent: { slug: string } | null = null;
+let mockChatTabsTip: ReturnType<CopilotHomeFeatures["useChatTabsTip"]> = null;
+const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as NonNullable<
@@ -132,6 +134,7 @@ const FEATURES: CopilotHomeFeatures = {
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
   useTabManagement: () => useSettingsValue().enableTabManagement,
+  useChatTabsTip: () => mockChatTabsTip,
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
@@ -408,6 +411,7 @@ describe("CopilotHome", () => {
     mockWaiting = NO_IDS;
     jest.useFakeTimers({ now: NOW });
     mockProfileAgent = null;
+    mockChatTabsTip = null;
   });
 
   afterEach(() => {
@@ -1811,6 +1815,29 @@ describe("CopilotHome", () => {
       rerender(true);
 
       expect(screen.queryByRole("region", { name: "Release update" })).toBeNull();
+    });
+
+    it(`shows the chat tabs tip at the top of the home, with Open settings and Dismiss, and never in a chat, on All chats or once the tip is gone (${ISSUE_1164})`, () => {
+      const tip = "Chat tabs are off now. Turn them back on in Settings → Copilot → Advanced.";
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
+      ];
+      const { rerender } = renderHome(false);
+      expect(screen.queryByText(tip)).toBeNull();
+
+      mockChatTabsTip = { dismiss: jest.fn(), openSettings: jest.fn() };
+      rerender(false);
+      expect(screen.getByText(tip)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+      expect(mockChatTabsTip.openSettings).toHaveBeenCalledWith(window);
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(mockChatTabsTip.dismiss).toHaveBeenCalledTimes(1);
+
+      openAllChats();
+      expect(screen.queryByText(tip)).toBeNull();
+
+      rerender(true);
+      expect(screen.queryByText(tip)).toBeNull();
     });
 
     describe("with Enable tab management", () => {
