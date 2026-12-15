@@ -337,7 +337,13 @@ All controls below the main switch are disabled while Self-Host Mode is off. See
 
 ## Advanced
 
-Advanced contains diagnostic controls.
+Advanced contains the Copilot Chat tab switch and diagnostic controls.
+
+### Copilot Chat
+
+| Control                   | Default | What it does                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enable tab management** | Off     | Shows a tab for each chat you open in Copilot Chat, so you can return to it in one click. In a chat, the tabs and a **New chat** (+) button take the place of the chat's header; on the home they sit below its header. Opening a chat that already has a tab selects it. Closing a tab, or turning this off, never stops or deletes the chat. Turning it back on shows the tabs you had. |
 
 ### Debugging & support
 

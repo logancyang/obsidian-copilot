@@ -366,29 +366,55 @@ export function ChatFace({
           </span>
         )}
       </TooltipTrigger>
-      <TooltipContent
-        side="bottom"
-        align="start"
+      <ChatIdentityCard
+        item={item}
+        teammate={teammate}
+        chatTitle={chatTitle}
         sideOffset={onOpenProfile ? 7.5 : -1}
         alignOffset={onOpenProfile ? -29 : 28}
-        className="tw-flex tw-max-w-[300px] tw-items-center tw-gap-2.5 tw-rounded-md tw-bg-primary tw-px-3 tw-py-2.5 tw-shadow-[shadow:var(--menu-shadow)]"
-      >
-        {face("tw-size-7")}
-        <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
-          <span className="tw-text-sm tw-font-semibold tw-text-normal">
-            {teammate?.name ?? "Copilot"}
-          </span>
-          {teammate?.title && (
-            <span className="tw-text-ui-smaller tw-text-muted">{teammate.title}</span>
-          )}
-          {chatTitle && (
-            <span className="tw-text-ui-smaller tw-text-faint">
-              Working with you in {chatTitle}
-            </span>
-          )}
-        </span>
-      </TooltipContent>
+      />
     </Tooltip>
+  );
+}
+
+export function ChatIdentityCard({
+  item,
+  teammate,
+  chatTitle,
+  sideOffset,
+  alignOffset,
+}: ChatFaceProps & {
+  chatTitle?: string;
+  sideOffset?: number;
+  alignOffset?: number;
+}): React.ReactElement {
+  return (
+    <TooltipContent
+      side="bottom"
+      align="start"
+      sideOffset={sideOffset}
+      alignOffset={alignOffset}
+      className="tw-flex tw-max-w-[300px] tw-items-center tw-gap-2.5 tw-rounded-md tw-bg-primary tw-px-3 tw-py-2.5 tw-shadow-[shadow:var(--menu-shadow)]"
+    >
+      <ChatAvatar
+        item={item}
+        teammate={teammate}
+        className="tw-size-7"
+        tileClassName="tw-rounded-md"
+        iconClassName="tw-size-4"
+      />
+      <span className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
+        <span className="tw-text-sm tw-font-semibold tw-text-normal">
+          {teammate?.name ?? "Copilot"}
+        </span>
+        {teammate?.title && (
+          <span className="tw-text-ui-smaller tw-text-muted">{teammate.title}</span>
+        )}
+        {chatTitle && (
+          <span className="tw-text-ui-smaller tw-text-faint">Working with you in {chatTitle}</span>
+        )}
+      </span>
+    </TooltipContent>
   );
 }
 
