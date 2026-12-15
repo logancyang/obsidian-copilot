@@ -138,7 +138,6 @@ Quick Ask uses an enabled Quick Chat model, starting with **Default quick comman
 | **Open plugin in**          | **Sidebar view** | Chooses whether Copilot opens in a sidebar leaf or an editor tab. Options are **Sidebar view** and **Editor**.                                                                                                                                                                                                                                                                                    |
 | **Send shortcut**           | **Enter**        | Chooses **Enter** or **Shift + Enter** to send. If the shortcut does not work, check **Obsidian → Hotkeys** for a conflict.                                                                                                                                                                                                                                                                       |
 | **Auto-attach active note** | On               | Attaches the active note to each new Copilot Chat and Quick Chat. Turn it off to add the **Active Note** yourself from **Add context** or with `@`.                                                                                                                                                                                                                                               |
-| **Enable tab management**   | Off              | Shows a tab above Copilot Chat for each chat you open, so you can return to it in one click. Opening a chat that already has a tab selects it. Closing a tab, or turning this off, never stops or deletes the chat. Turning it back on shows the tabs you had.                                                                                                                                    |
 | **Note selection toolbar**  | On               | On desktop, shows **Add to chat** and **Quick Ask** when you select text in a note, and **Add to chat** in a PDF or in another plugin's text editor for a file, such as LaTeX Live's. With it off, selecting text shows neither; in a note's editing view, both stay in the right-click **Copilot** menu.                                                                                         |
 | **Copilot folder location** | `copilot`        | Sets the root for conversations, custom prompts, system prompts, skills, and projects. Press Enter or select **Apply** to validate and confirm the change. Folder names can't start with a dot, because Obsidian hides those folders. If your folder was hidden, such as `.copilot`, Copilot moves it to the same name without the dot when it starts. The folder button reveals the active root. |
 
@@ -338,7 +337,13 @@ All controls below the main switch are disabled while Self-Host Mode is off. See
 
 ## Advanced
 
-Advanced contains diagnostic controls.
+Advanced contains the Copilot Chat tab switch and diagnostic controls.
+
+### Copilot Chat
+
+| Control                   | Default | What it does                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enable tab management** | Off     | Shows a tab for each chat you open in Copilot Chat, so you can return to it in one click. In a chat, the tabs and a **New chat** (+) button take the place of the chat's header; on the home they sit below its header. Opening a chat that already has a tab selects it. Closing a tab, or turning this off, never stops or deletes the chat. Turning it back on shows the tabs you had. |
 
 ### Debugging & support
 

@@ -245,14 +245,6 @@ export const BasicSettings: React.FC = () => {
           onCheckedChange={(checked) => updateSetting("autoAttachActiveNote", checked)}
         />
 
-        <SettingItem
-          type="switch"
-          title="Enable tab management"
-          description="Show a tab for each chat you open in Copilot Chat, so you can return to it in one click. Closing a tab never stops or deletes its chat."
-          checked={settings.enableTabManagement}
-          onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
-        />
-
         <NoteSelectionToolbarSetting
           checked={settings.noteSelectionToolbar}
           onCheckedChange={(checked) => updateSetting("noteSelectionToolbar", checked)}

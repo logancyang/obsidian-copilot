@@ -5,8 +5,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Notice } from "obsidian";
 import React from "react";
 
-const ISSUE_1162 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1162";
-
 jest.mock("@/settings/v2/components/PlusSettings", () => ({ PlusSettings: () => null }));
 
 jest.mock("@/settings/v2/components/AgentSettings", () => ({
@@ -145,17 +143,6 @@ describe("BasicSettings", () => {
       fireEvent.click(within(row).getByRole("switch"));
 
       expect(settingsStore.get(settingsAtom).noteSelectionToolbar).toBe(false);
-    });
-
-    it(`turns on tab management from its switch, which starts off and says closing a tab never stops its chat (${ISSUE_1162})`, () => {
-      render(<BasicSettings />);
-
-      const row = screen.getByText("Enable tab management").parentElement!.parentElement!;
-      expect(within(row).getByText(/Closing a tab never stops or deletes its chat/)).not.toBeNull();
-      expect(settingsStore.get(settingsAtom).enableTabManagement).toBe(false);
-      fireEvent.click(within(row).getByRole("switch"));
-
-      expect(settingsStore.get(settingsAtom).enableTabManagement).toBe(true);
     });
 
     it("binds the Copilot folder input to the persisted root", () => {

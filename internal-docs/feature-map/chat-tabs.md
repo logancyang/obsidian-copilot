@@ -4,7 +4,7 @@ With `Enable tab management` on, a row of tabs, one per chat the user opened, ea
 
 ## Sub-features
 
-- chat-tabs-setting: `Enable tab management` in Copilot settings, Basic tab, under `General`, is off by default. Off, Copilot Chat shows no tabs and opening chats adds none. Turning it off hides the tabs and keeps them; turning it on again shows the same tabs plus the chat on screen, without the other chats opened while it was off.
+- chat-tabs-setting: `Enable tab management` in Copilot settings, Advanced tab, under `Copilot Chat`, is off by default. Off, Copilot Chat shows no tabs and opening chats adds none. Turning it off hides the tabs and keeps them; turning it on again shows the same tabs plus the chat on screen, without the other chats opened while it was off.
 - chat-tabs-open: opening a chat adds its tab at the end of the row, however it was opened: a tab, the home, `All chats`, `Archive`, Copilot search, a chat link or a command. A chat that already has a tab selects it, so a chat never has two tabs. A chat gets its tab once its first message is sent; the empty new chat on the home has none.
 - chat-tabs-selected: the open chat's tab is highlighted. On the home no tab is.
 - chat-tabs-switch: choosing a tab opens its chat with the cursor in its input, as choosing it in `Chats` does; choosing the open chat's tab puts the cursor back in its input.
@@ -17,7 +17,7 @@ With `Enable tab management` on, a row of tabs, one per chat the user opened, ea
 
 ## How to get to it
 
-Turn on `Enable tab management` in Copilot settings, Basic tab, then open Copilot Chat from the ribbon or run `Open Copilot Chat window`. In a chat the tabs replace its top bar; on the [Copilot home](copilot-home.md) they sit below its top line.
+Turn on `Enable tab management` in Copilot settings, Advanced tab, then open Copilot Chat from the ribbon or run `Open Copilot Chat window`. In a chat the tabs replace its top bar; on the [Copilot home](copilot-home.md) they sit below its top line.
 
 ## Driving it
 
