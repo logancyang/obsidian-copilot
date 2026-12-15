@@ -389,18 +389,10 @@ function CopilotHomeInternal({
     () => (shownChatKey ? shownChatKey.split("\n") : NO_TAB_CHAT_IDS),
     [shownChatKey]
   );
-  const tabVisitedSessionId = useRef<string | null>(null);
   useEffect(() => {
-    // A chat reopened from the home keeps its session, so the home forgets the visit or a tab closed there stays closed.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1162
-    if (shownChatIds.length === 0) {
-      tabVisitedSessionId.current = null;
-      return;
-    }
-    if (tabsEnabled && tabVisitedSessionId.current !== sessionId) tabStore.open(shownChatIds);
+    if (tabsEnabled) tabStore.open(shownChatIds);
     else tabStore.update(shownChatIds);
-    tabVisitedSessionId.current = tabsEnabled ? sessionId : null;
-  }, [tabStore, tabsEnabled, sessionId, shownChatIds]);
+  }, [tabStore, tabsEnabled, shownChatIds]);
   const chatItemById = useMemo(() => {
     const byId = new Map<string, ChatHistoryItem>();
     for (const item of [...chatHistoryItems, ...archivedChatItems]) {
