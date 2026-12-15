@@ -32,6 +32,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 - [find-in-chat](find-in-chat.md): the bar that slides down over the chat’s top bar to find text in the open chat.
 - [teammate-profile](teammate-profile.md): a teammate's page in the sidebar: its name, face and title, its two files, its model, a new chat with it, and Delete.
 - [chat-rows](chat-rows.md): one chat in a list, wherever chats are listed.
+- [chat-tabs](chat-tabs.md): optional tabs across the top of Copilot Chat, one per opened chat, with `Enable tab management` on.
 - [chat-controls](chat-controls.md): project files, Usage, tasks, saving and More actions above the chat input.
 
 ## Conversation

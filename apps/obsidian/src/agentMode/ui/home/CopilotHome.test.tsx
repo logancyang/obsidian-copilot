@@ -7,6 +7,8 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import type { ChatReply } from "@/agentMode/session/types";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
+import { setSettings, useSettingsValue } from "@/settings/model";
+import { CHAT_TABS_STORAGE_KEY } from "@/agentMode/ui/home/chatTabs";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useEffect } from "react";
@@ -15,7 +17,8 @@ const mockFocusInput = jest.fn();
 const mockStartNewChat = jest.fn(async () => {});
 const mockChatView = jest.fn((props: Partial<AgentChatViewProps>) => (
   <div data-testid="chat-view">
-    {props.topBar?.(mockStartNewChat)}
+    {props.manager?.getActiveSession()?.hasUserVisibleMessages() &&
+      props.topBar?.(mockStartNewChat)}
     {props.aboveChat}
     {props.manager?.getActiveSession()?.hasUserVisibleMessages()
       ? null
@@ -128,6 +131,7 @@ const FEATURES: CopilotHomeFeatures = {
       ? { project: FALL_LAUNCH, folderPath: "copilot/projects/fall-launch" }
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
+  useTabManagement: () => useSettingsValue().enableTabManagement,
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
@@ -293,6 +297,7 @@ let paneHeight = 800;
 let resizeObservers: Array<() => void> = [];
 
 const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
+const ISSUE_1162 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1162";
 
 function allChatsLink(): HTMLElement {
   return screen.getByRole("button", { name: "All chats" });
@@ -318,6 +323,32 @@ function openArchive() {
 function leaveAllChats() {
   fireEvent.click(backButton());
 }
+
+function enableTabs(on: boolean) {
+  act(() => setSettings({ enableTabManagement: on }));
+}
+
+function tabTitles(): (string | null)[] {
+  return screen.queryAllByRole("tab").map((tab) => tab.textContent);
+}
+
+function selectedTabTitle(): string | null | undefined {
+  return screen.queryAllByRole("tab").find((tab) => tab.getAttribute("aria-selected") === "true")
+    ?.textContent;
+}
+
+function tabFor(title: string): HTMLElement {
+  return screen.getByRole("tab", { name: title });
+}
+
+function visitChat(home: ReturnType<typeof renderHome>, sessionId: string, chatIds: string[]) {
+  CHAT.chatIds = chatIds;
+  home.showChat(sessionId, true);
+}
+
+const TAB_CHATS = ["A", "B", "C", "D"].map((title, i) =>
+  repliedChat(`chats/${title.toLowerCase()}.md`, title, NOW - (i + 1) * HOUR)
+);
 
 function resizePane(height: number) {
   paneHeight = height;
@@ -366,6 +397,7 @@ describe("CopilotHome", () => {
   });
 
   afterEach(() => {
+    act(() => setSettings({ enableTabManagement: false }));
     jest.useRealTimers();
     window.IntersectionObserver = RealIntersectionObserver;
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
@@ -1765,6 +1797,180 @@ describe("CopilotHome", () => {
       rerender(true);
 
       expect(screen.queryByRole("region", { name: "Release update" })).toBeNull();
+    });
+
+    describe("with Enable tab management", () => {
+      beforeEach(() => {
+        CHAT.label = null;
+        HISTORY.chatHistoryItems = TAB_CHATS;
+      });
+
+      it(`shows no tab bar and keeps no tabs for chats visited while the setting is off, the default (${ISSUE_1162})`, () => {
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        expect(screen.queryByRole("tablist")).toBeNull();
+        expect(mockVaultStorage.get(CHAT_TABS_STORAGE_KEY)).toBeUndefined();
+
+        expect(screen.getByRole("button", { name: "Chats" })).toBeTruthy();
+      });
+
+      it(`puts the tab strip with its New chat button in place of a chat's header, and keeps the home's header with the strip below it, on the home and on All chats (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        const stripFollows = (header: HTMLElement) =>
+          header.compareDocumentPosition(screen.getByRole("tablist")) &
+          Node.DOCUMENT_POSITION_FOLLOWING;
+
+        expect(tabTitles()).toEqual(["A"]);
+        expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Chats" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+
+        home.showChat("session-2", false);
+        expect(stripFollows(screen.getByRole("button", { name: "Copilot settings" }))).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
+
+        openAllChats();
+        expect(stripFollows(screen.getByRole("heading", { name: "All chats" }))).toBeTruthy();
+      });
+
+      it(`opens a tab for each chat opened, selects the open chat's tab, and selects the existing tab instead of adding a second when a chat opens again (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(selectedTabTitle()).toBe("B");
+
+        visitChat(home, "session-3", ["chats/a.md"]);
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(selectedTabTitle()).toBe("A");
+      });
+
+      it(`keeps one tab for a chat whose note is saved after it opened, when the chat is known first by its agent's id and then also by its note (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        HISTORY.chatHistoryItems = [
+          { ...TAB_CHATS[0], backendId: "claude", sessionId: "s1" },
+          TAB_CHATS[1],
+        ];
+        CHAT.chatIds = ["claude:s1"];
+        const home = renderHome(true);
+        visitChat(home, "session-1", ["chats/a.md", "claude:s1"]);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        visitChat(home, "session-3", ["chats/a.md"]);
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(mockVaultStorage.get(CHAT_TABS_STORAGE_KEY)).toEqual([
+          ["claude:s1", "chats/a.md"],
+          ["chats/b.md"],
+        ]);
+      });
+
+      it(`keeps the A and B tabs while the setting is off and adds none for C visited meanwhile, so turning it back on while D is open shows A, B and D (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        enableTabs(false);
+        expect(screen.queryByRole("tablist")).toBeNull();
+        visitChat(home, "session-3", ["chats/c.md"]);
+        visitChat(home, "session-4", ["chats/d.md"]);
+        enableTabs(true);
+
+        expect(tabTitles()).toEqual(["A", "B", "D"]);
+        expect(selectedTabTitle()).toBe("D");
+      });
+
+      it(`starts a new chat from the chat header's New chat with tabs off and from the tab strip's with tabs on, and gives an empty new chat no tab however often it is started (${ISSUE_1162})`, () => {
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+
+        enableTabs(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(mockStartNewChat).toHaveBeenCalledTimes(2);
+
+        CHAT.chatIds = ["claude:empty-1"];
+        home.showChat("session-new-1", false);
+        CHAT.chatIds = ["claude:empty-2"];
+        home.showChat("session-new-2", false);
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(selectedTabTitle()).toBeUndefined();
+        expect(screen.getByRole("button", { name: "Copilot settings" })).toBeTruthy();
+      });
+
+      it(`opens a tab's chat the way the Chats list does, and returns the cursor to the input when the open chat's own tab is chosen (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        mockFocusInput.mockClear();
+
+        fireEvent.click(tabFor("A"));
+        expect(mockOpenChat).toHaveBeenCalledWith("chats/a.md");
+
+        mockOpenChat.mockClear();
+        fireEvent.click(tabFor("B"));
+        expect(mockOpenChat).not.toHaveBeenCalled();
+        expect(mockFocusInput).toHaveBeenCalled();
+      });
+
+      it(`shows a responding chat's tab with the spinning icon and never stops, shuts down or deletes a chat when its tab closes or the tab bar is hidden (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        mockRunning = new Set(["chats/a.md"]);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        expect(within(tabFor("Responding A")).getByText("Responding")).toBeTruthy();
+
+        fireEvent.click(
+          within(tabFor("Responding A").parentElement!).getByRole("button", { name: "Close tab" })
+        );
+        enableTabs(false);
+        enableTabs(true);
+
+        expect(tabTitles()).toEqual(["B"]);
+        expect(mockOpenChat).not.toHaveBeenCalled();
+        expect(HISTORY.closeSession).not.toHaveBeenCalled();
+        for (const [ids] of mockShutDownChats.mock.calls) expect(ids.has("chats/a.md")).toBe(false);
+      });
+
+      it(`opens the next tab's chat when the open chat's tab closes, or the one before it when it was the last tab (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+        visitChat(home, "session-3", ["chats/c.md"]);
+
+        fireEvent.click(
+          within(tabFor("C").parentElement!).getByRole("button", { name: "Close tab" })
+        );
+
+        expect(tabTitles()).toEqual(["A", "B"]);
+        expect(mockOpenChat).toHaveBeenCalledWith("chats/b.md");
+      });
+
+      it(`drops a deleted chat's tab (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        HISTORY.chatHistoryItems = TAB_CHATS.filter((item) => item.title !== "A");
+        home.rerender(true);
+
+        expect(tabTitles()).toEqual(["B"]);
+        expect(mockVaultStorage.get(CHAT_TABS_STORAGE_KEY)).toEqual([["chats/b.md"]]);
+      });
     });
   });
 });
