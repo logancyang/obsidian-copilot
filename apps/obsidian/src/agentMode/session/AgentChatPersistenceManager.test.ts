@@ -85,6 +85,7 @@ function makeApp() {
         file.contents = content;
       }),
       read: jest.fn(async (file: FakeFile) => file.contents ?? ""),
+      cachedRead: jest.fn(async (file: FakeFile) => file.contents ?? ""),
       delete: jest.fn(async (file: FakeFile) => {
         files.delete(file.path);
       }),
@@ -820,6 +821,40 @@ describe("AgentChatPersistenceManager", () => {
       const after = await manager.loadFile(file as unknown as TFile);
 
       expect(after).toEqual({ ...before, backendId: "codex", model: codex });
+    });
+  });
+
+  describe("getLastMessage()", () => {
+    it("retries a temporary read failure when the same chat is shown again (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
+      const file = Object.assign(new TFile(), {
+        path: "chats/retry.md",
+        stat: { mtime: 1000, size: 100, ctime: 1000 },
+        contents: "**user**: Retry me",
+      });
+      const failure = new Error("Unavailable");
+      app.vault.cachedRead.mockRejectedValueOnce(failure);
+      await expect(manager.getLastMessage(file)).rejects.toBe(failure);
+      expect((await manager.getLastMessage(file)).text).toBe("Retry me");
+    });
+
+    it("reads the last visible message from a legacy note once per revision, skipping metadata and an empty response (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
+      const file = Object.assign(new TFile(), {
+        path: "chats/legacy.md",
+        stat: { mtime: 1000, size: 100, ctime: 1000 },
+        contents:
+          '---\nbackendId: claude\n---\n**ai**: Old reply\n\n**user**: New **question**\n<!-- copilot-message {"tools":["Read"]} -->\n[Timestamp: Unknown time]\n\n**ai**: \n[Timestamp: Unknown time]',
+      });
+      const previews = await Promise.all([
+        manager.getLastMessage(file),
+        manager.getLastMessage(file),
+      ]);
+      expect(previews.map((preview) => preview.text)).toEqual(["New question", "New question"]);
+      expect(app.vault.cachedRead).toHaveBeenCalledTimes(1);
+      file.stat.mtime++;
+      file.contents += "\n\n**ai**: Partial reply";
+      expect((await manager.getLastMessage(file)).text).toBe("Partial reply");
+      expect(app.vault.cachedRead).toHaveBeenCalledTimes(2);
+      expect(app.vault.read).not.toHaveBeenCalled();
     });
   });
 

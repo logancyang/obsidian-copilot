@@ -107,11 +107,15 @@ export function mergeChatHistoryItems(
 
 function replyState(
   entry: AgentSessionIndexEntry
-): Pick<ChatHistoryItem, "unread" | "lastReplyAt" | "lastMessageAt" | "reply" | "changedFiles"> {
+): Pick<
+  ChatHistoryItem,
+  "unread" | "lastReplyAt" | "lastMessageAt" | "lastMessage" | "reply" | "changedFiles"
+> {
   return {
     unread: entry.unread,
     lastReplyAt: entry.lastReplyAtMs,
     lastMessageAt: entry.lastMessageAtMs,
+    lastMessage: entry.lastMessage,
     reply: entry.reply,
     changedFiles: entry.changedFiles,
   };
