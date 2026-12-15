@@ -919,8 +919,7 @@
     "apps/obsidian/src/settings/v2/SettingsSubPage.tsx": ["@/contexts/TabContext"],
     "apps/obsidian/src/settings/v2/components/AdvancedSettings.tsx": [
       "@/agentMode",
-      "@/contexts/PluginContext",
-      "@/settings/v2/components/LegacyChatPromptsNotice"
+      "@/contexts/PluginContext"
     ],
     "apps/obsidian/src/settings/v2/components/AgentSettings.tsx": [
       "./QuickChatPanel",
@@ -930,7 +929,6 @@
     "apps/obsidian/src/settings/v2/components/BasicSettings.tsx": [
       "@/instructions/agentsFile",
       "@/instructions/useAgentsFileDraft",
-      "@/settings/v2/components/LegacyChatPromptsNotice",
       "@/settings/v2/components/QuickChatPanel"
     ],
     "apps/obsidian/src/settings/v2/components/CommandSettings.tsx": [

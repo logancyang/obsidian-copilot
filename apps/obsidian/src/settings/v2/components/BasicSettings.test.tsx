@@ -38,12 +38,6 @@ jest.mock("@/instructions/agentsFile", () => ({
   writeAgentsFile: (...a: unknown[]): Promise<void> => writeAgentsFile(...a),
 }));
 
-const systemPrompts = jest.fn<{ title: string }[], []>().mockReturnValue([]);
-jest.mock("@/system-prompts/state", () => ({
-  // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook; name must match the export
-  useSystemPrompts: () => systemPrompts(),
-}));
-
 const applyCopilotRootChange = jest.fn<Promise<void>, unknown[]>().mockResolvedValue(undefined);
 const copilotRootContainsNotes = jest.fn<boolean, unknown[]>().mockReturnValue(false);
 const findCopilotRootFileConflict = jest.fn<string | null, unknown[]>().mockReturnValue(null);
@@ -83,7 +77,6 @@ describe("BasicSettings", () => {
       settingsStore.set(settingsAtom, { ...DEFAULT_SETTINGS, copilotFolder: "copilot" });
       copilotRootContainsNotes.mockReturnValue(false);
       findCopilotRootFileConflict.mockReturnValue(null);
-      systemPrompts.mockReturnValue([]);
       isDesktopRuntime.mockReturnValue(true);
     });
 
@@ -330,18 +323,6 @@ describe("BasicSettings", () => {
       } finally {
         jest.useRealTimers();
       }
-    });
-
-    it("points a user who saved Chat prompts at the folder still holding them", () => {
-      systemPrompts.mockReturnValue([{ title: "Editor" }, { title: "Researcher" }]);
-      render(<BasicSettings />);
-      expect(screen.getByText(/2 saved system prompts are/)).toBeTruthy();
-      expect(screen.getByText("copilot/system-prompts")).toBeTruthy();
-    });
-
-    it("says nothing about Chat prompts to a user who never saved one", () => {
-      render(<BasicSettings />);
-      expect(screen.queryByText(/saved system prompt/)).toBeNull();
     });
   });
 });

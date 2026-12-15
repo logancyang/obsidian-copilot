@@ -1,5 +1,4 @@
 import { DebuggingSupportSection } from "@/settings/v2/components/DebuggingSupportSection";
-import { LegacyChatPromptsNotice } from "@/settings/v2/components/LegacyChatPromptsNotice";
 import { SettingItem } from "@/components/ui/setting-item";
 import { SettingSection } from "@/components/ui/setting-section";
 import { usePlugin } from "@/contexts/PluginContext";
@@ -77,8 +76,6 @@ export const AdvancedSettings: React.FC = () => {
 
   return (
     <div className="tw-space-y-4">
-      <LegacyChatPromptsNotice />
-
       <SettingSection label="Copilot Chat">
         <SettingItem
           type="switch"

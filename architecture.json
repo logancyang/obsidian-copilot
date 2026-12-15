@@ -167,7 +167,7 @@
       "files": [
         "apps/obsidian/src/components/{Chat,CopilotView}.tsx",
         "apps/obsidian/src/components/{quick-ask,composer}/**",
-        "apps/obsidian/src/settings/v2/components/{QuickChatPanel,ChatModelEnableList,LegacyChatPromptsNotice}*",
+        "apps/obsidian/src/settings/v2/components/{QuickChatPanel,ChatModelEnableList}*",
         "apps/obsidian/src/{core,memory,tools,LLMProviders,state,mentions,imageProcessing,context,system-prompts,editor,pdf,cache}/**",
         "apps/obsidian/src/search/v3/**",
         "apps/obsidian/src/search/RetrieverFactory*",

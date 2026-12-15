@@ -8,9 +8,6 @@ const ISSUE_1162 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 
 jest.mock("@/contexts/PluginContext", () => ({ usePlugin: () => ({}) }));
 jest.mock("@/utils/desktopRuntime", () => ({ isDesktopRuntime: () => false }));
-jest.mock("@/settings/v2/components/LegacyChatPromptsNotice", () => ({
-  LegacyChatPromptsNotice: () => null,
-}));
 jest.mock("@/settings/v2/components/DebuggingSupportSection", () => ({
   DebuggingSupportSection: () => null,
 }));
