@@ -142,6 +142,7 @@ const HISTORY: {
   setChatArchived: jest.Mock;
   closeSession: jest.Mock;
   setActiveChatArchived: jest.Mock;
+  updateChatTitle: jest.Mock;
 } = {
   chatHistoryItems: [],
   archivedChatItems: [],
@@ -150,6 +151,7 @@ const HISTORY: {
   setChatArchived: jest.fn(async (_id: string, _archived: boolean) => {}),
   closeSession: jest.fn(async (_id: string) => {}),
   setActiveChatArchived: jest.fn(async (_archived: boolean) => {}),
+  updateChatTitle: jest.fn(async (_id: string, _title: string) => {}),
 };
 jest.mock("@/agentMode/ui/hooks/useAgentHistoryControls", () => ({
   useAgentHistoryControls: () => HISTORY,
@@ -1800,10 +1802,13 @@ describe("CopilotHome", () => {
     });
 
     describe("with Enable tab management", () => {
+      let stripWidth: jest.SpyInstance;
       beforeEach(() => {
         CHAT.label = null;
         HISTORY.chatHistoryItems = TAB_CHATS;
+        stripWidth = jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
       });
+      afterEach(() => stripWidth.mockRestore());
 
       it(`shows no tab bar and keeps no tabs for chats visited while the setting is off, the default (${ISSUE_1162})`, () => {
         CHAT.chatIds = ["chats/a.md"];
@@ -1930,11 +1935,9 @@ describe("CopilotHome", () => {
         CHAT.chatIds = ["chats/a.md"];
         const home = renderHome(true);
         visitChat(home, "session-2", ["chats/b.md"]);
-        expect(within(tabFor("Responding A")).getByText("Responding")).toBeTruthy();
+        expect(tabFor("A").querySelector(".tw-animate-spin")).not.toBeNull();
 
-        fireEvent.click(
-          within(tabFor("Responding A").parentElement!).getByRole("button", { name: "Close tab" })
-        );
+        fireEvent.click(within(tabFor("A")).getByRole("button", { name: "Close tab" }));
         enableTabs(false);
         enableTabs(true);
 
@@ -1951,12 +1954,41 @@ describe("CopilotHome", () => {
         visitChat(home, "session-2", ["chats/b.md"]);
         visitChat(home, "session-3", ["chats/c.md"]);
 
-        fireEvent.click(
-          within(tabFor("C").parentElement!).getByRole("button", { name: "Close tab" })
-        );
+        fireEvent.click(within(tabFor("C")).getByRole("button", { name: "Close tab" }));
 
         expect(tabTitles()).toEqual(["A", "B"]);
         expect(mockOpenChat).toHaveBeenCalledWith("chats/b.md");
+      });
+
+      it(`renames a tab's chat from right-click → Rename the way the home's chat cards do (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        const home = renderHome(true);
+        visitChat(home, "session-2", ["chats/b.md"]);
+
+        fireEvent.contextMenu(tabFor("A"));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+        const input = screen.getByDisplayValue("A");
+        fireEvent.change(input, { target: { value: "Annual plan pricing" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+
+        expect(HISTORY.updateChatTitle).toHaveBeenCalledWith("chats/a.md", "Annual plan pricing");
+      });
+
+      it(`renames the open chat's tab through its live chat while the chat is not in history yet (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.label = "Draft pricing";
+        CHAT.chatIds = ["chats/unsaved.md"];
+        renderHome(true);
+
+        fireEvent.contextMenu(tabFor("Draft pricing"));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+        const input = screen.getByDisplayValue("Draft pricing");
+        fireEvent.change(input, { target: { value: "Annual plan pricing" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+
+        expect(mockRenameSession).toHaveBeenCalledWith("session-1", "Annual plan pricing");
+        expect(HISTORY.updateChatTitle).not.toHaveBeenCalled();
       });
 
       it(`drops a deleted chat's tab (${ISSUE_1162})`, () => {

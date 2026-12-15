@@ -1,119 +1,191 @@
 import { CopilotChatTabs, type CopilotChatTabItem } from "@/agentMode/ui/home/CopilotChatTabs";
+import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
-import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 
 const ISSUE_1162 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1162";
 
-const PRICING: CopilotChatTabItem = {
-  key: "chats/pricing.md",
-  title: "Pricing page copy",
-  status: "idle",
-  active: true,
-  backendId: "claude",
-};
-const SOURCES: CopilotChatTabItem = {
-  key: "chats/sources.md",
-  title: "Sources for the pricing study",
-  status: "running",
-  active: false,
-  backendId: "claude",
-};
+const MAYA = { name: "Maya", title: "Research partner", faceSrc: "face:maya" };
+
+function tab(key: string, title: string, extra: Partial<CopilotChatTabItem> = {}) {
+  return { key, title, status: "idle", active: false, backendId: "claude", ...extra } as const;
+}
+
+const PRICING = tab("pricing", "Pricing page copy", { active: true });
+const SOURCES = tab("sources", "Sources for the pricing study", { status: "running" });
 
 function renderTabs(tabs: readonly CopilotChatTabItem[], onNewChat?: () => void) {
-  const onSelect = jest.fn();
-  const onClose = jest.fn();
+  const handlers = { onSelect: jest.fn(), onClose: jest.fn(), onRename: jest.fn() };
   const view = render(
-    <CopilotChatTabs tabs={tabs} onSelect={onSelect} onClose={onClose} onNewChat={onNewChat} />
+    <TooltipProvider>
+      <CopilotChatTabs tabs={tabs} {...handlers} onNewChat={onNewChat} />
+    </TooltipProvider>
   );
-  return { ...view, onSelect, onClose };
+  return { ...view, ...handlers };
+}
+
+function stripWidth(px: number) {
+  jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(px);
+}
+
+function openMenu(button: HTMLElement) {
+  fireEvent.pointerDown(button, { button: 0, ctrlKey: false });
+}
+
+function hasDot(element: HTMLElement): boolean {
+  return element.querySelector("[data-attention-dot]") !== null;
 }
 
 describe("CopilotChatTabs", () => {
   beforeAll(() => installRadixMenuPolyfills());
+  beforeEach(() => stripWidth(1000));
+  afterEach(() => jest.restoreAllMocks());
 
   describe("CopilotChatTabs()", () => {
-    it(`shows one tab per chat, in order, with the open chat's tab selected and a responding chat's spinning icon (${ISSUE_1162})`, () => {
+    it(`shows one tab per chat, in order, with the open chat's tab selected and a spinner on a responding chat (${ISSUE_1162})`, () => {
       renderTabs([PRICING, SOURCES]);
 
       const tabs = screen.getAllByRole("tab");
-      expect(tabs.map((tab) => tab.textContent)).toEqual([
+      expect(tabs.map((t) => t.textContent)).toEqual([
         "Pricing page copy",
-        "RespondingSources for the pricing study",
+        "Sources for the pricing study",
       ]);
-      expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+      expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+      expect(tabs.map((t) => t.querySelector(".tw-animate-spin") !== null)).toEqual([false, true]);
     });
 
-    it(`renders nothing when there are no tabs, so the pane has no empty bar (${ISSUE_1162})`, () => {
+    it(`renders nothing when there are no tabs and no New chat button, so the home has no empty bar (${ISSUE_1162})`, () => {
       const { container } = renderTabs([]);
 
       expect(container.firstChild).toBeNull();
     });
 
-    it(`reports the chosen tab, and closes a tab from its Close tab button or a middle click without choosing it (${ISSUE_1162})`, () => {
+    it(`reports the chosen tab, and closes a tab from its Close tab button, a middle click or right-click → Close (${ISSUE_1162})`, () => {
       const { onSelect, onClose } = renderTabs([PRICING, SOURCES]);
-      const sources = screen.getByRole("tab", { name: /Sources for the pricing study/ });
+      const sources = screen.getByRole("tab", { name: /Sources/ });
+      const pricing = screen.getByRole("tab", { name: /Pricing/ });
 
       fireEvent.click(sources);
-      fireEvent.click(within(sources.parentElement!).getByRole("button", { name: "Close tab" }));
-      fireEvent(
-        screen.getByRole("tab", { name: "Pricing page copy" }).parentElement!,
-        new MouseEvent("auxclick", { bubbles: true, button: 1 })
-      );
+      fireEvent.click(within(sources).getByRole("button", { name: "Close tab" }));
+      fireEvent(pricing, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
+      fireEvent(pricing, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+      fireEvent.contextMenu(sources);
+      fireEvent.click(screen.getByRole("menuitem", { name: "Close" }));
 
-      expect(onSelect.mock.calls).toEqual([["chats/sources.md"]]);
-      expect(onClose.mock.calls).toEqual([["chats/sources.md"], ["chats/pricing.md"]]);
+      expect(onSelect.mock.calls).toEqual([["sources"]]);
+      expect(onClose.mock.calls).toEqual([["sources"], ["pricing"], ["sources"]]);
     });
 
-    it(`shows a New chat button after the tabs only when it is given one, as in a chat where the strip replaces the header (${ISSUE_1162})`, () => {
+    it(`renames a tab from right-click → Rename with the trimmed name, and keeps the old name when the new one is blank or Escape is pressed (${ISSUE_1162})`, () => {
+      const { onRename } = renderTabs([PRICING, SOURCES]);
+      const rename = (name: RegExp) => {
+        fireEvent.contextMenu(screen.getByRole("tab", { name }));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+        return screen.getByRole<HTMLInputElement>("textbox");
+      };
+
+      const input = rename(/Pricing/);
+      expect(input.value).toBe("Pricing page copy");
+      fireEvent.change(input, { target: { value: "  Annual plan pricing  " } });
+      fireEvent.keyDown(input, { key: "Enter" });
+
+      const blank = rename(/Sources/);
+      fireEvent.change(blank, { target: { value: "   " } });
+      fireEvent.keyDown(blank, { key: "Enter" });
+
+      const escaped = rename(/Sources/);
+      fireEvent.change(escaped, { target: { value: "Never saved" } });
+      fireEvent.keyDown(escaped, { key: "Escape" });
+      fireEvent.blur(escaped);
+
+      expect(onRename.mock.calls).toEqual([["pricing", "Annual plan pricing"]]);
+      expect(screen.getAllByRole("tab")).toHaveLength(2);
+    });
+
+    it(`keeps the open chat's tab in the last visible slot and lists the tabs that do not fit under Show N more chats (${ISSUE_1162})`, () => {
+      stripWidth(400);
+      const { onSelect, onClose } = renderTabs([
+        tab("first", "First"),
+        tab("second", "Second"),
+        tab("third", "Third"),
+        tab("fourth", "Fourth", { active: true }),
+      ]);
+
+      expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["First", "Fourth"]);
+      openMenu(screen.getByRole("button", { name: "Show 2 more chats" }));
+      const rows = screen.getAllByRole("menuitem");
+      expect(rows.map((row) => row.textContent)).toEqual(["Second", "Third"]);
+
+      fireEvent.click(within(rows[1]).getByRole("button", { name: "Close tab" }));
+      fireEvent.click(rows[0]);
+
+      expect(onClose.mock.calls).toEqual([["third"]]);
+      expect(onSelect.mock.calls).toEqual([["second"]]);
+    });
+
+    it(`puts the blue dot on a chat that waits on the user or finished unseen, and on Show N more chats while such a chat sits in it (${ISSUE_1162})`, () => {
+      stripWidth(400);
+      renderTabs([
+        tab("waits", "Waits on you", { status: "waiting" }),
+        tab("quiet", "Quiet chat"),
+        tab("done", "Finished unseen", { status: "unread" }),
+        tab("open", "Open chat", { active: true }),
+      ]);
+
+      expect(hasDot(screen.getByRole("tab", { name: /Waits on you/ }))).toBe(true);
+      expect(hasDot(screen.getByRole("tab", { name: /Open chat/ }))).toBe(false);
+      expect(hasDot(screen.getByRole("button", { name: "Show 2 more chats" }))).toBe(true);
+    });
+
+    it(`shows a New chat button right after the tabs only when it is given one, and keeps it in a strip with no tabs (${ISSUE_1162})`, () => {
       const { rerender } = renderTabs([PRICING, SOURCES]);
       expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
 
       const onNewChat = jest.fn();
       rerender(
-        <CopilotChatTabs
-          tabs={[PRICING, SOURCES]}
-          onSelect={jest.fn()}
-          onClose={jest.fn()}
-          onNewChat={onNewChat}
-        />
+        <TooltipProvider>
+          <CopilotChatTabs
+            tabs={[PRICING, SOURCES]}
+            onSelect={jest.fn()}
+            onClose={jest.fn()}
+            onRename={jest.fn()}
+            onNewChat={onNewChat}
+          />
+        </TooltipProvider>
       );
       const newChat = screen.getByRole("button", { name: "New chat" });
-      expect(
-        screen.getByRole("tablist").compareDocumentPosition(newChat) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
+      expect(screen.getByRole("tablist").nextElementSibling).toBe(newChat);
       fireEvent.click(newChat);
       expect(onNewChat).toHaveBeenCalledTimes(1);
-    });
-
-    it(`scrolls the open chat's tab into view when it changes, so a narrow pane still shows which chat is open (${ISSUE_1162})`, () => {
-      const scrollIntoView = jest.spyOn(Element.prototype, "scrollIntoView");
-      const { rerender } = renderTabs([PRICING, SOURCES]);
-      expect(scrollIntoView.mock.contexts).toEqual([screen.getByRole("tab", { name: /Pricing/ })]);
 
       rerender(
-        <CopilotChatTabs
-          tabs={[
-            { ...PRICING, active: false },
-            { ...SOURCES, active: true },
-          ]}
-          onSelect={jest.fn()}
-          onClose={jest.fn()}
-        />
+        <TooltipProvider>
+          <CopilotChatTabs
+            tabs={[]}
+            onSelect={jest.fn()}
+            onClose={jest.fn()}
+            onRename={jest.fn()}
+            onNewChat={onNewChat}
+          />
+        </TooltipProvider>
       );
-
-      expect(scrollIntoView.mock.contexts.at(-1)).toBe(
-        screen.getByRole("tab", { name: /Sources/ })
-      );
-    });
-
-    it(`keeps the strip with its New chat button when it has no tabs, so a chat is never left without a header (${ISSUE_1162})`, () => {
-      renderTabs([], jest.fn());
-
-      expect(screen.getAllByRole("tablist")).toHaveLength(1);
       expect(screen.queryAllByRole("tab")).toHaveLength(0);
       expect(screen.getByRole("button", { name: "New chat" })).toBeTruthy();
+    });
+
+    it(`says who a teammate chat's tab is with when the tab is focused, and shows no card on a Copilot chat's tab (${ISSUE_1162})`, () => {
+      renderTabs([tab("launch", "Launch video plan", { teammate: MAYA }), PRICING]);
+
+      fireEvent.focus(screen.getByRole("tab", { name: /Launch video plan/ }));
+      expect(screen.getAllByText("Working with you in Launch video plan").length).toBeGreaterThan(
+        0
+      );
+      expect(screen.getAllByText("Research partner").length).toBeGreaterThan(0);
+
+      fireEvent.blur(screen.getByRole("tab", { name: /Launch video plan/ }));
+      fireEvent.focus(screen.getByRole("tab", { name: /Pricing/ }));
+      expect(screen.queryByText(/Working with you in/)).toBeNull();
     });
   });
 });

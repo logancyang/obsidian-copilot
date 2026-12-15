@@ -3,7 +3,9 @@ import {
   type CopilotChatTabItem,
   type CopilotChatTabsProps,
 } from "@/agentMode/ui/home/CopilotChatTabs";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
+import { cn } from "@/lib/utils";
 import React, { useState } from "react";
 
 function face(backdrop: string, shirt: string): string {
@@ -49,19 +51,25 @@ const REVIEW: CopilotChatTabItem = {
 
 interface TabStripStoryProps extends Pick<CopilotChatTabsProps, "tabs"> {
   inChat: boolean;
+  narrow?: boolean;
 }
 
-function TabStrip({ tabs: initial, inChat }: TabStripStoryProps) {
+function TabStrip({ tabs: initial, inChat, narrow }: TabStripStoryProps) {
   const [tabs, setTabs] = useState(initial);
   return (
-    <div className="tw-flex tw-size-full tw-flex-col">
-      <CopilotChatTabs
-        tabs={tabs}
-        onSelect={(key) => setTabs(tabs.map((tab) => ({ ...tab, active: tab.key === key })))}
-        onClose={(key) => setTabs(tabs.filter((tab) => tab.key !== key))}
-        onNewChat={inChat ? () => undefined : undefined}
-      />
-    </div>
+    <TooltipProvider>
+      <div className={cn("tw-flex tw-h-full tw-flex-col", narrow ? "tw-w-[400px]" : "tw-w-full")}>
+        <CopilotChatTabs
+          tabs={tabs}
+          onSelect={(key) => setTabs(tabs.map((tab) => ({ ...tab, active: tab.key === key })))}
+          onClose={(key) => setTabs(tabs.filter((tab) => tab.key !== key))}
+          onRename={(key, title) =>
+            setTabs(tabs.map((tab) => (tab.key === key ? { ...tab, title } : tab)))
+          }
+          onNewChat={inChat ? () => undefined : undefined}
+        />
+      </div>
+    </TooltipProvider>
   );
 }
 
@@ -94,6 +102,19 @@ export const ManyTabs: Story = {
       REVIEW,
       { ...REVIEW, key: "offsite", title: "Plan the offsite agenda", status: "idle" },
       { ...SOURCES, key: "kyoto", title: "Plan the Kyoto trip", status: "idle" },
+    ],
+  },
+};
+
+export const OverflowWithDot: Story = {
+  args: {
+    narrow: true,
+    tabs: [
+      { ...PRICING, active: false },
+      { ...SOURCES, status: "idle" },
+      LAUNCH,
+      REVIEW,
+      { ...PRICING, key: "offsite", title: "Plan the offsite agenda" },
     ],
   },
 };

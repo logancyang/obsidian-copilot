@@ -437,6 +437,12 @@ function CopilotHomeInternal({
     if (tab && findChatTab([tab], shownChatIds) === 0) focusInput();
     else if (item) openListedChat(item.id);
   };
+  const renameTab = (key: string, title: string) => {
+    const tab = chatTabs.find((ids) => ids[0] === key);
+    const item = tab?.map((id) => chatItemById.get(id)).find(Boolean);
+    if (item) void history.updateChatTitle(item.id, title);
+    else manager.renameSession(sessionId, title);
+  };
   const closeTab = (key: string) => {
     const index = tabItems.findIndex((tab) => tab.key === key);
     const neighbor = tabItems[index + 1] ?? tabItems[index - 1];
@@ -537,7 +543,12 @@ function CopilotHomeInternal({
                 onBack={goBack}
               />
             )}
-            <CopilotChatTabs tabs={tabItems} onSelect={openTab} onClose={closeTab} />
+            <CopilotChatTabs
+              tabs={tabItems}
+              onSelect={openTab}
+              onClose={closeTab}
+              onRename={renameTab}
+            />
           </>
         )
       }
@@ -609,6 +620,7 @@ function CopilotHomeInternal({
                 tabs={tabItems}
                 onSelect={openTab}
                 onClose={closeTab}
+                onRename={renameTab}
                 onNewChat={() => void startNewChat()}
               />
             ) : (
