@@ -320,17 +320,33 @@ function CopilotHomeInternal({
     },
     [focusOpenedChat, openChat]
   );
+  // Reading a chat can move it past its neighbors. Wait for the incoming chat to load before checking for a manual switch.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+  const lastMove = useRef<{ target: string; order: readonly string[] } | null>(null);
+  useLayoutEffect(() => {
+    const move = lastMove.current;
+    if (!isLanding && move && !manager.getSessionChatIds(sessionId).includes(move.target)) {
+      lastMove.current = null;
+    }
+  }, [manager, sessionId, isLanding]);
   // The popover can omit either neighbor, and a chat missing from history must not send the user back to the first row.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
   const moveChat = (direction: 1 | -1, checking: boolean) => {
     if (manager.getActiveSession() !== activeSession) return false;
     const ids = manager.getSessionChatIds(sessionId);
-    const { needYou, regular } = groupHomeChats(chatHistoryItems, chatData.live);
-    const ordered = [...needYou, ...regular];
-    const index = ordered.findIndex((chat) => ids.includes(chat.id));
-    const target = index < 0 ? undefined : ordered[index + direction];
+    const available = new Set(chatHistoryItems.map((chat) => chat.id));
+    let order = lastMove.current?.order;
+    if (!order || order.length !== available.size || order.some((id) => !available.has(id))) {
+      const { needYou, regular } = groupHomeChats(chatHistoryItems, chatData.live);
+      order = [...needYou, ...regular].map((chat) => chat.id);
+    }
+    const index = order.findIndex((id) => ids.includes(id));
+    const target = index < 0 ? undefined : order[index + direction];
     if (!target) return false;
-    if (!checking) openListedChat(target.id);
+    if (!checking) {
+      lastMove.current = { target, order };
+      openListedChat(target);
+    }
     return true;
   };
   const teammateBySlug = useMemo(

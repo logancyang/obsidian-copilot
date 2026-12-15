@@ -1322,6 +1322,102 @@ describe("CopilotHome", () => {
       expect(mockFocusInput).toHaveBeenCalledTimes(4);
     });
 
+    function navigateFrom(start: string) {
+      CHAT.chatIds = [start];
+      const { showChat } = renderHome(true);
+      const show = (id: string) => {
+        CHAT.chatIds = [id];
+        showChat(id, true);
+      };
+      const move = async (direction: "next" | "previous") => {
+        const available = chatEvents.navigateChat?.(direction, true);
+        expect(chatEvents.navigateChat?.(direction, false)).toBe(available);
+        if (!available) return "stop";
+        const id = mockOpenChat.mock.lastCall![0];
+        CHAT.chatIds = [];
+        showChat(id, false);
+        await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
+        HISTORY.chatHistoryItems = HISTORY.chatHistoryItems.map((chat) =>
+          chat.id === id ? { ...chat, unread: undefined, needsAttention: undefined } : chat
+        );
+        show(id);
+        return id;
+      };
+      return { move, show };
+    }
+
+    it.each([
+      ["A", "next", "previous", ["B", "C", "D", "stop", "C", "B", "A", "stop"]],
+      ["D", "previous", "next", ["C", "B", "A", "stop", "B", "C", "D", "stop"]],
+    ] as const)(
+      `visits each chat once starting at %s and retraces the order when opening B marks it read (${navigationIssue})`,
+      async (start, out, back, expected) => {
+        mockWaiting = new Set(["A"]);
+        HISTORY.chatHistoryItems = [
+          repliedChat("A", "Waiting", NOW),
+          { ...repliedChat("B", "Unread", NOW - 3 * HOUR), unread: true },
+          repliedChat("C", "Budget", NOW - HOUR),
+          repliedChat("D", "Trip", NOW - 2 * HOUR),
+        ];
+        const { move } = navigateFrom(start);
+        const visits = [];
+        for (const direction of [out, out, out, out, back, back, back, back]) {
+          visits.push(await move(direction));
+        }
+        expect(visits).toEqual(expected);
+      }
+    );
+
+    it(`still visits C when it needs attention while B is open (${navigationIssue})`, async () => {
+      HISTORY.chatHistoryItems = ["A", "B", "C", "D"].map((id, i) =>
+        repliedChat(id, id, NOW - i * HOUR)
+      );
+      const { move, show } = navigateFrom("A");
+      expect(await move("next")).toBe("B");
+      HISTORY.chatHistoryItems = HISTORY.chatHistoryItems.map((chat) =>
+        chat.id === "C" ? { ...chat, needsAttention: true } : chat
+      );
+      show("B");
+      expect([await move("next"), await move("next"), await move("next")]).toEqual([
+        "C",
+        "D",
+        "stop",
+      ]);
+    });
+
+    it(`resumes the live order after switching away and back outside the commands (${navigationIssue})`, async () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("A", "Budget", NOW),
+        repliedChat("B", "Trip", NOW - HOUR),
+        repliedChat("C", "Offsite", NOW - 2 * HOUR),
+      ];
+      const { move, show } = navigateFrom("A");
+      expect(await move("next")).toBe("B");
+      HISTORY.chatHistoryItems = HISTORY.chatHistoryItems.map((chat) =>
+        chat.id === "C" ? { ...chat, unread: true } : chat
+      );
+      show("A");
+      show("B");
+      expect(await move("next")).toBe("stop");
+      expect(await move("previous")).toBe("A");
+      expect(await move("previous")).toBe("C");
+    });
+
+    it(`updates the neighbors when a chat is replaced and stops if the current chat disappears (${navigationIssue})`, async () => {
+      const a = repliedChat("A", "Budget", NOW);
+      const b = repliedChat("B", "Trip", NOW - HOUR);
+      HISTORY.chatHistoryItems = [a, b, repliedChat("C", "Offsite", NOW - 2 * HOUR)];
+      const { move, show } = navigateFrom("A");
+      expect(await move("next")).toBe("B");
+      HISTORY.chatHistoryItems = [a, b, repliedChat("D", "Lunch", NOW - 3 * HOUR)];
+      show("B");
+      expect(await move("next")).toBe("D");
+      HISTORY.chatHistoryItems = [a, b];
+      show("D");
+      expect(await move("previous")).toBe("stop");
+      expect(await move("next")).toBe("stop");
+    });
+
     it.each([
       ["empty history", []],
       ["only the open chat", ["chats/pricing.md"]],
