@@ -334,11 +334,12 @@ function CopilotHomeInternal({
     [teammateBySlug]
   );
   const chatIds = manager.getSessionChatIds(sessionId);
+  const currentChat = chatHistoryItems.find((item) => chatIds.includes(item.id));
   const chatTitle =
     chatLabel ??
-    [...chatHistoryItems, ...archivedChatItems].find((item) => chatIds.includes(item.id))?.title ??
+    currentChat?.title ??
+    archivedChatItems.find((item) => chatIds.includes(item.id))?.title ??
     "";
-  const openChatIdsKey = chatIds.join("\n");
   const now = useMinuteNow();
   const [homeLayoutEl, setHomeLayoutEl] = useState<HTMLDivElement | null>(null);
   const candidates = useMemo(
@@ -355,12 +356,11 @@ function CopilotHomeInternal({
   const room = useHomeChatRoom(homeLayoutEl, history.historyLoaded && laidOut);
   const picks = useMemo(() => pickHomeChats({ ...candidates, room }), [candidates, room]);
   const homeChatCount = picks.needYou.length + picks.pinned.length + picks.recent.length;
-  const chatsCandidates = useMemo(
-    () => ({ ...candidates, leaveOut: new Set(openChatIdsKey.split("\n")) }),
-    [candidates, openChatIdsKey]
-  );
+  // The current row shows where the user is, but the button should only call attention to other chats.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
   const { needYouCount, anyRunning: othersRunning } = pickHomeChats({
-    ...chatsCandidates,
+    ...candidates,
+    leaveOut: new Set(chatIds),
     room: 0,
   });
   const chatTeammateSlug = activeSession?.agentSlug;
@@ -552,14 +552,18 @@ function CopilotHomeInternal({
                 chats={(closeList, room) => (
                   <CopilotChatBarChats
                     {...chatData}
-                    candidates={chatsCandidates}
+                    candidates={candidates}
+                    currentChatId={currentChat?.id}
                     room={room}
                     oneLine={oneLine}
                     getTeammate={getTeammate}
                     projectNamesById={projectNamesById}
                     onOpen={(id) => {
                       closeList();
-                      openListedChat(id);
+                      // Picking the current chat won't change sessions to trigger the usual input focus.
+                      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+                      if (id === currentChat?.id) focusInput();
+                      else openListedChat(id);
                     }}
                     onOpenAllChats={() => {
                       closeList();

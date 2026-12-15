@@ -31,6 +31,7 @@ export interface RecentChatCardTeammate {
 export interface RecentChatCardProps {
   item: ChatHistoryItem;
   status: SessionStatus;
+  current?: boolean;
   teammate?: RecentChatCardTeammate;
   projectName?: string;
   resolveImageSrc: (image: string) => string | undefined;
@@ -402,6 +403,7 @@ const ROOM_FOR_ACTIONS: Record<2 | 3, { open: string; atRest: string }> = {
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
+  current,
   teammate,
   projectName,
   resolveImageSrc,
@@ -455,6 +457,10 @@ export const RecentChatCard = memo(function RecentChatCard({
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
         oneLine && !onHome && "tw-rounded-[6px]",
+        // The current chat needs a marker distinct from hover and multi-selection, even when its actions show.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+        current &&
+          "tw-bg-interactive-accent-hsl/10 tw-shadow-[inset_3px_0_0_var(--interactive-accent)]",
         menuOpen && "tw-bg-modifier-hover",
         selected && SELECTED_CHAT_ROW_CLASS
       )}
@@ -465,6 +471,7 @@ export const RecentChatCard = memo(function RecentChatCard({
     >
       <button
         ref={openRef}
+        aria-current={current || undefined}
         type="button"
         aria-describedby={teammateNameId}
         onClick={(event) => {

@@ -17,6 +17,7 @@ export interface HomeChatPickInput {
   room: number;
   leaveOut: ReadonlySet<string>;
   archivedCount: number;
+  currentChatId?: string;
 }
 
 export interface HomeChatPicks {
@@ -42,6 +43,7 @@ export function pickHomeChats({
   room,
   leaveOut,
   archivedCount,
+  currentChatId,
 }: HomeChatPickInput): HomeChatPicks {
   const { needYou, regular } = groupHomeChats(
     items.filter((item) => !leaveOut.has(item.id)),
@@ -58,18 +60,25 @@ export function pickHomeChats({
       ? inPlay
       : [...inPlay, ...unpinned.filter((item) => !inPlay.includes(item)).slice(0, fill)];
   const running = (item: ChatHistoryItem) => live.running.has(item.id);
-  // Chats shows a spinner while another chat runs, so a running chat takes the room before the idle ones and the list
-  // it opens always shows one. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+  // The spinner on Chats points to work in progress, so responding chats get priority over idle ones.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
   const shown = new Set(
     [...pinned, ...recent]
       .sort((a, b) => Number(running(b)) - Number(running(a)))
       .slice(0, Math.max(0, room - needYou.length))
   );
+  const visibleRecent = recent.filter((item) => shown.has(item));
+  // A chat opened far down in All chats needs a visible marker without displacing pinned or attention rows.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+  if (currentChatId && visibleRecent.length > 0) {
+    const current = unpinned.find((item) => item.id === currentChatId);
+    if (current && !shown.has(current)) visibleRecent[visibleRecent.length - 1] = current;
+  }
   return {
     needYou: orEmpty(needYou.slice(0, Math.max(0, room))),
     needYouCount: needYou.length,
     pinned: orEmpty(pinned.filter((item) => shown.has(item))),
-    recent: orEmpty(recent.filter((item) => shown.has(item))),
+    recent: orEmpty(visibleRecent),
     anyRunning: regular.some(running),
     showAllChats: items.length > 0 || archivedCount > 0,
   };

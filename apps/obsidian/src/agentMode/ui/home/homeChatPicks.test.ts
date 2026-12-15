@@ -243,6 +243,23 @@ describe("homeChatPicks", () => {
       expect(ids(roomForAll.recent)).toEqual(["recent", "busy-for-days"]);
     });
 
+    it("keeps a visible current chat in place and uses only the last Recent slot for one below the cutoff (https://github.com/Brevilabs/obsidian-copilot-private/issues/1161)", () => {
+      const items = [
+        chat("first", NOW),
+        chat("second", NOW - HOUR),
+        chat("third", NOW - 2 * HOUR),
+        chat("old", NOW - 6 * DAY),
+        chat("archived", NOW, { archivedAt: NOW }),
+      ];
+      const visible = (currentChatId: string) =>
+        ids(pick(items, { room: 3, currentChatId }).recent);
+
+      expect(visible("second")).toEqual(["first", "second", "third"]);
+      expect(visible("old")).toEqual(["first", "second", "old"]);
+      expect(visible("archived")).toEqual(["first", "second", "third"]);
+      expect(visible("missing")).toEqual(["first", "second", "third"]);
+    });
+
     it(`tells whether a chat it lists is running, which a chat left out, an archived chat and a chat waiting on the user never are (${ISSUE_1136})`, () => {
       const items = [
         chat("open", NOW - HOUR),

@@ -35,6 +35,15 @@ function chat(id: string, minutesAgo: number, overrides: Partial<ChatHistoryItem
   } satisfies ChatHistoryItem;
 }
 
+const PRICING = chat("pricing", 90, {
+  title: "Pricing page copy",
+  agent: "coco",
+  reply: {
+    kind: "reply",
+    text: "Lead with the annual plan and move the comparison table below the fold.",
+    images: [],
+  },
+});
 const LAUNCH = chat("launch", 3, {
   title: "Launch post for the annual plan",
   agent: "coco",
@@ -67,7 +76,15 @@ const CHECKLIST = chat("checklist", 60 * 24 * 14, {
   projectId: "fall",
   pinnedAt: Date.now() - MINUTE,
 });
-const ROADMAP = chat("roadmap", 60 * 3, { title: "Push back on the Q1 roadmap", agent: "maya" });
+const ROADMAP = chat("roadmap", 60 * 3, {
+  title: "Push back on the Q1 roadmap",
+  agent: "maya",
+  reply: {
+    kind: "reply",
+    text: "Move search to Q2 so the team can finish onboarding first. I added the revised dates and the trade-offs to the planning note.",
+    images: [],
+  },
+});
 const OFFSITE = chat("offsite", 60 * 8, {
   title: "Plan the offsite agenda",
   agent: "maya",
@@ -106,28 +123,41 @@ interface ChatStoryProps extends Omit<
   "needYouCount" | "othersRunning" | "chats"
 > {
   otherChats: readonly ChatHistoryItem[];
+  currentChat: ChatHistoryItem;
   waiting: readonly string[];
   running: readonly string[];
   listOpen: boolean;
   oneLine: boolean;
 }
 
-function ChatStory({ otherChats, waiting, running, listOpen, oneLine, ...bar }: ChatStoryProps) {
+function ChatStory({
+  currentChat,
+  otherChats,
+  waiting,
+  running,
+  listOpen,
+  oneLine,
+  ...bar
+}: ChatStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (listOpen) ref.current?.querySelector<HTMLElement>("[aria-haspopup=dialog]")?.click();
   }, [listOpen]);
   const candidates = useMemo(
     () => ({
-      items: otherChats,
+      items: [currentChat, ...otherChats],
       live: { waiting: new Set(waiting), running: new Set(running), attention: NONE },
       nowMs: Date.now(),
       leaveOut: NONE,
       archivedCount: 0,
     }),
-    [otherChats, waiting, running]
+    [currentChat, otherChats, waiting, running]
   );
-  const { needYouCount, anyRunning } = pickHomeChats({ ...candidates, room: 0 });
+  const { needYouCount, anyRunning } = pickHomeChats({
+    ...candidates,
+    leaveOut: new Set([currentChat.id]),
+    room: 0,
+  });
   return (
     <div ref={ref} className="tw-relative tw-flex tw-size-full tw-flex-col">
       <CopilotChatBar
@@ -137,6 +167,7 @@ function ChatStory({ otherChats, waiting, running, listOpen, oneLine, ...bar }: 
         chats={(closeList, room) => (
           <CopilotChatBarChats
             candidates={candidates}
+            currentChatId={currentChat.id}
             room={room}
             oneLine={oneLine}
             live={candidates.live}
@@ -172,7 +203,8 @@ const meta = {
   title: "Agent Mode/Copilot Home/Chat top bar",
   component: ChatStory,
   args: {
-    title: "Pricing page copy",
+    title: PRICING.title,
+    currentChat: PRICING,
     backendId: "claude",
     teammate: TEAMMATES.coco,
     onBack: () => undefined,
@@ -191,7 +223,8 @@ type Story = StoryObj<ChatStoryProps>;
 
 export const CopilotChat: Story = {
   args: {
-    title: "Weekly review template",
+    title: WEEKLY.title,
+    currentChat: WEEKLY,
     teammate: undefined,
     otherChats: [NEWSLETTER],
     running: [],
@@ -226,7 +259,20 @@ export const ListOpenTallPane: Story = {
 };
 
 export const ListOpenShortPane: Story = {
-  args: { listOpen: true, oneLine: true },
+  args: { otherChats: [NEWSLETTER, ROADMAP, WEEKLY], waiting: [], listOpen: true, oneLine: true },
+};
+
+export const CurrentChatFarDown: Story = {
+  args: {
+    currentChat: chat("pricing", 24 * 60, {
+      title: PRICING.title,
+      agent: PRICING.agent,
+      reply: PRICING.reply,
+    }),
+    otherChats: [INTERVIEW, NEWSLETTER, ROADMAP, WEEKLY, ...MORE_RECENT],
+    waiting: [],
+    listOpen: true,
+  },
 };
 
 export const ShortPaneWithRecentChat: Story = {

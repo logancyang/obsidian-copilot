@@ -53,8 +53,11 @@ export function useHomeChatRoom(layout: HTMLElement | null, chats: unknown): num
       ? measured.room
       : Number.POSITIVE_INFINITY;
   useLayoutEffect(() => {
-    if (!layout || room !== Number.POSITIVE_INFINITY) return;
-    setMeasured({ chats, resizes, room: fittingChatCount(layout) });
+    if (!layout) return;
+    // A responding chat can replace a shorter pinned row after the first count and push All chats out of reach.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+    const fitting = fittingChatCount(layout);
+    if (fitting < room) setMeasured({ chats, resizes, room: fitting });
   }, [layout, room, chats, resizes]);
   return room;
 }

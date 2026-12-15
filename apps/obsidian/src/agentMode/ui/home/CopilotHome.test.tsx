@@ -248,6 +248,7 @@ let mockWaiting = NO_IDS;
 const mockShutDownChats = jest.fn(async (_ids: ReadonlySet<string>) => {});
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
+const ISSUE_1161 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1161";
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const HOUR = 60 * 60_000;
 
@@ -1313,7 +1314,7 @@ describe("CopilotHome", () => {
       closeChats();
     });
 
-    it(`lists under Chats the home's list by the home's rule, leaving out the open chat: the chats that need the user under "2 need you", then Pinned, then Recent, then All chats, with no archived chat and no Archive (${ISSUE_1136})`, async () => {
+    it(`keeps the current chat in its group while the Chats button counts only other chats and archived chats stay hidden (${ISSUE_1161})`, async () => {
       listOtherChats();
       HISTORY.chatHistoryItems.push(
         listedChat({ id: "chats/guide.md", title: "Interview guide", pinnedAt: NOW })
@@ -1328,19 +1329,54 @@ describe("CopilotHome", () => {
             .getByRole("region", { name })
             .querySelectorAll("[data-recent-chat-card] > button .tw-truncate")
         ).map((title) => title.textContent);
-      expect(titles("2 need you")).toEqual(["Launch plan", "Q3 budget"]);
+      expect(titles("3 need you")).toEqual(["Pricing page copy", "Launch plan", "Q3 budget"]);
       expect(titles("Pinned")).toEqual(["Interview guide"]);
       expect(titles("Recent")).toEqual(["Meeting notes"]);
       expect(list.getAllByRole("button").at(-1)).toBe(
         list.getByRole("button", { name: "All chats" })
       );
-      expect(list.queryByText("Pricing page copy")).toBeNull();
+      expect(list.getByRole("button", { current: true })).toBe(
+        list.getByText("Pricing page copy").closest("button")
+      );
+      expect(chatsButton().textContent).toBe("Chats2 need you");
       expect(list.queryByText("Hand archived")).toBeNull();
       expect(list.queryByRole("button", { name: "Archive" })).toBeNull();
       closeChats();
     });
 
-    it(`lists the other chats under Chats on one line too in a pane shorter than 600px (${ISSUE_1136})`, async () => {
+    it(`moves the current marker through three chats on repeated switches without changing their order or previews (${ISSUE_1161})`, async () => {
+      const items = ["Pricing", "Launch", "Budget"].map((title, index) =>
+        listedChat({
+          id: `chats/${title.toLowerCase()}.md`,
+          title,
+          lastMessageAt: NOW - index * HOUR,
+          reply: { kind: "reply", text: `${title} is ready.`, images: [] },
+        })
+      );
+      HISTORY.chatHistoryItems = items;
+      const { showChat } = renderHome(true);
+      for (const [index, item] of items.entries()) {
+        const list = await openChats();
+        const recent = within(list.getByRole("region", { name: "Recent" }));
+        expect(recent.getAllByText(/is ready\./).map((line) => line.textContent)).toEqual([
+          "Pricing is ready.",
+          "Launch is ready.",
+          "Budget is ready.",
+        ]);
+        expect(list.getByRole("button", { current: true })).toBe(
+          recent.getByText(item.title).closest("button")
+        );
+        const next = items[(index + 1) % items.length];
+        fireEvent.click(recent.getByText(next.title));
+        expect(mockOpenChat).toHaveBeenLastCalledWith(next.id);
+        await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
+        CHAT.chatIds = [next.id];
+        showChat(next.id);
+        expect(screen.queryByRole("dialog")).toBeNull();
+      }
+    });
+
+    it(`keeps chats needing the user compact below 600px (${ISSUE_1136})`, async () => {
       listOtherChats();
       paneHeight = 400;
       renderHome(true);
@@ -1486,13 +1522,18 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it(`shows no count on Chats and says No other chats when the open chat is the only listed one (${ISSUE_1136})`, async () => {
-      HISTORY.chatHistoryItems = [listedChat({ id: "chats/pricing.md", title: "Pricing" })];
+    it(`recognizes the current chat by either ID and returns focus without reloading it when picked (${ISSUE_1161})`, async () => {
+      CHAT.chatIds = ["chats/pricing.md", "copilot-agent-session://claude/pricing"];
+      HISTORY.chatHistoryItems = [listedChat({ id: CHAT.chatIds[1], title: "Pricing" })];
+      mockRunning = new Set(CHAT.chatIds);
       renderHome(true);
 
       expect(chatsButton().textContent).toBe("Chats");
-      expect((await openChats()).getByText("No other chats")).toBeTruthy();
-      closeChats();
+      const list = await openChats();
+      fireEvent.click(list.getByRole("button", { current: true, name: /Pricing.*Responding/ }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(mockOpenChat).not.toHaveBeenCalled();
+      expect(mockFocusInput).toHaveBeenCalledTimes(1);
     });
 
     const COCO_AND_MAYA = {

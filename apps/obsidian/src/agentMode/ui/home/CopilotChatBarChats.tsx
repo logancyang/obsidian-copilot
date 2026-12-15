@@ -6,16 +6,14 @@ import React, { useCallback, useMemo, useRef } from "react";
 
 export interface CopilotChatBarChatsProps extends Omit<
   CopilotHomeChatsProps,
-  "items" | "picks" | "onFocusLost" | "oneLine"
+  "items" | "picks" | "onFocusLost" | "oneLine" | "showRecentPreviews"
 > {
-  candidates: Omit<HomeChatPickInput, "room">;
+  candidates: Omit<HomeChatPickInput, "room" | "currentChatId">;
   room: HTMLElement | null;
   oneLine: boolean;
   onOpenAllChats: () => void;
 }
 
-// The Chats list in a chat is the home's list by the home's rule, with the open chat left out and the room under the
-// chat's top bar as its room. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
 export function CopilotChatBarChats({
   candidates,
   room,
@@ -24,11 +22,15 @@ export function CopilotChatBarChats({
   ...chats
 }: CopilotChatBarChatsProps): React.ReactElement {
   const allChatsRef = useRef<HTMLButtonElement>(null);
-  const laidOut = useMemo(() => ({ candidates, oneLine }), [candidates, oneLine]);
+  const { currentChatId } = chats;
+  const laidOut = useMemo(
+    () => ({ candidates, oneLine, currentChatId }),
+    [candidates, oneLine, currentChatId]
+  );
   const fitting = useHomeChatRoom(room, laidOut);
   const picks = useMemo(
-    () => pickHomeChats({ ...candidates, room: fitting }),
-    [candidates, fitting]
+    () => pickHomeChats({ ...candidates, room: fitting, currentChatId }),
+    [candidates, fitting, currentChatId]
   );
   const focusAllChats = useCallback(() => allChatsRef.current?.focus(), []);
   // A short pane can fit All chats alone even with other chats available. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
@@ -38,7 +40,15 @@ export function CopilotChatBarChats({
   return (
     <div className="tw-flex tw-flex-col tw-px-3">
       {listed ? (
-        <CopilotHomeChats {...chats} picks={picks} oneLine={oneLine} onFocusLost={focusAllChats} />
+        // A title alone gives little context when switching chats, even in a short pane.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+        <CopilotHomeChats
+          {...chats}
+          picks={picks}
+          oneLine={oneLine}
+          showRecentPreviews
+          onFocusLost={focusAllChats}
+        />
       ) : (
         <p className="tw-m-0 tw-px-1 tw-py-1.5 tw-text-ui-small tw-text-muted">No other chats</p>
       )}

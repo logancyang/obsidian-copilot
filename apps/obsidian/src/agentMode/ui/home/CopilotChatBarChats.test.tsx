@@ -11,12 +11,15 @@ import { App } from "obsidian";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
+const ACTIVITY_CARD = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1060";
+const ISSUE_1161 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1161";
 const NONE: ReadonlySet<string> = new Set();
 const NO_LIVE = { waiting: NONE, running: NONE, attention: NONE };
 const HOUR = 3_600_000;
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const CARD_PX = 100;
 let cardPx = CARD_PX;
+let lastCardExtraPx = 0;
 const BELOW_CHATS_PX = 60;
 
 function chat(id: string, hoursAgo: number, overrides: Partial<ChatHistoryItem> = {}) {
@@ -65,7 +68,7 @@ function roomOfHeight(height: number): HTMLElement {
   document.body.append(room);
   Object.defineProperty(room, "clientHeight", { get: () => height });
   Object.defineProperty(room, "scrollHeight", {
-    get: () => Math.max(height, cards(room).length * cardPx + BELOW_CHATS_PX),
+    get: () => Math.max(height, cards(room).length * cardPx + lastCardExtraPx + BELOW_CHATS_PX),
   });
   return room;
 }
@@ -118,10 +121,12 @@ describe("CopilotChatBarChats", () => {
     jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element
     ) {
-      const index = cards().indexOf(this as HTMLElement);
+      const rows = cards();
+      const index = rows.indexOf(this as HTMLElement);
+      const extra = index === rows.length - 1 ? lastCardExtraPx : 0;
       return index === -1
         ? realRect.call(this)
-        : ({ top: cardPx * index, bottom: cardPx * (index + 1) } as DOMRect);
+        : ({ top: cardPx * index, bottom: cardPx * (index + 1) + extra } as DOMRect);
     });
   });
 
@@ -130,27 +135,35 @@ describe("CopilotChatBarChats", () => {
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
     observers.length = 0;
     cardPx = CARD_PX;
+    lastCardExtraPx = 0;
     document.body.innerHTML = "";
   });
 
   describe("CopilotChatBarChats()", () => {
-    it(`lists the other chats by the home's rule: those that need the user as tinted cards under "N need you", then Pinned and Recent as one-line rows, then the All chats link, leaving out the open chat (${ISSUE})`, () => {
+    it(`shows each Recent preview and keeps the current pinned chat in its compact row (${ACTIVITY_CARD}, ${ISSUE_1161})`, () => {
       const items = [
-        chat("open", 1, { unread: true }),
         chat("launch", 2, {
           unread: true,
           reply: { kind: "reply", text: "Two headlines.", images: [] },
         }),
-        chat("interview", 120, { pinnedAt: NOW }),
-        chat("roadmap", 3),
-        chat("offsite", 5),
+        chat("interview", 120, {
+          pinnedAt: NOW,
+          reply: { kind: "reply", text: "The guide is ready.", images: [] },
+        }),
+        chat("roadmap", 3, {
+          reply: { kind: "reply", text: "Move search to Q2.", images: [] },
+        }),
+        chat("offsite", 5, {
+          reply: { kind: "reply", text: "We have ten seats.", images: [] },
+        }),
       ];
       renderChats({
+        currentChatId: "chats/interview.md",
         candidates: {
           items,
           live: NO_LIVE,
           nowMs: NOW,
-          leaveOut: new Set(["chats/open.md"]),
+          leaveOut: NONE,
           archivedCount: 0,
         },
       });
@@ -160,11 +173,18 @@ describe("CopilotChatBarChats", () => {
       expect(within(needYou).getByText("Two headlines.")).toBeTruthy();
       expect(needYou.querySelector("[data-chat-tile]")).not.toBeNull();
       expect(cardTitles(screen.getByRole("region", { name: "Pinned" }))).toEqual(["interview"]);
-      expect(cardTitles(screen.getByRole("region", { name: "Recent" }))).toEqual([
-        "roadmap",
-        "offsite",
-      ]);
-      expect(cardTitles()).not.toContain("open");
+      expect(screen.queryByText("The guide is ready.")).toBeNull();
+      const recent = screen.getByRole("region", { name: "Recent" });
+      expect(cardTitles(recent)).toEqual(["roadmap", "offsite"]);
+      expect(
+        within(recent).getByRole("button", { name: /roadmap.*Move search to Q2/ })
+      ).toBeTruthy();
+      expect(
+        within(recent).getByRole("button", { name: /offsite.*We have ten seats/ })
+      ).toBeTruthy();
+      expect(screen.getByRole("button", { current: true })).toBe(
+        screen.getByText("interview").closest("button")
+      );
       const buttons = screen.getAllByRole("button");
       expect(buttons.at(-1)).toBe(screen.getByRole("button", { name: "All chats" }));
     });
@@ -191,7 +211,9 @@ describe("CopilotChatBarChats", () => {
       const items = [
         chat("pinned", 1, { pinnedAt: NOW }),
         chat("newer", 2),
-        chat("busy-for-days", 120),
+        chat("busy-for-days", 120, {
+          reply: { kind: "reply", text: "Three notes left.", images: [] },
+        }),
       ];
       const live = { ...NO_LIVE, running: new Set(["chats/busy-for-days.md"]) };
       renderChats({
@@ -203,6 +225,29 @@ describe("CopilotChatBarChats", () => {
       expect(cardTitles()).toEqual(["pinned", "busy-for-days"]);
       const busy = cards().find((card) => card.textContent?.includes("busy-for-days"))!;
       expect(within(busy).getByText("Responding")).toBeTruthy();
+      expect(within(busy).getByText("Three notes left.")).toBeTruthy();
+    });
+
+    it(`keeps All chats in reach when a taller responding card takes a compact pinned row's place (${ISSUE})`, () => {
+      const items = [
+        chat("first", 1, { pinnedAt: NOW }),
+        chat("second", 2, { pinnedAt: NOW - HOUR }),
+        chat("busy", 3, {
+          reply: { kind: "reply", text: "Three notes left.", images: [] },
+        }),
+      ];
+      const live = { ...NO_LIVE, running: new Set(["chats/busy.md"]) };
+      lastCardExtraPx = 50;
+      const room = roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX);
+      renderChats({
+        candidates: { items, live, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+        live,
+        room,
+      });
+
+      expect(cardTitles()).toEqual(["busy"]);
+      expect(screen.getByText("Responding")).toBeTruthy();
+      expect(room.scrollHeight).toBeLessThanOrEqual(room.clientHeight);
     });
 
     it(`counts again when its chats grow in a room of the same height, as after a larger font, and settles on the chats that fit (${ISSUE})`, () => {
@@ -226,11 +271,14 @@ describe("CopilotChatBarChats", () => {
       expect(screen.getByRole("region", { name: "2 need you" })).toBeTruthy();
     });
 
-    it(`draws every chat as a one-line row, those that need the user included, in a pane shorter than 600px (${ISSUE})`, () => {
+    it(`keeps the Recent preview in a pane shorter than 600px while chats needing the user stay compact (${ACTIVITY_CARD})`, () => {
       const items = [
         chat("launch", 2, {
           unread: true,
           reply: { kind: "reply", text: "Two headlines.", images: [] },
+        }),
+        chat("roadmap", 3, {
+          reply: { kind: "reply", text: "Move search to Q2.", images: [] },
         }),
       ];
       renderChats({
@@ -240,18 +288,64 @@ describe("CopilotChatBarChats", () => {
 
       expect(cardTitles(screen.getByRole("region", { name: "1 needs you" }))).toEqual(["launch"]);
       expect(screen.queryByText("Two headlines.")).toBeNull();
+      expect(cardTitles(screen.getByRole("region", { name: "Recent" }))).toEqual(["roadmap"]);
+      expect(screen.getByText("Move search to Q2.")).toBeTruthy();
     });
 
-    it(`says No other chats when the open chat is the only one, and still offers All chats (${ISSUE})`, () => {
-      renderChats({
-        candidates: {
-          items: [chat("open", 1)],
-          live: NO_LIVE,
-          nowMs: NOW,
-          leaveOut: new Set(["chats/open.md"]),
-          archivedCount: 0,
-        },
-      });
+    it.each([6, 120])(
+      `replaces only the last visible Recent card with the current chat from %i hours ago above All chats (${ISSUE_1161})`,
+      (hours) => {
+        const current = chat("current", hours, {
+          reply: { kind: "reply", text: "Here are the dates.", images: [] },
+        });
+        const items = [
+          chat("unread", 1, { unread: true }),
+          chat("pinned", 2, { pinnedAt: NOW }),
+          chat("newest", 3),
+          chat("next", 4),
+          chat("older", 5),
+          current,
+        ];
+        const props = {
+          currentChatId: current.id,
+          candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+          room: roomOfHeight(4 * CARD_PX + BELOW_CHATS_PX),
+          oneLine: true,
+        };
+        renderChats(props);
+
+        expect(cardTitles()).toEqual(["unread", "pinned", "newest", "current"]);
+        const recent = screen.getByRole("region", { name: "Recent" });
+        expect(within(recent).getByRole("button", { current: true }).textContent).toContain(
+          "Here are the dates."
+        );
+        expect(screen.getAllByRole("button").at(-1)).toBe(
+          screen.getByRole("button", { name: "All chats" })
+        );
+        expect(props.room.scrollHeight).toBeLessThanOrEqual(props.room.clientHeight);
+      }
+    );
+
+    it(`leaves attention and pinned rows intact when there is no Recent slot for the current chat (${ISSUE_1161})`, () => {
+      const current = chat("current", 3);
+      const items = [
+        chat("unread", 1, { unread: true }),
+        chat("pinned", 2, { pinnedAt: NOW }),
+        current,
+      ];
+      const props = {
+        currentChatId: current.id,
+        candidates: { items, live: NO_LIVE, nowMs: NOW, leaveOut: NONE, archivedCount: 0 },
+        room: roomOfHeight(2 * CARD_PX + BELOW_CHATS_PX),
+      };
+      renderChats(props);
+
+      expect(cardTitles()).toEqual(["unread", "pinned"]);
+      expect(screen.queryByRole("button", { current: true })).toBeNull();
+    });
+
+    it(`says No other chats for an empty history and still offers All chats (${ISSUE})`, () => {
+      renderChats({});
 
       expect(screen.getByText("No other chats")).toBeTruthy();
       expect(cards()).toHaveLength(0);
@@ -276,10 +370,14 @@ describe("CopilotChatBarChats", () => {
       expect(screen.getByRole("button", { name: "All chats" })).toBeTruthy();
     });
 
-    it(`opens a chat it lists and opens All chats from its link (${ISSUE})`, () => {
+    it(`opens a chat from its message preview and All chats from its link (${ISSUE})`, () => {
       const { onOpen, onOpenAllChats } = renderChats({
         candidates: {
-          items: [chat("roadmap", 3)],
+          items: [
+            chat("roadmap", 3, {
+              reply: { kind: "reply", text: "The milestones are ready.", images: [] },
+            }),
+          ],
           live: NO_LIVE,
           nowMs: NOW,
           leaveOut: NONE,
@@ -287,7 +385,7 @@ describe("CopilotChatBarChats", () => {
         },
       });
 
-      fireEvent.click(screen.getByRole("button", { name: /roadmap/ }));
+      fireEvent.click(screen.getByText("The milestones are ready."));
       expect(onOpen).toHaveBeenCalledWith("chats/roadmap.md");
 
       fireEvent.click(screen.getByRole("button", { name: "All chats" }));

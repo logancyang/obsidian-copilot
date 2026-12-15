@@ -51,6 +51,8 @@ export interface CopilotHomeChatsProps {
   onMarkRead: (id: string) => void;
   onFocusLost: () => void;
   oneLine?: boolean;
+  showRecentPreviews?: boolean;
+  currentChatId?: string;
 }
 
 const STEP = 50;
@@ -250,6 +252,8 @@ export function CopilotHomeChats({
   onMarkRead,
   onFocusLost,
   oneLine: paneIsShort = false,
+  showRecentPreviews = false,
+  currentChatId,
 }: CopilotHomeChatsProps): React.ReactElement | null {
   const headingId = useId();
   const pinnedHeadingId = useId();
@@ -324,6 +328,7 @@ export function CopilotHomeChats({
       key={item.id}
       item={item}
       status={homeChatStatus(item, live)}
+      current={item.id === currentChatId}
       teammate={getTeammate(item)}
       projectName={item.projectId ? projectNamesById[item.projectId] : undefined}
       resolveImageSrc={resolveImageSrc}
@@ -360,13 +365,18 @@ export function CopilotHomeChats({
     </div>
   );
   if (picks) {
-    const rowGroup = (id: string, label: string, chats: readonly ChatHistoryItem[]) =>
+    const rowGroup = (
+      id: string,
+      label: string,
+      chats: readonly ChatHistoryItem[],
+      compact: boolean
+    ) =>
       chats.length > 0 && (
         <section aria-labelledby={id} className="tw-flex tw-flex-col">
           <div id={id} className={cn(GROUP_LABEL_CLASS, oneLine && SHORT_GROUP_LABEL_CLASS)}>
             {label}
           </div>
-          {chats.map((item) => renderCard(item, true))}
+          {chats.map((item) => renderCard(item, compact))}
         </section>
       );
     return (
@@ -396,8 +406,8 @@ export function CopilotHomeChats({
               </div>
             </section>
           )}
-          {rowGroup(pinnedHeadingId, "Pinned", picks.pinned)}
-          {rowGroup(recentHeadingId, "Recent", picks.recent)}
+          {rowGroup(pinnedHeadingId, "Pinned", picks.pinned, true)}
+          {rowGroup(recentHeadingId, "Recent", picks.recent, !showRecentPreviews)}
         </div>
       </TooltipProvider>
     );
