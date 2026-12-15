@@ -39,8 +39,17 @@ function hasDot(element: HTMLElement): boolean {
 
 describe("CopilotChatTabs", () => {
   beforeAll(() => installRadixMenuPolyfills());
-  beforeEach(() => stripWidth(1000));
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => {
+    stripWidth(1000);
+    (window as { ResizeObserver?: unknown }).ResizeObserver = jest.fn(() => ({
+      observe: jest.fn(),
+      disconnect: jest.fn(),
+    }));
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+  });
 
   describe("CopilotChatTabs()", () => {
     it(`shows one tab per chat, in order, with the open chat's tab selected and a spinner on a responding chat (${ISSUE_1162})`, () => {

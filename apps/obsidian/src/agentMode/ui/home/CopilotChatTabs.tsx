@@ -64,7 +64,6 @@ export function CopilotChatTabs({
       setStripWidth((currentWidth) => (currentWidth === nextWidth ? currentWidth : nextWidth));
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(strip);
     return () => ro.disconnect();
