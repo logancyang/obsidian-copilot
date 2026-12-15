@@ -17,6 +17,7 @@ jest.mock("@/utils/desktopRuntime", () => ({
 
 const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/833";
 const ISSUE_1032 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1032";
+const ISSUE_4833 = "https://github.com/logancyang/obsidian-copilot/issues/4833";
 
 function processResult(update: Partial<ObsidianCliProcessResult> = {}): ObsidianCliProcessResult {
   return {
@@ -73,6 +74,38 @@ describe("obsidianCliTool", () => {
         "path=Projects/Plan.md",
         "format=json",
       ]);
+    });
+
+    it("reads a Markdown note even when its name contains .pdf", async () => {
+      const { call } = setup(processResult({ stdout: "# Report\n" }));
+
+      await expect(call({ args: ["read", "path=Reports/summary.pdf.md"] })).resolves.toEqual({
+        text: "# Report",
+        isError: false,
+      });
+    });
+
+    it.each(["path=Reports/Q1.pdf", 'file="Annual report.PDF"'])(
+      `rejects read %s before raw PDF bytes reach the chat (${ISSUE_4833})`,
+      async (target) => {
+        const { call, run } = setup(processResult({ stdout: "%PDF-1.7\n".padEnd(32_001, "x") }));
+
+        await expect(call({ args: ["read", target] })).resolves.toEqual({
+          text: "The Obsidian CLI read command cannot extract text from PDFs. Use a PDF reader instead.",
+          isError: true,
+        });
+        expect(run).not.toHaveBeenCalled();
+      }
+    );
+
+    it("still runs other commands that target PDFs", async () => {
+      const { call, run } = setup(processResult({ stdout: "Notes/A.md" }));
+
+      await expect(call({ args: ["backlinks", "path=Report.pdf"] })).resolves.toEqual({
+        text: "Notes/A.md",
+        isError: false,
+      });
+      expect(run).toHaveBeenCalled();
     });
 
     it("reports a command with no output as such instead of an empty reply", async () => {
