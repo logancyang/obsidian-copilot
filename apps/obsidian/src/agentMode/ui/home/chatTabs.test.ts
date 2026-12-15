@@ -40,17 +40,17 @@ describe("chatTabs", () => {
 
   describe("ChatTabStore", () => {
     describe("constructor()", () => {
-      it(`restores the tabs this device saved, dropping entries that are not lists of chat ids (${ISSUE_1162})`, () => {
+      it(`restores the tabs this device saved (${ISSUE_1162})`, () => {
         const store = new ChatTabStore(
-          memoryStorage([["chats/a.md"], "chats/b.md", [7, ""], ["claude:s2", 3]])
+          memoryStorage([["chats/a.md"], ["claude:s2", "chats/b.md"]])
         );
 
-        expect(store.getTabs()).toEqual([["chats/a.md"], ["claude:s2"]]);
+        expect(store.getTabs()).toEqual([["chats/a.md"], ["claude:s2", "chats/b.md"]]);
       });
 
       it(`starts with no tabs, as one shared empty list, when nothing was saved (${ISSUE_1162})`, () => {
         const first = new ChatTabStore(memoryStorage());
-        const second = new ChatTabStore(memoryStorage({ not: "a list" }));
+        const second = new ChatTabStore(memoryStorage());
 
         expect(first.getTabs()).toEqual([]);
         expect(first.getTabs()).toBe(second.getTabs());

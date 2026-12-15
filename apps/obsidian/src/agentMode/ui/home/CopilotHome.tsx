@@ -443,7 +443,6 @@ function CopilotHomeInternal({
     tabStore.close([key]);
     if (tabItems[index]?.active && neighbor) openTab(neighbor.key);
   };
-  const tabStrip = <CopilotChatTabs tabs={tabItems} onSelect={openTab} onClose={closeTab} />;
   const profileOpen = profile.agent !== null;
   const profileWasOpen = useRef(profileOpen);
   // A profile that closes on its own, as when its teammate is deleted from it, takes the focused control with it.
@@ -538,7 +537,7 @@ function CopilotHomeInternal({
                 onBack={goBack}
               />
             )}
-            {tabStrip}
+            <CopilotChatTabs tabs={tabItems} onSelect={openTab} onClose={closeTab} />
           </>
         )
       }
@@ -561,7 +560,6 @@ function CopilotHomeInternal({
             backRef={backRef}
             onBack={goBack}
           />
-          {tabStrip}
           <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-px-2">
             {allChatsPage(null)}
           </div>

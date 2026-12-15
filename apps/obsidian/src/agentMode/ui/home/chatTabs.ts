@@ -11,18 +11,6 @@ type TabStorage = Pick<
 
 const NO_TABS: readonly ChatTab[] = Object.freeze([]);
 
-function readTabs(stored: unknown): readonly ChatTab[] {
-  if (!Array.isArray(stored)) return NO_TABS;
-  const tabs = stored
-    .map((tab: unknown) =>
-      Array.isArray(tab)
-        ? tab.filter((id): id is string => typeof id === "string" && id !== "")
-        : []
-    )
-    .filter((tab) => tab.length > 0);
-  return tabs.length > 0 ? tabs : NO_TABS;
-}
-
 export function findChatTab(tabs: readonly ChatTab[], chatIds: readonly string[]): number {
   return tabs.findIndex((tab) => tab.some((id) => chatIds.includes(id)));
 }
@@ -32,7 +20,8 @@ export class ChatTabStore {
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly storage: TabStorage) {
-    this.tabs = readTabs(storage.loadLocalStorage(CHAT_TABS_STORAGE_KEY));
+    this.tabs =
+      (storage.loadLocalStorage(CHAT_TABS_STORAGE_KEY) as readonly ChatTab[] | null) ?? NO_TABS;
   }
 
   getTabs = (): readonly ChatTab[] => this.tabs;
