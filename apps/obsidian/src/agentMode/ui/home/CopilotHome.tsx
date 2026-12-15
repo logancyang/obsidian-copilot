@@ -443,11 +443,15 @@ function CopilotHomeInternal({
     if (item) void history.updateChatTitle(item.id, title);
     else manager.renameSession(sessionId, title);
   };
-  const closeTab = (key: string) => {
+  const closeTab = (key: string, goHome?: () => void) => {
     const index = tabItems.findIndex((tab) => tab.key === key);
     const neighbor = tabItems[index + 1] ?? tabItems[index - 1];
     tabStore.close([key]);
-    if (tabItems[index]?.active && neighbor) openTab(neighbor.key);
+    if (!tabItems[index]?.active) return;
+    if (neighbor) openTab(neighbor.key);
+    // Closing the last tab leaves no chat to switch to, so the pane goes back to the home.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1162
+    else goHome?.();
   };
   const profileOpen = profile.agent !== null;
   const profileWasOpen = useRef(profileOpen);
@@ -619,7 +623,7 @@ function CopilotHomeInternal({
               <CopilotChatTabs
                 tabs={tabItems}
                 onSelect={openTab}
-                onClose={closeTab}
+                onClose={(key) => closeTab(key, () => void startNewChat())}
                 onRename={renameTab}
                 onNewChat={() => void startNewChat()}
               />

@@ -1960,6 +1960,19 @@ describe("CopilotHome", () => {
         expect(mockOpenChat).toHaveBeenCalledWith("chats/b.md");
       });
 
+      it(`goes back to the home, without stopping the chat, when the last tab closes (${ISSUE_1162})`, () => {
+        enableTabs(true);
+        CHAT.chatIds = ["chats/a.md"];
+        renderHome(true);
+
+        fireEvent.click(within(tabFor("A")).getByRole("button", { name: "Close tab" }));
+
+        expect(screen.queryByRole("tab")).toBeNull();
+        expect(mockStartNewChat).toHaveBeenCalledTimes(1);
+        expect(mockOpenChat).not.toHaveBeenCalled();
+        expect(HISTORY.closeSession).not.toHaveBeenCalled();
+      });
+
       it(`renames a tab's chat from right-click → Rename the way the home's chat cards do (${ISSUE_1162})`, () => {
         enableTabs(true);
         CHAT.chatIds = ["chats/a.md"];

@@ -10,7 +10,7 @@ With `Enable tab management` on, a row of tabs, one per chat the user opened, ea
 - chat-tabs-switch: choosing a tab opens its chat with the cursor in its input, as choosing it in `Chats` does; choosing the open chat's tab puts the cursor back in its input.
 - chat-tabs-status: a tab shows its chat's teammate face or agent icon and title. A chat whose agent is answering shows a spinner in place of the icon. A blue dot at the top right of the icon marks a chat that waits on the user or finished while the user was elsewhere.
 - chat-tabs-teammate-card: hovering or focusing a teammate chat's tab shows a card with the teammate's face, name, title and "Working with you in <chat>". A Copilot chat's tab shows only its title, when its title is cut short.
-- chat-tabs-close: `Close tab` (X), which takes the icon's place on the tab under the pointer, a middle click, or right-click → Close closes a tab. Closing the open chat's tab opens the next tab's chat, or the one before it when it was the last; closing the only tab leaves the chat on screen. The chat keeps running, stays in `Chats` and `All chats`, and keeps its place in history.
+- chat-tabs-close: `Close tab` (X), which takes the icon's place on the tab under the pointer, a middle click, or right-click → Close closes a tab. Closing the open chat's tab opens the next tab's chat, or the one before it when it was the last; closing the last tab in a chat goes back to the home. The chat keeps running, stays in `Chats` and `All chats`, and keeps its place in history.
 - chat-tabs-header: in a chat, the tabs replace the chat's top bar, so `Back`, the chat title line, the teammate face and `Chats` do not show; `New chat` (+) sits right after the last tab and goes to the home, as `Back` and `New chat` do with the setting off. On the home, `Archive` and `All chats` the page's own top line stays at the top and the tabs sit below it, with no `New chat`. `All chats` is reached from the home.
 - chat-tabs-rename: right-click → Rename turns the tab's title into a field; Enter or clicking away saves the name to the chat, Escape or a blank name keeps the old one.
 - chat-tabs-deleted: deleting a chat removes its tab.
@@ -30,7 +30,7 @@ Turn on `Enable tab management` in Copilot settings, Advanced tab, then open Cop
 - Switch: choose A's tab. A shows with the cursor in its input and A's tab is highlighted.
 - Hide and show: turn the setting off, then open chats C and D. Turn it on while D is open: tabs A, B and D show, without C.
 - Status and close: send a long request in A, then choose B's tab. A's tab shows the spinning icon. Close A's tab: the tab goes and the reply finishes; A's card on the home shows it, and reopening A from there shows the reply.
-- Close the open chat's tab: in B with tabs A, B and C, close B's tab. C opens.
+- Close the open chat's tab: in B with tabs A, B and C, close B's tab. C opens. Close every tab: the last one closing goes back to the home.
 - Rename: right-click A's tab, choose Rename, type a name, press Enter. The tab and A's card on the home show the new name.
 - Overflow: with five or more tabs, narrow the pane. `Show N more chats` lists the tabs that no longer fit, and the open chat's tab stays in the row. Choose one: its chat opens.
 - Delete: delete a chat that has a tab from `All chats`. Its tab goes.
