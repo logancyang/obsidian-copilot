@@ -71,6 +71,29 @@ describe("commands", () => {
       expect(command?.name).not.toBe(COMMAND_NAMES[COMMAND_IDS.NEW_AGENT_CHAT]);
     });
 
+    it("registers separate next, previous and open Chats commands on desktop https://github.com/Brevilabs/obsidian-copilot-private/issues/1161", () => {
+      jest.mocked(isDesktopRuntime).mockReturnValueOnce(true);
+      const commands: Command[] = [];
+      const navigateChat = jest.fn(() => true);
+      const plugin = { addCommand: (command: Command) => commands.push(command), navigateChat };
+
+      registerCommands(plugin as unknown as CopilotPlugin, jest.fn());
+
+      const next = commands.find(({ name }) => name === "Move to the next chat");
+      const previous = commands.find(({ name }) => name === "Move to the previous chat");
+      const open = commands.find(({ name }) => name === "Open Chats");
+      expect(open?.checkCallback?.(false)).toBe(true);
+      expect(next?.checkCallback?.(true)).toBe(true);
+      expect(next?.checkCallback?.(false)).toBe(true);
+      expect(previous?.checkCallback?.(false)).toBe(true);
+      expect(navigateChat.mock.calls).toEqual([
+        ["open", false],
+        ["next", true],
+        ["next", false],
+        ["previous", false],
+      ]);
+    });
+
     it("registers no Open Copilot Navigator command on desktop, since the Navigator is gone, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", () => {
       jest.mocked(isDesktopRuntime).mockReturnValue(true);
       const commands: Command[] = [];

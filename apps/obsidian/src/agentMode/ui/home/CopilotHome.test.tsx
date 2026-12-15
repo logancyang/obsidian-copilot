@@ -1,7 +1,7 @@
 import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
 import { CopilotHome, type CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
-import { AppContext } from "@/context";
+import { AppContext, ChatViewEventTarget, EventTargetContext } from "@/context";
 import { App } from "obsidian";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import type CopilotPlugin from "@/main";
@@ -266,9 +266,14 @@ function listedChat(overrides: Partial<ChatHistoryItem>): ChatHistoryItem {
 }
 
 const APP = new App();
+const chatEvents = new ChatViewEventTarget();
 
 function AppProvider({ children }: { children: React.ReactNode }) {
-  return <AppContext.Provider value={APP}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={APP}>
+      <EventTargetContext.Provider value={chatEvents}>{children}</EventTargetContext.Provider>
+    </AppContext.Provider>
+  );
 }
 
 const RealIntersectionObserver = window.IntersectionObserver;
@@ -1260,6 +1265,95 @@ describe("CopilotHome", () => {
       chatViewProps().controls?.onShutDownChat?.();
 
       expect(HISTORY.closeSession).toHaveBeenCalledWith("chats/pricing.md");
+    });
+
+    const navigationIssue = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1161";
+
+    it(`opens Chats from the keyboard with focus on its button and keeps it open on a second request (${navigationIssue})`, async () => {
+      renderHome(true);
+      expect(chatEvents.navigateChat?.("open", true)).toBe(true);
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      act(() => {
+        chatEvents.navigateChat?.("open", false);
+      });
+      const list = await screen.findByRole("dialog");
+      expect(document.activeElement).toBe(chatsButton());
+      expect(within(list).getByRole("button", { name: "All chats" })).toBeTruthy();
+
+      act(() => {
+        chatEvents.navigateChat?.("open", false);
+      });
+      expect(screen.getByRole("dialog")).toBe(list);
+      closeChats();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(mockOpenChat).not.toHaveBeenCalled();
+    });
+
+    it(`moves through the full chat order in both directions and stops at either end (${navigationIssue})`, async () => {
+      HISTORY.chatHistoryItems = [
+        repliedChat("old", "Trip", NOW - 240 * HOUR),
+        listedChat({ id: "pin", pinnedAt: NOW }),
+        repliedChat("recent", "Budget", NOW - HOUR),
+        listedChat({ id: "waiting" }),
+        repliedChat("older", "Offsite", NOW - 480 * HOUR),
+      ];
+      mockWaiting = new Set(["waiting"]);
+      CHAT.chatIds = ["waiting"];
+      const { showChat } = renderHome(true);
+      expect(chatEvents.navigateChat?.("previous", false)).toBe(false);
+      expect(chatEvents.navigateChat?.("next", true)).toBe(true);
+      expect(mockOpenChat).not.toHaveBeenCalled();
+
+      for (const id of ["pin", "recent", "old", "older"]) {
+        expect(chatEvents.navigateChat?.("next", false)).toBe(true);
+        expect(mockOpenChat).toHaveBeenLastCalledWith(id);
+        await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
+        CHAT.chatIds = ["saved.md", id];
+        showChat(id);
+      }
+
+      expect(chatEvents.navigateChat?.("next", true)).toBe(false);
+      expect(chatEvents.navigateChat?.("next", false)).toBe(false);
+      expect(mockOpenChat).toHaveBeenCalledTimes(4);
+      expect(chatEvents.navigateChat?.("previous", false)).toBe(true);
+      expect(mockOpenChat).toHaveBeenLastCalledWith("old");
+      await act(() => mockOpenChat.mock.results.at(-1)!.value as Promise<void>);
+      expect(mockFocusInput).toHaveBeenCalledTimes(4);
+    });
+
+    it.each([
+      ["empty history", []],
+      ["only the open chat", ["chats/pricing.md"]],
+      ["missing current chat", ["other", "another"]],
+    ] as const)(`keeps the chat in place with %s (${navigationIssue})`, (_, ids) => {
+      HISTORY.chatHistoryItems = ids.map((id) => listedChat({ id }));
+      renderHome(true);
+
+      expect(chatEvents.navigateChat?.("next", false)).toBe(false);
+      expect(chatEvents.navigateChat?.("previous", false)).toBe(false);
+      expect(mockOpenChat).not.toHaveBeenCalled();
+    });
+
+    it(`ignores a move while another chat is loading in place of the displayed chat (${navigationIssue})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/pricing.md" }),
+        listedChat({ id: "other" }),
+      ];
+      renderHome(true, "global", false);
+
+      expect(chatEvents.navigateChat?.("next", false)).toBe(false);
+      expect(mockOpenChat).not.toHaveBeenCalled();
+    });
+
+    it(`stops offering navigation when the user goes home (${navigationIssue})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({}), listedChat({ id: "another" })];
+      CHAT.chatIds = ["chats/a.md"];
+      const { rerender } = renderHome(true);
+      expect(chatEvents.navigateChat?.("next", true)).toBe(true);
+
+      rerender(false);
+      expect(chatEvents.navigateChat).toBeUndefined();
     });
 
     const chatsButton = () => screen.getByRole("button", { name: /^Chats/ });

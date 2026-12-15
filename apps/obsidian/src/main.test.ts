@@ -264,17 +264,30 @@ describe("main", () => {
       });
     });
 
-    describe("findInActiveChat()", () => {
-      class AgentView {
-        eventTarget = new ChatViewEventTarget();
-      }
-      const pluginShowing = (view: unknown) => {
-        const plugin = createPluginUnderTest([]);
-        Object.assign(plugin, { CopilotAgentView: AgentView });
-        Object.assign(plugin.app.workspace, { getActiveViewOfType: jest.fn(() => view) });
-        return plugin;
-      };
+    class AgentView {
+      eventTarget = new ChatViewEventTarget();
+    }
+    const pluginShowing = (view: unknown) => {
+      const plugin = createPluginUnderTest([]);
+      Object.assign(plugin, { CopilotAgentView: AgentView });
+      Object.assign(plugin.app.workspace, { getActiveViewOfType: jest.fn(() => view) });
+      return plugin;
+    };
 
+    describe("navigateChat()", () => {
+      it("asks only the focused Copilot Chat view to move https://github.com/Brevilabs/obsidian-copilot-private/issues/1161", () => {
+        const view = new AgentView();
+        const move = jest.fn(() => true);
+        view.eventTarget.navigateChat = move;
+
+        expect(pluginShowing(view).navigateChat("previous", false)).toBe(true);
+        expect(move).toHaveBeenCalledWith("previous", false);
+        expect(pluginShowing(null).navigateChat("next", true)).toBe(false);
+        expect(pluginShowing(new AgentView()).navigateChat("next", false)).toBe(false);
+      });
+    });
+
+    describe("findInActiveChat()", () => {
       it("is offered while Copilot Chat is the active view and asks that chat to open find, https://github.com/logancyang/obsidian-copilot/issues/4867", () => {
         const view = new AgentView();
         const onFind = jest.fn();

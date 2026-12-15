@@ -22,6 +22,7 @@ import {
 import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
+import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
 import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
 import {
@@ -319,6 +320,19 @@ function CopilotHomeInternal({
     },
     [focusOpenedChat, openChat]
   );
+  // The popover can omit either neighbor, and a chat missing from history must not send the user back to the first row.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+  const moveChat = (direction: 1 | -1, checking: boolean) => {
+    if (manager.getActiveSession() !== activeSession) return false;
+    const ids = manager.getSessionChatIds(sessionId);
+    const { needYou, regular } = groupHomeChats(chatHistoryItems, chatData.live);
+    const ordered = [...needYou, ...regular];
+    const index = ordered.findIndex((chat) => ids.includes(chat.id));
+    const target = index < 0 ? undefined : ordered[index + direction];
+    if (!target) return false;
+    if (!checking) openListedChat(target.id);
+    return true;
+  };
   const teammateBySlug = useMemo(
     () =>
       new Map<string, RecentChatCardTeammate>(
@@ -546,6 +560,7 @@ function CopilotHomeInternal({
                 backendId={activeSession.backendId}
                 teammate={chatTeammateSlug ? teammateBySlug.get(chatTeammateSlug) : undefined}
                 onBack={() => void startNewChat()}
+                onMoveChat={isLanding || chatCovered || profileOpen ? undefined : moveChat}
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
                 needYouCount={needYouCount}
                 othersRunning={othersRunning}
