@@ -850,6 +850,21 @@ describe("CopilotSearchModal", () => {
         });
         expect(app.saveLocalStorage).not.toHaveBeenCalled();
       });
+      it("saves confirmed consent when search closes before the access check answers (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(null);
+        const modal = openModal(jest.fn(), idleBooster(), app, [], homeWith());
+        pickType(modal, "Notes");
+        await act(async () => {
+          fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
+        });
+        let grant: (granted: boolean) => void = () => {};
+        mockAuthorize.mockReturnValueOnce(new Promise((resolve) => (grant = resolve)));
+        mockPrompt.mock.calls[0][1]();
+        closeModal(modal);
+        await act(async () => grant(true));
+        expect(app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), true);
+      });
       it("asks before enabling, then remembers consent in the same vault when search reopens (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();
         jest.mocked(app.loadLocalStorage).mockReturnValue(null);

@@ -170,6 +170,38 @@ describe("customConnectors", () => {
         await fake.custom.refresh();
         expect(fake.authorizeActivation.mock.calls).toEqual([[]]);
       });
+      it("authorizes a new custom connector whose first discovery failed once a refresh reaches its tools (https://github.com/Brevilabs/obsidian-copilot-private/issues/862)", async () => {
+        const fake = setUp();
+        fake.remote.failWithStatus = 503;
+        await fake.add(REMOTE_JSON);
+        expect(fake.authorizeActivation).not.toHaveBeenCalled();
+
+        fake.remote.failWithStatus = null;
+        fake.authorizeActivation.mockResolvedValueOnce(false);
+        await fake.custom.refresh();
+        expect(fake.custom.listed()).toEqual([]);
+
+        await fake.custom.refresh();
+        await fake.custom.refresh();
+        expect(fake.authorizeActivation.mock.calls).toEqual([[], []]);
+        expect(fake.statusOf("acme")).toEqual(connectedWith("search"));
+      });
+      it("authorizes a new custom connector when an edit supplies the key it was added without (https://github.com/Brevilabs/obsidian-copilot-private/issues/862)", async () => {
+        const fake = setUp();
+        await fake.add(
+          JSON.stringify({ name: "Echo", command: "echo-server", env: { FAKE_KEY: "" } })
+        );
+        fake.authorizeActivation.mockResolvedValueOnce(false);
+
+        fake.custom.edit(
+          "echo",
+          JSON.stringify({ name: "Echo", command: "echo-server", env: { FAKE_KEY: "k-2" } })
+        );
+        await fake.custom.refresh();
+
+        expect(fake.authorizeActivation.mock.calls).toEqual([[]]);
+        expect(fake.custom.listed()).toEqual([]);
+      });
       it(`syncs the config with env and header names only and keeps every value in this device's keychain: ${ISSUE}`, async () => {
         const fake = setUp();
 

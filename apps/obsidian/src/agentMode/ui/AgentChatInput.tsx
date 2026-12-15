@@ -313,11 +313,14 @@ export const AgentChatInput = memo(function AgentChatInput({
       } catch (error) {
         logError("Error sending agent message:", error);
         new Notice("Failed to send message. Please try again.");
+        // A send the chat refuses, such as one to a teammate whose access expired, must not lose the user's draft.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/974
+        restoreToComposer([item]);
       } finally {
         setLoading(false);
       }
     },
-    [backend, setLoading, updateUserMessageHistory]
+    [backend, restoreToComposer, setLoading, updateUserMessageHistory]
   );
 
   // The session shows the message once it reaches the agent, so the composer neither waits nor holds it. https://github.com/Brevilabs/obsidian-copilot-private/issues/509

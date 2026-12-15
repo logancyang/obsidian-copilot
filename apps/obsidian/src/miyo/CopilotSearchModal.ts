@@ -364,18 +364,17 @@ export class CopilotSearchModal extends Modal {
   }
 
   private async checkBoost(confirming: boolean): Promise<void> {
-    if (!this.root || this.checkingBoost) return;
+    if (this.checkingBoost) return;
     this.checkingBoost = true;
     try {
       const granted = await authorizePaidAction(
         this.app,
         confirming ? "ai_boost_enable" : "ai_boost_attempt"
       );
-      if (!this.root || !this.searchesNotes) return;
       const eligible = granted && canBoost();
       if (confirming) {
         if (eligible) this.applyBoost(true);
-      } else {
+      } else if (this.root && this.searchesNotes) {
         new SearchBoostModal(this.app, eligible, () => void this.checkBoost(true)).open();
       }
     } finally {
@@ -385,6 +384,9 @@ export class CopilotSearchModal extends Modal {
 
   private applyBoost(enabled: boolean): void {
     this.app.saveLocalStorage(BOOST_KEY, enabled);
+    // Confirmed consent is kept when search closes or leaves notes during the license check; only the rerun search is skipped.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+    if (!this.root || !this.searchesNotes) return;
     this.dropPendingWork();
     this.shownQuery = null;
     void this.searchWantedQuery();

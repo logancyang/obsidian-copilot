@@ -157,7 +157,7 @@ export class CustomConnectors {
     this.publish();
     for (const { config } of connectors) {
       this.awaitingActivation.add(config.id);
-      this.startIfRunnable(config.id, true);
+      this.startIfRunnable(config.id);
     }
   }
 
@@ -166,7 +166,6 @@ export class CustomConnectors {
     if (!parsed.ok) return parsed;
     const [{ config, secrets }] = parsed.connectors;
     const edited = { ...config, id };
-    this.awaitingActivation.delete(id);
     const previous = configs().find((existing) => existing.id === id);
     this.cancelLogin(id);
     if (previous && serverUrl(previous) !== serverUrl(edited)) this.dropLogin(previous);
@@ -235,7 +234,7 @@ export class CustomConnectors {
         return;
       }
       this.logins.delete(id);
-      if (outcome.status === "connected") this.restart(id, this.awaitingActivation.has(id));
+      if (outcome.status === "connected") this.restart(id);
       else this.publish();
     });
     return login;
@@ -283,7 +282,7 @@ export class CustomConnectors {
     this.listeners.clear();
   }
 
-  private start(config: CustomConnectorConfig, previous?: Run, activating = false): Promise<void> {
+  private start(config: CustomConnectorConfig, previous?: Run): Promise<void> {
     const run: Run = {
       config,
       restarts: previous ? previous.restarts + 1 : 0,
@@ -297,9 +296,9 @@ export class CustomConnectors {
     run.started = withTimeout(() => this.open(run), START_TIMEOUT_MS, `Starting ${config.name}`)
       .then(async (tools) => {
         if (this.runs.get(config.id) !== run || !run.session) return;
-        // Only a new configuration reaching usable tools (possibly after login) activates access. Restores and crash retries only rediscover tools.
+        // A new configuration activates access when it first reaches usable tools, through any retry, edit or login; restores only rediscover tools.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/862
-        if (activating) {
+        if (this.awaitingActivation.has(config.id)) {
           const allowed = await this.deps.authorizeActivation();
           if (this.runs.get(config.id) !== run || !run.session) return;
           if (!allowed || !this.deps.isEnabled()) {
@@ -485,16 +484,16 @@ export class CustomConnectors {
     if (login?.kind === "logging-in") login.cancel();
   }
 
-  private restart(id: string, activating = false): void {
+  private restart(id: string): void {
     this.stopRun(id);
     this.publish();
-    this.startIfRunnable(id, activating);
+    this.startIfRunnable(id);
   }
 
-  private startIfRunnable(id: string, activating = false): void {
+  private startIfRunnable(id: string): void {
     if (!this.deps.isEnabled()) return;
     const config = this.runnableConfigs().find((runnable) => runnable.id === id);
-    if (config) void this.start(config, undefined, activating);
+    if (config) void this.start(config);
   }
 
   private stopRun(id: string): void {
