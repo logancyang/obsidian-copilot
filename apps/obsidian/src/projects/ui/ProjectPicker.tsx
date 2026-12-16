@@ -152,7 +152,7 @@ export function ProjectPicker({
               searchRef.current?.focus();
             }
           }}
-          className="tw-max-h-[var(--radix-dropdown-menu-content-available-height)] tw-w-[260px] tw-max-w-[var(--radix-dropdown-menu-content-available-width)] tw-overflow-y-auto tw-shadow-[shadow:var(--menu-shadow)]"
+          className="tw-flex tw-max-h-[min(400px,var(--radix-dropdown-menu-content-available-height))] tw-w-[260px] tw-max-w-[var(--radix-dropdown-menu-content-available-width)] tw-flex-col tw-shadow-[shadow:var(--menu-shadow)]"
         >
           {creating ? (
             <NewProjectForm
@@ -188,35 +188,37 @@ export function ProjectPicker({
                   className="!tw-h-7 !tw-rounded-[6px] !tw-bg-primary !tw-pl-7 !tw-pr-2 !tw-text-ui-small tw-shadow-none placeholder:tw-text-ui-small placeholder:tw-text-faint md:!tw-text-ui-small"
                 />
               </div>
-              {shown.map((project) => (
-                <ProjectRow
-                  key={project.id}
-                  project={project}
-                  picked={project.id === projectId}
-                  onChoose={() => choose(project.id)}
-                  // A dialog opened from More actions gives the keyboard back to the project button when it closes, as the menu row it opened from is gone.
-                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
-                  onAction={() => {
-                    handled.current = true;
-                    buttonRef.current?.focus();
-                  }}
-                />
-              ))}
-              <DropdownMenuItem
-                onSelect={() => choose(null)}
-                className={cn(MENU_ROW_CLASS, "focus:tw-bg-modifier-hover")}
-              >
-                <Folder />
-                <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
-                {!picked && <Check data-picked />}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="tw-mx-1.5" />
+              <div className="tw-min-h-0 tw-flex-1 tw-overflow-y-auto">
+                {shown.map((project) => (
+                  <ProjectRow
+                    key={project.id}
+                    project={project}
+                    picked={project.id === projectId}
+                    onChoose={() => choose(project.id)}
+                    // A dialog opened from More actions gives the keyboard back to the project button when it closes, as the menu row it opened from is gone.
+                    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
+                    onAction={() => {
+                      handled.current = true;
+                      buttonRef.current?.focus();
+                    }}
+                  />
+                ))}
+                <DropdownMenuItem
+                  onSelect={() => choose(null)}
+                  className={cn(MENU_ROW_CLASS, "focus:tw-bg-modifier-hover")}
+                >
+                  <Folder />
+                  <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
+                  {!picked && <Check data-picked />}
+                </DropdownMenuItem>
+              </div>
+              <DropdownMenuSeparator className="tw-mx-1.5 tw-shrink-0" />
               <DropdownMenuItem
                 onSelect={(event) => {
                   event.preventDefault();
                   setCreating(true);
                 }}
-                className={MENU_ROW_CLASS}
+                className={cn(MENU_ROW_CLASS, "tw-shrink-0")}
               >
                 <Plus />
                 New project
@@ -227,7 +229,7 @@ export function ProjectPicker({
                     handled.current = true;
                     viewingArchived.current = true;
                   }}
-                  className={MENU_ROW_CLASS}
+                  className={cn(MENU_ROW_CLASS, "tw-shrink-0")}
                 >
                   <Archive />
                   View archived
