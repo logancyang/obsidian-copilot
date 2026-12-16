@@ -67,6 +67,7 @@ import { OpenArtifactsClient } from "@/openArtifacts/OpenArtifactsClient";
 import { createOpenArtifactsTools } from "@/openArtifacts/openArtifactsTools";
 import { getVaultBase } from "@/utils/vaultPath";
 import { buildNativeChatId } from "@/utils/nativeChatId";
+import { createLicensedActionGate } from "@/entitlement/paidActions";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
 import {
   agentBackend,
@@ -465,6 +466,8 @@ export function createAgentSessionManager(
   const askUserQuestionPrompter = createDefaultAskUserQuestionPrompter(
     (id) => managerRef?.getSessionByBackendId(id) ?? null
   );
+  const teammateAccess = createLicensedActionGate(app, "teammate_chat");
+  plugin.register(teammateAccess.dispose);
   const manager = new AgentSessionManager(app, {
     // A request from an asked agent's chat, which no list shows, goes to the chat that asked it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/946
@@ -494,6 +497,7 @@ export function createAgentSessionManager(
         : []),
     ],
     copilotMcpServer,
+    teammateAccess,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
       return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;

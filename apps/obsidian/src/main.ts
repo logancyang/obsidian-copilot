@@ -68,6 +68,7 @@ import {
 import { KeychainService } from "@/services/keychainService";
 import { CONNECTOR_CATALOG } from "@/connectors/catalog";
 import { ConnectionManager } from "@/connectors/connectionManager";
+import { authorizePaidAction, createLicensedActionGate } from "@/entitlement/paidActions";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
 import { ConnectorTools } from "@/connectors/connectorTools";
 import { CustomConnectors } from "@/connectors/custom/customConnectors";
@@ -444,7 +445,17 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
             .catch((error) => logError("[Connectors] could not open the system browser:", error));
         },
       });
+      const connectorUsage = createLicensedActionGate(this.app, "connector_tool_use");
+      this.register(connectorUsage.dispose);
+      const authorizeTool = () => {
+        if (!connectorUsage.isEnabled()) return false;
+        void connectorUsage.refresh();
+        return true;
+      };
+      const authorizeActivation = () => authorizePaidAction(this.app, "connector_activate");
       const customConnectors = new CustomConnectors({
+        authorizeActivation,
+        authorizeTool,
         auth: connectorAuth,
         keychain: KeychainService.getInstance(),
         deviceStorage: {
@@ -459,12 +470,14 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.customConnectors = customConnectors;
       this.register(() => customConnectors.dispose());
       const connectionManager = new ConnectionManager({
+        authorizeActivation,
         auth: connectorAuth,
         catalog: CONNECTOR_CATALOG,
         custom: customConnectors,
       });
       this.connectionManager = connectionManager;
       this.connectorTools = new ConnectorTools({
+        authorizeTool,
         manager: connectionManager,
         catalog: CONNECTOR_CATALOG,
         isEnabled: () => isConnectorsEnabled() === true,

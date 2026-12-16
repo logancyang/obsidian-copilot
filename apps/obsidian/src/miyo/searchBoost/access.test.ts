@@ -7,9 +7,13 @@ const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
 describe("access", () => {
   beforeEach(() => {
     setSettings({ enableMiyo: true, miyoConnectionMode: "local" });
-    jest.mocked(hasVerifiedFeature).mockImplementation((feature) => feature === "multi_agent");
+    jest.mocked(hasVerifiedFeature).mockImplementation((feature) => feature === "search_ai_boost");
   });
   describe("canBoost()", () => {
+    it(`rejects a shared Plus grant without AI boost (${ISSUE})`, () => {
+      jest.mocked(hasVerifiedFeature).mockImplementation((feature) => feature === "multi_agent");
+      expect(canBoost()).toBe(false);
+    });
     it(`requires a verified Plus grant and configured Miyo (${ISSUE})`, () => {
       expect(canBoost()).toBe(true);
       setSettings({ enableMiyo: false });

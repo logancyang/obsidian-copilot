@@ -17,11 +17,19 @@ import type {
 import type { MessageContext } from "@/types/message";
 import type { ChatStateKey, ChatStates, ChatView } from "@/agentMode/session/chatExtension";
 
+export interface TeammateAccess {
+  isEnabled(): boolean;
+  refresh(): void;
+}
+
 export class AgentChatUIState implements AgentChatBackend {
   private listeners = new Set<() => void>();
   private currentTurn: Promise<unknown> | null = null;
 
-  constructor(private readonly session: AgentSession) {
+  constructor(
+    private readonly session: AgentSession,
+    private readonly teammate?: TeammateAccess
+  ) {
     this.session.subscribe({
       onMessagesChanged: () => this.notifyListeners(),
       onStatusChanged: () => this.notifyListeners(),
@@ -52,7 +60,18 @@ export class AgentChatUIState implements AgentChatBackend {
     context?: MessageContext,
     promptContent?: PromptContent[]
   ): { id: string; turn: Promise<void> } {
-    const { userMessageId, turn } = this.session.sendPrompt(text, context, promptContent);
+    if (this.teammate && !this.teammate.isEnabled())
+      throw new Error("Copilot Teammates is locked.");
+    const { userMessageId, turn, sendsCompact } = this.session.sendPrompt(
+      text,
+      context,
+      promptContent
+    );
+    // Relays and delegated prompts reach the session directly and must not renew a human's chat authorization.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/945
+    if (this.teammate && !sendsCompact && (text.trim() || context || promptContent?.length)) {
+      this.teammate.refresh();
+    }
     this.notifyListeners();
     const wrapped = turn.then(
       () => undefined,

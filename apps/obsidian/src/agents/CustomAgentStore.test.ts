@@ -11,6 +11,10 @@ import { setSettings } from "@/settings/model";
 import { getFrontMatterInfo, parseYaml } from "obsidian";
 
 jest.mock("@/entitlement");
+const mockAuthorize = jest.fn<Promise<boolean>, unknown[]>().mockResolvedValue(true);
+jest.mock("@/entitlement/paidActions", () => ({
+  authorizePaidAction: (...args: unknown[]) => mockAuthorize(...args),
+}));
 
 const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const PIN_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1041";
@@ -286,6 +290,19 @@ describe("CustomAgentStore", () => {
     });
 
     describe("createAgent()", () => {
+      it("authorizes only a valid new profile before writing (https://github.com/Brevilabs/obsidian-copilot-private/issues/974)", async () => {
+        await store.start();
+        const profile = { name: "Kai", title: "", model: null, instruction: "Private" };
+        mockAuthorize.mockClear().mockResolvedValueOnce(false);
+        await expect(store.createAgent(profile)).rejects.toThrow("locked");
+        expect(vault.listPaths()).toEqual([]);
+        await store.createAgent(profile);
+        await expect(store.createAgent(profile)).rejects.toThrow();
+        expect(mockAuthorize.mock.calls).toEqual([
+          [vault.app, "teammate_create"],
+          [vault.app, "teammate_create"],
+        ]);
+      });
       it("writes instructions.md and face.webp in a folder named by the slug, and no MEMORY.md", async () => {
         await store.start();
 

@@ -27,6 +27,7 @@ jest.mock("@/components/chat-components/ChatInput", () => ({
   default: jest.requireActual<typeof React>("react").forwardRef(
     (
       props: {
+        inputMessage: string;
         setInputMessage: React.Dispatch<React.SetStateAction<string>>;
         handleSendMessage?: (meta?: {
           contextNotes?: import("obsidian").TFile[];
@@ -41,12 +42,14 @@ jest.mock("@/components/chat-components/ChatInput", () => ({
       },
       ref: React.ForwardedRef<import("@/components/chat-components/ChatInput").ChatInputHandle>
     ) => {
+      const editorText = React.useRef(props.inputMessage);
+      editorText.current = props.inputMessage;
       React.useImperativeHandle(ref, () => ({
         removeToolPills: jest.fn(),
         prependContent: (text: string, webTabs: readonly unknown[]) => {
           mockPrependContent(text, webTabs);
-          props.setInputMessage((current) =>
-            [text, current].filter((part) => part.trim()).join("\n\n")
+          props.setInputMessage(
+            [text, editorText.current].filter((part) => part.trim()).join("\n\n")
           );
         },
       }));
@@ -520,6 +523,24 @@ describe("AgentChatInput", () => {
       ]);
       expect(getDraft().queue).toHaveLength(0);
       await act(async () => settleTurn());
+    });
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/974 returns a queued follow-up the chat refuses on auto-send to the composer once", async () => {
+      const { backend, getDraft, settleTurn } = setupCancellation();
+      act(() => getDraft().setInput("first turn"));
+      fireEvent.click(screen.getByText("send"));
+      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      act(() => getDraft().setInput("follow-up"));
+      fireEvent.click(screen.getByText("send"));
+      await waitFor(() => expect(getDraft().queue).toHaveLength(1));
+      jest.mocked(backend.sendMessage).mockImplementationOnce(() => {
+        throw new Error("Copilot Teammates is locked.");
+      });
+
+      await act(async () => settleTurn());
+
+      expect(backend.sendMessage).toHaveBeenCalledTimes(2);
+      expect(getDraft().queue).toHaveLength(0);
+      expect(getDraft().input).toBe("follow-up");
     });
     it("returns queued follow-ups to the composer before cancellation settles the active turn https://github.com/Brevilabs/obsidian-copilot-private/issues/485", async () => {
       const { backend, getDraft, settleCancel } = setupCancellation();
@@ -1202,6 +1223,38 @@ describe("AgentChatInput", () => {
       await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
       expect(Notice).toHaveBeenCalledWith("Failed to send message. Please try again.");
       expect(draft.input).toBe("keep this text");
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/974 returns a message the chat refuses when idle, such as one to a locked teammate, to the composer with its notes and says it failed", async () => {
+      jest.mocked(Notice).mockClear();
+      const note = makeFile("Research.md");
+      const backend = {
+        sendMessage: jest.fn(() => {
+          throw new Error("Copilot Teammates is locked.");
+        }),
+        takeWithdrawnPrompts: () => [],
+      } as unknown as AgentChatBackend;
+      let draft!: AgentInputDraftControls;
+      const store = new AgentInputDraftStore(
+        { vault: { on: () => ({}) }, workspace: { getActiveFile: () => null } } as unknown as App,
+        () => true
+      );
+      function Composer() {
+        draft = useAgentInputDrafts({ store, chatInputId: "input-1" });
+        return inputNode(backend, draft);
+      }
+      render(<Composer />);
+      act(() => {
+        draft.setInput("keep this text");
+        draft.setContextNotes([note]);
+      });
+
+      fireEvent.click(screen.getByText("send"));
+
+      await waitFor(() => expect(backend.sendMessage).toHaveBeenCalledTimes(1));
+      expect(Notice).toHaveBeenCalledWith("Failed to send message. Please try again.");
+      expect(draft.input).toBe("keep this text");
+      expect(draft.contextNotes).toEqual([note]);
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/788 shows Stop only while the main reply runs, not while the chat waits on background subagents", () => {

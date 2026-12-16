@@ -1,4 +1,5 @@
 import { FULL_BLEED_MODAL_CLASS } from "@/components/modals/ReactModal";
+import { authorizePaidAction } from "@/entitlement/paidActions";
 import { SearchBoostModal } from "@/miyo/SearchBoostModal";
 import { BOOST_KEY, canBoost, isBoostEnabled } from "@/miyo/searchBoost/access";
 import { logError, logInfo } from "@/logger";
@@ -152,6 +153,7 @@ export class CopilotSearchModal extends Modal {
   private wake: () => void = ignore;
   private shown: ShownList;
   private scan?: AbortController;
+  private checkingBoost = false;
 
   constructor(
     app: App,
@@ -357,17 +359,40 @@ export class CopilotSearchModal extends Modal {
   }
 
   private toggleBoost(): void {
-    const apply = (enabled: boolean) => {
-      if (enabled && !canBoost()) return;
-      this.app.saveLocalStorage(BOOST_KEY, enabled);
-      this.dropPendingWork();
-      this.shownQuery = null;
-      void this.searchWantedQuery();
-    };
-    // Disabling must stop a pending score immediately. Enabling always requires a separate privacy decision.
+    if (isBoostEnabled(this.app)) return this.applyBoost(false);
+    // Consent saved before access lapsed must not return with access, so only the new dialog's confirmation turns boost on.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-    if (isBoostEnabled(this.app)) apply(false);
-    else new SearchBoostModal(this.app, canBoost(), () => apply(true)).open();
+    this.app.saveLocalStorage(BOOST_KEY, false);
+    void this.checkBoost(false);
+  }
+
+  private async checkBoost(confirming: boolean): Promise<void> {
+    if (this.checkingBoost) return;
+    this.checkingBoost = true;
+    try {
+      const granted = await authorizePaidAction(
+        this.app,
+        confirming ? "ai_boost_enable" : "ai_boost_attempt"
+      );
+      const eligible = granted && canBoost();
+      if (confirming) {
+        if (eligible) this.applyBoost(true);
+      } else if (this.root && this.searchesNotes) {
+        new SearchBoostModal(this.app, eligible, () => void this.checkBoost(true)).open();
+      }
+    } finally {
+      this.checkingBoost = false;
+    }
+  }
+
+  private applyBoost(enabled: boolean): void {
+    this.app.saveLocalStorage(BOOST_KEY, enabled);
+    // Confirmed consent is kept when search closes or leaves notes during the license check; only the rerun search is skipped.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+    if (!this.root || !this.searchesNotes) return;
+    this.dropPendingWork();
+    this.shownQuery = null;
+    void this.searchWantedQuery();
   }
 
   private updatePreview(row: NoteMatch | null): void {
