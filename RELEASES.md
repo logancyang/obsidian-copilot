@@ -12,13 +12,13 @@ When you come back to five conversations, you shouldn’t have to open all five 
 
 **Activity** now sits in the middle of the home screen. Chats that need you come first, so you can catch up on unread replies, answer questions and review approval requests. Your pinned and recent chats are right below.
 
-![Venkat has a weekly review request in the message box. Two chats need attention, with Pinned and Recent chats visible below.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/home-15fc2d0f.png)
+![Venkat has a weekly review request in the message box. Two chats need you, with Pinned and Recent chats and their last replies below.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/home-09823467.png)
 
 To start a new chat, pick a project above the message box. If you use Copilot Teammates, you can choose who to work with there and set a favorite as your default. ([#4927](https://github.com/logancyang/obsidian-copilot/pull/4927), [#4912](https://github.com/logancyang/obsidian-copilot/pull/4912), [#4913](https://github.com/logancyang/obsidian-copilot/pull/4913), @zeroliu)
 
 You can also switch chats without going back home. Open **Chats** at the top of any conversation to see what else needs you and jump straight to another chat. For older conversations, filter **All chats** by project or teammate. ([#4963](https://github.com/logancyang/obsidian-copilot/pull/4963), [#4938](https://github.com/logancyang/obsidian-copilot/pull/4938), [#4940](https://github.com/logancyang/obsidian-copilot/pull/4940), [#4924](https://github.com/logancyang/obsidian-copilot/pull/4924), [#4917](https://github.com/logancyang/obsidian-copilot/pull/4917), @zeroliu)
 
-![The Chats switcher is open over a kitchen renovation conversation, showing an unread reply, two pinned chats and a recent interview.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/switcher-b561a8c4.png)
+![The Chats switcher is open over a kitchen renovation chat. A Kyoto restaurants reply needs you, with a pinned itinerary and recent chats showing their last replies below.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/switcher-1b55abd5.png)
 
 ## 🔍 Copilot search
 
@@ -26,7 +26,7 @@ You remember a tip about beating the crowds in Kyoto. Was it in a note or a chat
 
 On desktop, click the **magnifying glass** at the top right of the Copilot Chat home screen, or run **Open Copilot search** from the command palette.
 
-![The magnifying glass at the top right of Copilot Chat home shows the Open Copilot search tooltip.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/entry-c409a668.png)
+![The magnifying glass at the top right of Copilot Chat home shows the Open Copilot search tooltip.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/entry-df40bd0d.png)
 
 Search for “Kyoto” and you can spot the tip right in the preview, alongside matching notes and chats. If you open a note and come back, Copilot remembers your search and the tab you were on. ([#4937](https://github.com/logancyang/obsidian-copilot/pull/4937), [#4948](https://github.com/logancyang/obsidian-copilot/pull/4948), [#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), [#4968](https://github.com/logancyang/obsidian-copilot/pull/4968), @zeroliu)
 
@@ -51,6 +51,7 @@ With Copilot Plus, you can turn on **AI boost** for your Miyo searches to bring 
   ![Add to chat above the selected budget formula in a LaTeX Live source file.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/latex-0818fea5.png)
 - You can now turn on **GPT-6.3 Astra** in the model settings for Codex. ([#4949](https://github.com/logancyang/obsidian-copilot/pull/4949), @zeroliu)
 - Copilot asks before stopping work when you archive an active chat. A late reply won’t bring it back out of the archive. ([#4961](https://github.com/logancyang/obsidian-copilot/pull/4961), @zeroliu)
+- Prefer chat tabs? Turn on **Enable tab management** in Copilot settings → **Advanced** to keep a tab for each chat you open. ([#4984](https://github.com/logancyang/obsidian-copilot/pull/4984), @zeroliu)
 
 ## 🛠️ Bug Fixes
 
