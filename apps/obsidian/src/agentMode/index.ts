@@ -67,7 +67,7 @@ import { OpenArtifactsClient } from "@/openArtifacts/OpenArtifactsClient";
 import { createOpenArtifactsTools } from "@/openArtifacts/openArtifactsTools";
 import { getVaultBase } from "@/utils/vaultPath";
 import { buildNativeChatId } from "@/utils/nativeChatId";
-import { createUsageGate } from "@/entitlement/paidActions";
+import { createLicensedActionGate } from "@/entitlement/paidActions";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
 import {
   agentBackend,
@@ -466,7 +466,7 @@ export function createAgentSessionManager(
   const askUserQuestionPrompter = createDefaultAskUserQuestionPrompter(
     (id) => managerRef?.getSessionByBackendId(id) ?? null
   );
-  const teammateAccess = createUsageGate(app, "teammate_chat");
+  const teammateAccess = createLicensedActionGate(app, "teammate_chat");
   plugin.register(teammateAccess.dispose);
   const manager = new AgentSessionManager(app, {
     // A request from an asked agent's chat, which no list shows, goes to the chat that asked it.

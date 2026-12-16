@@ -1,4 +1,8 @@
-import { PAID_ACTION_FEATURES, type PaidAction } from "@/entitlement/types";
+import {
+  PAID_ACTION_FEATURES,
+  type EntitlementFeature,
+  type PaidAction,
+} from "@/entitlement/types";
 import { hasVerifiedFeature, requestLicenseCheck } from "@/plusUtils";
 import { getSettings, subscribeToSettingsChange } from "@/settings/model";
 import { sha256 } from "@/utils/hash";
@@ -31,7 +35,25 @@ interface UsageStamp {
   expiresAt: number;
 }
 
-export function createUsageGate(app: App, action: UsageAction) {
+// With a license key, validate on every feature entry to pick up newly granted access.
+// Only a missing grant waits. Use createLicensedActionGate for repeated messages and tool calls.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/834
+export async function ensureLicenseEntitlement(
+  app: App | undefined,
+  feature: EntitlementFeature,
+  isGranted: () => boolean
+): Promise<boolean> {
+  const granted = isGranted();
+  const check = requestLicenseCheck(app, { trigger: feature });
+  if (granted) return true;
+  await check;
+  return isGranted();
+}
+
+// Chat and tools require a live local grant on every use. Share in-flight checks and
+// skip repeat refreshes per action until midnight or expiry to avoid a request per call.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/834
+export function createLicensedActionGate(app: App, action: UsageAction) {
   const key = `copilot-usage-authorization:${action}`;
   const isEnabled = () => hasVerifiedFeature(PAID_ACTION_FEATURES[action]);
   let success: UsageStamp | undefined;

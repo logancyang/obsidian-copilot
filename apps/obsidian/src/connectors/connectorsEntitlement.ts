@@ -1,6 +1,6 @@
+import { ensureLicenseEntitlement } from "@/entitlement/paidActions";
 import {
   checkIsPaidUser,
-  ensureEntitlement,
   hasVerifiedFeature,
   isEntitlementVerificationPending,
   subscribeToEntitlementChange,
@@ -20,7 +20,7 @@ export function useIsConnectorsEnabled(): boolean | undefined {
 }
 
 export function ensureConnectorsEntitlement(app?: App): Promise<boolean> {
-  return ensureEntitlement(app, "connectors", () => isConnectorsEnabled() !== false);
+  return ensureLicenseEntitlement(app, "connectors", () => isConnectorsEnabled() !== false);
 }
 
 export function useIsConnectorsEnabledWithRecheck(app: App): boolean | undefined {

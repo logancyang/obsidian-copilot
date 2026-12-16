@@ -119,22 +119,6 @@ export function useIsPaidUser(): boolean | undefined {
   return useSettingsValue().isPaidUser;
 }
 
-export async function ensureEntitlement(
-  app: App | undefined,
-  feature: EntitlementFeature,
-  isGranted: () => boolean
-): Promise<boolean> {
-  const granted = isGranted();
-  const check = BrevilabsClient.getInstance()
-    .validateLicenseKey(app, { trigger: feature })
-    .catch((error) => logInfo(`License check for ${feature} unreachable:`, error));
-  // Every use checks the license so usage is counted and the token renewed; only a missing grant waits for the fresh token.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/834
-  if (granted) return true;
-  await check;
-  return isGranted();
-}
-
 export function requestLicenseCheck(app: App | undefined, context: LicenseCheckContext) {
   const brevilabsClient = BrevilabsClient.getInstance();
   return brevilabsClient.validateLicenseKey(app, context).catch((error) => {

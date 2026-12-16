@@ -68,7 +68,7 @@ import {
 import { KeychainService } from "@/services/keychainService";
 import { CONNECTOR_CATALOG } from "@/connectors/catalog";
 import { ConnectionManager } from "@/connectors/connectionManager";
-import { authorizePaidAction, createUsageGate } from "@/entitlement/paidActions";
+import { authorizePaidAction, createLicensedActionGate } from "@/entitlement/paidActions";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
 import { ConnectorTools } from "@/connectors/connectorTools";
 import { CustomConnectors } from "@/connectors/custom/customConnectors";
@@ -445,7 +445,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
             .catch((error) => logError("[Connectors] could not open the system browser:", error));
         },
       });
-      const connectorUsage = createUsageGate(this.app, "connector_tool_use");
+      const connectorUsage = createLicensedActionGate(this.app, "connector_tool_use");
       this.register(connectorUsage.dispose);
       const authorizeTool = () => {
         if (!connectorUsage.isEnabled()) return false;
