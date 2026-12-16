@@ -10,13 +10,13 @@ All our Supporter previews are graduating. **Copilot Teammates** and **Connector
 
 ## 🏠 The new Copilot home
 
-When you come back to five conversations, you shouldn’t have to open all five to see who’s waiting for you. We’ve redesigned the whole Copilot home so you can manage your chats in one place, with or without a subscription.
+When you come back to five conversations, you shouldn’t have to open all five to see who’s waiting for you. We’ve redesigned the whole Copilot home so you can manage your chats in one place.
 
-**Activity** now sits in the middle of the home screen. Chats that need you come first, so you can catch up on unread replies, answer questions and review approval requests. Your pinned and recent chats are right below.
+Chats that need your attention now sit in the middle of the home screen, so you can catch up on unread replies, answer questions and review approval requests. Your pinned and recent chats are right below.
 
 ![Venkat has a weekly review request in the message box. Two chats need you, with Pinned and Recent chats and their last replies below.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/home-09823467.png)
 
-To start a new chat, pick a project above the message box. If you use Copilot Teammates, you can choose who to work with there and set a favorite as your default. ([#4927](https://github.com/logancyang/obsidian-copilot/pull/4927), [#4912](https://github.com/logancyang/obsidian-copilot/pull/4912), [#4913](https://github.com/logancyang/obsidian-copilot/pull/4913), @zeroliu)
+If you use Copilot Teammates, you can choose who to work with above the message box and set a favorite as your default. ([#4927](https://github.com/logancyang/obsidian-copilot/pull/4927), [#4912](https://github.com/logancyang/obsidian-copilot/pull/4912), [#4913](https://github.com/logancyang/obsidian-copilot/pull/4913), @zeroliu)
 
 You can also switch chats without going back home. Open **Chats** at the top of any conversation to see what else needs you and jump straight to another chat. For older conversations, filter **All chats** by project or teammate. ([#4963](https://github.com/logancyang/obsidian-copilot/pull/4963), [#4938](https://github.com/logancyang/obsidian-copilot/pull/4938), [#4940](https://github.com/logancyang/obsidian-copilot/pull/4940), [#4924](https://github.com/logancyang/obsidian-copilot/pull/4924), [#4917](https://github.com/logancyang/obsidian-copilot/pull/4917), @zeroliu)
 
@@ -30,7 +30,7 @@ On desktop, click the **magnifying glass** at the top right of the Copilot Chat 
 
 ![The magnifying glass at the top right of Copilot Chat home shows the Open Copilot search tooltip.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/entry-df40bd0d.png)
 
-Search for “Kyoto” and you can spot the tip right in the preview, alongside matching notes and chats. If you open a note and come back, Copilot remembers your search and the tab you were on. ([#4937](https://github.com/logancyang/obsidian-copilot/pull/4937), [#4948](https://github.com/logancyang/obsidian-copilot/pull/4948), [#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), [#4968](https://github.com/logancyang/obsidian-copilot/pull/4968), @zeroliu)
+Search for “Kyoto” and you can spot the tip right in the preview, alongside matching notes and chats. ([#4937](https://github.com/logancyang/obsidian-copilot/pull/4937), [#4948](https://github.com/logancyang/obsidian-copilot/pull/4948), [#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), [#4968](https://github.com/logancyang/obsidian-copilot/pull/4968), @zeroliu)
 
 ![A search for Kyoto shows notes and chats beside a preview of a spring itinerary with cherry blossoms, a pagoda and a tip for visiting the Philosopher’s Path.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/search-a4a580ef.png)
 
