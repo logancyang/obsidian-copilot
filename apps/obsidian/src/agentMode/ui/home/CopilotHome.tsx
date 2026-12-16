@@ -5,7 +5,6 @@ import {
 } from "@/agentMode/ui/AgentChatView";
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import { AgentChatHeader } from "@/agentMode/ui/AgentChatHeader";
-import { AgentStatusCard } from "@/agentMode/ui/AgentStatusCard";
 import {
   AllChatsLink,
   AllChatsSearchRow,
@@ -125,7 +124,7 @@ export interface CopilotHomeFeatures {
   };
   useProjectNames: () => Readonly<Record<string, string>>;
   useTabManagement: () => boolean;
-  useChatTabsTip: () => { dismiss: () => void; openSettings: (ownerWindow: Window) => void } | null;
+  useChatTabsOnboarding: () => (() => void) | null;
   teammateTitle: (teammate: Teammate) => string;
 }
 
@@ -209,7 +208,7 @@ function CopilotHomeInternal({
     useProject,
     useProjectNames,
     useTabManagement,
-    useChatTabsTip,
+    useChatTabsOnboarding,
     teammateTitle,
   },
 }: CopilotHomeProps) {
@@ -385,7 +384,11 @@ function CopilotHomeInternal({
     [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
   );
   const tabsEnabled = useTabManagement();
-  const chatTabsTip = useChatTabsTip();
+  const showChatTabsOnboarding = useChatTabsOnboarding();
+  const onHome = isLanding && view === "home";
+  useEffect(() => {
+    if (onHome) showChatTabsOnboarding?.();
+  }, [onHome, showChatTabsOnboarding]);
   const tabStore = useMemo(() => chatTabStoreFor(plugin.app), [plugin.app]);
   const chatTabs = useSyncExternalStore(tabStore.subscribe, tabStore.getTabs);
   const shownChatKey = isLanding ? "" : chatIds.join("\n");
@@ -645,24 +648,7 @@ function CopilotHomeInternal({
           }
           chatCovered={chatCovered || profileOpen}
           transcriptClassName="tw-pt-3"
-          aboveChat={
-            <>
-              <ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />
-              {isLanding && view === "home" && chatTabsTip && (
-                <div className="tw-px-2 tw-pt-2">
-                  <AgentStatusCard
-                    layout="row"
-                    message="Chat tabs are off now. Turn them back on in Settings → Copilot → Advanced."
-                    action={{
-                      label: "Open settings",
-                      onClick: (event) => chatTabsTip.openSettings(event.currentTarget.win),
-                    }}
-                    onDismiss={chatTabsTip.dismiss}
-                  />
-                </div>
-              )}
-            </>
-          }
+          aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           topBar={(startNewChat) =>
             activeSession &&
             (tabsEnabled ? (

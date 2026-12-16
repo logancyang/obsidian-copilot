@@ -11,6 +11,7 @@ import {
 } from "./index";
 import { AppContext } from "@/context";
 import { openCopilotSettings } from "@/settings/openSettings";
+import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
 import { renderHook } from "@testing-library/react";
 import React from "react";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
@@ -42,6 +43,9 @@ jest.mock("@/modelManagement", () => ({
     .BackendConfigRegistry,
 }));
 jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
+jest.mock("@/components/modals/ChatTabsOnboardingModal", () => ({
+  ChatTabsOnboardingModal: jest.fn(() => ({ open: jest.fn() })),
+}));
 jest.mock("@/settings/model", () => ({
   getSettings: () => mockSettings,
   useSettingsValue: () => mockSettings,
@@ -1051,34 +1055,35 @@ describe("agentMode", () => {
     });
   });
 
-  describe("copilotHomeFeatures.useChatTabsTip()", () => {
+  describe("copilotHomeFeatures.useChatTabsOnboarding()", () => {
     const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
     const app = {} as App;
-    const renderTip = () =>
-      renderHook(() => copilotHomeFeatures.useChatTabsTip(), {
+    const renderOnboarding = () =>
+      renderHook(() => copilotHomeFeatures.useChatTabsOnboarding(), {
         wrapper: ({ children }) =>
           React.createElement(AppContext.Provider, { value: app }, children),
       }).result.current;
 
-    it(`offers the tip while chat tabs are off and it was never dismissed, and offers none once tabs are on or it was dismissed (${ISSUE_1164})`, () => {
-      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsTipDismissed: false };
-      expect(renderTip()).not.toBeNull();
+    it(`offers the onboarding while chat tabs are off and it was never seen, and none once tabs are on or it was seen (${ISSUE_1164})`, () => {
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
+      expect(renderOnboarding()).not.toBeNull();
 
       mockSettings = { ...mockSettings, enableTabManagement: true };
-      expect(renderTip()).toBeNull();
+      expect(renderOnboarding()).toBeNull();
 
-      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsTipDismissed: true };
-      expect(renderTip()).toBeNull();
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: true };
+      expect(renderOnboarding()).toBeNull();
     });
 
-    it(`dismisses the tip for good from its X, and from Open settings, which opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
-      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsTipDismissed: false };
-      renderTip()!.dismiss();
-      expect(mockSettings.chatTabsTipDismissed).toBe(true);
+    it(`marks the onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
+      renderOnboarding()!();
 
-      mockSettings = { ...mockSettings, chatTabsTipDismissed: false };
-      renderTip()!.openSettings(window);
-      expect(mockSettings.chatTabsTipDismissed).toBe(true);
+      expect(mockSettings.chatTabsOnboardingSeen).toBe(true);
+      const modal = jest.mocked(ChatTabsOnboardingModal);
+      expect(modal.mock.results[0].value.open).toHaveBeenCalledTimes(1);
+      const turnOnTabs = modal.mock.calls[0][1];
+      turnOnTabs(window);
       expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "advanced");
     });
   });

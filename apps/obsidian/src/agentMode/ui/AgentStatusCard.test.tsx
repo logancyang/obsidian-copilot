@@ -70,16 +70,6 @@ describe("AgentStatusCard", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it("dismisses from its X button only when the caller makes it dismissible (https://github.com/Brevilabs/obsidian-copilot-private/issues/1164)", () => {
-      const onDismiss = jest.fn();
-      const { rerender } = render(<AgentStatusCard message="Chat tabs are off" />);
-      expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
-
-      rerender(<AgentStatusCard message="Chat tabs are off" onDismiss={onDismiss} />);
-      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-      expect(onDismiss).toHaveBeenCalledTimes(1);
-    });
-
     it("shows a caller-supplied note below the action", () => {
       render(
         <AgentStatusCard

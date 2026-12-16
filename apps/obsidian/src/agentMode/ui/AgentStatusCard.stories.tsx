@@ -28,15 +28,6 @@ export const InstallAction: StoryObj<AgentStatusCardProps> = {
   },
 };
 
-export const DismissibleTip: StoryObj<AgentStatusCardProps> = {
-  args: {
-    layout: "row",
-    message: "Chat tabs are off now. Turn them back on in Settings → Copilot → Advanced.",
-    action: { label: "Open settings", onClick: () => undefined },
-    onDismiss: () => undefined,
-  },
-};
-
 export const IncompatibleWarning: StoryObj<AgentStatusCardProps> = {
   args: {
     summary: "Very Long Local Agent Backend Name update required",

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { openLinkInSystemBrowser } from "@/utils/electronShell";
-import { AlertCircle, AlertTriangle, XIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import React from "react";
 
 type AgentStatusTone = "neutral" | "warning" | "error";
@@ -32,7 +32,6 @@ interface AgentStatusCardProps {
   action?: AgentStatusAction;
   layout?: "stack" | "row";
   note?: React.ReactNode;
-  onDismiss?: () => void;
 }
 
 export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
@@ -43,7 +42,6 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
   action,
   layout = "stack",
   note,
-  onDismiss,
 }) => (
   <Card
     className={cn(
@@ -120,17 +118,6 @@ export const AgentStatusCard: React.FC<AgentStatusCardProps> = ({
           {action.label}
         </Button>
       ))}
-    {onDismiss && (
-      <Button
-        aria-label="Dismiss"
-        className="tw-shrink-0"
-        onClick={onDismiss}
-        size="icon"
-        variant="ghost2"
-      >
-        <XIcon aria-hidden="true" className="tw-size-4" />
-      </Button>
-    )}
     {note && (
       <p className="tw-m-0 tw-w-full tw-select-text tw-text-ui-smaller tw-text-muted">{note}</p>
     )}

@@ -11,6 +11,8 @@ import {
   type CopilotSettings,
 } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
+import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
+import { useCallback } from "react";
 import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
@@ -150,18 +152,16 @@ export { frameSink as acpFrameSink, setFrameSinkVaultBasePath } from "./session/
 export { MAX_PROVIDED_TOOL_NAME_LENGTH } from "./session/copilotMcpServer";
 export { getManagedSkills, SkillManager, SkillsSettings } from "./skills";
 export type { Skill } from "./skills";
-function useChatTabsTip(): ReturnType<CopilotHomeFeatures["useChatTabsTip"]> {
+function useChatTabsOnboarding(): ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> {
   const app = useApp();
-  const { enableTabManagement, chatTabsTipDismissed } = useSettingsValue();
-  if (enableTabManagement || chatTabsTipDismissed) return null;
-  const dismiss = () => updateSetting("chatTabsTipDismissed", true);
-  return {
-    dismiss,
-    openSettings: (ownerWindow) => {
-      dismiss();
-      openCopilotSettings(app, ownerWindow, "advanced");
-    },
-  };
+  const { enableTabManagement, chatTabsOnboardingSeen } = useSettingsValue();
+  const show = useCallback(() => {
+    updateSetting("chatTabsOnboardingSeen", true);
+    new ChatTabsOnboardingModal(app, (ownerWindow) =>
+      openCopilotSettings(app, ownerWindow, "advanced")
+    ).open();
+  }, [app]);
+  return enableTabManagement || chatTabsOnboardingSeen ? null : show;
 }
 
 function isAgentModeEnabled(): boolean {
@@ -181,7 +181,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
   useTabManagement: () => useSettingsValue().enableTabManagement,
-  useChatTabsTip,
+  useChatTabsOnboarding,
   teammateTitle: agentTitle,
 };
 

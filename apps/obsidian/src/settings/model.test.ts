@@ -614,15 +614,16 @@ describe("model", () => {
       ).toBe(false);
     });
 
-    it("shows the chat tabs tip for settings written before the field existed, and keeps a saved dismissal (https://github.com/Brevilabs/obsidian-copilot-private/issues/1164)", () => {
+    it("shows the chat tabs onboarding for settings written before the field existed, and keeps it seen once seen (https://github.com/Brevilabs/obsidian-copilot-private/issues/1164)", () => {
       const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
-      delete withoutField.chatTabsTipDismissed;
+      delete withoutField.chatTabsOnboardingSeen;
 
       expect(
-        sanitizeSettings(withoutField as unknown as CopilotSettings).chatTabsTipDismissed
+        sanitizeSettings(withoutField as unknown as CopilotSettings).chatTabsOnboardingSeen
       ).toBe(false);
       expect(
-        sanitizeSettings({ ...DEFAULT_SETTINGS, chatTabsTipDismissed: true }).chatTabsTipDismissed
+        sanitizeSettings({ ...DEFAULT_SETTINGS, chatTabsOnboardingSeen: true })
+          .chatTabsOnboardingSeen
       ).toBe(true);
     });
 
