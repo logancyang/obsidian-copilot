@@ -124,6 +124,7 @@ export interface CopilotHomeFeatures {
   };
   useProjectNames: () => Readonly<Record<string, string>>;
   useTabManagement: () => boolean;
+  useChatTabsOnboarding: () => (() => void) | null;
   teammateTitle: (teammate: Teammate) => string;
 }
 
@@ -207,6 +208,7 @@ function CopilotHomeInternal({
     useProject,
     useProjectNames,
     useTabManagement,
+    useChatTabsOnboarding,
     teammateTitle,
   },
 }: CopilotHomeProps) {
@@ -382,6 +384,11 @@ function CopilotHomeInternal({
     [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
   );
   const tabsEnabled = useTabManagement();
+  const showChatTabsOnboarding = useChatTabsOnboarding();
+  const onHome = isLanding && view === "home";
+  useEffect(() => {
+    if (onHome) showChatTabsOnboarding?.();
+  }, [onHome, showChatTabsOnboarding]);
   const tabStore = useMemo(() => chatTabStoreFor(plugin.app), [plugin.app]);
   const chatTabs = useSyncExternalStore(tabStore.subscribe, tabStore.getTabs);
   const shownChatKey = isLanding ? "" : chatIds.join("\n");

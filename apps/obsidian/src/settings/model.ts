@@ -72,6 +72,7 @@ export interface CopilotSettings {
   autoAttachActiveNote: boolean;
   noteSelectionToolbar: boolean;
   enableTabManagement: boolean;
+  chatTabsOnboardingSeen: boolean;
   customPromptsFolder: string;
   chatNoteContextPath: string;
   chatNoteContextTags: string[];
@@ -614,6 +615,10 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
 
   if (typeof sanitizedSettings.enableTabManagement !== "boolean") {
     sanitizedSettings.enableTabManagement = DEFAULT_SETTINGS.enableTabManagement;
+  }
+
+  if (typeof sanitizedSettings.chatTabsOnboardingSeen !== "boolean") {
+    sanitizedSettings.chatTabsOnboardingSeen = DEFAULT_SETTINGS.chatTabsOnboardingSeen;
   }
 
   // Settings saved before this switch existed must keep showing the note selection toolbar. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105

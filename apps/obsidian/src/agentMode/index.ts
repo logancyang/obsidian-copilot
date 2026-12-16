@@ -6,9 +6,14 @@ import { getMiyoFolderName, isMiyoParseActive, isMiyoSearchActive } from "@/miyo
 import {
   getSettings,
   subscribeToSettingsChange,
+  updateSetting,
   useSettingsValue,
   type CopilotSettings,
 } from "@/settings/model";
+import { openCopilotSettings } from "@/settings/openSettings";
+import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
+import { useCallback } from "react";
+import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
 import { copilotAppDataDir, getVaultId } from "@/utils/appPaths";
@@ -147,6 +152,18 @@ export { frameSink as acpFrameSink, setFrameSinkVaultBasePath } from "./session/
 export { MAX_PROVIDED_TOOL_NAME_LENGTH } from "./session/copilotMcpServer";
 export { getManagedSkills, SkillManager, SkillsSettings } from "./skills";
 export type { Skill } from "./skills";
+function useChatTabsOnboarding(): ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> {
+  const app = useApp();
+  const { enableTabManagement, chatTabsOnboardingSeen } = useSettingsValue();
+  const show = useCallback(() => {
+    updateSetting("chatTabsOnboardingSeen", true);
+    new ChatTabsOnboardingModal(app, (ownerWindow) =>
+      openCopilotSettings(app, ownerWindow, "advanced")
+    ).open();
+  }, [app]);
+  return enableTabManagement || chatTabsOnboardingSeen ? null : show;
+}
+
 function isAgentModeEnabled(): boolean {
   return !Platform.isMobile;
 }
@@ -164,6 +181,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
   useTabManagement: () => useSettingsValue().enableTabManagement,
+  useChatTabsOnboarding,
   teammateTitle: agentTitle,
 };
 
