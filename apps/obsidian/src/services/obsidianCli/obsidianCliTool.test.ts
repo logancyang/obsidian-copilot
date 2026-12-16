@@ -156,6 +156,55 @@ describe("obsidianCliTool", () => {
       expect(run).toHaveBeenCalled();
     });
 
+    it("returns a successful move without treating a filename containing Error: as a failure", async () => {
+      const text = "Moved: Note.md -> Archive/Error: log.md";
+      const { call } = setup(processResult({ stdout: text }));
+
+      await expect(
+        call({ args: ["move", "path=Note.md", "to=Archive/Error: log.md"] })
+      ).resolves.toEqual({
+        text,
+        isError: false,
+      });
+    });
+
+    it.each(["stdout", "stderr"])(
+      "reports a move error on %s even when the CLI exits zero",
+      async (stream) => {
+        const text =
+          "Error: ENOENT: no such file or directory, rename 'Note.md' -> 'Missing/Note.md'";
+        const { call } = setup(processResult({ [stream]: text }));
+
+        await expect(
+          call({ args: ["move", "path=Note.md", "to=Missing/Note.md"] })
+        ).resolves.toEqual({
+          text,
+          isError: true,
+        });
+      }
+    );
+
+    it("reports a move error on stderr even with a status line on stdout", async () => {
+      const { call } = setup(processResult({ stdout: "Moving Note.md", stderr: "Error: ENOENT" }));
+
+      await expect(call({ args: ["move", "path=Note.md", "to=Missing/Note.md"] })).resolves.toEqual(
+        {
+          text: "Moving Note.md\nError: ENOENT",
+          isError: true,
+        }
+      );
+    });
+
+    it("keeps a note beginning with Error: as successful read output", async () => {
+      const text = "Error: ENOENT: no such file or directory, rename";
+      const { call } = setup(processResult({ stdout: text }));
+
+      await expect(call({ args: ["read", "path=Debug.md"] })).resolves.toEqual({
+        text,
+        isError: false,
+      });
+    });
+
     it("returns the CLI's own message with its exit status when the command fails", async () => {
       const { call } = setup(
         processResult({ ok: false, exitCode: 1, stdout: 'Error: File "Nope.md" not found.' })

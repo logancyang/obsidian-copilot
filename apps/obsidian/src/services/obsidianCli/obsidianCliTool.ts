@@ -71,8 +71,15 @@ export function createObsidianCliCall(
     } catch (error) {
       return { text: `The Obsidian CLI could not run: ${err2String(error)}`, isError: true };
     }
-    const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
-    if (result.ok) return withinBudget(output || "(no output)", false);
+    const streams = [result.stdout.trim(), result.stderr.trim()].filter(Boolean);
+    const output = streams.join("\n");
+    if (result.ok) {
+      // A move into a missing folder can print an error and exit zero. Reads can contain the same text.
+      // https://github.com/logancyang/obsidian-copilot/issues/4933
+      const moveFailed =
+        command === "move" && streams.some((stream) => stream.startsWith("Error:"));
+      return withinBudget(output || "(no output)", moveFailed);
+    }
     const status = result.exitCode ?? result.signal ?? result.errorCode;
     return withinBudget(`The Obsidian CLI failed (${String(status)}). ${output}`.trim(), true);
   };
