@@ -1,3 +1,4 @@
+import { TimeoutError } from "@/error";
 import { logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import {
@@ -5,6 +6,7 @@ import {
   COPILOT_SEARCH_NO_MATCHES,
   COPILOT_SEARCH_NO_RESULTS,
   COPILOT_SEARCH_NOT_REGISTERED,
+  COPILOT_SEARCH_SLOW,
   COPILOT_SEARCH_PROMPT,
   COPILOT_SEARCH_RECENTS_LABEL,
   COPILOT_SEARCH_UNAVAILABLE,
@@ -1543,6 +1545,16 @@ describe("CopilotSearchModal", () => {
           expect(emptyText(modal)).toBe(message);
         }
       );
+
+      it("asks for another search first instead of saying Miyo is unavailable when Miyo answers too slowly (https://github.com/logancyang/obsidian-copilot/issues/4979)", async () => {
+        const modal = openModal(
+          jest.fn().mockRejectedValue(new TimeoutError("Miyo note search", 8000))
+        );
+
+        await typeAndWait(modal, "query");
+
+        expect(emptyText(modal)).toBe(COPILOT_SEARCH_SLOW);
+      });
 
       it("searches again after a failed search when the same query is typed again", async () => {
         const search = jest

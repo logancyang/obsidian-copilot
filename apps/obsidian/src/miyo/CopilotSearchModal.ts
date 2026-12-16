@@ -35,6 +35,8 @@ export const COPILOT_SEARCH_NO_MATCHES = "No matching notes.";
 export const COPILOT_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
 export const COPILOT_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
+export const COPILOT_SEARCH_SLOW =
+  "Miyo didn't answer in time. Search again, or check that Miyo is running.";
 export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
 export const COPILOT_SEARCH_NO_RESULTS = "No results.";
 export const AI_BOOST_SETTLE_MS = 400;
@@ -484,13 +486,16 @@ export class CopilotSearchModal extends Modal {
         } catch (error) {
           logError("Copilot search failed", error);
           if (query !== this.wantedQuery) continue;
-          // Only a vault-scoped 404 says Miyo lacks this vault; anything else is an unreachable or failing Miyo.
+          // Only a vault-scoped 404 says Miyo lacks this vault, and a timeout is more often a slow Miyo than a stopped one; anything else is an unreachable or failing Miyo.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+          // https://github.com/logancyang/obsidian-copilot/issues/4979
           return this.show(
             EMPTY_MIYO_NOTE_MATCHES,
             error instanceof MiyoRequestError && error.status === 404
               ? COPILOT_SEARCH_NOT_REGISTERED
-              : COPILOT_SEARCH_UNAVAILABLE
+              : error instanceof Error && error.name === "TimeoutError"
+                ? COPILOT_SEARCH_SLOW
+                : COPILOT_SEARCH_UNAVAILABLE
           );
         }
       }
