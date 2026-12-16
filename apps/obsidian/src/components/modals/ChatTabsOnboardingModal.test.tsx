@@ -18,9 +18,7 @@ describe("ChatTabsOnboardingModal", () => {
     it(`tells the user chat tabs are gone and shows the Chats list in the Obsidian theme's colors (${ISSUE_1164})`, () => {
       renderContent(true);
 
-      expect(
-        screen.getByRole("heading", { name: "Chat tabs are gone. You won’t need them." })
-      ).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "A new way to manage your chats" })).toBeTruthy();
       const image = screen.getByRole("img", { name: "The Chats list at the top of a chat" });
       expect(image.getAttribute("src")).toContain("chats-dark");
     });
@@ -34,10 +32,10 @@ describe("ChatTabsOnboardingModal", () => {
       expect(onTurnOnTabs).not.toHaveBeenCalled();
     });
 
-    it(`opens the tab setting from Prefer tabs? Turn them on and closes (${ISSUE_1164})`, () => {
+    it(`opens the tab setting from Prefer tabs? Turn them back on and closes (${ISSUE_1164})`, () => {
       const { onClose, onTurnOnTabs } = renderContent();
 
-      fireEvent.click(screen.getByRole("button", { name: "Prefer tabs? Turn them on" }));
+      fireEvent.click(screen.getByRole("button", { name: "Prefer tabs? Turn them back on" }));
 
       expect(onTurnOnTabs).toHaveBeenCalledWith(window);
       expect(onClose).toHaveBeenCalledTimes(1);

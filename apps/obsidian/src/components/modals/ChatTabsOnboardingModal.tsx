@@ -38,7 +38,7 @@ export function ChatTabsOnboardingContent({
       <div>
         <div className="tw-text-ui-small tw-font-semibold tw-text-accent">New Copilot home</div>
         <h2 className="tw-mb-0 tw-mt-1 tw-text-ui-larger tw-font-semibold">
-          Chat tabs are gone. You won’t need them.
+          A new way to manage your chats
         </h2>
         <p className="tw-mb-0 tw-mt-2 tw-text-muted">
           Choose Chats at the top of any chat to see what needs you and jump to another chat in one
@@ -55,7 +55,7 @@ export function ChatTabsOnboardingContent({
             onClose();
           }}
         >
-          Prefer tabs? Turn them on
+          Prefer tabs? Turn them back on
         </TextButton>
       </div>
     </div>
