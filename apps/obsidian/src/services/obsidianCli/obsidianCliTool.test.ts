@@ -16,6 +16,7 @@ jest.mock("@/utils/desktopRuntime", () => ({
 }));
 
 const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/833";
+const ISSUE_4933 = "https://github.com/logancyang/obsidian-copilot/issues/4933";
 const ISSUE_1032 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1032";
 
 function processResult(update: Partial<ObsidianCliProcessResult> = {}): ObsidianCliProcessResult {
@@ -35,13 +36,17 @@ function processResult(update: Partial<ObsidianCliProcessResult> = {}): Obsidian
   };
 }
 
-function setup(result: ObsidianCliProcessResult | Error = processResult()) {
+function setup(
+  result: ObsidianCliProcessResult | Error = processResult(),
+  pathExists: (path: string) => Promise<boolean> = async () => false
+) {
   const run = jest.fn((_command: string, _args: string[]) =>
     result instanceof Error ? Promise.reject(result) : Promise.resolve(result)
   );
   const call = createObsidianCliCall({
     getVaultName: () => "My Vault",
     hostPluginId: "copilot",
+    pathExists,
     run,
   });
   return { call, run };
@@ -156,46 +161,63 @@ describe("obsidianCliTool", () => {
       expect(run).toHaveBeenCalled();
     });
 
-    it("returns a successful move without treating a filename containing Error: as a failure", async () => {
-      const text = "Moved: Note.md -> Archive/Error: log.md";
-      const { call } = setup(processResult({ stdout: text }));
-
-      await expect(
-        call({ args: ["move", "path=Note.md", "to=Archive/Error: log.md"] })
-      ).resolves.toEqual({
-        text,
-        isError: false,
-      });
-    });
-
-    it.each(["stdout", "stderr"])(
-      "reports a move error on %s even when the CLI exits zero",
-      async (stream) => {
-        const text =
-          "Error: ENOENT: no such file or directory, rename 'Note.md' -> 'Missing/Note.md'";
-        const { call } = setup(processResult({ [stream]: text }));
-
-        await expect(
-          call({ args: ["move", "path=Note.md", "to=Missing/Note.md"] })
-        ).resolves.toEqual({
-          text,
-          isError: true,
-        });
-      }
-    );
-
-    it("reports a move error on stderr even with a status line on stdout", async () => {
-      const { call } = setup(processResult({ stdout: "Moving Note.md", stderr: "Error: ENOENT" }));
+    it(`reports a move failure if its source remains and the destination parent is missing (${ISSUE_4933})`, async () => {
+      const text = "The destination could not be reached";
+      const pathExists = jest.fn(async (path: string) => path === "Note.md");
+      const { call } = setup(processResult({ stdout: text }), pathExists);
 
       await expect(call({ args: ["move", "path=Note.md", "to=Missing/Note.md"] })).resolves.toEqual(
-        {
-          text: "Moving Note.md\nError: ENOENT",
-          isError: true,
-        }
+        { text, isError: true }
+      );
+      expect(pathExists.mock.calls).toEqual([["Note.md"], ["Note.md"], ["Missing"]]);
+    });
+
+    it(`honors a successful move that creates its destination parent (${ISSUE_4933})`, async () => {
+      const text = "Moved: Note.md -> Archive/Note.md";
+      const pathExists = jest.fn(async (path: string) => path === "Archive");
+      pathExists.mockResolvedValueOnce(true);
+      const { call } = setup(processResult({ stdout: text }), pathExists);
+
+      await expect(call({ args: ["move", "path=Note.md", "to=Archive/Note.md"] })).resolves.toEqual(
+        { text, isError: false }
       );
     });
 
-    it("keeps a note beginning with Error: as successful read output", async () => {
+    it.each([
+      ["path=Notes/Note.md", "to=Notes/Note.md"],
+      ["path=Note.md", "to=Archive"],
+      ["file=Note", "to=Archive/Note.md"],
+      ["to=Archive/Note.md"],
+      ["path=Note.md", "to=../Archive/Note.md"],
+      ["path=Note.md", "to=/Archive/Note.md"],
+      ["path=Note.md", "to=C:/Archive/Note.md"],
+      ["path=Note.md", "to=Archive/Note.md", "to=Elsewhere/Note.md"],
+    ])(
+      `leaves ambiguous paths and legitimate no-ops to the CLI: %j (${ISSUE_4933})`,
+      async (...args) => {
+        const text = "CLI response";
+        const pathExists = jest.fn(async () => true);
+        const { call } = setup(processResult({ stdout: text }), pathExists);
+
+        await expect(call({ args: ["move", ...args] })).resolves.toEqual({ text, isError: false });
+        expect(pathExists).not.toHaveBeenCalled();
+      }
+    );
+
+    it(`keeps CLI status if a vault lookup is unavailable (${ISSUE_4933})`, async () => {
+      const text = "CLI response";
+      const pathExists = jest.fn(async (): Promise<boolean> => {
+        throw new Error("Unavailable");
+      });
+      pathExists.mockResolvedValueOnce(true);
+      const { call } = setup(processResult({ stdout: text }), pathExists);
+
+      await expect(call({ args: ["move", "path=Note.md", "to=Archive/Note.md"] })).resolves.toEqual(
+        { text, isError: false }
+      );
+    });
+
+    it(`does not interpret note content as a move failure (${ISSUE_4933})`, async () => {
       const text = "Error: ENOENT: no such file or directory, rename";
       const { call } = setup(processResult({ stdout: text }));
 

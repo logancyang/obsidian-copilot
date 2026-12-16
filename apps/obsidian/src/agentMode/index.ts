@@ -382,6 +382,7 @@ export function createAgentSessionManager(
         call: createObsidianCliCall({
           getVaultName: () => app.vault.getName(),
           hostPluginId: plugin.manifest.id,
+          pathExists: (path) => app.vault.adapter.exists(path),
           run: runInRunningObsidian,
         }),
       },
