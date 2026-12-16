@@ -1,4 +1,5 @@
 import { FULL_BLEED_MODAL_CLASS } from "@/components/modals/ReactModal";
+import { authorizePaidAction } from "@/entitlement/paidActions";
 import { SearchBoostModal } from "@/miyo/SearchBoostModal";
 import { BOOST_KEY, canBoost, isBoostEnabled } from "@/miyo/searchBoost/access";
 import { logError, logInfo } from "@/logger";
@@ -34,6 +35,8 @@ export const COPILOT_SEARCH_NO_MATCHES = "No matching notes.";
 export const COPILOT_SEARCH_NOT_REGISTERED =
   "This vault is not registered with Miyo. Register it in Miyo, then search again.";
 export const COPILOT_SEARCH_UNAVAILABLE = "Miyo is unavailable. Open Miyo, then search again.";
+export const COPILOT_SEARCH_SLOW =
+  "Miyo didn't answer in time. Search again, or check that Miyo is running.";
 export const COPILOT_SEARCH_RECENTS_LABEL = "Recently edited";
 export const COPILOT_SEARCH_NO_RESULTS = "No results.";
 export const AI_BOOST_SETTLE_MS = 400;
@@ -152,6 +155,7 @@ export class CopilotSearchModal extends Modal {
   private wake: () => void = ignore;
   private shown: ShownList;
   private scan?: AbortController;
+  private checkingBoost = false;
 
   constructor(
     app: App,
@@ -357,17 +361,40 @@ export class CopilotSearchModal extends Modal {
   }
 
   private toggleBoost(): void {
-    const apply = (enabled: boolean) => {
-      if (enabled && !canBoost()) return;
-      this.app.saveLocalStorage(BOOST_KEY, enabled);
-      this.dropPendingWork();
-      this.shownQuery = null;
-      void this.searchWantedQuery();
-    };
-    // Disabling must stop a pending score immediately. Enabling always requires a separate privacy decision.
+    if (isBoostEnabled(this.app)) return this.applyBoost(false);
+    // Consent saved before access lapsed must not return with access, so only the new dialog's confirmation turns boost on.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-    if (isBoostEnabled(this.app)) apply(false);
-    else new SearchBoostModal(this.app, canBoost(), () => apply(true)).open();
+    this.app.saveLocalStorage(BOOST_KEY, false);
+    void this.checkBoost(false);
+  }
+
+  private async checkBoost(confirming: boolean): Promise<void> {
+    if (this.checkingBoost) return;
+    this.checkingBoost = true;
+    try {
+      const granted = await authorizePaidAction(
+        this.app,
+        confirming ? "ai_boost_enable" : "ai_boost_attempt"
+      );
+      const eligible = granted && canBoost();
+      if (confirming) {
+        if (eligible) this.applyBoost(true);
+      } else if (this.root && this.searchesNotes) {
+        new SearchBoostModal(this.app, eligible, () => void this.checkBoost(true)).open();
+      }
+    } finally {
+      this.checkingBoost = false;
+    }
+  }
+
+  private applyBoost(enabled: boolean): void {
+    this.app.saveLocalStorage(BOOST_KEY, enabled);
+    // Confirmed consent is kept when search closes or leaves notes during the license check; only the rerun search is skipped.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+    if (!this.root || !this.searchesNotes) return;
+    this.dropPendingWork();
+    this.shownQuery = null;
+    void this.searchWantedQuery();
   }
 
   private updatePreview(row: NoteMatch | null): void {
@@ -459,13 +486,16 @@ export class CopilotSearchModal extends Modal {
         } catch (error) {
           logError("Copilot search failed", error);
           if (query !== this.wantedQuery) continue;
-          // Only a vault-scoped 404 says Miyo lacks this vault; anything else is an unreachable or failing Miyo.
+          // Only a vault-scoped 404 says Miyo lacks this vault, and a timeout is more often a slow Miyo than a stopped one; anything else is an unreachable or failing Miyo.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/515
+          // https://github.com/logancyang/obsidian-copilot/issues/4979
           return this.show(
             EMPTY_MIYO_NOTE_MATCHES,
             error instanceof MiyoRequestError && error.status === 404
               ? COPILOT_SEARCH_NOT_REGISTERED
-              : COPILOT_SEARCH_UNAVAILABLE
+              : error instanceof Error && error.name === "TimeoutError"
+                ? COPILOT_SEARCH_SLOW
+                : COPILOT_SEARCH_UNAVAILABLE
           );
         }
       }

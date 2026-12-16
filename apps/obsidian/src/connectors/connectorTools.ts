@@ -90,6 +90,7 @@ interface LoadedService extends ListedTools {
 }
 
 export interface ConnectorToolsDeps {
+  authorizeTool: () => boolean;
   manager: Pick<ConnectionManager, "getSnapshot" | "subscribe" | "accessToken" | "reportStatus">;
   catalog: readonly ConnectorCatalogEntry[];
   isEnabled: () => boolean;
@@ -295,6 +296,7 @@ export class ConnectorTools {
     toolName: string,
     args: unknown
   ): Promise<ConnectorToolResult> {
+    if (!this.deps.authorizeTool()) return toolText("Connectors are locked.");
     const { name } = loaded.service;
     try {
       const result = await loaded.session.request(

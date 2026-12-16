@@ -20,6 +20,28 @@ jest.mock("@/settings/model", () => ({
 const COUNTER: ChatStateKey<number> = Object.freeze({ id: "counter", initial: 0 });
 
 describe("AgentChatUIState", () => {
+  describe("sendMessage()", () => {
+    it("checks an active teammate only for accepted human messages, including resumed chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/974)", async () => {
+      const sendPrompt = jest.fn((text: string) => ({
+        userMessageId: "id",
+        turn: Promise.resolve(),
+        sendsCompact: text === "/compact",
+      }));
+      const session = { subscribe: jest.fn(), sendPrompt } as unknown as AgentSession;
+      const access = { isEnabled: jest.fn(() => true), refresh: jest.fn() };
+      const chat = new AgentChatUIState(session, access);
+      await chat.sendMessage("/compact").turn;
+      session.sendPrompt("internal relay");
+      expect(access.refresh).not.toHaveBeenCalled();
+      await chat.sendMessage("hello").turn;
+      expect(access.refresh.mock.calls).toEqual([[]]);
+      access.isEnabled.mockReturnValue(false);
+      expect(() => chat.sendMessage("blocked")).toThrow("locked");
+      expect(sendPrompt).toHaveBeenCalledTimes(3);
+      expect(access.refresh).toHaveBeenCalledTimes(1);
+    });
+  });
+
   function planReview(
     feedbackDelivery?: "permission" | "next_turn",
     { permissionArrived = true }: { permissionArrived?: boolean } = {}

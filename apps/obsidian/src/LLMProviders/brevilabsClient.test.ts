@@ -110,6 +110,20 @@ describe("brevilabsClient", () => {
         expect(mockTurnOffPaid).not.toHaveBeenCalled();
       });
 
+      it("ignores a key replaced during signature verification (https://github.com/Brevilabs/obsidian-copilot-private/issues/307)", async () => {
+        stubRequest({ data: VALID_LICENSE_RESPONSE, error: null });
+        mockApplyEntitlement.mockImplementationOnce(async () => {
+          mockGetSettings.mockReturnValue({ plusLicenseKey: "key-B", userId: "user-1" });
+          return false;
+        });
+        expect(
+          await BrevilabsClient.getInstance().validateLicenseKey(undefined, {
+            trigger: "teammate_chat",
+          })
+        ).toEqual({ isValid: undefined });
+        expect(mockMarkPaidPendingEntitlement).not.toHaveBeenCalled();
+      });
+
       it("applies the signed entitlement when the license key is unchanged", async () => {
         stubRequest({ data: VALID_LICENSE_RESPONSE, error: null });
 

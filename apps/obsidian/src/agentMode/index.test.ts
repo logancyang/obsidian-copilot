@@ -3,7 +3,17 @@ import type CopilotPlugin from "@/main";
 import type { CopilotSettings } from "@/settings/model";
 import type { InstallState } from "./session/types";
 import type { BuiltinSkillRuntime } from "./skills/SkillManager";
-import { createAgentSessionManager, isCopilotToolOn, startCustomAgentChat } from "./index";
+import {
+  copilotHomeFeatures,
+  createAgentSessionManager,
+  isCopilotToolOn,
+  startCustomAgentChat,
+} from "./index";
+import { AppContext } from "@/context";
+import { openCopilotSettings } from "@/settings/openSettings";
+import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
+import { renderHook } from "@testing-library/react";
+import React from "react";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { AgentSessionManager } from "./session/AgentSessionManager";
@@ -20,6 +30,13 @@ import { RecentUsageManager } from "@/utils/recentUsageManager";
 import { AGENT_DRAFT_CARD, AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 
 jest.mock("@/constants", () => ({}));
+jest.mock("@/entitlement/paidActions", () => ({
+  createLicensedActionGate: () => ({
+    isEnabled: () => true,
+    refresh: jest.fn(),
+    dispose: jest.fn(),
+  }),
+}));
 jest.mock("@/agents/agentMode/ui/AgentProfile", () => ({}));
 jest.mock("@/agents/ui/useAgentHomeSelection", () => ({}));
 jest.mock("@/agents/ui/useCustomAgents", () => ({ CustomAgentStoreContext: {} }));
@@ -32,8 +49,16 @@ jest.mock("@/modelManagement", () => ({
   BackendConfigRegistry: jest.requireActual("@/modelManagement/backends/BackendConfigRegistry")
     .BackendConfigRegistry,
 }));
+jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
+jest.mock("@/components/modals/ChatTabsOnboardingModal", () => ({
+  ChatTabsOnboardingModal: jest.fn(() => ({ open: jest.fn() })),
+}));
 jest.mock("@/settings/model", () => ({
   getSettings: () => mockSettings,
+  useSettingsValue: () => mockSettings,
+  updateSetting: (key: keyof CopilotSettings, value: unknown) => {
+    mockSettings = { ...mockSettings, [key]: value };
+  },
   setSettings: (update: (settings: CopilotSettings) => Partial<CopilotSettings>) => {
     emitSettingsChange(mockSettings, { ...mockSettings, ...update(mockSettings) });
   },
@@ -1034,6 +1059,39 @@ describe("agentMode", () => {
       expect(reconcile).toHaveBeenLastCalledWith(
         expect.objectContaining({ availableAgents: ["claude"] })
       );
+    });
+  });
+
+  describe("copilotHomeFeatures.useChatTabsOnboarding()", () => {
+    const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
+    const app = {} as App;
+    const renderOnboarding = () =>
+      renderHook(() => copilotHomeFeatures.useChatTabsOnboarding(), {
+        wrapper: ({ children }) =>
+          React.createElement(AppContext.Provider, { value: app }, children),
+      }).result.current;
+
+    it(`offers the onboarding while chat tabs are off and it was never seen, and none once tabs are on or it was seen (${ISSUE_1164})`, () => {
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
+      expect(renderOnboarding()).not.toBeNull();
+
+      mockSettings = { ...mockSettings, enableTabManagement: true };
+      expect(renderOnboarding()).toBeNull();
+
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: true };
+      expect(renderOnboarding()).toBeNull();
+    });
+
+    it(`marks the onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
+      renderOnboarding()!();
+
+      expect(mockSettings.chatTabsOnboardingSeen).toBe(true);
+      const modal = jest.mocked(ChatTabsOnboardingModal);
+      expect(modal.mock.results[0].value.open).toHaveBeenCalledTimes(1);
+      const turnOnTabs = modal.mock.calls[0][1];
+      turnOnTabs(window);
+      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "advanced");
     });
   });
 

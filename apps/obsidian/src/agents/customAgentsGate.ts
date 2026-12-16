@@ -1,8 +1,10 @@
+import { ensureLicenseEntitlement } from "@/entitlement/paidActions";
 import {
   hasVerifiedFeature,
   isEntitlementVerificationPending,
   subscribeToEntitlementChange,
 } from "@/plusUtils";
+import type { App } from "obsidian";
 import { useSyncExternalStore } from "react";
 
 export type CustomAgentsGate = "pending" | "full" | "locked";
@@ -17,6 +19,10 @@ export function getCustomAgentsGate(): CustomAgentsGate {
   if (isEntitlementVerificationPending()) return "pending";
   if (hasVerifiedFeature("custom_agents")) return "full";
   return "locked";
+}
+
+export function ensureCustomAgentsEntitlement(app: App): Promise<boolean> {
+  return ensureLicenseEntitlement(app, "custom_agents", () => getCustomAgentsGate() === "full");
 }
 
 export function useCustomAgentsGate(): CustomAgentsGate {

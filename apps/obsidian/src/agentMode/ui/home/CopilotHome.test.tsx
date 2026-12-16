@@ -100,6 +100,8 @@ const mockOpenArchivedProjects = jest.fn(
 );
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 let mockProfileAgent: { slug: string } | null = null;
+let mockShowChatTabsOnboarding: ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> = null;
+const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const FALL_LAUNCH = { id: "fall-launch", name: "Fall launch" } as NonNullable<
@@ -132,6 +134,7 @@ const FEATURES: CopilotHomeFeatures = {
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
   useTabManagement: () => useSettingsValue().enableTabManagement,
+  useChatTabsOnboarding: () => mockShowChatTabsOnboarding,
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
@@ -408,6 +411,7 @@ describe("CopilotHome", () => {
     mockWaiting = NO_IDS;
     jest.useFakeTimers({ now: NOW });
     mockProfileAgent = null;
+    mockShowChatTabsOnboarding = null;
   });
 
   afterEach(() => {
@@ -1811,6 +1815,24 @@ describe("CopilotHome", () => {
       rerender(true);
 
       expect(screen.queryByRole("region", { name: "Release update" })).toBeNull();
+    });
+
+    it(`shows the chat tabs onboarding when the home shows, and not while a chat or All chats is open (${ISSUE_1164})`, () => {
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
+      ];
+      const show = jest.fn();
+      mockShowChatTabsOnboarding = show;
+      const { rerender } = renderHome(true);
+      expect(show).not.toHaveBeenCalled();
+
+      rerender(false);
+      expect(show).toHaveBeenCalledTimes(1);
+
+      mockShowChatTabsOnboarding = null;
+      rerender(false);
+      openAllChats();
+      expect(show).toHaveBeenCalledTimes(1);
     });
 
     describe("with Enable tab management", () => {

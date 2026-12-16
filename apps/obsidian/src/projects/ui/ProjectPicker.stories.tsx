@@ -145,6 +145,19 @@ export const MenuWithViewArchived: Story = {
   args: { archivedProjects: ARCHIVED_PROJECTS, open: "menu" },
 };
 
+const MANY_PROJECTS = Array.from({ length: 20 }, (_, index) =>
+  project(`project-${index + 1}`, `Project ${index + 1}`)
+);
+
+export const ManyProjectsMenu: Story = {
+  args: {
+    projects: MANY_PROJECTS,
+    archivedProjects: ARCHIVED_PROJECTS,
+    projectId: "project-1",
+    open: "menu",
+  },
+};
+
 export const NoProjectsYet: Story = {
   args: { projects: [], open: "menu" },
 };

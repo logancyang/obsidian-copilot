@@ -141,6 +141,21 @@ describe("connectorsEntitlement", () => {
       expect(mockValidateLicenseKey).toHaveBeenCalledWith(app, { trigger: "connectors" });
     });
 
+    it("lets setup proceed during startup verification while a license check runs (https://github.com/Brevilabs/obsidian-copilot-private/issues/856)", async () => {
+      await storeToken(["connectors"], false);
+      mockValidateLicenseKey.mockReturnValue(new Promise(() => {}));
+      await expect(ensureConnectorsEntitlement()).resolves.toBe(true);
+      expect(mockValidateLicenseKey).toHaveBeenCalledWith(undefined, { trigger: "connectors" });
+    });
+
+    it("keeps only verified Connector access when validation fails (https://github.com/Brevilabs/obsidian-copilot-private/issues/834)", async () => {
+      mockValidateLicenseKey.mockRejectedValue(new Error("offline"));
+      await storeToken(["connectors"]);
+      await expect(ensureConnectorsEntitlement()).resolves.toBe(true);
+      await storeToken(["multi_agent"]);
+      await expect(ensureConnectorsEntitlement()).resolves.toBe(false);
+    });
+
     it("blocks a token without connectors when the license check returns no grant", async () => {
       await storeToken(["multi_agent"]);
 

@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 612,
+    "imports": 611,
     "clientAccess": 141
   },
   "imports": {
@@ -509,8 +509,7 @@
     ],
     "apps/obsidian/src/agents/ui/lockedCustomAgents.tsx": [
       "@/agents/CustomAgentStore",
-      "@/agents/customAgentsGate",
-      "@/plusUtils"
+      "@/agents/customAgentsGate"
     ],
     "apps/obsidian/src/agents/ui/testing/fakeAgentStore.ts": ["@/agents/CustomAgentStore"],
     "apps/obsidian/src/agents/ui/testing/rosterFixtures.ts": ["@/agents/CustomAgentStore"],

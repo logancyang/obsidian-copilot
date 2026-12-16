@@ -17,7 +17,7 @@ import type { CopilotMcpServer, FindCallingChat } from "@/agentMode/session/copi
 import { refreshLatestVersion } from "@/hooks/useLatestVersion";
 import { resolveEffort } from "@/lib/model-effort";
 import { logError, logInfo, logWarn } from "@/logger";
-import { AgentChatUIState } from "@/agentMode/session/AgentChatUIState";
+import { AgentChatUIState, type TeammateAccess } from "@/agentMode/session/AgentChatUIState";
 import {
   AgentInputDraftStore,
   type AgentInputDraft,
@@ -198,6 +198,7 @@ export interface AgentSessionManagerOptions {
   sessionIndex?: AgentSessionIndex;
   copilotMcpServer?: CopilotMcpServer;
   chatExtensions?: readonly ChatExtension<unknown>[];
+  teammateAccess: TeammateAccess;
   resolveAgent?: (slug: string) => Promise<SessionAgent | null>;
   onChatReopened?: (chat: AgentSession) => void;
 }
@@ -972,7 +973,10 @@ export class AgentSessionManager {
         : {}),
     });
     this.sessions.set(session.internalId, session);
-    this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
+    this.chatUIStates.set(
+      session.internalId,
+      new AgentChatUIState(session, agent ? this.opts.teammateAccess : undefined)
+    );
     const pendingQuotes = this.pendingQuotes.get(projectId);
     if (pendingQuotes) {
       this.pendingQuotes.delete(projectId);
@@ -2490,7 +2494,10 @@ export class AgentSessionManager {
       this.lastSeenProjectContentEpochBySession.set(internalId, RESUMED_SESSION_BEHIND_EPOCH);
     }
     this.sessions.set(session.internalId, session);
-    this.chatUIStates.set(session.internalId, new AgentChatUIState(session));
+    this.chatUIStates.set(
+      session.internalId,
+      new AgentChatUIState(session, agent ? this.opts.teammateAccess : undefined)
+    );
     this.detachedSessionIds.delete(session.internalId);
     this.attachAutoSave(session);
     this.attachAttentionTracking(session);
