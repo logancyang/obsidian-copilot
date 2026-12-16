@@ -264,7 +264,7 @@ describe("obsidianCliTool", () => {
       const { call } = setup(processResult({ stdout: "é".repeat(20_000) }));
 
       const { text } = await call({ args: ["files"] });
-      expect(text).toMatch(/^é{16000}\n\n\[Output cut at 32000 bytes\./);
+      expect(text.startsWith("é".repeat(16_000) + "\n\n[Output cut at 32000 bytes.")).toBe(true);
     });
 
     it(`reports cut output as an error, so an agent doesn't parse a partial listing as complete (${ISSUE_1032})`, async () => {
