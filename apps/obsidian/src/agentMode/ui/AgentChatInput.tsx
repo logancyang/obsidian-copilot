@@ -304,38 +304,38 @@ export const AgentChatInput = memo(function AgentChatInput({
   }, [backend, queuedPrompts, restoreToComposer]);
 
   const runSend = useCallback(
-    async (item: QueuedAgentMessage) => {
+    async (item: QueuedAgentMessage): Promise<boolean> => {
       setLoading(true);
       try {
         const { turn } = backend.sendMessage(item.text, item.context, item.promptContent);
         if (item.rawInput) updateUserMessageHistory(item.rawInput);
         await turn;
+        return true;
       } catch (error) {
         logError("Error sending agent message:", error);
         new Notice("Failed to send message. Please try again.");
-        // A send the chat refuses, such as one to a teammate whose access expired, must not lose the user's draft.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/974
-        restoreToComposer([item]);
+        return false;
       } finally {
         setLoading(false);
       }
     },
-    [backend, restoreToComposer, setLoading, updateUserMessageHistory]
+    [backend, setLoading, updateUserMessageHistory]
   );
 
   // The session shows the message once it reaches the agent, so the composer neither waits nor holds it. https://github.com/Brevilabs/obsidian-copilot-private/issues/509
   const sendMidTurn = useCallback(
-    (item: QueuedAgentMessage) => {
+    (item: QueuedAgentMessage): boolean => {
       try {
         backend.sendMessage(item.text, item.context, item.promptContent);
         if (item.rawInput) updateUserMessageHistory(item.rawInput);
+        return true;
       } catch (error) {
         logError("Error sending agent message:", error);
         new Notice("Failed to send message. Please try again.");
-        restoreToComposer([item]);
+        return false;
       }
     },
-    [backend, restoreToComposer, updateUserMessageHistory]
+    [backend, updateUserMessageHistory]
   );
 
   const handleSendMessage = useCallback(
@@ -425,9 +425,7 @@ export const AgentChatInput = memo(function AgentChatInput({
         promptContent: content.length > 0 ? content : undefined,
       };
 
-      // A chat moved to another agent while its images were read is closing, and a message sent to it would vanish. The composer remounts for the new chat, so the draft goes back through the store.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
-      if (hasChatMovedFrom(backend)) {
+      const putDraftBack = () => {
         setInputMessage((current) =>
           [rawInput, current].filter((part) => part.trim()).join("\n\n")
         );
@@ -437,20 +435,28 @@ export const AgentChatInput = memo(function AgentChatInput({
         );
         setSelectedImages((previous) => [...selectedImages, ...previous]);
         setQuotes((previous) => [...quotes, ...previous]);
+      };
+
+      // A chat moved to another agent while its images were read is closing, and a message sent to it would vanish. The composer remounts for the new chat, so the draft goes back through the store.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
+      if (hasChatMovedFrom(backend)) {
+        putDraftBack();
         return;
       }
 
+      // A refused send, such as one to a teammate whose access expired, throws before the editor shows the cleared draft, so the draft goes back through the store instead of being added to the text still on screen.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/974
       if (loading || isStarting || queuedPrompts.length > 0) {
         // Compaction is a whole turn of its own, so Copilot holds it until the agent finishes. https://github.com/Brevilabs/obsidian-copilot-private/issues/509
         if (!isStarting && acceptsMidTurnMessages && !isCompactCommand(item.text)) {
-          sendMidTurn(item);
+          if (!sendMidTurn(item)) putDraftBack();
           return;
         }
         setQueuedMessages((q) => [...q, item]);
         return;
       }
 
-      await runSend(item);
+      if (!(await runSend(item))) putDraftBack();
     },
     [
       app,
@@ -507,13 +513,16 @@ export const AgentChatInput = memo(function AgentChatInput({
       return;
     }
     setQueuedMessages(rest);
-    void runSend(combined);
+    void runSend(combined).then((sent) => {
+      if (!sent) restoreToComposer([combined]);
+    });
   }, [
     disabled,
     loading,
     isStarting,
     queuedPrompts.length,
     queuedMessages,
+    restoreToComposer,
     runSend,
     setQueuedMessages,
     unsupportedImageModelLabel,
