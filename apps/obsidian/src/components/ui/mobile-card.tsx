@@ -84,7 +84,7 @@ export function MobileCard<T extends object>({
           "tw-z-[9999]",
           "tw-bg-primary",
           "tw-rounded-lg",
-          "tw-transform-gpu",
+          "[transform:translateZ(0)]",
         ],
         isDraggable && "tw-touch-manipulation",
         className

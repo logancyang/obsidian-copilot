@@ -1010,7 +1010,7 @@ describe("CopilotHome", () => {
           "[&>div]:tw-min-h-32",
           "[&>div]:tw-rounded-lg",
           "[&>div]:tw-bg-primary",
-          "[&>div]:tw-shadow-[shadow:var(--shadow-s)]",
+          "[&>div]:[box-shadow:var(--shadow-s)]",
         ])
       );
 
