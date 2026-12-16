@@ -2,7 +2,7 @@
 
 # v4.2.0 - Teammates & Connectors Now in Plus; Copilot Search & a New Home
 
-[![Demo video: Obsidian Copilot 4.2.0: New Home, Teammates & Connectors for Plus Subscribers](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/github-thumbnail-64b4b601.png)](https://youtube.com/shorts/JRV1t5h2_gw)
+[![Demo video: Obsidian Copilot 4.2.0: New Home, Teammates & Connectors for Plus Subscribers](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/github-thumbnail-3ad40361.png)](https://youtube.com/shorts/JRV1t5h2_gw)
 
 All our Supporter previews are graduating. **Copilot Teammates** and **Connectors** are moving to **Plus**. Ask Venkat, your project management teammate, to prepare your weekly review using your notes and upcoming Todoist tasks. ([#4954](https://github.com/logancyang/obsidian-copilot/pull/4954), [#4958](https://github.com/logancyang/obsidian-copilot/pull/4958), @zeroliu)
 
