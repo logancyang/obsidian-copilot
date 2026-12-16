@@ -27,7 +27,8 @@ jest.mock("@/miyo/SearchBoostModal", () => ({
   })),
 }));
 jest.mock("@/miyo/miyoRuntimePolicy", () => ({ shouldUseMiyo: () => true }));
-jest.mock("@/plusUtils", () => ({ hasVerifiedFeature: () => true }));
+let mockHasBoostGrant = true;
+jest.mock("@/plusUtils", () => ({ hasVerifiedFeature: () => mockHasBoostGrant }));
 const mockAuthorize = jest.fn<Promise<boolean>, unknown[]>().mockResolvedValue(true);
 jest.mock("@/entitlement/paidActions", () => ({
   authorizePaidAction: (...args: unknown[]) => mockAuthorize(...args),
@@ -362,6 +363,7 @@ function sixNotes(): NoteMatch[] {
 describe("CopilotSearchModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockHasBoostGrant = true;
     jest.useFakeTimers();
     Element.prototype.scrollIntoView = jest.fn();
   });
@@ -834,7 +836,7 @@ describe("CopilotSearchModal", () => {
         });
         expect(mockAuthorize.mock.calls).toEqual([[app, "ai_boost_attempt"]]);
         expect(mockPrompt).toHaveBeenCalledWith(false, expect.any(Function));
-        expect(app.saveLocalStorage).not.toHaveBeenCalled();
+        expect(app.saveLocalStorage).not.toHaveBeenCalledWith(expect.any(String), true);
       });
       it("refuses consent if access is lost before saving (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();
@@ -848,7 +850,7 @@ describe("CopilotSearchModal", () => {
         await act(async () => {
           mockPrompt.mock.calls[0][1]();
         });
-        expect(app.saveLocalStorage).not.toHaveBeenCalled();
+        expect(app.saveLocalStorage).not.toHaveBeenCalledWith(expect.any(String), true);
       });
       it("saves confirmed consent when search closes before the access check answers (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();
@@ -880,7 +882,7 @@ describe("CopilotSearchModal", () => {
         });
         expect(mockAuthorize.mock.calls).toEqual([[app, "ai_boost_attempt"]]);
         expect(mockPrompt).toHaveBeenCalledWith(true, expect.any(Function));
-        expect(app.saveLocalStorage).not.toHaveBeenCalled();
+        expect(app.saveLocalStorage).not.toHaveBeenCalledWith(expect.any(String), true);
         await act(async () => {
           mockPrompt.mock.calls[0][1]();
         });
@@ -899,6 +901,34 @@ describe("CopilotSearchModal", () => {
         );
         await searchAndWait(reopened, "launch");
         expect(booster.rerank).toHaveBeenCalledTimes(1);
+      });
+      it("drops consent saved before access lapsed, so Keep off keeps boost off when the access check restores access (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(true);
+        jest.mocked(app.saveLocalStorage).mockImplementation((_key, v) => {
+          jest.mocked(app.loadLocalStorage).mockReturnValue(v);
+        });
+        mockHasBoostGrant = false;
+        mockAuthorize.mockImplementationOnce(async () => {
+          mockHasBoostGrant = true;
+          return true;
+        });
+        const booster = idleBooster();
+        const modal = openModal(
+          jest.fn().mockResolvedValue([match("Launch.md")]),
+          booster,
+          app,
+          [],
+          homeWith()
+        );
+        pickType(modal, "Notes");
+        await act(async () => {
+          fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
+        });
+        expect(mockPrompt).toHaveBeenCalledWith(true, expect.any(Function));
+        await searchAndWait(modal, "launch");
+        expect(booster.rerank).not.toHaveBeenCalled();
+        expect(dialog(modal).getByRole("button", { name: "Turn on AI boost" })).toBeTruthy();
       });
       it("turns boost off without a dialog and restores unscored results for the same query in Notes and All (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();

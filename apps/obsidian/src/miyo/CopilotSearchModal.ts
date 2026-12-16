@@ -359,8 +359,11 @@ export class CopilotSearchModal extends Modal {
   }
 
   private toggleBoost(): void {
-    if (isBoostEnabled(this.app)) this.applyBoost(false);
-    else void this.checkBoost(false);
+    if (isBoostEnabled(this.app)) return this.applyBoost(false);
+    // Consent saved before access lapsed must not return with access, so only the new dialog's confirmation turns boost on.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+    this.app.saveLocalStorage(BOOST_KEY, false);
+    void this.checkBoost(false);
   }
 
   private async checkBoost(confirming: boolean): Promise<void> {
