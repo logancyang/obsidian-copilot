@@ -99,9 +99,8 @@ function wireExternalLinkMenu(el: HTMLElement, component: Component): void {
   const shell = getElectronShell();
   if (!shell?.openExternal) return;
   const handleContextMenu = (e: MouseEvent): void => {
-    const target = e.target as HTMLElement | null;
-    const link = target?.closest?.("a.external-link") as HTMLAnchorElement | null;
-    if (!link || !el.contains(link)) return;
+    const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a.external-link");
+    if (!link) return;
     e.preventDefault();
     const url = link.href;
     new Menu()
