@@ -163,7 +163,7 @@ export function ProjectPicker({
             />
           ) : (
             <>
-              <div className="tw-relative tw-mx-0.5 tw-mb-1.5 tw-mt-0.5 tw-shrink-0">
+              <div className="tw-relative tw-mx-0.5 tw-mb-1.5 tw-mt-0.5">
                 <Search className="tw-pointer-events-none tw-absolute tw-left-2 tw-top-1/2 tw-size-3.5 -tw-translate-y-1/2 tw-text-faint" />
                 <Input
                   ref={searchRef}
