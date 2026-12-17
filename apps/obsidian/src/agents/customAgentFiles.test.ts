@@ -4,6 +4,7 @@ import {
   FACE_SIZE_PX,
   findAgentNameConflict,
   findAgentNamed,
+  connectorsOffProperty,
   parseInstructionsFile,
   serializeInstructionsFile,
   serializeModel,
@@ -140,6 +141,7 @@ describe("customAgentFiles", () => {
         title: "",
         model: null,
         pinnedAt: null,
+        connectorsOff: [],
         instruction: "Books.",
       });
     });
@@ -157,6 +159,35 @@ describe("customAgentFiles", () => {
     });
   });
 
+  describe("connectorsOffProperty()", () => {
+    it("adds a whole-service entry when a connector is turned off, keeping the others", () => {
+      expect(connectorsOffProperty('[{"service":"gmail"}]', "mercury", false)).toBe(
+        '[{"service":"gmail"},{"service":"mercury"}]'
+      );
+    });
+
+    it("drops the whole-service entry when a connector is turned back on and keeps one-account entries", () => {
+      expect(
+        connectorsOffProperty(
+          '[{"service":"mercury"},{"service":"mercury","account":"me@x.com"}]',
+          "mercury",
+          true
+        )
+      ).toBe('[{"service":"mercury","account":"me@x.com"}]');
+    });
+
+    it("writes a connector turned off twice once", () => {
+      expect(connectorsOffProperty('[{"service":"mercury"}]', "mercury", false)).toBe(
+        '[{"service":"mercury"}]'
+      );
+    });
+
+    it("returns null when every connector is on, so the property is removed", () => {
+      expect(connectorsOffProperty('[{"service":"mercury"}]', "mercury", true)).toBeNull();
+      expect(connectorsOffProperty(undefined, "mercury", true)).toBeNull();
+    });
+  });
+
   describe("parseInstructionsFile()", () => {
     it("reads the properties and returns the body with the frontmatter stripped", () => {
       expect(parseInstructionsFile(KAI_FILE)).toEqual({
@@ -164,6 +195,7 @@ describe("customAgentFiles", () => {
         title: "Writes launch posts",
         model: { baseModelId: "claude-sonnet-4-5", effort: "medium" },
         pinnedAt: null,
+        connectorsOff: [],
         instruction:
           "You handle marketing for Obsidian Copilot.\n\nPlain words, short sentences.\n",
       });
@@ -181,6 +213,7 @@ describe("customAgentFiles", () => {
         title: "",
         model: null,
         pinnedAt: null,
+        connectorsOff: [],
         instruction: "Just an instruction.",
       });
     });
@@ -205,6 +238,7 @@ describe("customAgentFiles", () => {
         title: "",
         model: null,
         pinnedAt: null,
+        connectorsOff: [],
         instruction: "Body",
       });
     });
@@ -213,6 +247,33 @@ describe("customAgentFiles", () => {
       const content = "---\nname: Kai\npinnedAt: 1763717400000\n---\nBody";
 
       expect(parseInstructionsFile(content).pinnedAt).toBe(1763717400000);
+    });
+
+    it("reads connectorsOff as the connectors turned off for the teammate, keeping an entry's account", () => {
+      const content = `---\nname: Kai\nconnectorsOff: '[{"service":"mercury"},{"service":"gmail","account":"me@x.com"}]'\n---\nBody`;
+
+      expect(parseInstructionsFile(content).connectorsOff).toEqual([
+        { service: "mercury" },
+        { service: "gmail", account: "me@x.com" },
+      ]);
+    });
+
+    it.each([
+      { case: "a list that is not JSON", value: "mercury" },
+      { case: "JSON that is not a list", value: `'{"service":"mercury"}'` },
+    ])(
+      "reads $case as every connector on, so a hand edit never hides the teammate (https://github.com/Brevilabs/obsidian-copilot-private/issues/954)",
+      ({ value }) => {
+        const content = `---\nname: Kai\nconnectorsOff: ${value}\n---\nBody`;
+
+        expect(parseInstructionsFile(content).connectorsOff).toEqual([]);
+      }
+    );
+
+    it("skips entries without a service and keeps the rest (https://github.com/Brevilabs/obsidian-copilot-private/issues/954)", () => {
+      const content = `---\nname: Kai\nconnectorsOff: '[{"account":"me@x.com"},"slack",{"service":"mercury"}]'\n---\nBody`;
+
+      expect(parseInstructionsFile(content).connectorsOff).toEqual([{ service: "mercury" }]);
     });
 
     it("reads a pinnedAt that is not a number as not pinned, so a hand edit never breaks the roster", () => {

@@ -11,6 +11,8 @@ import {
   parseInstructionsFile,
   serializeInstructionsFile,
   serializeModel,
+  type ConnectorOff,
+  connectorsOffProperty,
 } from "@/agents/customAgentFiles";
 import { authorizePaidAction } from "@/entitlement/paidActions";
 import { getCustomAgentsGate, subscribeToCustomAgentsGate } from "@/agents/customAgentsGate";
@@ -40,6 +42,7 @@ export interface CustomAgent extends CustomAgentProfile, CustomAgentPaths {
   slug: string;
   instruction: string;
   pinnedAt: number | null;
+  connectorsOff: readonly ConnectorOff[];
   faceSrc: string;
 }
 
@@ -142,15 +145,30 @@ export class CustomAgentStore {
     slug: string,
     { model, pinnedAt, ...text }: Partial<CustomAgentProfile & Pick<CustomAgent, "pinnedAt">>
   ): Promise<void> {
-    assertNotLocked();
-    const file = this.app.vault.getAbstractFileByPath(this.pathsFor(slug).instructionsPath);
-    if (!(file instanceof TFile)) throw new Error(`No agent at ${slug}.`);
-    await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+    await this.editProperties(slug, (frontmatter) => {
       Object.assign(frontmatter, text);
       if (model !== undefined) frontmatter.model = serializeModel(model);
       if (pinnedAt === null) delete frontmatter.pinnedAt;
       else if (pinnedAt !== undefined) frontmatter.pinnedAt = pinnedAt;
     });
+  }
+
+  async setConnectorOn(slug: string, service: string, on: boolean): Promise<void> {
+    await this.editProperties(slug, (frontmatter) => {
+      const connectorsOff = connectorsOffProperty(frontmatter.connectorsOff, service, on);
+      if (connectorsOff === null) delete frontmatter.connectorsOff;
+      else frontmatter.connectorsOff = connectorsOff;
+    });
+  }
+
+  private async editProperties(
+    slug: string,
+    edit: (frontmatter: Record<string, unknown>) => void
+  ): Promise<void> {
+    assertNotLocked();
+    const file = this.app.vault.getAbstractFileByPath(this.pathsFor(slug).instructionsPath);
+    if (!(file instanceof TFile)) throw new Error(`No agent at ${slug}.`);
+    await this.app.fileManager.processFrontMatter(file, edit);
     await this.refresh();
   }
 
