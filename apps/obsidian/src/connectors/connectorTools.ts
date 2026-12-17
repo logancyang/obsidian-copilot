@@ -42,6 +42,7 @@ export interface ConnectorToolResult {
 }
 
 const EMPTY_TOOLS: readonly ConnectorToolDefinition[] = Object.freeze([]);
+const NO_CONNECTORS: readonly { id: string; name: string }[] = Object.freeze([]);
 
 export interface ConnectorToolDescription {
   readonly serviceName: string;
@@ -66,6 +67,17 @@ export function describeConnectorTool(agentName: string): ConnectorToolDescripti
 export function connectorOfTool(agentName: string): { id: string; name: string } {
   const id = agentName.split("_", 1)[0];
   return { id, name: describeConnectorTool(agentName)?.serviceName ?? id };
+}
+
+export function connectorsOfTools(
+  tools: readonly Pick<ConnectorToolDefinition, "name">[]
+): readonly { id: string; name: string }[] {
+  const named = new Map<string, { id: string; name: string }>();
+  for (const { name } of tools) {
+    const connector = connectorOfTool(name);
+    if (!named.has(connector.id)) named.set(connector.id, connector);
+  }
+  return named.size > 0 ? Array.from(named.values()) : NO_CONNECTORS;
 }
 
 export interface ServiceToolInfo {

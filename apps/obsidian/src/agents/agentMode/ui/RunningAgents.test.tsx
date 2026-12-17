@@ -222,6 +222,7 @@ describe("RunningAgents", () => {
       chats = new HiddenAgentChats({
         store: () => store,
         vaultBase: () => "/vault",
+        connectors: () => [],
         listedChat: (chat) => (chat === coco ? coco : null),
         unavailableReason: () => null,
         backendForModel: () => undefined,

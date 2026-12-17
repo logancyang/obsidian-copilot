@@ -7,6 +7,7 @@ import { ConnectionManager, type ConnectorAuthPort } from "@/connectors/connecti
 import {
   bearerHeader,
   connectorOfTool,
+  connectorsOfTools,
   ConnectorTools,
   describeConnectorTool,
   NeedsLoginError,
@@ -1020,6 +1021,26 @@ describe("connectorTools", () => {
 
     it("names a connector it can't describe by its id", () => {
       expect(connectorOfTool("acme_lookup")).toEqual({ id: "acme", name: "acme" });
+    });
+  });
+
+  describe("connectorsOfTools()", () => {
+    it(`names each connector once, in the order its first tool is listed (https://github.com/Brevilabs/obsidian-copilot-private/issues/954)`, () => {
+      const tools = [
+        { name: "notion_search" },
+        { name: "linear_list_issues" },
+        { name: "notion_fetch" },
+      ];
+
+      expect(connectorsOfTools(tools)).toEqual([
+        { id: "notion", name: "Notion" },
+        { id: "linear", name: "Linear" },
+      ]);
+    });
+
+    it("returns the same empty list for no tools", () => {
+      expect(connectorsOfTools([])).toBe(connectorsOfTools([]));
+      expect(connectorsOfTools([])).toEqual([]);
     });
   });
 

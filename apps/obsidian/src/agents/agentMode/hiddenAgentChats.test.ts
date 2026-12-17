@@ -14,6 +14,7 @@ import {
 } from "@/agents/agentMode/testing/fakeAgentBackend";
 import { RELAY_PRINCIPLE } from "@/agents/agentReply";
 import { CustomAgentStore, type CustomAgent } from "@/agents/CustomAgentStore";
+import type { ConnectorRef } from "@/agents/teammateConnectors";
 import { serializeInstructionsFile } from "@/agents/customAgentFiles";
 import * as customAgentsGate from "@/agents/customAgentsGate";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
@@ -61,6 +62,7 @@ let unavailableReason: jest.Mock<string | null, [CustomAgent]>;
 let applySelection: jest.MockedFunction<BackendDescriptor["applySelection"]>;
 let index: AgentSessionIndex;
 let nextChat = 1;
+let connectors: readonly ConnectorRef[];
 
 function seedAgent(slug: string, name: string, instruction: string): void {
   vault.writeByHand(
@@ -251,6 +253,7 @@ beforeEach(async () => {
   await store.start();
   fake = createFakeAgentBackend();
   listed = [];
+  connectors = [];
   started = [];
   starts = [];
   startWaiters = new Set();
@@ -277,6 +280,7 @@ beforeEach(async () => {
   chats = new HiddenAgentChats({
     store: () => store,
     vaultBase: () => "/vault",
+    connectors: () => connectors,
     listedChat: (chat) => listed.find((session) => session === chat) ?? null,
     unavailableReason,
     backendForModel: (id) => ({ id: id === "sonnet" ? "claude" : "fake", applySelection }),
@@ -335,6 +339,19 @@ describe("hiddenAgentChats", () => {
         expect(prompt.prompt).toContain("<memory>\nFlag video length first.\n</memory>");
         expect(prompt.prompt).toContain("Save a rule to your memory only when");
         expect(prompt.prompt).not.toContain("ask_teammate");
+      });
+
+      it(`tells the asked agent which connected connectors are turned off for it and which teammates can use them (https://github.com/Brevilabs/obsidian-copilot-private/issues/954)`, async () => {
+        await store.setConnectorOn("maya", "mercury", false);
+        connectors = [{ id: "mercury", name: "Mercury" }];
+        const coco = await openChat({ agentSlug: "coco" });
+
+        chats.ask(coco, "maya", "Review the plan.");
+        await untilAgentChatStarted();
+
+        expect(starts[0].prompt.prompt).toContain(
+          "These connectors are turned off for you: Mercury (AI teammates who can use it: Coco)."
+        );
       });
 
       it(`starts the asked agent's chat on its own prompt variant, so a coding agent that stores prompts by agent keeps it apart from the agent's own chat (${ENTRIES})`, async () => {
@@ -1044,6 +1061,7 @@ describe("hiddenAgentChats", () => {
         chats = new HiddenAgentChats({
           store: () => store,
           vaultBase: () => null,
+          connectors: () => [],
           listedChat: (chat) => listed.find((session) => session === chat) ?? null,
           unavailableReason,
           backendForModel: () => undefined,

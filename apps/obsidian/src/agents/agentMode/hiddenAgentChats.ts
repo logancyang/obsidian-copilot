@@ -19,6 +19,7 @@ import type {
 } from "@/agentMode/session/types";
 import type { AgentMention } from "@/agents/agentMentions";
 import { formatAgentReply } from "@/agents/agentReply";
+import type { ConnectorRef } from "@/agents/teammateConnectors";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
 import type { MemorySave } from "@/agents/memorySaves";
 import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
@@ -41,6 +42,7 @@ export interface HiddenChatStart {
 export interface HiddenAgentChatsHost {
   store: () => CustomAgentStore;
   vaultBase: () => string | null;
+  connectors: () => readonly ConnectorRef[];
   listedChat: (chat: ChatStateHost) => AgentSession | null;
   unavailableReason: (agent: CustomAgent) => string | null;
   backendForModel: (
@@ -449,7 +451,10 @@ export class HiddenAgentChats {
   ): Promise<AgentSession> {
     const vaultBase = this.host.vaultBase();
     const prompt = vaultBase
-      ? await loadAgentSessionPrompt(store, agent.slug, vaultBase, { asked: true })
+      ? await loadAgentSessionPrompt(store, agent.slug, vaultBase, {
+          asked: true,
+          connectors: this.host.connectors(),
+        })
       : null;
     if (!prompt) throw new Error(`${agent.name} couldn't be loaded.`);
     return this.host.startChat({

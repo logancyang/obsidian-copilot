@@ -333,7 +333,7 @@ describe("agentMode", () => {
       expect(mockManager.findCallingChat).toHaveBeenCalledWith("opencode", "ses_a");
     });
 
-    it("gives the manager the plugin's custom agents to start a chat as one", async () => {
+    it("gives the manager the plugin's custom agents to start a chat as one, with the connected connectors", async () => {
       const agent = {
         slug: "coco",
         name: "Coco",
@@ -349,7 +349,9 @@ describe("agentMode", () => {
         .mock.calls[0][1].resolveAgent?.("coco");
 
       expect(resolved).toBe(agent);
-      expect(loadAgentSessionPrompt).toHaveBeenCalledWith(store, "coco", "/vault");
+      expect(loadAgentSessionPrompt).toHaveBeenCalledWith(store, "coco", "/vault", {
+        connectors: [],
+      });
     });
 
     it("waits for each backend upgrade before preloading while other agents remain usable (https://github.com/Brevilabs/obsidian-copilot-private/issues/530)", async () => {

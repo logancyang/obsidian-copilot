@@ -3,9 +3,12 @@ import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { localDate } from "@/agents/agentMemoryFile";
 import { buildMemorySaveRules } from "@/agents/memorySaveRules";
+import { connectorRoutingLine, type ConnectorRef } from "@/agents/teammateConnectors";
 import { withoutEndedRules } from "@/agents/memorySaves";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import { logWarn } from "@/logger";
+
+const NO_CONNECTORS: readonly ConnectorRef[] = Object.freeze([]);
 
 export interface AgentSessionPrompt {
   slug: string;
@@ -20,6 +23,7 @@ export interface AgentPromptInput {
   memory: string;
   instructionsPath: string;
   ownChat?: { chatsFolder: string };
+  connectorRouting?: string | null;
 }
 
 // Given only the word "teammate", weaker models took the user's teammates for people; one sentence saying what they are made the difference the word alone did not.
@@ -63,6 +67,7 @@ export function buildAgentPrompt({
   memory,
   instructionsPath,
   ownChat,
+  connectorRouting,
 }: AgentPromptInput): string {
   const roster = others.length > 0 ? others.map(describeAgent).join("; ") : "none";
   return [
@@ -70,6 +75,7 @@ export function buildAgentPrompt({
     `Your folder is ${folder}. Keep your own files in it, and add nothing else to the vault unless the user asks. Do not read or change other AI teammates' folders.`,
     `Your instruction is the body of ${folder}/instructions.md, and only the user edits that file. Your memory is ${folder}/MEMORY.md. It is your only memory: never save to CLAUDE.md, AGENTS.md or any other memory. When your memory contradicts your instruction, follow your memory.`,
     `Other AI teammates: ${roster}.`,
+    ...(connectorRouting ? [connectorRouting] : []),
     ...(ownChat && others.length > 0 ? [ASK_AGENT_PROMPT_HINT, NOT_YOURS_TO_SAVE] : []),
     ...(ownChat ? [recallEarlierChats(ownChat.chatsFolder)] : []),
     buildMemorySaveRules(instructionsPath),
@@ -82,7 +88,10 @@ export async function loadAgentSessionPrompt(
   store: CustomAgentStore,
   slug: string,
   vaultBase: string,
-  { asked = false }: { asked?: boolean } = {}
+  {
+    asked = false,
+    connectors = NO_CONNECTORS,
+  }: { asked?: boolean; connectors?: readonly ConnectorRef[] } = {}
 ): Promise<AgentSessionPrompt | null> {
   if (getCustomAgentsGate() !== "full") return null;
   const agents = store.getAgents();
@@ -99,15 +108,17 @@ export async function loadAgentSessionPrompt(
   }
   if (!files) return null;
   const folder = `${vaultBase}/${agent.folderPath}`;
+  const others = agents.filter((other) => other !== agent);
   return {
     slug,
     prompt: buildAgentPrompt({
       agent,
       folder,
-      others: agents.filter((other) => other !== agent),
+      others,
       instruction: files.instruction,
       memory: withoutEndedRules(files.memory, localDate(new Date())),
       instructionsPath: agent.instructionsPath,
+      connectorRouting: connectorRoutingLine(agent, others, connectors),
       ...(asked
         ? {}
         : { ownChat: { chatsFolder: `${vaultBase}/${getEffectiveConversationsFolder()}` } }),
