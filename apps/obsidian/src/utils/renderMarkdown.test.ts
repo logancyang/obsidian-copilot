@@ -1,3 +1,4 @@
+import { getElectronShell } from "@/utils/electronShell";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
 import { renderMarkdown, withoutDataview } from "@/utils/renderMarkdown";
 import { __resetVaultBaseCache } from "@/utils/vaultPath";
@@ -5,7 +6,33 @@ import { App, FileSystemAdapter, MarkdownRenderer } from "obsidian";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 jest.mock("@/utils/openWithSystemDefault", () => ({ openWithSystemDefault: jest.fn() }));
+jest.mock("@/utils/electronShell", () => ({ getElectronShell: jest.fn() }));
+
+interface MenuItemStub {
+  title: string;
+  click: () => void;
+}
+
+const shownMenus: MenuItemStub[][] = [];
+
 jest.mock("obsidian", () => ({
+  Menu: class Menu {
+    private readonly items: MenuItemStub[] = [];
+    addItem(build: (item: unknown) => void): this {
+      const entry: MenuItemStub = { title: "", click: () => undefined };
+      const item = {
+        setTitle: (title: string) => ((entry.title = title), item),
+        setIcon: () => item,
+        onClick: (click: () => void) => ((entry.click = click), item),
+      };
+      build(item);
+      this.items.push(entry);
+      return this;
+    }
+    showAtMouseEvent(): void {
+      shownMenus.push(this.items);
+    }
+  },
   Keymap: jest.requireActual<typeof import("obsidian")>("obsidian").Keymap,
   FileSystemAdapter: class FileSystemAdapter {
     private readonly base: string;
@@ -83,12 +110,41 @@ async function clickInternalLink(
   a.dispatchEvent(new MouseEvent("click", { bubbles: true, ...init }));
 }
 
+const openExternal = jest.fn().mockResolvedValue(undefined);
+const writeText = jest.fn().mockResolvedValue(undefined);
+
+const LINK_MENU_ISSUE_URL = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1166";
+
+async function rightClickLink(className: string, href: string): Promise<MouseEvent> {
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  const component = { register: jest.fn() } as unknown as Parameters<typeof renderMarkdown>[4];
+  await renderMarkdown(buildApp() as unknown as App, "irrelevant", el, "source.md", component);
+  const a = document.createElement("a");
+  a.className = className;
+  a.href = href;
+  a.textContent = "the docs";
+  el.appendChild(a);
+  const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  a.dispatchEvent(event);
+  return event;
+}
+
+function chooseMenuItem(title: string): void {
+  const item = shownMenus.at(-1)?.find((entry) => entry.title === title);
+  if (!item) throw new Error(`no menu item ${title}`);
+  item.click();
+}
+
 describe("renderMarkdown", () => {
   describe("renderMarkdown()", () => {
     beforeEach(() => {
       __resetVaultBaseCache();
       jest.clearAllMocks();
+      shownMenus.length = 0;
       document.body.innerHTML = "";
+      (getElectronShell as jest.Mock).mockReturnValue({ openExternal });
+      Object.assign(navigator, { clipboard: { writeText } });
     });
 
     it("renders through Obsidian with Dataview opted out so a fenced block starting with `=` stays literal (https://github.com/logancyang/obsidian-copilot/issues/3988)", async () => {
@@ -182,6 +238,41 @@ describe("renderMarkdown", () => {
         "source.md",
         "tab"
       );
+    });
+
+    it(`opens a right-clicked reply link in the default browser from its menu, for ${LINK_MENU_ISSUE_URL}`, async () => {
+      const event = await rightClickLink("external-link", "https://example.com/sign-in");
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(shownMenus.at(-1)?.map((item) => item.title)).toEqual([
+        "Open in default browser",
+        "Copy link",
+      ]);
+      chooseMenuItem("Open in default browser");
+      expect(openExternal).toHaveBeenCalledWith("https://example.com/sign-in");
+    });
+
+    it(`copies the link's URL, not its text, from the menu, for ${LINK_MENU_ISSUE_URL}`, async () => {
+      await rightClickLink("external-link", "https://example.com/docs");
+
+      chooseMenuItem("Copy link");
+      expect(writeText).toHaveBeenCalledWith("https://example.com/docs");
+    });
+
+    it("leaves the default menu for a right-clicked internal link", async () => {
+      const event = await rightClickLink("internal-link", "https://example.com/");
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(shownMenus).toHaveLength(0);
+    });
+
+    it(`leaves the default menu when there is no system browser to open, for ${LINK_MENU_ISSUE_URL}`, async () => {
+      (getElectronShell as jest.Mock).mockReturnValue(null);
+
+      const event = await rightClickLink("external-link", "https://example.com/");
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(shownMenus).toHaveLength(0);
     });
   });
 
