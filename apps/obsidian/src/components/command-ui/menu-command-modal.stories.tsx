@@ -29,7 +29,7 @@ const RESULT =
 
 function InViewport(props: Partial<MenuCommandModalProps>) {
   return (
-    <div className="tw-relative tw-h-[520px] tw-w-full tw-transform-gpu tw-overflow-hidden">
+    <div className="tw-relative tw-h-[520px] tw-w-full tw-overflow-hidden [transform:translateZ(0)]">
       <MenuCommandModal {...(props as MenuCommandModalProps)} />
     </div>
   );
