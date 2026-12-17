@@ -141,7 +141,7 @@ function externalLinkMenu(target: HTMLElement): Menu | null {
 
 // Reply images had no way to be copied out of the chat or opened at full size. https://github.com/Brevilabs/obsidian-copilot-private/issues/1168
 function imageMenu(app: App, img: HTMLImageElement, sourcePath: string): Menu | null {
-  const embedSrc = img.closest(".internal-embed")?.getAttribute("src");
+  const embedSrc = img.closest(".internal-embed.image-embed")?.getAttribute("src");
   const file = embedSrc
     ? app.metadataCache.getFirstLinkpathDest(getLinkpath(embedSrc), sourcePath)
     : null;

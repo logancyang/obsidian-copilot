@@ -403,6 +403,23 @@ describe("renderMarkdown", () => {
       expect(shownMenus.at(-1)?.map((item) => item.title)).toEqual(["Copy image"]);
     });
 
+    it(`treats a web image inside an embedded note as a web image, not as the note, for ${IMAGE_MENU_ISSUE_URL}`, async () => {
+      const app = buildApp();
+      app.metadataCache.getFirstLinkpathDest.mockReturnValue({ path: "notes/Embedded.md" });
+
+      await rightClickImage(app, (el) => {
+        const noteEmbed = el.appendChild(document.createElement("span"));
+        noteEmbed.className = "internal-embed markdown-embed";
+        noteEmbed.setAttribute("src", "Embedded");
+        return webImage(noteEmbed, "https://example.com/chart.png");
+      });
+
+      expect(shownMenus.at(-1)?.map((item) => item.title)).toEqual([
+        "Copy image",
+        "Open in default browser",
+      ]);
+    });
+
     it(`keeps the link menu for an image without its own menu inside a web link, for ${IMAGE_MENU_ISSUE_URL}`, async () => {
       await rightClickImage(buildApp(), (el) => {
         const a = el.appendChild(document.createElement("a"));
