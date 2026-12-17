@@ -32,6 +32,7 @@ import {
   createSuggestConnectorTool,
   isServiceConnected,
 } from "@/connectors/agentMode/connectorCards";
+import { connectorOfTool } from "@/connectors/connectorTools";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
 import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
@@ -69,6 +70,7 @@ import { getVaultBase } from "@/utils/vaultPath";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { createLicensedActionGate } from "@/entitlement/paidActions";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
+import { connectorTurnedOffText } from "@/agents/teammateConnectors";
 import {
   agentBackend,
   agentSetupProblem,
@@ -436,7 +438,9 @@ export function createAgentSessionManager(
         : []),
     ],
     connectorTools,
-    runsRelaySkillScript
+    runsRelaySkillScript,
+    (agentSlug, toolName) =>
+      connectorTurnedOffText(customAgents.getAgents(), agentSlug, connectorOfTool(toolName))
   );
   plugin.register(relistOnAgentsChange(customAgents, () => copilotMcpServer.notifyToolsChanged()));
   const backendStartServices: BackendStartServices = {

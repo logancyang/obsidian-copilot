@@ -4,6 +4,7 @@ import {
   promptHintsFor,
   SEND_FEEDBACK_TOOL,
   type CopilotMcpServer,
+  type FindCallingChat,
   type HostedTool,
   type McpToolDefinition,
   type ToolProvider,
@@ -119,6 +120,8 @@ function lookupTool(call: HostedTool["call"] = jest.fn()): HostedTool {
 
 const CONNECTORS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/857";
 const LIST_CHANGED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1094";
+const TEAMMATE_CONNECTORS_ISSUE =
+  "https://github.com/Brevilabs/obsidian-copilot-private/issues/954";
 const NOTION_SEARCH = Object.freeze({
   name: "notion_search",
   inputSchema: { type: "object" },
@@ -248,6 +251,110 @@ describe("copilotMcpServer", () => {
         id: 2,
         result: { tools: [SEND_FEEDBACK_TOOL, LOOKUP_DEFINITION, NOTION_SEARCH] },
       });
+    });
+
+    it(`${TEAMMATE_CONNECTORS_ISSUE} leaves a connector turned off for a teammate out of that teammate's chat and keeps it in other chats`, async () => {
+      server.dispose();
+      const turnedOff = jest.fn((agentSlug: string, toolName: string) =>
+        agentSlug === "ada" && toolName === "notion_create" ? "Notion is turned off for Ada." : null
+      );
+      server = createCopilotMcpServer(() => true, [], connectorProvider(), undefined, turnedOff);
+
+      const ada = await server.connect("session-a", "claude", NO_CHAT, false, "ada");
+      const copilot = await server.connect("session-b", "claude", NO_CHAT);
+      const adaTools = await post(ada, rpc(2, "tools/list"));
+      const copilotTools = await post(copilot, rpc(3, "tools/list"));
+
+      expect(adaTools.body).toMatchObject({
+        result: { tools: [SEND_FEEDBACK_TOOL, NOTION_SEARCH] },
+      });
+      expect(copilotTools.body).toMatchObject({
+        result: { tools: [SEND_FEEDBACK_TOOL, NOTION_SEARCH, NOTION_CREATE] },
+      });
+      expect(turnedOff).not.toHaveBeenCalledWith(expect.anything(), "send_feedback");
+    });
+
+    it.each([
+      {
+        case: "a teammate's own chat",
+        connect: (s: CopilotMcpServer, findChat: FindCallingChat) =>
+          s.connect("session-a", "claude", findChat, false, "ada"),
+      },
+      {
+        case: "an OpenCode chat, by the teammate of the chat OpenCode names",
+        connect: (s: CopilotMcpServer, findChat: FindCallingChat) =>
+          s.connect("opencode", "opencode", findChat, true),
+      },
+    ])(
+      `${TEAMMATE_CONNECTORS_ISSUE} answers a call to a connector turned off for the teammate in $case without running it or raising an error, so the agent stops retrying`,
+      async ({ connect }) => {
+        server.dispose();
+        const provider = connectorProvider();
+        server = createCopilotMcpServer(
+          () => true,
+          [],
+          provider,
+          undefined,
+          (agentSlug) => (agentSlug === "ada" ? "Notion is turned off for Ada." : null)
+        );
+        const findChat = jest.fn(() => ({ ...fakeChat(), agentSlug: "ada" }));
+        const channel = await connect(server, findChat);
+
+        const result = await post(
+          channel,
+          rpc(4, "tools/call", {
+            name: "notion_create",
+            arguments: {},
+            _meta: { "ai.opencode/sessionID": "ses_ada" },
+          })
+        );
+
+        expect(result.body).toMatchObject({
+          result: {
+            content: [{ type: "text", text: "Notion is turned off for Ada." }],
+            isError: false,
+          },
+        });
+        expect(provider.call).not.toHaveBeenCalled();
+      }
+    );
+
+    it(`${TEAMMATE_CONNECTORS_ISSUE} runs a connector call from an OpenCode chat whose teammate has it on, or from a Copilot chat`, async () => {
+      server.dispose();
+      const provider = connectorProvider();
+      server = createCopilotMcpServer(
+        () => true,
+        [],
+        provider,
+        undefined,
+        (agentSlug) => (agentSlug === "ada" ? "Notion is turned off for Ada." : null)
+      );
+      const findChat = jest.fn((id: string | null) =>
+        id === "ses_leo" ? { ...fakeChat(), agentSlug: "leo" } : fakeChat()
+      );
+      const channel = await server.connect("opencode", "opencode", findChat, true);
+
+      const leo = await post(
+        channel,
+        rpc(5, "tools/call", {
+          name: "notion_create",
+          arguments: {},
+          _meta: { "ai.opencode/sessionID": "ses_leo" },
+        })
+      );
+      const copilot = await post(
+        channel,
+        rpc(6, "tools/call", {
+          name: "notion_create",
+          arguments: {},
+          _meta: { "ai.opencode/sessionID": "ses_copilot" },
+        })
+      );
+
+      expect([leo.body, copilot.body]).toMatchObject([
+        { result: { content: [{ type: "text", text: "ran notion_create" }] } },
+        { result: { content: [{ type: "text", text: "ran notion_create" }] } },
+      ]);
     });
 
     it(`${LIST_CHANGED_ISSUE} hands a session its server while the connected services are still loading, then lists their tools and names the read-only ones once they load`, async () => {

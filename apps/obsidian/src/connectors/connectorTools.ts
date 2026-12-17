@@ -61,6 +61,13 @@ export function describeConnectorTool(agentName: string): ConnectorToolDescripti
     : null;
 }
 
+// Connector ids hold no "_" and a shortened tool name keeps its "<id>_" prefix, so a tool's connector is read back from its name, as OpenCode's per-teammate deny rules match it.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/954
+export function connectorOfTool(agentName: string): { id: string; name: string } {
+  const id = agentName.split("_", 1)[0];
+  return { id, name: describeConnectorTool(agentName)?.serviceName ?? id };
+}
+
 export interface ServiceToolInfo {
   name: string;
   title?: string;

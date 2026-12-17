@@ -6,6 +6,7 @@ import type { ConnectorCatalogEntry } from "@/connectors/catalog";
 import { ConnectionManager, type ConnectorAuthPort } from "@/connectors/connectionManager";
 import {
   bearerHeader,
+  connectorOfTool,
   ConnectorTools,
   describeConnectorTool,
   NeedsLoginError,
@@ -999,6 +1000,26 @@ describe("connectorTools", () => {
 
       await expect(header).rejects.toBeInstanceOf(ServiceUnreachableError);
       await expect(header).rejects.toThrow("Couldn't reach https://mcp.notion.test.");
+    });
+  });
+
+  describe("connectorOfTool()", () => {
+    it("reads the connector from the start of a connector tool's name and names it as its catalog entry does", () => {
+      expect(connectorOfTool("notion_search_pages")).toEqual({ id: "notion", name: "Notion" });
+    });
+
+    it(`reads the connector from a name shortened with a hash, which keeps its prefix (https://github.com/Brevilabs/obsidian-copilot-private/issues/954)`, async () => {
+      const fake = setUp({ connections: [{ id: "c-atlassian", serviceId: "atlassian" }] });
+      fake.atlassian.tools = [{ name: "getConfluencePageDescendantsWithReplies" }];
+      await fake.tools.refresh();
+      const [shortened] = fake.tools.tools().map(({ name }) => name);
+
+      expect(shortened).not.toBe("atlassian_getConfluencePageDescendantsWithReplies");
+      expect(connectorOfTool(shortened)).toEqual({ id: "atlassian", name: "Atlassian" });
+    });
+
+    it("names a connector it can't describe by its id", () => {
+      expect(connectorOfTool("acme_lookup")).toEqual({ id: "acme", name: "acme" });
     });
   });
 
