@@ -111,9 +111,8 @@ function wireContextMenus(
   const handleContextMenu = (e: MouseEvent): void => {
     const target = e.target as HTMLElement;
     const menu =
-      target.tagName === "IMG"
-        ? imageMenu(app, target as HTMLImageElement, sourcePath)
-        : externalLinkMenu(target);
+      (target.tagName === "IMG" && imageMenu(app, target as HTMLImageElement, sourcePath)) ||
+      externalLinkMenu(target);
     if (!menu) return;
     e.preventDefault();
     menu.showAtMouseEvent(e);

@@ -403,6 +403,20 @@ describe("renderMarkdown", () => {
       expect(shownMenus.at(-1)?.map((item) => item.title)).toEqual(["Copy image"]);
     });
 
+    it(`keeps the link menu for an image without its own menu inside a web link, for ${IMAGE_MENU_ISSUE_URL}`, async () => {
+      await rightClickImage(buildApp(), (el) => {
+        const a = el.appendChild(document.createElement("a"));
+        a.className = "external-link";
+        a.href = "https://example.com/";
+        return webImage(a, "data:image/png;base64,AAAA");
+      });
+
+      expect(shownMenus.at(-1)?.map((item) => item.title)).toEqual([
+        "Open in default browser",
+        "Copy link",
+      ]);
+    });
+
     it("leaves the default menu for an image that is neither a vault file nor a web address", async () => {
       const event = await rightClickImage(buildApp(), (el) => vaultEmbed(el, "missing.png"));
 
