@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { Check, Folder, Folders, ListFilter, Users } from "lucide-react";
+import { Check, CircleSlash, Folder, Folders, ListFilter, Users } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 
 export const NO_PROJECT = Symbol("No project");
@@ -237,7 +237,7 @@ export function CopilotHomeFilter({
           onSelect={() => pickProject(null)}
         />
         <FilterRow
-          icon={<Folder />}
+          icon={<CircleSlash />}
           label="No project"
           picked={filter.project === NO_PROJECT}
           onSelect={() => pickProject(NO_PROJECT)}

@@ -21,6 +21,7 @@ import {
   Archive,
   Check,
   ChevronDown,
+  CircleSlash,
   Folder,
   FolderSearch,
   MoreHorizontal,
@@ -108,7 +109,11 @@ export function ProjectPicker({
             type="button"
             className="clickable-icon tw-flex tw-h-6 tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-overflow-hidden tw-rounded-[6px] tw-py-0 tw-pl-1 tw-pr-1.5 tw-text-sm tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal [&_svg]:tw-opacity-100"
           >
-            <Folder className="tw-size-3.5 tw-shrink-0" />
+            {picked ? (
+              <Folder className="tw-size-3.5 tw-shrink-0" />
+            ) : (
+              <CircleSlash className="tw-size-3.5 tw-shrink-0" />
+            )}
             <span
               className={cn(
                 "tw-min-w-0 tw-truncate",
@@ -198,7 +203,7 @@ export function ProjectPicker({
                 onSelect={() => choose(null)}
                 className={cn(MENU_ROW_CLASS, "tw-shrink-0 focus:tw-bg-modifier-hover")}
               >
-                <Folder />
+                <CircleSlash />
                 <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
                 {!picked && <Check data-picked />}
               </DropdownMenuItem>
