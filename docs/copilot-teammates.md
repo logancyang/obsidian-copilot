@@ -27,13 +27,13 @@ You can also describe the teammate in any chat and let Copilot or a teammate wri
 
 Nothing is created until you click **Create**. **Not now** removes the card.
 
-![Asking for a writing editor in chat, reviewing the draft, and creating Maya](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/first-teammate-52e77942.webp)
+![Asking for a writing editor in chat, reviewing the draft, and creating Maya](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/first-teammate-e03075c8.webp)
 
 ## Talk to a teammate
 
 Choose a teammate from the menu above the input on the Copilot Chat home and send a message. You can also find the teammate in [Copilot search](copilot-search.md), or run **Start a chat with a teammate** from the command palette.
 
-![The teammate menu above the input, with Maya's More actions open: Pin, Set as default, and Edit profile](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-menu-a8529955.png)
+![The teammate menu above the input, with Maya's More actions open: Pin, Set as default, and Edit profile](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-menu-8a892751.png)
 
 At the top of a chat, hover over the teammate's face to see its name and title, or click it to open its profile. To find earlier chats with that teammate, choose **All chats** on the home, then **Filter chats** and the teammate's name.
 
@@ -53,11 +53,11 @@ Type `@` and a teammate's name in any chat to ask that teammate, for example `@M
 2. When the reply is ready, **Message from** shows, followed by the reply and your current teammate's own view.
 3. Click **Messaged** or **Message from** to read the whole exchange between the two teammates.
 
-![Asking @Maya from a chat with Coco, Coco messaging Maya, and Maya's reply coming back with Coco's own view](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/ask-teammate-second-opinion-3202e89e.webp)
+![Asking @Maya from a chat with Coco, Coco messaging Maya, and Maya's reply coming back with Coco's own view](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/ask-teammate-second-opinion-9b078071.webp)
 
 A teammate answers in its own way. Socrates, for example, asks questions instead of giving a verdict:
 
-![Socrates answers with three questions about a newsletter draft](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/second-opinion-socrates-80dd9f40.png)
+![Socrates answers with three questions about a newsletter draft](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/second-opinion-socrates-7f19a894.png)
 
 More you can do:
 
@@ -72,7 +72,7 @@ If you change a teammate's **Model** in its profile, it finishes any work in pro
 
 Tell the teammate a rule in plain words, such as "Remember this: when you list open work, put an owner next to each item." The chat shows **_name_ remembered** with the rule. Click it to see the whole rule, then click **MEMORY** to open the teammate's memory at that rule.
 
-![Coco remembered, opened to show the rule and the MEMORY row](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-remembered-f7a88008.png)
+![Coco remembered, opened to show the rule and the MEMORY row](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-remembered-6491b07c.png)
 
 - The teammate follows the rule from its next chat.
 - To change a rule, say the new one, such as "Stop with the bullets. Write summaries as short paragraphs." The chat shows **_name_ replaced a rule**.
@@ -89,7 +89,7 @@ The instruction is the description the teammate reads at the start of every chat
 2. Click **What _name_ handles**. The instruction opens as a note.
 3. Edit the note.
 
-![Coco's profile with What Coco handles and Rules Coco remembers](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-profile-59c0af30.png)
+![Coco's profile with What Coco handles and Rules Coco remembers](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-profile-a0698211.png)
 
 ![Coco's instruction open as a note next to her profile](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammates-instruction-note-78824c5b.png)
 
