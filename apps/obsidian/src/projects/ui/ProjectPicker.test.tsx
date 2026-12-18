@@ -103,16 +103,16 @@ describe("ProjectPicker", () => {
       expect(screen.queryByRole("button", { name: "Project files" })).toBeNull();
     });
 
-    it(`lists the projects in the order given, then No project and New project, with a check on the picked one and no View archived while no project is archived (${ISSUE})`, () => {
+    it(`lists No project first, then the projects in the order given and New project, with a check on the picked one and no View archived while no project is archived (${ISSUE})`, () => {
       renderPicker();
 
       const menu = openMenu("Fall launch");
 
       expect(rowNames(menu)).toEqual([
+        "No project",
         "Fall launch",
         "Trip to Kyoto",
         "Reading notes",
-        "No project",
         "New project",
       ]);
       expect(row("Fall launch").querySelector("[data-picked]")).not.toBeNull();
@@ -141,7 +141,7 @@ describe("ProjectPicker", () => {
       const search = within(menu).getByPlaceholderText("Search projects...");
       fireEvent.change(search, { target: { value: "kyo" } });
 
-      expect(rowNames(menu)).toEqual(["Trip to Kyoto", "No project", "New project"]);
+      expect(rowNames(menu)).toEqual(["No project", "Trip to Kyoto", "New project"]);
       fireEvent.keyDown(search, { key: "Enter" });
       expect(onPick).toHaveBeenCalledWith("kyoto");
       expect(screen.queryByRole("menu")).toBeNull();
@@ -263,10 +263,10 @@ describe("ProjectPicker", () => {
       renderPicker({ archivedProjects: [SPRING] });
 
       expect(rowNames(openMenu("Fall launch"))).toEqual([
+        "No project",
         "Fall launch",
         "Trip to Kyoto",
         "Reading notes",
-        "No project",
         "New project",
         "View archived",
       ]);

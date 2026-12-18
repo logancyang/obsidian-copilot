@@ -195,6 +195,14 @@ export function ProjectPicker({
                 />
               </div>
               <div className="tw-min-h-0 tw-flex-1 tw-overflow-y-auto">
+                <DropdownMenuItem
+                  onSelect={() => choose(null)}
+                  className={cn(MENU_ROW_CLASS, "focus:tw-bg-modifier-hover")}
+                >
+                  <Folder />
+                  <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
+                  {!picked && <Check data-picked />}
+                </DropdownMenuItem>
                 {shown.map((project) => (
                   <ProjectRow
                     key={project.id}
@@ -209,14 +217,6 @@ export function ProjectPicker({
                     }}
                   />
                 ))}
-                <DropdownMenuItem
-                  onSelect={() => choose(null)}
-                  className={cn(MENU_ROW_CLASS, "focus:tw-bg-modifier-hover")}
-                >
-                  <Folder />
-                  <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
-                  {!picked && <Check data-picked />}
-                </DropdownMenuItem>
               </div>
               <DropdownMenuSeparator className="tw-mx-1.5 tw-shrink-0" />
               <DropdownMenuItem
