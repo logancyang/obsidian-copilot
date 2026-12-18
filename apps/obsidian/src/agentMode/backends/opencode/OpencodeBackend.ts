@@ -246,6 +246,15 @@ export class OpencodeBackend implements AcpBackend {
       throw new Error("Copilot Teammates can't run on OpenCode while OPENCODE_CONFIG is set.");
     }
     const spawnAgents = (JSON.parse(target.configContent) as OpencodeConfig).agents ?? {};
+    // OpenCode lists Copilot's tools once for every chat, so a connector turned off for the agent is hidden by a deny rule on its tools,
+    // placed last because the last matching rule wins. https://github.com/Brevilabs/obsidian-copilot-private/issues/1167
+    const connectorDenies = (agent.connectorsOff ?? []).map(
+      (id): PermissionRule => ({
+        action: `${COPILOT_MCP_SERVER_NAME}_${id}_*`,
+        resource: "*",
+        effect: "deny",
+      })
+    );
     const define = (baseId: string, auto: boolean): [string, unknown] => {
       const base = spawnAgents[baseId] ?? {};
       return [
@@ -258,6 +267,9 @@ export class OpencodeBackend implements AcpBackend {
           system: [buildAgentSystemPrompt(this.id, this.#deps.app), agent.prompt]
             .filter(Boolean)
             .join("\n\n"),
+          ...(connectorDenies.length > 0
+            ? { permissions: [...(base.permissions ?? []), ...connectorDenies] }
+            : {}),
         },
       ];
     };

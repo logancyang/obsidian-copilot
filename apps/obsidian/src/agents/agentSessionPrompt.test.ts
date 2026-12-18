@@ -374,6 +374,7 @@ describe("agentSessionPrompt", () => {
 
       expect(loaded).toEqual({
         slug: "coco",
+        connectorsOff: [],
         prompt: buildAgentPrompt({
           agent: COCO,
           folder: "/vault/copilot/teammates/coco",
@@ -396,6 +397,7 @@ describe("agentSessionPrompt", () => {
 
       expect(loaded).toEqual({
         slug: "coco",
+        connectorsOff: [],
         prompt: buildAgentPrompt({
           agent: COCO,
           folder: "/vault/copilot/teammates/coco",
@@ -443,6 +445,17 @@ describe("agentSessionPrompt", () => {
       expect(loaded?.prompt).toContain(
         "These connectors are turned off for you: Mercury (AI teammates who can use it: Maya)."
       );
+    });
+
+    it(`names the connectors turned off for the agent, so a backend with one tool list for every chat can hide them (https://github.com/Brevilabs/obsidian-copilot-private/issues/1167)`, async () => {
+      seedAgent(vault, "coco", COCO, "You handle houseplant care only.");
+      await store.start();
+      await store.setConnectorOn("coco", "mercury", false);
+      await store.setConnectorOn("coco", "notion", false);
+
+      const loaded = await loadAgentSessionPrompt(store, "coco", "/vault");
+
+      expect(loaded?.connectorsOff).toEqual(["mercury", "notion"]);
     });
 
     it("loads a missing MEMORY.md as an empty memory", async () => {

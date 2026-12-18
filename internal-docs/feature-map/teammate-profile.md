@@ -54,6 +54,7 @@ A teammate's page in the sidebar: its face, name, and title, how many chats it h
 ## Gotchas
 
 - An edit to the instructions file reaches chats that start after it; open chats keep the instructions they started with.
+- A chat that was open when a connector was turned off still lists the connector's tools, but each call is refused with the names of the teammates who can use it. On OpenCode, the tools also leave the teammate's open chats once another chat with the teammate starts.
 - The dialog says deleting can't be undone even when "Deleted files" sends files to a trash they can be restored from.
 - A teammate's identity is its folder: a new teammate made later with the same name gets the deleted teammate's folder name, so the deleted teammate's archived chats, and chats left behind when a folder is deleted outside Obsidian, belong to it. Its profile counts them, it recalls them when asked about earlier chats, and they show its face once unarchived.
 - An archived chat of a deleted teammate opens from `All chats` → `Archive` as an ordinary chat under its agent's icon, with its transcript as it was. Sending a message continues it without the teammate's instructions and moves it back to `All chats`.

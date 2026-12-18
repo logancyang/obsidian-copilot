@@ -7,13 +7,20 @@ export interface ConnectorRef {
   name: string;
 }
 
+const NO_CONNECTOR_IDS: readonly string[] = Object.freeze([]);
+
+export function connectorIdsOff(agent: Pick<CustomAgent, "connectorsOff">): readonly string[] {
+  const ids = agent.connectorsOff.flatMap(({ service, account }) =>
+    account === undefined ? [service] : []
+  );
+  return ids.length > 0 ? ids : NO_CONNECTOR_IDS;
+}
+
 export function isConnectorOff(
   agent: Pick<CustomAgent, "connectorsOff">,
   connectorId: string
 ): boolean {
-  return agent.connectorsOff.some(
-    (entry) => entry.service === connectorId && entry.account === undefined
-  );
+  return connectorIdsOff(agent).includes(connectorId);
 }
 
 export function connectorTurnedOffText(

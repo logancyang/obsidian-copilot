@@ -1,4 +1,5 @@
 import {
+  connectorIdsOff,
   connectorRoutingLine,
   connectorTurnedOffText,
   isConnectorOff,
@@ -33,6 +34,24 @@ describe("teammateConnectors", () => {
       const ada = teammate("ada", "Ada", [{ service: "mercury", account: "ops@x.com" }]);
 
       expect(isConnectorOff(ada, "mercury")).toBe(false);
+    });
+  });
+
+  describe("connectorIdsOff()", () => {
+    it("lists the services the teammate turned off whole, leaving out one-account entries", () => {
+      expect(
+        connectorIdsOff(
+          teammate("leo", "Leo", [
+            { service: "mercury" },
+            { service: "notion", account: "me@x.com" },
+            { service: "stripe" },
+          ])
+        )
+      ).toEqual(["mercury", "stripe"]);
+    });
+
+    it("lists nothing for a teammate with every connector on", () => {
+      expect(connectorIdsOff(teammate("coco", "Coco"))).toEqual([]);
     });
   });
 
