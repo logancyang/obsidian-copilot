@@ -79,7 +79,9 @@ export type FeedbackOfferResult =
   | "turned_off"
   | "unattributed";
 
-export type FindCallingChat = (callerSessionId: string | null) => ChatStateHost | null;
+export type FindCallingChat = (
+  callerSessionId: string | null
+) => (ChatStateHost & { readonly agentSlug?: string | null }) | null;
 
 const OFFER_RESULT_TEXT: Readonly<Record<FeedbackOfferResult, string>> = Object.freeze({
   shown: "Shown to the user. Continue; don't mention it unless asked.",
@@ -161,6 +163,10 @@ const RUNS_NO_COPILOT_SCRIPT: RunsCopilotScript = () => false;
 
 type ToolSwitch = (toolName: string) => boolean;
 
+type ConnectorTurnedOff = (agentSlug: string, toolName: string) => string | null;
+
+const NO_CONNECTOR_TURNED_OFF: ConnectorTurnedOff = () => null;
+
 export interface CopilotMcpServer {
   connect(
     sessionKey: string,
@@ -188,7 +194,8 @@ export function createCopilotMcpServer(
   isToolOn: ToolSwitch,
   tools: readonly HostedTool[],
   toolProvider?: ToolProvider,
-  runsCopilotScript: RunsCopilotScript = RUNS_NO_COPILOT_SCRIPT
+  runsCopilotScript: RunsCopilotScript = RUNS_NO_COPILOT_SCRIPT,
+  connectorTurnedOff: ConnectorTurnedOff = NO_CONNECTOR_TURNED_OFF
 ): CopilotMcpServer {
   const hostedTools: readonly HostedTool[] = Object.freeze([
     sendFeedbackTool(runsCopilotScript),
@@ -234,7 +241,8 @@ export function createCopilotMcpServer(
           streams,
           isToolOn,
           hostedTools,
-          toolProvider
+          toolProvider,
+          connectorTurnedOff
         )
       );
       // A slow service would hold every new chat at its start, so services load in the background and agents list again when told.
@@ -316,7 +324,8 @@ async function handleHttpRequest(
   streams: Map<ServerResponse, string>,
   isToolOn: ToolSwitch,
   hostedTools: readonly HostedTool[],
-  toolProvider: ToolProvider | undefined
+  toolProvider: ToolProvider | undefined,
+  connectorTurnedOff: ConnectorTurnedOff
 ): Promise<void> {
   if (request.url !== MCP_PATH) return writeJson(response, 404, { error: "Not found." });
   // Each token selects only its own chats, and OpenCode's only the chat OpenCode stamps on the call, so another vault, process or local page cannot raise a card in one.
@@ -357,7 +366,7 @@ async function handleHttpRequest(
   writeJson(response, 200, {
     jsonrpc: "2.0",
     id: message.id,
-    ...(await reply(message, handlers, isToolOn, hostedTools, toolProvider)),
+    ...(await reply(message, handlers, isToolOn, hostedTools, toolProvider, connectorTurnedOff)),
   });
 }
 
@@ -366,8 +375,10 @@ async function reply(
   handlers: SessionHandlers,
   isToolOn: ToolSwitch,
   hostedTools: readonly HostedTool[],
-  toolProvider: ToolProvider | undefined
+  toolProvider: ToolProvider | undefined,
+  connectorTurnedOff: ConnectorTurnedOff
 ): Promise<JsonRpcReply> {
+  const { agentSlug } = handlers.listing;
   switch (message.method) {
     case "initialize": {
       const requested = message.params?.protocolVersion;
@@ -391,13 +402,22 @@ async function reply(
             ...hostedTools.flatMap(
               (tool) => offeredDefinition(tool, isToolOn, handlers.listing) ?? []
             ),
-            ...providedTools(hostedTools, toolProvider),
+            ...providedTools(hostedTools, toolProvider).filter(
+              ({ name }) => !agentSlug || connectorTurnedOff(agentSlug, name) === null
+            ),
           ],
         },
       };
     case "tools/call":
       return {
-        result: await callTool(message.params ?? {}, handlers, isToolOn, hostedTools, toolProvider),
+        result: await callTool(
+          message.params ?? {},
+          handlers,
+          isToolOn,
+          hostedTools,
+          toolProvider,
+          connectorTurnedOff
+        ),
       };
     default:
       return { error: { code: -32601, message: `Method not found: ${message.method}` } };
@@ -417,28 +437,34 @@ function providedTools(
 
 async function callTool(
   params: Record<string, unknown>,
-  { findChat }: SessionHandlers,
+  { findChat, listing }: SessionHandlers,
   isToolOn: ToolSwitch,
   hostedTools: readonly HostedTool[],
-  toolProvider: ToolProvider | undefined
+  toolProvider: ToolProvider | undefined,
+  connectorTurnedOff: ConnectorTurnedOff
 ) {
   const args = params.arguments;
-  const tool = hostedTools.find((hosted) => hosted.definition.name === params.name);
-  if (!tool) {
-    const provided = toolProvider?.call(String(params.name), args);
-    return provided ? await provided : toolText(`Unknown tool: ${String(params.name)}`, true);
-  }
-  // Agents read tools/list once per session, so a tool switched off mid-session still gets called; answering without an error stops the agent from retrying it.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/733
-  if (!isToolOn(tool.definition.name)) return toolText(tool.turnedOffText, false);
+  const name = String(params.name);
   // OpenCode already sends the real session outside tool arguments, so strict schemas need no routing parameter. https://github.com/logancyang/obsidian-copilot/issues/4229
   const callerSessionId = (params._meta as Record<string, unknown> | undefined)?.[
     "ai.opencode/sessionID"
   ];
-  const result = await tool.call(
-    args,
-    findChat(typeof callerSessionId === "string" && callerSessionId ? callerSessionId : null)
-  );
+  const caller = () =>
+    findChat(typeof callerSessionId === "string" && callerSessionId ? callerSessionId : null);
+  const tool = hostedTools.find((hosted) => hosted.definition.name === name);
+  if (!tool) {
+    // A chat open before its teammate's connector was turned off, or an OpenCode chat whose shared listing still shows it, can still call it.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/954
+    const agentSlug = listing.agentSlug ?? caller()?.agentSlug;
+    const turnedOff = agentSlug ? connectorTurnedOff(agentSlug, name) : null;
+    if (turnedOff !== null) return toolText(turnedOff, false);
+    const provided = toolProvider?.call(name, args);
+    return provided ? await provided : toolText(`Unknown tool: ${name}`, true);
+  }
+  // Agents read tools/list once per session, so a tool switched off mid-session still gets called; answering without an error stops the agent from retrying it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/733
+  if (!isToolOn(tool.definition.name)) return toolText(tool.turnedOffText, false);
+  const result = await tool.call(args, caller());
   const reply = toolText(result.text, result.isError);
   return result.image
     ? { ...reply, content: [...reply.content, { type: "image", ...result.image }] }
