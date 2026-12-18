@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
 import { createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
+import { HomeProjectButton } from "@/projects/ui/ProjectInfoPopover";
 import {
   Archive,
   Check,
@@ -28,7 +29,7 @@ import {
   SquarePen,
   Trash2,
 } from "lucide-react";
-import React, { useId, useRef, useState } from "react";
+import React, { useCallback, useId, useRef, useState } from "react";
 
 type PickerProject = NonNullable<AgentChatViewProps["project"]>;
 
@@ -74,6 +75,10 @@ export function ProjectPicker({
   const picked = projects.find((project) => project.id === projectId);
   const search = query.trim().toLowerCase();
   const shown = projects.filter((project) => project.name.toLowerCase().includes(search));
+  const [line, setLine] = useState<HTMLElement | null>(null);
+  const spacerRef = useCallback((spacer: HTMLElement | null) => {
+    if (spacer) setLine(spacer.parentElement);
+  }, []);
 
   const choose = (id: string | null) => {
     handled.current = true;
@@ -84,7 +89,8 @@ export function ProjectPicker({
 
   return (
     <>
-      <span className="tw-flex-1" />
+      <span ref={spacerRef} className="tw-flex-1" />
+      {picked && <HomeProjectButton project={picked} container={container} span={line} />}
       <DropdownMenu
         modal={false}
         open={open}

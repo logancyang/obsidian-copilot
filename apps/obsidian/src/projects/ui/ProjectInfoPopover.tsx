@@ -17,7 +17,7 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { useApp } from "@/context";
 import { logError } from "@/logger";
 import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
-import { Folder, Link, Settings } from "lucide-react";
+import { Files, Folder, Link, Settings } from "lucide-react";
 import { openFileInTab, type OpenPane } from "@/utils/openVaultPath";
 import { App, TFile } from "obsidian";
 import React, { useId, useMemo, useRef, useState } from "react";
@@ -112,8 +112,9 @@ interface PopoverPlacement {
 
 export interface ChatProjectMenuProps {
   projectName: string;
-  changedFileCount: number;
+  trigger: React.ReactElement;
   container: HTMLElement | null;
+  span?: HTMLElement | null;
   onOpenSettings: () => void;
   onRevealFolder: () => void;
   children: (close: () => void) => React.ReactNode;
@@ -121,8 +122,9 @@ export interface ChatProjectMenuProps {
 
 export function ChatProjectMenu({
   projectName,
-  changedFileCount,
+  trigger,
   container,
+  span,
   onOpenSettings,
   onRevealFolder,
   children,
@@ -137,7 +139,10 @@ export function ChatProjectMenu({
     if (!open || !button || !pane) return close();
     // The list spans the pane 8 px in from each side, as wide as the input, whatever the button's width.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
-    setPlacement({ width: pane.width - 16, alignOffset: pane.left + 8 - button.left });
+    // On the home the input sits in a narrower column, so the list spans that column's line instead.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1170
+    const box = span?.getBoundingClientRect() ?? { left: pane.left + 8, width: pane.width - 16 };
+    setPlacement({ width: box.width, alignOffset: box.left - button.left });
   };
   const afterCloseRef = useRef<(() => void) | null>(null);
   const runAfterClose = (run: () => void) => () => {
@@ -146,20 +151,8 @@ export function ChatProjectMenu({
   };
   return (
     <Popover open={placement !== null} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          ref={buttonRef}
-          type="button"
-          className="clickable-icon tw-flex tw-h-[26px] tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-rounded-[6px] tw-py-0 tw-pl-1.5 tw-pr-2 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
-        >
-          <Folder className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
-          <span className="tw-min-w-0 tw-truncate tw-text-normal">{projectName}</span>
-          {changedFileCount > 0 && (
-            <span className="tw-shrink-0 tw-font-normal tw-text-muted">
-              {changedFileCount} changed
-            </span>
-          )}
-        </button>
+      <PopoverTrigger asChild ref={buttonRef}>
+        {trigger}
       </PopoverTrigger>
       {/* Rendered in place rather than at the end of the pane, so Tab from the button goes into the list, not past it to the input.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1137 */}
@@ -223,6 +216,46 @@ export function ChatProjectMenu({
   );
 }
 
+type TriggerProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
+
+export interface ChatProjectTriggerProps extends TriggerProps {
+  projectName: string;
+  changedFileCount: number;
+}
+
+export const ChatProjectTrigger = React.forwardRef<HTMLButtonElement, ChatProjectTriggerProps>(
+  ({ projectName, changedFileCount, ...props }, ref) => (
+    <button
+      ref={ref}
+      type="button"
+      className="clickable-icon tw-flex tw-h-[26px] tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-rounded-[6px] tw-py-0 tw-pl-1.5 tw-pr-2 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
+      {...props}
+    >
+      <Folder className="tw-size-3.5 tw-shrink-0 tw-text-muted" />
+      <span className="tw-min-w-0 tw-truncate tw-text-normal">{projectName}</span>
+      {changedFileCount > 0 && (
+        <span className="tw-shrink-0 tw-font-normal tw-text-muted">{changedFileCount} changed</span>
+      )}
+    </button>
+  )
+);
+ChatProjectTrigger.displayName = "ChatProjectTrigger";
+
+export const HomeProjectTrigger = React.forwardRef<HTMLButtonElement, TriggerProps>(
+  (props, ref) => (
+    <button
+      ref={ref}
+      type="button"
+      aria-label="Project files"
+      className="clickable-icon tw-flex tw-size-6 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-p-0 tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal"
+      {...props}
+    >
+      <Files className="tw-size-3.5" />
+    </button>
+  )
+);
+HomeProjectTrigger.displayName = "HomeProjectTrigger";
+
 export interface ChatProjectButtonProps {
   project: ProjectConfig;
   messages: readonly AgentChatMessage[];
@@ -240,7 +273,9 @@ export function ChatProjectButton({
   return (
     <ChatProjectMenu
       projectName={project.name}
-      changedFileCount={changedFileCount}
+      trigger={
+        <ChatProjectTrigger projectName={project.name} changedFileCount={changedFileCount} />
+      }
       container={container}
       onOpenSettings={actions.edit}
       onRevealFolder={actions.reveal}
@@ -248,6 +283,33 @@ export function ChatProjectButton({
       {(close) => (
         <ProjectInfoContent app={app} projectId={project.id} messages={messages} onClose={close} />
       )}
+    </ChatProjectMenu>
+  );
+}
+
+export interface HomeProjectButtonProps {
+  project: ProjectConfig;
+  container: HTMLElement | null;
+  span: HTMLElement | null;
+}
+
+export function HomeProjectButton({
+  project,
+  container,
+  span,
+}: HomeProjectButtonProps): React.ReactElement {
+  const app = useApp();
+  const actions = projectRowActions({ app, project });
+  return (
+    <ChatProjectMenu
+      projectName={project.name}
+      trigger={<HomeProjectTrigger />}
+      container={container}
+      span={span}
+      onOpenSettings={actions.edit}
+      onRevealFolder={actions.reveal}
+    >
+      {() => <ProjectFilesView projectId={project.id} />}
     </ChatProjectMenu>
   );
 }

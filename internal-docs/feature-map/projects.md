@@ -8,8 +8,8 @@ A project groups chats with its own instructions and context. Pick one for the n
 - project-list: the button above the input shows `No project` or the picked project. It opens the project menu with `Search projects...`, active projects, `No project` and `New project`. `View archived` appears when there are archived projects.
 - project-row-actions: a project row offers `Reveal in vault`, `Edit project`, `Archive`, and `Delete`. Archiving moves the project under `View archived`; deleting asks first and keeps the notes in the vault.
 - project-enter: picking a project changes where the next chat starts. The home still shows chats across projects. `All chats` → `Filter chats` narrows the list by project.
-- project-info: in a project chat, the project name above the input shows how many files changed and opens `Changed in this chat`, `Project folder` and `Linked`, followed by `Project settings` and `Reveal in vault`.
-- project-edit: `Edit project` opens `Project name`, `Description`, and `Project instructions`, with `Cancel` and `Save`. The agent reads the description at the start of each new chat in the project.
+- project-info: in a project chat, the project name above the input shows how many files changed and opens `Changed in this chat`, `Project folder` and `Linked`, followed by `Project settings` and `Reveal in vault`. On the home, `Project files` beside the picked project opens the same list without `Changed in this chat`.
+- project-edit: `Edit project` opens `Project name`, `Description`, `Project instructions` and the project's `Linked` section with `Link context` and `Unlink`, then `Cancel` and `Save`. A link is saved as soon as it is picked; `Cancel` does not undo it. The agent reads the description at the start of each new chat in the project.
 - project-files: the project info lists files created, edited, or deleted in the chat, with `new`, `edited`, or `deleted` and lines added and removed.
 - project-folder: `Project folder` lists files and expandable folders. Choosing a file opens it in the editor.
 - project-context: the `Linked` section lists linked notes, folders, tags, properties, and web or YouTube links. `Link context` offers `Files`, `Folders`, `Tags`, `Properties`, and `Link`; `Unlink` removes a link without deleting notes.
@@ -36,6 +36,7 @@ A project groups chats with its own instructions and context. Pick one for the n
 - Unlink: hover a linked row and choose `Unlink`. Its link disappears; the original note or folder stays in the vault.
 - Attach: drop a PDF from outside the vault on the [chat input](chat-input.md). A copy appears in `sources/` and its badge shows above the message. Dropping a file on the project list adds nothing under `Linked`.
 - Edit: choose the project name in a chat and choose `Project settings`. The `Edit project` dialog opens; edit the fields and choose `Save`. Enter saves; Escape cancels. In a narrow window, open the dialog: Cancel and Save remain visible.
+- Edit context: open `Edit project`, choose `Link context` → `Folders` and pick a folder. It appears under `Linked` in the dialog. Change the description and choose `Save`: the folder stays linked in the project's list.
 - Description: set `Description` to the project's goal and choose `Save`. In a new chat in the project, ask what the project is for: the agent answers with that goal.
 - Reveal: choose `Reveal in vault`. The file explorer opens with the project's folder selected.
 - Archive: on the home, open the project menu and choose `More actions` → `Archive` on the picked project. The button reads `No project`. Its chats remain in `All chats`. In the project menu choose `View archived`, find it in `Archived projects` and choose `Unarchive`. The project returns to the menu.
