@@ -616,9 +616,13 @@ export function LinkedSection({
 
 interface ProjectFilesViewProps {
   projectId: string;
+  linkedOnly?: boolean;
 }
 
-export function ProjectFilesView({ projectId }: ProjectFilesViewProps): React.ReactElement | null {
+export function ProjectFilesView({
+  projectId,
+  linkedOnly = false,
+}: ProjectFilesViewProps): React.ReactElement | null {
   const app = useApp();
   const startNoteDrag = useNoteDrag();
   const configPath = getCachedProjectRecordById(projectId)?.filePath;
@@ -766,7 +770,9 @@ export function ProjectFilesView({ projectId }: ProjectFilesViewProps): React.Re
   const rowHandlers = { onOpenFile: openFile, onShowFileMenu: showFileMenu, onDragFile: dragFile };
   return (
     <>
-      <ProjectFolderSection nodes={nodes} onToggleFolder={toggleFolder} {...rowHandlers} />
+      {!linkedOnly && (
+        <ProjectFolderSection nodes={nodes} onToggleFolder={toggleFolder} {...rowHandlers} />
+      )}
       <LinkedSection
         onLink={(kind) => pickToLink[kind]()}
         rows={linkedRows}

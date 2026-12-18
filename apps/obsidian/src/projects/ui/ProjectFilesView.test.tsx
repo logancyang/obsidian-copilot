@@ -269,10 +269,10 @@ function makeFakeVault(root: TFolder | null, outside: TFolder[] = []): FakeVault
   };
 }
 
-function renderView(vault: FakeVault) {
+function renderView(vault: FakeVault, linkedOnly?: boolean) {
   return render(
     <AppContext.Provider value={vault.app}>
-      <ProjectFilesView projectId="q4" />
+      <ProjectFilesView projectId="q4" linkedOnly={linkedOnly} />
     </AppContext.Provider>
   );
 }
@@ -824,6 +824,16 @@ describe("ProjectFilesView", () => {
       fireEvent.click(within(linked).getByRole("button", { name: /^Pricing/ }));
 
       expect(linkedNames()).toEqual(["Pricing", "tiers.md", "Q3 retro.md"]);
+    });
+
+    it("shows only Linked, with Link context beside it and no Project folder, when asked for the linked context alone, as Edit project shows it — https://github.com/Brevilabs/obsidian-copilot-private/issues/1170", () => {
+      linkPatterns(["[[Q3 retro]]"]);
+      const { vault } = linkedFixture();
+      renderView(vault, true);
+
+      expect(screen.queryByRole("region", { name: "Project folder" })).toBeNull();
+      expect(linkedNames()).toEqual(["Q3 retro.md"]);
+      expect(screen.getByRole("button", { name: "Link context" })).toBeTruthy();
     });
 
     it("puts Link context beside the Linked heading inside a chat on the Copilot home, with small section labels and no drops, links the folder chosen from it, and keeps the keyboard on Link context after Unlink — https://github.com/Brevilabs/obsidian-copilot-private/issues/1137", async () => {
