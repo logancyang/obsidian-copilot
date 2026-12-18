@@ -40,6 +40,7 @@ export function subscribeToMiyoFolderNotRegistered(
 
 export interface MiyoFolderEntry {
   path: string;
+  absolute_path?: string;
   origin?: "user" | "chat_sync";
   exclude_folders?: string[];
   include_patterns?: string[];

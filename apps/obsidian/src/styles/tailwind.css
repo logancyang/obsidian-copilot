@@ -41,6 +41,12 @@ If your plugin does not need CSS, delete this file.
   padding-bottom: var(--size-4-2);
 }
 
+/* Obsidian owns .view-content and pads it. The Miyo Map fills the panel; the bottom padding stays because it keeps the status bar off the Map. */
+.workspace-leaf-content[data-type="copilot-miyo-map-view"] .view-content {
+  padding-inline: 0;
+  padding-top: 0;
+}
+
 .copilot-openartifacts-modal {
   width: min(32rem, calc(100vw - 2rem));
   min-width: 0;
