@@ -194,15 +194,16 @@ export function ProjectPicker({
                   className="!tw-h-7 !tw-rounded-[6px] !tw-bg-primary !tw-pl-7 !tw-pr-2 !tw-text-ui-small tw-shadow-none placeholder:tw-text-ui-small placeholder:tw-text-faint md:!tw-text-ui-small"
                 />
               </div>
+              <DropdownMenuItem
+                onSelect={() => choose(null)}
+                className={cn(MENU_ROW_CLASS, "tw-shrink-0 focus:tw-bg-modifier-hover")}
+              >
+                <Folder />
+                <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
+                {!picked && <Check data-picked />}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="tw-mx-1.5 tw-shrink-0" />
               <div className="tw-min-h-0 tw-flex-1 tw-overflow-y-auto">
-                <DropdownMenuItem
-                  onSelect={() => choose(null)}
-                  className={cn(MENU_ROW_CLASS, "focus:tw-bg-modifier-hover")}
-                >
-                  <Folder />
-                  <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
-                  {!picked && <Check data-picked />}
-                </DropdownMenuItem>
                 {shown.map((project) => (
                   <ProjectRow
                     key={project.id}

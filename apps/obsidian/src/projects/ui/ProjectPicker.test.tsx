@@ -103,10 +103,11 @@ describe("ProjectPicker", () => {
       expect(screen.queryByRole("button", { name: "Project files" })).toBeNull();
     });
 
-    it(`lists No project first, then the projects in the order given and New project, with a check on the picked one and no View archived while no project is archived (${ISSUE})`, () => {
+    it(`lists No project first, set apart by a line, then the projects in the order given and New project, with a check on the picked one and no View archived while no project is archived (${ISSUE})`, () => {
       renderPicker();
 
       const menu = openMenu("Fall launch");
+      expect(row("No project").nextElementSibling?.getAttribute("role")).toBe("separator");
 
       expect(rowNames(menu)).toEqual([
         "No project",
