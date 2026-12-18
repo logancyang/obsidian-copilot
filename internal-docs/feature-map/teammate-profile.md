@@ -1,6 +1,6 @@
 # Teammate profile
 
-A teammate's page in the sidebar: its face, name, and title, how many chats it has had, the two files that make it, its model, a way to start a new chat with it, Pin, and Delete.
+A teammate's page in the sidebar: its face, name, and title, how many chats it has had, the two files that make it, its model, the connectors it can use, a way to start a new chat with it, Pin, and Delete.
 
 ## Sub-features
 
@@ -12,6 +12,7 @@ A teammate's page in the sidebar: its face, name, and title, how many chats it h
 - profile-title: choosing the title edits it the same way. An empty title shows the first sentence of the instructions in its place.
 - profile-face: choosing the face opens `Pick a face`, the same grid as the [New teammate dialog](new-teammate-dialog.md), with its shimmering placeholders while the faces download, and the teammate's own face chosen. Choosing a preset or `Upload image` changes the face at once.
 - profile-model: `Model`, "New chats and @-mentions", picks the model and effort for new chats and the next [ask](asking-a-teammate.md) after the teammate finishes. Open chats with the teammate keep their model.
+- profile-connectors: with at least one connector set up on the [Connectors tab](connectors-tab.md) or as a [custom connector](custom-connectors.md), a `Connectors` row under `Model` reads how many are on for the teammate, such as "4 of 5 on". Choosing it opens one switch per connector, each with its logo, and "Changes apply to <name>'s next chat." Every connector starts on, including ones set up later. Turning one off writes the `connectorsOff` property in the teammate's instructions file; the teammate's next chat can't use it, and the default Copilot chat keeps every connector. A locked teammate's row does not open.
 - profile-instruction: "What <name> handles" opens the teammate's instructions file in a new tab of the main editor area, and reads who writes it and when it last changed, such as "Instruction · you write this · edited Nov 2" ("written today" for an instruction not edited since the day it was made). Past 4,000 characters it reads "Instruction · 4,620 characters · longer than <name> follows well" in orange.
 - profile-memory: "Rules <name> remembers" opens the teammate's memory file in a new tab of the main editor area, and reads how many rules it holds and when it last changed, such as "Memory · Coco adds to this · 9 rules · today 14:31". It follows the file as the teammate saves rules.
 - profile-memory-empty: a teammate that has saved no rule yet reads "Nothing yet. <name> adds a rule when you correct it or ask it to remember something." and has no `Open`.
@@ -39,6 +40,7 @@ A teammate's page in the sidebar: its face, name, and title, how many chats it h
 - Title: choose the title, clear it, and press Enter. The first sentence of the instructions shows in its place.
 - Face: choose the face and pick a preset. The face changes on the profile, the teammate menu, and the chat's top bar. Choose it again and `Upload image`: the photo becomes the face, cut to a 256 by 256 square.
 - Model: open `Model` and pick another model. Choose `New chat with <name>`: the new chat starts on that model; a chat that was already open keeps its model.
+- Connectors: with Mercury and Notion set up, open a teammate's profile. `Connectors` reads "2 of 2 on". Choose it and turn Mercury off: it reads "1 of 2 on" and the teammate's instructions file has `connectorsOff: '[{"service":"mercury"}]'`. Start a new chat with the teammate and ask it to list Mercury accounts: it says Mercury is off for it and names the teammates who can use it. A Copilot chat still lists Mercury accounts. Turn Mercury back on: the property is gone.
 - Instruction: choose "What <name> handles". The teammate's instructions file opens in a new tab of the main editor area and the profile stays in the sidebar. Paste more than 4,000 characters into that file: the row's line turns orange and names the length.
 - Memory: choose "Rules <name> remembers". The teammate's memory file opens. Add a rule to it: the count and the time on the row change.
 - Memory empty: open the profile of a teammate that has saved nothing. The row says nothing is saved yet and offers no `Open`.

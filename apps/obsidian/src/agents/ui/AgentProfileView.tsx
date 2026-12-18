@@ -18,6 +18,7 @@ import {
   type AgentModelChoices,
 } from "@/agents/ui/CreateAgentForm";
 import { Input } from "@/components/ui/input";
+import { SettingSwitch } from "@/components/ui/setting-switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SLIDE_IN_PAGE_CLASS } from "@/components/ui/slideIn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -27,15 +28,17 @@ import {
   ArrowLeft,
   Brain,
   Check,
+  ChevronDown,
   ChevronRight,
   FileText,
   MessageSquarePlus,
   Pencil,
   Pin,
   PinOff,
+  Plug,
   Trash2,
 } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 export interface AgentMemoryFacts {
   rules: number;
@@ -62,6 +65,13 @@ export type ProfileAgent = Pick<
   | "memoryPath"
 >;
 
+export interface ProfileConnector {
+  id: string;
+  name: string;
+  logo: React.ReactNode;
+  on: boolean;
+}
+
 export interface AgentProfileViewProps {
   agent: ProfileAgent;
   facts: AgentProfileFacts;
@@ -76,6 +86,8 @@ export interface AgentProfileViewProps {
   onRetitle: (title: string) => Promise<void>;
   onChangeFace: (face: FaceImage) => void;
   onChangeModel: (model: ModelSelection) => void;
+  connectors: readonly ProfileConnector[];
+  onSetConnectorOn: (connectorId: string, on: boolean) => void;
   onTogglePin: () => void;
   onDelete: () => void;
   locked?: LockedProfile;
@@ -145,6 +157,8 @@ export function AgentProfileView({
   onRetitle,
   onChangeFace,
   onChangeModel,
+  connectors,
+  onSetConnectorOn,
   onTogglePin,
   onDelete,
   locked,
@@ -379,6 +393,14 @@ export function AgentProfileView({
             <FieldError>Pick a model that runs on this device.</FieldError>
           </div>
         )}
+        {connectors.length > 0 && (
+          <ConnectorsRow
+            name={name}
+            connectors={connectors}
+            locked={readOnly}
+            onSetOn={onSetConnectorOn}
+          />
+        )}
         <div className="tw-flex-1" />
         <button
           type="button"
@@ -405,6 +427,80 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
     >
       {children}
     </div>
+  );
+}
+
+interface ConnectorsRowProps {
+  name: string;
+  connectors: readonly ProfileConnector[];
+  locked: boolean;
+  onSetOn: (connectorId: string, on: boolean) => void;
+}
+
+function ConnectorsRow({ name, connectors, locked, onSetOn }: ConnectorsRowProps) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const onCount = connectors.filter(({ on }) => on).length;
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        disabled={locked}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          ROW_CLASS,
+          "clickable-icon tw-h-auto tw-shadow-none",
+          locked ? "tw-opacity-60" : "hover:tw-bg-modifier-hover"
+        )}
+      >
+        <Plug className="tw-size-4 tw-shrink-0 tw-text-muted" />
+        <span className="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col">
+          <span className="tw-text-sm tw-font-semibold tw-text-normal">Connectors</span>
+          <span className="tw-text-ui-smaller tw-text-muted">
+            {onCount} of {connectors.length} on
+          </span>
+        </span>
+        <ChevronDown
+          className={cn("tw-size-3.5 tw-shrink-0 tw-text-muted", open && "tw-rotate-180")}
+        />
+      </button>
+      {open && (
+        <div id={listId} className="-tw-mt-2 tw-flex tw-flex-col tw-gap-1.5">
+          <ul className="tw-m-0 tw-flex tw-list-none tw-flex-col tw-rounded-md tw-border tw-border-solid tw-border-border tw-px-3 tw-py-1">
+            {connectors.map((connector) => (
+              <ConnectorSwitch
+                key={connector.id}
+                connector={connector}
+                onSetOn={(on) => onSetOn(connector.id, on)}
+              />
+            ))}
+          </ul>
+          <div className="tw-text-ui-smaller tw-text-faint">
+            Changes apply to {name}&apos;s next chat.
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+interface ConnectorSwitchProps {
+  connector: ProfileConnector;
+  onSetOn: (on: boolean) => void;
+}
+
+function ConnectorSwitch({ connector, onSetOn }: ConnectorSwitchProps) {
+  const nameId = useId();
+  return (
+    <li className="tw-flex tw-items-center tw-gap-2.5 tw-py-1.5">
+      {connector.logo}
+      <span id={nameId} className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-sm tw-text-normal">
+        {connector.name}
+      </span>
+      <SettingSwitch aria-labelledby={nameId} checked={connector.on} onCheckedChange={onSetOn} />
+    </li>
   );
 }
 

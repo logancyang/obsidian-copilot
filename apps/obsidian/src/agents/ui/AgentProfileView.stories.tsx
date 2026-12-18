@@ -3,6 +3,7 @@ import {
   AgentProfileView,
   type AgentProfileFacts,
   type AgentProfileViewProps,
+  type ProfileConnector,
 } from "@/agents/ui/AgentProfileView";
 import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
 import {
@@ -15,7 +16,7 @@ import {
 import type { PresetFacesState } from "@/agents/ui/usePresetFaces";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const NOW = new Date(2026, 10, 16, 15, 20).getTime();
 
@@ -111,6 +112,8 @@ const meta = {
     onRetitle: async () => {},
     onChangeFace: () => {},
     onChangeModel: () => {},
+    connectors: [],
+    onSetConnectorOn: () => {},
     onTogglePin: () => {},
     onDelete: () => {},
   },
@@ -234,4 +237,73 @@ export const PinnedTeammate: StoryObj<StoryProps> = {
       ...paths("coco"),
     },
   },
+};
+
+function LetterLogo({ letter, color }: { letter: string; color: string }) {
+  return (
+    <span
+      className="tw-flex tw-size-6 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-md tw-text-ui-smaller tw-font-semibold tw-text-on-accent"
+      style={{ background: color }}
+    >
+      {letter}
+    </span>
+  );
+}
+
+const SET_UP_CONNECTORS: ProfileConnector[] = [
+  { id: "mercury", name: "Mercury", logo: <LetterLogo letter="M" color="#5266eb" />, on: true },
+  { id: "notion", name: "Notion", logo: <LetterLogo letter="N" color="#444" />, on: true },
+  { id: "stripe", name: "Stripe", logo: <LetterLogo letter="S" color="#635bff" />, on: false },
+  { id: "todoist", name: "Todoist", logo: <LetterLogo letter="T" color="#e44332" />, on: true },
+  {
+    id: "tracker",
+    name: "Team tracker",
+    logo: <LetterLogo letter="T" color="#2f855a" />,
+    on: true,
+  },
+];
+
+function TogglingConnectors({ connectors: initial, ...props }: StoryProps) {
+  const [connectors, setConnectors] = useState(initial);
+  return (
+    <SidebarPage
+      {...props}
+      connectors={connectors}
+      onSetConnectorOn={(id, on) =>
+        setConnectors((listed) =>
+          listed.map((connector) => (connector.id === id ? { ...connector, on } : connector))
+        )
+      }
+    />
+  );
+}
+
+function openConnectors(page: HTMLElement) {
+  Array.from(page.querySelectorAll("button"))
+    .find((button) => button.textContent?.startsWith("Connectors"))
+    ?.click();
+}
+
+const WITH_CONNECTORS = {
+  agent: {
+    ...COCO,
+    instruction: COCO_INSTRUCTION,
+    model: { baseModelId: "opus", effort: "high" },
+    ...paths("coco"),
+  },
+  connectors: SET_UP_CONNECTORS,
+};
+
+export const ConnectorsCount: StoryObj<StoryProps> = {
+  args: WITH_CONNECTORS,
+  render: TogglingConnectors,
+};
+
+export const ConnectorsOpen: StoryObj<StoryProps> = {
+  args: { ...WITH_CONNECTORS, setup: openConnectors },
+  render: TogglingConnectors,
+};
+
+export const ConnectorsLocked: StoryObj<StoryProps> = {
+  args: { ...WITH_CONNECTORS, locked: { onUnlock: () => {} } },
 };

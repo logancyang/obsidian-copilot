@@ -103,7 +103,7 @@ import {
 } from "@/settings/builtinSkillPreferences";
 import { buildBuiltinSeedFs } from "./skills/builtin/miyoSearchSeed";
 import type { CopilotHomeFeatures } from "@/agentMode/ui/home/CopilotHome";
-import { useAgentHomeProfile } from "@/agents/agentMode/ui/AgentProfile";
+import { useTeammateProfile } from "./teammateProfile";
 import { TeammatePicker } from "@/agents/agentMode/ui/TeammatePicker";
 import { agentTitle } from "@/agents/agentTitle";
 import { useAgentHomeTeammates } from "@/agents/ui/useAgentHomeSelection";
@@ -174,7 +174,7 @@ function isAgentModeEnabled(): boolean {
 export const copilotHomeFeatures: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentStoreContext.Provider,
   useTeammates: useAgentHomeTeammates,
-  useProfile: useAgentHomeProfile,
+  useProfile: useTeammateProfile,
   TeammatePicker,
   ProjectPicker,
   useNewChatProject,

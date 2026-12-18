@@ -117,6 +117,9 @@ function ProfileHarness({ store, app, handlers, setupProblem }: ProfileHarnessPr
       hiddenChats={hiddenChats}
       hostSessionId="host"
       getModels={() => MODELS}
+      connectorsFor={(agent) => [
+        { id: "mercury", name: "Mercury", logo: null, on: agent.connectorsOff.length === 0 },
+      ]}
       setupProblem={setupProblem}
       {...handlers}
     />
@@ -252,6 +255,20 @@ describe("AgentProfile", () => {
           '{"baseModelId":"sonnet","effort":null}'
         )
       );
+    });
+
+    it("turns a connector off for the agent in its instructions.md and counts it as off", async () => {
+      const { vault } = await setup();
+      fireEvent.click(screen.getByRole("button", { name: /Connectors/ }));
+
+      fireEvent.click(screen.getByRole("switch", { name: "Mercury" }));
+
+      await waitFor(() =>
+        expect(vault.readText(`${FOLDER}/instructions.md`)).toContain(
+          `connectorsOff: '[{"service":"mercury"}]'`
+        )
+      );
+      expect(screen.getByRole("button", { name: /Connectors/ }).textContent).toContain("0 of 1 on");
     });
 
     it(`pins the agent from Pin, writing the pin time to its instructions.md, and unpins it from Unpin (https://github.com/Brevilabs/obsidian-copilot-private/issues/1041)`, async () => {
@@ -490,6 +507,7 @@ describe("AgentProfile", () => {
                   chatInputId: "input-1",
                   isLanding,
                   history: { chatHistoryItems, archivedChatItems, loadChat },
+                  connectorsFor: () => [],
                 }}
               />
             </TooltipProvider>
