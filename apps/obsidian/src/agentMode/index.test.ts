@@ -339,6 +339,7 @@ describe("agentMode", () => {
         name: "Coco",
         prompt: "In this chat you are Coco.",
         memoryPath: "/vault/copilot/teammates/coco/MEMORY.md",
+        connectorsOff: [],
       };
       jest.mocked(loadAgentSessionPrompt).mockResolvedValueOnce(agent);
       const store = { ...customAgents } as CustomAgentStore;

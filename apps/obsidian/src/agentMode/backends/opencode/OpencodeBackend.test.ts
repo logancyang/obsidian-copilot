@@ -1586,6 +1586,27 @@ describe("OpencodeBackend", () => {
         expect(fs.readdirSync(path.dirname(file))).toEqual(["opencode-agents.json"]);
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1167 ends both of the agent's entries with a deny rule on the tools of each connector turned off for it, after the ask-first entry's own rules", async () => {
+        const backend = await spawnedBackend();
+        const shared = (await buildOpencodeConfig(getSettings(), NO_MODELS_DEPS)).agents;
+
+        await backend.selectAgentMode(
+          { ...COCO, connectorsOff: ["mercury", "notion"] },
+          modeOption("copilot-build")
+        );
+
+        const denies = [
+          { action: "obsidian-copilot_mercury_*", resource: "*", effect: "deny" },
+          { action: "obsidian-copilot_notion_*", resource: "*", effect: "deny" },
+        ];
+        const agents = readAgents();
+        expect(agents["copilot-teammate-coco/default"].permissions).toEqual([
+          ...(shared["copilot-build"].permissions ?? []),
+          ...denies,
+        ]);
+        expect(agents["copilot-teammate-coco/auto"].permissions).toEqual(denies);
+      });
+
       it(`https://github.com/Brevilabs/obsidian-copilot-private/issues/991 gives a prompt variant of an agent its own pair of entries, so running the variant leaves the agent's own entries as they were`, async () => {
         const backend = await spawnedBackend();
         const sharedPrompt = buildAgentSystemPrompt("opencode", APP);

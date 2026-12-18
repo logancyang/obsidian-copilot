@@ -437,6 +437,9 @@ export interface SessionAgent {
   // One agent can run on different prompts in different chats; a backend that keeps an agent's prompt under a name keeps each variant under its own.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/991
   variant?: string;
+  // A backend whose tool list is shared by every chat hides these connectors' tools from the agent's own entry instead.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/954
+  connectorsOff?: readonly string[];
 }
 
 export interface OpenSessionInput {

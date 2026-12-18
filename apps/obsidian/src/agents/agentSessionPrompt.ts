@@ -3,7 +3,11 @@ import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { localDate } from "@/agents/agentMemoryFile";
 import { buildMemorySaveRules } from "@/agents/memorySaveRules";
-import { connectorRoutingLine, type ConnectorRef } from "@/agents/teammateConnectors";
+import {
+  connectorIdsOff,
+  connectorRoutingLine,
+  type ConnectorRef,
+} from "@/agents/teammateConnectors";
 import { withoutEndedRules } from "@/agents/memorySaves";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import { logWarn } from "@/logger";
@@ -13,6 +17,7 @@ const NO_CONNECTORS: readonly ConnectorRef[] = Object.freeze([]);
 export interface AgentSessionPrompt {
   slug: string;
   prompt: string;
+  connectorsOff: readonly string[];
 }
 
 export interface AgentPromptInput {
@@ -123,5 +128,6 @@ export async function loadAgentSessionPrompt(
         ? {}
         : { ownChat: { chatsFolder: `${vaultBase}/${getEffectiveConversationsFolder()}` } }),
     }),
+    connectorsOff: connectorIdsOff(agent),
   };
 }
