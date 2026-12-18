@@ -196,6 +196,22 @@ describe("agentSessionPrompt", () => {
       expect(prompt).toContain("Other AI teammates: Maya (Product critic); Leo.");
     });
 
+    it(`names the connectors turned off for the agent right after the other agents, and leaves the line out when none is (https://github.com/Brevilabs/obsidian-copilot-private/issues/954)`, () => {
+      const routing = "These connectors are turned off for you: Mercury.";
+      const withRouting = buildAgentPrompt({
+        agent: COCO,
+        folder: "/vault/copilot/teammates/coco",
+        others: [MAYA],
+        instruction: "",
+        memory: "",
+        instructionsPath: "copilot/teammates/coco/instructions.md",
+        connectorRouting: routing,
+      });
+
+      expect(withRouting).toContain(`Other AI teammates: Maya (Product critic).\n\n${routing}`);
+      expect(prompt).not.toContain("connectors are turned off");
+    });
+
     it("says only the user edits instructions.md, that its MEMORY.md is its only memory, and that memory wins over the instruction", () => {
       expect(prompt).toContain(
         "Your instruction is the body of /vault/copilot/teammates/coco/instructions.md, and only the user edits that file."
@@ -412,6 +428,21 @@ describe("agentSessionPrompt", () => {
         "<memory>\n## How to work\n\n\nUntil 2999-12-31: Answer in French.\n2026-11-01 · Asked\n\n</memory>"
       );
       expect(vault.readText("copilot/teammates/coco/MEMORY.md")).toBe(memory);
+    });
+
+    it(`tells the agent which of the connected connectors are turned off for it and which agents can use them (https://github.com/Brevilabs/obsidian-copilot-private/issues/954)`, async () => {
+      seedAgent(vault, "coco", COCO, "You handle houseplant care only.");
+      seedAgent(vault, "maya", MAYA, "You handle tax receipts only.");
+      await store.start();
+      await store.setConnectorOn("coco", "mercury", false);
+
+      const loaded = await loadAgentSessionPrompt(store, "coco", "/vault", {
+        connectors: [{ id: "mercury", name: "Mercury" }],
+      });
+
+      expect(loaded?.prompt).toContain(
+        "These connectors are turned off for you: Mercury (AI teammates who can use it: Maya)."
+      );
     });
 
     it("loads a missing MEMORY.md as an empty memory", async () => {

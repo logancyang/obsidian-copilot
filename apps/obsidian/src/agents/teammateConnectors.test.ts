@@ -1,4 +1,8 @@
-import { connectorTurnedOffText, isConnectorOff } from "@/agents/teammateConnectors";
+import {
+  connectorRoutingLine,
+  connectorTurnedOffText,
+  isConnectorOff,
+} from "@/agents/teammateConnectors";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/954";
 const MERCURY = { id: "mercury", name: "Mercury" };
@@ -59,6 +63,35 @@ describe("teammateConnectors", () => {
 
       expect(connectorTurnedOffText(agents, "ada", MERCURY)).toBeNull();
       expect(connectorTurnedOffText(agents, "gone", MERCURY)).toBeNull();
+    });
+  });
+
+  describe("connectorRoutingLine()", () => {
+    const connectors = [MERCURY, { id: "notion", name: "Notion" }, { id: "slack", name: "Slack" }];
+
+    it(`names each connected connector turned off for the teammate and the AI teammates who can use it (${ISSUE})`, () => {
+      const ada = teammate("ada", "Ada", [{ service: "mercury" }, { service: "slack" }]);
+      const others = [teammate("leo", "Leo"), teammate("max", "Max", [{ service: "slack" }])];
+
+      expect(connectorRoutingLine(ada, others, connectors)).toBe(
+        "These connectors are turned off for you: Mercury (AI teammates who can use it: Leo, Max); Slack (AI teammates who can use it: Leo). When the user needs one of them, tell them who can use it."
+      );
+    });
+
+    it("points to a Copilot chat for a connector no other teammate can use", () => {
+      const ada = teammate("ada", "Ada", [{ service: "mercury" }]);
+
+      expect(
+        connectorRoutingLine(ada, [teammate("leo", "Leo", [{ service: "mercury" }])], connectors)
+      ).toBe(
+        "These connectors are turned off for you: Mercury (no AI teammate can use it; a Copilot chat can). When the user needs one of them, tell them who can use it."
+      );
+    });
+
+    it("is null when every connected connector is on, even if a connector that is not connected is off", () => {
+      const ada = teammate("ada", "Ada", [{ service: "stripe" }]);
+
+      expect(connectorRoutingLine(ada, [], connectors)).toBeNull();
     });
   });
 });

@@ -32,7 +32,7 @@ import {
   createSuggestConnectorTool,
   isServiceConnected,
 } from "@/connectors/agentMode/connectorCards";
-import { connectorOfTool } from "@/connectors/connectorTools";
+import { connectorOfTool, connectorsOfTools } from "@/connectors/connectorTools";
 import { isConnectorsEnabled } from "@/connectors/connectorsEntitlement";
 import { buildAgentSystemPrompt } from "./backends/shared/agentSystemPrompt";
 import { getBuiltinSkillEnvRestartPolicy } from "./backends/shared/builtinSkillEnv";
@@ -300,6 +300,7 @@ export function createAgentSessionManager(
     refreshSystemPromptAffected();
   };
   const { connectionManager, connectorTools } = plugin;
+  const connectedConnectors = () => connectorsOfTools(connectorTools?.tools() ?? []);
   const connectorsOn = () => isConnectorsEnabled() === true;
   let managerRef: AgentSessionManager | null = null;
   const requireManager = (): AgentSessionManager => {
@@ -317,6 +318,7 @@ export function createAgentSessionManager(
   const hiddenAgentChats = new HiddenAgentChats({
     store: () => customAgents,
     vaultBase: () => getVaultBase(app),
+    connectors: () => connectedConnectors(),
     listedChat: (chat) => managerRef?.getSessions().find((session) => session === chat) ?? null,
     backendForModel: (id) => findBackendForModel(getSettings(), id),
     unavailableReason: (agent) => {
@@ -504,7 +506,11 @@ export function createAgentSessionManager(
     teammateAccess,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
-      return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;
+      return vaultBase
+        ? loadAgentSessionPrompt(customAgents, slug, vaultBase, {
+            connectors: connectedConnectors(),
+          })
+        : null;
     },
     onChatReopened: restoreRelayedRuns,
   });
