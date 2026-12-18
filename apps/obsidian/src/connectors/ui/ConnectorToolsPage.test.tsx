@@ -219,5 +219,43 @@ describe("ConnectorToolsPage", () => {
 
       expect(toolNames(/^Write$/)).toEqual(["Search"]);
     });
+
+    it("lists each teammate under Used by with a switch showing whether it can use the service", () => {
+      const setOn = jest.fn();
+      renderPage({
+        usedBy: {
+          users: [
+            { key: "coco", name: "Coco", face: null, on: true },
+            { key: "leo", name: "Leo", face: null, on: false },
+          ],
+          setOn,
+        },
+      });
+
+      expect(screen.getByRole("heading", { name: "Used by" })).toBeTruthy();
+      expect(
+        ["Coco", "Leo"].map((name) =>
+          screen.getByRole("switch", { name }).getAttribute("aria-checked")
+        )
+      ).toEqual(["true", "false"]);
+      expect(
+        screen.getByText(
+          "A Copilot chat can always use Notion. Changes apply to each teammate's next chat."
+        )
+      ).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("switch", { name: "Coco" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Leo" }));
+      expect(setOn.mock.calls).toEqual([
+        ["coco", false],
+        ["leo", true],
+      ]);
+    });
+
+    it("leaves out Used by when there are no teammates", () => {
+      renderPage({ usedBy: { users: [], setOn: jest.fn() } });
+
+      expect(screen.queryByRole("heading", { name: "Used by" })).toBeNull();
+    });
   });
 });

@@ -1,9 +1,10 @@
 # Connector tools page
 
-The `<service> tools` page in Copilot settings: what agents can do with one connected service, tool by tool.
+The `<service> tools` page in Copilot settings: which teammates can use one connected service, and what agents can do with it, tool by tool.
 
 ## Sub-features
 
+- tools-used-by: with teammates on the team, `Used by` above the tools lists each teammate with its face and a switch, on unless the teammate turned the service off, and reads "A Copilot chat can always use <service>. Changes apply to each teammate's next chat." The switches change the same setting as the `Connectors` row on the [teammate profile](teammate-profile.md).
 - tools-groups: the tools are grouped under `Read only` and `Write`, with no counts; a group with no tools is hidden.
 - tools-names: each tool shows the service's title for it, or its name in words without the service's name in front, and the first paragraph of its description as plain text.
 - tools-clamp: a description longer than two lines is cut off with `Show more`.
@@ -16,6 +17,7 @@ The `<service> tools` page in Copilot settings: what agents can do with one conn
 
 ## Driving it
 
+- Used by: with two teammates, open Notion's tools. `Used by` lists both, switched on. Turn one off: its profile's `Connectors` row counts Notion as off, and its next chat can't use Notion. Turn it back on: the row counts Notion as on again.
 - Groups: open a connected service's tools. The page is titled `<service> tools` with "What agents can do with <service>."; read-only tools show under `Read only` and the rest under `Write`.
 - Names: on Notion's tools, a tool reads `Search`, not `Notion search`, with a one-line description.
 - Show more: find a tool whose description runs past two lines. It ends at two lines with `Show more`; choosing it shows the rest.

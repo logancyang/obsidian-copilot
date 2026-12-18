@@ -16,6 +16,7 @@ import { COPILOT_SETTINGS_TAB_IDS, type CopilotSettingsTabId } from "@/settings/
 import { useSkillLoadErrorCount } from "@/settings/skillLoadErrorState";
 import { CommandSettings } from "@/settings/v2/components/CommandSettings";
 import { ConnectorsSettings } from "@/settings/v2/components/ConnectorsSettings";
+import { useConnectorUsedBy } from "@/settings/v2/connectorUsedBy";
 import { useIsConnectorsEnabled } from "@/connectors/connectorsEntitlement";
 import { useConnectorsSnapshot } from "@/connectors/ui/useConnectorsSnapshot";
 import { usePlugin } from "@/contexts/PluginContext";
@@ -62,7 +63,7 @@ const components: Record<CopilotSettingsTabId, React.FC> = {
   selfhost: () => <SelfHostSettings />,
   command: () => <CommandSettings />,
   skills: SkillsSettingsPanel,
-  connectors: ConnectorsSettings,
+  connectors: () => <ConnectorsSettings useUsedBy={useConnectorUsedBy} />,
   advanced: () => <AdvancedSettings />,
 };
 

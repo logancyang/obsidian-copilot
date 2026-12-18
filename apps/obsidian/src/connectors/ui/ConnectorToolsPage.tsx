@@ -4,17 +4,31 @@ import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
 import { Button } from "@/components/ui/button";
 import { ClampedContent } from "@/components/ui/clamped-content";
 import { SearchBar } from "@/components/ui/SearchBar";
+import { SettingSwitch } from "@/components/ui/setting-switch";
 import { serviceToolName } from "@/lib/toolName";
 import { SettingsSubPageLayout } from "@/settings/v2/components/ui/SettingsSubPageLayout";
 import { CloudOff } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const SEARCH_THRESHOLD = 8;
 
+export interface ConnectorUser {
+  key: string;
+  name: string;
+  face: React.ReactNode;
+  on: boolean;
+}
+
+export interface ConnectorUsedBy {
+  users: readonly ConnectorUser[];
+  setOn: (key: string, on: boolean) => void;
+}
+
 export interface ConnectorToolsPageProps {
   service: Pick<ConnectorCatalogEntry, "name" | "logoUrl">;
   tools: readonly ServiceToolInfo[] | null;
+  usedBy?: ConnectorUsedBy;
   onTryAgain: () => Promise<void>;
   onBack: () => void;
 }
@@ -29,6 +43,7 @@ interface ReadableTool {
 export function ConnectorToolsPage({
   service,
   tools,
+  usedBy,
   onTryAgain,
   onBack,
 }: ConnectorToolsPageProps): React.ReactElement {
@@ -61,6 +76,7 @@ export function ConnectorToolsPage({
         )
       }
     >
+      {usedBy && usedBy.users.length > 0 && <UsedBy serviceName={service.name} {...usedBy} />}
       {tools === null ? (
         <Unreachable serviceName={service.name} onTryAgain={onTryAgain} />
       ) : found.length === 0 ? (
@@ -92,6 +108,55 @@ function toReadableTool(tool: ServiceToolInfo, serviceName: string): ReadableToo
   };
 }
 
+interface UsedByProps extends ConnectorUsedBy {
+  serviceName: string;
+}
+
+function UsedBy({ serviceName, users, setOn }: UsedByProps): React.ReactElement {
+  return (
+    <section className="tw-py-3">
+      <GroupHeading>Used by</GroupHeading>
+      <ul className="tw-m-0 tw-list-none tw-p-0">
+        {users.map((user) => (
+          <UserSwitch key={user.key} user={user} onSetOn={(on) => setOn(user.key, on)} />
+        ))}
+      </ul>
+      <p className="tw-m-0 tw-text-ui-smaller tw-text-muted">
+        A Copilot chat can always use {serviceName}. Changes apply to each teammate&apos;s next
+        chat.
+      </p>
+    </section>
+  );
+}
+
+function UserSwitch({ user, onSetOn }: { user: ConnectorUser; onSetOn: (on: boolean) => void }) {
+  const nameId = useId();
+  return (
+    <li className="tw-flex tw-items-center tw-gap-2.5 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-py-2 last:tw-border-b-0">
+      {user.face}
+      <span
+        id={nameId}
+        className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-ui-small tw-text-normal"
+      >
+        {user.name}
+      </span>
+      <SettingSwitch aria-labelledby={nameId} checked={user.on} onCheckedChange={onSetOn} />
+    </li>
+  );
+}
+
+function GroupHeading({ children }: { children: React.ReactNode }): React.ReactElement {
+  return (
+    <div
+      role="heading"
+      aria-level={3}
+      className="tw-text-ui-smaller tw-font-semibold tw-uppercase tw-tracking-wide tw-text-muted"
+    >
+      {children}
+    </div>
+  );
+}
+
 interface ToolGroupProps {
   title: string;
   tools: readonly ReadableTool[];
@@ -101,13 +166,7 @@ function ToolGroup({ title, tools }: ToolGroupProps): React.ReactElement | null 
   if (tools.length === 0) return null;
   return (
     <section className="tw-py-3">
-      <div
-        role="heading"
-        aria-level={3}
-        className="tw-text-ui-smaller tw-font-semibold tw-uppercase tw-tracking-wide tw-text-muted"
-      >
-        {title}
-      </div>
+      <GroupHeading>{title}</GroupHeading>
       <ul className="tw-m-0 tw-list-none tw-p-0">
         {tools.map((tool) => (
           <li
