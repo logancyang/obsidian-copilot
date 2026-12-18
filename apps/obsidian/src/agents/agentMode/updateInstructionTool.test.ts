@@ -69,7 +69,7 @@ describe("updateInstructionTool", () => {
 
   describe("createUpdateInstructionTool()", () => {
     describe("listedAs()", () => {
-      it(`tells the model to call it only when the user explicitly asks to change the instruction (${ISSUE})`, () => {
+      it(`tells the model to call it only when the latest message itself asks to change the instruction, and to save any other rule to memory (${ISSUE})`, () => {
         const listed = buildTool(store).listedAs?.(CHAT_LISTINGS["Coco's own chat"]) as unknown as {
           name: string;
           description: string;
@@ -78,7 +78,7 @@ describe("updateInstructionTool", () => {
 
         expect(listed.name).toBe(UPDATE_INSTRUCTION_TOOL_NAME);
         expect(listed.description).toBe(
-          "Replace your instruction with a new one. Call it only when the user explicitly asks you to change your instruction, never on your own."
+          'Replace your instruction with a new one. Call it only when the user\'s latest message itself asks you to change your instruction. A message that only gives you a rule or takes work off you ("from now on…", "you don\'t need to…") goes to save_memory, even when it goes against your instruction or the user had you change your instruction earlier in the chat.'
         );
         expect(listed.inputSchema.required).toEqual(["instruction"]);
         expect(listed.inputSchema.properties.instruction.description).toBe(
