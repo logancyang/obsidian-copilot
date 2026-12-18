@@ -195,6 +195,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   connectionManager?: ConnectionManager;
   connectorTools?: ConnectorTools;
   customConnectors?: CustomConnectors;
+  customAgents?: CustomAgentStore;
   openArtifactsPublisher!: OpenArtifactsPublisher;
   skills?: SkillManager;
   private CopilotAgentView?: typeof import("@/agentMode").CopilotAgentView;
@@ -489,6 +490,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       void connectionManager.checkStatus();
 
       customAgents = new CustomAgentStore(this.app);
+      this.customAgents = customAgents;
       const agentChat = createAgentSessionManager(this.app, this, customAgents);
       const agentSessionManager = agentChat.manager;
       hiddenAgentChats = agentChat.hiddenAgentChats;

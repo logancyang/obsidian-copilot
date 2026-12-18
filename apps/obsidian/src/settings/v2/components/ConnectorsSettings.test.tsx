@@ -25,7 +25,10 @@ import { AppContext } from "@/context";
 import { PluginProvider } from "@/contexts/PluginContext";
 import { TabProvider, useTab } from "@/contexts/TabContext";
 import type CopilotPlugin from "@/main";
-import { ConnectorsSettings } from "@/settings/v2/components/ConnectorsSettings";
+import {
+  ConnectorsSettings,
+  type UseConnectorUsedBy,
+} from "@/settings/v2/components/ConnectorsSettings";
 import { SettingsSubPageHost } from "@/settings/v2/SettingsSubPage";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, Notice } from "obsidian";
@@ -146,12 +149,12 @@ function waitingLogin(connectionId: string, serviceId: string, cancel: () => voi
   return { connectionId, serviceId, loginUrl: () => null, cancel };
 }
 
-function SettingsTabs(): React.ReactElement {
+function SettingsTabs({ useUsedBy }: { useUsedBy?: UseConnectorUsedBy }): React.ReactElement {
   const { selectedTab, setSelectedTab } = useTab();
   return (
     <>
       <TabContent id="connectors" isSelected={selectedTab === "connectors"}>
-        <ConnectorsSettings />
+        <ConnectorsSettings useUsedBy={useUsedBy} />
       </TabContent>
       <output aria-label="Selected tab">{selectedTab}</output>
       <button type="button" onClick={() => setSelectedTab("command")}>
@@ -164,7 +167,8 @@ function SettingsTabs(): React.ReactElement {
 function renderSettings(
   manager: ReturnType<typeof fakeManager>["manager"] | undefined,
   connectorTools = manager && fakeConnectorTools(),
-  customConnectors = manager && fakeCustomConnectors()
+  customConnectors = manager && fakeCustomConnectors(),
+  useUsedBy?: UseConnectorUsedBy
 ) {
   const app = new App();
   const plugin = {
@@ -178,7 +182,7 @@ function renderSettings(
       <PluginProvider plugin={plugin}>
         <TabProvider initialTab="connectors">
           <SettingsSubPageHost>
-            <SettingsTabs />
+            <SettingsTabs useUsedBy={useUsedBy} />
           </SettingsSubPageHost>
         </TabProvider>
       </PluginProvider>
@@ -488,6 +492,35 @@ describe("ConnectorsSettings", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(screen.getByRole("heading", { name: "Connectors" })).toBeTruthy();
+    });
+
+    it("lists who uses a service or custom connector on its tools page, keyed by the service or connector id", () => {
+      const setOn = jest.fn();
+      const usedByFor: UseConnectorUsedBy = (connectorId) => ({
+        users: [{ key: "leo", name: "Leo", face: null, on: connectorId === "github" }],
+        setOn,
+      });
+      renderSettings(
+        fakeManager([NOTION_CONNECTED]).manager,
+        fakeConnectorTools({ c1: FOUR_TOOLS }),
+        fakeCustomConnectors([
+          { config: GITHUB, status: { kind: "connected", tools: FOUR_TOOLS } },
+        ]),
+        usedByFor
+      );
+
+      fireEvent.click(screen.getAllByRole("button", { name: "4 tools" })[1]);
+      expect(screen.getByRole("heading", { name: "Notion tools" })).toBeTruthy();
+      expect(screen.getByRole("switch", { name: "Leo" }).getAttribute("aria-checked")).toBe(
+        "false"
+      );
+      fireEvent.click(screen.getByRole("switch", { name: "Leo" }));
+      expect(setOn).toHaveBeenCalledWith("leo", true);
+
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      fireEvent.click(screen.getAllByRole("button", { name: "4 tools" })[0]);
+      expect(screen.getByRole("heading", { name: "GitHub tools" })).toBeTruthy();
+      expect(screen.getByRole("switch", { name: "Leo" }).getAttribute("aria-checked")).toBe("true");
     });
 
     it(`${TOOLS_PAGE_ISSUE} turns an open tools page into couldn't reach once the service's tools are gone, and checks the service again from Try again`, () => {

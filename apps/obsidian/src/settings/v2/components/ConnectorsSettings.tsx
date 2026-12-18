@@ -13,6 +13,7 @@ import { ConnectedConnectors } from "@/connectors/ui/ConnectedConnectors";
 import {
   ConnectorToolsPage,
   type ConnectorToolsPageProps,
+  type ConnectorUsedBy,
 } from "@/connectors/ui/ConnectorToolsPage";
 import { ConnectorsUpsell } from "@/connectors/ui/ConnectorsUpsell";
 import { CustomConnectorModal } from "@/connectors/ui/CustomConnectorModal";
@@ -28,13 +29,26 @@ import { useSettingsSubPage } from "@/settings/v2/SettingsSubPage";
 import React, { useEffect, useRef, useSyncExternalStore } from "react";
 import { DesktopOnlySettingsPanel } from "./DesktopOnlySettingsPanel";
 
-export const ConnectorsSettings: React.FC = () => {
+export type UseConnectorUsedBy = (connectorId: string) => ConnectorUsedBy | undefined;
+
+const noUsers: UseConnectorUsedBy = () => undefined;
+
+export interface ConnectorsSettingsProps {
+  useUsedBy?: UseConnectorUsedBy;
+}
+
+export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({ useUsedBy = noUsers }) => {
   const { connectionManager, connectorTools, customConnectors } = usePlugin();
   if (!connectionManager || !connectorTools || !customConnectors) {
     return <DesktopOnlySettingsPanel message="Connectors are available on desktop." />;
   }
   return (
-    <ConnectorsPanel manager={connectionManager} tools={connectorTools} custom={customConnectors} />
+    <ConnectorsPanel
+      manager={connectionManager}
+      tools={connectorTools}
+      custom={customConnectors}
+      useUsedBy={useUsedBy}
+    />
   );
 };
 
@@ -42,12 +56,14 @@ interface ConnectorsPanelProps {
   manager: ConnectionManager;
   tools: ConnectorTools;
   custom: CustomConnectors;
+  useUsedBy: UseConnectorUsedBy;
 }
 
 function ConnectorsPanel({
   manager,
   tools,
   custom,
+  useUsedBy,
 }: ConnectorsPanelProps): React.ReactElement | null {
   const app = useApp();
   const { setSelectedTab } = useTab();
@@ -145,6 +161,8 @@ function ConnectorsPanel({
       subPage.open(
         <LiveToolsPage
           service={config}
+          connectorId={id}
+          useUsedBy={useUsedBy}
           subscribe={custom.subscribe}
           readTools={toolsOf}
           onTryAgain={() => custom.refresh()}
@@ -206,6 +224,8 @@ function ConnectorsPanel({
         subPage.open(
           <LiveToolsPage
             service={service}
+            connectorId={service.id}
+            useUsedBy={useUsedBy}
             subscribe={(listener) => {
               const unsubscribers = [manager.subscribe(listener), tools.subscribe(listener)];
               return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
@@ -243,11 +263,25 @@ function BrowsePage({ manager, ...props }: BrowsePageProps): React.ReactElement 
   return snapshot && <BrowseConnectors snapshot={snapshot} {...props} />;
 }
 
-interface LiveToolsPageProps extends Omit<ConnectorToolsPageProps, "tools"> {
+interface LiveToolsPageProps extends Omit<ConnectorToolsPageProps, "tools" | "usedBy"> {
+  connectorId: string;
+  useUsedBy: UseConnectorUsedBy;
   subscribe: (listener: () => void) => () => void;
   readTools: () => readonly ServiceToolInfo[] | null;
 }
 
-function LiveToolsPage({ subscribe, readTools, ...props }: LiveToolsPageProps): React.ReactElement {
-  return <ConnectorToolsPage tools={useSyncExternalStore(subscribe, readTools)} {...props} />;
+function LiveToolsPage({
+  connectorId,
+  useUsedBy,
+  subscribe,
+  readTools,
+  ...props
+}: LiveToolsPageProps): React.ReactElement {
+  return (
+    <ConnectorToolsPage
+      tools={useSyncExternalStore(subscribe, readTools)}
+      usedBy={useUsedBy(connectorId)}
+      {...props}
+    />
+  );
 }
