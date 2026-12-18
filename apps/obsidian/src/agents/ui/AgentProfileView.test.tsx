@@ -16,6 +16,11 @@ const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issu
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
 
 const PIN_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1041";
+const CONNECTORS = [
+  { id: "gmail", name: "Gmail", logo: null, on: true },
+  { id: "mercury", name: "Mercury", logo: null, on: false },
+  { id: "notion", name: "Notion", logo: null, on: true },
+];
 
 const NOW = new Date(2026, 10, 16, 15, 20).getTime();
 
@@ -85,6 +90,7 @@ function renderProfile(props: Partial<AgentProfileViewProps> = {}) {
     onChangeModel: jest.fn(),
     onTogglePin: jest.fn(),
     onDelete: jest.fn(),
+    onSetConnectorOn: jest.fn(),
   };
   render(
     <TooltipProvider>
@@ -94,6 +100,7 @@ function renderProfile(props: Partial<AgentProfileViewProps> = {}) {
         now={NOW}
         otherAgents={[agent(), agent({ slug: "maya", name: "Maya" })]}
         models={MODELS}
+        connectors={[]}
         renderFacePicker={(onPick) => (
           <AgentFacePicker
             presets={{
@@ -569,6 +576,51 @@ describe("AgentProfileView", () => {
       expect(screen.getByText("Coco can't chat without a valid Plus license.")).not.toBeNull();
       expect(screen.queryByText(/isn't available on this device/)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("leaves out the Connectors row when no connector is set up", () => {
+      renderProfile();
+
+      expect(screen.queryByRole("button", { name: /Connectors/ })).toBeNull();
+    });
+
+    it("counts the connectors left on for the agent and opens one switch per connector", () => {
+      renderProfile({ connectors: CONNECTORS });
+      const row = screen.getByRole("button", { name: /Connectors/ });
+
+      expect(row.textContent).toContain("2 of 3 on");
+      expect(screen.queryByRole("switch")).toBeNull();
+      fireEvent.click(row);
+
+      expect(
+        ["Gmail", "Mercury", "Notion"].map((name) =>
+          screen.getByRole("switch", { name }).getAttribute("aria-checked")
+        )
+      ).toEqual(["true", "false", "true"]);
+      expect(screen.getByText("Changes apply to Coco's next chat.")).not.toBeNull();
+    });
+
+    it("turns a connector off or back on for the agent from its switch", () => {
+      const { onSetConnectorOn } = renderProfile({ connectors: CONNECTORS });
+      fireEvent.click(screen.getByRole("button", { name: /Connectors/ }));
+
+      fireEvent.click(screen.getByRole("switch", { name: "Gmail" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Mercury" }));
+
+      expect(onSetConnectorOn.mock.calls).toEqual([
+        ["gmail", false],
+        ["mercury", true],
+      ]);
+    });
+
+    it(`keeps a locked agent's Connectors row closed (${LOCKED_ISSUE})`, () => {
+      renderProfile({ connectors: CONNECTORS, locked: { onUnlock: jest.fn() } });
+      const row = screen.getByRole<HTMLButtonElement>("button", { name: /Connectors/ });
+
+      fireEvent.click(row);
+
+      expect(row.disabled).toBe(true);
+      expect(screen.queryByRole("switch")).toBeNull();
     });
   });
 

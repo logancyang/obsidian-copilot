@@ -20,7 +20,7 @@ import {
   useAgentProfileRoute,
   type AgentProfileRoute,
 } from "@/agents/ui/AgentProfileCover";
-import { AgentProfileView, countOf } from "@/agents/ui/AgentProfileView";
+import { AgentProfileView, countOf, type ProfileConnector } from "@/agents/ui/AgentProfileView";
 import { unlockCustomAgents } from "@/agents/ui/LockedAgentNotices";
 import type { AgentModelChoices } from "@/agents/ui/CreateAgentForm";
 import { openLockedAgentProfile } from "@/agents/ui/lockedCustomAgents";
@@ -45,11 +45,14 @@ export interface AgentProfileProps {
   hiddenChats?: HiddenAgentChats;
   hostSessionId: string;
   getModels: () => AgentModelChoices;
+  connectorsFor: ProfileConnectors;
   onBack: () => void;
   onNewChat: (agent: CustomAgent) => void;
   setupProblem?: AgentSetupProblem;
   onSetUp: (backendId: BackendId) => void;
 }
+
+export type ProfileConnectors = (agent: CustomAgent) => readonly ProfileConnector[];
 
 export function agentDeleteNotice(
   name: string,
@@ -78,6 +81,7 @@ export function AgentProfile({
   hiddenChats,
   hostSessionId,
   getModels,
+  connectorsFor,
   onBack,
   onNewChat,
   setupProblem,
@@ -141,6 +145,10 @@ export function AgentProfile({
       onRetitle={(title) => store.updateAgent(slug, { title })}
       onChangeFace={(face) => void store.saveFace(slug, face).catch(failed("face"))}
       onChangeModel={(model) => void store.updateAgent(slug, { model }).catch(failed("model"))}
+      connectors={connectorsFor(agent)}
+      onSetConnectorOn={(id, on) =>
+        void store.setConnectorOn(slug, id, on).catch(failed("connectors"))
+      }
       onTogglePin={() => void toggleAgentPin(store, agent)}
       onDelete={() =>
         void confirmDelete().catch((error: unknown) =>
@@ -203,6 +211,7 @@ export interface AgentHomeProfileOptions {
   isLanding: boolean;
   teammates: AgentHomeTeammates;
   history: Pick<AgentHistoryControls, "chatHistoryItems" | "archivedChatItems" | "loadChat">;
+  connectorsFor: ProfileConnectors;
 }
 
 export interface AgentHomeProfile extends AgentProfileRoute {
@@ -222,6 +231,7 @@ export function useAgentHomeProfile({
   isLanding,
   teammates,
   history,
+  connectorsFor,
 }: AgentHomeProfileOptions): AgentHomeProfile {
   const app = useApp();
   const { agents, select, needsSetup, gate, getModels } = teammates;
@@ -277,6 +287,7 @@ export function useAgentHomeProfile({
       hiddenChats={hiddenChats}
       hostSessionId={sessionId}
       getModels={getModels}
+      connectorsFor={connectorsFor}
       onBack={leave}
       onNewChat={startChat}
       setupProblem={gate === "full" ? needsSetup.get(route.agent.slug) : undefined}

@@ -68,7 +68,7 @@ export interface CopilotHomeFeatures {
     manager: Manager;
     store: CustomAgents;
     hiddenChats: AgentChatViewProps["hiddenAgentChats"];
-    manifest: AgentChatViewProps["plugin"]["manifest"];
+    plugin: AgentChatViewProps["plugin"];
     sessionId: string;
     chatInputId: string;
     isLanding: boolean;
@@ -297,7 +297,7 @@ function CopilotHomeInternal({
     manager,
     store: customAgents,
     hiddenChats: hiddenAgentChats,
-    manifest: plugin.manifest,
+    plugin,
     sessionId,
     chatInputId,
     isLanding,
