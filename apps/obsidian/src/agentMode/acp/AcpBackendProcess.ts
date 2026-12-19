@@ -145,6 +145,11 @@ interface ChildDescriptionEntry extends ChildTaskMapping {
   description: string;
 }
 
+interface ChildTaskDispatchMetadata {
+  prompt?: string;
+  subagentType?: string;
+}
+
 export class AcpBackendProcess implements BackendProcess {
   private process: AcpProcessManager | null = null;
   private connection: ClientConnection | null = null;
@@ -180,6 +185,10 @@ export class AcpBackendProcess implements BackendProcess {
   private readonly startedChildTaskBySessionId = new Map<string, string>();
   private readonly childParentBySessionId = new Map<string, string>();
   private readonly recordedChildDescriptionCalls = new Map<SessionId, Set<string>>();
+  private readonly childTaskMetadataByCall = new Map<
+    SessionId,
+    Map<string, ChildTaskDispatchMetadata>
+  >();
   private static readonly CHILD_DESCRIPTION_QUEUE_LIMIT = 64;
 
   constructor(
@@ -231,6 +240,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.startedChildTaskBySessionId.clear();
       this.childParentBySessionId.clear();
       this.recordedChildDescriptionCalls.clear();
+      this.childTaskMetadataByCall.clear();
       for (const fn of this.exitListeners) {
         try {
           fn();
@@ -807,6 +817,7 @@ export class AcpBackendProcess implements BackendProcess {
     this.childDescriptionQueue.length = 0;
     this.unresolvedChildUpdates.clear();
     this.startedChildTaskBySessionId.clear();
+    this.childTaskMetadataByCall.clear();
     if (this.process) {
       try {
         await this.process.shutdown();
@@ -957,6 +968,16 @@ export class AcpBackendProcess implements BackendProcess {
     if (kind !== "tool_call" && kind !== "tool_call_update") return;
     const toolCallId = (update as { toolCallId?: unknown }).toolCallId;
     if (typeof toolCallId !== "string" || toolCallId.length === 0) return;
+    const rawInput = update.rawInput as {
+      description?: unknown;
+      prompt?: unknown;
+      agent?: unknown;
+      sessionID?: unknown;
+    } | null;
+    // The Task card displays the dispatch prompt and agent type, so retain them by owning call
+    // while the dispatching frame or its result metadata binds the child session.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    this.recordChildTaskMetadata(sessionId, toolCallId, rawInput);
     const childSessionId = (update.rawOutput as { metadata?: { sessionID?: unknown } } | null)
       ?.metadata?.sessionID;
     if (typeof childSessionId === "string" && childSessionId.length > 0) {
@@ -969,7 +990,7 @@ export class AcpBackendProcess implements BackendProcess {
     // child's map at this call before the child's new-run frames arrive, so they belong to the
     // resuming card instead of the previous run's completed one.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
-    const addressedSessionId = (update.rawInput as { sessionID?: unknown } | null)?.sessionID;
+    const addressedSessionId = rawInput?.sessionID;
     if (typeof addressedSessionId === "string" && addressedSessionId.length > 0) {
       this.childTaskBySessionId.set(addressedSessionId, { toolCallId, ownerSessionId: sessionId });
       this.discardQueuedChildDescription(sessionId, toolCallId);
@@ -980,7 +1001,6 @@ export class AcpBackendProcess implements BackendProcess {
     // shell command, for instance) do not. Requiring it keeps a command's description out of the
     // Task title queue, where a later Task's child would otherwise resolve to the command's card.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
-    const rawInput = update.rawInput as { description?: unknown; prompt?: unknown } | null;
     const description = rawInput?.description;
     if (typeof description !== "string" || description.trim().length === 0) return;
     const prompt = rawInput?.prompt;
@@ -1001,6 +1021,43 @@ export class AcpBackendProcess implements BackendProcess {
       this.childDescriptionQueue.shift();
     }
     this.flushUnresolvedChildUpdatesByTitle();
+  }
+
+  // The dispatching call carries the prompt and agent type the Task card displays. Keep them
+  // keyed by the owning session and tool call so the synthetic task_started can include them.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private recordChildTaskMetadata(
+    sessionId: SessionId,
+    toolCallId: string,
+    rawInput: unknown
+  ): void {
+    const fields = rawInput as { prompt?: unknown; agent?: unknown } | null;
+    const prompt =
+      typeof fields?.prompt === "string" && fields.prompt.trim().length > 0
+        ? fields.prompt
+        : undefined;
+    const subagentType =
+      typeof fields?.agent === "string" && fields.agent.trim().length > 0
+        ? fields.agent
+        : undefined;
+    if (!prompt && !subagentType) return;
+    let byCall = this.childTaskMetadataByCall.get(sessionId);
+    if (!byCall) {
+      byCall = new Map();
+      this.childTaskMetadataByCall.set(sessionId, byCall);
+    }
+    const existing = byCall.get(toolCallId);
+    byCall.set(toolCallId, {
+      prompt: prompt ?? existing?.prompt,
+      subagentType: subagentType ?? existing?.subagentType,
+    });
+  }
+
+  private childTaskMetadataFor(
+    sessionId: SessionId,
+    toolCallId: string
+  ): ChildTaskDispatchMetadata | undefined {
+    return this.childTaskMetadataByCall.get(sessionId)?.get(toolCallId);
   }
 
   // An authoritative mapping makes the call's queued description dead weight: keeping it would
@@ -1181,6 +1238,7 @@ export class AcpBackendProcess implements BackendProcess {
     const ownerSessionId = mapping.ownerSessionId;
     if (this.startedChildTaskBySessionId.get(frame.childSessionId) !== mapping.toolCallId) {
       this.startedChildTaskBySessionId.set(frame.childSessionId, mapping.toolCallId);
+      const metadata = this.childTaskMetadataFor(mapping.ownerSessionId, mapping.toolCallId);
       handler({
         sessionId: ownerSessionId,
         update: {
@@ -1189,6 +1247,8 @@ export class AcpBackendProcess implements BackendProcess {
           taskId: frame.childSessionId,
           kind: "subagent",
           description: frame.title ?? "",
+          ...(metadata?.prompt ? { prompt: metadata.prompt } : {}),
+          ...(metadata?.subagentType ? { subagentType: metadata.subagentType } : {}),
         },
       });
     }

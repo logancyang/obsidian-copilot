@@ -2631,6 +2631,7 @@ describe("AcpBackendProcess", () => {
             taskId: "ses_child1",
             kind: "subagent",
             description: "Read note A",
+            prompt: "Read note A",
           },
         });
 
@@ -2651,6 +2652,46 @@ describe("AcpBackendProcess", () => {
           sessionId: "ses_root",
           update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "completed" },
         });
+      });
+
+      it("carries the dispatch prompt and agent type into the routed task card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: {
+            description: "Read notes",
+            prompt: "Read the architecture notes",
+            agent: "general",
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(1);
+        expect(started[0]).toEqual(
+          expect.objectContaining({
+            sessionId: "ses_root",
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_child1",
+              description: "Read notes",
+              prompt: "Read the architecture notes",
+              subagentType: "general",
+            }),
+          })
+        );
       });
 
       it("gives two same-titled sibling children their own task cards once result metadata identifies each (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
@@ -3141,7 +3182,12 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call_update",
           toolCallId: "call_R",
           status: "in_progress",
-          rawInput: { sessionID: "ses_child1", description: "Read notes again" },
+          rawInput: {
+            sessionID: "ses_child1",
+            description: "Read notes again",
+            prompt: "Re-read the notes",
+            agent: "explore",
+          },
         });
         await childFrames({
           childSessionId: "ses_child1",
@@ -3160,6 +3206,8 @@ describe("AcpBackendProcess", () => {
               toolCallId: "call_R",
               taskId: "ses_child1",
               description: "Read notes again",
+              prompt: "Re-read the notes",
+              subagentType: "explore",
             }),
           })
         );
