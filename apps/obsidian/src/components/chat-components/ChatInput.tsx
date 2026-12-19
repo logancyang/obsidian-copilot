@@ -143,6 +143,13 @@ export interface ChatInputHandle {
   prependContent(text: string, webTabs: readonly WebTabContext[]): void;
 }
 
+// An agent receives the open file's path whatever its type, so every type must show its badge before sending; Quick Chat reads only these types.
+// https://github.com/logancyang/obsidian-copilot/issues/4902
+function getAttachableActiveFile(app: App, isAgentMode: boolean): TFile | null {
+  const activeFile = app.workspace.getActiveFile();
+  return isAgentMode || isAllowedFileForNoteContext(activeFile) ? activeFile : null;
+}
+
 const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput(
   {
     placeholder = DEFAULT_PLACEHOLDER,
@@ -196,10 +203,9 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
   const containerRef = useRef<HTMLDivElement>(null);
   const lexicalEditorRef = useRef<LexicalEditorType | null>(null);
   const [currentChain] = useChainType();
-  const [currentActiveNote, setCurrentActiveNote] = useState<TFile | null>(() => {
-    const activeFile = app.workspace.getActiveFile();
-    return isAllowedFileForNoteContext(activeFile) ? activeFile : null;
-  });
+  const [currentActiveNote, setCurrentActiveNote] = useState<TFile | null>(() =>
+    getAttachableActiveFile(app, isAgentMode)
+  );
   const [mentionedNotes, setMentionedNotes] = useState<
     { mentionPath: string; text: string; file: TFile }[]
   >([]);
@@ -447,8 +453,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
       window.clearTimeout(timeoutId);
 
       timeoutId = window.setTimeout(() => {
-        const activeNote = app.workspace.getActiveFile();
-        setCurrentActiveNote(isAllowedFileForNoteContext(activeNote) ? activeNote : null);
+        setCurrentActiveNote(getAttachableActiveFile(app, isAgentMode));
       }, 100);
     };
 
@@ -458,7 +463,7 @@ const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(function Cha
       window.clearTimeout(timeoutId);
       app.workspace.offref(eventRef);
     };
-  }, [app.workspace]);
+  }, [app, isAgentMode]);
 
   const onEditorReady = useCallback((editor: LexicalEditorType) => {
     lexicalEditorRef.current = editor;
