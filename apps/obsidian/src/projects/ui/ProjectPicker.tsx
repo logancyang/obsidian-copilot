@@ -16,10 +16,12 @@ import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
 import { createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
+import { HomeProjectButton } from "@/projects/ui/ProjectInfoPopover";
 import {
   Archive,
   Check,
   ChevronDown,
+  CircleSlash,
   Folder,
   FolderSearch,
   MoreHorizontal,
@@ -28,7 +30,7 @@ import {
   SquarePen,
   Trash2,
 } from "lucide-react";
-import React, { useId, useRef, useState } from "react";
+import React, { useCallback, useId, useRef, useState } from "react";
 
 type PickerProject = NonNullable<AgentChatViewProps["project"]>;
 
@@ -74,6 +76,10 @@ export function ProjectPicker({
   const picked = projects.find((project) => project.id === projectId);
   const search = query.trim().toLowerCase();
   const shown = projects.filter((project) => project.name.toLowerCase().includes(search));
+  const [line, setLine] = useState<HTMLElement | null>(null);
+  const spacerRef = useCallback((spacer: HTMLElement | null) => {
+    if (spacer) setLine(spacer.parentElement);
+  }, []);
 
   const choose = (id: string | null) => {
     handled.current = true;
@@ -84,7 +90,8 @@ export function ProjectPicker({
 
   return (
     <>
-      <span className="tw-flex-1" />
+      <span ref={spacerRef} className="tw-flex-1" />
+      {picked && <HomeProjectButton project={picked} container={container} span={line} />}
       <DropdownMenu
         modal={false}
         open={open}
@@ -102,7 +109,11 @@ export function ProjectPicker({
             type="button"
             className="clickable-icon tw-flex tw-h-6 tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-overflow-hidden tw-rounded-[6px] tw-py-0 tw-pl-1 tw-pr-1.5 tw-text-sm tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal [&_svg]:tw-opacity-100"
           >
-            <Folder className="tw-size-3.5 tw-shrink-0" />
+            {picked ? (
+              <Folder className="tw-size-3.5 tw-shrink-0" />
+            ) : (
+              <CircleSlash className="tw-size-3.5 tw-shrink-0" />
+            )}
             <span
               className={cn(
                 "tw-min-w-0 tw-truncate",
@@ -188,6 +199,15 @@ export function ProjectPicker({
                   className="!tw-h-7 !tw-rounded-[6px] !tw-bg-primary !tw-pl-7 !tw-pr-2 !tw-text-ui-small tw-shadow-none placeholder:tw-text-ui-small placeholder:tw-text-faint md:!tw-text-ui-small"
                 />
               </div>
+              <DropdownMenuItem
+                onSelect={() => choose(null)}
+                className={cn(MENU_ROW_CLASS, "tw-shrink-0 focus:tw-bg-modifier-hover")}
+              >
+                <CircleSlash />
+                <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
+                {!picked && <Check data-picked />}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="tw-mx-1.5 tw-shrink-0" />
               <div className="tw-min-h-0 tw-flex-1 tw-overflow-y-auto">
                 {shown.map((project) => (
                   <ProjectRow
@@ -203,14 +223,6 @@ export function ProjectPicker({
                     }}
                   />
                 ))}
-                <DropdownMenuItem
-                  onSelect={() => choose(null)}
-                  className={cn(MENU_ROW_CLASS, "focus:tw-bg-modifier-hover")}
-                >
-                  <Folder />
-                  <span className="tw-min-w-0 tw-flex-1 tw-truncate">No project</span>
-                  {!picked && <Check data-picked />}
-                </DropdownMenuItem>
               </div>
               <DropdownMenuSeparator className="tw-mx-1.5 tw-shrink-0" />
               <DropdownMenuItem

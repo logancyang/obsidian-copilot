@@ -31,6 +31,7 @@ const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
 const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
+const ISSUE_1161 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1161";
 
 function chat(overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -736,6 +737,23 @@ describe("RecentChatCard", () => {
       expect(screen.getByText("I grouped the 14 papers into four themes.").className).toContain(
         "tw-text-faint"
       );
+    });
+
+    it(`marks only the current chat, on a full card and a one-line row, with a bar at its left edge on an uncolored background, and keeps its title at full strength once read (${ISSUE_1161})`, () => {
+      const item = chat({ unread: undefined });
+      const { container, rerender } = renderCard({ item, status: "idle" });
+      const root = () => container.querySelector("[data-recent-chat-card]")!;
+      const bar = () => container.querySelector("[data-current-chat-bar]");
+      expect(bar()).toBeNull();
+
+      for (const oneLine of [false, true]) {
+        rerender({ item, status: "idle", current: true, oneLine });
+
+        expect(openCard().getAttribute("aria-current")).toBe("true");
+        expect(bar()).not.toBeNull();
+        expect(root().className).not.toContain("accent");
+        expect(screen.getByText("Q4 reading list").className).toContain("tw-text-normal");
+      }
     });
 
     it(`does not dim a running chat that was read before (${ISSUE_1134})`, () => {

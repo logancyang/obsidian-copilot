@@ -483,9 +483,7 @@ export const RecentChatCard = memo(function RecentChatCard({
       className={cn(
         "tw-group tw-relative tw-grid tw-grid-cols-[auto_minmax(0,1fr)] tw-gap-x-2.5 tw-rounded-md focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover",
         oneLine && !onHome && "tw-rounded-[6px]",
-        // The current chat needs a marker distinct from hover and multi-selection, even when its actions show.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
-        current && "tw-bg-interactive-accent-hsl/10",
+        current && "tw-bg-modifier-hover",
         menuOpen && "tw-bg-modifier-hover",
         selected && SELECTED_CHAT_ROW_CLASS
       )}
@@ -494,6 +492,15 @@ export const RecentChatCard = memo(function RecentChatCard({
         openMenu();
       }}
     >
+      {/* Color marks chats that need the user or are running, so the current chat is told apart by shape in the text color.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1161 */}
+      {current && (
+        <span
+          aria-hidden="true"
+          data-current-chat-bar=""
+          className="tw-pointer-events-none tw-absolute tw-inset-y-2 tw-left-0 tw-w-[3px] tw-rounded-r-sm tw-bg-[var(--text-normal)]"
+        />
+      )}
       <button
         ref={openRef}
         aria-current={current || undefined}
@@ -535,7 +542,7 @@ export const RecentChatCard = memo(function RecentChatCard({
                 className={cn(
                   "tw-min-w-0 tw-max-w-full tw-flex-none tw-truncate tw-text-ui-medium tw-font-semibold tw-leading-5",
                   oneLine && cn("tw-text-ui-small tw-font-normal", rowSize.title),
-                  dimmed ? "tw-text-muted" : "tw-text-normal"
+                  dimmed && !current ? "tw-text-muted" : "tw-text-normal"
                 )}
                 title={item.title}
               >

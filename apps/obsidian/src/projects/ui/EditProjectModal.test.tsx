@@ -29,6 +29,12 @@ jest.mock("@/instructions/agentsFile", () => ({
     writeAgentsFile(app, folder, content),
 }));
 
+jest.mock("@/projects/ui/ProjectFilesView", () => ({
+  ProjectFilesView: ({ projectId, linkedOnly }: { projectId: string; linkedOnly?: boolean }) => (
+    <section aria-label={linkedOnly ? `Linked context of ${projectId}` : `Files of ${projectId}`} />
+  ),
+}));
+
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix -- module mocks must keep
    the mocked hooks' exported names. */
 jest.mock("@/context", () => ({ useApp: () => ({ vault: {} }) }));
@@ -178,15 +184,42 @@ describe("EditProjectModal", () => {
       expect(readAgentsFile).not.toHaveBeenCalled();
     });
 
-    it("offers no context controls, only the name, description and instructions with Cancel and Save, since context is added from the Files tab https://github.com/Brevilabs/obsidian-copilot-private/issues/841", async () => {
+    it("shows the project's linked context alone, without its folder, between the instructions and Cancel and Save — https://github.com/Brevilabs/obsidian-copilot-private/issues/1170", async () => {
       renderModal();
+      const instructions = await findInstructionsBox();
+
+      const context = screen.getByRole("region", { name: "Linked context of proj-1" });
+      expect(
+        instructions.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(
+        context.compareDocumentPosition(screen.getByText("Save")) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("shows no linked context for a project that has no folder record", async () => {
+      getCachedProjectRecordById.mockReturnValue(undefined);
+      renderModal();
+
+      await waitFor(() => expect(screen.getByText("Project name")).toBeTruthy());
+      expect(screen.queryByRole("region", { name: /Linked context/ })).toBeNull();
+    });
+
+    it("keeps the links made in the dialog on Save, rather than the ones it opened with — https://github.com/Brevilabs/obsidian-copilot-private/issues/1170", async () => {
+      const linked = { ...PROJECT.contextSource, inclusions: "Research" };
+      getCachedProjectRecordById.mockReturnValue({
+        folderName: "proj-1",
+        filePath: `${PROJECT_FOLDER}/project.md`,
+        project: { ...PROJECT, contextSource: linked },
+      });
+      const { onSave } = renderModal();
       await findInstructionsBox();
 
-      expect(screen.queryByText(/context/i)).toBeNull();
-      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-        "Cancel",
-        "Save",
-      ]);
+      fireEvent.click(screen.getByText("Save"));
+
+      await waitFor(() =>
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contextSource: linked }))
+      );
     });
 
     it("saves a renamed project with its saved context, file-type patterns and exclusions included, unchanged https://github.com/Brevilabs/obsidian-copilot-private/issues/841", async () => {
@@ -196,6 +229,11 @@ describe("EditProjectModal", () => {
         webUrls: "https://example.com/spec",
         youtubeUrls: "",
       };
+      getCachedProjectRecordById.mockReturnValue({
+        folderName: "proj-1",
+        filePath: `${PROJECT_FOLDER}/project.md`,
+        project: { ...PROJECT, contextSource },
+      });
       const { onSave } = renderModal({ initialProject: { ...PROJECT, contextSource } });
       await findInstructionsBox();
 
