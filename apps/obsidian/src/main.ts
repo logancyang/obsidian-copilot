@@ -25,6 +25,7 @@ import { watchNoteQuoteHighlights } from "@/editor/noteQuoteHighlights";
 import { activeCanvasSelection } from "@/selection/canvasSelection";
 import { activeDrawingSelection } from "@/excalidraw/excalidrawApi";
 import { registerCommands } from "@/commands";
+import type { ChatNavigation } from "@/context";
 import CopilotView from "@/components/CopilotView";
 import RelevantNotesView from "@/components/RelevantNotesView";
 import { ApplyView } from "@/components/composer/ApplyView";
@@ -1069,6 +1070,12 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
 
   openCopilotSettings(ownerWindow: Window): void {
     openCopilotSettings(this.app, ownerWindow, "basic");
+  }
+
+  navigateChat(action: ChatNavigation, checking: boolean): boolean {
+    const view = this.app.workspace.getActiveViewOfType(ItemView);
+    if (!this.isCopilotAgentView(view)) return false;
+    return view.eventTarget.navigateChat?.(action, checking) ?? false;
   }
 
   findInActiveChat(checking: boolean): boolean {

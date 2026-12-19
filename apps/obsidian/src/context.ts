@@ -4,7 +4,10 @@ import * as React from "react";
 
 export const AppContext = React.createContext<App | undefined>(undefined);
 
+export type ChatNavigation = "next" | "previous" | "open";
+
 export class ChatViewEventTarget extends EventTarget {
+  navigateChat?: (action: ChatNavigation, checking: boolean) => boolean;
   private pendingInsertText: string | null = null;
   private visiblePending = false;
   private newChatFocusPending = false;

@@ -141,6 +141,15 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
     addCheckCommand(plugin, COMMAND_IDS.FIND_IN_CHAT, (checking) =>
       plugin.findInActiveChat(checking)
     );
+    addCheckCommand(plugin, COMMAND_IDS.OPEN_CHATS, (checking) =>
+      plugin.navigateChat("open", checking)
+    );
+    addCheckCommand(plugin, COMMAND_IDS.NEXT_CHAT, (checking) =>
+      plugin.navigateChat("next", checking)
+    );
+    addCheckCommand(plugin, COMMAND_IDS.PREVIOUS_CHAT, (checking) =>
+      plugin.navigateChat("previous", checking)
+    );
     addCommand(plugin, COMMAND_IDS.TOGGLE_AGENT_CHAT_WINDOW, () => {
       void plugin.toggleAgentView();
     });

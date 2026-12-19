@@ -3,9 +3,10 @@ import { ChatFace, type RecentChatCardTeammate } from "@/agentMode/ui/RecentChat
 import { TOP_LINE_BUTTON } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ChatViewEventTarget, EventTargetContext } from "@/context";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { ChevronLeft, LoaderCircle, MessageCirclePlus, MessagesSquare } from "lucide-react";
-import React, { useRef, useState } from "react";
+import React, { useContext, useLayoutEffect, useRef, useState } from "react";
 
 // A click on Chats while another pane is active also moves the cursor into Copilot Chat's input, which would close the list.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
@@ -37,6 +38,7 @@ export interface CopilotChatBarProps {
   backendId: string;
   teammate: RecentChatCardTeammate | undefined;
   onBack: () => void;
+  onMoveChat?: (direction: 1 | -1, checking: boolean) => boolean;
   onOpenProfile: () => void;
   needYouCount: number;
   othersRunning: boolean;
@@ -48,6 +50,7 @@ export function CopilotChatBar({
   backendId,
   teammate,
   onBack,
+  onMoveChat,
   onOpenProfile,
   needYouCount,
   othersRunning,
@@ -58,6 +61,23 @@ export function CopilotChatBar({
   const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
   const chatPickedRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const chatEvents = useContext(EventTargetContext);
+  useLayoutEffect(() => {
+    if (!(chatEvents instanceof ChatViewEventTarget) || !onMoveChat) return;
+    // The keyboard needs to start on Chats so Tab enters the list, even when the command came from the input.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+    chatEvents.navigateChat = (action, checking) => {
+      if (action !== "open") return onMoveChat(action === "next" ? 1 : -1, checking);
+      if (!checking) {
+        triggerRef.current?.focus();
+        setChatsOpen(true);
+      }
+      return true;
+    };
+    return () => {
+      chatEvents.navigateChat = undefined;
+    };
+  }, [chatEvents, onMoveChat]);
   const closeList = () => {
     chatPickedRef.current = true;
     setChatsOpen(false);

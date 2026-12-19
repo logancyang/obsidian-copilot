@@ -25,6 +25,7 @@ import {
 import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
+import { groupHomeChats } from "@/agentMode/ui/home/homeChatGroups";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
 import { useRecentChatPicks } from "@/agentMode/ui/home/useRecentChatPicks";
 import {
@@ -328,6 +329,35 @@ function CopilotHomeInternal({
     },
     [focusOpenedChat, openChat]
   );
+  // Reading a chat can move it past its neighbors. Wait for the incoming chat to load before checking for a manual switch.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+  const lastMove = useRef<{ target: string; order: readonly string[] } | null>(null);
+  useLayoutEffect(() => {
+    const move = lastMove.current;
+    if (!isLanding && move && !manager.getSessionChatIds(sessionId).includes(move.target)) {
+      lastMove.current = null;
+    }
+  }, [manager, sessionId, isLanding]);
+  // The popover can omit either neighbor, and a chat missing from history must not send the user back to the first row.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+  const moveChat = (direction: 1 | -1, checking: boolean) => {
+    if (manager.getActiveSession() !== activeSession) return false;
+    const ids = manager.getSessionChatIds(sessionId);
+    const available = new Set(chatHistoryItems.map((chat) => chat.id));
+    let order = lastMove.current?.order;
+    if (!order || order.length !== available.size || order.some((id) => !available.has(id))) {
+      const { needYou, regular } = groupHomeChats(chatHistoryItems, chatData.live);
+      order = [...needYou, ...regular].map((chat) => chat.id);
+    }
+    const index = order.findIndex((id) => ids.includes(id));
+    const target = index < 0 ? undefined : order[index + direction];
+    if (!target) return false;
+    if (!checking) {
+      lastMove.current = { target, order };
+      openListedChat(target);
+    }
+    return true;
+  };
   const teammateBySlug = useMemo(
     () =>
       new Map<string, RecentChatCardTeammate>(
@@ -668,6 +698,7 @@ function CopilotHomeInternal({
                 backendId={activeSession.backendId}
                 teammate={chatTeammateSlug ? teammateBySlug.get(chatTeammateSlug) : undefined}
                 onBack={() => void startNewChat()}
+                onMoveChat={isLanding || chatCovered || profileOpen ? undefined : moveChat}
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
                 needYouCount={others.needYou.length}
                 othersRunning={others.anyRunning}
