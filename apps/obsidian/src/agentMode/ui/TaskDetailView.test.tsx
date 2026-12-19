@@ -305,5 +305,16 @@ describe("TaskDetailView", () => {
         ])
       );
     });
+
+    it("keeps its transcript selectable although Obsidian turns selection off app-wide (https://github.com/logancyang/obsidian-copilot/issues/5036)", () => {
+      render(
+        <TaskDetailFrame title="Coco and Leo" onBack={jest.fn()}>
+          Leo's steps
+        </TaskDetailFrame>
+      );
+
+      const frame = screen.getByTestId("agent-task-detail");
+      expect(frame.className.split(" ")).toContain("tw-select-text");
+    });
   });
 });
