@@ -42,6 +42,7 @@ export interface ObsidianCliToolResult {
 export interface ObsidianCliToolDeps {
   getVaultName: () => string;
   hostPluginId: string;
+  pathExists: (path: string) => Promise<boolean>;
   run: (command: string, args: string[]) => Promise<ObsidianCliProcessResult>;
 }
 
@@ -65,6 +66,9 @@ export function createObsidianCliCall(
       };
     }
 
+    const move = command === "move" ? getExactMovePaths(args.slice(1)) : null;
+    const knownSource = move && (await tryPathExists(deps.pathExists, move.source));
+
     let result: ObsidianCliProcessResult;
     try {
       result = await deps.run(command, [`vault=${deps.getVaultName()}`, ...args]);
@@ -72,10 +76,62 @@ export function createObsidianCliCall(
       return { text: `The Obsidian CLI could not run: ${err2String(error)}`, isError: true };
     }
     const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
-    if (result.ok) return withinBudget(output || "(no output)", false);
+    if (result.ok) {
+      // The CLI can exit zero without moving an existing file into a missing parent.
+      // https://github.com/logancyang/obsidian-copilot/issues/4933
+      const moveFailed =
+        knownSource === true &&
+        move !== null &&
+        (await tryPathExists(deps.pathExists, move.source)) === true &&
+        (await tryPathExists(deps.pathExists, move.parent)) === false;
+      return withinBudget(output || "(no output)", moveFailed);
+    }
     const status = result.exitCode ?? result.signal ?? result.errorCode;
     return withinBudget(`The Obsidian CLI failed (${String(status)}). ${output}`.trim(), true);
   };
+}
+
+function getExactMovePaths(args: string[]): { source: string; parent: string } | null {
+  const sources = args.filter((arg) => arg.startsWith("path="));
+  const destinations = args.filter((arg) => arg.startsWith("to="));
+  if (
+    sources.length !== 1 ||
+    destinations.length !== 1 ||
+    args.some((arg) => arg.startsWith("file="))
+  ) {
+    return null;
+  }
+  const source = sources[0].slice("path=".length);
+  const destination = destinations[0].slice("to=".length);
+  const parentEnd = destination.lastIndexOf("/");
+  if (
+    source === destination ||
+    parentEnd < 1 ||
+    !isExactVaultPath(source) ||
+    !isExactVaultPath(destination)
+  ) {
+    return null;
+  }
+  return { source, parent: destination.slice(0, parentEnd) };
+}
+
+function isExactVaultPath(path: string): boolean {
+  return (
+    !/^[A-Za-z]:/.test(path) &&
+    !path.includes("\\") &&
+    path.split("/").every((part) => part && part !== "." && part !== "..")
+  );
+}
+
+async function tryPathExists(
+  exists: ObsidianCliToolDeps["pathExists"],
+  path: string
+): Promise<boolean | undefined> {
+  try {
+    return await exists(path);
+  } catch {
+    return undefined;
+  }
 }
 
 export async function runInRunningObsidian(
