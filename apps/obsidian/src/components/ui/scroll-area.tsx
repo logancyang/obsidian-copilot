@@ -13,16 +13,38 @@ const ScrollArea = React.forwardRef<
   // value at pointerup on the capturing element. A failed prior gesture can
   // leave "none" saved, and the next thumb drag then restores "none" over
   // "none" — selection stays dead app-wide with no in-page path that clears
-  // it. This document-level sweep clears the inline value on any
-  // pointerup/pointercancel; bubble phase, so it runs after the dependency's
-  // own pointerup handler. Restore by clearing, never by re-applying a saved
-  // value. node_modules is not patched.
+  // it. This sweep clears the inline value on any pointerup/pointercancel;
+  // bubble phase, so it runs after the dependency's own pointerup handler.
+  // Restore by clearing, never by re-applying a saved value. node_modules is
+  // not patched.
   // https://github.com/logancyang/obsidian-copilot/issues/5037
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const setRootRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      rootRef.current = node;
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref]
+  );
   React.useEffect(() => {
+    // Bind the sweep where the component actually mounts: popovers render
+    // into another window's document through the portal containers, and a
+    // gesture ending there never reaches a listener on the module realm's
+    // global document.
+    // https://github.com/logancyang/obsidian-copilot/issues/5037
+    const ownerDocument = rootRef.current?.ownerDocument ?? activeDocument;
     const unbind = bindGestureEndSweep(
-      document,
+      ownerDocument,
       () => {
-        document.body.style.removeProperty("webkit-user-select");
+        // Clear through the camelCase setter: Chromium ignores removeProperty
+        // with the undashed property name, so the latch would survive it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5037
+        const cleared = "";
+        ownerDocument.body.style.webkitUserSelect = cleared;
       },
       { capture: false }
     );
@@ -31,7 +53,7 @@ const ScrollArea = React.forwardRef<
 
   return (
     <ScrollAreaPrimitive.Root
-      ref={ref}
+      ref={setRootRef}
       className={cn("tw-relative tw-overflow-hidden", className)}
       {...props}
     >
