@@ -40,11 +40,26 @@ const ScrollArea = React.forwardRef<
     const unbind = bindGestureEndSweep(
       ownerDocument,
       () => {
-        // Clear through the camelCase setter: Chromium ignores removeProperty
-        // with the undashed property name, so the latch would survive it.
+        // The dependency latches and restores the bare realm global's body
+        // (@radix-ui/react-scroll-area dist index.mjs L506-507/L518). Plugin
+        // and dependency are one bundle, so that `document` is this code's
+        // `document` — and when the view lives in a popout it is NOT the
+        // mounted document the gesture ends in. Clear the stranded latch on
+        // both candidate bodies, gated on the exact stranded value: it clears
+        // "none" wherever it is found and leaves every non-"none" inline value
+        // — a healthy "" or another actor's — untouched. Clear through the
+        // camelCase setter — Chromium ignores removeProperty with the
+        // undashed property name, so the latch would survive it. The bare
+        // global is deliberate; do not swap it for ownerDocument.defaultView,
+        // which resolves to the popout's realm when mounted in one.
         // https://github.com/logancyang/obsidian-copilot/issues/5037
+        const stranded = "none";
         const cleared = "";
-        ownerDocument.body.style.webkitUserSelect = cleared;
+        for (const body of [ownerDocument.body, document.body]) {
+          if (body.style.webkitUserSelect === stranded) {
+            body.style.webkitUserSelect = cleared;
+          }
+        }
       },
       { capture: false }
     );

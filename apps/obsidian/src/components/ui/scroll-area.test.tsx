@@ -64,16 +64,21 @@ describe("ScrollArea", () => {
     expect(document.body.style.webkitUserSelect).toBe("");
   });
 
-  it("clears the latch in the document the component mounted in, not the main window's (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
-    // Popovers render into another window's document through the portal
-    // containers, so the sweep must bind where the component actually mounts:
-    // a gesture ending in that document never reaches a listener on the
-    // module realm's global document.
+  it("clears the realm-global latch the dependency writes when the gesture ends in a popout (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+    // The dependency latches the bare realm global's body (dist index.mjs
+    // L506-507/L518), not the mounted document's. A view popped out into
+    // another window mounts in that window's document, but the latch is still
+    // on the realm global, so a sweep that only clears the mounted document
+    // strands it. The sweep binds where the component mounts (so a popout
+    // gesture reaches it) and clears the realm global too. jsdom's second
+    // Document leaves the global `document` unchanged, reproducing the split,
+    // so strand both the mounted document's body and the realm global's.
     // https://github.com/logancyang/obsidian-copilot/issues/5037
     const popoutDocument = document.implementation.createHTMLDocument("Popout");
     const popoutContainer = popoutDocument.createElement("div");
     popoutDocument.body.appendChild(popoutContainer);
     strandThumbLatch(popoutDocument.body);
+    strandThumbLatch();
 
     render(<ScrollArea>content</ScrollArea>, { container: popoutContainer });
 
@@ -83,5 +88,22 @@ describe("ScrollArea", () => {
 
     expect(popoutDocument.body.style.webkitUserSelect).toBe("");
     expect(document.body.style.webkitUserSelect).toBe("");
+  });
+
+  it("leaves a non-stranded inline value on the body alone (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+    // The sweep gates on the exact stranded value ("none"): it clears "none"
+    // wherever it is found and leaves every other (non-"none") inline value
+    // untouched, so the clear never clobbers what it did not strand.
+    // https://github.com/logancyang/obsidian-copilot/issues/5037
+    render(<ScrollArea>content</ScrollArea>);
+
+    // eslint-disable-next-line obsidianmd/no-static-styles-assignment -- seeds a non-Radix inline value another actor might hold
+    document.body.style.webkitUserSelect = "text";
+
+    act(() => {
+      document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    });
+
+    expect(document.body.style.webkitUserSelect).toBe("text");
   });
 });

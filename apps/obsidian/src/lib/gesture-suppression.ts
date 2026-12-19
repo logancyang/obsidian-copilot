@@ -22,9 +22,12 @@
  *
  * Capturing by default: capture listeners on the same node run in
  * registration order, so a sweep bound after the gesture's own guarded
- * handlers runs after them. Pass `{ capture: false }` when the callback must
- * instead run after target-phase handlers on descendant elements (the
- * scroll-area thumb net runs after the dependency's own pointerup handler).
+ * handlers runs after them. Pass `{ capture: false }` to run in the bubble
+ * phase instead, after the handlers on the event path below this document.
+ * React attaches its delegated synthetic listeners at the root/portal
+ * container rather than the element itself, so a document-level bubble sweep
+ * runs after a React dependency's own pointerup handler (the scroll-area
+ * thumb net relies on this to run after the dependency's restore).
  * https://github.com/logancyang/obsidian-copilot/issues/5037
  */
 export function bindGestureEndSweep(
