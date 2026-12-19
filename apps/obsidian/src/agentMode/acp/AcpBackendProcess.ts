@@ -976,8 +976,15 @@ export class AcpBackendProcess implements BackendProcess {
       this.flushUnresolvedChildUpdates(addressedSessionId);
       return;
     }
-    const description = (update.rawInput as { description?: unknown } | null)?.description;
+    // A Task dispatch carries a prompt next to its description; other described tool calls (a
+    // shell command, for instance) do not. Requiring it keeps a command's description out of the
+    // Task title queue, where a later Task's child would otherwise resolve to the command's card.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    const rawInput = update.rawInput as { description?: unknown; prompt?: unknown } | null;
+    const description = rawInput?.description;
     if (typeof description !== "string" || description.trim().length === 0) return;
+    const prompt = rawInput?.prompt;
+    if (typeof prompt !== "string" || prompt.trim().length === 0) return;
     // One queued description per dispatched tool call, ever: a later frame of the same call must
     // not re-queue the entry its child already consumed, or a later same-titled child would fold
     // into this call's card instead of its own.

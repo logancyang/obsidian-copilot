@@ -2583,7 +2583,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
           title: "subagent",
-          rawInput: { description: "Read note A" },
+          rawInput: { description: "Read note A", prompt: "Read note A" },
           status: "in_progress",
         });
 
@@ -2681,13 +2681,13 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await send({
           sessionUpdate: "tool_call",
           toolCallId: "call_B",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
 
         const started = eventsOfKind(taskEvents(handler), "task_started");
@@ -2806,7 +2806,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_S",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames({
           childSessionId: "ses_child1",
@@ -2855,7 +2855,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_C",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames({
           childSessionId: "ses_child1",
@@ -2886,7 +2886,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames({
           childSessionId: "ses_child1",
@@ -2900,7 +2900,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_B",
           title: "subagent",
-          rawInput: { description: "Read other notes" },
+          rawInput: { description: "Read other notes", prompt: "Read the other notes" },
         });
         await childFrames({
           childSessionId: "ses_child2",
@@ -2948,7 +2948,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames({
           childSessionId: "ses_child1",
@@ -3039,7 +3039,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames({
           childSessionId: "ses_childA",
@@ -3055,13 +3055,13 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call_update",
           toolCallId: "call_A",
           status: "in_progress",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await send({
           sessionUpdate: "tool_call",
           toolCallId: "call_B",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames({
           childSessionId: "ses_childB",
@@ -3102,7 +3102,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames(
           {
@@ -3210,7 +3210,7 @@ describe("AcpBackendProcess", () => {
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
           title: "subagent",
-          rawInput: { description: "Read notes" },
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
         });
         await childFrames({
           childSessionId: "ses_child1",
@@ -3247,6 +3247,46 @@ describe("AcpBackendProcess", () => {
               sessionUpdate: "task_started",
               toolCallId: "call_A",
               taskId: "ses_child3",
+            }),
+          })
+        );
+      });
+
+      it("queues a description only for an actual subagent dispatch, so a described command never captures a Task's child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        // A described shell command has no dispatch prompt, so it is not a Task candidate.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_shell",
+          title: "bash",
+          rawInput: { description: "Read notes" },
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_Task",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(1);
+        expect(started[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_Task",
+              taskId: "ses_child1",
             }),
           })
         );
