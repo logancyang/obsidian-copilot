@@ -72,9 +72,13 @@ export function createObsidianCliCall(
       return { text: `The Obsidian CLI could not run: ${err2String(error)}`, isError: true };
     }
     const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
-    if (result.ok) return withinBudget(output || "(no output)", false);
+    if (result.ok) return withinBudget(command, output || "(no output)", false);
     const status = result.exitCode ?? result.signal ?? result.errorCode;
-    return withinBudget(`The Obsidian CLI failed (${String(status)}). ${output}`.trim(), true);
+    return withinBudget(
+      command,
+      `The Obsidian CLI failed (${String(status)}). ${output}`.trim(),
+      true
+    );
   };
 }
 
@@ -117,14 +121,16 @@ function endsHostSession([command, ...params]: string[], hostPluginId: string): 
   }
 }
 
-function withinBudget(text: string, isError: boolean): ObsidianCliToolResult {
+function withinBudget(command: string, text: string, isError: boolean): ObsidianCliToolResult {
   const bytes = new TextEncoder().encode(text);
   if (bytes.length <= OUTPUT_BUDGET_BYTES) return { text, isError };
   const cut = new TextDecoder().decode(bytes.slice(0, OUTPUT_BUDGET_BYTES)).replace(/�$/, "");
   // Agents parsed a cut JSON listing returned as a success and hit a parse error mid-string.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
+  // Parameters differ per command and Obsidian silently ignores unknown ones, so naming folder= here sent agents into the same whole-vault list again.
+  // https://github.com/logancyang/obsidian-copilot/issues/4837
   return {
-    text: `${cut}\n\n[Output cut at ${OUTPUT_BUDGET_BYTES} bytes. Narrow the command, e.g. with folder=, path= or total.]`,
+    text: `${cut}\n\n[Output cut at ${OUTPUT_BUDGET_BYTES} bytes. Obsidian silently ignores parameters a command does not list, so call ["help", "${command}"] before narrowing it. For the rest of a note, use your file tools.]`,
     isError: true,
   };
 }
