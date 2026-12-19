@@ -2653,13 +2653,14 @@ describe("AcpBackendProcess", () => {
         });
       });
 
-      it("gives two same-titled sibling children their own task cards in dispatch order (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+      it("gives two same-titled sibling children their own task cards once result metadata identifies each (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
         const send = parentSend(backend);
 
-        // Both children appear before their dispatching tool calls: buffered, then resolved FIFO.
+        // Both children appear before their dispatching tool calls: buffered until their results
+        // identify them, since the shared title cannot tell the sibling dispatches apart.
         // https://github.com/logancyang/obsidian-copilot/issues/5035
         await childFrames(
           {
@@ -2688,6 +2689,20 @@ describe("AcpBackendProcess", () => {
           toolCallId: "call_B",
           title: "subagent",
           rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_childA" } },
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_childB" } },
         });
 
         const started = eventsOfKind(taskEvents(handler), "task_started");
@@ -3290,6 +3305,75 @@ describe("AcpBackendProcess", () => {
             }),
           })
         );
+      });
+
+      it("defers a same-titled sibling match when the second child's notification arrives first, then follows result metadata (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+
+        // The second sibling notifies first while both dispatches share the title: matching the
+        // queued title would bind childB to call_A and emit its card under the wrong dispatch.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_childB",
+          title: "Read notes",
+          type: "update",
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "B" } },
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_childB" } },
+        });
+        const startedB = eventsOfKind(taskEvents(handler), "task_started");
+        expect(startedB).toHaveLength(1);
+        expect(startedB[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_B", taskId: "ses_childB" }),
+          })
+        );
+        const contentB = taskEvents(handler).filter(
+          (event) => event.update.sessionUpdate === "agent_message_chunk"
+        );
+        expect(contentB).toHaveLength(1);
+        expect(contentB[0]).toEqual(expect.objectContaining({ taskToolCallId: "call_B" }));
+
+        await childFrames({
+          childSessionId: "ses_childA",
+          title: "Read notes",
+          type: "update",
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "A" } },
+        });
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(2);
+        expect(started[1]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_A", taskId: "ses_childA" }),
+          })
+        );
+        const content = taskEvents(handler).filter(
+          (event) => event.update.sessionUpdate === "agent_message_chunk"
+        );
+        expect(content).toHaveLength(2);
+        expect(content[1]).toEqual(expect.objectContaining({ taskToolCallId: "call_A" }));
       });
     });
   });

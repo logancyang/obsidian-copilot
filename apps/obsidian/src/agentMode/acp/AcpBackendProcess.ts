@@ -1034,17 +1034,31 @@ export class AcpBackendProcess implements BackendProcess {
     }
     const title = frame.title;
     if (title) {
-      const entryIndex = this.childDescriptionQueue.findIndex(
+      const candidates = this.childDescriptionQueue.filter(
         (entry) => entry.description === title && entry.ownerSessionId === frame.rootSessionId
       );
-      if (entryIndex >= 0) {
-        const [entry] = this.childDescriptionQueue.splice(entryIndex, 1);
-        const mapping: ChildTaskMapping = {
-          toolCallId: entry.toolCallId,
-          ownerSessionId: entry.ownerSessionId,
-        };
-        this.childTaskBySessionId.set(frame.childSessionId, mapping);
-        return mapping;
+      const siblingBuffered = [...this.unresolvedChildUpdates.entries()].some(
+        ([childSessionId, queued]) =>
+          childSessionId !== frame.childSessionId &&
+          queued[queued.length - 1]?.title === title &&
+          queued[queued.length - 1]?.rootSessionId === frame.rootSessionId
+      );
+      // A title shared by several pending dispatches, or by another buffered child, cannot
+      // identify this child. Defer it for the dispatching calls' authoritative result metadata
+      // instead of consuming whichever same-titled entry happens to be first.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      if (candidates.length === 1 && !siblingBuffered) {
+        const [entry] = candidates;
+        const entryIndex = this.childDescriptionQueue.indexOf(entry);
+        if (entryIndex >= 0) {
+          this.childDescriptionQueue.splice(entryIndex, 1);
+          const mapping: ChildTaskMapping = {
+            toolCallId: entry.toolCallId,
+            ownerSessionId: entry.ownerSessionId,
+          };
+          this.childTaskBySessionId.set(frame.childSessionId, mapping);
+          return mapping;
+        }
       }
     }
     return null;
@@ -1067,23 +1081,32 @@ export class AcpBackendProcess implements BackendProcess {
 
   private flushUnresolvedChildUpdatesByTitle(): void {
     for (const entry of [...this.childDescriptionQueue]) {
-      for (const [childSessionId, frames] of [...this.unresolvedChildUpdates]) {
-        if (!this.unresolvedChildUpdates.has(childSessionId)) continue;
+      if (!this.childDescriptionQueue.includes(entry)) continue;
+      const matchingEntries = this.childDescriptionQueue.filter(
+        (candidate) =>
+          candidate.description === entry.description &&
+          candidate.ownerSessionId === entry.ownerSessionId
+      );
+      // Only a unique title-to-dispatch pairing is safe to bind by title; ambiguous siblings
+      // wait for their dispatching calls' result metadata. https://github.com/logancyang/obsidian-copilot/issues/5035
+      if (matchingEntries.length !== 1) continue;
+      const matchingChildren = [...this.unresolvedChildUpdates.entries()].filter(([, frames]) => {
         const last = frames[frames.length - 1];
-        if (!last || last.title !== entry.description) continue;
-        if (last.rootSessionId !== entry.ownerSessionId) continue;
-        // Consume the entry before mapping, so a second same-titled child stays buffered for the
-        // next queued dispatch instead of folding into this one's card.
-        // https://github.com/logancyang/obsidian-copilot/issues/5035
-        const entryIndex = this.childDescriptionQueue.indexOf(entry);
-        if (entryIndex < 0) continue;
-        this.childDescriptionQueue.splice(entryIndex, 1);
-        this.childTaskBySessionId.set(childSessionId, {
-          toolCallId: entry.toolCallId,
-          ownerSessionId: entry.ownerSessionId,
-        });
-        this.flushUnresolvedChildUpdates(childSessionId);
-      }
+        return last?.title === entry.description && last.rootSessionId === entry.ownerSessionId;
+      });
+      if (matchingChildren.length !== 1) continue;
+      const [childSessionId] = matchingChildren[0];
+      const entryIndex = this.childDescriptionQueue.indexOf(entry);
+      if (entryIndex < 0) continue;
+      // Consume the entry before mapping, so a second same-titled child stays buffered for the
+      // next queued dispatch instead of folding into this one's card.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      this.childDescriptionQueue.splice(entryIndex, 1);
+      this.childTaskBySessionId.set(childSessionId, {
+        toolCallId: entry.toolCallId,
+        ownerSessionId: entry.ownerSessionId,
+      });
+      this.flushUnresolvedChildUpdates(childSessionId);
     }
   }
 
