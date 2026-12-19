@@ -454,7 +454,13 @@ export class AgentChatPersistenceManager {
 
   async getAgentChatHistoryFiles(): Promise<TFile[]> {
     const files = listMarkdownFiles(this.app, getEffectiveConversationsFolder());
-    return files.filter((file) => file.basename.startsWith(AGENT_FILENAME_PREFIX));
+    // A user's own name for the note drops the prefix, and a chat reopened without its note is saved into a second one.
+    // https://github.com/logancyang/obsidian-copilot/issues/5043
+    return files.filter(
+      (file) =>
+        file.basename.startsWith(AGENT_FILENAME_PREFIX) ||
+        this.app.metadataCache.getFileCache(file)?.frontmatter?.mode === AGENT_CHAT_MODE
+    );
   }
 
   async updateTopic(fileId: string, newTopic: string): Promise<void> {
