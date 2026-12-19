@@ -1272,11 +1272,15 @@ export class AcpBackendProcess implements BackendProcess {
     if (!inner) return;
     const update = acpUpdateToSessionUpdate(inner, this.compactionTriggerFor(ownerSessionId));
     if (!update) return;
-    handler({
-      sessionId: ownerSessionId,
-      update,
-      taskToolCallId: mapping.toolCallId,
-    });
+    // Child tool calls receive the same backend enrichment as the parent session's tool calls.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    handler(
+      this.withCopilotTools({
+        sessionId: ownerSessionId,
+        update,
+        taskToolCallId: mapping.toolCallId,
+      })
+    );
   }
 
   private withCopilotTools(event: SessionEvent): SessionEvent {

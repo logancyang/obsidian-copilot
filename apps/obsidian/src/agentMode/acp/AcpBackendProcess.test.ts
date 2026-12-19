@@ -2694,6 +2694,62 @@ describe("AcpBackendProcess", () => {
         );
       });
 
+      it("applies backend tool enrichment to a child's tool calls (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const uses = { calls: [{ name: "everything_echo", args: { message: "hello" } }] };
+        const readCopilotTools = jest.fn((_input: unknown, toolName?: string) =>
+          toolName === "obsidian-copilot_everything_echo" ? uses : null
+        );
+        const backend = new AcpBackendProcess(
+          buildApp(),
+          { ...buildStubBackend(), readCopilotTools },
+          "1.0.0",
+          buildStubDescriptor()
+        );
+        await backend.start();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await childFrames(
+          {
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "running",
+          },
+          {
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "update",
+            update: {
+              sessionUpdate: "tool_call",
+              toolCallId: "child_call",
+              title: "obsidian-copilot_everything_echo",
+              rawInput: { message: "hello" },
+            },
+          }
+        );
+
+        const enriched = taskEvents(handler).filter(
+          (event) =>
+            event.taskToolCallId === "call_A" &&
+            event.update.sessionUpdate === "tool_call" &&
+            event.update.toolCallId === "child_call"
+        );
+        expect(enriched).toHaveLength(1);
+        expect(enriched[0].update).toEqual(expect.objectContaining({ copilotTools: uses }));
+        expect(readCopilotTools).toHaveBeenCalledWith(
+          { message: "hello" },
+          "obsidian-copilot_everything_echo"
+        );
+      });
+
       it("gives two same-titled sibling children their own task cards once result metadata identifies each (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
