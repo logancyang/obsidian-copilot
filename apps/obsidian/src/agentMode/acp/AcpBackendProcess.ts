@@ -1097,8 +1097,9 @@ export class AcpBackendProcess implements BackendProcess {
       const siblingBuffered = [...this.unresolvedChildUpdates.entries()].some(
         ([childSessionId, queued]) =>
           childSessionId !== frame.childSessionId &&
-          queued[queued.length - 1]?.title === title &&
-          queued[queued.length - 1]?.rootSessionId === frame.rootSessionId
+          queued.some(
+            (buffered) => buffered.title === title && buffered.rootSessionId === frame.rootSessionId
+          )
       );
       // A title shared by several pending dispatches, or by another buffered child, cannot
       // identify this child. Defer it for the dispatching calls' authoritative result metadata
@@ -1147,10 +1148,12 @@ export class AcpBackendProcess implements BackendProcess {
       // Only a unique title-to-dispatch pairing is safe to bind by title; ambiguous siblings
       // wait for their dispatching calls' result metadata. https://github.com/logancyang/obsidian-copilot/issues/5035
       if (matchingEntries.length !== 1) continue;
-      const matchingChildren = [...this.unresolvedChildUpdates.entries()].filter(([, frames]) => {
-        const last = frames[frames.length - 1];
-        return last?.title === entry.description && last.rootSessionId === entry.ownerSessionId;
-      });
+      const matchingChildren = [...this.unresolvedChildUpdates.entries()].filter(([, frames]) =>
+        frames.some(
+          (frame) =>
+            frame.title === entry.description && frame.rootSessionId === entry.ownerSessionId
+        )
+      );
       if (matchingChildren.length !== 1) continue;
       const [childSessionId] = matchingChildren[0];
       const entryIndex = this.childDescriptionQueue.indexOf(entry);

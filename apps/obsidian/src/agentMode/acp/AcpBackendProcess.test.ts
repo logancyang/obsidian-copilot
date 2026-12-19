@@ -2850,6 +2850,86 @@ describe("AcpBackendProcess", () => {
         expect((content[1].update as { content: { text: string } }).content.text).toBe("B");
       });
 
+      it("keeps a same-titled sibling ambiguous when its earlier buffered frame carried the title (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        // childA's buffered frames open with the dispatch title but end untitled, so its latest
+        // frame no longer names the title this child was buffered under.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames(
+          {
+            childSessionId: "ses_childA",
+            title: "Read notes",
+            type: "update",
+            update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "A" } },
+          },
+          {
+            childSessionId: "ses_childA",
+            title: undefined,
+            type: "status",
+            status: "created",
+          }
+        );
+        expect(handler).not.toHaveBeenCalled();
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        const startedAfterA = eventsOfKind(taskEvents(handler), "task_started");
+        expect(startedAfterA).toEqual([
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_childA",
+            }),
+          }),
+        ]);
+
+        // call_A is paired now, so another child carrying the same title waits for its own
+        // dispatch instead of folding into call_A's card.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_childB",
+          title: "Read notes",
+          type: "update",
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "B" } },
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(1);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(2);
+        expect(started[1]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_B",
+              taskId: "ses_childB",
+            }),
+          })
+        );
+        const content = taskEvents(handler).filter(
+          (event) => event.update.sessionUpdate === "agent_message_chunk"
+        );
+        expect(content).toHaveLength(2);
+        expect(content[0]).toEqual(expect.objectContaining({ taskToolCallId: "call_A" }));
+        expect((content[0].update as { content: { text: string } }).content.text).toBe("A");
+        expect(content[1]).toEqual(expect.objectContaining({ taskToolCallId: "call_B" }));
+        expect((content[1].update as { content: { text: string } }).content.text).toBe("B");
+      });
+
       it("buffers a child's frames until the mapping resolves and delivers them in wire order (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
