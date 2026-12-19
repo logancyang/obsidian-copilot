@@ -3,6 +3,7 @@ import { formatAgentReply } from "@/agents/agentReply";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import { AgentChatPersistenceManager } from "./AgentChatPersistenceManager";
 import { GLOBAL_SCOPE } from "./scope";
+import { sidecarPathFor } from "./taskPersistence";
 import type { AgentChatMessage } from "./types";
 import { buildConversationHistoryBlock, SAVED_HISTORY_MAX_CHARS } from "./conversationHistory";
 import type { MessageContext } from "@/types/message";
@@ -1872,6 +1873,111 @@ describe("AgentChatPersistenceManager", () => {
       const loaded = await manager.loadFile(app.files.get(path) as unknown as TFile);
       expect(loaded.usage).toBeUndefined();
       expect(loaded.backendId).toBe("claude");
+    });
+  });
+
+  // Seed a real .tasks.json beside the note through the fake vault and assert loadFile reads
+  // it back, every malformed payload degrades to "no task cards", and the write/delete helpers
+  // hit the path beside the note.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  describe("task sidecar", () => {
+    const validState = {
+      version: 1 as const,
+      tasks: [
+        {
+          toolCallId: "tool-0",
+          kind: "subagent" as const,
+          taskId: "task-0",
+          description: "Count words",
+          status: "completed" as const,
+        },
+      ],
+      taskContent: {
+        "tool-0": [
+          { id: "m1", sender: AI_SENDER, timestamp: null, isVisible: true, message: "13 words." },
+        ],
+      },
+    };
+
+    function seedSidecar(notePath: string, contents: string): void {
+      const sidecarPath = sidecarPathFor(notePath);
+      app.files.set(sidecarPath, { path: sidecarPath, basename: sidecarPath, contents });
+    }
+
+    it("reads the sidecar beside the note into taskState on load", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "count words")], "claude");
+      seedSidecar(saved!.path, JSON.stringify(validState));
+
+      const loaded = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
+
+      expect(loaded.taskState).toEqual(validState);
+    });
+
+    it("has no taskState when no sidecar exists", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+
+      const loaded = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
+
+      expect(loaded.taskState).toBeNull();
+    });
+
+    it("degrades to no task cards on every malformed payload, keeping the note's messages", async () => {
+      const malformed = [
+        "{not json",
+        JSON.stringify({ ...validState, version: 2 }),
+        JSON.stringify({ ...validState, tasks: "nope" }),
+        JSON.stringify({ ...validState, tasks: [{ toolCallId: 42 }] }),
+        JSON.stringify({
+          ...validState,
+          tasks: [{ ...validState.tasks[0], status: "exploded" }],
+        }),
+        JSON.stringify({ ...validState, taskContent: { "tool-0": "nope" } }),
+        JSON.stringify({
+          ...validState,
+          taskContent: { "tool-0": [{ sender: AI_SENDER, message: "x", parts: "nope" }] },
+        }),
+        JSON.stringify({
+          ...validState,
+          taskContent: { "tool-0": [{ sender: AI_SENDER, message: 42 }] },
+        }),
+      ];
+
+      for (const [i, json] of malformed.entries()) {
+        const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude", {
+          existingPath: `chats/bad-${i}.md`,
+        });
+        seedSidecar(saved!.path, json);
+
+        const loaded = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
+
+        expect(loaded.taskState).toBeNull();
+        expect(loaded.messages).toHaveLength(1);
+      }
+    });
+
+    it("writeTaskSidecar writes JSON beside the note and deleteTaskSidecar removes it", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      const sidecarPath = sidecarPathFor(saved!.path);
+
+      expect(await manager.writeTaskSidecar(saved!.path, JSON.stringify(validState))).toBe(true);
+      expect(app.files.get(sidecarPath)?.contents).toBe(JSON.stringify(validState));
+
+      expect(await manager.deleteTaskSidecar(saved!.path)).toBe(true);
+      expect(app.files.has(sidecarPath)).toBe(false);
+    });
+
+    it("deleteTaskSidecar succeeds when no sidecar exists", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+
+      expect(await manager.deleteTaskSidecar(saved!.path)).toBe(true);
+    });
+
+    it("readTaskSidecar never throws when the vault adapter fails", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      seedSidecar(saved!.path, JSON.stringify(validState));
+      app.vault.adapter.read.mockRejectedValueOnce(new Error("disk on fire"));
+
+      expect(await manager.readTaskSidecar(saved!.path)).toBeNull();
     });
   });
 });

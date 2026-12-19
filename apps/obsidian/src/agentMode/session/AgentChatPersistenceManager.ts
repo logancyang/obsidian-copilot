@@ -44,6 +44,7 @@ import {
 } from "./agentChatYaml";
 import { sanitizeModel } from "./AgentSessionIndex";
 import { NO_SAVED_CHAT_STATES, type SavedChatStates } from "./chatExtension";
+import { parseTaskState, sidecarPathFor, type PersistedTaskState } from "./taskPersistence";
 import type { MemorySave } from "@/agents/memorySaves";
 import { restoreAgentMentions } from "@/agents/agentMentions";
 import { GLOBAL_SCOPE } from "./scope";
@@ -260,6 +261,9 @@ export interface LoadedAgentChat {
   continuedFrom?: string[];
   agent?: string;
   chatStates?: SavedChatStates;
+  // Task-card snapshot read from the chat's sidecar, or null when the chat ran no subagents or
+  // the sidecar is absent/malformed. https://github.com/logancyang/obsidian-copilot/issues/5044
+  taskState?: PersistedTaskState | null;
 }
 
 export class AgentChatPersistenceManager {
@@ -434,6 +438,7 @@ export class AgentChatPersistenceManager {
       continuedFrom ? undefined : parseLinkableEpoch(frontmatter.epoch)
     );
 
+    const taskState = await this.readTaskSidecar(file.path);
     logInfo(
       `[AgentChatPersistenceManager] Loaded ${messages.length} messages from ${file.path} (backend=${backendId}, sessionId=${sessionId ?? "none"}, projectId=${projectId})`
     );
@@ -449,7 +454,57 @@ export class AgentChatPersistenceManager {
       continuedFrom,
       agent,
       chatStates,
+      taskState,
     };
+  }
+
+  // The task-card sidecar sits beside the note it belongs to. It is a user file like the note,
+  // so reads are defensive: a missing, malformed, oversized, or future-version sidecar degrades
+  // to "no task cards" (today's behaviour) rather than throwing or blocking the chat open.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  async readTaskSidecar(notePath: string): Promise<PersistedTaskState | null> {
+    const sidecarPath = sidecarPathFor(notePath);
+    try {
+      if (!(await this.app.vault.adapter.exists(sidecarPath))) return null;
+      return parseTaskState(await this.app.vault.adapter.read(sidecarPath));
+    } catch (err) {
+      logWarn(`[AgentChatPersistenceManager] could not read the task sidecar for ${notePath}`, err);
+      return null;
+    }
+  }
+
+  // Takes the already-serialized snapshot: the save chain serializes synchronously at capture
+  // time so a backend event landing during the note write cannot mutate what gets recorded.
+  // Returns whether the write landed, so the caller can retry a failed one.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  async writeTaskSidecar(notePath: string, json: string): Promise<boolean> {
+    const sidecarPath = sidecarPathFor(notePath);
+    try {
+      await this.app.vault.adapter.write(sidecarPath, json);
+      return true;
+    } catch (err) {
+      logWarn(
+        `[AgentChatPersistenceManager] could not write the task sidecar for ${notePath}`,
+        err
+      );
+      return false;
+    }
+  }
+
+  async deleteTaskSidecar(notePath: string): Promise<boolean> {
+    const sidecarPath = sidecarPathFor(notePath);
+    try {
+      if (await this.app.vault.adapter.exists(sidecarPath)) {
+        await this.app.vault.adapter.remove(sidecarPath);
+      }
+      return true;
+    } catch (err) {
+      logWarn(
+        `[AgentChatPersistenceManager] could not remove the task sidecar for ${notePath}`,
+        err
+      );
+      return false;
+    }
   }
 
   async getAgentChatHistoryFiles(): Promise<TFile[]> {

@@ -727,6 +727,21 @@ describe("AgentMessageStore", () => {
 
       expect(store.getMessage(id)?.fileChanges).toBeUndefined();
     });
+
+    it("keeps file changes and the cancel cause when a lossless snapshot is loaded back", () => {
+      const store = new AgentMessageStore();
+      const id = store.addMessage(placeholder());
+      store.setFileChanges(id, [change("notes/a.md")]);
+      store.markPermissionDeclined(id);
+      store.markCancelledByAgent(id);
+
+      const snapshot = store.getDisplayMessages();
+      const reopened = new AgentMessageStore();
+      reopened.loadMessages(snapshot, { lossless: true });
+
+      expect(reopened.getMessage(id)?.fileChanges).toEqual([change("notes/a.md")]);
+      expect(reopened.getMessage(id)?.agentCancelCause).toBe("permission_declined");
+    });
   });
 
   describe("adoptNoteRows()", () => {

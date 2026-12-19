@@ -520,8 +520,13 @@ export class AgentMessageStore {
     return view;
   }
 
-  loadMessages(messages: AgentChatMessage[]): void {
+  // The note-load path drops turn details the note format cannot carry (upstream guard test:
+  // "drops file changes from a loaded chat so a reopened turn shows none"). A caller holding a
+  // lossless snapshot — the task-card sidecar — opts into keeping them so its round trip is
+  // exact. https://github.com/logancyang/obsidian-copilot/issues/5044
+  loadMessages(messages: AgentChatMessage[], options?: { lossless?: boolean }): void {
     this.clear();
+    const lossless = options?.lossless === true;
     for (const msg of messages) {
       this.messages.push({
         id: msg.id || this.generateId(),
@@ -535,6 +540,8 @@ export class AgentMessageStore {
         parts: msg.parts,
         turnStopReason: msg.turnStopReason,
         turnDurationMs: msg.turnDurationMs,
+        agentCancelCause: lossless ? msg.agentCancelCause : undefined,
+        fileChanges: lossless ? msg.fileChanges : undefined,
         toolsUsed: msg.toolsUsed,
         memorySaves: msg.memorySaves,
         agentMentions: msg.agentMentions,
