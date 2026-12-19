@@ -284,6 +284,8 @@ On Windows, creating the folder links may require **Developer Mode** or administ
 
 While **Command line interface** is on in Obsidian's **Settings → General**, Claude Code, Codex, and OpenCode reach the running Obsidian app through Copilot's Obsidian CLI tool. Ask about open tabs, daily notes, typed properties, tasks, backlinks and unresolved links, or Bases results, or create a note from a template and rename notes with their links updated. There is no skill to turn on. Depending on the permission mode, the agent asks before each command. The tool refuses to reload Obsidian or turn off Copilot, because that would end the chat.
 
+The CLI cannot extract text from PDFs. To share a passage, select it in Obsidian’s PDF viewer and choose **Add to chat**.
+
 ## Excalidraw drawings
 
 While the Excalidraw plugin (2.29 or later) is enabled, Claude Code, Codex, and OpenCode read, draw, and edit Excalidraw drawings through Copilot's Excalidraw tools. The Excalidraw plugin builds each drawing, so labels stay inside their shapes and arrows stay attached when you move a shape. There is no skill to turn on.
