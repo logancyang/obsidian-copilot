@@ -50,7 +50,14 @@ export const TaskDetailFrame: React.FC<TaskDetailFrameProps> = ({
   children,
 }) => (
   <div
-    className={cn("tw-flex tw-size-full tw-min-h-0 tw-flex-col", SLIDE_IN_PAGE_CLASS)}
+    // select-text: Obsidian turns off text selection app-wide and only the
+    // transcript turns it back on, so this pane inherited none and the task's
+    // transcript could not be selected or copied.
+    // https://github.com/logancyang/obsidian-copilot/issues/5036
+    className={cn(
+      "tw-flex tw-size-full tw-min-h-0 tw-select-text tw-flex-col",
+      SLIDE_IN_PAGE_CLASS
+    )}
     data-testid="agent-task-detail"
     onKeyDown={(event) => {
       if (event.key === "Escape") onBack();

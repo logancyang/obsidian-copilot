@@ -725,6 +725,48 @@ describe("ChatSingleMessage", () => {
         }
       }
     );
+
+    it.each([
+      {
+        label: "a complete think block",
+        isStreaming: false,
+        message: "<think>Planning my response.</think>Here is my answer.",
+      },
+      {
+        label: "an unclosed think block while streaming",
+        isStreaming: true,
+        message: "<think>Thinking:\n    *   Still streaming.",
+      },
+    ])(
+      "marks the collapsible body selectable in $label (https://github.com/logancyang/obsidian-copilot/issues/5036)",
+      async ({ isStreaming, message }) => {
+        const capturedMarkdown: string[] = [];
+        renderMarkdownMock.mockImplementation(
+          async (_app: unknown, md: string, el: HTMLElement) => {
+            capturedMarkdown.push(md);
+            el.textContent = "rendered";
+          }
+        );
+
+        render(
+          <TooltipProvider>
+            <ChatSingleMessage
+              message={{ ...baseMessage, message }}
+              app={createAppStub()}
+              isStreaming={isStreaming}
+              onDelete={() => {}}
+            />
+          </TooltipProvider>
+        );
+
+        await waitFor(() => expect(renderMarkdownMock).toHaveBeenCalled());
+
+        const html = capturedMarkdown.join("\n");
+        expect(html).toContain('class="tw-text-muted tw-select-text"');
+        // The summary bar stays intentionally non-selectable. https://github.com/logancyang/obsidian-copilot/issues/5036
+        expect(html).toContain("user-select: none");
+      }
+    );
   });
 
   describe("normalizeFootnoteRendering()", () => {
