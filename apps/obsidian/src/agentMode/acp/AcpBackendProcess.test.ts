@@ -3028,6 +3028,225 @@ describe("AcpBackendProcess", () => {
           "opencode/child-session-updates": true,
         });
       });
+
+      it("never re-queues a dispatching call's description, so a same-titled sibling lands on its own card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes" },
+        });
+        await childFrames({
+          childSessionId: "ses_childA",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        // A later frame of the same call repeats the description; the consumed entry must not
+        // come back, or a same-titled sibling folds into call_A's card.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "in_progress",
+          rawInput: { description: "Read notes" },
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: { description: "Read notes" },
+        });
+        await childFrames({
+          childSessionId: "ses_childB",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(2);
+        expect(started[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_childA",
+            }),
+          })
+        );
+        expect(started[1]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_B",
+              taskId: "ses_childB",
+            }),
+          })
+        );
+      });
+
+      it("re-points a resumed child's frames at the resuming call instead of its completed run's card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes" },
+        });
+        await childFrames(
+          {
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+          {
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "completed",
+          }
+        );
+
+        // The resuming call names the child session in rawInput.sessionID: the child's next-run
+        // frames must belong to this call, not the completed run's card.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_R",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1", description: "Read notes again" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes again",
+          type: "status",
+          status: "running",
+        });
+
+        const events = taskEvents(handler);
+        const started = eventsOfKind(events, "task_started");
+        expect(started).toHaveLength(2);
+        expect(started[1]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_R",
+              taskId: "ses_child1",
+              description: "Read notes again",
+            }),
+          })
+        );
+        expect(eventsOfKind(events, "task_ended")).toHaveLength(1);
+      });
+
+      it("keeps a terminal status through a full unresolved buffer so the replayed card still ends (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        // No description anywhere and a stream longer than the unresolved buffer: the terminal
+        // status must survive the overflow, or the replay starts the card and never ends it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        const overflow = Array.from({ length: 33 }, () => ({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status" as const,
+          status: "running" as const,
+        }));
+        await childFrames(...overflow, {
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+        expect(handler).not.toHaveBeenCalled();
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_T",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+
+        const events = taskEvents(handler);
+        expect(eventsOfKind(events, "task_started")).toHaveLength(1);
+        const ended = eventsOfKind(events, "task_ended");
+        expect(ended).toHaveLength(1);
+        expect(ended[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_ended",
+              taskId: "ses_child1",
+              status: "completed",
+            }),
+          })
+        );
+      });
+
+      it("routes a third-level descendant through its live ancestor chain into the mapped card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await childFrames({
+          childSessionId: "ses_child2",
+          parentSessionId: "ses_child1",
+          depth: 2,
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        // A subagent of a subagent of a subagent: neither the middle child nor its parent was
+        // mapped directly, so the lookup must walk the recorded parent chain to the mapped
+        // ancestor. https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child3",
+          parentSessionId: "ses_child2",
+          depth: 3,
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(3);
+        expect(started[2]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_child3",
+            }),
+          })
+        );
+      });
     });
   });
 });
