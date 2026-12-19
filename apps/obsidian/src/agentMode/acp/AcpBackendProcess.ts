@@ -1165,6 +1165,12 @@ export class AcpBackendProcess implements BackendProcess {
       this.bufferUnresolvedChildUpdate(frame);
       return;
     }
+    // Frames buffered before this child's mapping was known must not be overtaken by the frame
+    // that resolves it: deliver the earlier frames first, then this one.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    if (this.unresolvedChildUpdates.has(frame.childSessionId)) {
+      this.flushUnresolvedChildUpdates(frame.childSessionId);
+    }
     const handler = this.domainHandlers.get(mapping.ownerSessionId);
     if (!handler) {
       logWarn(

@@ -3375,6 +3375,59 @@ describe("AcpBackendProcess", () => {
         expect(content).toHaveLength(2);
         expect(content[1]).toEqual(expect.objectContaining({ taskToolCallId: "call_A" }));
       });
+
+      it("replays earlier buffered frames before a later titled frame that establishes the child's mapping (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+
+        // An untitled first frame is buffered (the validator permits a missing title); the next
+        // frame titled like the dispatch resolves the mapping and must not jump ahead of it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: undefined,
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "first" },
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "second" },
+          },
+        });
+
+        // Drain any remaining buffer through the authoritative result too, proving both frames
+        // arrive in wire order regardless of which resolution flushed them.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+
+        const content = taskEvents(handler).filter(
+          (event) => event.update.sessionUpdate === "agent_message_chunk"
+        );
+        expect(
+          content.map((event) => (event.update as { content: { text: string } }).content.text)
+        ).toEqual(["first", "second"]);
+      });
     });
   });
 });
