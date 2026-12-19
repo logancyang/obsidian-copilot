@@ -303,6 +303,35 @@ describe("MiyoClient", () => {
     });
   });
 
+  describe("listFiles()", () => {
+    it("lists a folder's files modified in a range, leaving out an open end — https://github.com/Brevilabs/obsidian-copilot-private/issues/1173", async () => {
+      const files = [{ path: "My Vault/a.md", mtime: 1500 }];
+      mockedRequestUrl.mockResolvedValue({
+        status: 200,
+        json: { files, total: 1 },
+        text: "",
+      } as RequestUrlResponse);
+      const client = new MiyoClient();
+
+      const response = await client.listFiles("http://127.0.0.1:8742", "My Vault", {
+        from: 1000,
+        to: 2000,
+      });
+      await client.listFiles("http://127.0.0.1:8742", "My Vault", { from: 1000 });
+
+      expect(response.files).toEqual(files);
+      expect(mockedRequestUrl.mock.calls.map(([request]) => request)).toEqual([
+        expect.objectContaining({
+          url: "http://127.0.0.1:8742/v0/folder/files?folder_name=My+Vault&mtime_after=1000&mtime_before=2000",
+          method: "GET",
+        }),
+        expect.objectContaining({
+          url: "http://127.0.0.1:8742/v0/folder/files?folder_name=My+Vault&mtime_after=1000",
+        }),
+      ]);
+    });
+  });
+
   describe("getFolder()", () => {
     it("returns the folder Miyo registered at a path, whose path field is the folder's name", async () => {
       const folder = { path: "Notes", absolute_path: "/Users/me/Vedas", origin: "user" };

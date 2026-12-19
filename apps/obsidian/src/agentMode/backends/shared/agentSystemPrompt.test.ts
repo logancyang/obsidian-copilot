@@ -94,7 +94,7 @@ describe("agentSystemPrompt", () => {
           for (const enableMiyoSearchSkill of [false, true]) {
             updateSetting("enableMiyoSearchSkill", enableMiyoSearchSkill);
             const prompt = buildAgentSystemPrompt(AGENT, APP, undefined, "win32");
-            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3330);
+            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3390);
             expect(prompt).not.toMatch(
               /NEVER search for the same|After 1-2 searches|Never claim you do not have access|delimiter row of dashes|## Task planning/
             );
@@ -376,12 +376,12 @@ describe("agentSystemPrompt", () => {
       expect(prompt).not.toContain("miyo_search");
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1028 calls miyo_search only when the user asks about their notes, skips it for general, coding and external questions, and pairs a search with grep/glob for exact terms", () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1028 https://github.com/Brevilabs/obsidian-copilot-private/issues/1173 calls miyo_search only when the user asks about their notes, by topic or by date, or their past ChatGPT or Claude chats, skips it for general, coding and external questions, and pairs a search with grep/glob for exact terms", () => {
       updateSetting("enableMiyo", true);
       updateSetting("enableMiyoSearchSkill", true);
       const prompt = buildAgentSystemPrompt(AGENT, APP);
       expect(prompt).toContain(
-        "Call the obsidian-copilot miyo_search tool only when the user asks about or for their notes, or what they wrote, saved, decided or planned; skip it for general, coding or external questions."
+        "Call the obsidian-copilot miyo_search tool only when the user asks about or for their notes, by topic or by date, their past ChatGPT or Claude chats, or what they wrote, saved, decided or planned; skip it for general, coding or external questions."
       );
       expect(prompt).toContain(
         "When you search, also grep/glob for any exact names, terms, tags or quoted phrases in the request."

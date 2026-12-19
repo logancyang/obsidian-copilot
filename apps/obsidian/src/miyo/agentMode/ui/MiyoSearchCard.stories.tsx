@@ -73,6 +73,10 @@ export const SingleNote: StoryObj<MiyoSearchCardProps> = {
   args: { query: "tariff code ZX-4471", notes: [{ path: "Work/Customs/Import codes.md" }] },
 };
 
+export const ListedByDate: StoryObj<MiyoSearchCardProps> = {
+  args: { query: null },
+};
+
 export const Empty: StoryObj<MiyoSearchCardProps> = {
   args: { query: "quarterly offsite agenda", notes: [] },
 };
