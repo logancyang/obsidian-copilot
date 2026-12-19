@@ -26,6 +26,9 @@ export function startLoopbackServer(name: string, handle: LoopbackRequestHandler
   const server = http.createServer((request, response) => {
     void handle(request, response);
   });
+  // Only the client may end an idle connection: when Obsidian is busy as Node's idle limit passes, Node drops the connection with the agent's next request unread on it.
+  // https://github.com/logancyang/obsidian-copilot/issues/4973
+  server.keepAliveTimeout = 0;
   let rejectStart: ((error: Error) => void) | null = null;
   const origin = new Promise<string>((resolve, reject) => {
     rejectStart = reject;
