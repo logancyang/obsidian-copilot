@@ -27,7 +27,7 @@ You can also describe the teammate in any chat and let Copilot or a teammate wri
 
 Nothing is created until you click **Create**. **Not now** removes the card.
 
-![Asking for a writing editor in chat, reviewing the draft, and creating Maya](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/first-teammate-e03075c8.webp)
+![A chat asking for a writing editor called Maya, with the New teammate draft card and its Review and create button](https://images.brevilabs.com/newsletters/copilot-docs/copilot-teammates/teammate-draft-card-0ee9ac2f.png)
 
 ## Talk to a teammate
 
