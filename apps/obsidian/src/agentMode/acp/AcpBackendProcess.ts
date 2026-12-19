@@ -69,14 +69,18 @@ import {
   acpNotificationToEvents,
   acpPermissionRequestToPrompt,
   acpStateToBackendState,
+  acpUpdateToSessionUpdate,
   cancelInputToAcp,
   configOptionsFromAcp,
   decisionToAcpResponse,
   listedSessionFromAcp,
+  opencodeChildEndStatus,
+  opencodeChildStatus,
   promptContentToAcp,
   sessionIdFromAcp,
   sessionIdToAcp,
   stopReasonFromAcp,
+  type OpencodeChildUpdateNotification,
 } from "./wireTranslate";
 
 export type AcpCapability =
@@ -128,6 +132,19 @@ interface SessionWireState {
   configOptions: SessionConfigOption[] | null;
 }
 
+// The opencode child-session protocol routes a subagent's session into the Task card that
+// dispatched it: the dispatching tool call is the card's identity, its result metadata carries the
+// child's session id, and its description becomes the child session's title.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+interface ChildTaskMapping {
+  toolCallId: string;
+  ownerSessionId: SessionId;
+}
+
+interface ChildDescriptionEntry extends ChildTaskMapping {
+  description: string;
+}
+
 export class AcpBackendProcess implements BackendProcess {
   private process: AcpProcessManager | null = null;
   private connection: ClientConnection | null = null;
@@ -154,6 +171,16 @@ export class AcpBackendProcess implements BackendProcess {
   private planUsageReadQueued = false;
   private readonly backendContextWindows = new Map<string, number>();
   private readonly configOptionWaiters = new Map<SessionId, () => void>();
+  // Child-session routing state for the opencode/child-session-updates capability; cleared on exit
+  // and shutdown like every other per-process map.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private readonly childTaskBySessionId = new Map<string, ChildTaskMapping>();
+  private readonly childDescriptionQueue: ChildDescriptionEntry[] = [];
+  private readonly unresolvedChildUpdates = new Map<string, OpencodeChildUpdateNotification[]>();
+  private readonly startedChildTaskBySessionId = new Map<string, string>();
+  private readonly childParentBySessionId = new Map<string, string>();
+  private readonly recordedChildDescriptionCalls = new Map<SessionId, Set<string>>();
+  private static readonly CHILD_DESCRIPTION_QUEUE_LIMIT = 64;
 
   constructor(
     private readonly app: App,
@@ -198,6 +225,12 @@ export class AcpBackendProcess implements BackendProcess {
       this.lastPlanUsage = null;
       this.planUsageReadQueued = false;
       this.backendContextWindows.clear();
+      this.childTaskBySessionId.clear();
+      this.childDescriptionQueue.length = 0;
+      this.unresolvedChildUpdates.clear();
+      this.startedChildTaskBySessionId.clear();
+      this.childParentBySessionId.clear();
+      this.recordedChildDescriptionCalls.clear();
       for (const fn of this.exitListeners) {
         try {
           fn();
@@ -213,7 +246,8 @@ export class AcpBackendProcess implements BackendProcess {
     });
     const stream = deliverSessionUpdatesInWireOrder(
       ndJsonStream(stdin, stdout),
-      (notification) => void client.sessionUpdate(notification)
+      (notification) => void client.sessionUpdate(notification),
+      (params) => this.routeChildUpdate(params)
     );
     this.connection = createClient()
       .onRequest("fs/read_text_file", ({ params }) => client.readTextFile(params))
@@ -769,6 +803,10 @@ export class AcpBackendProcess implements BackendProcess {
     this.capabilities.clear();
     this.lastPlanUsage = null;
     this.backendContextWindows.clear();
+    this.childTaskBySessionId.clear();
+    this.childDescriptionQueue.length = 0;
+    this.unresolvedChildUpdates.clear();
+    this.startedChildTaskBySessionId.clear();
     if (this.process) {
       try {
         await this.process.shutdown();
@@ -848,6 +886,7 @@ export class AcpBackendProcess implements BackendProcess {
 
   private routeSessionUpdate(acpSessionId: AcpSessionId, update: SessionNotification): void {
     const sessionId = sessionIdFromAcp(acpSessionId);
+    this.recordChildTaskMapping(sessionId, update.update);
 
     const wire = this.sessionWireState.get(sessionId);
     if (wire) {
@@ -898,6 +937,247 @@ export class AcpBackendProcess implements BackendProcess {
       this.compactionTriggerFor(sessionId)
     ))
       handler(this.withBackendContextWindow(this.withCopilotTools(event)));
+  }
+
+  // --- opencode child-session routing (the opencode/child-session-updates capability) ---
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+
+  // The dispatching tool call identifies the Task card: a call that names the child session it
+  // addresses (rawInput.sessionID) re-points the map at the resuming call as it arrives, the
+  // result metadata carries the child's session id (authoritative, arriving when the tool
+  // returns), and the description becomes the child session's title (fallback, matched on the
+  // wire title). A re-dispatch of the same child re-points the map at the resuming call, so the
+  // child's updates belong to its latest run.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private recordChildTaskMapping(
+    sessionId: SessionId,
+    update: SessionNotification["update"]
+  ): void {
+    const kind = update.sessionUpdate;
+    if (kind !== "tool_call" && kind !== "tool_call_update") return;
+    const toolCallId = (update as { toolCallId?: unknown }).toolCallId;
+    if (typeof toolCallId !== "string" || toolCallId.length === 0) return;
+    const childSessionId = (update.rawOutput as { metadata?: { sessionID?: unknown } } | null)
+      ?.metadata?.sessionID;
+    if (typeof childSessionId === "string" && childSessionId.length > 0) {
+      this.childTaskBySessionId.set(childSessionId, { toolCallId, ownerSessionId: sessionId });
+      this.discardQueuedChildDescription(sessionId, toolCallId);
+      this.flushUnresolvedChildUpdates(childSessionId);
+      return;
+    }
+    // A tool call naming the child session it addresses (a resume or result query) re-points that
+    // child's map at this call before the child's new-run frames arrive, so they belong to the
+    // resuming card instead of the previous run's completed one.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    const addressedSessionId = (update.rawInput as { sessionID?: unknown } | null)?.sessionID;
+    if (typeof addressedSessionId === "string" && addressedSessionId.length > 0) {
+      this.childTaskBySessionId.set(addressedSessionId, { toolCallId, ownerSessionId: sessionId });
+      this.discardQueuedChildDescription(sessionId, toolCallId);
+      this.flushUnresolvedChildUpdates(addressedSessionId);
+      return;
+    }
+    const description = (update.rawInput as { description?: unknown } | null)?.description;
+    if (typeof description !== "string" || description.trim().length === 0) return;
+    // One queued description per dispatched tool call, ever: a later frame of the same call must
+    // not re-queue the entry its child already consumed, or a later same-titled child would fold
+    // into this call's card instead of its own.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    const recordedCalls = this.recordedChildDescriptionCalls.get(sessionId);
+    if (recordedCalls?.has(toolCallId)) return;
+    if (recordedCalls) {
+      recordedCalls.add(toolCallId);
+    } else {
+      this.recordedChildDescriptionCalls.set(sessionId, new Set([toolCallId]));
+    }
+    this.childDescriptionQueue.push({ description, toolCallId, ownerSessionId: sessionId });
+    if (this.childDescriptionQueue.length > AcpBackendProcess.CHILD_DESCRIPTION_QUEUE_LIMIT) {
+      this.childDescriptionQueue.shift();
+    }
+    this.flushUnresolvedChildUpdatesByTitle();
+  }
+
+  // An authoritative mapping makes the call's queued description dead weight: keeping it would
+  // let a later same-titled child fold into a call that already owns a card.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private discardQueuedChildDescription(sessionId: SessionId, toolCallId: string): void {
+    for (let index = this.childDescriptionQueue.length - 1; index >= 0; index--) {
+      const entry = this.childDescriptionQueue[index];
+      if (entry.ownerSessionId === sessionId && entry.toolCallId === toolCallId) {
+        this.childDescriptionQueue.splice(index, 1);
+      }
+    }
+  }
+
+  // Resolution order: the child's own dispatching tool call; a nested child (a subagent of a
+  // subagent) folds into its parent's Task card by walking the recorded parent chain through the
+  // live mappings, so a re-dispatched ancestor moves its descendants instead of pinning them to
+  // a stale card; the title fallback matches a queued dispatching description against the
+  // child's wire title.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private resolveChildTaskMapping(frame: OpencodeChildUpdateNotification): ChildTaskMapping | null {
+    const direct = this.childTaskBySessionId.get(frame.childSessionId);
+    if (direct) return direct;
+    const visited = new Set<string>();
+    let ancestorSessionId: string | undefined = frame.parentSessionId;
+    while (ancestorSessionId && !visited.has(ancestorSessionId)) {
+      visited.add(ancestorSessionId);
+      const ancestor = this.childTaskBySessionId.get(ancestorSessionId);
+      if (ancestor) return ancestor;
+      ancestorSessionId = this.childParentBySessionId.get(ancestorSessionId);
+    }
+    const title = frame.title;
+    if (title) {
+      const entryIndex = this.childDescriptionQueue.findIndex(
+        (entry) => entry.description === title && entry.ownerSessionId === frame.rootSessionId
+      );
+      if (entryIndex >= 0) {
+        const [entry] = this.childDescriptionQueue.splice(entryIndex, 1);
+        const mapping: ChildTaskMapping = {
+          toolCallId: entry.toolCallId,
+          ownerSessionId: entry.ownerSessionId,
+        };
+        this.childTaskBySessionId.set(frame.childSessionId, mapping);
+        return mapping;
+      }
+    }
+    return null;
+  }
+
+  private flushUnresolvedChildUpdates(childSessionId: string): void {
+    const queued = this.takeUnresolvedChildUpdates(childSessionId);
+    if (!queued) return;
+    for (const frame of queued) this.dispatchChildUpdate(frame);
+    // A nested child buffered behind this one resolves through the parent map now that this child
+    // has a Task card of its own. https://github.com/logancyang/obsidian-copilot/issues/5035
+    for (const [nestedId, frames] of [...this.unresolvedChildUpdates]) {
+      if (!this.unresolvedChildUpdates.has(nestedId)) continue;
+      if (frames[frames.length - 1]?.parentSessionId !== childSessionId) continue;
+      const nested = this.takeUnresolvedChildUpdates(nestedId);
+      if (!nested) continue;
+      for (const frame of nested) this.dispatchChildUpdate(frame);
+    }
+  }
+
+  private flushUnresolvedChildUpdatesByTitle(): void {
+    for (const entry of [...this.childDescriptionQueue]) {
+      for (const [childSessionId, frames] of [...this.unresolvedChildUpdates]) {
+        if (!this.unresolvedChildUpdates.has(childSessionId)) continue;
+        const last = frames[frames.length - 1];
+        if (!last || last.title !== entry.description) continue;
+        if (last.rootSessionId !== entry.ownerSessionId) continue;
+        // Consume the entry before mapping, so a second same-titled child stays buffered for the
+        // next queued dispatch instead of folding into this one's card.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        const entryIndex = this.childDescriptionQueue.indexOf(entry);
+        if (entryIndex < 0) continue;
+        this.childDescriptionQueue.splice(entryIndex, 1);
+        this.childTaskBySessionId.set(childSessionId, {
+          toolCallId: entry.toolCallId,
+          ownerSessionId: entry.ownerSessionId,
+        });
+        this.flushUnresolvedChildUpdates(childSessionId);
+      }
+    }
+  }
+
+  private takeUnresolvedChildUpdates(
+    childSessionId: string
+  ): OpencodeChildUpdateNotification[] | undefined {
+    const queued = this.unresolvedChildUpdates.get(childSessionId);
+    if (!queued) return undefined;
+    this.unresolvedChildUpdates.delete(childSessionId);
+    return queued;
+  }
+
+  private bufferUnresolvedChildUpdate(frame: OpencodeChildUpdateNotification): void {
+    let queue = this.unresolvedChildUpdates.get(frame.childSessionId);
+    if (!queue) {
+      queue = [];
+      this.unresolvedChildUpdates.set(frame.childSessionId, queue);
+    }
+    if (queue.length >= AcpBackendProcess.PENDING_UPDATE_LIMIT) {
+      // A terminal status must survive a full buffer: dropping it would replay task_started
+      // without task_ended and leave the Task card running forever. Evict the oldest buffered
+      // frames instead of the terminal one.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      const status = frame.type === "status" ? opencodeChildStatus(frame.status ?? "") : null;
+      if (!status || !opencodeChildEndStatus(status)) {
+        logWarn(
+          `[AgentMode] dropping child session update for ${frame.childSessionId}: unresolved buffer full (${queue.length})`
+        );
+        return;
+      }
+      while (queue.length >= AcpBackendProcess.PENDING_UPDATE_LIMIT) {
+        queue.shift();
+      }
+    }
+    queue.push(frame);
+  }
+
+  // A child frame is delivered in wire order next to the parent's own updates. The first frame for
+  // a child (or a re-dispatch under a new tool call) synthesizes its task_started with the child's
+  // session id as the task id, a terminal status synthesizes task_ended, and content frames ride
+  // into the Task card as taskToolCallId-carrying events — the same wiring the Claude backend
+  // uses, unmodified. https://github.com/logancyang/obsidian-copilot/issues/5035
+  private routeChildUpdate(params: OpencodeChildUpdateNotification): void {
+    // Every frame records its parent link so a deeper descendant can walk the chain up to the
+    // nearest mapped ancestor. https://github.com/logancyang/obsidian-copilot/issues/5035
+    this.childParentBySessionId.set(params.childSessionId, params.parentSessionId);
+    this.dispatchChildUpdate(params);
+  }
+
+  private dispatchChildUpdate(frame: OpencodeChildUpdateNotification): void {
+    const mapping = this.resolveChildTaskMapping(frame);
+    if (!mapping) {
+      this.bufferUnresolvedChildUpdate(frame);
+      return;
+    }
+    const handler = this.domainHandlers.get(mapping.ownerSessionId);
+    if (!handler) {
+      logWarn(
+        `[AgentMode] dropping child session update for ${frame.childSessionId}: no handler for ${mapping.ownerSessionId}`
+      );
+      return;
+    }
+    const ownerSessionId = mapping.ownerSessionId;
+    if (this.startedChildTaskBySessionId.get(frame.childSessionId) !== mapping.toolCallId) {
+      this.startedChildTaskBySessionId.set(frame.childSessionId, mapping.toolCallId);
+      handler({
+        sessionId: ownerSessionId,
+        update: {
+          sessionUpdate: "task_started",
+          toolCallId: mapping.toolCallId,
+          taskId: frame.childSessionId,
+          kind: "subagent",
+          description: frame.title ?? "",
+        },
+      });
+    }
+    if (frame.type === "status") {
+      const status = opencodeChildStatus(frame.status ?? "");
+      const endStatus = status ? opencodeChildEndStatus(status) : null;
+      // created/running keep the card live; only the terminal statuses end it.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      if (!endStatus) return;
+      handler({
+        sessionId: ownerSessionId,
+        update: {
+          sessionUpdate: "task_ended",
+          taskId: frame.childSessionId,
+          status: endStatus,
+        },
+      });
+      return;
+    }
+    const inner = frame.update;
+    if (!inner) return;
+    const update = acpUpdateToSessionUpdate(inner, this.compactionTriggerFor(ownerSessionId));
+    if (!update) return;
+    handler({
+      sessionId: ownerSessionId,
+      update,
+      taskToolCallId: mapping.toolCallId,
+    });
   }
 
   private withCopilotTools(event: SessionEvent): SessionEvent {

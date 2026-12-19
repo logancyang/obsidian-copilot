@@ -36,6 +36,7 @@ import type {
   SessionId,
   SessionUpdate,
   StopReason,
+  TaskEndStatus,
   ToolCallContent,
   ToolCallDelta,
   ToolCallSnapshot,
@@ -361,7 +362,89 @@ function opencodeCompactionFromMeta(meta: Record<string, unknown>): SessionUpdat
   }
 }
 
-function acpUpdateToSessionUpdate(
+// --- opencode child-session protocol (the opencode/child-session-updates capability) ---
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+
+export const OPENCODE_CHILD_SESSION_UPDATES_CAPABILITY = "opencode/child-session-updates";
+export const OPENCODE_CHILD_UPDATE_METHOD = "opencode/session/child_update";
+
+export interface OpencodeChildUpdateNotification {
+  rootSessionId: string;
+  childSessionId: string;
+  parentSessionId: string;
+  depth: number;
+  title?: string;
+  type: "status" | "update";
+  status?: string;
+  update?: SessionNotification["update"];
+}
+
+export type OpencodeChildStatus = "created" | "running" | "completed" | "failed" | "interrupted";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0 ? value : undefined;
+}
+
+// opencode delivers a child session's events on this extension notification when the client declares
+// the capability at initialize; the method is opencode-namespaced, so no other backend can reach it.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+export function isOpencodeChildUpdateNotification(
+  params: unknown
+): params is OpencodeChildUpdateNotification {
+  if (!isRecord(params)) return false;
+  if (!nonEmptyString(params.rootSessionId)) return false;
+  if (!nonEmptyString(params.childSessionId)) return false;
+  if (!nonEmptyString(params.parentSessionId)) return false;
+  if (typeof params.depth !== "number" || !Number.isFinite(params.depth)) return false;
+  if (params.title !== undefined && typeof params.title !== "string") return false;
+  if (params.type === "status") return typeof params.status === "string";
+  if (params.type === "update") {
+    return isRecord(params.update) && typeof params.update.sessionUpdate === "string";
+  }
+  return false;
+}
+
+// created/running keep the child's card live; the terminal statuses map onto the task card's end
+// statuses, an interrupted child reading stopped as after Stop.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+export function opencodeChildStatus(status: string): OpencodeChildStatus | null {
+  switch (status) {
+    case "created":
+      return "created";
+    case "running":
+      return "running";
+    case "completed":
+      return "completed";
+    case "failed":
+      return "failed";
+    case "interrupted":
+      return "interrupted";
+    default:
+      return null;
+  }
+}
+
+export function opencodeChildEndStatus(status: OpencodeChildStatus): TaskEndStatus | null {
+  switch (status) {
+    case "completed":
+      return "completed";
+    case "failed":
+      return "failed";
+    case "interrupted":
+      return "stopped";
+    default:
+      return null;
+  }
+}
+
+// A child session's projected frames translate through this same normalizer; the child marker only
+// guards the compaction path, dropping the child's compaction markers, which belong to its own
+// history and not to the chat's. https://github.com/logancyang/obsidian-copilot/issues/5035
+export function acpUpdateToSessionUpdate(
   update: SessionNotification["update"],
   compactionTrigger: CompactionTrigger
 ): SessionUpdate | null {

@@ -85,6 +85,12 @@ export class OpencodeBackend implements AcpBackend {
   readonly displayName = "opencode";
   readonly readCopilotTools = readOpencodeCopilotTools;
 
+  // Without this, opencode projects every subagent's stream into the parent session's
+  // session/update stream and the parallel replies interleave into one bubble; with it, child
+  // sessions arrive as structured opencode/session/child_update notifications instead.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  readonly clientCapabilitiesMeta = { "opencode/child-session-updates": true };
+
   readonly #deps: OpencodeModelDeps;
 
   readonly #copilotPlus = new CopilotPlusUsageReader();

@@ -12,6 +12,23 @@ function sessionUpdate(text: string): AnyMessage {
   };
 }
 
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+function childUpdateFrame(params: Record<string, unknown>): AnyMessage {
+  return { jsonrpc: "2.0", method: "opencode/session/child_update", params };
+}
+
+function childStatusParams(status: string): Record<string, unknown> {
+  return {
+    rootSessionId: "s1",
+    childSessionId: "ses_child",
+    parentSessionId: "s1",
+    depth: 1,
+    title: "Read notes",
+    type: "status",
+    status,
+  };
+}
+
 function inboundStream(messages: AnyMessage[]) {
   const writable = new WritableStream<AnyMessage>();
   const readable = new ReadableStream<AnyMessage>({
@@ -121,5 +138,59 @@ describe("sessionUpdateWireOrder", () => {
         expect(deliver).not.toHaveBeenCalled();
       }
     );
+
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    it("delivers a child frame to the child deliverer in wire order and never passes it to the SDK", async () => {
+      const delivered: string[] = [];
+      const loadResponse: AnyMessage = { jsonrpc: "2.0", id: 7, result: {} };
+      const stream = deliverSessionUpdatesInWireOrder(
+        inboundStream([
+          sessionUpdate("first"),
+          childUpdateFrame(childStatusParams("created")),
+          sessionUpdate("second"),
+          loadResponse,
+        ]),
+        (n: SessionNotification) => {
+          const update = n.update as { content: { text: string } };
+          delivered.push(`update:${update.content.text}`);
+        },
+        (params) => {
+          delivered.push(`child:${params.status}`);
+        }
+      );
+
+      const read = await stream.readable.getReader().read();
+
+      expect(read.value).toEqual(loadResponse);
+      expect(delivered).toEqual(["update:first", "child:created", "update:second"]);
+    });
+
+    it("drops a malformed child frame instead of delivering or passing it to the SDK", async () => {
+      const deliverChild = jest.fn();
+      const response: AnyMessage = { jsonrpc: "2.0", id: 3, result: {} };
+      const stream = deliverSessionUpdatesInWireOrder(
+        inboundStream([childUpdateFrame({ rootSessionId: "s1" }), response]),
+        jest.fn(),
+        deliverChild
+      );
+
+      const read = await stream.readable.getReader().read();
+
+      expect(read.value).toEqual(response);
+      expect(deliverChild).not.toHaveBeenCalled();
+    });
+
+    it("passes a child frame through untouched when no child deliverer is configured", async () => {
+      const deliver = jest.fn();
+      const childFrame = childUpdateFrame(childStatusParams("created"));
+      const stream = deliverSessionUpdatesInWireOrder(inboundStream([childFrame]), deliver);
+
+      const passed: AnyMessage[] = [];
+      const reader = stream.readable.getReader();
+      for (let r = await reader.read(); !r.done; r = await reader.read()) passed.push(r.value);
+
+      expect(passed).toEqual([childFrame]);
+      expect(deliver).not.toHaveBeenCalled();
+    });
   });
 });

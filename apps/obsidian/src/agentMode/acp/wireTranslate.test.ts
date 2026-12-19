@@ -1,6 +1,12 @@
 import type { RequestPermissionRequest, SessionNotification } from "@agentclientprotocol/sdk";
 import type { PermissionOption } from "@/agentMode/session/types";
-import { acpNotificationToEvents, acpPermissionRequestToPrompt } from "./wireTranslate";
+import {
+  acpNotificationToEvents,
+  acpPermissionRequestToPrompt,
+  isOpencodeChildUpdateNotification,
+  opencodeChildEndStatus,
+  opencodeChildStatus,
+} from "./wireTranslate";
 
 const SESSION_ID = "sess-1";
 
@@ -688,7 +694,86 @@ const testAcpPermissionRequestToPrompt = () => {
   });
 };
 
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+const testOpencodeChildProtocol = () => {
+  const VALID_CHILD_PARAMS = {
+    rootSessionId: "ses_root",
+    childSessionId: "ses_child",
+    parentSessionId: "ses_root",
+    depth: 1,
+    title: "Read notes",
+  };
+
+  it("accepts a status frame with every required field", () => {
+    expect(
+      isOpencodeChildUpdateNotification({
+        ...VALID_CHILD_PARAMS,
+        type: "status",
+        status: "created",
+      })
+    ).toBe(true);
+  });
+
+  it("accepts an update frame carrying a projected SessionUpdate", () => {
+    expect(
+      isOpencodeChildUpdateNotification({
+        ...VALID_CHILD_PARAMS,
+        type: "update",
+        update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "hi" } },
+      })
+    ).toBe(true);
+  });
+
+  it.each([
+    ["params that are not an object", "ses_child"],
+    ["params that are null", null],
+    ["a missing root session id", { ...VALID_CHILD_PARAMS, rootSessionId: undefined }],
+    ["an empty child session id", { ...VALID_CHILD_PARAMS, childSessionId: "" }],
+    ["a missing parent session id", { ...VALID_CHILD_PARAMS, parentSessionId: undefined }],
+    ["a non-numeric depth", { ...VALID_CHILD_PARAMS, depth: "1" }],
+    ["a non-finite depth", { ...VALID_CHILD_PARAMS, depth: Number.NaN }],
+    ["a non-string title", { ...VALID_CHILD_PARAMS, title: 7 }],
+    ["an unknown frame type", { ...VALID_CHILD_PARAMS, type: "heartbeat" }],
+    ["a status frame without a status", { ...VALID_CHILD_PARAMS, type: "status" }],
+    ["an update frame without an update", { ...VALID_CHILD_PARAMS, type: "update" }],
+    [
+      "an update frame whose update has no kind",
+      { ...VALID_CHILD_PARAMS, type: "update", update: { content: {} } },
+    ],
+  ])("drops %s instead of routing it", (_label, params) => {
+    expect(isOpencodeChildUpdateNotification(params)).toBe(false);
+  });
+
+  it.each([
+    ["created", "created"],
+    ["running", "running"],
+    ["completed", "completed"],
+    ["failed", "failed"],
+    ["interrupted", "interrupted"],
+  ])("maps the wire status %s onto %s", (wire, expected) => {
+    expect(opencodeChildStatus(wire)).toBe(expected);
+  });
+
+  it("maps an unknown wire status onto null instead of guessing", () => {
+    expect(opencodeChildStatus("exploded")).toBeNull();
+  });
+
+  it("maps terminal statuses onto the task card's end statuses, an interrupted child reading stopped", () => {
+    expect(opencodeChildEndStatus("completed")).toBe("completed");
+    expect(opencodeChildEndStatus("failed")).toBe("failed");
+    expect(opencodeChildEndStatus("interrupted")).toBe("stopped");
+  });
+
+  it.each([["created"], ["running"]])(
+    "leaves the non-terminal status %s without an end status",
+    (status) => {
+      expect(opencodeChildEndStatus(status as "created")).toBeNull();
+    }
+  );
+};
+
 describe("wireTranslate", () => {
   describe("acpNotificationToEvents()", testAcpNotificationToEvents);
   describe("acpPermissionRequestToPrompt()", testAcpPermissionRequestToPrompt);
+  describe("opencode child-session protocol", testOpencodeChildProtocol);
 });
