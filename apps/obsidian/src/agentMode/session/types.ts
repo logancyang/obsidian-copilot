@@ -261,6 +261,11 @@ export type CompactionStatus = "in_progress" | "completed" | "failed" | "cancell
 
 export type CompactionTrigger = "manual" | "auto";
 
+export interface ProviderRetry {
+  attempt: number;
+  message: string;
+}
+
 export interface CompactionSnapshot {
   id: string;
   status: CompactionStatus;
@@ -279,6 +284,7 @@ export type SessionUpdate =
   | { sessionUpdate: "plan"; entries: AgentPlanEntry[] }
   | ({ sessionUpdate: "compaction" } & CompactionSnapshot)
   | { sessionUpdate: "session_info_update"; title?: string | null }
+  | { sessionUpdate: "provider_retry"; retry: ProviderRetry | null }
   | { sessionUpdate: "current_mode_update"; currentModeId: string }
   | { sessionUpdate: "config_option_update"; configOptions: BackendConfigOption[] }
   | { sessionUpdate: "state_changed"; state: BackendState }
@@ -599,6 +605,7 @@ export interface AgentChatMessage {
   content?: unknown[];
   turnStopReason?: StopReason;
   agentCancelCause?: AgentCancelCause;
+  providerRetry?: ProviderRetry;
   turnDurationMs?: number;
   fileChanges?: TurnFileChange[];
   toolsUsed?: readonly string[];

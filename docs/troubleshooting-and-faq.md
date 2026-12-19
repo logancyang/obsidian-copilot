@@ -71,6 +71,10 @@ Look for **Permission required** or **Question for you**. Review the inputs or d
 
 Permission choices depend on the active agent. **Stop** cancels the current reply and Claude's running subagents, including their unanswered requests. Review every persistent permission carefully.
 
+### A reply says “Retrying after an error from the model provider”
+
+OpenCode could not get an answer from the model's provider and is trying again. The message in quotes comes from the provider. For a local model, check that its server, such as Ollama, is running. Otherwise, click **Stop** and choose another model.
+
 ### You cannot switch agents in the current chat
 
 A chat keeps its original agent after work begins. Create an empty chat to choose another. Use **All chats** on the Copilot Chat home for earlier work.

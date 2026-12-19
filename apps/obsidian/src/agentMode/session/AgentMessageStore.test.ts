@@ -269,6 +269,22 @@ describe("AgentMessageStore", () => {
     });
   });
 
+  describe("setProviderRetry()", () => {
+    it("https://github.com/logancyang/obsidian-copilot/issues/4946 shows the latest retry on the message until it clears", () => {
+      const store = new AgentMessageStore();
+      const id = store.addMessage(placeholder());
+
+      store.setProviderRetry(id, { attempt: 2, message: "ECONNRESET" });
+      expect(store.getMessage(id)?.providerRetry).toEqual({ attempt: 2, message: "ECONNRESET" });
+
+      store.setProviderRetry(id, { attempt: 3, message: "ECONNREFUSED" });
+      expect(store.getMessage(id)?.providerRetry).toEqual({ attempt: 3, message: "ECONNREFUSED" });
+
+      store.setProviderRetry(id, null);
+      expect(store.getMessage(id)?.providerRetry).toBeUndefined();
+    });
+  });
+
   describe("upsertAgentPart()", () => {
     it("appends a new tool call by its id", () => {
       const store = new AgentMessageStore();

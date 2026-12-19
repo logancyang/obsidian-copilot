@@ -91,6 +91,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     parts,
     errorText,
     agentCancelCause,
+    providerRetry,
     fileChanges,
     memorySaves,
     onOpenFileChange,
@@ -103,6 +104,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     parts: unknown[];
     errorText?: string;
     agentCancelCause?: string;
+    providerRetry?: { message: string };
     fileChanges?: TurnFileChange[];
     memorySaves?: { byCall: ReadonlyMap<string, unknown> } | null;
     onOpenFileChange?: (change: TurnFileChange) => void;
@@ -130,6 +132,9 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
         {errorText ? <span data-testid="agent-trail-error">{errorText}</span> : null}
         {agentCancelCause ? (
           <span data-testid="agent-trail-cancel-cause">{agentCancelCause}</span>
+        ) : null}
+        {providerRetry ? (
+          <span data-testid="agent-trail-provider-retry">{providerRetry.message}</span>
         ) : null}
         {fileChanges?.map((change) => (
           <button key={change.path} type="button" onClick={() => onOpenFileChange?.(change)}>
@@ -719,6 +724,28 @@ describe("AgentChatMessages", () => {
       expect(screen.getByTestId("agent-trail-cancel-cause").textContent).toBe("unspecified");
       expect(mockSingleMessageRender).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ["running", true, undefined],
+      ["stopped", false, "cancelled" as const],
+    ])(
+      "https://github.com/logancyang/obsidian-copilot/issues/4946 hands a %s reply with no text or tool activity to the trail when its provider call is being retried, so the provider's error shows",
+      (_state, isLoading, turnStopReason) => {
+        renderMessages(
+          [
+            assistantMessage("retrying-1", 62_000, {
+              message: "",
+              turnStopReason,
+              providerRetry: { attempt: 2, message: "ECONNRESET" },
+            }),
+          ],
+          isLoading
+        );
+
+        expect(screen.getByTestId("agent-trail-provider-retry").textContent).toBe("ECONNRESET");
+        expect(mockSingleMessageRender).not.toHaveBeenCalled();
+      }
+    );
 
     it("keeps completed plain and structured turns mounted without rendering them again while the live turn streams https://github.com/logancyang/obsidian-copilot/issues/3343", () => {
       const user = assistantMessage("user-1", 1_000, {
