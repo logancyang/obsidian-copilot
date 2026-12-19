@@ -2573,7 +2573,7 @@ describe("AcpBackendProcess", () => {
         return events.filter((event) => event.update.sessionUpdate === kind);
       }
 
-      it("routes a child session's lifecycle and content into the dispatching tool call's task card", async () => {
+      it("routes a child session's lifecycle and content into the dispatching tool call's task card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -2653,7 +2653,7 @@ describe("AcpBackendProcess", () => {
         });
       });
 
-      it("gives two same-titled sibling children their own task cards in dispatch order", async () => {
+      it("gives two same-titled sibling children their own task cards in dispatch order (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -2738,7 +2738,7 @@ describe("AcpBackendProcess", () => {
         expect((content[1].update as { content: { text: string } }).content.text).toBe("B");
       });
 
-      it("buffers a child's frames until the mapping resolves and delivers them in wire order", async () => {
+      it("buffers a child's frames until the mapping resolves and delivers them in wire order (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -2796,7 +2796,7 @@ describe("AcpBackendProcess", () => {
         expect(order).toEqual(["task_started", "agent_message_chunk", "task_ended"]);
       });
 
-      it("keeps a settled card settled when frames arrive after the child's terminal status", async () => {
+      it("keeps a settled card settled when frames arrive after the child's terminal status (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -2845,7 +2845,7 @@ describe("AcpBackendProcess", () => {
         expect(content[0]).toEqual(expect.objectContaining({ taskToolCallId: "call_S" }));
       });
 
-      it("ends a cancelled child's card as stopped", async () => {
+      it("ends a cancelled child's card as stopped (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -2876,7 +2876,7 @@ describe("AcpBackendProcess", () => {
         });
       });
 
-      it("delivers a terminal outcome that arrives after interleaved parent activity", async () => {
+      it("delivers a terminal outcome that arrives after interleaved parent activity (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -2938,7 +2938,7 @@ describe("AcpBackendProcess", () => {
         expect(content[0]).toEqual(expect.objectContaining({ taskToolCallId: "call_B" }));
       });
 
-      it("folds a nested child into its parent's task card", async () => {
+      it("folds a nested child into its parent's task card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -2995,7 +2995,7 @@ describe("AcpBackendProcess", () => {
         expect(content[0]).toEqual(expect.objectContaining({ taskToolCallId: "call_A" }));
       });
 
-      it("drops a child frame whose owner session has no handler", async () => {
+      it("drops a child frame whose owner session has no handler (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const send = parentSend(backend);
 
@@ -3014,7 +3014,7 @@ describe("AcpBackendProcess", () => {
         expect(logWarn).toHaveBeenCalledWith(expect.stringContaining("no handler for ses_root"));
       });
 
-      it("sends the opencode child-session capability in initialize's capability metadata", async () => {
+      it("sends the opencode child-session capability in initialize's capability metadata (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = new AcpBackendProcess(
           buildApp(),
           buildStubBackend({ clientCapabilitiesMeta: { "opencode/child-session-updates": true } }),
