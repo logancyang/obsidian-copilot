@@ -1109,6 +1109,9 @@ export class AcpBackendProcess implements BackendProcess {
       }
       while (queue.length >= AcpBackendProcess.PENDING_UPDATE_LIMIT) {
         queue.shift();
+        logWarn(
+          `[AgentMode] evicting oldest child session update for ${frame.childSessionId}: unresolved buffer full, preserving terminal status`
+        );
       }
     }
     queue.push(frame);

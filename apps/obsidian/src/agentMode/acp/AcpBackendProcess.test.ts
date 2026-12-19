@@ -3156,6 +3156,7 @@ describe("AcpBackendProcess", () => {
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
         const send = parentSend(backend);
+        jest.mocked(logWarn).mockClear();
 
         // No description anywhere and a stream longer than the unresolved buffer: the terminal
         // status must survive the overflow, or the replay starts the card and never ends it.
@@ -3193,6 +3194,9 @@ describe("AcpBackendProcess", () => {
               status: "completed",
             }),
           })
+        );
+        expect(logWarn).toHaveBeenCalledWith(
+          expect.stringContaining("evicting oldest child session update")
         );
       });
 
