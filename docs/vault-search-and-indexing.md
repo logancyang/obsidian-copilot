@@ -20,11 +20,16 @@ Copilot Chat can combine three kinds of search:
 
 You can ask naturally, such as “Find everything I have written about memory consolidation,” or say “Use Miyo” when you want semantic search explicitly. Search results become context for the model you selected, so the model still receives the excerpts Copilot Chat uses in its answer.
 
-With **Semantic search for agents** on, agents run a Miyo search only when you ask about your notes, or what you wrote, saved, decided, or planned, such as “What did I write about closures?” or “Find my notes on the trip.” Each Miyo search runs alongside file search for exact names and terms. Agents answer general, coding, and outside questions without a Miyo search, and work on a note you attached or named directly.
+With **Semantic search for agents** on, agents run a Miyo search only when you ask about your notes, your past ChatGPT or Claude chats, or what you wrote, saved, decided, or planned, such as “What did I write about closures?” or “Find my notes on the trip.” Each Miyo search runs alongside file search for exact names and terms. Agents answer general, coding, and outside questions without a Miyo search, and work on a note you attached or named directly.
 
-Each Miyo search appears in the chat as a card with the query and, when available, how many notes it found, or why the search failed.
+You can also narrow a search, or skip the topic:
 
-Two settings in the Miyo tab shape each agent search. **Maximum results** sets the most notes one search returns, from 1 to 20; lower it if you use a local model with a small context window. **Search variants** sets how many rephrasings of the question a search can add, from 0 to 2.
+- **By date:** “What have I written about pricing this week?” or “What are my notes today?” Dates go by when a file was last modified, so a sync or script that rewrites a file also counts.
+- **By source:** “What did I discuss with ChatGPT about pricing?” or “Only check my own notes.” To search chats with **Current vault** selected, tick the chat folder under **Search scope**.
+
+Each Miyo search appears in the chat as a card with the query, if there is one, and, when available, how many notes it found, or why the search failed.
+
+Two settings in the Miyo tab shape each agent search. **Maximum results** sets the most notes one search returns, from 1 to 20; lower it if you use a local model with a small context window. A list of notes by date can hold more, since it has no excerpts; when it is cut short, the agent is told. **Search variants** sets how many rephrasings of the question a search can add, from 0 to 2.
 
 Links in the answer to notes Miyo found get a small Miyo logo.
 
