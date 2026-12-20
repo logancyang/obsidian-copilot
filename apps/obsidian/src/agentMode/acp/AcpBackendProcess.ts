@@ -818,6 +818,8 @@ export class AcpBackendProcess implements BackendProcess {
     this.childDescriptionQueue.length = 0;
     this.unresolvedChildUpdates.clear();
     this.startedChildTaskBySessionId.clear();
+    this.childParentBySessionId.clear();
+    this.recordedChildDescriptionCalls.clear();
     this.childTaskMetadataByCall.clear();
     if (this.process) {
       try {
@@ -1215,11 +1217,8 @@ export class AcpBackendProcess implements BackendProcess {
     queue.push(frame);
   }
 
-  // A child frame is delivered in wire order next to the parent's own updates. The first frame for
-  // a child (or a re-dispatch under a new tool call) synthesizes its task_started with the child's
-  // session id as the task id, a terminal status synthesizes task_ended, and content frames ride
-  // into the Task card as taskToolCallId-carrying events — the same wiring the Claude backend
-  // uses, unmodified. https://github.com/logancyang/obsidian-copilot/issues/5035
+  // Child frames reuse the Claude backend's task-card wiring so their activity stays ordered with the parent.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
   private routeChildUpdate(params: OpencodeChildUpdateNotification): void {
     // Every frame records its parent link so a deeper descendant can walk the chain up to the
     // nearest mapped ancestor. https://github.com/logancyang/obsidian-copilot/issues/5035

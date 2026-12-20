@@ -453,6 +453,68 @@ describe("AcpBackendProcess", () => {
       });
     });
 
+    describe("shutdown()", () => {
+      it("clears child-routing state so a restarted process can reuse a tool call (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = new AcpBackendProcess(
+          buildApp(),
+          buildStubBackend(),
+          "1.0.0",
+          buildStubDescriptor()
+        );
+        await backend.start();
+        backend.registerSessionHandler("ses_root", jest.fn());
+        const dispatch = {
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        } as const;
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: dispatch,
+        } as unknown as Parameters<VaultClient["sessionUpdate"]>[0]);
+
+        await backend.shutdown();
+        await backend.start();
+
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: dispatch,
+        } as unknown as Parameters<VaultClient["sessionUpdate"]>[0]);
+        const source = wireInbound();
+        source.enqueue({
+          jsonrpc: "2.0",
+          method: "opencode/session/child_update",
+          params: {
+            rootSessionId: "ses_root",
+            parentSessionId: "ses_root",
+            depth: 1,
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+        });
+        source.enqueue({ jsonrpc: "2.0", id: "child-ping", result: null });
+        await tapRead();
+
+        const started = handler.mock.calls
+          .map(([event]) => event)
+          .filter((event) => event.update.sessionUpdate === "task_started");
+        expect(started).toEqual([
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_child1",
+            }),
+          }),
+        ]);
+      });
+    });
+
     describe("registerSessionHandler()", () => {
       it("delivers a session update to the handler registered for that session and ignores updates for unknown sessions", async () => {
         const backend = new AcpBackendProcess(
