@@ -596,7 +596,36 @@ describe("AcpBackendProcess", () => {
         started = handler.mock.calls
           .map(([event]) => event)
           .filter((event) => event.update.sessionUpdate === "task_started");
+        expect(started).toHaveLength(0);
+
+        // The mapped ancestor owns the card's task identity, so the descendant waits for its own
+        // frame before folding into call_B's card. https://github.com/logancyang/obsidian-copilot/issues/5035
+        source.enqueue({
+          jsonrpc: "2.0",
+          method: "opencode/session/child_update",
+          params: {
+            rootSessionId: "ses_root",
+            parentSessionId: "ses_root",
+            depth: 1,
+            childSessionId: "ses_child2",
+            type: "status",
+            status: "created",
+          },
+        });
+        source.enqueue({ jsonrpc: "2.0", id: "third-ping", result: null });
+        await tapRead();
+
+        started = handler.mock.calls
+          .map(([event]) => event)
+          .filter((event) => event.update.sessionUpdate === "task_started");
         expect(started).toEqual([
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_B",
+              taskId: "ses_child2",
+            }),
+          }),
           expect.objectContaining({
             update: expect.objectContaining({
               sessionUpdate: "task_started",
@@ -2808,45 +2837,48 @@ describe("AcpBackendProcess", () => {
         });
       });
 
-      it("carries the dispatch prompt and agent type into the routed task card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
-        const backend = await startBackend();
-        const handler = jest.fn();
-        backend.registerSessionHandler("ses_root", handler);
-        const send = parentSend(backend);
+      it.each(["subagent_type", "agent"])(
+        "carries the dispatch prompt and %s into the routed task card (https://github.com/logancyang/obsidian-copilot/issues/5035)",
+        async (field) => {
+          const backend = await startBackend();
+          const handler = jest.fn();
+          backend.registerSessionHandler("ses_root", handler);
+          const send = parentSend(backend);
 
-        await send({
-          sessionUpdate: "tool_call",
-          toolCallId: "call_A",
-          title: "subagent",
-          rawInput: {
-            description: "Read notes",
-            prompt: "Read the architecture notes",
-            agent: "general",
-          },
-        });
-        await childFrames({
-          childSessionId: "ses_child1",
-          title: "Read notes",
-          type: "status",
-          status: "completed",
-        });
-
-        const started = eventsOfKind(taskEvents(handler), "task_started");
-        expect(started).toHaveLength(1);
-        expect(started[0]).toEqual(
-          expect.objectContaining({
-            sessionId: "ses_root",
-            update: expect.objectContaining({
-              sessionUpdate: "task_started",
-              toolCallId: "call_A",
-              taskId: "ses_child1",
+          await send({
+            sessionUpdate: "tool_call",
+            toolCallId: "call_A",
+            title: "subagent",
+            rawInput: {
               description: "Read notes",
               prompt: "Read the architecture notes",
-              subagentType: "general",
-            }),
-          })
-        );
-      });
+              [field]: "general",
+            },
+          });
+          await childFrames({
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "completed",
+          });
+
+          const started = eventsOfKind(taskEvents(handler), "task_started");
+          expect(started).toHaveLength(1);
+          expect(started[0]).toEqual(
+            expect.objectContaining({
+              sessionId: "ses_root",
+              update: expect.objectContaining({
+                sessionUpdate: "task_started",
+                toolCallId: "call_A",
+                taskId: "ses_child1",
+                description: "Read notes",
+                prompt: "Read the architecture notes",
+                subagentType: "general",
+              }),
+            })
+          );
+        }
+      );
 
       it("applies backend tool enrichment to a child's tool calls (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const uses = { calls: [{ name: "everything_echo", args: { message: "hello" } }] };
@@ -3461,7 +3493,7 @@ describe("AcpBackendProcess", () => {
             sessionID: "ses_child1",
             description: "Read notes again",
             prompt: "Re-read the notes",
-            agent: "explore",
+            subagent_type: "explore",
           },
         });
         await childFrames({
@@ -3684,11 +3716,26 @@ describe("AcpBackendProcess", () => {
           type: "status",
           status: "running",
         });
+        // The resumed ancestor has not started its card yet, so the descendant frame is held
+        // instead of claiming the resuming call's card with its own task id.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        expect(
+          eventsOfKind(taskEvents(handler), "task_started").map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_A", "call_A"]);
+
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes again",
+          type: "status",
+          status: "running",
+        });
 
         const events = taskEvents(handler);
         const started = eventsOfKind(events, "task_started");
         const ended = eventsOfKind(events, "task_ended");
-        expect(started).toHaveLength(3);
+        expect(started).toHaveLength(4);
         expect(started[0]).toEqual(
           expect.objectContaining({
             update: expect.objectContaining({
@@ -3709,11 +3756,23 @@ describe("AcpBackendProcess", () => {
           expect.objectContaining({
             update: expect.objectContaining({
               toolCallId: "call_R",
+              taskId: "ses_child1",
+            }),
+          })
+        );
+        expect(started[3]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              toolCallId: "call_R",
               taskId: "ses_child2",
             }),
           })
         );
         expect(ended).toEqual([
+          {
+            sessionId: "ses_root",
+            update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "stopped" },
+          },
           {
             sessionId: "ses_root",
             update: { sessionUpdate: "task_ended", taskId: "ses_child2", status: "stopped" },
@@ -3723,7 +3782,14 @@ describe("AcpBackendProcess", () => {
           events
             .map((event) => event.update.sessionUpdate)
             .filter((kind) => kind.startsWith("task_"))
-        ).toEqual(["task_started", "task_started", "task_ended", "task_started"]);
+        ).toEqual([
+          "task_started",
+          "task_started",
+          "task_ended",
+          "task_started",
+          "task_ended",
+          "task_started",
+        ]);
       });
 
       it("queues a description only for an actual subagent dispatch, so a described command never captures a Task's child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
@@ -3873,9 +3939,24 @@ describe("AcpBackendProcess", () => {
           status: "completed",
           rawOutput: { metadata: { sessionID: "ses_childA" } },
         });
+        // The direct child owns call_A's card, so the buffered descendant waits for it to start.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        await childFrames({
+          childSessionId: "ses_childA",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
         const startedAfterA = eventsOfKind(taskEvents(handler), "task_started");
-        expect(startedAfterA).toHaveLength(1);
+        expect(startedAfterA).toHaveLength(2);
         expect(startedAfterA[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_A", taskId: "ses_childA" }),
+          })
+        );
+        expect(startedAfterA[1]).toEqual(
           expect.objectContaining({
             update: expect.objectContaining({ toolCallId: "call_A", taskId: "ses_nested" }),
           })
@@ -3888,8 +3969,8 @@ describe("AcpBackendProcess", () => {
           update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "B" } },
         });
         const started = eventsOfKind(taskEvents(handler), "task_started");
-        expect(started).toHaveLength(2);
-        expect(started[1]).toEqual(
+        expect(started).toHaveLength(3);
+        expect(started[2]).toEqual(
           expect.objectContaining({
             update: expect.objectContaining({ toolCallId: "call_B", taskId: "ses_childB" }),
           })
@@ -3939,9 +4020,22 @@ describe("AcpBackendProcess", () => {
           status: "completed",
           rawOutput: { metadata: { sessionID: "ses_childA" } },
         });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        await childFrames({
+          childSessionId: "ses_childA",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
         const startedAfterA = eventsOfKind(taskEvents(handler), "task_started");
-        expect(startedAfterA).toHaveLength(1);
+        expect(startedAfterA).toHaveLength(2);
         expect(startedAfterA[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_A", taskId: "ses_childA" }),
+          })
+        );
+        expect(startedAfterA[1]).toEqual(
           expect.objectContaining({
             update: expect.objectContaining({ toolCallId: "call_A", taskId: "ses_nested" }),
           })
@@ -3954,8 +4048,8 @@ describe("AcpBackendProcess", () => {
           update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "B" } },
         });
         const started = eventsOfKind(taskEvents(handler), "task_started");
-        expect(started).toHaveLength(2);
-        expect(started[1]).toEqual(
+        expect(started).toHaveLength(3);
+        expect(started[2]).toEqual(
           expect.objectContaining({
             update: expect.objectContaining({ toolCallId: "call_B", taskId: "ses_childB" }),
           })

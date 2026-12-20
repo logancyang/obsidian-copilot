@@ -1,4 +1,5 @@
-import type { AgentChatMessage } from "@/agentMode/session/types";
+import { AgentSession, type AgentTask } from "@/agentMode/session/AgentSession";
+import type { AgentChatMessage, BackendProcess, SessionEvent } from "@/agentMode/session/types";
 import { TaskOutputReaderContext } from "@/agentMode/ui/hooks/useTaskOutputTail";
 import {
   COMMAND_OUTPUT_MAX_BYTES,
@@ -53,6 +54,68 @@ const SUBAGENT_MESSAGES: AgentChatMessage[] = [
     ],
   },
 ];
+
+// Feed the exact task-card and routed-content frames OpenCode child sessions produce, then read the
+// task and messages the session keeps for that launching call.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+function routedOpenCodeTask(): { task: AgentTask; messages: readonly AgentChatMessage[] } {
+  let handler!: (event: SessionEvent) => void;
+  const backend = {
+    isRunning: () => true,
+    onExit: () => () => undefined,
+    registerSessionHandler: (_sessionId: string, registered: (event: SessionEvent) => void) => {
+      handler = registered;
+      return () => undefined;
+    },
+  } as unknown as BackendProcess;
+  const session = new AgentSession({
+    backend,
+    backendSessionId: "ses_root",
+    internalId: "opencode-subagent",
+    backendId: "opencode",
+  });
+  session.completeResume({ model: null, mode: null });
+  handler({
+    sessionId: "ses_root",
+    update: {
+      sessionUpdate: "task_started",
+      toolCallId: "call_A",
+      taskId: "ses_child1",
+      kind: "subagent",
+      description: "Read notes",
+      prompt: "Read the architecture notes",
+      subagentType: "general",
+    },
+  });
+  handler({
+    sessionId: "ses_root",
+    update: {
+      sessionUpdate: "tool_call",
+      toolCallId: "tool-1",
+      title: "Read notes.md",
+      kind: "read",
+      status: "completed",
+    },
+    taskToolCallId: "call_A",
+  });
+  handler({
+    sessionId: "ses_root",
+    update: {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Welcome.md has 9 words." },
+    },
+    taskToolCallId: "call_A",
+  });
+  handler({
+    sessionId: "ses_root",
+    update: {
+      sessionUpdate: "task_ended",
+      taskId: "ses_child1",
+      status: "completed",
+    },
+  });
+  return { task: session.getTasks()[0], messages: session.getTaskMessages("call_A") };
+}
 
 function renderDetail(
   props: Partial<React.ComponentProps<typeof TaskDetailView>>,
@@ -125,6 +188,18 @@ describe("TaskDetailView", () => {
     );
     expect(screen.getByTestId("trail").getAttribute("data-streaming")).toBe("true");
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it(`shows an OpenCode subagent's prompt, its steps, and its answer when its routed frames open it (https://github.com/logancyang/obsidian-copilot/issues/5035)`, () => {
+    const { task, messages } = routedOpenCodeTask();
+
+    renderDetail({ task, messages });
+
+    expect(screen.getByText("Read notes")).toBeTruthy();
+    expect(screen.getByText("general")).toBeTruthy();
+    expect(screen.getByText("Completed").classList.contains("tw-sr-only")).toBe(true);
+    expect(screen.getByTestId("message-user").textContent).toBe("Read the architecture notes");
+    expect(screen.getByTestId("trail").textContent).toBe("Read notes.md | Welcome.md has 9 words.");
   });
 
   it(`stays open when its subagent ends and shows the final status by its check (${ISSUE_749})`, () => {

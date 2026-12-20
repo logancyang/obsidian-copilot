@@ -142,6 +142,11 @@ interface ChildTaskMapping {
   authoritative?: boolean;
 }
 
+interface ResolvedChildTaskMapping {
+  mapping: ChildTaskMapping;
+  mappedSessionId: string;
+}
+
 interface ChildDescriptionEntry extends ChildTaskMapping {
   description: string;
 }
@@ -970,7 +975,6 @@ export class AcpBackendProcess implements BackendProcess {
     const rawInput = update.rawInput as {
       description?: unknown;
       prompt?: unknown;
-      agent?: unknown;
       sessionID?: unknown;
     } | null;
     // The Task card displays the dispatch prompt and agent type, so retain them by owning call
@@ -1041,6 +1045,7 @@ export class AcpBackendProcess implements BackendProcess {
     const fields = rawInput as {
       description?: unknown;
       prompt?: unknown;
+      subagent_type?: unknown;
       agent?: unknown;
     } | null;
     const description =
@@ -1051,9 +1056,13 @@ export class AcpBackendProcess implements BackendProcess {
       typeof fields?.prompt === "string" && fields.prompt.trim().length > 0
         ? fields.prompt
         : undefined;
+    const subagentTypeCandidate =
+      typeof fields?.subagent_type === "string" && fields.subagent_type.trim().length > 0
+        ? fields.subagent_type
+        : fields?.agent;
     const subagentType =
-      typeof fields?.agent === "string" && fields.agent.trim().length > 0
-        ? fields.agent
+      typeof subagentTypeCandidate === "string" && subagentTypeCandidate.trim().length > 0
+        ? subagentTypeCandidate
         : undefined;
     if (!description && !prompt && !subagentType) return;
     let byCall = this.childTaskMetadataByCall.get(sessionId);
@@ -1091,18 +1100,20 @@ export class AcpBackendProcess implements BackendProcess {
   // Resolution order: an authoritative child mapping; a mapped ancestor; then a direct child's
   // provisional title match. A title mapping yields to a re-dispatched ancestor so descendants move with it.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
-  private resolveChildTaskMapping(frame: OpencodeChildUpdateNotification): ChildTaskMapping | null {
+  private resolveChildTaskMapping(
+    frame: OpencodeChildUpdateNotification
+  ): ResolvedChildTaskMapping | null {
     const direct = this.childTaskBySessionId.get(frame.childSessionId);
-    if (direct?.authoritative) return direct;
+    if (direct?.authoritative) return { mapping: direct, mappedSessionId: frame.childSessionId };
     const visited = new Set<string>();
     let ancestorSessionId: string | undefined = frame.parentSessionId;
     while (ancestorSessionId && !visited.has(ancestorSessionId)) {
       visited.add(ancestorSessionId);
       const ancestor = this.childTaskBySessionId.get(ancestorSessionId);
-      if (ancestor) return ancestor;
+      if (ancestor) return { mapping: ancestor, mappedSessionId: ancestorSessionId };
       ancestorSessionId = this.childParentBySessionId.get(ancestorSessionId);
     }
-    if (direct) return direct;
+    if (direct) return { mapping: direct, mappedSessionId: frame.childSessionId };
     const title = frame.title;
     if (frame.depth === 1 && title) {
       const candidates = this.childDescriptionQueue.filter(
@@ -1133,7 +1144,7 @@ export class AcpBackendProcess implements BackendProcess {
             authoritative: false,
           };
           this.childTaskBySessionId.set(frame.childSessionId, mapping);
-          return mapping;
+          return { mapping, mappedSessionId: frame.childSessionId };
         }
       }
     }
@@ -1242,8 +1253,20 @@ export class AcpBackendProcess implements BackendProcess {
   }
 
   private dispatchChildUpdate(frame: OpencodeChildUpdateNotification): void {
-    const mapping = this.resolveChildTaskMapping(frame);
-    if (!mapping) {
+    const resolved = this.resolveChildTaskMapping(frame);
+    if (!resolved) {
+      this.bufferUnresolvedChildUpdate(frame);
+      return;
+    }
+    const { mapping, mappedSessionId } = resolved;
+    // A descendant's frames fold into its mapped ancestor's card, so they must not start that
+    // card first: the direct child owns the card's task identity. Hold them until the mapped
+    // ancestor session itself starts on this mapping.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    if (
+      mappedSessionId !== frame.childSessionId &&
+      this.startedChildTaskBySessionId.get(mappedSessionId) !== mapping.toolCallId
+    ) {
       this.bufferUnresolvedChildUpdate(frame);
       return;
     }
