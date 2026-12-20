@@ -139,6 +139,7 @@ interface SessionWireState {
 interface ChildTaskMapping {
   toolCallId: string;
   ownerSessionId: SessionId;
+  authoritative?: boolean;
 }
 
 interface ChildDescriptionEntry extends ChildTaskMapping {
@@ -981,7 +982,11 @@ export class AcpBackendProcess implements BackendProcess {
     const childSessionId = (update.rawOutput as { metadata?: { sessionID?: unknown } } | null)
       ?.metadata?.sessionID;
     if (typeof childSessionId === "string" && childSessionId.length > 0) {
-      this.childTaskBySessionId.set(childSessionId, { toolCallId, ownerSessionId: sessionId });
+      this.childTaskBySessionId.set(childSessionId, {
+        toolCallId,
+        ownerSessionId: sessionId,
+        authoritative: true,
+      });
       this.discardQueuedChildDescription(sessionId, toolCallId);
       this.flushUnresolvedChildUpdates(childSessionId);
       return;
@@ -992,7 +997,11 @@ export class AcpBackendProcess implements BackendProcess {
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const addressedSessionId = rawInput?.sessionID;
     if (typeof addressedSessionId === "string" && addressedSessionId.length > 0) {
-      this.childTaskBySessionId.set(addressedSessionId, { toolCallId, ownerSessionId: sessionId });
+      this.childTaskBySessionId.set(addressedSessionId, {
+        toolCallId,
+        ownerSessionId: sessionId,
+        authoritative: true,
+      });
       this.discardQueuedChildDescription(sessionId, toolCallId);
       this.flushUnresolvedChildUpdates(addressedSessionId);
       return;
@@ -1072,15 +1081,12 @@ export class AcpBackendProcess implements BackendProcess {
     }
   }
 
-  // Resolution order: the child's own dispatching tool call; a nested child (a subagent of a
-  // subagent) folds into its parent's Task card by walking the recorded parent chain through the
-  // live mappings, so a re-dispatched ancestor moves its descendants instead of pinning them to
-  // a stale card; the title fallback matches a queued dispatching description against the
-  // child's wire title.
+  // Resolution order: an authoritative child mapping; a mapped ancestor; then a provisional
+  // title match. A title mapping yields to a re-dispatched ancestor so descendants move with it.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private resolveChildTaskMapping(frame: OpencodeChildUpdateNotification): ChildTaskMapping | null {
     const direct = this.childTaskBySessionId.get(frame.childSessionId);
-    if (direct) return direct;
+    if (direct?.authoritative) return direct;
     const visited = new Set<string>();
     let ancestorSessionId: string | undefined = frame.parentSessionId;
     while (ancestorSessionId && !visited.has(ancestorSessionId)) {
@@ -1089,6 +1095,7 @@ export class AcpBackendProcess implements BackendProcess {
       if (ancestor) return ancestor;
       ancestorSessionId = this.childParentBySessionId.get(ancestorSessionId);
     }
+    if (direct) return direct;
     const title = frame.title;
     if (title) {
       const candidates = this.childDescriptionQueue.filter(
@@ -1113,6 +1120,7 @@ export class AcpBackendProcess implements BackendProcess {
           const mapping: ChildTaskMapping = {
             toolCallId: entry.toolCallId,
             ownerSessionId: entry.ownerSessionId,
+            authoritative: false,
           };
           this.childTaskBySessionId.set(frame.childSessionId, mapping);
           return mapping;
@@ -1127,13 +1135,12 @@ export class AcpBackendProcess implements BackendProcess {
     if (!queued) return;
     for (const frame of queued) this.dispatchChildUpdate(frame);
     // A nested child buffered behind this one resolves through the parent map now that this child
-    // has a Task card of its own. https://github.com/logancyang/obsidian-copilot/issues/5035
+    // has a Task card of its own; recursing carries the same drain to deeper descendants.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
     for (const [nestedId, frames] of [...this.unresolvedChildUpdates]) {
       if (!this.unresolvedChildUpdates.has(nestedId)) continue;
       if (frames[frames.length - 1]?.parentSessionId !== childSessionId) continue;
-      const nested = this.takeUnresolvedChildUpdates(nestedId);
-      if (!nested) continue;
-      for (const frame of nested) this.dispatchChildUpdate(frame);
+      this.flushUnresolvedChildUpdates(nestedId);
     }
   }
 
@@ -1165,6 +1172,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.childTaskBySessionId.set(childSessionId, {
         toolCallId: entry.toolCallId,
         ownerSessionId: entry.ownerSessionId,
+        authoritative: false,
       });
       this.flushUnresolvedChildUpdates(childSessionId);
     }

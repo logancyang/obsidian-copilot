@@ -3451,6 +3451,121 @@ describe("AcpBackendProcess", () => {
         );
       });
 
+      it("moves every descendant buffered before its ancestor mapping into the resolved cards (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await childFrames(
+          {
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+          {
+            childSessionId: "ses_child2",
+            parentSessionId: "ses_child1",
+            depth: 2,
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+          {
+            childSessionId: "ses_child3",
+            parentSessionId: "ses_child2",
+            depth: 3,
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          }
+        );
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(3);
+        expect(started.map((event) => (event.update as { taskId?: string }).taskId)).toEqual([
+          "ses_child1",
+          "ses_child2",
+          "ses_child3",
+        ]);
+      });
+
+      it("moves a title-mapped descendant to the resumed ancestor card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await childFrames({
+          childSessionId: "ses_child2",
+          parentSessionId: "ses_child1",
+          depth: 2,
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_R",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1", description: "Read notes again" },
+        });
+        await childFrames({
+          childSessionId: "ses_child2",
+          parentSessionId: "ses_child1",
+          depth: 2,
+          title: "Read notes again",
+          type: "status",
+          status: "running",
+        });
+
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(3);
+        expect(started[1]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              toolCallId: "call_R",
+              taskId: "ses_child1",
+            }),
+          })
+        );
+        expect(started[2]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              toolCallId: "call_R",
+              taskId: "ses_child2",
+            }),
+          })
+        );
+      });
+
       it("queues a description only for an actual subagent dispatch, so a described command never captures a Task's child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
