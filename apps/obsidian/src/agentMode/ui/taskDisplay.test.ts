@@ -74,6 +74,21 @@ describe("taskDisplay", () => {
       });
     });
 
+    it(`recognises a task naming the resolved id behind the chat's aliased selection (${ISSUE_5049})`, () => {
+      expect(
+        taskModelAttribution(makeTask({ model: "claude-sonnet-4-5" }), {
+          baseModelId: "sonnet",
+          displayName: "Sonnet 4.5",
+          effort: "high",
+          resolvedModelId: "claude-sonnet-4-5",
+        })
+      ).toEqual({
+        baseModelId: "claude-sonnet-4-5",
+        displayName: "Sonnet 4.5",
+        effort: "high",
+      });
+    });
+
     it(`shows a task's other model by its own id and never borrows the chat's effort for it (${ISSUE_5049})`, () => {
       expect(taskModelAttribution(makeTask({ model: "gpt-5" }), CHAT_MODEL)).toEqual({
         baseModelId: "gpt-5",

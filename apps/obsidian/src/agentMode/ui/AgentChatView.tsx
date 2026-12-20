@@ -355,10 +355,13 @@ export function AgentChatView({
   const modelState = backend.getBackendState()?.model;
   const selectedModelId = modelState?.current?.baseModelId;
   const selectedEffort = modelState?.current?.effort ?? null;
-  const selectedModelName = selectedModelId
-    ? (modelState?.availableModels.find((model) => model.baseModelId === selectedModelId)?.name ??
-      selectedModelId)
-    : null;
+  const selectedEntry = selectedModelId
+    ? modelState?.availableModels.find((model) => model.baseModelId === selectedModelId)
+    : undefined;
+  const selectedModelName = selectedEntry?.name ?? selectedModelId ?? null;
+  // A Claude selection is held as its alias while the agent's own frames name the resolved id.
+  // https://github.com/logancyang/obsidian-copilot/issues/5049
+  const selectedResolvedId = selectedEntry?.resolvedModelId;
   const currentModel = useMemo(
     () =>
       selectedModelId && selectedModelName
@@ -366,9 +369,10 @@ export function AgentChatView({
             baseModelId: selectedModelId,
             displayName: selectedModelName,
             effort: selectedEffort,
+            resolvedModelId: selectedResolvedId,
           }
         : null,
-    [selectedModelId, selectedModelName, selectedEffort]
+    [selectedModelId, selectedModelName, selectedEffort, selectedResolvedId]
   );
   const runningAgents = chatRunningAgents({
     messages,

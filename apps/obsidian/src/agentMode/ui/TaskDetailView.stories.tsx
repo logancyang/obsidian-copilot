@@ -226,9 +226,10 @@ export const SubagentNamingTheChatModel: StoryObj<Props> = {
         tasks={[task]}
         openTask={NO_OP}
         currentModel={{
-          baseModelId: "claude-sonnet-4-5",
+          baseModelId: "sonnet",
           displayName: "Sonnet 4.5",
           effort: "high",
+          resolvedModelId: "claude-sonnet-4-5",
         }}
       >
         <Demo {...args} task={task} />

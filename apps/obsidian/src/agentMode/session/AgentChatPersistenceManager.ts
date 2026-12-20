@@ -90,7 +90,7 @@ interface SavedMessageData {
   // Each @-mentioned agent's run comes back with the chat only from its note; master and a build without custom agents ignore the key.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/944
   teammateMentions?: unknown;
-  // A reopened chat otherwise labels an older reply with the model now selected. https://github.com/logancyang/obsidian-copilot/issues/5049
+  // The model selected when a chat is reopened is not the model that produced its older replies, so each reply keeps its own. https://github.com/logancyang/obsidian-copilot/issues/5049
   modelAttribution?: {
     baseModelId: string;
     displayName: string;

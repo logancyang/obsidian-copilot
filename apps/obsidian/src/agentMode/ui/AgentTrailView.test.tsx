@@ -281,6 +281,23 @@ describe("AgentTrail", () => {
     expect(screen.getByText("Sonnet · high")).toBeTruthy();
   });
 
+  it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows a model label on an untimed reply with nothing to copy", () => {
+    renderTrail({
+      parts: [],
+      responseText: "",
+      turnStopReason: "end_turn",
+      timestampMs: SENT_AT,
+      modelAttribution: {
+        baseModelId: "sonnet",
+        displayName: "Sonnet",
+        effort: "high",
+      },
+    });
+
+    expect(screen.getByText("Sonnet · high")).toBeTruthy();
+    expect(screen.queryByText("Worked for")).toBeNull();
+  });
+
   it("keeps research inline while showing a non-collapsible completed duration", () => {
     renderTrail({
       parts: [

@@ -585,6 +585,24 @@ describe("AgentChatMessages", () => {
       );
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows a model label on a plain reply whose turn was never timed", () => {
+      renderMessages(
+        [
+          assistantMessage("answer-1", 62_000, {
+            modelAttribution: {
+              baseModelId: "sonnet",
+              displayName: "Sonnet",
+              effort: "high",
+            },
+          }),
+        ],
+        false
+      );
+
+      expect(screen.getByText("Sonnet · high")).toBeTruthy();
+      expect(screen.queryByText("Worked for")).toBeNull();
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 gives a response of one reply one row, on that reply, with its text and its Worked for", () => {
       renderMessages(
         [

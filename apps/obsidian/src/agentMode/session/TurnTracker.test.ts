@@ -1080,6 +1080,24 @@ describe("TurnTracker", () => {
         });
       });
 
+      it("https://github.com/logancyang/obsidian-copilot/issues/5049 reads the model before the turn's file capture, so a switch during that capture cannot label the reply", async () => {
+        const { deps, tracker } = setup();
+        deps.captureFileChanges.mockImplementation(async () => {
+          deps.modelAttribution.mockReturnValue({
+            baseModelId: "opus",
+            displayName: "Opus",
+            effort: "medium",
+          });
+          return false;
+        });
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+        await outcome;
+
+        expect(deps.store.getMessage(replyId)?.modelAttribution).toBeUndefined();
+      });
+
       it("keeps a prompt the agent has not taken waiting for the turn that answers it", async () => {
         const { deps, tracker } = setup();
         const { outcome } = runningTurn(tracker, "p1", "t1");
