@@ -111,7 +111,7 @@ export const OpencodeBackendDescriptor: BackendDescriptor = {
 
   getBlockedModels: opencodeBlockedModels,
 
-  // OpenCode 2.2.7 stores an "always" reply as a saved rule for its project folder.
+  // OpenCode 2.6.5 stores an "always" reply as a saved rule for its project folder.
   // https://github.com/logancyang/obsidian-copilot/issues/2889
   presentPermissionOption(option: PermissionOption): PermissionOption {
     if (option.kind !== "allow_always") return option;

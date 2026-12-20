@@ -71,14 +71,14 @@ const issue = "https://github.com/Brevilabs/obsidian-copilot-private/issues/530"
     fs.rmSync(root, { recursive: true, force: true });
   });
   describe("install()", () => {
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/625 installs OpenCode 2.2.7 and selects it when no version is requested", async () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/625 installs OpenCode 2.6.5 and selects it when no version is requested", async () => {
       jest.mocked(npmPackage.extractNpmBinary).mockImplementation(async (_archive, destination) => {
-        fs.writeFileSync(destination, `#!${process.execPath}\nprocess.stdout.write("2.2.7");\n`);
+        fs.writeFileSync(destination, `#!${process.execPath}\nprocess.stdout.write("2.6.5");\n`);
       });
       const result = await manager.install();
-      expect(result.version).toBe("2.2.7");
+      expect(result.version).toBe("2.6.5");
       expect(npmPackage.resolveNpmAsset).toHaveBeenCalledWith(
-        "2.2.7",
+        "2.6.5",
         ["opencode-darwin-arm64"],
         expect.any(AbortSignal)
       );
