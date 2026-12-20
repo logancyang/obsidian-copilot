@@ -472,7 +472,7 @@ describe("AcpBackendProcess", () => {
         await getVaultClient(backend).sessionUpdate({
           sessionId: "ses_root",
           update: dispatch,
-        } as unknown as Parameters<VaultClient["sessionUpdate"]>[0]);
+        });
 
         await backend.shutdown();
         await backend.start();
@@ -482,7 +482,7 @@ describe("AcpBackendProcess", () => {
         await getVaultClient(backend).sessionUpdate({
           sessionId: "ses_root",
           update: dispatch,
-        } as unknown as Parameters<VaultClient["sessionUpdate"]>[0]);
+        });
         const source = wireInbound();
         source.enqueue({
           jsonrpc: "2.0",
