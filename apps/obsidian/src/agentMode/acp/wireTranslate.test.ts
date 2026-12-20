@@ -3,6 +3,7 @@ import type { PermissionOption } from "@/agentMode/session/types";
 import {
   acpNotificationToEvents,
   acpPermissionRequestToPrompt,
+  acpUpdateToSessionUpdate,
   isOpencodeChildUpdateNotification,
   opencodeChildEndStatus,
   opencodeChildStatus,
@@ -12,6 +13,10 @@ const SESSION_ID = "sess-1";
 
 function notification(update: Record<string, unknown>): SessionNotification {
   return { sessionId: SESSION_ID, update } as unknown as SessionNotification;
+}
+
+function update(update: Record<string, unknown>): SessionNotification["update"] {
+  return update as SessionNotification["update"];
 }
 
 function opencodeMarker(
@@ -749,6 +754,53 @@ const testIsOpencodeChildUpdateNotification = () => {
 };
 
 // https://github.com/logancyang/obsidian-copilot/issues/5035
+const testAcpUpdateToSessionUpdate = () => {
+  it("normalizes an agent message chunk while preserving its content and message id (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      acpUpdateToSessionUpdate(
+        update({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "hi" },
+          messageId: "msg-1",
+        }),
+        "manual"
+      )
+    ).toEqual({
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "hi" },
+      messageId: "msg-1",
+    });
+  });
+
+  it("normalizes plan entries without changing their content, priority, or status (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      acpUpdateToSessionUpdate(
+        update({
+          sessionUpdate: "plan",
+          entries: [
+            { content: "Draft the haiku", priority: "high", status: "in_progress" },
+            { content: "Review the draft", priority: "medium", status: "pending" },
+          ],
+        }),
+        "manual"
+      )
+    ).toEqual({
+      sessionUpdate: "plan",
+      entries: [
+        { content: "Draft the haiku", priority: "high", status: "in_progress" },
+        { content: "Review the draft", priority: "medium", status: "pending" },
+      ],
+    });
+  });
+
+  it("drops an unknown update kind instead of turning it into another visible event (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      acpUpdateToSessionUpdate(update({ sessionUpdate: "future_update" }), "manual")
+    ).toBeNull();
+  });
+};
+
+// https://github.com/logancyang/obsidian-copilot/issues/5035
 const testOpencodeChildStatus = () => {
   it.each([
     ["created", "created"],
@@ -787,6 +839,7 @@ const testOpencodeChildEndStatus = () => {
 describe("wireTranslate", () => {
   describe("acpNotificationToEvents()", testAcpNotificationToEvents);
   describe("acpPermissionRequestToPrompt()", testAcpPermissionRequestToPrompt);
+  describe("acpUpdateToSessionUpdate()", testAcpUpdateToSessionUpdate);
   describe("isOpencodeChildUpdateNotification()", testIsOpencodeChildUpdateNotification);
   describe("opencodeChildStatus()", testOpencodeChildStatus);
   describe("opencodeChildEndStatus()", testOpencodeChildEndStatus);

@@ -147,6 +147,7 @@ interface ChildDescriptionEntry extends ChildTaskMapping {
 }
 
 interface ChildTaskDispatchMetadata {
+  description?: string;
   prompt?: string;
   subagentType?: string;
 }
@@ -1029,15 +1030,23 @@ export class AcpBackendProcess implements BackendProcess {
     this.flushUnresolvedChildUpdatesByTitle();
   }
 
-  // The dispatching call carries the prompt and agent type the Task card displays. Keep them
-  // keyed by the owning session and tool call so the synthetic task_started can include them.
+  // The dispatching call carries the task description, prompt, and agent type the Task card
+  // displays. Keep them keyed by the owning session and tool call for the synthetic start.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private recordChildTaskMetadata(
     sessionId: SessionId,
     toolCallId: string,
     rawInput: unknown
   ): void {
-    const fields = rawInput as { prompt?: unknown; agent?: unknown } | null;
+    const fields = rawInput as {
+      description?: unknown;
+      prompt?: unknown;
+      agent?: unknown;
+    } | null;
+    const description =
+      typeof fields?.description === "string" && fields.description.trim().length > 0
+        ? fields.description
+        : undefined;
     const prompt =
       typeof fields?.prompt === "string" && fields.prompt.trim().length > 0
         ? fields.prompt
@@ -1046,7 +1055,7 @@ export class AcpBackendProcess implements BackendProcess {
       typeof fields?.agent === "string" && fields.agent.trim().length > 0
         ? fields.agent
         : undefined;
-    if (!prompt && !subagentType) return;
+    if (!description && !prompt && !subagentType) return;
     let byCall = this.childTaskMetadataByCall.get(sessionId);
     if (!byCall) {
       byCall = new Map();
@@ -1054,6 +1063,7 @@ export class AcpBackendProcess implements BackendProcess {
     }
     const existing = byCall.get(toolCallId);
     byCall.set(toolCallId, {
+      description: description ?? existing?.description,
       prompt: prompt ?? existing?.prompt,
       subagentType: subagentType ?? existing?.subagentType,
     });
@@ -1078,8 +1088,8 @@ export class AcpBackendProcess implements BackendProcess {
     }
   }
 
-  // Resolution order: an authoritative child mapping; a mapped ancestor; then a provisional
-  // title match. A title mapping yields to a re-dispatched ancestor so descendants move with it.
+  // Resolution order: an authoritative child mapping; a mapped ancestor; then a direct child's
+  // provisional title match. A title mapping yields to a re-dispatched ancestor so descendants move with it.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private resolveChildTaskMapping(frame: OpencodeChildUpdateNotification): ChildTaskMapping | null {
     const direct = this.childTaskBySessionId.get(frame.childSessionId);
@@ -1094,7 +1104,7 @@ export class AcpBackendProcess implements BackendProcess {
     }
     if (direct) return direct;
     const title = frame.title;
-    if (title) {
+    if (frame.depth === 1 && title) {
       const candidates = this.childDescriptionQueue.filter(
         (entry) => entry.description === title && entry.ownerSessionId === frame.rootSessionId
       );
@@ -1102,10 +1112,13 @@ export class AcpBackendProcess implements BackendProcess {
         ([childSessionId, queued]) =>
           childSessionId !== frame.childSessionId &&
           queued.some(
-            (buffered) => buffered.title === title && buffered.rootSessionId === frame.rootSessionId
+            (buffered) =>
+              buffered.depth === 1 &&
+              buffered.title === title &&
+              buffered.rootSessionId === frame.rootSessionId
           )
       );
-      // A title shared by several pending dispatches, or by another buffered child, cannot
+      // A title shared by several pending dispatches, or by another buffered direct child, cannot
       // identify this child. Defer it for the dispatching calls' authoritative result metadata
       // instead of consuming whichever same-titled entry happens to be first.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
@@ -1128,8 +1141,7 @@ export class AcpBackendProcess implements BackendProcess {
   }
 
   private flushUnresolvedChildUpdates(childSessionId: string): void {
-    const queued = this.takeUnresolvedChildUpdates(childSessionId);
-    if (!queued) return;
+    const queued = this.takeUnresolvedChildUpdates(childSessionId) ?? [];
     for (const frame of queued) this.dispatchChildUpdate(frame);
     // A nested child buffered behind this one resolves through the parent map now that this child
     // has a Task card of its own; recursing carries the same drain to deeper descendants.
@@ -1155,7 +1167,9 @@ export class AcpBackendProcess implements BackendProcess {
       const matchingChildren = [...this.unresolvedChildUpdates.entries()].filter(([, frames]) =>
         frames.some(
           (frame) =>
-            frame.title === entry.description && frame.rootSessionId === entry.ownerSessionId
+            frame.depth === 1 &&
+            frame.title === entry.description &&
+            frame.rootSessionId === entry.ownerSessionId
         )
       );
       if (matchingChildren.length !== 1) continue;
@@ -1219,6 +1233,12 @@ export class AcpBackendProcess implements BackendProcess {
     // nearest mapped ancestor. https://github.com/logancyang/obsidian-copilot/issues/5035
     this.childParentBySessionId.set(params.childSessionId, params.parentSessionId);
     this.dispatchChildUpdate(params);
+    if (
+      this.unresolvedChildUpdates.size > 0 &&
+      !this.unresolvedChildUpdates.has(params.childSessionId)
+    ) {
+      this.flushUnresolvedChildUpdates(params.childSessionId);
+    }
   }
 
   private dispatchChildUpdate(frame: OpencodeChildUpdateNotification): void {
@@ -1258,6 +1278,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.endedChildTaskBySessionId.delete(frame.childSessionId);
       this.startedChildTaskBySessionId.set(frame.childSessionId, mapping.toolCallId);
       const metadata = this.childTaskMetadataFor(mapping.ownerSessionId, mapping.toolCallId);
+      const title = frame.title?.trim() ? frame.title : undefined;
       handler({
         sessionId: ownerSessionId,
         update: {
@@ -1265,7 +1286,7 @@ export class AcpBackendProcess implements BackendProcess {
           toolCallId: mapping.toolCallId,
           taskId: frame.childSessionId,
           kind: "subagent",
-          description: frame.title ?? "",
+          description: title ?? metadata?.description ?? "",
           ...(metadata?.prompt ? { prompt: metadata.prompt } : {}),
           ...(metadata?.subagentType ? { subagentType: metadata.subagentType } : {}),
         },

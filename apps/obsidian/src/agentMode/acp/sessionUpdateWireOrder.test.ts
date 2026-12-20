@@ -179,6 +179,23 @@ describe("sessionUpdateWireOrder", () => {
       expect(deliverChild).not.toHaveBeenCalled();
     });
 
+    it("keeps the stream readable when a child deliverer throws on one frame (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+      const response: AnyMessage = { jsonrpc: "2.0", id: 3, result: {} };
+      const deliverChild = jest.fn((): void => {
+        throw new Error("broken child frame");
+      });
+      const stream = deliverSessionUpdatesInWireOrder(
+        inboundStream([childUpdateFrame(childStatusParams("created")), response]),
+        jest.fn(),
+        deliverChild
+      );
+
+      const read = await stream.readable.getReader().read();
+
+      expect(deliverChild).toHaveBeenCalledTimes(1);
+      expect(read.value).toEqual(response);
+    });
+
     it("passes a child frame through untouched when no child deliverer is configured (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
       const deliver = jest.fn();
       const childFrame = childUpdateFrame(childStatusParams("created"));

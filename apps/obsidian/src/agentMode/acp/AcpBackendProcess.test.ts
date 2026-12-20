@@ -579,7 +579,21 @@ describe("AcpBackendProcess", () => {
         source.enqueue({ jsonrpc: "2.0", id: "second-ping", result: null });
         await tapRead();
 
-        const started = handler.mock.calls
+        let started = handler.mock.calls
+          .map(([event]) => event)
+          .filter((event) => event.update.sessionUpdate === "task_started");
+        expect(started).toHaveLength(0);
+
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "call_B",
+            status: "completed",
+            rawOutput: { metadata: { sessionID: "ses_child2" } },
+          },
+        });
+        started = handler.mock.calls
           .map(([event]) => event)
           .filter((event) => event.update.sessionUpdate === "task_started");
         expect(started).toEqual([
@@ -3675,11 +3689,19 @@ describe("AcpBackendProcess", () => {
         const started = eventsOfKind(events, "task_started");
         const ended = eventsOfKind(events, "task_ended");
         expect(started).toHaveLength(3);
+        expect(started[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              toolCallId: "call_A",
+              taskId: "ses_child1",
+            }),
+          })
+        );
         expect(started[1]).toEqual(
           expect.objectContaining({
             update: expect.objectContaining({
-              toolCallId: "call_R",
-              taskId: "ses_child1",
+              toolCallId: "call_A",
+              taskId: "ses_child2",
             }),
           })
         );
@@ -3813,6 +3835,133 @@ describe("AcpBackendProcess", () => {
         expect(content[1]).toEqual(expect.objectContaining({ taskToolCallId: "call_A" }));
       });
 
+      it("does not let a nested child consume another root dispatch's title before its ancestor maps (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: { description: "Review draft", prompt: "Review the draft" },
+        });
+        await childFrames({
+          childSessionId: "ses_nested",
+          parentSessionId: "ses_childA",
+          depth: 2,
+          title: "Review draft",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "nested" },
+          },
+        });
+
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_childA" } },
+        });
+        const startedAfterA = eventsOfKind(taskEvents(handler), "task_started");
+        expect(startedAfterA).toHaveLength(1);
+        expect(startedAfterA[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_A", taskId: "ses_nested" }),
+          })
+        );
+
+        await childFrames({
+          childSessionId: "ses_childB",
+          title: "Review draft",
+          type: "update",
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "B" } },
+        });
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(2);
+        expect(started[1]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_B", taskId: "ses_childB" }),
+          })
+        );
+        expect(
+          taskEvents(handler)
+            .filter((event) => event.update.sessionUpdate === "agent_message_chunk")
+            .map((event) => event.taskToolCallId)
+        ).toEqual(["call_A", "call_B"]);
+      });
+
+      it("does not let a late dispatch claim a buffered nested child's title (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await childFrames({
+          childSessionId: "ses_nested",
+          parentSessionId: "ses_childA",
+          depth: 2,
+          title: "Review draft",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "nested" },
+          },
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: { description: "Review draft", prompt: "Review the draft" },
+        });
+
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_childA" } },
+        });
+        const startedAfterA = eventsOfKind(taskEvents(handler), "task_started");
+        expect(startedAfterA).toHaveLength(1);
+        expect(startedAfterA[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_A", taskId: "ses_nested" }),
+          })
+        );
+
+        await childFrames({
+          childSessionId: "ses_childB",
+          title: "Review draft",
+          type: "update",
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "B" } },
+        });
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(2);
+        expect(started[1]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({ toolCallId: "call_B", taskId: "ses_childB" }),
+          })
+        );
+      });
+
       it("replays earlier buffered frames before a later titled frame that establishes the child's mapping (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
@@ -3858,6 +4007,18 @@ describe("AcpBackendProcess", () => {
           rawOutput: { metadata: { sessionID: "ses_child1" } },
         });
 
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(1);
+        expect(started[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_child1",
+              description: "Read notes",
+            }),
+          })
+        );
         const content = taskEvents(handler).filter(
           (event) => event.update.sessionUpdate === "agent_message_chunk"
         );

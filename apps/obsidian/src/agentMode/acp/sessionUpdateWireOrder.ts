@@ -36,7 +36,14 @@ export function deliverSessionUpdatesInWireOrder(
             // order as the parent's own session/updates, so a child's activity never jumps ahead of
             // a frame that preceded it on the wire. https://github.com/logancyang/obsidian-copilot/issues/5035
             if (isOpencodeChildUpdateNotification(message.params)) {
-              deliverChild(message.params);
+              try {
+                deliverChild(message.params);
+              } catch (e) {
+                logWarn(
+                  `[AgentMode] child session update handler threw for ${message.params.childSessionId}`,
+                  e
+                );
+              }
             } else {
               logWarn(
                 `[AgentMode] dropping malformed ${OPENCODE_CHILD_UPDATE_METHOD}`,
