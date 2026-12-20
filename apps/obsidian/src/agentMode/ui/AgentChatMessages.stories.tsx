@@ -159,6 +159,39 @@ export const LongResponse: StoryObj<AgentChatMessagesProps> = {
   render: (props) => <QueuedActionsDemo {...actionRailArgs} {...props} />,
 };
 
+export const ModelAndEffortUnderFinishedReplies: StoryObj<AgentChatMessagesProps> = {
+  args: {
+    ...actionRailArgs,
+    pendingToolPermissions: [],
+    pendingAskUserQuestions: [],
+    isLoading: false,
+    messages: [
+      { ...message, id: "model-request", sender: "user", message: "Summarize the launch brief." },
+      {
+        ...message,
+        id: "model-reply",
+        message: "The brief leads with the pricing change and closes on the rollout dates.",
+        turnDurationMs: 46_000,
+        turnStopReason: "end_turn",
+        modelAttribution: { baseModelId: "sonnet", displayName: "Sonnet 4.5", effort: "high" },
+      },
+      {
+        ...message,
+        id: "model-request-2",
+        sender: "user",
+        message: "Which paragraph is the weakest?",
+      },
+      {
+        ...message,
+        id: "model-reply-untimed",
+        message: "The third one, because it restates the pricing change without a number.",
+        modelAttribution: { baseModelId: "haiku", displayName: "Haiku 3.5", effort: null },
+      },
+    ],
+  },
+  render: (props) => <QueuedActionsDemo {...actionRailArgs} {...props} />,
+};
+
 export const TallQuestion: StoryObj<AgentChatMessagesProps> = {
   render: () => (
     <QueuedActionsDemo
