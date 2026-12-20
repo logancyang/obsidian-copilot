@@ -116,6 +116,10 @@ For any other endpoint, Copilot uses the input types its `/v1/models` response
 lists for a model under `architecture.input_modalities`. To update a provider you
 already added, edit and save it, then select **Reload** in Copilot Chat.
 
+When the endpoint lists none, select **Images & PDFs** next to each selected
+model that reads them, then save the provider and select **Reload** in Copilot
+Chat.
+
 If **Test** succeeds but Quick Chat cannot send a message, edit the provider
 and turn on **Enable CORS**. Responses then appear after completion instead of
 streaming token by token. For LM Studio, you can enable CORS in LM Studio to

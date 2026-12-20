@@ -135,6 +135,38 @@ describe("ModelChecklist", () => {
       expect(screen.queryByTestId(`model-row-remove-${PLAIN.id}`)).toBeNull();
     });
 
+    it("offers the Images & PDFs choice only on selected models it may be set for, pressed when the model reads images, and reports a click without changing the selection (https://github.com/logancyang/obsidian-copilot/issues/4824)", () => {
+      const VISION: ModelInfo = {
+        id: "llava",
+        displayName: "llava",
+        modalities: { input: ["text", "image", "pdf"] },
+      };
+      const onToggle = jest.fn();
+      const onReadsAttachmentsChange = jest.fn();
+      renderList({
+        availableModels: [RICH, PLAIN, VISION, EMBED],
+        selected: new Set([RICH.id, PLAIN.id, VISION.id]),
+        attachmentEditableIds: new Set([PLAIN.id, VISION.id, EMBED.id]),
+        onToggle,
+        onReadsAttachmentsChange,
+      });
+      expect(screen.queryByTestId(`model-row-attachments-${RICH.id}`)).toBeNull();
+      expect(screen.queryByTestId(`model-row-attachments-${EMBED.id}`)).toBeNull();
+      const plainChoice = screen.getByTestId(`model-row-attachments-${PLAIN.id}`);
+      const visionChoice = screen.getByTestId(`model-row-attachments-${VISION.id}`);
+      expect(plainChoice.textContent).toBe("Images & PDFs");
+      expect(plainChoice.getAttribute("aria-pressed")).toBe("false");
+      expect(visionChoice.getAttribute("aria-pressed")).toBe("true");
+
+      fireEvent.click(plainChoice);
+      fireEvent.click(visionChoice);
+      expect(onReadsAttachmentsChange.mock.calls).toEqual([
+        [PLAIN.id, true],
+        [VISION.id, false],
+      ]);
+      expect(onToggle).not.toHaveBeenCalled();
+    });
+
     it("shows Loading models… while fetching", () => {
       renderList({ fetching: true });
       expect(screen.getAllByText("Loading models…").length).toBeGreaterThan(0);

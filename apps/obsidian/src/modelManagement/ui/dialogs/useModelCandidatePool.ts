@@ -1,10 +1,24 @@
 import { looksLikeEmbeddingModel } from "@/modelManagement/catalog/catalogTransform";
+import { readsImages } from "@/modelManagement/chatModel/modelCapabilityFlags";
 import type { ModelManagementApi } from "@/modelManagement/createModelManagement";
 import type { ListedModels } from "@/modelManagement/providers/adapters/listModelsHttp";
 import { listProviderModels } from "@/modelManagement/providers/adapters/listProviderModels";
 import type { ModelInfo, ProviderType } from "@/modelManagement/types/catalog";
 import type { ConfiguredModel } from "@/modelManagement/types/persisted";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+const ATTACHMENT_INPUTS = ["image", "pdf"];
+
+// Many custom endpoints list no input types, so the user marks the models that read images and PDFs.
+// https://github.com/logancyang/obsidian-copilot/issues/4824
+function withAttachmentChoice(info: ModelInfo, readsAttachments: boolean | undefined): ModelInfo {
+  if (readsAttachments === undefined || readsAttachments === readsImages(info)) return info;
+  const kept = (info.modalities?.input ?? ["text"]).filter(
+    (modality) => !ATTACHMENT_INPUTS.includes(modality)
+  );
+  const input = readsAttachments ? [...kept, ...ATTACHMENT_INPUTS] : kept;
+  return { ...info, modalities: { ...info.modalities, input } };
+}
 
 export interface UseModelCandidatePoolArgs {
   mode: "new" | "edit";
@@ -26,6 +40,7 @@ export interface ModelCandidatePool {
   customIds: ReadonlySet<string>;
   selectedWireIds: ReadonlySet<string>;
   removedExistingIds: ReadonlySet<string>;
+  attachmentEditableIds: ReadonlySet<string>;
   fetching: boolean;
   fetchError: string | null;
   resolveModelInfo: (id: string) => ModelInfo;
@@ -33,6 +48,7 @@ export interface ModelCandidatePool {
   toggle: (wireId: string, next: boolean) => void;
   addId: (id: string) => void;
   removeId: (id: string) => void;
+  setReadsAttachments: (id: string, next: boolean) => void;
   fetchModels: () => Promise<void>;
 }
 
@@ -60,6 +76,9 @@ export function useModelCandidatePool({
   } | null>(null);
   const [manualIds, setManualIds] = useState<string[]>([]);
   const [removedExistingIds, setRemovedExistingIds] = useState<Set<string>>(() => new Set());
+  const [attachmentChoices, setAttachmentChoices] = useState<ReadonlyMap<string, boolean>>(
+    () => new Map()
+  );
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
@@ -72,7 +91,7 @@ export function useModelCandidatePool({
   // https://github.com/logancyang/obsidian-copilot/issues/3840
   const reported = discovered?.baseUrl === effectiveBaseUrl ? discovered.models : undefined;
 
-  const resolveModelInfo = useCallback(
+  const resolveListedInfo = useCallback(
     (id: string): ModelInfo => {
       const info =
         catalogMetadata[id] ??
@@ -99,6 +118,12 @@ export function useModelCandidatePool({
       };
     },
     [catalogMetadata, existingByWireId, reported]
+  );
+
+  const resolveModelInfo = useCallback(
+    (id: string): ModelInfo =>
+      withAttachmentChoice(resolveListedInfo(id), attachmentChoices.get(id)),
+    [resolveListedInfo, attachmentChoices]
   );
 
   const availableModels = useMemo<readonly ModelInfo[]>(() => {
@@ -129,6 +154,16 @@ export function useModelCandidatePool({
     }
     return set;
   }, [manualIds, fetchedIds, existingModels, catalogMetadata, removedExistingIds]);
+
+  const attachmentEditableIds = useMemo<ReadonlySet<string>>(
+    () =>
+      new Set(
+        availableModels
+          .filter((model) => !catalogMetadata[model.id]?.modalities?.input)
+          .map((model) => model.id)
+      ),
+    [availableModels, catalogMetadata]
+  );
 
   const knownIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -228,6 +263,10 @@ export function useModelCandidatePool({
     [existingByWireId]
   );
 
+  const setReadsAttachments = useCallback((id: string, next: boolean): void => {
+    setAttachmentChoices((prev) => new Map(prev).set(id, next));
+  }, []);
+
   const buildSelectedModelInfos = useCallback(
     (): ModelInfo[] => [...selectedWireIds].map((id) => resolveModelInfo(id)),
     [selectedWireIds, resolveModelInfo]
@@ -238,6 +277,7 @@ export function useModelCandidatePool({
     customIds,
     selectedWireIds,
     removedExistingIds,
+    attachmentEditableIds,
     fetching,
     fetchError,
     resolveModelInfo,
@@ -245,6 +285,7 @@ export function useModelCandidatePool({
     toggle,
     addId,
     removeId,
+    setReadsAttachments,
     fetchModels,
   };
 }
