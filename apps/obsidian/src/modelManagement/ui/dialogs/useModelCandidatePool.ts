@@ -1,5 +1,7 @@
+import { OLLAMA_TEMPLATE_ID } from "@/modelManagement/catalog/builtinDefinitions";
 import { looksLikeEmbeddingModel } from "@/modelManagement/catalog/catalogTransform";
 import type { ModelManagementApi } from "@/modelManagement/createModelManagement";
+import { findOllamaModel } from "@/modelManagement/providers/adapters/listOllamaModels";
 import { listProviderModels } from "@/modelManagement/providers/adapters/listProviderModels";
 import type { ModelInfo, ProviderType } from "@/modelManagement/types/catalog";
 import type { ConfiguredModel } from "@/modelManagement/types/persisted";
@@ -29,10 +31,13 @@ export interface ModelCandidatePool {
   removedExistingIds: ReadonlySet<string>;
   fetching: boolean;
   fetchError: string | null;
+  adding: boolean;
+  addError: string | null;
+  addNote: string | null;
   resolveModelInfo: (id: string) => ModelInfo;
   buildSelectedModelInfos: () => ModelInfo[];
   toggle: (wireId: string, next: boolean) => void;
-  addId: (id: string) => void;
+  addId: (id: string) => Promise<boolean>;
   removeId: (id: string) => void;
   fetchModels: () => Promise<void>;
 }
@@ -63,6 +68,9 @@ export function useModelCandidatePool({
   const [removedExistingIds, setRemovedExistingIds] = useState<Set<string>>(() => new Set());
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addNote, setAddNote] = useState<string | null>(null);
 
   const existingByWireId = useMemo(
     () => new Map(existingModels.map((m) => [m.info.id, m.info])),
@@ -117,8 +125,8 @@ export function useModelCandidatePool({
   }, [existingModels, fetchedIds, manualIds, resolveModelInfo, removedExistingIds]);
 
   const customIds = useMemo<ReadonlySet<string>>(() => {
-    const set = new Set<string>(manualIds);
     const fetched = new Set(fetchedIds);
+    const set = new Set<string>(manualIds.filter((id) => !fetched.has(id)));
     for (const m of existingModels) {
       if (removedExistingIds.has(m.info.id)) continue;
       if (!catalogMetadata[m.info.id] && !fetched.has(m.info.id)) {
@@ -137,19 +145,21 @@ export function useModelCandidatePool({
     knownIdsRef.current = next;
   }, [existingByWireId, fetchedIds, manualIds]);
 
+  const loadApiKey = useCallback(async (): Promise<string | null> => {
+    if (apiKey) return apiKey;
+    return mode === "edit" && providerId ? api.providerRegistry.getApiKey(providerId) : null;
+  }, [apiKey, mode, providerId, api]);
+
   const fetchModels = useCallback(async (): Promise<void> => {
     if (!providerType || !effectiveBaseUrl) return;
     setFetching(true);
     setFetchError(null);
     try {
-      let key: string | null = apiKey || null;
-      if (!key && mode === "edit" && providerId) {
-        key = await api.providerRegistry.getApiKey(providerId);
-      }
       const result = await listProviderModels(providerType, effectiveBaseUrl, {
-        apiKey: key,
+        apiKey: await loadApiKey(),
         extras,
         templateId,
+        savedModelIds: [...knownIdsRef.current],
       });
       if (result.ok) {
         setDiscoveredContext({
@@ -169,7 +179,7 @@ export function useModelCandidatePool({
     } finally {
       setFetching(false);
     }
-  }, [providerType, templateId, effectiveBaseUrl, apiKey, extras, mode, providerId, api]);
+  }, [providerType, templateId, effectiveBaseUrl, extras, loadApiKey]);
 
   // New custom providers start without a routing target. Do not consume the
   // one-shot fetch while the user is still typing that free-form URL; Test
@@ -197,15 +207,54 @@ export function useModelCandidatePool({
     });
   }, []);
 
-  const addId = useCallback((id: string): void => {
-    setManualIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    setSelectedWireIds((prev) => {
-      if (prev.has(id)) return prev;
-      const ns = new Set(prev);
-      ns.add(id);
-      return ns;
-    });
-  }, []);
+  const selectId = useCallback(
+    (id: string): void => {
+      setManualIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      toggle(id, true);
+    },
+    [toggle]
+  );
+
+  const addId = useCallback(
+    async (typed: string): Promise<boolean> => {
+      setAddError(null);
+      setAddNote(null);
+      if (templateId !== OLLAMA_TEMPLATE_ID) {
+        selectId(typed);
+        return true;
+      }
+      // Ollama names the model a typed id stands for, so typing and picking add the same one.
+      // https://github.com/logancyang/obsidian-copilot/issues/4980
+      setAdding(true);
+      try {
+        const found = await findOllamaModel(typed, effectiveBaseUrl, {
+          apiKey: await loadApiKey(),
+        });
+        if (!found) {
+          setAddError(
+            `Ollama has no model named “${typed}”. Check the name, or add the model to Ollama first.`
+          );
+          return false;
+        }
+        const { id, contextWindow } = found;
+        if (contextWindow !== undefined) {
+          setDiscoveredContext((prev) => ({
+            baseUrl: effectiveBaseUrl,
+            windows: {
+              ...(prev?.baseUrl === effectiveBaseUrl ? prev.windows : NO_CONTEXT_WINDOWS),
+              [id]: contextWindow,
+            },
+          }));
+        }
+        selectId(id);
+        if (id !== typed) setAddNote(`“${typed}” is ${id} in Ollama. It is selected below.`);
+        return true;
+      } finally {
+        setAdding(false);
+      }
+    },
+    [templateId, effectiveBaseUrl, loadApiKey, selectId]
+  );
 
   const removeId = useCallback(
     (id: string): void => {
@@ -241,6 +290,9 @@ export function useModelCandidatePool({
     removedExistingIds,
     fetching,
     fetchError,
+    adding,
+    addError,
+    addNote,
     resolveModelInfo,
     buildSelectedModelInfos,
     toggle,

@@ -101,6 +101,11 @@ provider to pick up a limit you changed in Ollama. An Ollama server added
 as a custom provider keeps the default; remove it
 and add it again with the **Ollama** choice to use each model's own limit.
 
+You can pick a model from the list or type its name. Copilot asks Ollama which
+model a typed name means and selects that model in the list, so `llama3.2`
+selects `llama3.2:latest`. If Ollama has no model with that name, Copilot says
+so and adds nothing.
+
 Start the local server before testing the provider. For another compatible
 service or proxy, choose **Add a custom provider** and enter its base URL and
 model ID. The API key is optional; add one when the endpoint requires
