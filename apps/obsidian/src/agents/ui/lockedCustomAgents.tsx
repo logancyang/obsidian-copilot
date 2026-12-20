@@ -1,5 +1,5 @@
 import {
-  getCustomAgentsGate,
+  ensureCustomAgentsEntitlement,
   useCustomAgentsGate,
   type CustomAgentsGate,
 } from "@/agents/customAgentsGate";
@@ -13,25 +13,17 @@ import { LockedAgentsUpsellModal } from "@/agents/ui/LockedAgentsUpsell";
 import { CustomAgentStoreContext, useCustomAgents } from "@/agents/ui/useCustomAgents";
 import type { CategoryOption } from "@/components/chat-components/hooks/useAtMentionCategories";
 import { useApp } from "@/context";
-import { ensureEntitlement } from "@/plusUtils";
 import type { App } from "obsidian";
 import { useContext, useMemo } from "react";
 
 let runningCheck: Promise<void> | null = null;
 
-async function checkLicense(app: App, afterCheck: (unlocked: boolean) => void): Promise<void> {
-  const unlocked = await ensureEntitlement(
-    app,
-    "custom_agents",
-    () => getCustomAgentsGate() === "full"
-  );
-  afterCheck(unlocked);
-}
-
 function checkLicenseOnce(app: App, afterCheck: (unlocked: boolean) => void): Promise<void> {
-  runningCheck ??= checkLicense(app, afterCheck).finally(() => {
-    runningCheck = null;
-  });
+  runningCheck ??= ensureCustomAgentsEntitlement(app)
+    .then(afterCheck)
+    .finally(() => {
+      runningCheck = null;
+    });
   return runningCheck;
 }
 

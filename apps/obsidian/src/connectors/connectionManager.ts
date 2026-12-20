@@ -46,6 +46,7 @@ export type ConnectorAuthPort = Pick<
 >;
 
 export interface ConnectionManagerDeps {
+  authorizeActivation: () => Promise<boolean>;
   auth: ConnectorAuthPort;
   catalog: readonly ConnectorCatalogEntry[];
   custom?: Pick<CustomConnectors, "subscribe" | "getSnapshot">;
@@ -156,15 +157,28 @@ export class ConnectionManager {
       logoUrl: service.logoUrl,
       useDynamicClientRegistration: service.useDynamicClientRegistration,
     });
+    let cancelled = false;
     this.waitingLogin = Object.freeze({
       connectionId,
       serviceId: service.id,
       loginUrl: () => login.loginUrl(),
-      cancel: () => login.cancel(),
+      cancel: () => {
+        cancelled = true;
+        login.cancel();
+      },
     });
     this.failedLogin = null;
     this.publish();
-    return login.outcome.then((outcome) => {
+    return login.outcome.then(async (outcome): Promise<LoginOutcome> => {
+      if (isNew && outcome.status === "connected") {
+        const allowed = !cancelled && (await this.deps.authorizeActivation());
+        if (!allowed || cancelled) {
+          this.waitingLogin = null;
+          this.publish();
+          await this.deps.auth.disconnect(connectionId);
+          return { status: "cancelled" };
+        }
+      }
       this.waitingLogin = null;
       if (outcome.status === "connected") {
         this.statuses.set(connectionId, "connected");

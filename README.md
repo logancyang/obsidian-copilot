@@ -50,12 +50,12 @@ Already pay for Claude or ChatGPT, or already have model API access? You can bri
 3. Select **Download OpenCode**, connect Claude Code with **Auto-detect**, or let Copilot install its tested Codex adapter.
 4. Select the **Open Copilot Chat** ribbon icon, or run **Open Copilot Chat window**.
 
-The [Getting Started guide](./docs/getting-started.md) covers each setup path, including managed and custom Codex adapters.
+Have a Copilot Plus license? Follow [Get started with Copilot Plus](./docs/plus-getting-started.md). Otherwise, follow [Get started with your own API key or subscription](./docs/getting-started.md).
 
 ## Built around your vault
 
 - **Projects:** Give ongoing work its own instructions, reusable context, and chat history. A project works with OpenCode, Claude, or Codex. [Learn about Projects](./docs/projects.md).
-- **Skills shared across agents:** Add a skill once, then enable it for each installed agent. Copilot also includes skills for Obsidian Markdown, Bases, Canvas, and the Obsidian CLI. [Learn about Skills](./docs/agent-mode-and-tools.md#skills-across-agents).
+- **Skills shared across agents:** Add a skill once, then enable it for each installed agent. Copilot also includes skills for Obsidian Markdown, Bases, Canvas, and the Obsidian CLI. [Learn about Skills](./docs/skills.md).
 - **Commands:** Save repeatable prompts, run them with `/` in Copilot Chat, or expose them in the editor and Command palette. [Create a Command](./docs/custom-commands.md).
 - **Quick Ask:** Ask about a selection without leaving the note. Continue the conversation, replace text, insert the answer, or copy it. Quick Ask uses your Quick Chat model. [Set up Quick Ask](./docs/custom-commands.md#quick-ask).
 - **Multiple chats:** Keep separate chat tabs open for different tasks.

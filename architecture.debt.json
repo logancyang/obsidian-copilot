@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 614,
+    "imports": 611,
     "clientAccess": 141
   },
   "imports": {
@@ -509,8 +509,7 @@
     ],
     "apps/obsidian/src/agents/ui/lockedCustomAgents.tsx": [
       "@/agents/CustomAgentStore",
-      "@/agents/customAgentsGate",
-      "@/plusUtils"
+      "@/agents/customAgentsGate"
     ],
     "apps/obsidian/src/agents/ui/testing/fakeAgentStore.ts": ["@/agents/CustomAgentStore"],
     "apps/obsidian/src/agents/ui/testing/rosterFixtures.ts": ["@/agents/CustomAgentStore"],
@@ -919,8 +918,7 @@
     "apps/obsidian/src/settings/v2/SettingsSubPage.tsx": ["@/contexts/TabContext"],
     "apps/obsidian/src/settings/v2/components/AdvancedSettings.tsx": [
       "@/agentMode",
-      "@/contexts/PluginContext",
-      "@/settings/v2/components/LegacyChatPromptsNotice"
+      "@/contexts/PluginContext"
     ],
     "apps/obsidian/src/settings/v2/components/AgentSettings.tsx": [
       "./QuickChatPanel",
@@ -930,7 +928,6 @@
     "apps/obsidian/src/settings/v2/components/BasicSettings.tsx": [
       "@/instructions/agentsFile",
       "@/instructions/useAgentsFileDraft",
-      "@/settings/v2/components/LegacyChatPromptsNotice",
       "@/settings/v2/components/QuickChatPanel"
     ],
     "apps/obsidian/src/settings/v2/components/CommandSettings.tsx": [

@@ -29,6 +29,22 @@ describe("SearchBoostPrompt", () => {
       }
     );
 
+    it.each([false, true])(
+      `ends the instructions with a data retention note before the actions (Plus: %s) (${ISSUE})`,
+      (plus) => {
+        render(<SearchBoostPrompt plus={plus} onEnable={jest.fn()} onClose={jest.fn()} />);
+        const instructions = screen.getByText(/Select the AI boost badge/);
+        const note = screen.getByRole("note");
+        const keepOff = screen.getByRole("button", { name: "Keep off" });
+        expect(instructions.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(note.compareDocumentPosition(keepOff)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(note.textContent).toContain(
+          "Your search text, file details, and note excerpts are sent to Brevilabs for scoring. We don’t retain this data."
+        );
+        expect(within(note).getByRole("link", { name: "Learn what gets shared" })).toBeTruthy();
+      }
+    );
+
     it(`offers an upgrade without a way to submit note data for free users (${ISSUE})`, () => {
       const onEnable = jest.fn(),
         onClose = jest.fn();

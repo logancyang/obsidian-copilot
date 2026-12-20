@@ -1,4 +1,4 @@
-# Instructions for Copilot Chat and Quick Chat
+# Custom instructions
 
 Instructions are rules Copilot should keep following, such as your writing style, folder conventions, preferred formats, and safety boundaries.
 
@@ -20,13 +20,13 @@ Copilot Chat's built-in guidance covers vault context, Obsidian links and tool r
 | **Quick Chat system prompt** | A role, tone, or response style for a Quick Chat conversation |
 | One-off prompt               | A request that matters only for the current turn              |
 
-Keep stable conventions in `AGENTS.md`. Use a [Skill](agent-mode-and-tools.md#skills-across-agents) when an agent needs a repeatable process. Use a [Copilot command](custom-commands.md) for a short reusable prompt.
+Keep stable conventions in `AGENTS.md`. Use a [Skill](skills.md) when an agent needs a repeatable process. Use a [Copilot command](custom-commands.md) for a short reusable prompt.
 
 ## Vault instructions
 
 Vault-wide instructions live in `AGENTS.md` at the root of your vault. They apply to new chats with OpenCode, Claude, and Codex, and to Quick Chat by default.
 
-Open [**Settings → Copilot → Basic → Custom instructions**](settings.md#basic) and edit **Custom vault instructions**. Copilot saves the text to the vault-root file as you type. Select **Open AGENTS.md** to edit the same file as a normal note.
+Open **Settings → Copilot → Basic → Custom instructions** and edit **Custom vault instructions**. Copilot saves the text to the vault-root file as you type. Select **Open AGENTS.md** to edit the same file as a normal note.
 
 Good instructions are short and concrete:
 
@@ -70,11 +70,11 @@ Create a `.md` file in that folder. The filename becomes the prompt name, and th
 
 In Quick Chat, open **Chat settings** and choose a **System prompt**. Select **Default (AGENTS.md)** to return to the vault instructions.
 
-An explicitly selected system prompt replaces the vault instructions for that Quick Chat session. It does not change `AGENTS.md` or Copilot Chat.
+An explicitly selected system prompt replaces the vault instructions for that Quick Chat. It does not change `AGENTS.md` or Copilot Chat.
 
 ## Examples and next steps
 
-Start with the [`AGENTS.md` examples](agents-md-examples.md), then keep only rules that reflect how you actually work. Long procedures are easier to maintain as [Skills](agent-mode-and-tools.md#skills-across-agents).
+Start with the [`AGENTS.md` examples](agents-md-examples.md), then keep only rules that reflect how you actually work. Long procedures are easier to maintain as [Skills](skills.md).
 
 ## Related
 

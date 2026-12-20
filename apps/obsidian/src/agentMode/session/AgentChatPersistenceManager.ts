@@ -47,7 +47,8 @@ import { NO_SAVED_CHAT_STATES, type SavedChatStates } from "./chatExtension";
 import type { MemorySave } from "@/agents/memorySaves";
 import { restoreAgentMentions } from "@/agents/agentMentions";
 import { GLOBAL_SCOPE } from "./scope";
-import type { AgentChatMessage, BackendId, ModelSelection, SessionUsage } from "./types";
+import type { AgentChatMessage, BackendId, ChatReply, ModelSelection, SessionUsage } from "./types";
+import { summarizeLastMessage } from "./chatReply";
 
 const SAFE_FILENAME_BYTE_LIMIT = 100;
 const AGENT_FILENAME_PREFIX = "agent__";
@@ -263,6 +264,7 @@ export interface LoadedAgentChat {
 
 export class AgentChatPersistenceManager {
   private readonly loadedTranscripts = new Map<TAbstractFile | string, string>();
+  private readonly previews = new WeakMap<TFile, { mtime: number; preview: Promise<ChatReply> }>();
 
   constructor(private readonly app: App) {}
 
@@ -385,6 +387,25 @@ export class AgentChatPersistenceManager {
       logError("[AgentChatPersistenceManager] Error saving session:", error);
       return null;
     }
+  }
+
+  // A note from another device can have a newer message than the index. Previewing it must not reset the open chat's save baseline.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
+  getLastMessage(file: TFile): Promise<ChatReply> {
+    const { mtime } = file.stat;
+    const cached = this.previews.get(file);
+    if (cached?.mtime === mtime) return cached.preview;
+    const preview = this.app.vault.cachedRead(file).then((content) => {
+      const { body } = this.splitFrontmatter(content);
+      return summarizeLastMessage(this.parseChatBody(body).messages, (linkpath) =>
+        this.app.metadataCache.getFirstLinkpathDest(linkpath, "")
+      );
+    });
+    this.previews.set(file, { mtime, preview });
+    void preview.catch(() => {
+      if (this.previews.get(file)?.preview === preview) this.previews.delete(file);
+    });
+    return preview;
   }
 
   async loadFile(file: TFile): Promise<LoadedAgentChat> {

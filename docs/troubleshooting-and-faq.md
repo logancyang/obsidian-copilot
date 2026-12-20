@@ -1,4 +1,4 @@
-# Troubleshooting Copilot V4
+# Troubleshooting and FAQ
 
 Start in **Settings → Copilot → Basic → Agents** and check the status beside the agent you want to use.
 
@@ -16,11 +16,19 @@ Copilot ran into an error while loading and stayed off for this session. To see 
 
 ## Copilot Chat setup
 
+### Copilot Chat opens Select your agent
+
+Copilot opens **Select your agent** when your default agent is missing, outdated or not signed in. Each agent shows why it can't start.
+
+- Click **Configure** to fix that agent, or pick another agent that is ready and click **Start chat**.
+- If an agent is still starting, wait for it to finish before you start another. **Configure** stays available while you wait.
+- A chat that is already open keeps its conversation and your unsent draft, with a warning above the chat.
+
 ### OpenCode shows “Not set up” or “Error”
 
 1. Open **Basic → Agents → OpenCode**.
 2. Open **Configure → Managed by Copilot** and select **Download & install**. If it fails, read the displayed error and retry.
-3. If OpenCode is already installed, open **Configure → My own binary** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
+3. If OpenCode is already installed, open **Configure → My own installation** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
 
 Use **Configure → Managed by Copilot** to reinstall or uninstall it. Setup is complete at **Ready**.
 
@@ -38,12 +46,12 @@ Copilot connects through `codex-acp`, not the `codex` executable alone. Manual i
 
 1. Open **Basic → Agents → Codex → Configure**.
 2. Choose **Download & install** under **Managed by Copilot**. If this first installation fails, read the error in Configure, fix the reported problem, then choose **Download & install** again. Failed updates of an already-managed adapter show the same error in Settings and Copilot Chat. Open **Configure** in Settings to retry, or use **Retry** in Copilot Chat.
-3. For an adapter you manage yourself, choose **My own installation**, then **Auto-detect** or enter the absolute path to `codex-acp` on macOS/Linux or its `dist\index.js` on Windows. Copilot does not update custom binaries.
-4. Click **Sign in** and finish authentication in your browser. If it does not open, click **Open sign-in page**. Cancel or retry if needed. Managed Codex includes its runtime; Node.js and npm are not required.
+3. For an adapter you manage yourself, choose **My own installation**, then **Auto-detect** or enter the absolute path to `codex-acp` on macOS/Linux or its `dist\index.js` on Windows. Copilot does not update your own installation.
+4. Click **Sign in with your browser** and finish authentication in your browser. If it does not open, click **Open sign-in page**. Cancel or retry if needed. Managed Codex includes its runtime; Node.js and npm are not required.
 
-You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
+If a chat shows **Codex not signed in**, click **Sign in**. To sign in from a terminal, open **Configure**, follow **Sign in using a terminal instead** and run the command shown.
 
-See [Getting Started](getting-started.md) for the complete setup flow and [Windows setup for Copilot Chat](agent-mode-windows-setup.md) for Windows-specific commands.
+See [Get started with your own API key or subscription](getting-started.md) for the first setup and [Set up agents on Windows](agent-mode-windows-setup.md) for Windows-specific commands.
 
 ## Models, licenses, and API keys
 
@@ -55,7 +63,7 @@ Open **Basic → Agents → Quick Chat**, enable a model, and choose a **Default
 - **Not offered by agent:** the active agent no longer advertises that saved model. Select one it currently offers.
 - A locked Copilot-hosted model requires an active license under **Basic → Copilot license**. **Invalid license key** means that key was not accepted.
 
-Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Models](models-and-parameters.md) and [Providers](llm-providers.md).
+Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Choose models and effort](models-and-parameters.md) and [API keys and local models](llm-providers.md).
 
 ### Keys disappeared
 
@@ -67,7 +75,7 @@ Do not delete `data.json`: it contains the vault's Keychain namespace. Use the i
 
 ### Nothing happens after you send
 
-Look for **Permission required** or **Question for you**. Review the inputs or diff, then choose an offered option. Check the count on **Chats** to see whether another chat needs you.
+Look for **Permission required** or **Question for you**. Review the inputs or diff, then choose an offered option. See [Permissions](permissions.md#approve-or-deny-a-request). Check the count on **Chats** to see whether another chat needs you.
 
 Permission choices depend on the active agent. **Stop** cancels the current reply and Claude's running subagents, including their unanswered requests. Review every persistent permission carefully.
 
@@ -77,11 +85,11 @@ A chat keeps its original agent after work begins. Create an empty chat to choos
 
 ### A skill or skill command is missing
 
-In **Settings → Copilot → Skills**, confirm the skill has a valid `SKILL.md` and is enabled for your agent. Toggle the agent off and on to recreate its link.
+In **Settings → Copilot → Skills**, confirm the skill has a valid `SKILL.md` and is turned on for your agent. Turn it off and on for that agent to recreate its link.
 
-On Windows, **Turn on Windows Developer Mode to share skills with your agents** means you must enable **Settings → Privacy & security → For developers → Developer Mode** (or run Obsidian as administrator), then toggle again. The same repair works when vault sync replaces a link.
+On Windows, **Turn on Windows Developer Mode to share skills with your agents** means you must enable **Settings → Privacy & security → For developers → Developer Mode** (or run Obsidian as administrator), then turn the skill off and on again. The same repair works when vault sync replaces a link.
 
-Learn more in [Skills across agents](agent-mode-and-tools.md#skills-across-agents).
+Learn more in [Skills](skills.md).
 
 ### A connector shows Needs login or Couldn't reach
 
@@ -93,13 +101,52 @@ Click **Reload** on the chat's **settings changed** notice, then send your next 
 
 ## Miyo is unavailable or search is not running
 
-Open **Settings → Copilot → Miyo**.
+Open **Settings → Copilot → Miyo** and read the badge beside your connection: **Connected**, **Checking…** or **Offline**. To learn what Miyo does, see [Miyo: search your notes by meaning](vault-search-and-indexing.md).
 
-- **Miyo isn't running:** open Miyo, then choose **Retry** beside **Disconnect**.
-- **Register this vault with Miyo:** choose **Register & connect** on the same computer. For a remote connection or mobile device, register the vault in Miyo first, then retry.
-- **Chat sources are not set up:** this belongs to the separate **Search chat** row and does not block Copilot Chat vault search. Configure chat sources only if you want ChatGPT or Claude history search.
+### Copilot can't connect to Miyo
 
-Under **Powered by Miyo**, check that **Semantic search for agents** is on. Start a new chat after changing it; Claude, Codex and OpenCode then search through Copilot's Miyo search tool.
+- **Offline** or **Miyo is unavailable:** open Miyo, then click **Check connection**.
+- **Couldn't connect to this server:** check the **Server address**, that the host computer is awake and running Miyo, and that this device can reach it. For Tailscale, see [If the connection or search fails](miyo-remote-setup.md#if-the-connection-or-search-fails).
+- **Enter a valid HTTP or HTTPS server address:** enter the full address, such as `https://your-server.example/miyo`, without a user name or password in it.
+- **On a phone or tablet:** **Local** is unavailable. Select **Remote server** and enter the address of a Miyo on another computer.
+
+### Copilot asks you to register this vault with Miyo
+
+- **Register this vault with Miyo:** on the computer running Miyo, choose **Register & connect**.
+- **With a remote server or on mobile:** Copilot can't register the vault. Add it in Miyo on the host, then click **Connect** again. Its folder name in Miyo must match the vault name.
+- **Registration fails:** read the error, then review the folders already registered in Miyo, including folders with the same name or folders inside each other.
+
+**Connected** means Copilot reached Miyo. It does not mean this vault is registered.
+
+### Agents don't search with Miyo
+
+- Check that **Semantic search for agents** is on under **Powered by Miyo**, then start a new chat. The switch is only on desktop.
+- If the Miyo search card in the chat shows a failure, open Miyo and ask again. The agent keeps searching with its file tools meanwhile.
+
+### Miyo doesn't find a note
+
+- **A new note is missing:** run **Refresh Miyo index** from the command palette. Miyo shows indexing progress.
+- **A note is still indexing or excluded:** check the note's folder in Miyo. With a remote server, check the host's copy of the note.
+- **Miyo indexes a folder you wanted skipped:** add an exclusion in Miyo. See [Review which notes are included](miyo-setup.md#3-review-which-notes-are-included).
+- **No relevant result:** check that the note is indexed and has text, then describe the idea with more context.
+- **Relevant Notes shows a card instead of notes:** see [If suggestions do not appear](relevant-notes.md#if-suggestions-do-not-appear).
+
+### Miyo can't read a PDF or EPUB
+
+- **In Copilot Chat:** the agent reports the error and reads the file with its own tools. Check that Miyo is running and connected. With a remote server, check that the file is inside the vault. To stop using Miyo for documents, turn off **Miyo document processing**.
+- **In Quick Chat:** turn on **Miyo document processing** and connect Miyo, or ask in Copilot Chat. With a remote server, check that the server can reach the registered vault and the document.
+
+### The Search chat row says Not set up
+
+**Search chat** is Miyo's ChatGPT and Claude history search. **Not set up — add chat sources in Miyo** means Miyo has no ChatGPT or Claude history yet. Vault search works without it. Click **Manage in Miyo** only if you want to search those chats.
+
+### Where did Vault QA and the old index go?
+
+Copilot doesn't build its own index or store embeddings. Search by meaning comes from [Miyo](vault-search-and-indexing.md), which keeps the index outside your vault and Copilot's plugin data.
+
+- **Vault QA:** Quick Chat has two modes, **Chat (free)** and **Copilot Plus**. A Quick Chat set to Vault QA opens in **Chat (free)**. To search your vault from Quick Chat, choose **Copilot Plus**, or ask an agent in Copilot Chat.
+- **Old index files:** once on each device, Copilot deletes the files that match its old index file names in `.copilot-index` and in Obsidian's configuration folder, its old index settings, and the API keys saved for embedding models. It leaves every other file alone. If it can't delete them, a notice names the folder so you can delete the files yourself.
+- **Old search exclusions:** they don't carry over to Miyo. Set folder rules in Miyo.
 
 ## Quick Ask does not open or has no model
 
@@ -123,7 +170,7 @@ Use **Advanced → Debugging & support → Report an issue** for any Copilot pro
 
 ### Reporting from Copilot Chat
 
-When something goes wrong in a chat, select **More actions** (⋯) above the composer and choose **Report an issue**. **Report an issue** opens for that chat without going through Settings: the screenshot is of the Obsidian window, every available attachment starts ticked, and the description ends with which agent, model and chat the report came from. Write what went wrong above that line, then continue with the steps above.
+When something goes wrong in a chat, select **More actions** (⋯) above the message box and choose **Report an issue**. **Report an issue** opens for that chat without going through Settings: the screenshot is of the Obsidian window, every available attachment starts ticked, and the description ends with which agent, model and chat the report came from. Write what went wrong above that line, then continue with the steps above.
 
 When Copilot itself fails in Copilot Chat, such as a Copilot tool erroring, a needed tool missing, or you telling the agent Copilot crashed or lost your text, the agent may draft a report for you. The agent's own mistakes and answers don't get a card, since the Copilot team can't change how a model reasons. Neither does a failing tool that isn't Copilot's, such as the agent's own shell or a connected service. A **Report this to the Copilot team?** card appears under its reply, with a one-line summary and your own words. The card never interrupts the agent, and it appears at most once each time you open a chat. The card is not saved with the chat, so it is gone once you close the chat or reload Obsidian.
 
@@ -160,11 +207,25 @@ That deletion covers the uploaded copy only. The zip on your own computer is you
 - **Closing the dialog does not stop an upload.** It finishes in the background; when it lands, a notice shows the report ID and a link to the issue page, and the zip stays where it was.
 - **If uploads are turned away because too many were sent recently,** wait a while and try again, or file it by hand. On a shared or office network it may not have been your own uploads that used up the limit.
 
+### Choose what Copilot records
+
+These are under **Settings → Copilot → Advanced → Debugging & support**:
+
+- **Agent activity log** (on) records messages between Copilot and the agent, so a report has recent activity. It stays on this device, outside your vault, and can contain prompts and note text. Turn it off to stop.
+- **Debug mode** (off) logs chat activity to the developer console and selects the chat log when you report an issue.
+- **Offer feedback reports in Copilot Chat** (on) lets Copilot draft a report when something goes wrong. Nothing is sent unless you press **Report**.
+
 ### Collecting logs by hand
 
 Run **Copilot: Open Copilot log file** from the command palette to save the Copilot log into your vault as a note and open it. The agent activity log can be opened or cleared under **Advanced → Debugging & support → Agent activity log**.
 
 Logs and screenshots can contain prompts, note contents, paths, and tool inputs. Review them before attaching anything to a public issue.
+
+## Reset settings
+
+Click **Reset settings** at the top of **Settings → Copilot** to go back to the defaults. Copilot keeps your license, API keys, providers that have a key, and connectors. Turn your models on again under **Basic → Agents** if they're missing.
+
+Your notes, chats, commands, skills and `AGENTS.md` stay as they are.
 
 ## What works on mobile?
 
@@ -172,8 +233,8 @@ Copilot Chat, including OpenCode, Claude, Codex, Projects, Skill execution, and 
 
 ## Related
 
-- [Getting Started](getting-started.md)
+- [Get started with your own API key or subscription](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Context and Mentions](context-and-mentions.md)
-- [Copilot Settings](settings.md)
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
+- [Context and mentions](context-and-mentions.md)
+- [Set up your agents](agents.md)
+- [Plans and privacy](copilot-plus-and-self-host.md)

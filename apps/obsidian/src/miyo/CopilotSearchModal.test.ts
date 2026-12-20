@@ -1,3 +1,4 @@
+import { TimeoutError } from "@/error";
 import { logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import {
@@ -5,6 +6,7 @@ import {
   COPILOT_SEARCH_NO_MATCHES,
   COPILOT_SEARCH_NO_RESULTS,
   COPILOT_SEARCH_NOT_REGISTERED,
+  COPILOT_SEARCH_SLOW,
   COPILOT_SEARCH_PROMPT,
   COPILOT_SEARCH_RECENTS_LABEL,
   COPILOT_SEARCH_UNAVAILABLE,
@@ -27,7 +29,12 @@ jest.mock("@/miyo/SearchBoostModal", () => ({
   })),
 }));
 jest.mock("@/miyo/miyoRuntimePolicy", () => ({ shouldUseMiyo: () => true }));
-jest.mock("@/plusUtils", () => ({ hasVerifiedFeature: () => true }));
+let mockHasBoostGrant = true;
+jest.mock("@/plusUtils", () => ({ hasVerifiedFeature: () => mockHasBoostGrant }));
+const mockAuthorize = jest.fn<Promise<boolean>, unknown[]>().mockResolvedValue(true);
+jest.mock("@/entitlement/paidActions", () => ({
+  authorizePaidAction: (...args: unknown[]) => mockAuthorize(...args),
+}));
 jest.mock("@/logger", () => ({ logError: jest.fn(), logInfo: jest.fn() }));
 jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
 
@@ -358,6 +365,7 @@ function sixNotes(): NoteMatch[] {
 describe("CopilotSearchModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockHasBoostGrant = true;
     jest.useFakeTimers();
     Element.prototype.scrollIntoView = jest.fn();
   });
@@ -811,9 +819,55 @@ describe("CopilotSearchModal", () => {
         await searchAndWait(modal, "launch");
         expect(dialog(modal).getByRole("button", { name: "Turn on AI boost" })).toBeTruthy();
         expect(booster.rerank).not.toHaveBeenCalled();
+        expect(mockAuthorize).not.toHaveBeenCalled();
         expect(shown(modal)).toContain("Launch");
         pickType(modal, "Chats");
         expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
+      });
+      it("checks access before choosing the upgrade dialog and never enables on denial (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(null);
+        const modal = openModal(jest.fn(), idleBooster(), app, [], homeWith());
+        pickType(modal, "Notes");
+        mockAuthorize.mockClear().mockResolvedValueOnce(false);
+        const button = dialog(modal).getByRole("button", { name: "Turn on AI boost" });
+        await act(async () => {
+          fireEvent.click(button);
+          fireEvent.click(button);
+          expect(mockPrompt).not.toHaveBeenCalled();
+        });
+        expect(mockAuthorize.mock.calls).toEqual([[app, "ai_boost_attempt"]]);
+        expect(mockPrompt).toHaveBeenCalledWith(false, expect.any(Function));
+        expect(app.saveLocalStorage).not.toHaveBeenCalledWith(expect.any(String), true);
+      });
+      it("refuses consent if access is lost before saving (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(null);
+        const modal = openModal(jest.fn(), idleBooster(), app, [], homeWith());
+        pickType(modal, "Notes");
+        await act(async () => {
+          fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
+        });
+        mockAuthorize.mockResolvedValueOnce(false);
+        await act(async () => {
+          mockPrompt.mock.calls[0][1]();
+        });
+        expect(app.saveLocalStorage).not.toHaveBeenCalledWith(expect.any(String), true);
+      });
+      it("saves confirmed consent when search closes before the access check answers (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(null);
+        const modal = openModal(jest.fn(), idleBooster(), app, [], homeWith());
+        pickType(modal, "Notes");
+        await act(async () => {
+          fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
+        });
+        let grant: (granted: boolean) => void = () => {};
+        mockAuthorize.mockReturnValueOnce(new Promise((resolve) => (grant = resolve)));
+        mockPrompt.mock.calls[0][1]();
+        closeModal(modal);
+        await act(async () => grant(true));
+        expect(app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), true);
       });
       it("asks before enabling, then remembers consent in the same vault when search reopens (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();
@@ -824,12 +878,20 @@ describe("CopilotSearchModal", () => {
         const booster = idleBooster();
         const modal = openModal(jest.fn(), booster, app, [], homeWith());
         pickType(modal, "Notes");
-        fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
+        mockAuthorize.mockClear();
+        await act(async () => {
+          fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
+        });
+        expect(mockAuthorize.mock.calls).toEqual([[app, "ai_boost_attempt"]]);
         expect(mockPrompt).toHaveBeenCalledWith(true, expect.any(Function));
-        expect(app.saveLocalStorage).not.toHaveBeenCalled();
-        act(() => {
+        expect(app.saveLocalStorage).not.toHaveBeenCalledWith(expect.any(String), true);
+        await act(async () => {
           mockPrompt.mock.calls[0][1]();
         });
+        expect(mockAuthorize.mock.calls).toEqual([
+          [app, "ai_boost_attempt"],
+          [app, "ai_boost_enable"],
+        ]);
         expect(dialog(modal).getByRole("button", { name: "AI boost" })).toBeTruthy();
         closeModal(modal);
         const reopened = openModal(
@@ -841,6 +903,34 @@ describe("CopilotSearchModal", () => {
         );
         await searchAndWait(reopened, "launch");
         expect(booster.rerank).toHaveBeenCalledTimes(1);
+      });
+      it("drops consent saved before access lapsed, so Keep off keeps boost off when the access check restores access (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(true);
+        jest.mocked(app.saveLocalStorage).mockImplementation((_key, v) => {
+          jest.mocked(app.loadLocalStorage).mockReturnValue(v);
+        });
+        mockHasBoostGrant = false;
+        mockAuthorize.mockImplementationOnce(async () => {
+          mockHasBoostGrant = true;
+          return true;
+        });
+        const booster = idleBooster();
+        const modal = openModal(
+          jest.fn().mockResolvedValue([match("Launch.md")]),
+          booster,
+          app,
+          [],
+          homeWith()
+        );
+        pickType(modal, "Notes");
+        await act(async () => {
+          fireEvent.click(dialog(modal).getByRole("button", { name: "Turn on AI boost" }));
+        });
+        expect(mockPrompt).toHaveBeenCalledWith(true, expect.any(Function));
+        await searchAndWait(modal, "launch");
+        expect(booster.rerank).not.toHaveBeenCalled();
+        expect(dialog(modal).getByRole("button", { name: "Turn on AI boost" })).toBeTruthy();
       });
       it("turns boost off without a dialog and restores unscored results for the same query in Notes and All (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();
@@ -1455,6 +1545,16 @@ describe("CopilotSearchModal", () => {
           expect(emptyText(modal)).toBe(message);
         }
       );
+
+      it("asks for another search first instead of saying Miyo is unavailable when Miyo answers too slowly (https://github.com/logancyang/obsidian-copilot/issues/4979)", async () => {
+        const modal = openModal(
+          jest.fn().mockRejectedValue(new TimeoutError("Miyo note search", 8000))
+        );
+
+        await typeAndWait(modal, "query");
+
+        expect(emptyText(modal)).toBe(COPILOT_SEARCH_SLOW);
+      });
 
       it("searches again after a failed search when the same query is typed again", async () => {
         const search = jest

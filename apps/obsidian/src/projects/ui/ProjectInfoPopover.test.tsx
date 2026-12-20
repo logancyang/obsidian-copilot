@@ -1,6 +1,10 @@
 import { buildTurnFileChange } from "@/agentMode/session/turnFileChanges";
 import type { AgentChatMessage, TurnFileChange } from "@/agentMode/session/types";
-import { ChatProjectButton, ProjectInfoPanel } from "@/projects/ui/ProjectInfoPopover";
+import {
+  ChatProjectButton,
+  HomeProjectButton,
+  ProjectInfoPanel,
+} from "@/projects/ui/ProjectInfoPopover";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import type { ProjectConfig } from "@/aiParams";
 import { AppContext } from "@/context";
@@ -11,6 +15,7 @@ import React from "react";
 
 const PROJECT_FOLDER = "copilot/projects/Q4 Launch";
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
+const ISSUE_1170 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1170";
 const mockRowActions = {
   edit: jest.fn(),
   reveal: jest.fn(),
@@ -282,6 +287,47 @@ describe("ProjectInfoPopover", () => {
       expect(button.nextElementSibling?.contains(list)).toBe(true);
       expect(document.activeElement).toBe(button);
       expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+  });
+
+  describe("HomeProjectButton()", () => {
+    function renderHomeButton(app: App) {
+      const container = document.body.appendChild(document.createElement("div"));
+      const line = container.appendChild(document.createElement("div"));
+      container.getBoundingClientRect = () => ({ left: 0, width: 1200 }) as DOMRect;
+      line.getBoundingClientRect = () => ({ left: 260, width: 680 }) as DOMRect;
+      render(
+        <AppContext.Provider value={app}>
+          <HomeProjectButton project={PROJECT} container={container} span={line} />
+        </AppContext.Provider>
+      );
+    }
+
+    it(`opens the project folder and Linked with Link context beside it, with no Changed in this chat, then Project settings and Reveal in vault (${ISSUE_1170})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderHomeButton(app);
+
+      fireEvent.click(screen.getByRole("button", { name: "Project files" }));
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+
+      expect(sectionTitles()).toEqual(["Project folder", "Linked"]);
+      expect(within(list).getByRole("button", { name: "Link context" })).toBeTruthy();
+      fireEvent.click(within(list).getByRole("button", { name: "Project settings" }));
+      await waitFor(() => expect(mockRowActions.edit).toHaveBeenCalled());
+
+      fireEvent.click(screen.getByRole("button", { name: "Project files" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Reveal in vault" }));
+      await waitFor(() => expect(mockRowActions.reveal).toHaveBeenCalled());
+    });
+
+    it(`spans the list across the home's line, as wide as the input, rather than across the whole pane (${ISSUE_1170})`, async () => {
+      const { app } = makeApp([projectFolderFixture()]);
+      renderHomeButton(app);
+
+      fireEvent.click(screen.getByRole("button", { name: "Project files" }));
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+
+      expect(list.style.width).toBe("680px");
     });
   });
 });

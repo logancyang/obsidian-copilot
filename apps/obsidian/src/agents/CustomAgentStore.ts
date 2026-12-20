@@ -12,6 +12,7 @@ import {
   serializeInstructionsFile,
   serializeModel,
 } from "@/agents/customAgentFiles";
+import { authorizePaidAction } from "@/entitlement/paidActions";
 import { getCustomAgentsGate, subscribeToCustomAgentsGate } from "@/agents/customAgentsGate";
 import { logInfo, logWarn } from "@/logger";
 import { getEffectiveCopilotFolder } from "@/settings/copilotFolder";
@@ -113,6 +114,12 @@ export class CustomAgentStore {
     assertNotLocked();
     const conflict = findAgentNameConflict(this.agents, this.folderNames(), profile.name);
     if (conflict) throw new Error(conflict);
+    if (
+      !(await authorizePaidAction(this.app, "teammate_create")) ||
+      getCustomAgentsGate() !== "full"
+    ) {
+      throw new Error("Copilot Teammates is locked.");
+    }
     const slug = deriveAgentSlug(profile.name);
     const paths = this.pathsFor(slug);
     await ensureFolderExists(this.app.vault, paths.folderPath);

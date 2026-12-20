@@ -1,6 +1,6 @@
 import type { ProjectConfig } from "@/aiParams";
 import { ProjectPicker } from "@/projects/ui/ProjectPicker";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix */
@@ -88,21 +88,37 @@ describe("ProjectPicker", () => {
       ).toHaveLength(2);
     });
 
-    it(`reads No project when the new chat starts in none (${ISSUE})`, () => {
+    it(`reads No project, with a slashed circle in place of the folder, when the new chat starts in none (${ISSUE})`, () => {
       renderPicker({ projectId: "__global__" });
-      expect(screen.getByRole("button", { name: "No project" })).toBeTruthy();
+      const button = screen.getByRole("button", { name: "No project" });
+      expect(button.querySelector(".lucide-circle-slash")).not.toBeNull();
+      expect(button.querySelector(".lucide-folder")).toBeNull();
     });
 
-    it(`lists the projects in the order given, then No project and New project, with a check on the picked one and no View archived while no project is archived (${ISSUE})`, () => {
+    it("puts Project files just before a picked project's button, and none while the next chat starts in no project — https://github.com/Brevilabs/obsidian-copilot-private/issues/1170", () => {
+      renderPicker();
+      const files = screen.getByRole("button", { name: "Project files" });
+      expect(files.nextElementSibling).toBe(screen.getByRole("button", { name: "Fall launch" }));
+      cleanup();
+
+      renderPicker({ projectId: "__global__" });
+      expect(screen.queryByRole("button", { name: "Project files" })).toBeNull();
+    });
+
+    it(`lists No project first, set apart by a line and a slashed circle where projects have a folder, then the projects in the order given and New project, with a check on the picked one and no View archived while no project is archived (${ISSUE})`, () => {
       renderPicker();
 
       const menu = openMenu("Fall launch");
+      expect(row("No project").nextElementSibling?.getAttribute("role")).toBe("separator");
+      expect(row("No project").querySelector(".lucide-circle-slash")).not.toBeNull();
+      expect(row("No project").querySelector(".lucide-folder")).toBeNull();
+      expect(row("Fall launch").querySelector(".lucide-folder")).not.toBeNull();
 
       expect(rowNames(menu)).toEqual([
+        "No project",
         "Fall launch",
         "Trip to Kyoto",
         "Reading notes",
-        "No project",
         "New project",
       ]);
       expect(row("Fall launch").querySelector("[data-picked]")).not.toBeNull();
@@ -131,7 +147,7 @@ describe("ProjectPicker", () => {
       const search = within(menu).getByPlaceholderText("Search projects...");
       fireEvent.change(search, { target: { value: "kyo" } });
 
-      expect(rowNames(menu)).toEqual(["Trip to Kyoto", "No project", "New project"]);
+      expect(rowNames(menu)).toEqual(["No project", "Trip to Kyoto", "New project"]);
       fireEvent.keyDown(search, { key: "Enter" });
       expect(onPick).toHaveBeenCalledWith("kyoto");
       expect(screen.queryByRole("menu")).toBeNull();
@@ -253,10 +269,10 @@ describe("ProjectPicker", () => {
       renderPicker({ archivedProjects: [SPRING] });
 
       expect(rowNames(openMenu("Fall launch"))).toEqual([
+        "No project",
         "Fall launch",
         "Trip to Kyoto",
         "Reading notes",
-        "No project",
         "New project",
         "View archived",
       ]);

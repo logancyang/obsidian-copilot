@@ -1,4 +1,4 @@
-# `AGENTS.md` Examples for Copilot Chat
+# `AGENTS.md` examples
 
 `AGENTS.md` holds instructions that Copilot Chat should keep following. Write shared vault rules once at the vault root. Copilot makes them available to **OpenCode**, **Claude**, and **Codex**. A Project can add a second `AGENTS.md` in its folder, and those more specific rules take precedence when the two files conflict.
 
@@ -43,7 +43,7 @@ Add only patterns that describe real, recurring preferences:
 - **Evidence:** when the agent must read source notes, search the vault, or verify current facts.
 - **Boundaries:** which edits are routine and which actions require confirmation.
 - **Definition of done:** checks to run and what the final handoff should report.
-- **Routing:** which repeatable jobs belong to a [Skill](agent-mode-and-tools.md#skills-across-agents).
+- **Routing:** which repeatable jobs belong to a [Skill](skills.md).
 
 For a project, keep the override short. For example:
 
@@ -76,6 +76,6 @@ Review the file occasionally. Keep rules that prevent a recurring mistake or exp
 
 ## Related
 
-- [Instructions for Copilot Chat and Quick Chat](system-prompts.md)
+- [Custom instructions](system-prompts.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Projects](projects.md)

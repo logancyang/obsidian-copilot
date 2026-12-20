@@ -614,6 +614,19 @@ describe("model", () => {
       ).toBe(false);
     });
 
+    it("shows the chat tabs onboarding for settings written before the field existed, and keeps it seen once seen (https://github.com/Brevilabs/obsidian-copilot-private/issues/1164)", () => {
+      const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
+      delete withoutField.chatTabsOnboardingSeen;
+
+      expect(
+        sanitizeSettings(withoutField as unknown as CopilotSettings).chatTabsOnboardingSeen
+      ).toBe(false);
+      expect(
+        sanitizeSettings({ ...DEFAULT_SETTINGS, chatTabsOnboardingSeen: true })
+          .chatTabsOnboardingSeen
+      ).toBe(true);
+    });
+
     it("drops a persisted global output cap so it cannot truncate answers again (https://github.com/logancyang/obsidian-copilot-preview/issues/312)", () => {
       const withRetiredCap = {
         ...DEFAULT_SETTINGS,

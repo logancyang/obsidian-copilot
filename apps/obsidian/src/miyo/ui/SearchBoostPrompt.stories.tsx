@@ -6,12 +6,15 @@ const dialogTitle = "AI boost for Copilot Plus";
 const meta = {
   title: "Miyo/AI boost",
   component: SearchBoostPrompt,
-  args: { plus: true, onEnable: () => undefined, onClose: () => undefined },
+  args: { onEnable: () => undefined, onClose: () => undefined },
   parameters: { gallery: { host: "modal", layout: "fullscreen" } },
 } satisfies Meta<React.ComponentProps<typeof SearchBoostPrompt>>;
 export default meta;
-export const Plus: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = { name: dialogTitle };
 export const Free: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = {
   name: dialogTitle,
   args: { plus: false },
+};
+export const Plus: StoryObj<React.ComponentProps<typeof SearchBoostPrompt>> = {
+  name: dialogTitle,
+  args: { plus: true },
 };

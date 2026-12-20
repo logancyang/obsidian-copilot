@@ -16,6 +16,10 @@ module.exports = {
   corePlugins: {
     preflight: false,
   },
+  experimental: {
+    // Obsidian applies this stylesheet to the whole window, so Tailwind's `*` defaults made every keystroke restyle every element. https://github.com/Brevilabs/obsidian-copilot-private/issues/1165
+    optimizeUniversalDefaults: true,
+  },
   theme: {
     textColor: {
       inherit: colors.inherit,

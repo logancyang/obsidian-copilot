@@ -32,12 +32,14 @@ function setUp(
 ) {
   setSettings({ connectors: options.connections ?? [] });
   const fake = fakeAuth();
+  const authorizeActivation = jest.fn(async () => true);
   const manager = new ConnectionManager({
+    authorizeActivation,
     auth: fake.auth,
     catalog: options.catalog ?? [NOTION, LINEAR],
   });
   managers.push(manager);
-  return { ...fake, manager };
+  return { ...fake, manager, authorizeActivation };
 }
 
 function statusOf(manager: ConnectionManager, connectionId: string) {
@@ -73,7 +75,11 @@ describe("connectionManager", () => {
         setSettings({ connectors: [{ id: "c1", serviceId: "notion" }] });
         const fake = fakeAuth();
         fake.logins.add("c1");
-        const manager = new ConnectionManager({ auth: fake.auth, catalog: [NOTION] });
+        const manager = new ConnectionManager({
+          authorizeActivation: async () => true,
+          auth: fake.auth,
+          catalog: [NOTION],
+        });
         managers.push(manager);
 
         expect(manager.getSnapshot().connections).toEqual([
@@ -99,6 +105,7 @@ describe("connectionManager", () => {
         let customSnapshot = { connectors: [], needsAttention: false };
         const customListeners = new Set<() => void>();
         const manager = new ConnectionManager({
+          authorizeActivation: async () => true,
           auth: fakeAuth().auth,
           catalog: [NOTION],
           custom: {
@@ -152,6 +159,37 @@ describe("connectionManager", () => {
     });
 
     describe("connect()", () => {
+      it("discards an OAuth login cancelled during authorization (https://github.com/Brevilabs/obsidian-copilot-private/issues/856)", async () => {
+        const fake = setUp();
+        fake.authorizeActivation.mockImplementationOnce(async () => {
+          fake.manager.getSnapshot().waitingLogin?.cancel();
+          return true;
+        });
+        const login = fake.manager.connect("notion");
+        fake.finishLogin({ status: "connected" });
+        await expect(login).resolves.toEqual({ status: "cancelled" });
+        expect(getSettings().connectors).toEqual([]);
+        expect(fake.auth.disconnect).toHaveBeenCalledWith("notion");
+      });
+      it("only authorizes a new successful login and drops its credentials on denial (https://github.com/Brevilabs/obsidian-copilot-private/issues/856)", async () => {
+        const fake = setUp();
+        const failed = fake.manager.connect("notion");
+        fake.finishLogin({ status: "cancelled" });
+        await failed;
+        expect(fake.authorizeActivation).not.toHaveBeenCalled();
+        fake.authorizeActivation.mockResolvedValueOnce(false);
+        const denied = fake.manager.connect("notion");
+        fake.finishLogin({ status: "connected" });
+        await expect(denied).resolves.toEqual({ status: "cancelled" });
+        expect(fake.auth.disconnect).toHaveBeenCalledWith("notion");
+        expect(getSettings().connectors).toEqual([]);
+        const id = await connectNotion(fake);
+        const reconnect = fake.manager.reconnect(id);
+        fake.finishLogin({ status: "connected" });
+        await reconnect;
+        await fake.manager.checkStatus();
+        expect(fake.authorizeActivation.mock.calls).toEqual([[], []]);
+      });
       it("uses the connector name as its connection and Keychain ID (https://github.com/Brevilabs/obsidian-copilot-private/issues/892)", async () => {
         const fake = setUp();
 

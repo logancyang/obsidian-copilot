@@ -12,6 +12,9 @@ import {
 } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotChatBar } from "@/agentMode/ui/home/CopilotChatBar";
 import { CopilotChatBarChats } from "@/agentMode/ui/home/CopilotChatBarChats";
+import { CopilotChatTabs, type CopilotChatTabItem } from "@/agentMode/ui/home/CopilotChatTabs";
+import { chatTabStoreFor, findChatTab } from "@/agentMode/ui/home/chatTabs";
+import { homeChatStatus } from "@/agentMode/ui/home/homeChatGroups";
 import { CopilotHomeArchived } from "@/agentMode/ui/home/CopilotHomeArchived";
 import { CopilotHomeChats, useHomeChatData } from "@/agentMode/ui/home/CopilotHomeChats";
 import {
@@ -23,7 +26,7 @@ import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/Copilot
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
-import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
+import { useRecentChatPicks } from "@/agentMode/ui/home/useRecentChatPicks";
 import {
   useAgentHistoryControls,
   type AgentHistoryControls,
@@ -35,6 +38,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { cn } from "@/lib/utils";
+import { buildNativeChatId } from "@/utils/nativeChatId";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, {
   useCallback,
@@ -119,6 +123,8 @@ export interface CopilotHomeFeatures {
     folderPath: string | undefined;
   };
   useProjectNames: () => Readonly<Record<string, string>>;
+  useTabManagement: () => boolean;
+  useChatTabsOnboarding: () => (() => void) | null;
   teammateTitle: (teammate: Teammate) => string;
 }
 
@@ -154,12 +160,13 @@ function useMinuteNow(): number {
 
 type HomePage = "home" | "all" | "archive";
 const NO_CHAT_IDS: ReadonlySet<string> = new Set();
+const NO_TAB_CHAT_IDS: readonly string[] = Object.freeze([]);
 // The home's input is larger than a chat's, in 16px type, so it styles the shared input through its own box.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 const HOME_COMPOSER_CLASS =
-  "[&>div]:tw-min-h-32 [&>div]:tw-gap-2.5 [&>div]:tw-rounded-lg [&>div]:tw-bg-primary [&>div]:tw-shadow-[shadow:var(--shadow-s)] [&>div]:tw-px-1.5 [&>div]:tw-pb-2.5 [&>div]:tw-pt-3 [&>div>div:first-child]:tw-flex-1 [&_[contenteditable]]:tw-text-text [&_[contenteditable]]:tw-leading-[1.4] [&_[contenteditable]~div]:tw-text-text [&_[contenteditable]~div]:tw-leading-[1.4]";
+  "[&>div]:tw-min-h-32 [&>div]:tw-gap-2.5 [&>div]:tw-rounded-lg [&>div]:tw-bg-primary [&>div]:[box-shadow:var(--shadow-s)] [&>div]:tw-px-1.5 [&>div]:tw-pb-2.5 [&>div]:tw-pt-3 [&>div>div:first-child]:tw-flex-1 [&_[contenteditable]]:tw-text-text [&_[contenteditable]]:tw-leading-[1.4] [&_[contenteditable]~div]:tw-text-text [&_[contenteditable]~div]:tw-leading-[1.4]";
 // A short pane's input holds one line, so its hint ends in an ellipsis instead of running into the controls below it,
-// and a long draft scrolls inside it instead of pushing All chats off a home that never scrolls.
+// and a long draft scrolls inside it instead of pushing the chats and All chats out of the pane.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
 const SHORT_HOME_COMPOSER_CLASS =
   "[&>div]:tw-min-h-[84px] [&>div]:tw-px-1 [&>div]:tw-py-2.5 [&_[contenteditable]]:tw-min-h-0 [&_[contenteditable]]:tw-max-h-24 [&_[contenteditable]~div]:tw-line-clamp-1";
@@ -200,6 +207,8 @@ function CopilotHomeInternal({
     ReleaseUpdate,
     useProject,
     useProjectNames,
+    useTabManagement,
+    useChatTabsOnboarding,
     teammateTitle,
   },
 }: CopilotHomeProps) {
@@ -334,13 +343,13 @@ function CopilotHomeInternal({
     [teammateBySlug]
   );
   const chatIds = manager.getSessionChatIds(sessionId);
+  const currentChat = chatHistoryItems.find((item) => chatIds.includes(item.id));
   const chatTitle =
     chatLabel ??
-    [...chatHistoryItems, ...archivedChatItems].find((item) => chatIds.includes(item.id))?.title ??
+    currentChat?.title ??
+    archivedChatItems.find((item) => chatIds.includes(item.id))?.title ??
     "";
-  const openChatIdsKey = chatIds.join("\n");
   const now = useMinuteNow();
-  const [homeLayoutEl, setHomeLayoutEl] = useState<HTMLDivElement | null>(null);
   const candidates = useMemo(
     () => ({
       items: chatHistoryItems,
@@ -351,18 +360,11 @@ function CopilotHomeInternal({
     }),
     [chatHistoryItems, chatData.live, now, archivedChatItems.length]
   );
-  const laidOut = useMemo(() => ({ candidates, oneLine }), [candidates, oneLine]);
-  const room = useHomeChatRoom(homeLayoutEl, history.historyLoaded && laidOut);
-  const picks = useMemo(() => pickHomeChats({ ...candidates, room }), [candidates, room]);
+  const picks = useRecentChatPicks(candidates, manager, chatData.openChatIds);
   const homeChatCount = picks.needYou.length + picks.pinned.length + picks.recent.length;
-  const chatsCandidates = useMemo(
-    () => ({ ...candidates, leaveOut: new Set(openChatIdsKey.split("\n")) }),
-    [candidates, openChatIdsKey]
-  );
-  const { needYouCount, anyRunning: othersRunning } = pickHomeChats({
-    ...chatsCandidates,
-    room: 0,
-  });
+  // The current row shows where the user is, but the button should only call attention to other chats.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+  const others = pickHomeChats({ ...candidates, leaveOut: new Set(chatIds) });
   const chatTeammateSlug = activeSession?.agentSlug;
   const openTeammate = profile.openLocked ?? profile.open;
   const { closeSession } = history;
@@ -381,6 +383,108 @@ function CopilotHomeInternal({
     }),
     [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
   );
+  const tabsEnabled = useTabManagement();
+  const showChatTabsOnboarding = useChatTabsOnboarding();
+  const onHome = isLanding && view === "home";
+  useEffect(() => {
+    if (onHome) showChatTabsOnboarding?.();
+  }, [onHome, showChatTabsOnboarding]);
+  const tabStore = useMemo(() => chatTabStoreFor(plugin.app), [plugin.app]);
+  const chatTabs = useSyncExternalStore(tabStore.subscribe, tabStore.getTabs);
+  const shownChatKey = isLanding ? "" : chatIds.join("\n");
+  const shownChatIds = useMemo(
+    () => (shownChatKey ? shownChatKey.split("\n") : NO_TAB_CHAT_IDS),
+    [shownChatKey]
+  );
+  useEffect(() => {
+    if (tabsEnabled) tabStore.open(shownChatIds);
+    else tabStore.update(shownChatIds);
+  }, [tabStore, tabsEnabled, shownChatIds]);
+  const chatItemById = useMemo(() => {
+    const byId = new Map<string, ChatHistoryItem>();
+    for (const item of [...chatHistoryItems, ...archivedChatItems]) {
+      byId.set(item.id, item);
+      if (item.backendId && item.sessionId) {
+        byId.set(buildNativeChatId(item.backendId, item.sessionId), item);
+      }
+    }
+    return byId;
+  }, [chatHistoryItems, archivedChatItems]);
+  const { openChatIds } = chatData;
+  // A new chat's first reply can stream before history lists it, so its tab reads the live chat until then.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1162
+  const liveSessionByChatId = useMemo(() => {
+    const byId = new Map<string, NonNullable<ReturnType<Manager["getSession"]>>>();
+    for (const session of manager.getSessions()) {
+      for (const id of manager.getSessionChatIds(session.internalId)) {
+        if (openChatIds.has(id)) byId.set(id, session);
+      }
+    }
+    return byId;
+  }, [manager, openChatIds]);
+  const tabChat = (tab: readonly string[] | undefined) => {
+    const item = tab?.map((id) => chatItemById.get(id)).find(Boolean);
+    const liveId = item ? undefined : tab?.find((id) => liveSessionByChatId.has(id));
+    return { item, liveId, live: liveId ? liveSessionByChatId.get(liveId) : undefined };
+  };
+  useEffect(() => {
+    if (!history.historyLoaded) return;
+    tabStore.retain(
+      (id) => chatItemById.has(id) || openChatIds.has(id) || shownChatIds.includes(id)
+    );
+  }, [tabStore, history.historyLoaded, chatItemById, openChatIds, shownChatIds]);
+  const activeTab = shownChatIds.length > 0 ? findChatTab(chatTabs, shownChatIds) : -1;
+  const tabItems: CopilotChatTabItem[] = tabsEnabled
+    ? chatTabs.flatMap((tab, index) => {
+        const { item, liveId, live } = tabChat(tab);
+        const active = index === activeTab;
+        if (!item && !live && !active) return [];
+        const { waiting } = chatData.live;
+        const liveStatus =
+          liveId && waiting.has(liveId)
+            ? "waiting"
+            : liveId && running.has(liveId)
+              ? "running"
+              : "idle";
+        return [
+          {
+            key: tab[0],
+            title: (active && chatTitle) || item?.title || live?.getLabel() || "",
+            status: item ? homeChatStatus(item, chatData.live) : liveStatus,
+            active,
+            backendId:
+              item?.backendId ?? live?.backendId ?? (active ? activeSession?.backendId : undefined),
+            teammate: item
+              ? getTeammate(item)
+              : live?.agentSlug
+                ? teammateBySlug.get(live.agentSlug)
+                : undefined,
+          },
+        ];
+      })
+    : [];
+  const openTab = (key: string) => {
+    const tab = chatTabs.find((ids) => ids[0] === key);
+    const { item, liveId } = tabChat(tab);
+    const chatId = item?.id ?? liveId;
+    if (tab && findChatTab([tab], shownChatIds) === 0) focusInput();
+    else if (chatId) openListedChat(chatId);
+  };
+  const renameTab = (key: string, title: string) => {
+    const { item, live } = tabChat(chatTabs.find((ids) => ids[0] === key));
+    if (item) void history.updateChatTitle(item.id, title);
+    else manager.renameSession(live?.internalId ?? sessionId, title);
+  };
+  const closeTab = (key: string, goHome?: () => void) => {
+    const index = tabItems.findIndex((tab) => tab.key === key);
+    const neighbor = tabItems[index + 1] ?? tabItems[index - 1];
+    tabStore.close([key]);
+    if (!tabItems[index]?.active) return;
+    if (neighbor) openTab(neighbor.key);
+    // Closing the last tab leaves no chat to switch to, so the pane goes back to the home.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1162
+    else goHome?.();
+  };
   const profileOpen = profile.agent !== null;
   const profileWasOpen = useRef(profileOpen);
   // A profile that closes on its own, as when its teammate is deleted from it, takes the focused control with it.
@@ -460,20 +564,29 @@ function CopilotHomeInternal({
     <CopilotHomeFrame
       rootRef={setRootEl}
       header={
-        isLanding &&
-        (view === "home" ? (
-          <AgentChatHeader
-            onOpenCopilotSearch={openSearch}
-            onOpenSettings={openSettings}
-            actions={relevantNotes}
-          />
-        ) : (
-          <CopilotHomePageHeader
-            title={view === "all" ? "All chats" : "Archive"}
-            backRef={backRef}
-            onBack={goBack}
-          />
-        ))
+        isLanding && (
+          <>
+            {view === "home" ? (
+              <AgentChatHeader
+                onOpenCopilotSearch={openSearch}
+                onOpenSettings={openSettings}
+                actions={relevantNotes}
+              />
+            ) : (
+              <CopilotHomePageHeader
+                title={view === "all" ? "All chats" : "Archive"}
+                backRef={backRef}
+                onBack={goBack}
+              />
+            )}
+            <CopilotChatTabs
+              tabs={tabItems}
+              onSelect={openTab}
+              onClose={closeTab}
+              onRename={renameTab}
+            />
+          </>
+        )
       }
       onKeyDown={(event) => {
         // A menu inside the page closes on Escape first and marks the key handled, so only a free Escape goes back. On the
@@ -537,7 +650,16 @@ function CopilotHomeInternal({
           transcriptClassName="tw-pt-3"
           aboveChat={<ReleaseUpdate currentVersion={plugin.manifest.version} visible={isLanding} />}
           topBar={(startNewChat) =>
-            activeSession && (
+            activeSession &&
+            (tabsEnabled ? (
+              <CopilotChatTabs
+                tabs={tabItems}
+                onSelect={openTab}
+                onClose={(key) => closeTab(key, () => void startNewChat())}
+                onRename={renameTab}
+                onNewChat={() => void startNewChat()}
+              />
+            ) : (
               // A chat link or command swaps the chat without a pick from the list, so each chat gets a fresh bar with its list closed.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
               <CopilotChatBar
@@ -547,19 +669,23 @@ function CopilotHomeInternal({
                 teammate={chatTeammateSlug ? teammateBySlug.get(chatTeammateSlug) : undefined}
                 onBack={() => void startNewChat()}
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
-                needYouCount={needYouCount}
-                othersRunning={othersRunning}
-                chats={(closeList, room) => (
+                needYouCount={others.needYou.length}
+                othersRunning={others.anyRunning}
+                chats={(closeList) => (
                   <CopilotChatBarChats
                     {...chatData}
-                    candidates={chatsCandidates}
-                    room={room}
+                    candidates={candidates}
+                    currentChatId={currentChat?.id}
+                    previewSource={manager}
                     oneLine={oneLine}
                     getTeammate={getTeammate}
                     projectNamesById={projectNamesById}
                     onOpen={(id) => {
                       closeList();
-                      openListedChat(id);
+                      // Picking the current chat won't change sessions to trigger the usual input focus.
+                      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+                      if (id === currentChat?.id) focusInput();
+                      else openListedChat(id);
                     }}
                     onOpenAllChats={() => {
                       closeList();
@@ -568,12 +694,11 @@ function CopilotHomeInternal({
                   />
                 )}
               />
-            )
+            ))
           }
           renderStartScreen={(input) =>
             view === "home" ? (
               <CopilotHomeLayout
-                rootRef={setHomeLayoutEl}
                 centered
                 compact={oneLine}
                 who={
@@ -604,19 +729,25 @@ function CopilotHomeInternal({
                   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
                   history.historyLoaded &&
                   picks.showAllChats && (
-                    <div className={cn("tw-flex tw-flex-col", !oneLine && "tw-mt-9")}>
+                    // The chats scroll under the input and All chats stays under them.
+                    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
+                    <div className={cn("tw-flex tw-min-h-0 tw-flex-col", !oneLine && "tw-mt-9")}>
                       {homeChatCount > 0 && (
-                        <CopilotHomeChats
-                          {...chatData}
-                          picks={picks}
-                          getTeammate={getTeammate}
-                          projectNamesById={projectNamesById}
-                          onOpen={openListedChat}
-                          onFocusLost={focusAllChats}
-                          oneLine={oneLine}
-                        />
+                        <div className="tw-min-h-0 tw-overflow-y-auto">
+                          <CopilotHomeChats
+                            {...chatData}
+                            picks={picks}
+                            getTeammate={getTeammate}
+                            projectNamesById={projectNamesById}
+                            onOpen={openListedChat}
+                            onFocusLost={focusAllChats}
+                            oneLine={oneLine}
+                          />
+                        </div>
                       )}
-                      <div className={oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"}>
+                      <div
+                        className={cn("tw-shrink-0", oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2")}
+                      >
                         <AllChatsLink
                           buttonRef={allChatsLinkRef}
                           onClick={() => setView("all")}

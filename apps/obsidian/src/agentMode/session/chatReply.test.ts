@@ -1,5 +1,5 @@
 import { AI_SENDER, USER_SENDER } from "@/constants";
-import { summarizeTurnEnd, type TurnEndSession } from "./chatReply";
+import { summarizeLastMessage, summarizeTurnEnd, type TurnEndSession } from "./chatReply";
 import type { AgentChatMessage, AgentMessagePart } from "./types";
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
@@ -40,6 +40,38 @@ function session(overrides: Partial<TurnEndSession> & { messages?: AgentChatMess
 }
 
 describe("chatReply", () => {
+  describe("summarizeLastMessage()", () => {
+    const issue = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1060";
+    const first = message(USER_SENDER, "Check **May**.");
+    const answer = message(AI_SENDER, "May is ready.");
+    const followUp = message(USER_SENDER, "What about [[June]]?");
+    const stopped = { ...message(AI_SENDER, " "), turnStopReason: "cancelled" as const };
+
+    it(`previews a user-only chat and a follow-up even after an empty Stop (${issue})`, () => {
+      expect(summarizeLastMessage([first], resolveImage).text).toBe("Check May.");
+      expect(summarizeLastMessage([first, answer, followUp, stopped], resolveImage).text).toBe(
+        "What about June?"
+      );
+    });
+
+    it(`keeps a partial answer and its images after Stop (${issue})`, () => {
+      const partial = { ...stopped, message: "June: ![[budget.png]]" };
+      expect(summarizeLastMessage([followUp, partial], resolveImage)).toEqual({
+        kind: "reply",
+        text: "June:",
+        images: ["Attachments/budget.png"],
+      });
+    });
+
+    it(`does not reach past a user attachment to a previous answer or expose hidden text (${issue})`, () => {
+      const attachment = { ...followUp, message: "", content: [{ type: "image_url" }] };
+      expect(
+        summarizeLastMessage([answer, attachment, { ...answer, isVisible: false }], resolveImage)
+          .text
+      ).toBe("");
+    });
+  });
+
   describe("summarizeTurnEnd()", () => {
     it(`summarizes a finished reply by its closing text without image markup, and the images the reply shows (${ISSUE_1059})`, () => {
       const closing =

@@ -195,6 +195,7 @@ type MockSessionStatus =
   | "closed";
 
 interface MockDisplayMessage {
+  sender?: string;
   message: string;
   timestamp?: { epoch: number } | null;
   fileChanges?: TurnFileChange[];
@@ -266,6 +267,7 @@ function makeMockSession(overrides: {
     ready: overrides.ready ?? Promise.resolve(),
     getBackendSessionId: () => sessionId,
     getStatus: () => status,
+    sendPrompt: () => ({ userMessageId: "accepted", turn: Promise.resolve("end_turn") }),
     whenReplyClosed: () => replyClosed,
     store: { getDisplayMessages: () => displayMessages },
     cancel: mockSessionCancel,
@@ -515,6 +517,7 @@ interface ManagerOptions {
 }
 
 const builtManagers: AgentSessionManager[] = [];
+const teammateAccess = { isEnabled: jest.fn(() => true), refresh: jest.fn() };
 
 function buildManager(options: ManagerOptions = {}): AgentSessionManager {
   const descriptors = [
@@ -543,6 +546,7 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
       options.chatHistoryLastAccessedAt ?? new RecentUsageManager<string>(),
     copilotMcpServer: options.copilotMcpServer,
     chatExtensions: options.chatExtensions,
+    teammateAccess,
     resolveAgent: options.resolveAgent ?? mockResolveAgent,
     onChatReopened: options.onChatReopened,
   });
@@ -883,6 +887,7 @@ beforeEach(() => {
   mockAgentChatFocus = "none";
   (playNotificationSound as jest.Mock).mockClear();
   jest.mocked(refreshLatestVersion).mockClear();
+  teammateAccess.refresh.mockClear();
   mockBackendStart.mockClear();
   mockBackendShutdown.mockClear();
   mockSetPermissionPrompter.mockClear();
@@ -1331,9 +1336,9 @@ describe("AgentSessionManager", () => {
         expect(session.agentSlug).toBe("coco");
       });
 
-      it(`sends no license request when the user messages a custom agent chat, so the plugin never counts custom agent use (${USAGE_ISSUE})`, async () => {
-        mockValidateLicenseKey.mockClear();
-        const session = await buildManager().createSession(
+      it(`renews teammate access only for a human send, never on session start or an internal prompt (${USAGE_ISSUE})`, async () => {
+        const mgr = buildManager();
+        const session = await mgr.createSession(
           "opencode",
           GLOBAL_SCOPE,
           undefined,
@@ -1342,8 +1347,18 @@ describe("AgentSessionManager", () => {
         );
 
         getSessionTestHandle(session).sendPrompt();
+        expect(teammateAccess.refresh).not.toHaveBeenCalled();
+        await mgr.getActiveChatUIState()!.sendMessage("hello").turn;
+        expect(teammateAccess.refresh.mock.calls).toEqual([[]]);
+      });
 
-        expect(mockValidateLicenseKey).not.toHaveBeenCalled();
+      it(`skips ordinary chats and chats with a missing teammate (${USAGE_ISSUE})`, async () => {
+        const mgr = buildManager();
+        for (const slug of [undefined, "missing"]) {
+          await mgr.createSession(undefined, GLOBAL_SCOPE, undefined, undefined, slug);
+          await mgr.getActiveChatUIState()!.sendMessage("hello").turn;
+        }
+        expect(teammateAccess.refresh).not.toHaveBeenCalled();
       });
 
       it("starts a Copilot chat without asking for any agent when none is named", async () => {
@@ -1948,7 +1963,7 @@ describe("AgentSessionManager", () => {
         expect(listener).not.toHaveBeenCalled();
       });
 
-      it(`sends no license request when an @-mention asks an agent's chat, so the plugin never counts custom agent use (${USAGE_ISSUE})`, async () => {
+      it(`sends no human chat license request for delegated @-mention work (${USAGE_ISSUE})`, async () => {
         mockValidateLicenseKey.mockClear();
         const session = await buildManager().startUnlistedSession({
           projectId: GLOBAL_SCOPE,
@@ -1960,6 +1975,7 @@ describe("AgentSessionManager", () => {
         getSessionTestHandle(session).sendPrompt();
 
         expect(mockValidateLicenseKey).not.toHaveBeenCalled();
+        expect(teammateAccess.refresh).not.toHaveBeenCalled();
       });
 
       it(`never records an asked agent's chat, so Recent chats leaves it out even when the chat index is lost and OpenCode still lists it (${ISSUE_977})`, async () => {
@@ -3724,6 +3740,61 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("watchChatPreview()", () => {
+      it("only reads a requested note and ignores a late result after dismissal (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
+        const app = buildApp();
+        const file = mockTFile({ path: "chats/old.md" });
+        jest.mocked(app.vault.getAbstractFileByPath).mockReturnValue(file);
+        const preview: ChatReply = { kind: "reply", text: "Saved question", images: [] };
+        const getLastMessage = jest.fn(async () => preview);
+        const mgr = buildManager({
+          app,
+          persistence: { getLastMessage, getAgentChatHistoryFiles: async () => [] },
+        });
+        await mgr.getChatHistoryItems();
+        mgr.watchChatPreview(buildNativeChatId("claude", "old"), jest.fn())();
+        expect(getLastMessage).not.toHaveBeenCalled();
+        const late = jest.fn();
+        mgr.watchChatPreview(file.path, late)();
+        const shown = new Promise<ChatReply>((resolve) => mgr.watchChatPreview(file.path, resolve));
+        await expect(shown).resolves.toEqual(preview);
+        expect(late).not.toHaveBeenCalled();
+      });
+
+      it("streams a follow-up and partial answer through both history IDs, then stops listening on dismissal (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
+        const mgr = buildManager({
+          persistence: { saveSession: jest.fn(async () => ({ path: "chats/agent__saved.md" })) },
+        });
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        const first = { sender: USER_SENDER, message: "First prompt" };
+        handle.setMessages([first]);
+        await mgr.saveActiveSession();
+        const seen: string[] = [];
+        const stop = mgr
+          .getSessionChatIds(session.internalId)
+          .map((id) => mgr.watchChatPreview(id, (preview) => seen.push(preview.text)));
+        const messages = [
+          first,
+          { sender: AI_SENDER, message: "Old reply" },
+          { sender: USER_SENDER, message: "Follow-up" },
+        ];
+        handle.setStatus("running");
+        handle.setMessages([...messages, { sender: AI_SENDER, message: "" }], true);
+        handle.setMessages([...messages, { sender: AI_SENDER, message: "Partial" }], true);
+        stop.forEach((unsubscribe) => unsubscribe());
+        handle.setMessages([first], true);
+        expect(seen).toEqual([
+          "First prompt",
+          "First prompt",
+          "Follow-up",
+          "Follow-up",
+          "Partial",
+          "Partial",
+        ]);
+      });
+    });
+
     describe("getSessionChatIds()", () => {
       it(`names a chat by its note and by its agent session, or by its agent session alone before it has a note (${ISSUE_1136})`, async () => {
         const mgr = buildManager({
@@ -4722,7 +4793,7 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessions()).toHaveLength(1);
       });
 
-      it("brings a custom agent chat back as the same agent", async () => {
+      it(`restores the teammate gate without checking until the next human send (${USAGE_ISSUE})`, async () => {
         const loadSession = jest.fn(async ({ sessionId }: { sessionId: string }) => ({
           sessionId,
           state: { model: null, mode: null },
@@ -4734,6 +4805,12 @@ describe("AgentSessionManager", () => {
 
         expect(loadSession).toHaveBeenCalledWith(expect.objectContaining({ agent: COCO_AGENT }));
         expect(mgr.getActiveSession()?.agentSlug).toBe("coco");
+        expect(teammateAccess.refresh).not.toHaveBeenCalled();
+        jest
+          .spyOn(mgr.getActiveSession()!, "sendPrompt")
+          .mockReturnValue({ userMessageId: "message", turn: Promise.resolve("end_turn") });
+        await mgr.getActiveChatUIState()!.sendMessage("hello again").turn;
+        expect(teammateAccess.refresh.mock.calls).toEqual([[]]);
       });
 
       it("re-attaches the Copilot MCP server when it reloads the replaced tab", async () => {
@@ -6361,6 +6438,42 @@ describe("AgentSessionManager", () => {
     });
 
     describe("getChatHistoryItems()", () => {
+      it("lists the first user message before a continuous stream lets the autosave timer fire (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
+        const { mgr } = buildIndexedManager();
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        const indexed = untilHistoryChanged(mgr);
+        handle.setMessages([{ sender: USER_SENDER, message: "Find my June notes" }]);
+        handle.sendPrompt();
+        handle.setStatus("running");
+        await indexed;
+        expect(await listedChat(mgr, session)).toMatchObject({
+          lastMessage: { text: "Find my June notes" },
+          reply: undefined,
+        });
+      });
+
+      it("lists a pending question separately from the last completed reply and updates the preview on late text (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
+        const { mgr } = buildIndexedManager();
+        const { background } = await finishBackgroundReply(mgr);
+        const handle = getSessionTestHandle(background);
+        const messages = [
+          { sender: AI_SENDER, message: "The budget is $8k." },
+          { sender: USER_SENDER, message: "How about June?" },
+        ];
+        handle.setStatus("running");
+        handle.setMessages(messages, true);
+        await jest.advanceTimersByTimeAsync(2000);
+        expect(await listedChat(mgr, background)).toMatchObject({
+          lastMessage: { text: "How about June?" },
+          reply: { text: "The budget is $8k." },
+        });
+        handle.setStatus("idle");
+        handle.setMessages([...messages, { sender: AI_SENDER, message: "June is $9k." }], true);
+        await jest.advanceTimersByTimeAsync(2000);
+        expect((await listedChat(mgr, background))?.lastMessage?.text).toBe("June is $9k.");
+      });
+
       it(`lists a chat whose turn ended while the user was on another chat as unread with its reply, also after Copilot restarts (${ISSUE_1059})`, async () => {
         const storage = makeIndexStorage();
         const { mgr, index } = buildIndexedManager(storage);

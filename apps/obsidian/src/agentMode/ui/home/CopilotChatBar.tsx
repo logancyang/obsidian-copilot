@@ -40,7 +40,7 @@ export interface CopilotChatBarProps {
   onOpenProfile: () => void;
   needYouCount: number;
   othersRunning: boolean;
-  chats: (closeList: () => void, room: HTMLElement | null) => React.ReactNode;
+  chats: (closeList: () => void) => React.ReactNode;
 }
 
 export function CopilotChatBar({
@@ -56,7 +56,6 @@ export function CopilotChatBar({
   const AgentIcon = chatBackendIcon({ backendId });
   const [chatsOpen, setChatsOpen] = useState(false);
   const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
-  const [roomEl, setRoomEl] = useState<HTMLDivElement | null>(null);
   const chatPickedRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeList = () => {
@@ -119,7 +118,6 @@ export function CopilotChatBar({
               </Button>
             </PopoverPrimitive.Trigger>
             <PopoverPrimitive.Content
-              ref={setRoomEl}
               side="bottom"
               align="end"
               sideOffset={LIST_GAP}
@@ -148,24 +146,13 @@ export function CopilotChatBar({
               onFocusOutside={keepOpenOnFocusMove}
               onPointerDownOutside={keepOpenUnderDialog}
               onEscapeKeyDown={closeListOnEscape}
-              // The list shows only the chats that fit, so it is laid out in a room as tall as the pane allows under the
-              // bar, at most about eight chats in rem so the count holds at any font size, and only its card takes
-              // clicks. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-              className="tw-pointer-events-none tw-z-popover tw-h-[min(var(--radix-popover-content-available-height),27.5rem)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
+              // The list grows to about six preview cards, or the room under the bar when that is shorter, then scrolls.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+              className="tw-z-popover tw-flex tw-max-h-[min(var(--radix-popover-content-available-height),37rem)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
             >
-              {/* The room counts its chats again only when what is marked for watching resizes, so the card sits in a
-                  full-height box and an empty mark as tall as 1rem plus the UI text size stands in for the font sizes,
-                  which re-count without a loop. https://github.com/Brevilabs/obsidian-copilot-private/issues/1136 */}
-              <div data-chat-room-watch="" className="tw-h-full">
-                <div className="tw-pointer-events-auto tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
-                  {chats(closeList, roomEl)}
-                </div>
+              <div className="tw-flex tw-min-h-0 tw-w-full tw-flex-col tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
+                {chats(closeList)}
               </div>
-              <span
-                aria-hidden
-                data-chat-room-watch=""
-                className="tw-invisible tw-absolute tw-left-0 tw-top-0 tw-h-[calc(1rem+var(--font-ui-medium))] tw-w-0"
-              />
             </PopoverPrimitive.Content>
             <Button
               variant="ghost2"

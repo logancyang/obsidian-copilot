@@ -1,5 +1,4 @@
 import { CopilotChatBar, type CopilotChatBarProps } from "@/agentMode/ui/home/CopilotChatBar";
-import { useHomeChatRoom } from "@/agentMode/ui/home/useHomeChatRoom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
@@ -21,12 +20,8 @@ function listOfOneChat(closeList: () => void): React.ReactNode {
   );
 }
 
-const observedForResize = new Set<Element>();
-
 class FakeResizeObserver {
-  observe(target: Element): void {
-    observedForResize.add(target);
-  }
+  observe(): void {}
   unobserve(): void {}
   disconnect(): void {}
 }
@@ -79,7 +74,6 @@ describe("CopilotChatBar", () => {
   afterEach(() => {
     jest.useRealTimers();
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
-    observedForResize.clear();
   });
 
   describe("CopilotChatBar()", () => {
@@ -216,7 +210,7 @@ describe("CopilotChatBar", () => {
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
 
-    it(`drops the list from the bar's right end, 8px in from the pane's side, 460px wide or the bar's width less 16px, framed by a 1px theme border and a soft theme shadow, and hands its chats the room from 6px under the bar down to 8px above the pane's bottom, over the input (${ISSUE})`, async () => {
+    it(`drops the list from the bar's right end, 8px in from the pane's side, 460px wide or the bar's width less 16px, framed by a 1px theme border and a soft theme shadow, and lets it grow from 6px under the bar down to 8px above the pane's bottom, over the input (${ISSUE})`, async () => {
       const rect = (top: number, bottom: number) =>
         ({
           top,
@@ -231,12 +225,8 @@ describe("CopilotChatBar", () => {
       const viewport = jest
         .spyOn(document.documentElement, "clientHeight", "get")
         .mockReturnValue(800);
-      const rooms: Array<HTMLElement | null> = [];
       const { container } = renderBar({
-        chats: (_closeList, room) => {
-          rooms.push(room);
-          return <button type="button">Launch plan</button>;
-        },
+        chats: () => <button type="button">Launch plan</button>,
       });
       jest.spyOn(container, "getBoundingClientRect").mockReturnValue(rect(0, 716));
       jest.spyOn(container, "clientHeight", "get").mockReturnValue(716);
@@ -254,7 +244,6 @@ describe("CopilotChatBar", () => {
       expect(list.className).toContain(
         "tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))]"
       );
-      expect(rooms.at(-1)).toBe(list);
       expect(
         screen.getByRole("button", { name: "Launch plan" }).parentElement!.className.split(" ")
       ).toEqual(
@@ -267,37 +256,21 @@ describe("CopilotChatBar", () => {
       viewport.mockRestore();
     });
 
-    it(`stops the list's room at 27.5rem, about eight one-line chats at Obsidian's default font size and as many at any font size, or at the room under the bar when that is shorter, so a tall pane never lists every chat (${ISSUE})`, async () => {
+    it(`grows the list to at most 37rem, about six two-line preview cards at any font size, or to the room under the bar when that is shorter, and scrolls the chats inside it past that (${ISSUE})`, async () => {
       renderBar();
 
       await openChats();
 
-      expect(screen.getByRole("dialog").className.split(" ")).toContain(
-        "tw-h-[min(var(--radix-popover-content-available-height),27.5rem)]"
+      const list = screen.getByRole("dialog");
+      expect(list.className.split(" ")).toEqual(
+        expect.arrayContaining([
+          "tw-flex",
+          "tw-max-h-[min(var(--radix-popover-content-available-height),37rem)]",
+        ])
       );
-    });
-
-    it(`counts the list again when the font size changes, but never because its own chats came and went, so the count settles in one pass with no ResizeObserver loop (${ISSUE})`, async () => {
-      const COUNTED = {};
-      function CountedChats({ room }: { room: HTMLElement | null }) {
-        useHomeChatRoom(room, COUNTED);
-        return <button type="button">Launch plan</button>;
-      }
-      renderBar({ chats: (_closeList, room) => <CountedChats room={room} /> });
-
-      await openChats();
-
-      const room = screen.getByRole("dialog");
-      const list = screen.getByRole("button", { name: "Launch plan" });
-      const watched = [...observedForResize].filter(
-        (target) => target !== room && room.contains(target)
-      );
-      expect(observedForResize.has(room)).toBe(true);
-      const sizedByChats = watched.filter(
-        (target) => target.contains(list) && !target.classList.contains("tw-h-full")
-      );
-      expect(sizedByChats).toEqual([]);
-      expect(watched.some((target) => !target.contains(list))).toBe(true);
+      expect(
+        screen.getByRole("button", { name: "Launch plan" }).parentElement!.className.split(" ")
+      ).toEqual(expect.arrayContaining(["tw-flex", "tw-min-h-0", "tw-flex-col"]));
     });
 
     it(`closes the list when a chat in it is chosen, without taking the focus back to Chats from the chosen chat's input (${ISSUE})`, async () => {

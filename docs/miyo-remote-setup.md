@@ -2,11 +2,11 @@
 
 Run Miyo on one computer and connect Copilot on your other devices to that same server through Tailscale. The host keeps the index and answers searches; each client uses the same HTTPS address.
 
-## Before you start
+## Before you set up a shared server
 
 - Choose a host computer that can stay awake with Miyo running. Add the folders you want to search and let indexing finish. The [local Miyo setup guide](miyo-setup.md) explains folder registration and indexing.
 - Install [Tailscale](https://tailscale.com/download) on **every participating device**, including the Miyo host, and connect them to the same Tailscale network. Your network's access rules must allow clients to reach the host.
-- Use Copilot on each client. Copilot Chat searches the remote server directly. Only the host needs to run the server and maintain an index. To have Copilot Chat read PDFs and EPUBs, install the [Miyo desktop app](https://www.miyo.md/) on each desktop client.
+- Use Copilot on each client. Copilot searches the remote server directly and has it read PDFs and EPUBs from its copy of the vault. Only the host needs Miyo installed and an index.
 
 Tailscale gives the devices a private connection. It does not copy your notes or synchronize Miyo indexes. Keep your vault files synchronized separately if you want the same notes available in Obsidian on each device.
 
@@ -29,7 +29,7 @@ Read the number beside `"port"`. On other systems, open the file at the correspo
 
 If the file is missing, open Miyo and wait for its server to start.
 
-The command below uses **8742 as an example**. Replace it with the port your running Miyo server actually uses.
+The `tailscale serve` command in step 2 uses **8742 as an example**. Replace it with the port your running Miyo server actually uses.
 
 ## 2. Share that server through Tailscale
 
@@ -80,7 +80,7 @@ The highlighted areas show the Remote server selection and server address. The p
 
 ## 4. Check a search
 
-In Copilot's Miyo settings, check that **Semantic search for agents** is on. Keep **Search scope → Current vault** when searching the vault open in Obsidian. This switch is desktop-only; on mobile, check the search in Copilot Plus chat or Relevant Notes.
+In Copilot's Miyo settings, check that **Semantic search for agents** is on. Keep **Search scope → Current vault** when searching the vault open in Obsidian. This switch is desktop-only; on mobile, check the search in Quick Chat's **Copilot Plus** mode or in Relevant Notes.
 
 ![Semantic search enabled and Current vault selected, with both settings highlighted](https://raw.githubusercontent.com/logancyang/obsidian-copilot/14d33de58ed71cc69b82493bfd4f3cc0b593b70a/tutorial-media/remote-miyo/remote-search-settings-highlight.svg)
 
@@ -98,14 +98,14 @@ In this example, a Miyo search returns **Better team meetings.md** and the expec
 
 ## If the connection or search fails
 
-| What you see                              | What to check                                                                                                              |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Copilot cannot connect                    | Confirm that both devices are connected to Tailscale, the host is awake, and Miyo is running.                              |
-| The address opens the wrong service       | Copy the full HTTPS address with `/miyo`; check `tailscale serve status` on the host.                                      |
-| Serve cannot reach Miyo                   | Check the host's actual Miyo port and update the Serve target if it changed.                                               |
-| Connected, but the vault is missing       | Add the corresponding folder in Miyo on the host and check that its name matches the Obsidian vault.                       |
-| Connected, but a note is missing or stale | Check the host's copy of the note, indexing status, and exclusions. File synchronization is separate from this connection. |
-| A returned note cannot open locally       | Confirm the note exists in the client's vault at the same relative path.                                                   |
-| Copilot Chat cannot read a PDF or EPUB    | Install the Miyo desktop app on that client, then retry. The server address alone does not install the command-line tool.  |
+| What you see                              | What to check                                                                                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Copilot cannot connect                    | Confirm that both devices are connected to Tailscale, the host is awake, and Miyo is running.                                          |
+| The address opens the wrong service       | Copy the full HTTPS address with `/miyo`; check `tailscale serve status` on the host.                                                  |
+| Serve cannot reach Miyo                   | Check the host's actual Miyo port and update the Serve target if it changed.                                                           |
+| Connected, but the vault is missing       | Add the corresponding folder in Miyo on the host and check that its name matches the Obsidian vault.                                   |
+| Connected, but a note is missing or stale | Check the host's copy of the note, indexing status, and exclusions. File synchronization is separate from this connection.             |
+| A returned note cannot open locally       | Confirm the note exists in the client's vault at the same relative path.                                                               |
+| Copilot Chat cannot read a PDF or EPUB    | Check that the file is inside the vault and that the host's copy of the vault has it. The agent reads it with its own tools meanwhile. |
 
-When the host is asleep, offline, or no longer running Miyo, remote searches are unavailable. Keep using your existing vault synchronization method to deliver note changes to the host for indexing.
+When the host is asleep, offline, or has quit Miyo, remote searches are unavailable. Keep using your existing vault synchronization method to deliver note changes to the host for indexing.

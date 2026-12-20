@@ -3,7 +3,17 @@ import type CopilotPlugin from "@/main";
 import { logError } from "@/logger";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoFolderName, isMiyoParseActive, isMiyoSearchActive } from "@/miyo/miyoUtils";
-import { getSettings, subscribeToSettingsChange, type CopilotSettings } from "@/settings/model";
+import {
+  getSettings,
+  subscribeToSettingsChange,
+  updateSetting,
+  useSettingsValue,
+  type CopilotSettings,
+} from "@/settings/model";
+import { openCopilotSettings } from "@/settings/openSettings";
+import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
+import { useCallback } from "react";
+import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
 import { copilotAppDataDir, getVaultId } from "@/utils/appPaths";
@@ -57,6 +67,7 @@ import { OpenArtifactsClient } from "@/openArtifacts/OpenArtifactsClient";
 import { createOpenArtifactsTools } from "@/openArtifacts/openArtifactsTools";
 import { getVaultBase } from "@/utils/vaultPath";
 import { buildNativeChatId } from "@/utils/nativeChatId";
+import { createLicensedActionGate } from "@/entitlement/paidActions";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
 import {
   agentBackend,
@@ -142,6 +153,18 @@ export { frameSink as acpFrameSink, setFrameSinkVaultBasePath } from "./session/
 export { MAX_PROVIDED_TOOL_NAME_LENGTH } from "./session/copilotMcpServer";
 export { getManagedSkills, SkillManager, SkillsSettings } from "./skills";
 export type { Skill } from "./skills";
+function useChatTabsOnboarding(): ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> {
+  const app = useApp();
+  const { enableTabManagement, chatTabsOnboardingSeen } = useSettingsValue();
+  const show = useCallback(() => {
+    updateSetting("chatTabsOnboardingSeen", true);
+    new ChatTabsOnboardingModal(app, (ownerWindow) =>
+      openCopilotSettings(app, ownerWindow, "advanced")
+    ).open();
+  }, [app]);
+  return enableTabManagement || chatTabsOnboardingSeen ? null : show;
+}
+
 function isAgentModeEnabled(): boolean {
   return !Platform.isMobile;
 }
@@ -158,6 +181,8 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   ReleaseUpdate: AgentHomeReleaseUpdate,
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
+  useTabManagement: () => useSettingsValue().enableTabManagement,
+  useChatTabsOnboarding,
   teammateTitle: agentTitle,
 };
 
@@ -441,6 +466,8 @@ export function createAgentSessionManager(
   const askUserQuestionPrompter = createDefaultAskUserQuestionPrompter(
     (id) => managerRef?.getSessionByBackendId(id) ?? null
   );
+  const teammateAccess = createLicensedActionGate(app, "teammate_chat");
+  plugin.register(teammateAccess.dispose);
   const manager = new AgentSessionManager(app, {
     // A request from an asked agent's chat, which no list shows, goes to the chat that asked it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/946
@@ -470,6 +497,7 @@ export function createAgentSessionManager(
         : []),
     ],
     copilotMcpServer,
+    teammateAccess,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
       return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;

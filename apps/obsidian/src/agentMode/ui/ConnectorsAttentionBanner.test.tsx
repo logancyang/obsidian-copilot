@@ -32,7 +32,11 @@ function linearManager(initial: AccessTokenResult["status"] = "connected") {
     login: jest.fn(),
     disconnect: jest.fn(async () => {}),
   } satisfies ConnectorAuthPort;
-  const manager = new ConnectionManager({ auth, catalog: CONNECTOR_CATALOG });
+  const manager = new ConnectionManager({
+    authorizeActivation: async () => true,
+    auth,
+    catalog: CONNECTOR_CATALOG,
+  });
   return {
     manager,
     setStatus: (next: AccessTokenResult) => {

@@ -6,6 +6,8 @@ How a reply appears in a conversation: streaming text, reasoning, tool and activ
 
 - reply-stream: the reply's text appears as the agent writes it.
 - reply-tables: streamed Markdown tables keep their headers and body columns aligned; wide tables scroll horizontally inside the reply.
+- reply-links: on desktop, right-clicking a web link in a reply shows `Open in default browser`, which opens it in the system browser even when Obsidian's Web Viewer is on, and `Copy link`, which copies its URL.
+- reply-images: right-clicking an image in a reply shows `Copy image`, which copies the picture, and `Open in new tab` for an image from the vault, or `Open in default browser` on desktop for an image from the web.
 - reply-duration: `Worked for <time>`, counting up while the response runs.
 - reply-reasoning: `Reasoning...` while the agent thinks, then `Thought for <time>`; expand it to read the reasoning.
 - reply-activity: the agent's tool calls collapse into a one-line summary, such as `Ran 2 commands, read 1 file`; expand it to see each step.
@@ -38,6 +40,8 @@ Send a message from the [chat input](chat-input.md). The reply shows below the m
 
 - Stream and duration: send a short question. `Worked for <time>` counts up, the reply's text appears, then the time stops.
 - Tables: ask for a Markdown table with short headers and long cell values. During streaming and after completion, headers align with their columns. In a narrow pane, a wide table scrolls horizontally without widening the reply.
+- Links: with Obsidian's Web Viewer on, ask for a link to obsidian.md. Right-click the link: choose `Open in default browser` and it opens in the system browser; choose `Copy link` and the clipboard holds its URL. A left click still opens it in the Web Viewer.
+- Images: ask for a reply that embeds a vault image (`![[picture.png]]`) and a web image (`![](https://…/logo.png)`). Right-click the vault image: `Copy image` puts the picture on the clipboard, and `Open in new tab` opens the file. Right-click the web image: `Copy image` puts it on the clipboard, and `Open in default browser` opens its address.
 - Reasoning: ask a question the agent thinks about. `Reasoning...` shows, then `Thought for <time>`; expand it to read the reasoning.
 - Activity: ask the agent to run two shell commands. A summary such as `Ran 2 commands` shows; expand it to list each command.
 - Earlier messages: reopen a chat with more than 10 messages from `All chats`. Only the latest messages show. Expand an activity summary, then scroll up: earlier messages appear above while the visible text stays in place. Scroll back down: the summary is still expanded.

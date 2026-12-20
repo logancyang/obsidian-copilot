@@ -734,7 +734,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     displayText: string,
     context?: MessageContext,
     promptContent?: PromptContent[]
-  ): { userMessageId: string; turn: Promise<StopReason> } {
+  ): { userMessageId: string; turn: Promise<StopReason>; sendsCompact?: boolean } {
     // Agents only compact when /compact is the whole prompt, so nothing rides along with it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/634
     const sendsCompact = isCompactCommand(displayText);
@@ -773,7 +773,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     context: MessageContext | undefined,
     promptContent: PromptContent[] | undefined,
     sendsCompact: boolean
-  ): { userMessageId: string; turn: Promise<StopReason> } {
+  ): { userMessageId: string; turn: Promise<StopReason>; sendsCompact?: boolean } {
     const promptId = uuidv4();
     let settle!: (outcome: StopReason | Promise<StopReason>) => void;
     const turn = new Promise<StopReason>((resolve) => (settle = resolve));
@@ -782,7 +782,7 @@ export class AgentSession implements ChatStateHost, ChatView {
       send: () =>
         this.startPrompt(promptId, displayText, context, promptContent, sendsCompact).turn,
     });
-    return { userMessageId: promptId, turn };
+    return { userMessageId: promptId, turn, sendsCompact };
   }
 
   private dropHeldPrompts(): void {
@@ -795,7 +795,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     context: MessageContext | undefined,
     promptContent: PromptContent[] | undefined,
     sendsCompact: boolean
-  ): { userMessageId: string; turn: Promise<StopReason> } {
+  ): { userMessageId: string; turn: Promise<StopReason>; sendsCompact?: boolean } {
     const userMessageId = this.store.addMessage(
       buildUserMessage(promptId, displayText, context, promptContent)
     );
@@ -815,7 +815,7 @@ export class AgentSession implements ChatStateHost, ChatView {
       sendsCompact,
       send
     );
-    return { userMessageId, turn };
+    return { userMessageId, turn, sendsCompact };
   }
 
   acceptsMidTurnPrompts(): boolean {
