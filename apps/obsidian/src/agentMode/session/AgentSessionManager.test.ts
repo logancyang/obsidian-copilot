@@ -1171,9 +1171,10 @@ function sidecarSaveFixture() {
   return { mgr, persistence };
 }
 
-// A one-time adapter read failure must not be read as "this chat has no task cards":
-// the empty store it leaves behind says nothing about the file, so the autosave
-// delete branch preserves the (possibly still valid) sidecar instead.
+// A one-time adapter read failure must not be read as "this chat has no task cards": the
+// empty store it leaves behind says nothing about the file, so the autosave delete branch
+// preserves the (possibly still valid) sidecar and a new capture replaces it through the
+// trash instead of overwriting it.
 // https://github.com/logancyang/obsidian-copilot/issues/5067
 function unreadableOpenFixture() {
   jest.useFakeTimers();
@@ -1191,6 +1192,33 @@ function unreadableOpenFixture() {
     saveSession: jest.fn(async () => ({ path: NOTE })),
     writeTaskSidecar: jest.fn(async () => true),
     deleteTaskSidecar: jest.fn(async () => true),
+    trashTaskSidecar: jest.fn(async () => true),
+  };
+  const mgr = buildManager({ app: buildApp(), persistence });
+  return { mgr, persistence, NOTE };
+}
+
+// A sidecar this version refuses (malformed, oversized, or a future version) exists but may
+// hold data another version can read: the empty store preserves it, and a new capture
+// replaces it through the trash so the old file stays recoverable.
+// https://github.com/logancyang/obsidian-copilot/issues/5067
+function rejectedOpenFixture() {
+  jest.useFakeTimers();
+  getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: true });
+  const NOTE = "chats/refused.md";
+  const persistence = {
+    loadFile: jest.fn(async () => ({
+      backendId: "opencode",
+      projectId: GLOBAL_SCOPE,
+      label: "Saved",
+      messages: [{ sender: USER_SENDER, message: "Question", isVisible: true }],
+      taskState: null,
+      taskSidecarRejected: true,
+    })),
+    saveSession: jest.fn(async () => ({ path: NOTE })),
+    writeTaskSidecar: jest.fn(async () => true),
+    deleteTaskSidecar: jest.fn(async () => true),
+    trashTaskSidecar: jest.fn(async () => true),
   };
   const mgr = buildManager({ app: buildApp(), persistence });
   return { mgr, persistence, NOTE };
@@ -6644,7 +6672,7 @@ describe("AgentSessionManager", () => {
         expect(persistence.writeTaskSidecar.mock.calls[1][1]).toContain("Second capture");
       });
 
-      it("never writes an oversized sidecar, so the write/refuse/delete cycle cannot destroy it, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+      it("never writes an oversized sidecar for a changed capture and fires nothing on an unchanged save, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const { mgr, persistence } = sidecarSaveFixture();
         const session = await mgr.createSession();
         getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
@@ -6658,7 +6686,7 @@ describe("AgentSessionManager", () => {
         await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
 
-        // An unchanged save arms and fires nothing either.
+        // An unchanged save fires nothing either.
         // https://github.com/logancyang/obsidian-copilot/issues/5067
         await mgr.saveActiveSession();
         await mgr.whenSidecarTailDrains(session.internalId);
@@ -6685,13 +6713,14 @@ describe("AgentSessionManager", () => {
         expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
       });
 
-      it("clears the unreadable mark once a sidecar write lands, so a later empty store deletes it, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+      it("trashes the unread sidecar before writing over it, then deletes it once the store is truly empty, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const { mgr, persistence, NOTE } = unreadableOpenFixture();
         const session = await mgr.loadSessionFromHistory(new MockTFile(NOTE));
 
         getSessionTestHandle(session).setTaskState(savedState());
         await mgr.saveActiveSession();
         await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.trashTaskSidecar).toHaveBeenCalledWith(NOTE);
         expect(persistence.writeTaskSidecar).toHaveBeenCalledWith(
           NOTE,
           expect.stringContaining("Count words")
@@ -6701,6 +6730,128 @@ describe("AgentSessionManager", () => {
         await mgr.saveActiveSession();
         await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.deleteTaskSidecar).toHaveBeenCalledWith(NOTE);
+      });
+
+      it("preserves the sidecar when the open refused it and a later save sees an empty store, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence } = rejectedOpenFixture();
+        const session = await mgr.loadSessionFromHistory(new MockTFile("chats/refused.md"));
+
+        expect(session.getTasks()).toEqual([]);
+        // Change the chat so the save actually runs: an unchanged save exits at the
+        // signature gate and would prove nothing about the delete branch.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        getSessionTestHandle(session).setMessages(
+          [{ sender: USER_SENDER, message: "Question" }, { message: "Reply" }],
+          true
+        );
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+
+        expect(persistence.saveSession).toHaveBeenCalledTimes(1);
+        expect(persistence.deleteTaskSidecar).not.toHaveBeenCalled();
+        expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
+        expect(persistence.trashTaskSidecar).not.toHaveBeenCalled();
+      });
+
+      it("trashes a refused sidecar before writing a new capture over it, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence, NOTE } = rejectedOpenFixture();
+        const session = await mgr.loadSessionFromHistory(new MockTFile(NOTE));
+
+        getSessionTestHandle(session).setTaskState(savedState());
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+
+        expect(persistence.trashTaskSidecar).toHaveBeenCalledWith(NOTE);
+        expect(persistence.writeTaskSidecar).toHaveBeenCalledWith(
+          NOTE,
+          expect.stringContaining("Count words")
+        );
+      });
+
+      it("keeps the prior sidecar and re-arms the capture when trashing fails, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence, NOTE } = rejectedOpenFixture();
+        persistence.trashTaskSidecar.mockResolvedValue(false);
+        const session = await mgr.loadSessionFromHistory(new MockTFile(NOTE));
+
+        getSessionTestHandle(session).setTaskState(savedState());
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
+
+        // The re-armed replace runs trash-then-write again once the trash can land.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        persistence.trashTaskSidecar.mockResolvedValue(true);
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.writeTaskSidecar).toHaveBeenCalledWith(
+          NOTE,
+          expect.stringContaining("Count words")
+        );
+        // The retry re-runs the trash step before it writes, so the prior file
+        // is never overwritten while its recoverable copy is still in hand.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        expect(persistence.trashTaskSidecar).toHaveBeenCalledTimes(2);
+        expect(persistence.trashTaskSidecar.mock.invocationCallOrder[1]).toBeLessThan(
+          persistence.writeTaskSidecar.mock.invocationCallOrder[0]
+        );
+      });
+
+      it("clears the unvouchable mark when a re-armed replace lands, so a later empty store deletes it, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence, NOTE } = rejectedOpenFixture();
+        persistence.trashTaskSidecar.mockResolvedValue(false);
+        const session = await mgr.loadSessionFromHistory(new MockTFile(NOTE));
+
+        // The first replace fails at the trash, arming the retry.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        getSessionTestHandle(session).setTaskState(savedState());
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
+
+        // The retry lands once the trash can.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        persistence.trashTaskSidecar.mockResolvedValue(true);
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(1);
+
+        // An emptied store is real evidence again, so the delete branch may run.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        getSessionTestHandle(session).setTaskState({ version: 1, tasks: [], taskContent: {} });
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.deleteTaskSidecar).toHaveBeenCalledWith(NOTE);
+      });
+
+      it("never trashes a sidecar whose prior state was trusted, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence } = sidecarSaveFixture();
+        const session = await mgr.createSession();
+        getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+
+        getSessionTestHandle(session).setTaskState(savedState());
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+
+        expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(1);
+        const trash = (persistence as unknown as { trashTaskSidecar: jest.Mock }).trashTaskSidecar;
+        expect(trash).not.toHaveBeenCalled();
+      });
+
+      it("refuses an oversized capture without touching a refused prior sidecar, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence } = rejectedOpenFixture();
+        const session = await mgr.loadSessionFromHistory(new MockTFile("chats/refused.md"));
+
+        const huge = savedState();
+        huge.taskContent["tool-0"][0].message = "x".repeat(MAX_SIDECAR_CHARS + 1);
+        getSessionTestHandle(session).setTaskState(huge);
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+
+        expect(persistence.trashTaskSidecar).not.toHaveBeenCalled();
+        expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
+        expect(persistence.deleteTaskSidecar).not.toHaveBeenCalled();
       });
     });
 

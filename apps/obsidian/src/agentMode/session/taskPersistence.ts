@@ -196,6 +196,41 @@ export function parseTaskState(json: string): PersistedTaskState | null {
                   if (location.line !== undefined && !isFiniteNumber(location.line)) return null;
                 }
               }
+              // The restored card's renderers consume these fields directly: copilotTools
+              // feeds the copilotToolCall lookup and the label builder, vendorToolName feeds
+              // the title comparison, progress.description is trimmed for the card's outcome,
+              // and userResponse renders as the card's line. A null call entry or a wrong-typed
+              // field would crash the task view instead of degrading to "no task cards". The
+              // cards read the entry's args even when it carries a code, so an entry whose
+              // args is null, or that carries neither key, is refused too. The writer emits
+              // the declared contracts, so these checks never reject our own snapshot.
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
+              if (part.vendorToolName !== undefined && typeof part.vendorToolName !== "string")
+                return null;
+              if (part.userResponse !== undefined && typeof part.userResponse !== "string")
+                return null;
+              if (part.copilotTools !== undefined) {
+                if (!isRecord(part.copilotTools)) return null;
+                if (
+                  part.copilotTools.wrapper !== undefined &&
+                  typeof part.copilotTools.wrapper !== "string"
+                )
+                  return null;
+                if (!Array.isArray(part.copilotTools.calls)) return null;
+                for (const call of part.copilotTools.calls) {
+                  if (!isRecord(call) || typeof call.name !== "string") return null;
+                  if ("args" in call && call.args === null) return null;
+                  if (!("code" in call) && !("args" in call)) return null;
+                }
+              }
+              if (part.progress !== undefined) {
+                if (!isRecord(part.progress)) return null;
+                if (
+                  part.progress.description !== undefined &&
+                  typeof part.progress.description !== "string"
+                )
+                  return null;
+              }
               break;
             case "plan":
               if (!Array.isArray(part.entries)) return null;

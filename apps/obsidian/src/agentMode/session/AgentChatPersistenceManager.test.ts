@@ -1955,13 +1955,20 @@ describe("AgentChatPersistenceManager", () => {
       }
     });
 
-    it("loadFile carries taskReadFailed only when the sidecar read itself failed, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+    it("loadFile reports a failed read and a refused snapshot as distinct unvouchable outcomes, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
 
       const clean = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
       expect(clean.taskReadFailed).toBe(false);
+      expect(clean.taskSidecarRejected).toBe(false);
 
+      seedSidecar(saved!.path, JSON.stringify({ ...validState, version: 2 }));
+      const refused = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
+      expect(refused.taskReadFailed).toBe(false);
+      expect(refused.taskSidecarRejected).toBe(true);
+
+      seedSidecar(saved!.path, JSON.stringify(validState));
       app.vault.adapter.read.mockRejectedValueOnce(new Error("disk on fire"));
       const failed = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
       expect(failed.taskReadFailed).toBe(true);
@@ -1981,7 +1988,7 @@ describe("AgentChatPersistenceManager", () => {
       });
     });
 
-    it("marks an absent or malformed sidecar as readable, not failed, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+    it("marks an absent sidecar as a plain null and an existing-but-refused one as rejected, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       expect(await manager.readTaskSidecar(saved!.path)).toEqual({
@@ -1993,6 +2000,14 @@ describe("AgentChatPersistenceManager", () => {
       expect(await manager.readTaskSidecar(saved!.path)).toEqual({
         state: null,
         readFailed: false,
+        rejected: true,
+      });
+
+      seedSidecar(saved!.path, JSON.stringify({ ...validState, version: 2 }));
+      expect(await manager.readTaskSidecar(saved!.path)).toEqual({
+        state: null,
+        readFailed: false,
+        rejected: true,
       });
     });
   });

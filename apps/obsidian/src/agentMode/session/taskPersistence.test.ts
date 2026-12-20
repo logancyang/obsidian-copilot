@@ -55,6 +55,17 @@ describe("taskPersistence", () => {
     });
   });
 
+  describe("emptyTaskState()", () => {
+    it("returns the same frozen empty snapshot every time, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const first = emptyTaskState();
+      expect(first).toBe(emptyTaskState());
+      expect(Object.isFrozen(first)).toBe(true);
+      expect(first.version).toBe(TASK_STATE_VERSION);
+      expect(first.tasks).toEqual([]);
+      expect(first.taskContent).toEqual({});
+    });
+  });
+
   describe("isEmptyTaskState()", () => {
     it("treats null, undefined, and an empty store as empty, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(isEmptyTaskState(null)).toBe(true);
@@ -390,6 +401,105 @@ describe("taskPersistence", () => {
       expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
     });
 
+    it("rejects tool_call payloads whose renderer-facing fields are wrong-typed, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const withToolCall = (part: Record<string, unknown>): string =>
+        JSON.stringify({
+          ...state,
+          taskContent: {
+            "tool-agent": [
+              {
+                ...state.taskContent["tool-agent"][0],
+                parts: [{ kind: "tool_call", id: "t1", title: "x", status: "completed", ...part }],
+              },
+            ],
+          },
+        });
+
+      expect(parseTaskState(withToolCall({ copilotTools: {} }))).toBeNull();
+      expect(parseTaskState(withToolCall({ copilotTools: { calls: "not an array" } }))).toBeNull();
+      expect(parseTaskState(withToolCall({ copilotTools: { calls: [null] } }))).toBeNull();
+      expect(parseTaskState(withToolCall({ copilotTools: { calls: [{ name: 7 }] } }))).toBeNull();
+      expect(parseTaskState(withToolCall({ copilotTools: { wrapper: 7, calls: [] } }))).toBeNull();
+      expect(parseTaskState(withToolCall({ vendorToolName: 7 }))).toBeNull();
+      expect(parseTaskState(withToolCall({ userResponse: { answer: "x" } }))).toBeNull();
+      expect(parseTaskState(withToolCall({ progress: 7 }))).toBeNull();
+      expect(parseTaskState(withToolCall({ progress: { description: 7 } }))).toBeNull();
+    });
+
+    it("rejects a tool_call entry that lacks the args-or-code discriminator the cards read, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const withToolCall = (part: Record<string, unknown>): string =>
+        JSON.stringify({
+          ...state,
+          taskContent: {
+            "tool-agent": [
+              {
+                ...state.taskContent["tool-agent"][0],
+                parts: [{ kind: "tool_call", id: "t1", title: "x", status: "completed", ...part }],
+              },
+            ],
+          },
+        });
+
+      // The cards read call.args even when a code is present, so a null args
+      // and an entry with neither key both crash the card instead of
+      // degrading to "no task cards".
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      expect(
+        parseTaskState(withToolCall({ copilotTools: { calls: [{ name: "search" }] } }))
+      ).toBeNull();
+      expect(
+        parseTaskState(withToolCall({ copilotTools: { calls: [{ name: "search", args: null }] } }))
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withToolCall({ copilotTools: { calls: [{ name: "search", code: "x", args: null }] } })
+        )
+      ).toBeNull();
+    });
+
+    it("accepts a tool_call entry that carries code instead of args, so the discriminator check does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const part = {
+        kind: "tool_call",
+        id: "t1",
+        title: "Count",
+        status: "completed",
+        copilotTools: {
+          calls: [{ name: "search", code: 'tools["obsidian-copilot"].search({});' }],
+        },
+      };
+      const json = JSON.stringify({
+        ...state,
+        taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts: [part] }] },
+      });
+      const parsed = parseTaskState(json);
+      expect(parsed).not.toBeNull();
+      expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
+    });
+
+    it("accepts the writer's tool_call fields, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const part = {
+        kind: "tool_call",
+        id: "t1",
+        title: "Count",
+        status: "completed",
+        vendorToolName: "Bash",
+        userResponse: "Working on it",
+        copilotTools: { wrapper: "relay", calls: [{ name: "search", args: { query: "x" } }] },
+        progress: { description: "Scanning", toolUses: 2, durationMs: 1500, toolName: "Bash" },
+      };
+      const json = JSON.stringify({
+        ...state,
+        taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts: [part] }] },
+      });
+      const parsed = parseTaskState(json);
+      expect(parsed).not.toBeNull();
+      expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
+    });
+
     // The fixture is oversized but otherwise valid: without the size guard the parse would
     // succeed, so the refusal proves the guard and not the JSON parse.
     // https://github.com/logancyang/obsidian-copilot/issues/5067
@@ -413,6 +523,15 @@ describe("taskPersistence", () => {
 
       expect(oversized.length).toBeGreaterThan(MAX_SIDECAR_CHARS);
       expect(parseTaskState(oversized)).toBeNull();
+    });
+  });
+
+  describe("stringifyTaskState()", () => {
+    it("serializes a snapshot to JSON that parses back to an equal snapshot, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const json = stringifyTaskState(state);
+      expect(json).toBe(JSON.stringify(state));
+      expect(parseTaskState(json)).toEqual(state);
     });
   });
 
