@@ -89,7 +89,7 @@ describe("miyoSearchTool", () => {
       const { description } = MIYO_SEARCH_TOOL;
 
       expect(description).toContain(
-        "Use it only when the user asks about or for their notes, by topic or by date, their past ChatGPT or Claude chats, or what they wrote, saved, decided or planned, to find notes you don't know about yet"
+        "Use it only when the user asks about or for their notes, or what they wrote, saved, decided or planned, to find notes you don't know about yet"
       );
       expect(description).toContain(
         "Never use it to locate or read a note you already know, one that is attached, named, open or found earlier in this conversation"
