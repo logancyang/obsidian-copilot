@@ -139,8 +139,7 @@ describe("sessionUpdateWireOrder", () => {
       }
     );
 
-    // https://github.com/logancyang/obsidian-copilot/issues/5035
-    it("delivers a child frame to the child deliverer in wire order and never passes it to the SDK", async () => {
+    it("delivers a child frame to the child deliverer in wire order and never passes it to the SDK (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
       const delivered: string[] = [];
       const loadResponse: AnyMessage = { jsonrpc: "2.0", id: 7, result: {} };
       const stream = deliverSessionUpdatesInWireOrder(
@@ -165,7 +164,7 @@ describe("sessionUpdateWireOrder", () => {
       expect(delivered).toEqual(["update:first", "child:created", "update:second"]);
     });
 
-    it("drops a malformed child frame instead of delivering or passing it to the SDK", async () => {
+    it("drops a malformed child frame instead of delivering or passing it to the SDK (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
       const deliverChild = jest.fn();
       const response: AnyMessage = { jsonrpc: "2.0", id: 3, result: {} };
       const stream = deliverSessionUpdatesInWireOrder(
@@ -180,7 +179,7 @@ describe("sessionUpdateWireOrder", () => {
       expect(deliverChild).not.toHaveBeenCalled();
     });
 
-    it("passes a child frame through untouched when no child deliverer is configured", async () => {
+    it("passes a child frame through untouched when no child deliverer is configured (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
       const deliver = jest.fn();
       const childFrame = childUpdateFrame(childStatusParams("created"));
       const stream = deliverSessionUpdatesInWireOrder(inboundStream([childFrame]), deliver);

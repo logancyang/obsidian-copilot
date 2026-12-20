@@ -1146,9 +1146,9 @@ describe("OpencodeBackend", () => {
       );
     });
 
-    describe("clientCapabilitiesMeta", () => {
+    describe("clientCapabilitiesMeta()", () => {
       // https://github.com/logancyang/obsidian-copilot/issues/5035
-      it("declares the child-session-updates capability so opencode sends child sessions as structured notifications", () => {
+      it("declares child-session updates so opencode sends child sessions as structured notifications (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
         expect(new OpencodeBackend(NO_MODELS_DEPS).clientCapabilitiesMeta).toEqual({
           "opencode/child-session-updates": true,
         });

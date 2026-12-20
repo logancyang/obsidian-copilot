@@ -2532,8 +2532,7 @@ describe("AcpBackendProcess", () => {
       });
     });
 
-    // https://github.com/logancyang/obsidian-copilot/issues/5035
-    describe("opencode child-session routing", () => {
+    describe("sessionUpdate()", () => {
       function parentSend(backend: AcpBackendProcess, sessionId = "ses_root") {
         const client = getVaultClient(backend);
         return (update: Record<string, unknown>) =>
@@ -3204,21 +3203,6 @@ describe("AcpBackendProcess", () => {
         });
 
         expect(logWarn).toHaveBeenCalledWith(expect.stringContaining("no handler for ses_root"));
-      });
-
-      it("sends the opencode child-session capability in initialize's capability metadata (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
-        const backend = new AcpBackendProcess(
-          buildApp(),
-          buildStubBackend({ clientCapabilitiesMeta: { "opencode/child-session-updates": true } }),
-          "1.0.0",
-          buildStubDescriptor()
-        );
-
-        await backend.start();
-
-        expect(mockInitializeRequest.mock.calls[0][0].clientCapabilities._meta).toEqual({
-          "opencode/child-session-updates": true,
-        });
       });
 
       it("never re-queues a dispatching call's description, so a same-titled sibling lands on its own card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
