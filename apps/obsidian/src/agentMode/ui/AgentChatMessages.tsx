@@ -159,15 +159,17 @@ const AgentMessageRow = memo(function AgentMessageRow({
   const renderTrail = rendersTrail(message);
   const endsResponse = responseText !== undefined;
   const runningTurnStartedAtMs = isStreaming ? message.timestamp?.epoch : undefined;
+  // A reply names its model only once it is finished, so a running one keeps the footer it had before,
+  // and a reply resumed from a note can carry a label without any turn duration.
+  // https://github.com/logancyang/obsidian-copilot/issues/5049
+  const finishedModelAttribution = isStreaming ? undefined : message.modelAttribution;
   const completedTurnDuration =
-    // A finished reply's footer carries its model label too, and a reply resumed from a note can have one without a turn duration.
-    // https://github.com/logancyang/obsidian-copilot/issues/5049
-    responseDurationMs !== undefined || message.modelAttribution ? (
+    responseDurationMs !== undefined || finishedModelAttribution ? (
       <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
         {responseDurationMs !== undefined ? (
           <AgentTurnDurationIndicator status="complete" durationMs={responseDurationMs} inline />
         ) : null}
-        <ModelAttributionLabel attribution={message.modelAttribution} />
+        <ModelAttributionLabel attribution={finishedModelAttribution} />
       </div>
     ) : null;
   const runningTurnDuration =
@@ -211,7 +213,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             turnDurationMs={responseDurationMs}
             timestampMs={message.timestamp?.epoch}
             responseText={responseText}
-            modelAttribution={message.modelAttribution}
+            modelAttribution={finishedModelAttribution}
             hideFooter={!endsResponse}
             app={app}
             turnStopReason={message.turnStopReason}

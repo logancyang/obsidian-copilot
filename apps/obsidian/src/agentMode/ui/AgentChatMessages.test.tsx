@@ -603,6 +603,43 @@ describe("AgentChatMessages", () => {
       expect(screen.queryByText("Worked for")).toBeNull();
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 keeps the model label off a reply that is still streaming", () => {
+      renderMessages(
+        [
+          assistantMessage("answer-1", 62_000, {
+            message: "Writing the recap",
+            modelAttribution: {
+              baseModelId: "sonnet",
+              displayName: "Sonnet",
+              effort: "high",
+            },
+          }),
+        ],
+        true
+      );
+
+      expect(screen.queryByText("Sonnet · high")).toBeNull();
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 hands a trail that is still streaming no model label", () => {
+      renderMessages(
+        [
+          assistantMessage("answer-1", 62_000, {
+            message: "",
+            parts: [{ kind: "text", text: "The draft is ready." }],
+            modelAttribution: {
+              baseModelId: "sonnet",
+              displayName: "Sonnet",
+              effort: "high",
+            },
+          }),
+        ],
+        true
+      );
+
+      expect(screen.getByTestId("agent-trail-timestamp").getAttribute("data-model")).toBeNull();
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 gives a response of one reply one row, on that reply, with its text and its Worked for", () => {
       renderMessages(
         [
