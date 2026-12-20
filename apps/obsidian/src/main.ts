@@ -1106,6 +1106,8 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   async openMiyoMap(): Promise<void> {
     const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(MIYO_MAP_VIEWTYPE)[0];
+    // A second Map tab would ask Miyo twice and lose the place the user zoomed to, so an open one is brought forward.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
     if (!leaf) {
       leaf = workspace.getLeaf("tab");
       await leaf.setViewState({ type: MIYO_MAP_VIEWTYPE, active: true });

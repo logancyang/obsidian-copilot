@@ -361,7 +361,7 @@ describe("main", () => {
     });
 
     describe("openMiyoMap()", () => {
-      it("opens the Map as a main tab, whatever area Copilot's own views open in", async () => {
+      it("opens the Map as a main tab, whatever area Copilot's own views open in — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
         const leaf = { setViewState: jest.fn(async () => undefined) };
         const getLeaf = jest.fn(() => leaf);
         const revealLeaf = jest.fn();
@@ -377,7 +377,7 @@ describe("main", () => {
         expect(revealLeaf).toHaveBeenCalledWith(leaf);
       });
 
-      it("reveals the Map where the user left it instead of opening a second one", async () => {
+      it("reveals the Map where the user left it instead of opening a second one — https://github.com/Brevilabs/obsidian-copilot-private/issues/1104", async () => {
         const leaf = {};
         const getLeaf = jest.fn();
         const revealLeaf = jest.fn();
