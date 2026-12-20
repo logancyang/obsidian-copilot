@@ -160,6 +160,8 @@ const AgentMessageRow = memo(function AgentMessageRow({
   const endsResponse = responseText !== undefined;
   const runningTurnStartedAtMs = isStreaming ? message.timestamp?.epoch : undefined;
   const completedTurnDuration =
+    // A finished reply's footer carries its model label too, and a reply resumed from a note can have one without a turn duration.
+    // https://github.com/logancyang/obsidian-copilot/issues/5049
     responseDurationMs !== undefined || message.modelAttribution ? (
       <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
         {responseDurationMs !== undefined ? (

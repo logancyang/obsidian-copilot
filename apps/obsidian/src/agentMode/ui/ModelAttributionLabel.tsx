@@ -15,6 +15,8 @@ export const ModelAttributionLabel: React.FC<ModelAttributionLabelProps> = ({
   className,
   withIcon = true,
 }) => {
+  // A reply saved before the model key existed, or one whose model was never reported, shows no label at all rather than the model selected now.
+  // https://github.com/logancyang/obsidian-copilot/issues/5049
   const label = formatModelAttribution(attribution);
   if (!label) return null;
   return (

@@ -264,7 +264,7 @@ describe("AgentTrail", () => {
     expect(screen.queryByText("Worked for")).toBeNull();
   });
 
-  it("shows the responding model and effort beside a completed duration", () => {
+  it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows the responding model and effort beside a completed duration", () => {
     renderTrail({
       parts: [text("The final answer.")],
       turnStopReason: "end_turn",

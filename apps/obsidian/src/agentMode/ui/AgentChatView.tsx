@@ -57,7 +57,7 @@ import { logError, logWarn } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { useSettingsValue } from "@/settings/model";
 import { Notice } from "obsidian";
-import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 export type AgentChatViewControls = Pick<
@@ -353,16 +353,23 @@ export function AgentChatView({
 
   const activeSession = manager.getSession(sessionId);
   const modelState = backend.getBackendState()?.model;
-  const currentModelSelection = modelState?.current;
-  const currentModel = currentModelSelection
-    ? {
-        ...currentModelSelection,
-        displayName:
-          modelState?.availableModels.find(
-            (model) => model.baseModelId === currentModelSelection.baseModelId
-          )?.name ?? currentModelSelection.baseModelId,
-      }
+  const selectedModelId = modelState?.current?.baseModelId;
+  const selectedEffort = modelState?.current?.effort ?? null;
+  const selectedModelName = selectedModelId
+    ? (modelState?.availableModels.find((model) => model.baseModelId === selectedModelId)?.name ??
+      selectedModelId)
     : null;
+  const currentModel = useMemo(
+    () =>
+      selectedModelId && selectedModelName
+        ? {
+            baseModelId: selectedModelId,
+            displayName: selectedModelName,
+            effort: selectedEffort,
+          }
+        : null,
+    [selectedModelId, selectedModelName, selectedEffort]
+  );
   const runningAgents = chatRunningAgents({
     messages,
     chat: activeSession,

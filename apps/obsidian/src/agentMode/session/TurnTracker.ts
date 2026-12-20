@@ -139,6 +139,8 @@ export class TurnTracker {
       timestamp: formatDateTime(new Date(this.replyStartedAtMs)),
       isVisible: true,
       parts: [],
+      // The reply is labelled with the model this chat is set to at the moment it opens.
+      // https://github.com/logancyang/obsidian-copilot/issues/5049
       modelAttribution: this.deps.modelAttribution() ?? undefined,
     });
     this.currentMessageIds = new Set();
@@ -500,10 +502,15 @@ export class TurnTracker {
         return false;
       });
     if (filesChanged) this.deps.notifyMessages();
-    store.setModelAttribution(placeholderId, this.deps.modelAttribution());
-    if (store.markTurnComplete(placeholderId, stopReason, Date.now() - turnStartedAtMs)) {
-      this.deps.notifyMessages();
-    }
+    // A reply that opened before the session knew its model gets the label here; one already labelled keeps it, so switching models mid-turn cannot relabel a reply.
+    // https://github.com/logancyang/obsidian-copilot/issues/5049
+    const attributed = store.fillModelAttribution(placeholderId, this.deps.modelAttribution());
+    const completed = store.markTurnComplete(
+      placeholderId,
+      stopReason,
+      Date.now() - turnStartedAtMs
+    );
+    if (attributed || completed) this.deps.notifyMessages();
     if (stopReason === "end_turn") this.deps.onTurnCompleted();
   }
 }

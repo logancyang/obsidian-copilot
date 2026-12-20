@@ -11,11 +11,7 @@ import {
   OUTPUT_LIMIT_CONTINUATION_PROMPT,
   stripUserMessageWrapper,
 } from "@/agentMode/session/promptEnvelope";
-import type {
-  CompactionSnapshot,
-  MessageModelAttribution,
-  SessionEvent,
-} from "@/agentMode/session/types";
+import type { CompactionSnapshot, SessionEvent } from "@/agentMode/session/types";
 import { AI_SENDER, USER_SENDER } from "@/constants";
 import { formatDateTime, type FormattedDateTime } from "@/utils";
 
@@ -25,7 +21,6 @@ const REPLAYED_DATA_URL_IMAGE = /\[[^\]\r\n]*\]\(data:image\/[^)\s]*\)/g;
 
 export interface SessionHistoryReplayDeps {
   store: AgentMessageStore;
-  modelAttribution: () => MessageModelAttribution | null;
   scheduleNotifyMessages(): void;
 }
 
@@ -147,7 +142,6 @@ export class SessionHistoryReplay {
       timestamp: historyTimestamp(occurredAt),
       isVisible: true,
       parts: [],
-      modelAttribution: this.deps.modelAttribution() ?? undefined,
       turnDurationMs:
         startedAt === undefined || occurredAt === undefined
           ? undefined

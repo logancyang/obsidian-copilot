@@ -6275,7 +6275,7 @@ describe("AgentSessionManager", () => {
         await mgr.shutdown();
       });
 
-      it("saves again when a reply gains its model and effort without changing its text", async () => {
+      it("https://github.com/logancyang/obsidian-copilot/issues/5049 saves again when a reply gains its model and effort without changing its text", async () => {
         const { mgr, saveSession } = savedNoteFixture();
         const session = await mgr.createSession();
         const handle = getSessionTestHandle(session);

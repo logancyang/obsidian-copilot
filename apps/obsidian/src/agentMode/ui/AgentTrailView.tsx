@@ -114,6 +114,9 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
   const compactionOnly =
     trailNodes.length > 0 && trailNodes.every((node) => node.type === "compaction");
   const copyText = responseText ?? answer;
+  // A reply's plain footer also carries its model label, so it shows whenever either one exists.
+  // https://github.com/logancyang/obsidian-copilot/issues/5049
+  const plainFooter = turnDurationMs !== undefined || modelAttribution;
   const footer =
     !isStreaming && turnStopReason !== "cancelled" && copyText.length > 0 ? (
       <AgentMessageActions
@@ -124,7 +127,7 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
         modelAttribution={modelAttribution}
         onContinue={onContinue}
       />
-    ) : turnDurationMs !== undefined || modelAttribution ? (
+    ) : plainFooter ? (
       <AssistantResponseFooter
         leading={
           <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">

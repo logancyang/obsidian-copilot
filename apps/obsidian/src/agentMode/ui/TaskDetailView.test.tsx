@@ -135,7 +135,7 @@ describe("TaskDetailView", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("shows a subagent's reported effort without borrowing the current model's", () => {
+  it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows a subagent's reported effort without borrowing the current model's", () => {
     renderDetail(
       { task: makeTask({ model: "claude-haiku-9", modelEffort: "low" }) },
       {},

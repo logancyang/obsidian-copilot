@@ -38,12 +38,12 @@ export function taskKindLabel(task: AgentTask): string {
   return task.subagentType ?? "Subagent";
 }
 
-// A task reports its own model once its first assistant frame arrives. The chat's effort is
-// only a safe attribution while the task names that same model; a later per-task effort wins.
+// A task reports its own model once its first assistant frame arrives. The chat's effort may only be
+// shown for a task naming that same model, and the task's own effort wins wherever both exist.
 // https://github.com/logancyang/obsidian-copilot/issues/5049
 export function taskModelAttribution(
   task: AgentTask,
-  current?: { baseModelId: string; displayName: string; effort: string | null } | null
+  current?: MessageModelAttribution | null
 ): MessageModelAttribution | null {
   if (task.kind === "command" || !task.model) return null;
   const sameModel = current?.baseModelId === task.model;

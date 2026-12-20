@@ -17,11 +17,7 @@ function startReplay(): {
 } {
   const store = new AgentMessageStore();
   const scheduleNotifyMessages = jest.fn();
-  const replay = new SessionHistoryReplay({
-    store,
-    modelAttribution: () => null,
-    scheduleNotifyMessages,
-  });
+  const replay = new SessionHistoryReplay({ store, scheduleNotifyMessages });
   replay.start();
   return { store, replay, scheduleNotifyMessages };
 }
@@ -47,7 +43,6 @@ describe("SessionHistoryReplay", () => {
         const store = new AgentMessageStore();
         const replay = new SessionHistoryReplay({
           store,
-          modelAttribution: () => null,
           scheduleNotifyMessages: jest.fn(),
         });
 
@@ -64,7 +59,6 @@ describe("SessionHistoryReplay", () => {
       it("reports the replay closed before it starts and after it ends, and open in between", () => {
         const replay = new SessionHistoryReplay({
           store: new AgentMessageStore(),
-          modelAttribution: () => null,
           scheduleNotifyMessages: jest.fn(),
         });
         expect(replay.isOpen()).toBe(false);
@@ -349,7 +343,6 @@ describe("SessionHistoryReplay", () => {
         const store = new AgentMessageStore();
         const replay = new SessionHistoryReplay({
           store,
-          modelAttribution: () => null,
           scheduleNotifyMessages: jest.fn(),
         });
 

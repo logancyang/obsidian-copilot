@@ -290,7 +290,6 @@ export class AgentSession implements ChatStateHost, ChatView {
   private settleReady: () => void = () => {};
   private readonly historyReplay = new SessionHistoryReplay({
     store: this.store,
-    modelAttribution: () => modelAttributionFromState(this.currentState),
     scheduleNotifyMessages: () => this.scheduleNotifyMessages(),
   });
   private readonly requests: InteractiveRequests;

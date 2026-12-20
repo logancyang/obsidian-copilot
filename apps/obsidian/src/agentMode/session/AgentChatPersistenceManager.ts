@@ -126,6 +126,8 @@ function loadedMemorySaves(saved: unknown): MemorySave[] {
   });
 }
 
+// A note a person edited, or one an older build wrote, can hold a half-formed attribution; the reply then shows no label rather than a wrong one.
+// https://github.com/logancyang/obsidian-copilot/issues/5049
 function loadedModelAttribution(saved: unknown): MessageModelAttribution | undefined {
   if (!isRecord(saved)) return undefined;
   const { baseModelId, displayName, effort } = saved;

@@ -34,7 +34,7 @@ describe("TaskCard", () => {
     }
   );
 
-  it("shows the model and effort a subagent reports when it names the chat's current model", () => {
+  it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows the model and effort a subagent reports when it names the chat's current model", () => {
     render(
       <AgentTasksProvider
         tasks={[]}
@@ -52,7 +52,7 @@ describe("TaskCard", () => {
     expect(screen.getByText("Haiku 9 · high")).toBeTruthy();
   });
 
-  it("shows a subagent's other model without borrowing the chat's effort", () => {
+  it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows a subagent's other model without borrowing the chat's effort", () => {
     render(
       <AgentTasksProvider
         tasks={[]}

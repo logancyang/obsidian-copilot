@@ -11,7 +11,6 @@ import {
   StopReason,
   TurnFileChange,
 } from "@/agentMode/session/types";
-import { sameModelAttribution } from "@/agentMode/session/modelAttribution";
 import { isCompactCommand } from "@/commands/compactCommand";
 import { USER_SENDER } from "@/constants";
 import { FormattedDateTime, MessageContext } from "@/types/message";
@@ -258,12 +257,12 @@ export class AgentMessageStore {
     return true;
   }
 
-  setModelAttribution(id: string, attribution: MessageModelAttribution | null): boolean {
+  // A reply keeps the model and effort it opened with, so switching models mid-turn cannot relabel it; the turn's end only fills a reply that opened before the session knew its model.
+  // https://github.com/logancyang/obsidian-copilot/issues/5049
+  fillModelAttribution(id: string, attribution: MessageModelAttribution | null): boolean {
     const msg = this.messages.find((m) => m.id === id);
-    if (!msg) return false;
-    if (sameModelAttribution(msg.modelAttribution, attribution)) return false;
-    if (attribution) msg.modelAttribution = attribution;
-    else delete msg.modelAttribution;
+    if (!msg || !attribution || msg.modelAttribution) return false;
+    msg.modelAttribution = attribution;
     this.touch(msg);
     return true;
   }
@@ -290,7 +289,7 @@ export class AgentMessageStore {
     return true;
   }
 
-  // A replay has its own times, no pasted images or attached context, and its own tool wording, and autosave rewrites the note from these messages, so each one the note lines up with takes the note's time, image embeds, attached context and tools-used list.
+  // A replay has its own times, no pasted images or attached context, and its own tool wording, and autosave rewrites the note from these messages, so each one the note lines up with takes the note's time, image embeds, attached context, tools-used list and model attribution.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/921
   adoptNoteRows(saved: readonly AgentChatMessage[]): void {
     const visible = this.messages.filter((m) => m.isVisible);
@@ -320,6 +319,8 @@ export class AgentMessageStore {
       if (row.toolsUsed) msg.toolsUsed = row.toolsUsed;
       if (row.memorySaves) msg.memorySaves = row.memorySaves;
       if (row.agentMentions) msg.agentMentions = row.agentMentions;
+      // A saved reply already names the model that produced it, which the model selected now cannot replace.
+      // https://github.com/logancyang/obsidian-copilot/issues/5049
       if (row.modelAttribution) msg.modelAttribution = row.modelAttribution;
       this.touch(msg);
     }

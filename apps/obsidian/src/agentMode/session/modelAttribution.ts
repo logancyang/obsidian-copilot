@@ -4,6 +4,8 @@ import type {
   ModelSelection,
 } from "@/agentMode/session/types";
 
+// A reply's label outlives the chat's current selection, so the session copies what it selected into the reply when the reply opens.
+// https://github.com/logancyang/obsidian-copilot/issues/5049
 export function modelAttributionFromState(
   state: BackendState | null | undefined
 ): MessageModelAttribution | null {
@@ -23,15 +25,4 @@ export function modelAttributionFromSelection(
     displayName: entry?.name ?? selection.baseModelId,
     effort: selection.effort,
   };
-}
-
-export function sameModelAttribution(
-  a: MessageModelAttribution | null | undefined,
-  b: MessageModelAttribution | null | undefined
-): boolean {
-  return (
-    a?.baseModelId === b?.baseModelId &&
-    a?.displayName === b?.displayName &&
-    a?.effort === b?.effort
-  );
 }

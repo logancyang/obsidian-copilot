@@ -563,7 +563,7 @@ describe("AgentChatMessages", () => {
       expect(screen.getByTestId("agent-trail-timestamp").textContent).toBe("62000");
     });
 
-    it("passes a structured reply's model and effort to its footer", () => {
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 passes a structured reply's model and effort to its footer", () => {
       renderMessages(
         [
           assistantMessage("answer-1", 62_000, {

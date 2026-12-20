@@ -1,14 +1,11 @@
 import type { AgentTask } from "@/agentMode/session/AgentSession";
+import type { MessageModelAttribution } from "@/agentMode/session/types";
 import React, { createContext, useContext, useMemo } from "react";
 
 export interface AgentTasksContextValue {
   tasks: readonly AgentTask[];
   openTask: (toolCallId: string) => void;
-  currentModel?: {
-    baseModelId: string;
-    displayName: string;
-    effort: string | null;
-  } | null;
+  currentModel?: MessageModelAttribution | null;
 }
 
 const AgentTasksContext = createContext<AgentTasksContextValue | null>(null);
