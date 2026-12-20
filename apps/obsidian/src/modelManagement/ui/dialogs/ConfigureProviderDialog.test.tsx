@@ -528,6 +528,59 @@ describe("ConfigureProviderDialog", () => {
       );
     });
 
+    it("saves a model the user marks as reading images and PDFs with those input types, and leaves them unset for one marked and then unmarked (https://github.com/logancyang/obsidian-copilot/issues/4824)", async () => {
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      manualAddId("llava");
+      manualAddId("qwen3");
+      fireEvent.click(screen.getByTestId("model-row-attachments-llava"));
+      fireEvent.click(screen.getByTestId("model-row-attachments-qwen3"));
+      fireEvent.click(screen.getByTestId("model-row-attachments-qwen3"));
+      expect(screen.getByTestId("model-row-attachments-llava").getAttribute("aria-pressed")).toBe(
+        "true"
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(mockSetupProvider).toHaveBeenCalledTimes(1));
+      expect(mockSetupProvider).toHaveBeenCalledWith(
+        expect.objectContaining({
+          models: [
+            { id: "llava", displayName: "llava", modalities: { input: ["text", "image", "pdf"] } },
+            { id: "qwen3", displayName: "qwen3" },
+          ],
+        })
+      );
+    });
+
+    it("adds image and PDF to the input types an endpoint reports for a model the user marks (https://github.com/logancyang/obsidian-copilot/issues/4824)", async () => {
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["audio-model"],
+        inputModalities: { "audio-model": ["text", "audio"] },
+      });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      await waitFor(() => expect(screen.getByTestId("model-row-audio-model")).toBeTruthy());
+      fireEvent.click(rowCheckbox("audio-model"));
+      fireEvent.click(screen.getByTestId("model-row-attachments-audio-model"));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(mockSetupProvider).toHaveBeenCalledTimes(1));
+      expect(mockSetupProvider).toHaveBeenCalledWith(
+        expect.objectContaining({
+          models: [
+            {
+              id: "audio-model",
+              displayName: "audio-model",
+              modalities: { input: ["text", "audio", "image", "pdf"] },
+            },
+          ],
+        })
+      );
+    });
+
     it("disables Save for a custom endpoint until a Base URL is entered (https://github.com/logancyang/obsidian-copilot/issues/2895)", () => {
       render(
         <ConfigureProviderForm
@@ -838,6 +891,52 @@ describe("ConfigureProviderDialog", () => {
       await waitFor(() => expect(screen.getByTestId("model-row-claude-opus")).toBeTruthy());
       expect(screen.queryByTestId("model-row-remove-claude-sonnet")).toBeNull();
       expect(screen.getByTestId("model-row-remove-claude-opus")).toBeTruthy();
+    });
+
+    it("offers the Images & PDFs choice on a saved custom model but not on a catalog model whose input types the catalog states (https://github.com/logancyang/obsidian-copilot/issues/4824)", async () => {
+      mockGetProvider.mockReturnValue({
+        ...anthropicCatalogMetadata,
+        models: {
+          ...anthropicCatalogMetadata.models,
+          "claude-sonnet": {
+            ...anthropicCatalogMetadata.models["claude-sonnet"],
+            modalities: { input: ["text", "image"] },
+          },
+        },
+      });
+      render(
+        <ConfigureProviderForm state={{ mode: "edit", providerId: "p1" }} onClose={jest.fn()} />
+      );
+      await waitFor(() => expect(screen.getByTestId("model-row-claude-opus")).toBeTruthy());
+      expect(screen.queryByTestId("model-row-attachments-claude-sonnet")).toBeNull();
+      expect(screen.getByTestId("model-row-attachments-claude-opus")).toBeTruthy();
+    });
+
+    it("removes image and PDF from a saved custom model the user unmarks, keeping its other input types (https://github.com/logancyang/obsidian-copilot/issues/4824)", async () => {
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["work-model"],
+        inputModalities: { "work-model": ["text", "image", "pdf", "audio"] },
+      });
+      const onClose = jest.fn();
+      render(
+        <ConfigureProviderForm state={{ mode: "edit", providerId: "p-custom" }} onClose={onClose} />
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("model-row-attachments-work-model").getAttribute("aria-pressed")
+        ).toBe("true")
+      );
+      fireEvent.click(screen.getByTestId("model-row-attachments-work-model"));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(mockBulkSet).toHaveBeenCalledWith("p-custom", [
+        {
+          id: "work-model",
+          displayName: "Work model",
+          modalities: { input: ["text", "audio"] },
+        },
+      ]);
     });
 
     it("hides a removed custom model immediately and deletes it on save", async () => {
