@@ -77,7 +77,7 @@ In **Quick Chat**, the picker shows only enabled **Quick Chat models**. Its
 
 ## Model, effort, and permissions
 
-| Experience     | Choices available now                                                                                                                                                                                                                         |
+| Experience     | Choices                                                                                                                                                                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **OpenCode**   | Model; effort when the model supports it; **Safe** or **Auto** permissions. **Plan** is not available.                                                                                                                                        |
 | **Claude**     | Model; effort when supported; **Safe**, **Plan**, and **Auto** permissions. **Auto mode permissions** controls what Auto may approve. **Show extended thinking** controls whether reasoning blocks are displayed; it is separate from effort. |

@@ -1,6 +1,6 @@
-# Get started with your own account or API key
+# Get started with your own API key or subscription
 
-Set up Copilot Chat with an AI account or key you already have. You need Obsidian on desktop.
+Use Copilot Chat with an API key, a local model, or a Claude Code or ChatGPT subscription you already have. You need Obsidian on desktop.
 
 Have a Copilot Plus license? Follow [Get started with Copilot Plus](plus-getting-started.md) instead. It needs no API key.
 

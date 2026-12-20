@@ -34,7 +34,7 @@ Use the mode picker above the message box to choose between two distinct experie
 - **Chat (free)** answers from the context you attach. It does not search your vault automatically.
 - **Copilot Plus** can use tools, including local search. When Miyo is enabled, local search is semantic; when Miyo is disabled, it uses keyword search. Copilot Plus requires an eligible license.
 
-Vault QA is no longer a separate mode. If it was your saved mode before updating, Quick Chat starts in **Chat (free)**. Choose **Copilot Plus** when you want automatic vault retrieval. See [Vault Search and Indexing](vault-search-and-indexing.md).
+Choose **Copilot Plus** when you want Quick Chat to search your vault on its own. See [Miyo](vault-search-and-indexing.md).
 
 ## Ask with context
 
@@ -45,7 +45,7 @@ A new Quick Chat attaches the active note (unless **Auto-attach active note** is
 - Use **Add context** (`+`) or type `@` to find context.
 - Type `[[Note Title]]` to reference a note directly.
 
-For all supported context types, see [Context and Mentions](context-and-mentions.md).
+For all supported context types, see [Context and mentions](context-and-mentions.md).
 
 ## Run a saved command
 
@@ -82,7 +82,7 @@ Quick Chat saves chats as notes the same way Copilot Chat does. See [Saved chats
 
 ## Chat settings
 
-Click the gear above the message box to choose a **System prompt** for the current chat or reset the session choice. These settings do not configure Copilot Chat, which reads `AGENTS.md` instead. See [Custom instructions](system-prompts.md).
+Click the gear above the message box to choose a **System prompt** for the current chat or go back to the default. These settings do not configure Copilot Chat, which reads `AGENTS.md` instead. See [Custom instructions](system-prompts.md).
 
 ## Quick Ask
 
@@ -90,7 +90,7 @@ For one question or rewrite without opening a chat pane, run **Quick Ask** from 
 
 ## Related
 
-- [Get started with your own account or API key](getting-started.md)
+- [Get started with your own API key or subscription](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Copilot Commands and Quick Ask](custom-commands.md)
-- [Context and Mentions](context-and-mentions.md)
+- [Context and mentions](context-and-mentions.md)

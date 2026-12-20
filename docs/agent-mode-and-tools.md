@@ -2,7 +2,7 @@
 
 Copilot Chat is where an AI agent works in your vault with you. It reads your notes, uses tools and changes files with your permission, and you can follow each step. It runs on desktop.
 
-New here? Start with [Get started with Copilot Plus](plus-getting-started.md) if you have a license, or [Get started with your own account or API key](getting-started.md).
+New here? Start with [Get started with Copilot Plus](plus-getting-started.md) if you have a license, or [Get started with your own API key or subscription](getting-started.md).
 
 ## Copilot Chat or Quick Chat?
 
@@ -42,7 +42,7 @@ The release notes open with the newest release. If you skipped earlier stable re
 Each agent has its own model list. The models shown in one agent do not automatically appear in another.
 
 - Set the model and effort used by new chats under **Settings → Copilot → Basic → Agents**.
-- Use the controls beside the composer to change the model or effort for the current chat.
+- Use the controls beside the message box to change the model or effort for the current chat.
 - Before the first message, choosing a model from another installed agent switches the chat to that agent. A chat opened with **Continue from here in a new chat** keeps its earlier messages, title and chat note when it switches. Once you send a message, the chat stays with its agent.
 - **Effort** appears only when the selected agent and model support it. Higher effort can improve difficult reasoning but may take longer and use more of your account allowance.
 - Models with effort controls always use a concrete effort. A supported saved effort is kept; otherwise Copilot chooses the lowest supported effort and updates the saved default. Models without effort controls omit effort. **Agent default** clears the saved model preference; the new chat shows the agent's model and its resolved effort.
@@ -87,12 +87,12 @@ Each chat keeps its own history, draft, attachments, and queued follow-ups.
 - Choose **All chats** to find older chats. Use **Search chats** to find a chat by name or **Filter chats** to narrow the list to a project or teammate. A long chat opens at its latest messages. Scroll up to load earlier ones.
 - A new Codex chat starts with a title based on your first message. Copilot uses the short title Codex suggests as soon as it arrives, even while Codex is replying. If you choose **Rename**, Copilot keeps your title.
 - Right-click a chat and choose **Pin chat** to keep it under **Pinned**. Choose **Unpin chat** to return it to its usual place. The pin is saved in the chat's Markdown note. Pinning a chat that has no note yet saves it as a note first, even when autosave is off.
-- The bar above the composer holds **Save chat as note** (when autosave is off) and **More actions** (⋯). While background tasks run, the bar starts with a task count, such as **2 tasks running**. **More actions** has **Copy chat link**, **Add to bookmarks**, **Archive chat**, and **Report an issue**. **Copy chat link** and **Add to bookmarks** stay dimmed until you send the chat's first message.
+- The bar above the message box holds **Save chat as note** (when autosave is off) and **More actions** (⋯). While background tasks run, the bar starts with a task count, such as **2 tasks running**. **More actions** has **Copy chat link**, **Add to bookmarks**, **Archive chat**, and **Report an issue**. **Copy chat link** and **Add to bookmarks** stay dimmed until you send the chat's first message.
 - Hover a chat and select **Archive chat** to put it away. Choose **All chats** → **Archive** to open or unarchive it. For a busy chat, confirm **Stop and archive** to end its work. Sending a message restores an archived chat. A late reply leaves it archived.
 - To archive or delete several chats at once in **All chats**, Shift-click to select every chat between two chats, or Cmd-click (Ctrl-click on Windows) to add or remove one chat. Right-click a selected chat and choose **Archive N chats** or **Delete N chats**, then confirm. Click a chat or press Esc to clear the selection.
-- To bookmark the open chat in Obsidian's **Bookmarks** pane, select **More actions** above the composer and choose **Add to bookmarks**. To bookmark a chat without opening it, hover it in **All chats**, select **More actions** (or right-click the row), and choose **Add to bookmarks**. The bookmark uses the chat's title, and clicking it opens the chat in Copilot Chat. A chat that has no note yet is saved as one first, even when autosave is off. Choose **Remove from bookmarks** to remove it. Deleting the chat from **All chats** also removes its bookmark, while renaming the chat keeps the bookmark's title. While the **Bookmarks** core plugin is turned off, **Add to bookmarks** is dimmed, with an info icon explaining why. Selecting it opens **Settings → Core plugins** filtered to **Bookmarks** so you can turn it on.
-- Select **More actions** above the composer and choose **Report an issue** to report a problem with the current chat, with its screenshot and agent details ready. See [Reporting from Copilot Chat](troubleshooting-and-faq.md#reporting-from-copilot-chat).
-- Select **More actions** above the composer and choose **Copy chat link** to copy an `obsidian://` link to the current conversation. Paste it into another note to reopen the chat in the same vault. The link points to the conversation's Markdown note, so Copilot saves the note first if it does not exist yet, including when autosave is off. The link keeps working after the note is renamed. To copy a link without opening the chat, hover it in **All chats**, select **More actions**, and choose **Copy chat link**. A chat that has no note yet is saved as one first.
+- To bookmark the open chat in Obsidian's **Bookmarks** pane, select **More actions** above the message box and choose **Add to bookmarks**. To bookmark a chat without opening it, hover it in **All chats**, select **More actions** (or right-click the row), and choose **Add to bookmarks**. The bookmark uses the chat's title, and clicking it opens the chat in Copilot Chat. A chat that has no note yet is saved as one first, even when autosave is off. Choose **Remove from bookmarks** to remove it. Deleting the chat from **All chats** also removes its bookmark, while renaming the chat keeps the bookmark's title. While the **Bookmarks** core plugin is turned off, **Add to bookmarks** is dimmed, with an info icon explaining why. Selecting it opens **Settings → Core plugins** filtered to **Bookmarks** so you can turn it on.
+- Select **More actions** above the message box and choose **Report an issue** to report a problem with the current chat, with its screenshot and agent details ready. See [Reporting from Copilot Chat](troubleshooting-and-faq.md#reporting-from-copilot-chat).
+- Select **More actions** above the message box and choose **Copy chat link** to copy an `obsidian://` link to the current conversation. Paste it into another note to reopen the chat in the same vault. The link points to the conversation's Markdown note, so Copilot saves the note first if it does not exist yet, including when autosave is off. The link keeps working after the note is renamed. To copy a link without opening the chat, hover it in **All chats**, select **More actions**, and choose **Copy chat link**. A chat that has no note yet is saved as one first.
 - To branch off from an earlier point, hover a reply and select **Continue from here in a new chat**. Copilot saves the chat as a note, saves the conversation up to that reply as a new chat note, even when autosave is off, and opens the new chat with the same title, agent, model and Project. The new chat shows that conversation as plain messages with their attached notes and images, without tool steps, and your first message there passes it to the agent, along with an instruction not to read the original chat's note, which holds the later messages. The original chat stays as it was. The option is hidden while the chat is responding.
 - Properties you add to a chat note stay when Copilot saves the chat again. Copilot updates only the properties it manages, such as `backendId`, `sessionId`, `projectId`, `model`, `usage`, `carriedMessages`, `continuedFrom`, and `tags`.
 - A spinner marks a chat while its agent is responding or a background task runs. To stop the agent, right-click the chat and choose **Shut down**. Copilot also shuts down idle chats after an hour, or sooner if more than five chats are loaded. It keeps chats with unsent drafts open. You can reopen a saved chat from **All chats**.
@@ -102,7 +102,7 @@ Each chat keeps its own history, draft, attachments, and queued follow-ups.
 
 You can send an image without adding text, for example when the agent asks for a screenshot. Choose a model that supports images.
 
-Attachments apply to the next message. For instructions and context that should be reused, create a [Project](projects.md) or add rules to [`AGENTS.md`](system-prompts.md). See [Context and Mentions](context-and-mentions.md) for every context option.
+Attachments apply to the next message. For instructions and context that should be reused, create a [Project](projects.md) or add rules to [`AGENTS.md`](system-prompts.md). See [Context and mentions](context-and-mentions.md) for every context option.
 
 Uploaded images are embedded in saved conversation notes. Copilot stores the image files under `<Copilot folder>/copilot-conversations/attachments/`, not in your vault attachment folder, and saves each unique image once per conversation. Identical images in the same conversation reuse the saved attachment, including when it has been deleted. Later saves preserve attachment links updated by Obsidian or an attachment organizer; deleting a saved attachment leaves a missing image instead of recreating the file.
 
@@ -156,7 +156,7 @@ You can type and send while the agent works. The button beside the message box i
 
 Claude runs subagents and long commands in the background unless it needs to wait on one, so you can keep chatting. A task appears as soon as Claude starts launching it. When one finishes, Claude replies with its result on its own. The chat's spinner stays on until every subagent has finished and Claude has replied about it.
 
-- Hover the task count above the composer, such as **2 tasks running**, to see each running task.
+- Hover the task count above the message box, such as **2 tasks running**, to see each running task.
 - Select a task, or its card in the chat, to open its view: a subagent's steps or a command's output. Select **Back to chat** or press Escape to return.
 - Select **Stop task** on a task to end only that task. It turns on once the task starts.
 
@@ -209,13 +209,14 @@ Agents can use Notion, Linear, Jira and more through [Connectors](connectors.md)
 
 These are under **Settings → Copilot → Basic → General**, unless noted:
 
-| Setting                                      | Default          | What it does                                                                                                                |
-| -------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **Open plugin in**                           | **Sidebar view** | Opens Copilot in the sidebar or as an **Editor** tab.                                                                       |
-| **Send shortcut**                            | **Enter**        | Sends with **Enter** or **Shift + Enter**. If it doesn't work, check **Obsidian Settings → Hotkeys** for a conflict.        |
-| **Auto-attach active note**                  | On               | Attaches the open note to each new chat. See [Context and mentions](context-and-mentions.md#active-note-and-selected-text). |
-| **Note selection toolbar**                   | On               | Shows **Add to chat** when you select text in a note or PDF.                                                                |
-| **Enable tab management** under **Advanced** | Off              | Shows a tab for each chat you open. Closing a tab never stops or deletes the chat.                                          |
+| Setting                                        | Default          | What it does                                                                                                                |
+| ---------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Open plugin in**                             | **Sidebar view** | Opens Copilot in the sidebar or as an **Editor** tab.                                                                       |
+| **Send shortcut**                              | **Enter**        | Sends with **Enter** or **Shift + Enter**. If it doesn't work, check **Obsidian Settings → Hotkeys** for a conflict.        |
+| **Auto-attach active note**                    | On               | Attaches the open note to each new chat. See [Context and mentions](context-and-mentions.md#active-note-and-selected-text). |
+| **Note selection toolbar**                     | On               | Shows **Add to chat** when you select text in a note or PDF.                                                                |
+| **Enable tab management** under **Advanced**   | Off              | Shows a tab for each chat you open. Closing a tab never stops or deletes the chat.                                          |
+| Hotkeys, under **Obsidian Settings → Hotkeys** | None             | Give **Open Copilot Chat window**, **Add note selection to chat** or **Find in chat** a key of your own.                    |
 
 You can also get [a sound when an agent finishes](agents.md#get-a-sound-when-an-agent-finishes) and choose [how chats are saved](saved-chats.md).
 

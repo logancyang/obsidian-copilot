@@ -70,7 +70,7 @@ Create a `.md` file in that folder. The filename becomes the prompt name, and th
 
 In Quick Chat, open **Chat settings** and choose a **System prompt**. Select **Default (AGENTS.md)** to return to the vault instructions.
 
-An explicitly selected system prompt replaces the vault instructions for that Quick Chat session. It does not change `AGENTS.md` or Copilot Chat.
+An explicitly selected system prompt replaces the vault instructions for that Quick Chat. It does not change `AGENTS.md` or Copilot Chat.
 
 ## Examples and next steps
 

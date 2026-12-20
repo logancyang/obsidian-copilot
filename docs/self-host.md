@@ -6,7 +6,7 @@ You don't need it to use [a local model](llm-providers.md#local-and-custom-endpo
 
 > **Self-Host Mode doesn't block the cloud.** Claude, Codex, premium models and cloud providers still send data to their services when you choose them. Copilot marks them with a warning and lists them after your local ones.
 
-## Turn it on
+## Turn on Self-Host Mode
 
 1. Open **Settings → Copilot → Self-Host**.
 2. Turn on **Enable Self-Host Mode**.

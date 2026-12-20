@@ -8,7 +8,7 @@ An agent does the work in [Copilot Chat](agent-mode-and-tools.md). Set up one to
 | **Claude**   | You already use Claude Code                           | Your Claude Code account                                                                         |
 | **Codex**    | You already use Codex or have a ChatGPT plan          | Your Codex or ChatGPT account                                                                    |
 
-Everything is under **Settings → Copilot → Basic → Agents**. Choose a **Default agent** there for new chats. Picking another agent's model in a new chat also changes it.
+Everything is under **Settings → Copilot → Basic → Agents**. Choose a **Default agent** there for new chats. In an empty chat, picking another agent's model switches that chat to that agent.
 
 ![The agent tabs, with OpenCode ready and Copilot Plus Flash as its default model](https://images.brevilabs.com/newsletters/copilot-docs/agents/agent-settings-bb8de88e.png)
 
@@ -60,7 +60,7 @@ Codex uses your Codex or ChatGPT account.
 3. Click **Sign in with your browser** and finish there. If the page doesn't open, click **Open sign-in page**.
 4. Back in the **Codex** tab, choose a **Default model**.
 
-To use your own `@agentclientprotocol/codex-acp` adapter, choose **My own installation**, then **Auto-detect** or enter its path. Copilot never updates your own copy. To sign in from a terminal, run the adapter with `cli login` and the same `CODEX_HOME` as Copilot.
+To use your own `@agentclientprotocol/codex-acp` adapter, choose **My own installation**, then **Auto-detect** or enter its path. Copilot never updates your own copy. To sign in from a terminal, open **Configure**, follow **Sign in using a terminal instead** and run the command shown.
 
 An OpenAI API key on the **BYOK** tab doesn't sign you in to Codex, and BYOK models don't appear in Codex.
 

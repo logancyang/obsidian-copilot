@@ -1,6 +1,6 @@
 # Copilot for Obsidian
 
-Copilot brings AI to your vault. It has two chats:
+Ask about your notes, have an agent tidy a folder, or find a note by what it means, without leaving Obsidian. Copilot has two ways to chat:
 
 - **[Copilot Chat](agent-mode-and-tools.md)** is the main one. An agent (OpenCode, Claude or Codex) reads your notes, uses tools and finishes multi-step work, with your approval. Desktop only.
 - **[Quick Chat](chat-interface.md)** is for short questions about notes you pick. It also works on mobile.
@@ -12,7 +12,7 @@ Not sure? Start with Copilot Chat on desktop and Quick Chat on mobile.
 Pick the guide for what you have:
 
 - **A Copilot Plus license:** [Get started with Copilot Plus](plus-getting-started.md). No API key needed.
-- **Your own API key, local model, or Claude Code or Codex account:** [Get started with your own account or API key](getting-started.md).
+- **Your own API key, local model, or Claude Code or Codex account:** [Get started with your own API key or subscription](getting-started.md).
 
 ## Copilot Plus
 

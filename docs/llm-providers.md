@@ -1,8 +1,8 @@
 # API keys and local models
 
-Copilot can get models from a Copilot plan, your own provider key or local
-endpoint, or an agent account you already use. These options are separate.
-Adding a key does not change the models supplied by Claude Code or Codex.
+Already pay for OpenAI or OpenRouter, or run Ollama on your computer? Add it
+here and use it in OpenCode and Quick Chat. Adding a key does not change the
+models Claude Code or Codex give you.
 
 Settings show where each source sends your requests. Hover the small icon next to a provider name: a lock for Copilot Plus ("Brevilabs servers (US)"), a desktop for a server on this computer or your local network, and a cloud for any other service. The Claude Code and Codex tabs in Agent settings show the same icon next to the agent name, for example "Amazon Bedrock" when your Claude Code settings turn on Bedrock.
 
@@ -40,7 +40,7 @@ They do not appear under Claude or Codex, because those agents use their own
 accounts and models. The available Copilot lineup changes over time, so use the
 model lists in settings as the source of truth.
 
-Copilot-hosted models are cloud services, not local models. Brevilabs's backend
+Copilot-hosted models are cloud services, not local models. Brevilabs's servers
 and its vetted enterprise model providers process the full request. Copilot's
 privacy policy says request content is processed transiently, not retained, and
 not used for training. See the
@@ -92,7 +92,7 @@ Expand a provider in **BYOK** to see its models.
 
 Use **Search providers** to find a provider or model in a long list.
 
-### Local and Custom Endpoints
+### Local and custom endpoints
 
 Inside **BYOK → Add a provider**, choose **Ollama** or **LM Studio** from the
 **Self-host** group to use their local OpenAI-compatible servers. This does not
@@ -156,7 +156,7 @@ BYOK**.
 
 ## Related
 
-- [Get started with your own account or API key](getting-started.md)
+- [Get started with your own API key or subscription](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Models, effort and permissions](models-and-parameters.md)
 - [Premium models](premium-models.md)

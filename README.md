@@ -50,7 +50,7 @@ Already pay for Claude or ChatGPT, or already have model API access? You can bri
 3. Select **Download OpenCode**, connect Claude Code with **Auto-detect**, or let Copilot install its tested Codex adapter.
 4. Select the **Open Copilot Chat** ribbon icon, or run **Open Copilot Chat window**.
 
-Have a Copilot Plus license? Follow [Get started with Copilot Plus](./docs/plus-getting-started.md). Otherwise, follow [Get started with your own account or API key](./docs/getting-started.md).
+Have a Copilot Plus license? Follow [Get started with Copilot Plus](./docs/plus-getting-started.md). Otherwise, follow [Get started with your own API key or subscription](./docs/getting-started.md).
 
 ## Built around your vault
 

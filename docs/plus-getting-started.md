@@ -1,6 +1,6 @@
 # Get started with Copilot Plus
 
-Set up Copilot Chat with **OpenCode** and **Copilot Plus Flash**, the hosted model that comes with your license. You don't need an API key. You need Obsidian on desktop and your license key from the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard).
+In a few minutes you'll be asking Copilot about your notes with **Copilot Plus Flash**, the model your license includes. You don't need an API key. You need Obsidian on desktop and your license key from the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard).
 
 ## 1. Install Copilot
 
