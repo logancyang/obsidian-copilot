@@ -362,7 +362,7 @@ function opencodeCompactionFromMeta(meta: Record<string, unknown>): SessionUpdat
   }
 }
 
-// --- opencode child-session protocol (the opencode/child-session-updates capability) ---
+// OpenCode sends child-session activity through this namespaced extension only when the client declares it.
 // https://github.com/logancyang/obsidian-copilot/issues/5035
 
 export const OPENCODE_CHILD_SESSION_UPDATES_CAPABILITY = "opencode/child-session-updates";

@@ -454,7 +454,7 @@ describe("AcpBackendProcess", () => {
     });
 
     describe("shutdown()", () => {
-      it("clears child-routing state so a restarted process can reuse a tool call (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+      it("clears the recorded child dispatch so a restarted process can reuse a tool call (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = new AcpBackendProcess(
           buildApp(),
           buildStubBackend(),
@@ -509,6 +509,85 @@ describe("AcpBackendProcess", () => {
               sessionUpdate: "task_started",
               toolCallId: "call_A",
               taskId: "ses_child1",
+            }),
+          }),
+        ]);
+      });
+
+      it("forgets a stale parent chain so a restarted descendant follows its new dispatch (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = new AcpBackendProcess(
+          buildApp(),
+          buildStubBackend(),
+          "1.0.0",
+          buildStubDescriptor()
+        );
+        await backend.start();
+        backend.registerSessionHandler("ses_root", jest.fn());
+        let source = wireInbound();
+        source.enqueue({
+          jsonrpc: "2.0",
+          method: "opencode/session/child_update",
+          params: {
+            rootSessionId: "ses_root",
+            parentSessionId: "ses_child1",
+            depth: 2,
+            childSessionId: "ses_child2",
+            type: "status",
+            status: "created",
+          },
+        });
+        source.enqueue({ jsonrpc: "2.0", id: "first-ping", result: null });
+        await tapRead();
+
+        await backend.shutdown();
+        await backend.start();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "call_A",
+            status: "completed",
+            rawOutput: { metadata: { sessionID: "ses_child1" } },
+          },
+        });
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "call_B",
+            title: "subagent",
+            rawInput: { description: "New notes", prompt: "Read the new notes" },
+          },
+        });
+
+        source = wireInbound();
+        source.enqueue({
+          jsonrpc: "2.0",
+          method: "opencode/session/child_update",
+          params: {
+            rootSessionId: "ses_root",
+            parentSessionId: "ses_child2",
+            depth: 3,
+            childSessionId: "ses_child3",
+            title: "New notes",
+            type: "status",
+            status: "created",
+          },
+        });
+        source.enqueue({ jsonrpc: "2.0", id: "second-ping", result: null });
+        await tapRead();
+
+        const started = handler.mock.calls
+          .map(([event]) => event)
+          .filter((event) => event.update.sessionUpdate === "task_started");
+        expect(started).toEqual([
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_B",
+              taskId: "ses_child3",
             }),
           }),
         ]);
@@ -3550,7 +3629,7 @@ describe("AcpBackendProcess", () => {
         ]);
       });
 
-      it("moves a title-mapped descendant to the resumed ancestor card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+      it("moves a title-mapped descendant to the resumed ancestor card and stops its superseded run (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
         backend.registerSessionHandler("ses_root", handler);
@@ -3592,7 +3671,9 @@ describe("AcpBackendProcess", () => {
           status: "running",
         });
 
-        const started = eventsOfKind(taskEvents(handler), "task_started");
+        const events = taskEvents(handler);
+        const started = eventsOfKind(events, "task_started");
+        const ended = eventsOfKind(events, "task_ended");
         expect(started).toHaveLength(3);
         expect(started[1]).toEqual(
           expect.objectContaining({
@@ -3610,6 +3691,17 @@ describe("AcpBackendProcess", () => {
             }),
           })
         );
+        expect(ended).toEqual([
+          {
+            sessionId: "ses_root",
+            update: { sessionUpdate: "task_ended", taskId: "ses_child2", status: "stopped" },
+          },
+        ]);
+        expect(
+          events
+            .map((event) => event.update.sessionUpdate)
+            .filter((kind) => kind.startsWith("task_"))
+        ).toEqual(["task_started", "task_started", "task_ended", "task_started"]);
       });
 
       it("queues a description only for an actual subagent dispatch, so a described command never captures a Task's child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
