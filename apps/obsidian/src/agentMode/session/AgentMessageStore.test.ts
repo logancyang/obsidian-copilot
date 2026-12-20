@@ -24,6 +24,18 @@ const MAYA_MENTION = Object.freeze({
   chat: { backendId: "claude", sessionId: "hidden-1" },
 });
 
+const MODEL_ATTRIBUTION = Object.freeze({
+  baseModelId: "sonnet",
+  displayName: "Sonnet",
+  effort: "high",
+});
+
+const LATER_ATTRIBUTION = Object.freeze({
+  baseModelId: "opus",
+  displayName: "Opus",
+  effort: "low",
+});
+
 describe("AgentMessageStore", () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -824,6 +836,19 @@ describe("AgentMessageStore", () => {
       expect(store.getDisplayMessages()[0].agentMentions).toEqual([MAYA_MENTION]);
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 gives a replayed reply the model and effort its note saved", () => {
+      const store = new AgentMessageStore();
+      store.addMessage(replayed(USER_SENDER, "q"));
+      store.addMessage(replayed(AI_SENDER, "a"));
+
+      store.adoptNoteRows([
+        noteRow(USER_SENDER, "q"),
+        noteRow(AI_SENDER, "a", { modelAttribution: MODEL_ATTRIBUTION }),
+      ]);
+
+      expect(store.getDisplayMessages()[1].modelAttribution).toEqual(MODEL_ATTRIBUTION);
+    });
+
     it("gives a replayed reply the rules its note says the custom agent saved (https://github.com/Brevilabs/obsidian-copilot-private/issues/942)", () => {
       const store = new AgentMessageStore();
       store.addMessage(replayed(USER_SENDER, "q"));
@@ -1073,6 +1098,40 @@ describe("AgentMessageStore", () => {
 
     it("returns false for an unknown message", () => {
       expect(new AgentMessageStore().setAgentMentions("nope", [MAYA_MENTION])).toBe(false);
+    });
+  });
+
+  describe("fillModelAttribution()", () => {
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 gives a reply with no model the one its turn reported and invalidates its cached view", () => {
+      const store = new AgentMessageStore();
+      const id = store.addMessage(placeholder());
+      const before = store.getDisplayMessages().find((m) => m.id === id);
+
+      expect(store.fillModelAttribution(id, MODEL_ATTRIBUTION)).toBe(true);
+
+      const after = store.getDisplayMessages().find((m) => m.id === id);
+      expect(after?.modelAttribution).toEqual(MODEL_ATTRIBUTION);
+      expect(after).not.toBe(before);
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 leaves a reply that already names the model that produced it untouched", () => {
+      const store = new AgentMessageStore();
+      const id = store.addMessage(placeholder());
+      store.fillModelAttribution(id, MODEL_ATTRIBUTION);
+      const before = store.getMessage(id);
+
+      expect(store.fillModelAttribution(id, LATER_ATTRIBUTION)).toBe(false);
+      expect(store.getMessage(id)).toBe(before);
+      expect(store.getMessage(id)?.modelAttribution).toEqual(MODEL_ATTRIBUTION);
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 changes nothing for an unknown message or a turn that reported no model", () => {
+      const store = new AgentMessageStore();
+      const id = store.addMessage(placeholder());
+
+      expect(store.fillModelAttribution("nope", MODEL_ATTRIBUTION)).toBe(false);
+      expect(store.fillModelAttribution(id, null)).toBe(false);
+      expect(store.getMessage(id)?.modelAttribution).toBeUndefined();
     });
   });
 

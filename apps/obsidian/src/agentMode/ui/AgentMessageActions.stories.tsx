@@ -17,7 +17,10 @@ const meta = {
 } satisfies Meta<AgentMessageActionsProps>;
 export default meta;
 
-const ReplyDemo: React.FC<{ canContinue: boolean }> = ({ canContinue }) => {
+const ReplyDemo: React.FC<{
+  canContinue: boolean;
+  modelAttribution?: React.ComponentProps<typeof AgentMessageActions>["modelAttribution"];
+}> = ({ canContinue, modelAttribution }) => {
   const app = useApp();
   return (
     <TooltipProvider>
@@ -28,6 +31,7 @@ const ReplyDemo: React.FC<{ canContinue: boolean }> = ({ canContinue }) => {
           app={app}
           durationMs={12_000}
           timestampMs={new Date(2026, 10, 11, 10, 2, 11).getTime()}
+          modelAttribution={modelAttribution}
           onContinue={canContinue ? () => {} : undefined}
         />
       </div>
@@ -37,6 +41,19 @@ const ReplyDemo: React.FC<{ canContinue: boolean }> = ({ canContinue }) => {
 
 export const IdleChat: StoryObj<AgentMessageActionsProps> = {
   render: () => <ReplyDemo canContinue />,
+};
+
+export const WithModelAttribution: StoryObj<AgentMessageActionsProps> = {
+  render: () => (
+    <ReplyDemo
+      canContinue
+      modelAttribution={{
+        baseModelId: "sonnet",
+        displayName: "Sonnet 4.5",
+        effort: "high",
+      }}
+    />
+  ),
 };
 
 export const ChatGenerating: StoryObj<AgentMessageActionsProps> = {

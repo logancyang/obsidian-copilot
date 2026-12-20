@@ -1,3 +1,4 @@
+import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { TaskCard } from "@/agentMode/ui/TaskCard";
 import { makeCommandTask, makeTask } from "@/agentMode/ui/testing/taskFixtures";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -32,6 +33,46 @@ describe("TaskCard", () => {
       expect(screen.queryByText("Background command done")).toBeNull();
     }
   );
+
+  it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows the model and effort a subagent reports when it names the chat's current model", () => {
+    render(
+      <AgentTasksProvider
+        tasks={[]}
+        openTask={jest.fn()}
+        currentModel={{
+          baseModelId: "claude-haiku-9",
+          displayName: "Haiku 9",
+          effort: "high",
+        }}
+      >
+        <TaskCard task={makeTask({ model: "claude-haiku-9" })} onOpen={jest.fn()} />
+      </AgentTasksProvider>
+    );
+
+    expect(screen.getByText("Haiku 9 · high")).toBeTruthy();
+  });
+
+  it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows a subagent's other model without borrowing the chat's effort", () => {
+    render(
+      <AgentTasksProvider
+        tasks={[]}
+        openTask={jest.fn()}
+        currentModel={{
+          baseModelId: "claude-opus-9",
+          displayName: "Opus 9",
+          effort: "high",
+        }}
+      >
+        <TaskCard
+          task={makeTask({ model: "claude-haiku-9", modelEffort: "low" })}
+          onOpen={jest.fn()}
+        />
+      </AgentTasksProvider>
+    );
+
+    expect(screen.getByText("claude-haiku-9 · low")).toBeTruthy();
+    expect(screen.queryByText("Opus 9")).toBeNull();
+  });
 
   it(`opens the task's view when clicked, whether running or finished (${ISSUE_749})`, () => {
     const onOpen = jest.fn();

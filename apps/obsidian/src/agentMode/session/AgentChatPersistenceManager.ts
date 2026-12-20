@@ -47,7 +47,14 @@ import { NO_SAVED_CHAT_STATES, type SavedChatStates } from "./chatExtension";
 import type { MemorySave } from "@/agents/memorySaves";
 import { restoreAgentMentions } from "@/agents/agentMentions";
 import { GLOBAL_SCOPE } from "./scope";
-import type { AgentChatMessage, BackendId, ChatReply, ModelSelection, SessionUsage } from "./types";
+import type {
+  AgentChatMessage,
+  BackendId,
+  ChatReply,
+  MessageModelAttribution,
+  ModelSelection,
+  SessionUsage,
+} from "./types";
 import { summarizeLastMessage } from "./chatReply";
 
 const SAFE_FILENAME_BYTE_LIMIT = 100;
@@ -83,6 +90,12 @@ interface SavedMessageData {
   // Each @-mentioned agent's run comes back with the chat only from its note; master and a build without custom agents ignore the key.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/944
   teammateMentions?: unknown;
+  // The model selected when a chat is reopened is not the model that produced its older replies, so each reply keeps its own. https://github.com/logancyang/obsidian-copilot/issues/5049
+  modelAttribution?: {
+    baseModelId: string;
+    displayName: string;
+    effort?: string | null;
+  };
   // A card the user can still act on comes back with the chat only from its note, kept on the last message; master and a build without the card's feature ignore the key.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/941
   chatStates?: SavedChatStates;
@@ -111,6 +124,16 @@ function loadedMemorySaves(saved: unknown): MemorySave[] {
       typeof save.memoryPath === "string"
     );
   });
+}
+
+// A note a person edited, or one an older build wrote, can hold a half-formed attribution; the reply then shows no label rather than a wrong one.
+// https://github.com/logancyang/obsidian-copilot/issues/5049
+function loadedModelAttribution(saved: unknown): MessageModelAttribution | undefined {
+  if (!isRecord(saved)) return undefined;
+  const { baseModelId, displayName, effort } = saved;
+  if (typeof baseModelId !== "string" || typeof displayName !== "string") return undefined;
+  if (effort !== undefined && effort !== null && typeof effort !== "string") return undefined;
+  return { baseModelId, displayName, effort: effort ?? null };
 }
 
 function readMessageData(json: string): SavedMessageData {
@@ -566,6 +589,15 @@ export class AgentChatPersistenceManager {
           ...(m.agentMentions?.length
             ? { teammateMentions: renameField(m.agentMentions, "agent", "teammate") }
             : {}),
+          ...(m.modelAttribution
+            ? {
+                modelAttribution: {
+                  baseModelId: m.modelAttribution.baseModelId,
+                  displayName: m.modelAttribution.displayName,
+                  effort: m.modelAttribution.effort,
+                },
+              }
+            : {}),
           ...(index === messages.length - 1 && Object.keys(chatStates).length > 0
             ? { chatStates }
             : {}),
@@ -620,6 +652,7 @@ export class AgentChatPersistenceManager {
       const agentMentions = restoreAgentMentions(
         renameField(data.teammateMentions, "teammate", "agent")
       );
+      const modelAttribution = loadedModelAttribution(data.modelAttribution);
       chatStates = isRecord(data.chatStates) ? data.chatStates : undefined;
 
       let timestamp: FormattedDateTime | null = null;
@@ -652,6 +685,7 @@ export class AgentChatPersistenceManager {
         ...(context ? { context } : {}),
         ...(memorySaves.length > 0 ? { memorySaves } : {}),
         ...(agentMentions.length > 0 ? { agentMentions } : {}),
+        ...(modelAttribution ? { modelAttribution } : {}),
       });
     }
     return { messages, chatStates };

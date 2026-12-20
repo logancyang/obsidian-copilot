@@ -116,6 +116,12 @@ export type ModelApplySpec =
   | { kind: "setModel" }
   | { kind: "setConfigOption"; configId: string; effortConfigId?: string };
 
+export interface MessageModelAttribution {
+  baseModelId: string;
+  displayName: string;
+  effort: string | null;
+}
+
 export interface BackendState {
   model: ModelState | null;
 
@@ -296,6 +302,7 @@ export type SessionUpdate =
       taskId: string;
       progress?: AgentToolProgress;
       model?: string;
+      modelEffort?: string;
       outputFile?: string;
     }
   | ({ sessionUpdate: "task_ended" } & TaskEnd);
@@ -604,6 +611,7 @@ export interface AgentChatMessage {
   toolsUsed?: readonly string[];
   memorySaves?: readonly MemorySave[];
   agentMentions?: readonly AgentMention[];
+  modelAttribution?: MessageModelAttribution;
 }
 
 export interface TurnFileChange {

@@ -1,8 +1,11 @@
 import type { AgentTask } from "@/agentMode/session/AgentSession";
+import { useAgentTasks } from "@/agentMode/ui/AgentTasksContext";
 import { StatusBadge } from "@/agentMode/ui/ActionCard";
+import { ModelAttributionLabel } from "@/agentMode/ui/ModelAttributionLabel";
 import {
   taskBadgeStatus,
   taskLabel,
+  taskModelAttribution,
   taskStatusLabel,
   type TaskDisplayStatus,
 } from "@/agentMode/ui/taskDisplay";
@@ -31,12 +34,19 @@ export const TaskStatusMark: React.FC<{ status: TaskDisplayStatus; className?: s
   </span>
 );
 
-export const TaskCard: React.FC<TaskCardProps> = ({ task, onOpen }) => (
-  <AgentActivityCard
-    icon={task.kind === "command" ? Terminal : Bot}
-    label={<span className="tw-truncate">{taskLabel(task)}</span>}
-    trailing={<TaskStatusMark status={task.status} className="tw-font-normal tw-text-muted" />}
-    expandable
-    onToggle={() => onOpen(task.toolCallId)}
-  />
-);
+export const TaskCard: React.FC<TaskCardProps> = ({ task, onOpen }) => {
+  const currentModel = useAgentTasks()?.currentModel;
+  const attribution = taskModelAttribution(task, currentModel);
+  return (
+    <AgentActivityCard
+      icon={task.kind === "command" ? Terminal : Bot}
+      label={<span className="tw-truncate">{taskLabel(task)}</span>}
+      trailing={<TaskStatusMark status={task.status} className="tw-font-normal tw-text-muted" />}
+      secondary={
+        attribution ? <ModelAttributionLabel attribution={attribution} withIcon={false} /> : null
+      }
+      expandable
+      onToggle={() => onOpen(task.toolCallId)}
+    />
+  );
+};

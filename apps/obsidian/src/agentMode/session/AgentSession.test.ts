@@ -7071,7 +7071,7 @@ describe("AgentSession", () => {
         });
       });
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/749 records a running task's model and output file from progress without touching its launching card", async () => {
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/749 records a running task's model, effort and output file from progress without touching its launching card", async () => {
         const mock = makeMockBackend();
         const session = makeSession(mock, { backendId: "claude" });
         const { turn, run } = launchTurn(mock, session);
@@ -7080,7 +7080,12 @@ describe("AgentSession", () => {
         await turn;
         const cardBefore = aiMessage(session)?.parts?.find((p) => p.kind === "tool_call");
 
-        mock.emitUpdate({ sessionUpdate: "task_progress", taskId: "task-1", model: "haiku-9" });
+        mock.emitUpdate({
+          sessionUpdate: "task_progress",
+          taskId: "task-1",
+          model: "haiku-9",
+          modelEffort: "low",
+        });
         mock.emitUpdate({
           sessionUpdate: "task_progress",
           taskId: "task-1",
@@ -7090,6 +7095,7 @@ describe("AgentSession", () => {
         expect(session.getTasks()[0]).toMatchObject({
           status: "running",
           model: "haiku-9",
+          modelEffort: "low",
           outputFile: "/tmp/tasks/task-1.output",
         });
         expect(aiMessage(session)?.parts?.find((p) => p.kind === "tool_call")).toEqual(cardBefore);

@@ -57,7 +57,7 @@ import { logError, logWarn } from "@/logger";
 import type CopilotPlugin from "@/main";
 import { useSettingsValue } from "@/settings/model";
 import { Notice } from "obsidian";
-import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
 export type AgentChatViewControls = Pick<
@@ -352,6 +352,28 @@ export function AgentChatView({
     ) : null;
 
   const activeSession = manager.getSession(sessionId);
+  const modelState = backend.getBackendState()?.model;
+  const selectedModelId = modelState?.current?.baseModelId;
+  const selectedEffort = modelState?.current?.effort ?? null;
+  const selectedEntry = selectedModelId
+    ? modelState?.availableModels.find((model) => model.baseModelId === selectedModelId)
+    : undefined;
+  const selectedModelName = selectedEntry?.name ?? selectedModelId ?? null;
+  // A Claude selection is held as its alias while the agent's own frames name the resolved id.
+  // https://github.com/logancyang/obsidian-copilot/issues/5049
+  const selectedResolvedId = selectedEntry?.resolvedModelId;
+  const currentModel = useMemo(
+    () =>
+      selectedModelId && selectedModelName
+        ? {
+            baseModelId: selectedModelId,
+            displayName: selectedModelName,
+            effort: selectedEffort,
+            resolvedModelId: selectedResolvedId,
+          }
+        : null,
+    [selectedModelId, selectedModelName, selectedEffort, selectedResolvedId]
+  );
   const runningAgents = chatRunningAgents({
     messages,
     chat: activeSession,
@@ -433,7 +455,11 @@ export function AgentChatView({
                 </>
               )
             ) : (
-              <AgentTasksProvider tasks={tasks} openTask={handleOpenTask}>
+              <AgentTasksProvider
+                tasks={tasks}
+                openTask={handleOpenTask}
+                currentModel={currentModel}
+              >
                 {detailTask ? (
                   <TaskDetailView
                     task={detailTask}

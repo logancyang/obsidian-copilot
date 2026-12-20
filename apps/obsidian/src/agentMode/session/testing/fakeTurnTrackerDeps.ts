@@ -1,8 +1,10 @@
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
+import type { MessageModelAttribution } from "@/agentMode/session/types";
 import type { TurnPrompt, TurnTrackerDeps } from "@/agentMode/session/TurnTracker";
 
 export interface FakeTurnTrackerDeps extends TurnTrackerDeps {
   store: AgentMessageStore;
+  modelAttribution: jest.MockedFunction<TurnTrackerDeps["modelAttribution"]>;
   prompt: jest.MockedFunction<TurnTrackerDeps["prompt"]>;
   notifyMessages: jest.MockedFunction<TurnTrackerDeps["notifyMessages"]>;
   notifyQueuedPrompts: jest.MockedFunction<TurnTrackerDeps["notifyQueuedPrompts"]>;
@@ -24,6 +26,7 @@ export function fakeTurnTrackerDeps(): FakeTurnTrackerDeps {
   return {
     store: new AgentMessageStore(),
     backendId: "claude",
+    modelAttribution: jest.fn((): MessageModelAttribution | null => null),
     sentPrompts,
     prompt: jest.fn(async (input: TurnPrompt) => {
       sentPrompts.push(input);

@@ -87,6 +87,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     timestampMs,
     turnDurationMs,
     responseText,
+    modelAttribution,
     hideFooter,
     parts,
     errorText,
@@ -99,6 +100,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     timestampMs?: number;
     turnDurationMs?: number;
     responseText?: string;
+    modelAttribution?: { displayName: string; effort: string | null } | null;
     hideFooter?: boolean;
     parts: unknown[];
     errorText?: string;
@@ -115,6 +117,11 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
         data-response-text={responseText}
         data-row={hideFooter ? "none" : "shown"}
         data-duration={turnDurationMs}
+        data-model={
+          modelAttribution
+            ? `${modelAttribution.displayName}:${modelAttribution.effort}`
+            : undefined
+        }
       >
         {timestampMs}
         {memorySaves ? (
@@ -554,6 +561,83 @@ describe("AgentChatMessages", () => {
       );
 
       expect(screen.getByTestId("agent-trail-timestamp").textContent).toBe("62000");
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 passes a structured reply's model and effort to its footer", () => {
+      renderMessages(
+        [
+          assistantMessage("answer-1", 62_000, {
+            parts: [{ kind: "text", text: "The draft is ready." }],
+            turnStopReason: "end_turn",
+            turnDurationMs: 12_000,
+            modelAttribution: {
+              baseModelId: "sonnet",
+              displayName: "Sonnet",
+              effort: "high",
+            },
+          }),
+        ],
+        false
+      );
+
+      expect(screen.getByTestId("agent-trail-timestamp").getAttribute("data-model")).toBe(
+        "Sonnet:high"
+      );
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 shows a model label on a plain reply whose turn was never timed", () => {
+      renderMessages(
+        [
+          assistantMessage("answer-1", 62_000, {
+            modelAttribution: {
+              baseModelId: "sonnet",
+              displayName: "Sonnet",
+              effort: "high",
+            },
+          }),
+        ],
+        false
+      );
+
+      expect(screen.getByText("Sonnet · high")).toBeTruthy();
+      expect(screen.queryByText("Worked for")).toBeNull();
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 keeps the model label off a reply that is still streaming", () => {
+      renderMessages(
+        [
+          assistantMessage("answer-1", 62_000, {
+            message: "Writing the recap",
+            modelAttribution: {
+              baseModelId: "sonnet",
+              displayName: "Sonnet",
+              effort: "high",
+            },
+          }),
+        ],
+        true
+      );
+
+      expect(screen.queryByText("Sonnet · high")).toBeNull();
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5049 hands a trail that is still streaming no model label", () => {
+      renderMessages(
+        [
+          assistantMessage("answer-1", 62_000, {
+            message: "",
+            parts: [{ kind: "text", text: "The draft is ready." }],
+            modelAttribution: {
+              baseModelId: "sonnet",
+              displayName: "Sonnet",
+              effort: "high",
+            },
+          }),
+        ],
+        true
+      );
+
+      expect(screen.getByTestId("agent-trail-timestamp").getAttribute("data-model")).toBeNull();
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/971 gives a response of one reply one row, on that reply, with its text and its Worked for", () => {

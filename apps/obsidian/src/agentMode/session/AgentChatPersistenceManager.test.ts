@@ -157,6 +157,10 @@ function makeMessage(sender: string, message: string, epoch = 1735732800000): Ag
   };
 }
 
+// The note row a reply carrying only its model attribution saves to. https://github.com/logancyang/obsidian-copilot/issues/5049
+const ATTRIBUTED_REPLY_ROW =
+  '<!-- copilot-message {"modelAttribution":{"baseModelId":"sonnet","displayName":"Sonnet","effort":"high"}} -->';
+
 describe("AgentChatPersistenceManager", () => {
   let app: ReturnType<typeof makeApp>;
   let manager: AgentChatPersistenceManager;
@@ -297,6 +301,77 @@ describe("AgentChatPersistenceManager", () => {
       expect(loaded.messages[0].message).toBe("hello world");
       expect(loaded.messages[1].sender).toBe(AI_SENDER);
       expect(loaded.messages[1].message).toBe("hi back");
+    });
+
+    it("round-trips the model and effort that produced each reply (https://github.com/logancyang/obsidian-copilot/issues/5049)", async () => {
+      const messages = [
+        makeMessage(USER_SENDER, "hello world"),
+        {
+          ...makeMessage(AI_SENDER, "hi back"),
+          modelAttribution: {
+            baseModelId: "sonnet",
+            displayName: "Sonnet",
+            effort: "high",
+          },
+        },
+      ];
+      const saved = await manager.saveSession(messages, "claude", { label: "My chat" });
+      const file = app.files.get(saved!.path)!;
+
+      expect(file.contents).toContain(ATTRIBUTED_REPLY_ROW);
+      const loaded = await manager.loadFile(file as unknown as TFile);
+      expect(loaded.messages[1].modelAttribution).toEqual(messages[1].modelAttribution);
+    });
+
+    it("loads a saved reply whose model reports no effort with the effort empty (https://github.com/logancyang/obsidian-copilot/issues/5049)", async () => {
+      const saved = await manager.saveSession(
+        [
+          makeMessage(USER_SENDER, "hello world"),
+          {
+            ...makeMessage(AI_SENDER, "hi back"),
+            modelAttribution: { baseModelId: "sonnet", displayName: "Sonnet", effort: null },
+          },
+        ],
+        "claude",
+        { label: "My chat" }
+      );
+      const file = app.files.get(saved!.path)!;
+
+      const loaded = await manager.loadFile(file as unknown as TFile);
+      expect(loaded.messages[1].modelAttribution).toEqual({
+        baseModelId: "sonnet",
+        displayName: "Sonnet",
+        effort: null,
+      });
+    });
+
+    it("drops a saved attribution shaped wrong so the reply shows no label rather than a partial one (https://github.com/logancyang/obsidian-copilot/issues/5049)", async () => {
+      const saved = await manager.saveSession(
+        [
+          makeMessage(USER_SENDER, "hello world"),
+          {
+            ...makeMessage(AI_SENDER, "hi back"),
+            modelAttribution: { baseModelId: "sonnet", displayName: "Sonnet", effort: "high" },
+          },
+        ],
+        "claude",
+        { label: "My chat" }
+      );
+      const file = app.files.get(saved!.path)!;
+      const original = file.contents!;
+      expect(original).toContain(ATTRIBUTED_REPLY_ROW);
+      const malformed = [
+        '{"modelAttribution":"sonnet"}',
+        '{"modelAttribution":{"baseModelId":"sonnet"}}',
+        '{"modelAttribution":{"baseModelId":5,"displayName":"Sonnet","effort":"high"}}',
+        '{"modelAttribution":{"baseModelId":"sonnet","displayName":"Sonnet","effort":5}}',
+      ];
+
+      for (const row of malformed) {
+        file.contents = original.replace(ATTRIBUTED_REPLY_ROW, `<!-- copilot-message ${row} -->`);
+        const loaded = await manager.loadFile(file as unknown as TFile);
+        expect(loaded.messages[1].modelAttribution).toBeUndefined();
+      }
     });
 
     it("saves a reply that starts with a code fence so the note renders it and it loads back unchanged (https://github.com/Brevilabs/obsidian-copilot-private/issues/889)", async () => {

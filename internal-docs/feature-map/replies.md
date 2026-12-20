@@ -9,6 +9,7 @@ How a reply appears in a conversation: streaming text, reasoning, tool and activ
 - reply-links: on desktop, right-clicking a web link in a reply shows `Open in default browser`, which opens it in the system browser even when Obsidian's Web Viewer is on, and `Copy link`, which copies its URL.
 - reply-images: right-clicking an image in a reply shows `Copy image`, which copies the picture, and `Open in new tab` for an image from the vault, or `Open in default browser` on desktop for an image from the web.
 - reply-duration: `Worked for <time>`, counting up while the response runs.
+- reply-model: a finished Agent Mode reply names the model and reasoning effort that produced it, such as `Sonnet 4.5 · high`, beside `Worked for`. The label comes from the model selected when the reply started, or from the one the session reports by its end if none was selected yet, so switching models mid-reply does not relabel it. A running reply shows no label. A subagent's task card names the model it reports; it borrows the chat's effort, which is the chat's current one, only when the task names the chat's current model.
 - reply-reasoning: `Reasoning...` while the agent thinks, then `Thought for <time>`; expand it to read the reasoning.
 - reply-activity: the agent's tool calls collapse into a one-line summary, such as `Ran 2 commands, read 1 file`; expand it to see each step.
 - reply-earlier-messages: a long chat opens at its latest messages; scrolling up loads earlier messages above them without moving what is on screen, and expanded activity stays expanded.
@@ -39,6 +40,7 @@ Send a message from the [chat input](chat-input.md). The reply shows below the m
 ## Driving it
 
 - Stream and duration: send a short question. `Worked for <time>` counts up, the reply's text appears, then the time stops.
+- Model: after a reply finishes, read the model and effort beside `Worked for`. Ask Claude to start a subagent, then open its task card: the card names the model the subagent reports.
 - Tables: ask for a Markdown table with short headers and long cell values. During streaming and after completion, headers align with their columns. In a narrow pane, a wide table scrolls horizontally without widening the reply.
 - Links: with Obsidian's Web Viewer on, ask for a link to obsidian.md. Right-click the link: choose `Open in default browser` and it opens in the system browser; choose `Copy link` and the clipboard holds its URL. A left click still opens it in the Web Viewer.
 - Images: ask for a reply that embeds a vault image (`![[picture.png]]`) and a web image (`![](https://…/logo.png)`). Right-click the vault image: `Copy image` puts the picture on the clipboard, and `Open in new tab` opens the file. Right-click the web image: `Copy image` puts it on the clipboard, and `Open in default browser` opens its address.

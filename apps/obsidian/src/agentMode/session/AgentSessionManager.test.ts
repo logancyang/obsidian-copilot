@@ -6275,6 +6275,34 @@ describe("AgentSessionManager", () => {
         await mgr.shutdown();
       });
 
+      it("https://github.com/logancyang/obsidian-copilot/issues/5049 saves again when a reply gains its model and effort without changing its text", async () => {
+        const { mgr, saveSession } = savedNoteFixture();
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        const asked = { message: "Asked Maya." };
+        handle.setMessages([asked]);
+        await mgr.saveActiveSession();
+        const attributed = {
+          ...asked,
+          modelAttribution: {
+            baseModelId: "sonnet",
+            displayName: "Sonnet",
+            effort: "high",
+          },
+        };
+        handle.setMessages([attributed]);
+
+        await mgr.saveActiveSession();
+
+        expect(saveSession).toHaveBeenCalledTimes(2);
+        expect(saveSession).toHaveBeenLastCalledWith(
+          [attributed],
+          session.backendId,
+          expect.anything()
+        );
+        await mgr.shutdown();
+      });
+
       it("persists changes during the first manual save for https://github.com/logancyang/obsidian-copilot/issues/3225", async () => {
         const { mgr, saveSession } = savedNoteFixture();
         let finishSave!: (result: { path: string }) => void;

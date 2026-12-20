@@ -1,6 +1,11 @@
 import { useApp } from "@/context";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { AgentMessagePart, StopReason, TurnFileChange } from "@/agentMode/session/types";
+import type {
+  AgentMessagePart,
+  MessageModelAttribution,
+  StopReason,
+  TurnFileChange,
+} from "@/agentMode/session/types";
 import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
@@ -171,12 +176,14 @@ const TrailDemo: React.FC<{
   showCompletedDuration?: boolean;
   fileChanges?: TurnFileChange[];
   stopReason?: StopReason;
+  modelAttribution?: MessageModelAttribution;
 }> = ({
   parts,
   isStreaming = false,
   showCompletedDuration = true,
   fileChanges,
   stopReason = "end_turn",
+  modelAttribution,
 }) => {
   const app = useApp();
   return (
@@ -187,6 +194,7 @@ const TrailDemo: React.FC<{
         turnStartedAtMs={isStreaming ? Date.now() - 138_000 : undefined}
         turnDurationMs={!isStreaming && showCompletedDuration ? 138_000 : undefined}
         timestampMs={new Date(2026, 7, 7, 20, 31, 10).getTime()}
+        modelAttribution={modelAttribution}
         app={app}
         turnStopReason={isStreaming ? undefined : stopReason}
         fileChanges={fileChanges}
@@ -204,6 +212,19 @@ export default meta;
 
 export const GroupedTurn: StoryObj<AgentTrailProps> = {
   render: () => <TrailDemo parts={TURN} />,
+};
+
+export const WithModelAttribution: StoryObj<AgentTrailProps> = {
+  render: () => (
+    <TrailDemo
+      parts={TURN}
+      modelAttribution={{
+        baseModelId: "sonnet",
+        displayName: "Sonnet 4.5",
+        effort: "high",
+      }}
+    />
+  ),
 };
 
 export const Streaming: StoryObj<AgentTrailProps> = {

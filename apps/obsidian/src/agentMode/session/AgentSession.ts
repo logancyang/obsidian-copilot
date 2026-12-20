@@ -1,6 +1,7 @@
 import { AI_SENDER } from "@/constants";
 import { logInfo, logWarn } from "@/logger";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
+import { modelAttributionFromState } from "@/agentMode/session/modelAttribution";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@/agentMode/session/scope";
 import {
   AgentChatMessage,
@@ -130,6 +131,7 @@ const UNSTARTED_TASK_END: Partial<Record<AgentToolStatus, TaskEndStatus>> = {
 export interface AgentTask extends TaskStart {
   status: "running" | TaskEndStatus;
   model?: string;
+  modelEffort?: string;
   outputFile?: string;
   summary?: string;
 }
@@ -307,6 +309,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     this.turns = new TurnTracker({
       store: this.store,
       backendId: this.backendId,
+      modelAttribution: () => modelAttributionFromState(this.currentState),
       prompt: (input) => this.backend.prompt({ sessionId: this.backendSessionId!, ...input }),
       notifyMessages: () => this.notifyMessages(),
       notifyQueuedPrompts: () => this.notifyQueuedPromptsChanged(),
@@ -1504,9 +1507,15 @@ export class AgentSession implements ChatStateHost, ChatView {
         this.updateLaunchCard({ toolCallId: task.toolCallId, progress: update.progress });
       }
       const model = update.model ?? task.model;
+      const modelEffort = update.modelEffort ?? task.modelEffort;
       const outputFile = update.outputFile ?? task.outputFile;
-      if (model === task.model && outputFile === task.outputFile) return;
-      this.tasks.set(task.toolCallId, { ...task, model, outputFile });
+      if (
+        model === task.model &&
+        modelEffort === task.modelEffort &&
+        outputFile === task.outputFile
+      )
+        return;
+      this.tasks.set(task.toolCallId, { ...task, model, modelEffort, outputFile });
       return this.publishTasks();
     }
     this.endTask(task, update.status, update.summary, update.outputFile);

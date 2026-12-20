@@ -2752,11 +2752,14 @@ export class AgentSessionManager {
     // An @-mentioned agent's run changes on the message that asked it, which later messages may follow.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/944
     const mentionsSig = JSON.stringify(messages.flatMap((m) => m.agentMentions ?? []));
+    // A reopened chat can adopt a reply's saved model after its text and count are already unchanged.
+    // https://github.com/logancyang/obsidian-copilot/issues/5049
+    const attributionSig = JSON.stringify(messages.map((m) => m.modelAttribution ?? null));
     // Dismissing a card changes only the state the note keeps for it, which still needs a save.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/941
     return `${label ?? ""}-${sessionId ?? ""}-${messages.length}-${
       last?.message ?? ""
-    }-${toolsSig}-${last?.memorySaves?.length ?? 0}-${mentionsSig}-${usage?.updatedAt ?? ""}-${JSON.stringify(chatStates)}-${lastReplyAtMs ?? ""}`;
+    }-${toolsSig}-${last?.memorySaves?.length ?? 0}-${mentionsSig}-${attributionSig}-${usage?.updatedAt ?? ""}-${JSON.stringify(chatStates)}-${lastReplyAtMs ?? ""}`;
   }
 
   private async drainAutoSave(session: AgentSession): Promise<void> {

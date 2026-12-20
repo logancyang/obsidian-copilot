@@ -1,4 +1,4 @@
-import type { PermissionPrompt } from "@/agentMode/session/types";
+import type { MessageModelAttribution, PermissionPrompt } from "@/agentMode/session/types";
 import {
   permissionRequesterName,
   runningTasks,
@@ -6,12 +6,20 @@ import {
   taskDisplayStatus,
   taskKindLabel,
   taskLabel,
+  taskModelAttribution,
   taskStatusLabel,
   taskTitle,
 } from "@/agentMode/ui/taskDisplay";
 import { makeCommandTask, makeTask } from "@/agentMode/ui/testing/taskFixtures";
 
 const ISSUE_749 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/749";
+const ISSUE_5049 = "https://github.com/logancyang/obsidian-copilot/issues/5049";
+
+const CHAT_MODEL: MessageModelAttribution = Object.freeze({
+  baseModelId: "claude-sonnet-4-5",
+  displayName: "Sonnet 4.5",
+  effort: "high",
+});
 
 function permission(requester: PermissionPrompt["requester"]): PermissionPrompt {
   return {
@@ -47,6 +55,63 @@ describe("taskDisplay", () => {
       expect(taskKindLabel(makeCommandTask())).toBe("Command");
       expect(taskKindLabel(makeTask())).toBe("general-purpose");
       expect(taskKindLabel(makeTask({ subagentType: undefined }))).toBe("Subagent");
+    });
+  });
+
+  describe("taskModelAttribution()", () => {
+    it(`labels nothing a task that reports no model, nor a background command that does (${ISSUE_5049})`, () => {
+      expect(taskModelAttribution(makeTask(), CHAT_MODEL)).toBeNull();
+      expect(
+        taskModelAttribution(makeCommandTask({ model: "gpt-5", modelEffort: "low" }), CHAT_MODEL)
+      ).toBeNull();
+    });
+
+    it(`shows the chat's display name and effort only for a task naming the chat's current model (${ISSUE_5049})`, () => {
+      expect(taskModelAttribution(makeTask({ model: "claude-sonnet-4-5" }), CHAT_MODEL)).toEqual({
+        baseModelId: "claude-sonnet-4-5",
+        displayName: "Sonnet 4.5",
+        effort: "high",
+      });
+    });
+
+    it(`recognises a task naming the resolved id behind the chat's aliased selection (${ISSUE_5049})`, () => {
+      expect(
+        taskModelAttribution(makeTask({ model: "claude-sonnet-4-5" }), {
+          baseModelId: "sonnet",
+          displayName: "Sonnet 4.5",
+          effort: "high",
+          resolvedModelId: "claude-sonnet-4-5",
+        })
+      ).toEqual({
+        baseModelId: "claude-sonnet-4-5",
+        displayName: "Sonnet 4.5",
+        effort: "high",
+      });
+    });
+
+    it(`shows a task's other model by its own id and never borrows the chat's effort for it (${ISSUE_5049})`, () => {
+      expect(taskModelAttribution(makeTask({ model: "gpt-5" }), CHAT_MODEL)).toEqual({
+        baseModelId: "gpt-5",
+        displayName: "gpt-5",
+        effort: null,
+      });
+      expect(taskModelAttribution(makeTask({ model: "gpt-5" }), null)).toEqual({
+        baseModelId: "gpt-5",
+        displayName: "gpt-5",
+        effort: null,
+      });
+    });
+
+    it(`puts the effort a task reports itself ahead of the chat's effort, whichever model either names (${ISSUE_5049})`, () => {
+      expect(
+        taskModelAttribution(
+          makeTask({ model: "claude-sonnet-4-5", modelEffort: "low" }),
+          CHAT_MODEL
+        )
+      ).toEqual({ baseModelId: "claude-sonnet-4-5", displayName: "Sonnet 4.5", effort: "low" });
+      expect(
+        taskModelAttribution(makeTask({ model: "gpt-5", modelEffort: "medium" }), CHAT_MODEL)
+      ).toEqual({ baseModelId: "gpt-5", displayName: "gpt-5", effort: "medium" });
     });
   });
 

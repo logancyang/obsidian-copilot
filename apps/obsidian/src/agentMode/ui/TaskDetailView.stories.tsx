@@ -1,6 +1,7 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import { TaskOutputReaderContext } from "@/agentMode/ui/hooks/useTaskOutputTail";
 import { COMMAND_OUTPUT_MAX_BYTES, TaskDetailView } from "@/agentMode/ui/TaskDetailView";
+import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import { makeCommandTask, makeTask, textOutputReader } from "@/agentMode/ui/testing/taskFixtures";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/context";
@@ -214,6 +215,45 @@ export const SubagentFinishedWithFileChanges: StoryObj<Props> = {
       status: "completed",
     }),
     messages: EDITING_MESSAGES,
+  },
+};
+
+export const SubagentNamingTheChatModel: StoryObj<Props> = {
+  render: (args) => {
+    const task = makeTask({ model: "claude-sonnet-4-5", status: "completed" });
+    return (
+      <AgentTasksProvider
+        tasks={[task]}
+        openTask={NO_OP}
+        currentModel={{
+          baseModelId: "sonnet",
+          displayName: "Sonnet 4.5",
+          effort: "high",
+          resolvedModelId: "claude-sonnet-4-5",
+        }}
+      >
+        <Demo {...args} task={task} />
+      </AgentTasksProvider>
+    );
+  },
+};
+
+export const SubagentReportingItsOwnEffort: StoryObj<Props> = {
+  render: (args) => {
+    const task = makeTask({ model: "claude-haiku-4-5", modelEffort: "low", status: "completed" });
+    return (
+      <AgentTasksProvider
+        tasks={[task]}
+        openTask={NO_OP}
+        currentModel={{
+          baseModelId: "claude-sonnet-4-5",
+          displayName: "Sonnet 4.5",
+          effort: "high",
+        }}
+      >
+        <Demo {...args} task={task} />
+      </AgentTasksProvider>
+    );
   },
 };
 

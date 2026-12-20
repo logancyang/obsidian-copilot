@@ -18,6 +18,7 @@ import type { AgentReply } from "@/agents/agentReply";
 import type { AgentMention } from "@/agents/agentMentions";
 import { AskedAgentRequester } from "@/agents/agentMode/ui/AskedAgentRequester";
 import { AgentTurnDurationIndicator } from "@/agentMode/ui/AgentTurnDurationIndicator";
+import { ModelAttributionLabel } from "@/agentMode/ui/ModelAttributionLabel";
 import ChatSingleMessage from "@/components/chat-components/ChatSingleMessage";
 import { ChatDayLabel } from "@/components/chat-components/ui/ChatDayLabel";
 import { ChatTranscriptViewport } from "@/components/chat-components/ui/ChatTranscriptViewport";
@@ -158,9 +159,18 @@ const AgentMessageRow = memo(function AgentMessageRow({
   const renderTrail = rendersTrail(message);
   const endsResponse = responseText !== undefined;
   const runningTurnStartedAtMs = isStreaming ? message.timestamp?.epoch : undefined;
+  // A reply names its model only once it is finished, so a running one keeps the footer it had before,
+  // and a reply resumed from a note can carry a label without any turn duration.
+  // https://github.com/logancyang/obsidian-copilot/issues/5049
+  const finishedModelAttribution = isStreaming ? undefined : message.modelAttribution;
   const completedTurnDuration =
-    responseDurationMs !== undefined ? (
-      <AgentTurnDurationIndicator status="complete" durationMs={responseDurationMs} inline />
+    responseDurationMs !== undefined || finishedModelAttribution ? (
+      <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+        {responseDurationMs !== undefined ? (
+          <AgentTurnDurationIndicator status="complete" durationMs={responseDurationMs} inline />
+        ) : null}
+        <ModelAttributionLabel attribution={finishedModelAttribution} />
+      </div>
     ) : null;
   const runningTurnDuration =
     runningTurnStartedAtMs !== undefined ? (
@@ -203,6 +213,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             turnDurationMs={responseDurationMs}
             timestampMs={message.timestamp?.epoch}
             responseText={responseText}
+            modelAttribution={finishedModelAttribution}
             hideFooter={!endsResponse}
             app={app}
             turnStopReason={message.turnStopReason}

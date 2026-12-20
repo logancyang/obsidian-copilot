@@ -1,6 +1,7 @@
 import { AI_SENDER } from "@/constants";
 import { logError, logWarn } from "@/logger";
 import type { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
+import type { MessageModelAttribution } from "@/agentMode/session/types";
 import type { FileCaptures } from "@/agentMode/session/turnFileChanges";
 import type {
   BackendId,
@@ -29,6 +30,7 @@ export interface TurnSend {
 export interface TurnTrackerDeps {
   store: AgentMessageStore;
   backendId: BackendId;
+  modelAttribution: () => MessageModelAttribution | null;
   prompt: (input: TurnPrompt) => Promise<void>;
   notifyMessages: () => void;
   notifyQueuedPrompts: () => void;
@@ -137,6 +139,9 @@ export class TurnTracker {
       timestamp: formatDateTime(new Date(this.replyStartedAtMs)),
       isVisible: true,
       parts: [],
+      // The reply is labelled with the model this chat is set to at the moment it opens.
+      // https://github.com/logancyang/obsidian-copilot/issues/5049
+      modelAttribution: this.deps.modelAttribution() ?? undefined,
     });
     this.currentMessageIds = new Set();
     if (!continuesTurn) {
@@ -486,6 +491,9 @@ export class TurnTracker {
       store.stopToolCalls(placeholderId, this.deps.runningTaskToolCallIds());
     }
     store.settleOpenParts(placeholderId);
+    // A reply that opened before the session knew its model takes the label here, read before anything is awaited; one already labelled keeps it, so switching models mid-turn cannot relabel a reply.
+    // https://github.com/logancyang/obsidian-copilot/issues/5049
+    const attributed = store.fillModelAttribution(placeholderId, this.deps.modelAttribution());
     this.deps.endLaunches(stopReason === "cancelled" ? "stopped" : "failed");
     // A turn whose file changes cannot be captured, such as one with a malformed agent diff, must still end. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
     const turnFiles = this.turnFiles;
@@ -497,9 +505,12 @@ export class TurnTracker {
         return false;
       });
     if (filesChanged) this.deps.notifyMessages();
-    if (store.markTurnComplete(placeholderId, stopReason, Date.now() - turnStartedAtMs)) {
-      this.deps.notifyMessages();
-    }
+    const completed = store.markTurnComplete(
+      placeholderId,
+      stopReason,
+      Date.now() - turnStartedAtMs
+    );
+    if (attributed || completed) this.deps.notifyMessages();
     if (stopReason === "end_turn") this.deps.onTurnCompleted();
   }
 }
