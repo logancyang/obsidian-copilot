@@ -253,7 +253,7 @@ function parseUsageJson(raw: unknown): SessionUsage | undefined {
 // readFailed marks only I/O failures, so a caller can tell "no usable snapshot" from "the
 // snapshot could not be checked"; only the first may justify treating the chat as having no
 // task cards.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 export interface TaskSidecarRead {
   state: PersistedTaskState | null;
   readFailed: boolean;
@@ -272,11 +272,11 @@ export interface LoadedAgentChat {
   agent?: string;
   chatStates?: SavedChatStates;
   // Task-card snapshot read from the chat's sidecar, or null when the chat ran no subagents or
-  // the sidecar is absent/malformed. https://github.com/logancyang/obsidian-copilot/issues/5044
+  // the sidecar is absent/malformed. https://github.com/logancyang/obsidian-copilot/issues/5067
   taskState?: PersistedTaskState | null;
   // True when reading the sidecar failed with an I/O error, so taskState says nothing about
   // the file. Absent or malformed sidecars leave this false; those are safe to treat as empty.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   taskReadFailed?: boolean;
 }
 
@@ -479,7 +479,7 @@ export class AgentChatPersistenceManager {
   // An I/O failure is reported through readFailed instead: "no usable snapshot" and "the
   // snapshot could not be checked" are different facts, and only the first may justify
   // concluding the chat has no task cards.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   async readTaskSidecar(notePath: string): Promise<TaskSidecarRead> {
     const sidecarPath = sidecarPathFor(notePath);
     try {
@@ -498,7 +498,7 @@ export class AgentChatPersistenceManager {
   // Takes the already-serialized snapshot: the save chain serializes synchronously at capture
   // time so a backend event landing during the note write cannot mutate what gets recorded.
   // Returns whether the write landed, so the caller can retry a failed one.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   async writeTaskSidecar(notePath: string, json: string): Promise<boolean> {
     const sidecarPath = sidecarPathFor(notePath);
     try {
@@ -533,7 +533,7 @@ export class AgentChatPersistenceManager {
   // same recoverable policy, or restoring a note from the trash leaves its transcript
   // permanently gone. Stale-sidecar cleanup keeps the permanent delete: an orphan file has
   // no note to be restored with.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   async trashTaskSidecar(notePath: string): Promise<boolean> {
     const sidecarPath = sidecarPathFor(notePath);
     try {

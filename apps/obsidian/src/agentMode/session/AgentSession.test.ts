@@ -7072,7 +7072,7 @@ describe("AgentSession", () => {
         });
       });
 
-      it("notifies task listeners when a nested task's progress reaches its launch card in the parent's transcript, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      it("notifies task listeners when a nested task's progress reaches its launch card in the parent's transcript, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const mock = makeMockBackend();
         const session = makeSession(mock, { backendId: "claude" });
         const { turn, run } = launchTurn(mock, session);
@@ -7081,7 +7081,7 @@ describe("AgentSession", () => {
         await turn;
         // The parent task launches a nested task of its own, so the nested launch card
         // lands in the parent's content store, not the chat's.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         mock.emit({
           sessionId: "acp-1",
           taskToolCallId: "tool-agent",
@@ -7112,7 +7112,7 @@ describe("AgentSession", () => {
 
         // Model and output file are unchanged, so no publishTasks: the list keeps its
         // identity while the one nested-card change still notifies.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         expect(session.getTasks()).toBe(before);
         expect(onTasksChanged).toHaveBeenCalledTimes(1);
         const nestedCard = session
@@ -7395,14 +7395,14 @@ describe("AgentSession", () => {
 
     // Snapshot the live task store, restore it into a fresh session as reopening a chat would,
     // and the card must expand to the same transcript.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
     describe("getTaskPersistence()", () => {
-      it("snapshots empty for a chat that ran no subagents, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("snapshots empty for a chat that ran no subagents, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const session = makeSession(makeMockBackend(), { backendId: "claude" });
         expect(session.getTaskPersistence()).toEqual({ version: 1, tasks: [], taskContent: {} });
       });
 
-      it("snapshots a rich store to plain JSON that survives stringify and parse unchanged, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      it("snapshots a rich store to plain JSON that survives stringify and parse unchanged, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);
         const session = makeSession(mock, { backendId: "claude" });
@@ -7440,13 +7440,13 @@ describe("AgentSession", () => {
         const snapshot = session.getTaskPersistence();
         // A leaked TFile would make this throw: TFile.vault is circular and JSON.stringify
         // rejects cycles, so the round trip fails loudly the day a non-plain value enters.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         expect(JSON.parse(stringifyTaskState(snapshot))).toEqual(snapshot);
         finishPrompt();
         await turn;
       });
 
-      it("leaves no phantom store when a frame the router tags reaches an unhandled kind, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      it("leaves no phantom store when a frame the router tags reaches an unhandled kind, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);
         const session = makeSession(mock, { backendId: "claude" });
@@ -7458,7 +7458,7 @@ describe("AgentSession", () => {
         });
         // The store and its empty message existed during the switch; the unhandled kind must
         // not leave them behind, or the empty-check fails and an invisible card gets persisted.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         expect(session.getTaskPersistence()).toEqual({
           version: 1,
           tasks: [],
@@ -7470,7 +7470,7 @@ describe("AgentSession", () => {
     });
 
     describe("restoreTaskPersistence()", () => {
-      it("restores a reopened chat's task card to the same transcript it had live, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      it("restores a reopened chat's task card to the same transcript it had live, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);
         const session = makeSession(mock, { backendId: "claude" });
@@ -7522,7 +7522,7 @@ describe("AgentSession", () => {
         expect(reopened.getTasks()).toEqual(liveTasks);
       });
 
-      it("rebuilds a launch anchor on the last assistant message for each restored task the messages cannot carry, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("rebuilds a launch anchor on the last assistant message for each restored task the messages cannot carry, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.loadDisplayMessages([
           {
@@ -7573,7 +7573,7 @@ describe("AgentSession", () => {
         ]);
       });
 
-      it("keeps a launch part the replay already carries instead of anchoring again, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("keeps a launch part the replay already carries instead of anchoring again, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.loadDisplayMessages([
           {
@@ -7612,8 +7612,8 @@ describe("AgentSession", () => {
       // assistant answer and drops it from Find/Copy. The prose is seeded as a text part
       // before the anchors; note saving reads prose from message.message, so the seed never
       // duplicates into the note.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
-      it("seeds the note's saved answer as a text part before the launch anchors, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      it("seeds the note's saved answer as a text part before the launch anchors, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.loadDisplayMessages([
           {
@@ -7657,8 +7657,8 @@ describe("AgentSession", () => {
       // missed it and anchored a duplicate card on the last main-chat reply even when
       // backend replay already supplied the parent launch. The lookup now searches both
       // stores, so anchors appear only for genuinely missing launches.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
-      it("finds a nested task's launch in the parent's transcript store instead of anchoring a duplicate, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      it("finds a nested task's launch in the parent's transcript store instead of anchoring a duplicate, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.loadDisplayMessages([
           {
@@ -7717,7 +7717,7 @@ describe("AgentSession", () => {
         const messages = reopened.getDisplayMessages();
         // The child's launch lives in the parent's transcript; anchoring it again would
         // duplicate the card on the main reply. The parent's own launch came from replay.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         expect(messages[messages.length - 1].parts).toEqual([
           {
             kind: "tool_call",
@@ -7728,7 +7728,7 @@ describe("AgentSession", () => {
         ]);
       });
 
-      it("anchors the running-settled task as cancelled and the failed task as failed, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("anchors the running-settled task as cancelled and the failed task as failed, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.loadDisplayMessages([
           { id: "a1", sender: AI_SENDER, timestamp: null, isVisible: true, message: "working" },
@@ -7772,7 +7772,7 @@ describe("AgentSession", () => {
         ]);
       });
 
-      it("adds no anchor when the note holds no assistant message, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("adds no anchor when the note holds no assistant message, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.loadDisplayMessages([
           {
@@ -7802,7 +7802,7 @@ describe("AgentSession", () => {
         expect(reopened.getTasks()).toHaveLength(1);
       });
 
-      it("settles a task still running at save time to stopped on restore, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      it("settles a task still running at save time to stopped on restore, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);
         const session = makeSession(mock, { backendId: "claude" });
@@ -7829,7 +7829,7 @@ describe("AgentSession", () => {
         expect(snapshot.tasks[0].status).toBe("running");
         // The open tool call is captured as in-progress; the restored card's copy is cancelled,
         // so no spinner outlives the save.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         expect(snapshot.taskContent["tool-agent"][0].parts?.[0]).toEqual(
           expect.objectContaining({ status: "in_progress" })
         );
@@ -7844,7 +7844,7 @@ describe("AgentSession", () => {
         await turn;
       });
 
-      it("settles open tool calls in every message of a hand-edited sidecar, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("settles open tool calls in every message of a hand-edited sidecar, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.restoreTaskPersistence({
           version: 1,
@@ -7888,7 +7888,7 @@ describe("AgentSession", () => {
         }
       });
 
-      it("keeps a restored card as history when the resumed chat launches new work, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("keeps a restored card as history when the resumed chat launches new work, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const mock = makeMockBackend();
         const session = makeSession(mock, { backendId: "claude" });
         mock.emitUpdate({
@@ -7918,7 +7918,7 @@ describe("AgentSession", () => {
         expect(tasks.find((t) => t.toolCallId === "tool-new")?.status).toBe("running");
       });
 
-      it("ignores a duplicate launch for a restored tool call exactly as a live session does, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("ignores a duplicate launch for a restored tool call exactly as a live session does, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const mock = makeMockBackend();
         const live = makeSession(mock, { backendId: "claude" });
         mock.emitUpdate({
@@ -7931,7 +7931,7 @@ describe("AgentSession", () => {
         mock.emitUpdate({ sessionUpdate: "task_ended", taskId: "task-1", status: "completed" });
         // The tasks map keeps settled tasks for the session's whole life, so a live session
         // already ignores a duplicate launch for the same tool call.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         mock.emitUpdate({
           sessionUpdate: "task_started",
           taskId: "task-9",
@@ -7957,7 +7957,7 @@ describe("AgentSession", () => {
     });
 
     describe("getTaskRevision()", () => {
-      it("bumps the revision on every task notification so a metadata-only change still saves, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      it("bumps the revision on every task notification so a metadata-only change still saves, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
         const mock = makeMockBackend();
         const session = makeSession(mock, { backendId: "claude" });
         const before = session.getTaskRevision();
@@ -7971,7 +7971,7 @@ describe("AgentSession", () => {
         expect(session.getTaskRevision()).toBeGreaterThan(before);
       });
 
-      it("does not bump the revision or store an empty part for an empty text chunk, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      it("does not bump the revision or store an empty part for an empty text chunk, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);
         const session = makeSession(mock, { backendId: "claude" });

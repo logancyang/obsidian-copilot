@@ -13,7 +13,7 @@ import {
 // These tests cover the pure half of the fix: the snapshot format, the sidecar path, and
 // defensive parsing of untrusted note-adjacent JSON. The full round trip from a live
 // session through snapshot and restore to identical cards is proven in AgentSession.test.ts.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 
 const sampleState = (): PersistedTaskState => ({
   version: TASK_STATE_VERSION,
@@ -43,48 +43,48 @@ const sampleState = (): PersistedTaskState => ({
 
 describe("taskPersistence", () => {
   describe("sidecarPathFor()", () => {
-    it("replaces the .md extension with .tasks.json, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("replaces the .md extension with .tasks.json, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(sidecarPathFor("copilot/copilot-conversations/agent__chat-1.md")).toBe(
         "copilot/copilot-conversations/agent__chat-1.tasks.json"
       );
     });
 
-    it("is case-insensitive on the extension and appends when there is none, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("is case-insensitive on the extension and appends when there is none, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(sidecarPathFor("vault/Chat.MD")).toBe("vault/Chat.tasks.json");
       expect(sidecarPathFor("vault/noext")).toBe("vault/noext.tasks.json");
     });
   });
 
   describe("isEmptyTaskState()", () => {
-    it("treats null, undefined, and an empty store as empty, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("treats null, undefined, and an empty store as empty, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(isEmptyTaskState(null)).toBe(true);
       expect(isEmptyTaskState(undefined)).toBe(true);
       expect(isEmptyTaskState(emptyTaskState())).toBe(true);
     });
 
-    it("is non-empty when there is a task or any content, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("is non-empty when there is a task or any content, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(isEmptyTaskState(sampleState())).toBe(false);
       expect(isEmptyTaskState({ version: 1, tasks: [], taskContent: { t: [] } })).toBe(false);
     });
   });
 
   describe("parseTaskState()", () => {
-    it("round-trips a valid snapshot, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("round-trips a valid snapshot, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       expect(parseTaskState(stringifyTaskState(state))).toEqual(state);
     });
 
-    it("returns null for malformed JSON rather than throwing, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("returns null for malformed JSON rather than throwing, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(parseTaskState("{not json")).toBeNull();
       expect(parseTaskState("")).toBeNull();
     });
 
-    it("returns null for a future or missing version, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("returns null for a future or missing version, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(parseTaskState(JSON.stringify({ ...sampleState(), version: 999 }))).toBeNull();
       expect(parseTaskState(JSON.stringify({ tasks: [], taskContent: {} }))).toBeNull();
     });
 
-    it("returns null for a structurally wrong payload, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("returns null for a structurally wrong payload, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       expect(parseTaskState(JSON.stringify({ version: 1, tasks: {}, taskContent: {} }))).toBeNull();
       expect(
         parseTaskState(JSON.stringify({ version: 1, tasks: [{}], taskContent: {} }))
@@ -97,7 +97,7 @@ describe("taskPersistence", () => {
       ).toBeNull();
     });
 
-    it("rejects an unknown task kind, an idless tool_call part, and duplicate tool-call ids, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("rejects an unknown task kind, an idless tool_call part, and duplicate tool-call ids, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       expect(
         parseTaskState(JSON.stringify({ ...state, tasks: [{ ...state.tasks[0], kind: "wizard" }] }))
@@ -127,8 +127,8 @@ describe("taskPersistence", () => {
     // and buildAgentTrail crashes on it. Task metadata is validated like the parts: the
     // renderer-facing fields must be strings or absent, or the payload degrades to "no
     // task cards" like any other malformed data.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
-    it("rejects a snapshot whose renderer-facing task metadata is wrong-typed, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    it("rejects a snapshot whose renderer-facing task metadata is wrong-typed, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const withTask = (task: Record<string, unknown>): string =>
         JSON.stringify({ ...state, tasks: [{ ...state.tasks[0], ...task }] });
@@ -144,7 +144,7 @@ describe("taskPersistence", () => {
       expect(parseTaskState(withTask({ description: undefined }))).toBeNull();
     });
 
-    it("accepts every optional metadata field as a string, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("accepts every optional metadata field as a string, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const task = {
         ...state.tasks[0],
@@ -166,8 +166,8 @@ describe("taskPersistence", () => {
     // compaction a number startedAtMs and string id/status/trigger; an unknown kind is
     // rejected. A wrong-typed payload degrades to "no task cards" like any other malformed
     // data.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
-    it("rejects a wrong-typed payload in any part kind, including the reported text: 123 case, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    it("rejects a wrong-typed payload in any part kind, including the reported text: 123 case, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const withParts = (parts: unknown[]): string =>
         JSON.stringify({
@@ -204,7 +204,7 @@ describe("taskPersistence", () => {
       expect(parseTaskState(withParts([{ kind: "wizard", text: "hi" }]))).toBeNull();
     });
 
-    it("accepts one valid part of every kind, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("accepts one valid part of every kind, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const parts = [
         { kind: "text", text: "13 words." },
@@ -235,8 +235,8 @@ describe("taskPersistence", () => {
     // row.additions. The message-level fileChanges array is validated against the full
     // TurnFileChange contract (the writer always emits every field), so a malformed
     // sidecar degrades to "no task cards" rather than crashing the task view.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
-    it("rejects a malformed message-level fileChanges array, including the reported [null] case, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    it("rejects a malformed message-level fileChanges array, including the reported [null] case, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const message = state.taskContent["tool-agent"][0];
       const withFileChanges = (fileChanges: unknown): string =>
@@ -305,7 +305,7 @@ describe("taskPersistence", () => {
       ).toBeNull();
     });
 
-    it("accepts a valid fileChanges array, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("accepts a valid fileChanges array, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const message = state.taskContent["tool-agent"][0];
       const fileChanges = [
@@ -328,8 +328,8 @@ describe("taskPersistence", () => {
     // and diffTargetPaths reads output.type, so a null entry or a wrong-typed field would
     // crash the restored card. They are validated against the AgentToolCallOutput union and
     // the locations entry shape the writer (messageParts.ts) emits.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
-    it("rejects a malformed tool_call output or locations array, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    it("rejects a malformed tool_call output or locations array, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const withToolCall = (part: Record<string, unknown>): string =>
         JSON.stringify({
@@ -368,7 +368,7 @@ describe("taskPersistence", () => {
       ).toBeNull();
     });
 
-    it("accepts valid output and locations entries, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("accepts valid output and locations entries, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       const part = {
         kind: "tool_call",
@@ -392,8 +392,8 @@ describe("taskPersistence", () => {
 
     // The fixture is oversized but otherwise valid: without the size guard the parse would
     // succeed, so the refusal proves the guard and not the JSON parse.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
-    it("refuses an oversized but otherwise valid payload, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    it("refuses an oversized but otherwise valid payload, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const oversized = JSON.stringify({
         version: TASK_STATE_VERSION,
         tasks: [],
@@ -417,12 +417,12 @@ describe("taskPersistence", () => {
   });
 
   describe("taskStateSignature()", () => {
-    it("is stable for the same state, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("is stable for the same state, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const state = sampleState();
       expect(taskStateSignature(state)).toBe(taskStateSignature(sampleState()));
     });
 
-    it("changes when a task's status changes, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("changes when a task's status changes, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const before = sampleState();
       const after: PersistedTaskState = {
         ...before,
@@ -431,7 +431,7 @@ describe("taskPersistence", () => {
       expect(taskStateSignature(after)).not.toBe(taskStateSignature(before));
     });
 
-    it("changes when a task's transcript length changes, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("changes when a task's transcript length changes, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const before = sampleState();
       const after: PersistedTaskState = {
         ...before,

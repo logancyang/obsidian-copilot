@@ -67,7 +67,7 @@ describe("conversationHistory", () => {
       ]);
     });
 
-    it("leaves out the launch anchor rebuilt for a restored task, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+    it("leaves out the launch anchor rebuilt for a restored task, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
       const reply = replyWithTools("Here is the summary.", [
         toolCall({ id: "anchor", title: "Count words", launchAnchor: true }),
         toolCall({ title: "Read a.md", toolKind: "read", locations: [{ path: "notes/a.md" }] }),

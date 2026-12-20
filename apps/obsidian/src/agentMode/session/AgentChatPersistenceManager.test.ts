@@ -1904,7 +1904,7 @@ describe("AgentChatPersistenceManager", () => {
       expect(loaded.usage).toBeUndefined();
       expect(loaded.backendId).toBe("claude");
     });
-    it("reads the sidecar beside the note into taskState on load, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("reads the sidecar beside the note into taskState on load, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "count words")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
 
@@ -1913,7 +1913,7 @@ describe("AgentChatPersistenceManager", () => {
       expect(loaded.taskState).toEqual(validState);
     });
 
-    it("has no taskState when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("has no taskState when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       const loaded = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
@@ -1921,7 +1921,7 @@ describe("AgentChatPersistenceManager", () => {
       expect(loaded.taskState).toBeNull();
     });
 
-    it("degrades to no task cards on every malformed payload, keeping the note's messages, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("degrades to no task cards on every malformed payload, keeping the note's messages, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const malformed = [
         "{not json",
         JSON.stringify({ ...validState, version: 2 }),
@@ -1955,7 +1955,7 @@ describe("AgentChatPersistenceManager", () => {
       }
     });
 
-    it("loadFile carries taskReadFailed only when the sidecar read itself failed, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("loadFile carries taskReadFailed only when the sidecar read itself failed, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
 
@@ -1970,7 +1970,7 @@ describe("AgentChatPersistenceManager", () => {
   });
 
   describe("readTaskSidecar()", () => {
-    it("readTaskSidecar reports an I/O failure through readFailed instead of a bare null, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("readTaskSidecar reports an I/O failure through readFailed instead of a bare null, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
       app.vault.adapter.read.mockRejectedValueOnce(new Error("disk on fire"));
@@ -1981,7 +1981,7 @@ describe("AgentChatPersistenceManager", () => {
       });
     });
 
-    it("marks an absent or malformed sidecar as readable, not failed, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("marks an absent or malformed sidecar as readable, not failed, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       expect(await manager.readTaskSidecar(saved!.path)).toEqual({
@@ -1998,14 +1998,14 @@ describe("AgentChatPersistenceManager", () => {
   });
 
   describe("writeTaskSidecar()", () => {
-    it("writeTaskSidecar writes the snapshot as JSON beside the note, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("writeTaskSidecar writes the snapshot as JSON beside the note, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       expect(await manager.writeTaskSidecar(saved!.path, JSON.stringify(validState))).toBe(true);
       expect(app.files.get(sidecarPathFor(saved!.path))?.contents).toBe(JSON.stringify(validState));
     });
 
-    it("reports a sidecar write the adapter rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("reports a sidecar write the adapter rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       app.vault.adapter.write.mockRejectedValueOnce(new Error("disk on fire"));
 
@@ -2014,7 +2014,7 @@ describe("AgentChatPersistenceManager", () => {
   });
 
   describe("deleteTaskSidecar()", () => {
-    it("deleteTaskSidecar removes the sidecar beside the note, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("deleteTaskSidecar removes the sidecar beside the note, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
 
@@ -2022,13 +2022,13 @@ describe("AgentChatPersistenceManager", () => {
       expect(app.files.has(sidecarPathFor(saved!.path))).toBe(false);
     });
 
-    it("deleteTaskSidecar succeeds when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("deleteTaskSidecar succeeds when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       expect(await manager.deleteTaskSidecar(saved!.path)).toBe(true);
     });
 
-    it("reports a sidecar delete the adapter rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("reports a sidecar delete the adapter rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
       app.vault.adapter.remove.mockRejectedValueOnce(new Error("disk on fire"));
@@ -2042,7 +2042,7 @@ describe("AgentChatPersistenceManager", () => {
       jest.mocked(trashFile).mockClear();
     });
 
-    it("trashes the sidecar beside the note so restoring the note also restores its transcript, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("trashes the sidecar beside the note so restoring the note also restores its transcript, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
 
@@ -2050,14 +2050,14 @@ describe("AgentChatPersistenceManager", () => {
       expect(trashFile).toHaveBeenCalledWith(app, app.files.get(sidecarPathFor(saved!.path)));
     });
 
-    it("trashTaskSidecar succeeds when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("trashTaskSidecar succeeds when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       expect(await manager.trashTaskSidecar(saved!.path)).toBe(true);
       expect(trashFile).not.toHaveBeenCalled();
     });
 
-    it("reports a sidecar trash the vault rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    it("reports a sidecar trash the vault rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
       jest.mocked(trashFile).mockRejectedValueOnce(new Error("locked"));

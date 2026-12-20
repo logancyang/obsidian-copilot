@@ -288,7 +288,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   private readonly taskContent = new Map<string, AgentMessageStore>();
   // Bumped on every task notification, so the save signature can tell "task store changed" even
   // when the change is metadata-only (model, output file) or invisible to a content fingerprint.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   private taskRevision = 0;
   private listeners = new Set<AgentSessionListener>();
   private unregisterSessionHandler: (() => void) | null = null;
@@ -1140,13 +1140,13 @@ export class AgentSession implements ChatStateHost, ChatView {
   // A lossless snapshot of the whole task store for persistence: every task's metadata plus each
   // subagent's rendered transcript, so a restored card expands to the same content it had live.
   // Task cards are live-session state otherwise; they vanish on chat reload.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   getTaskPersistence(): PersistedTaskState {
     const tasks = [...this.tasks.values()];
     // A null-prototype object so a literal "__proto__" tool-call id cannot hit the prototype
     // setter on assignment. Empty stores are skipped: they render nothing and would defeat the
     // empty-check that decides whether a sidecar is written at all.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
     const taskContent = Object.create(null) as Record<string, AgentChatMessage[]>;
     for (const [toolCallId, store] of this.taskContent) {
       const messages = store.getDisplayMessages();
@@ -1162,7 +1162,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   // settlement reaches one level deeper than the task status: tool calls the task left open are
   // cancelled exactly as endTask cancels them, or the restored card's transcript would spin
   // forever.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   restoreTaskPersistence(state: PersistedTaskState): void {
     this.tasks.clear();
     for (const task of state.tasks) {
@@ -1173,12 +1173,12 @@ export class AgentSession implements ChatStateHost, ChatView {
     for (const [toolCallId, messages] of Object.entries(state.taskContent)) {
       const store = new AgentMessageStore();
       // The sidecar is a lossless snapshot, so the restore keeps every turn detail the
-      // note-load path drops. https://github.com/logancyang/obsidian-copilot/issues/5044
+      // note-load path drops. https://github.com/logancyang/obsidian-copilot/issues/5067
       store.loadMessages(messages, { lossless: true });
       // Settle every message, not just the first: a live task's store holds exactly one
       // message for its whole life, but a hand-edited sidecar can carry more, and an open
       // tool call in any of them would spin forever inside the restored card.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
       for (const message of store.getDisplayMessages()) {
         if (message.id) store.stopToolCalls(message.id, EMPTY_TOOL_CALL_IDS);
       }
@@ -1192,7 +1192,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   // to attach to, so its transcript would reopen with no visible entry point. Each task
   // without a launch part gets an anchor on the last assistant message; the marker keeps
   // the anchor out of the note's tool list and the resent history.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   private rebuildTaskLaunchAnchors(): void {
     const messages = this.store.getDisplayMessages();
     let anchorTargetId: string | undefined;
@@ -1209,14 +1209,14 @@ export class AgentSession implements ChatStateHost, ChatView {
       // main conversation store; a main-store-only lookup misses it and anchors a duplicate
       // card even when the backend replay already supplied the launch. The lookup searches
       // both stores, so anchors appear only for genuinely missing launches.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
       if (this.findLaunchCard(task.toolCallId)) continue;
       // A note-only load leaves the saved answer in message.message with no parts, and the
       // anchor would flip rendersTrail() to the trail view, which renders only parts: the
       // prose would vanish from the row, replyText(), and Find. Seed the prose as a text
       // part first so the anchor adds the card without swallowing the answer. Note saving
       // reads prose from message.message, so the seed never duplicates into the note.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
       if (!proseSeeded) {
         proseSeeded = true;
         const target = this.store.getMessage(anchorTargetId);
@@ -1740,7 +1740,7 @@ export class AgentSession implements ChatStateHost, ChatView {
       if (store === this.store) this.scheduleNotifyMessages();
       // A nested task's launch card lives in its parent's content store; the change must still
       // reach task listeners so a save gets scheduled.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
       else this.notifyTasks();
     }
   }
@@ -1767,7 +1767,7 @@ export class AgentSession implements ChatStateHost, ChatView {
         const text = extractText(update.content);
         // An empty chunk changes nothing: appending it would push an empty text part and
         // notify would bump the revision, scheduling a save that writes identical bytes.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         changed = text !== "" && store.appendAgentText(messageId, text);
         break;
       }
@@ -1804,7 +1804,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     // task router attaches an id to (plan, usage, mode updates) reach here, and an empty
     // message would defeat the persistence empty-check and restore an invisible card. Only
     // a brand-new store with no content goes; one that already carries content stays.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
     if (
       created &&
       !store.getDisplayMessages().some((m) => m.message !== "" || (m.parts?.length ?? 0) > 0)

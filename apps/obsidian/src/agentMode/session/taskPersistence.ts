@@ -3,7 +3,7 @@
 // in-memory maps that never reach the chat note, and the restore path (`SessionHistoryReplay`)
 // rebuilds only the main bubbles. Reopening a saved chat therefore shows the transcript but an
 // empty task store, so the cards render nothing.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 //
 // This module is the pure half of the fix: a versioned, JSON-serialisable snapshot of the task
 // store plus the sidecar path/parse helpers. The file I/O lives in `AgentChatPersistenceManager`
@@ -15,7 +15,7 @@ import type { AgentChatMessage, TaskEndStatus, TaskStart } from "./types";
 
 // Mirrors `AgentTask` (which extends `TaskStart`) structurally, so this module does not import
 // from `AgentSession` and create an import cycle. Keep the two in sync.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 export interface PersistedTask extends TaskStart {
   status: "running" | TaskEndStatus;
   model?: string;
@@ -27,7 +27,7 @@ export interface PersistedTaskState {
   version: 1;
   tasks: PersistedTask[];
   // key: toolCallId; the same key `AgentSession.taskContent` uses.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
   taskContent: Record<string, AgentChatMessage[]>;
 }
 
@@ -38,7 +38,7 @@ export const TASK_STATUSES: readonly string[] = ["running", "completed", "failed
 // Mirrors AgentToolStatus (types.ts). A persisted tool_call status outside this set would feed
 // the card's lifecycle an unknown state, so the payload is rejected like any other wrong-typed
 // field.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 const TOOL_STATUSES: readonly string[] = [
   "pending",
   "in_progress",
@@ -50,13 +50,13 @@ const TOOL_STATUSES: readonly string[] = [
 // Mirrors TurnFileChange["status"] (types.ts). FilesChangedCard sorts rows by path and sums
 // additions/deletions, so an entry outside this contract would crash the restored task view;
 // it is rejected like any other malformed shape.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 const FILE_CHANGE_STATUSES: readonly string[] = ["modified", "created", "deleted"];
 
 // A sidecar above this size is not parsed: subagent transcripts are machine-generated and can
 // grow to megabytes, and parsing one on the chat-open path would block the main thread. The
 // payload degrades to "no task cards" (today's behaviour) instead.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 export const MAX_SIDECAR_CHARS = 8_000_000;
 
 const EMPTY_TASK_STATE = Object.freeze({
@@ -71,7 +71,7 @@ export function emptyTaskState(): PersistedTaskState {
 
 // A chat that never ran a subagent has nothing to persist; skipping the sidecar keeps ordinary
 // chats byte-identical to today and avoids orphan files.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 export function isEmptyTaskState(state: PersistedTaskState | null | undefined): boolean {
   if (!state) return true;
   return state.tasks.length === 0 && Object.keys(state.taskContent).length === 0;
@@ -80,7 +80,7 @@ export function isEmptyTaskState(state: PersistedTaskState | null | undefined): 
 // The sidecar sits beside the note it belongs to: "…/Agent chat-1700000000.md" becomes
 // "…/Agent chat-1700000000.tasks.json". A .json file is not indexed as a note, so the
 // conversations folder stays clean.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 export function sidecarPathFor(notePath: string): string {
   const withoutExtension = notePath.replace(/\.md$/i, "");
   return `${withoutExtension}.tasks.json`;
@@ -91,7 +91,7 @@ export function sidecarPathFor(notePath: string): string {
 // (today's behaviour) rather than throwing on chat open. Element shapes are checked too: a
 // crafted message with string parts or an unknown status would otherwise flow into stores and
 // renderers and crash a later task lifecycle event.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 export function parseTaskState(json: string): PersistedTaskState | null {
   if (json.length > MAX_SIDECAR_CHARS) return null;
   let data: unknown;
@@ -112,7 +112,7 @@ export function parseTaskState(json: string): PersistedTaskState | null {
     // part from a wrong-typed summary and buildAgentTrail crashes on it. description is
     // required and every renderer-facing optional field must be a string when present, or
     // the payload degrades to "no task cards" like any other malformed data.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
     if (typeof task.description !== "string") return null;
     const optionalStringFields = [
       "taskId",
@@ -128,7 +128,7 @@ export function parseTaskState(json: string): PersistedTaskState | null {
     }
     // A duplicate tool-call id would silently last-win through the restore Map.set; the
     // file is corrupt, so it degrades to "no task cards" like every other malformed shape.
-    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
     if (seenToolCallIds.has(task.toolCallId)) return null;
     seenToolCallIds.add(task.toolCallId);
   }
@@ -146,7 +146,7 @@ export function parseTaskState(json: string): PersistedTaskState | null {
           // crash a restored card instead of degrading to "no task cards". A tool_call's
           // status is checked against the status union as well. The kind union is closed
           // for version 1, so an unknown kind is rejected too.
-          // https://github.com/logancyang/obsidian-copilot/issues/5044
+          // https://github.com/logancyang/obsidian-copilot/issues/5067
           switch (part.kind) {
             case "text":
             case "thought":
@@ -155,7 +155,7 @@ export function parseTaskState(json: string): PersistedTaskState | null {
             case "tool_call":
               // A tool_call part without a string id breaks the merge lookups in the task
               // lifecycle after restore; title and status feed the card's rendering.
-              // https://github.com/logancyang/obsidian-copilot/issues/5044
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
               if (
                 typeof part.id !== "string" ||
                 typeof part.title !== "string" ||
@@ -170,7 +170,7 @@ export function parseTaskState(json: string): PersistedTaskState | null {
               // degrading to "no task cards". The writer (messageParts.ts) emits exactly the
               // AgentToolCallOutput union and { path, line?: number } locations, so this check
               // never rejects our own snapshot.
-              // https://github.com/logancyang/obsidian-copilot/issues/5044
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
               if (part.output !== undefined) {
                 if (!Array.isArray(part.output)) return null;
                 for (const output of part.output) {
@@ -222,7 +222,7 @@ export function parseTaskState(json: string): PersistedTaskState | null {
       // a null entry or a wrong-typed field would crash the task view (or the next note save)
       // instead of degrading to "no task cards". The writer always emits the full
       // TurnFileChange contract, so requiring every field never rejects our own snapshot.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
       if (message.fileChanges !== undefined) {
         if (!Array.isArray(message.fileChanges)) return null;
         for (const change of message.fileChanges) {
@@ -247,7 +247,7 @@ export function stringifyTaskState(state: PersistedTaskState): string {
 // A coarse, stable fingerprint of the task store's shape for the autosave signature. It is
 // deliberately cheap; the session's revision counter (AgentSession.getTaskRevision) is the exact
 // signal that catches metadata-only changes like a model or output-file update.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 export function taskStateSignature(state: PersistedTaskState): string {
   const statuses = state.tasks.map((t) => `${t.toolCallId}:${t.status}`).join(",");
   const contentShapes = Object.keys(state.taskContent)
@@ -270,7 +270,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 // JSON.parse can still produce Infinity (an exponent literal like 1e400), so a plain typeof
 // check is not enough for the numeric contract fields.
-// https://github.com/logancyang/obsidian-copilot/issues/5044
+// https://github.com/logancyang/obsidian-copilot/issues/5067
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
