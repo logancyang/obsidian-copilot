@@ -1,4 +1,4 @@
-# Miyo: Local-First Search and AI Ownership
+# Miyo: search your notes by meaning
 
 Copilot uses ordinary file tools for exact text and file lookup. For meaning-based search across a large vault, connect [Miyo](https://miyo.md).
 
@@ -122,7 +122,7 @@ With Live off, only the active note supplies context, and the list stays fixed u
 
 ## Search conversations and process documents
 
-Miyo can also index supported ChatGPT and Claude chat histories. Configure those sources in Miyo, then use the **Search chat** row in Copilot to see their status and open Miyo's management screen. Chat-history search is separate from vault search.
+Miyo can also index supported ChatGPT and Claude chat histories. Configure those sources in Miyo, then use the **Search chat** (ChatGPT and Claude history) row in Copilot to see their status and open Miyo's management screen. Chat-history search is separate from vault search.
 
 The **Miyo document processing** switch is on by default and affects more than one chat surface, so check the route you use:
 
@@ -130,7 +130,7 @@ The **Miyo document processing** switch is on by default and affects more than o
 - In **Quick Chat**, it asks the connected Miyo service to parse PDF and EPUB files. A local connection stays local; a configured remote connection processes them on that server and requires the server to have access to the registered vault files.
 - With the switch off, Copilot Chat does not offer the tool and the agent reads documents with its own tools. Quick Chat cannot read PDFs and tells you to turn the switch on and connect Miyo, or to use Copilot Chat, where your agent can read them directly. The same message appears when the switch is on but Miyo is not connected. Copilot never sends a PDF to a hosted parser in Quick Chat.
 
-Outside the Miyo route, EPUB and ordinary non-PDF formats such as DOCX are not processed by this switch in regular chat context. Projects give the agent the path of each binary file to read itself. See [Copilot Paid Plans and Data Routes](copilot-plus-and-self-host.md) before using sensitive documents.
+Outside the Miyo route, EPUB and ordinary non-PDF formats such as DOCX are not processed by this switch in regular chat context. Projects give the agent the path of each binary file to read itself. See [Plans and privacy](copilot-plus-and-self-host.md) before using sensitive documents.
 
 ## Let other AI tools use your knowledge
 
@@ -156,5 +156,5 @@ Copilot uses Miyo’s recommendation API for related notes. Older Miyo installat
 
 - [Connect Miyo](miyo-setup.md)
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Context and Mentions](context-and-mentions.md)
-- [Copilot Paid Plans and Data Routes](copilot-plus-and-self-host.md)
+- [Context and mentions](context-and-mentions.md)
+- [Plans and privacy](copilot-plus-and-self-host.md)

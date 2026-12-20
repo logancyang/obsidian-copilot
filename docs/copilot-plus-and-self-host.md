@@ -120,5 +120,5 @@ Use the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard) for cu
 
 - [Copilot Chat](agent-mode-and-tools.md)
 - [API keys and local models](llm-providers.md)
-- [Miyo: Local-First Search and AI Ownership](vault-search-and-indexing.md)
+- [Miyo: search your notes by meaning](vault-search-and-indexing.md)
 - [Self-Host Mode](self-host.md)

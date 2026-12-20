@@ -1,4 +1,4 @@
-# Windows setup for Copilot Chat
+# Set up agents on Windows
 
 Copilot Chat runs in the Obsidian desktop app. On Windows, start with **OpenCode** unless you already use Claude Code or Codex.
 
@@ -17,7 +17,7 @@ If Copilot reports that your OpenCode version is unsupported, update OpenCode an
 
 ## 2. Connect Claude Code
 
-The Claude backend uses the Claude Code installation and account already on your computer.
+Claude uses the Claude Code installation and account already on your computer.
 
 1. Open **Settings → Copilot → Basic → Agents → Claude** and select **Configure**.
 2. If Claude Code is installed, select **Auto-detect** under **Claude Code installation**.
@@ -35,14 +35,14 @@ Copilot uses Claude Code's credentials. Do not add an Anthropic API key to this 
 
 ## 3. Connect Codex
 
-For manual installations, the Codex backend needs a supported `@agentclientprotocol/codex-acp` adapter, which includes a compatible Codex CLI. Copilot checks compatibility in **Configure**. Managed downloads use Windows `tar.exe` to extract ZIP files. See [Codex installation details](agents.md#codex).
+For manual installations, Codex needs a supported `@agentclientprotocol/codex-acp` adapter, which includes a compatible Codex CLI. Copilot checks compatibility in **Configure**. Managed downloads use Windows `tar.exe` to extract ZIP files. See [Codex installation details](agents.md#codex).
 
 1. Open **Settings → Copilot → Basic → Agents → Codex** and select **Configure**.
 2. Under **Managed by Copilot**, choose **Download & install**. Copilot downloads a verified native adapter and its Codex runtime. You do not need Node.js or npm.
-3. Click **Sign in** and complete authentication in your browser. If the browser does not open, click **Open sign-in page**. Return to Obsidian to see the signed-in status.
-4. To use your own supported adapter, choose **My own installation** and Auto-detect it or enter its path. Copilot keeps your binary and credentials when you uninstall managed downloads.
+3. Click **Sign in with your browser** and complete authentication in your browser. If the browser does not open, click **Open sign-in page**. Return to Obsidian to see the signed-in status.
+4. To use your own supported adapter, choose **My own installation** and Auto-detect it or enter its path. Copilot keeps your installation and login when you uninstall managed downloads.
 
-You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
+If a chat shows **Codex not signed in**, click **Sign in**. To sign in from a terminal, open **Configure**, follow **Sign in using a terminal instead** and run the command shown.
 
 ## Share Skills across agents
 

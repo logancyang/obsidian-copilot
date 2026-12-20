@@ -20,7 +20,7 @@ Copilot ran into an error while loading and stayed off for this session. To see 
 
 1. Open **Basic → Agents → OpenCode**.
 2. Open **Configure → Managed by Copilot** and select **Download & install**. If it fails, read the displayed error and retry.
-3. If OpenCode is already installed, open **Configure → My own binary** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
+3. If OpenCode is already installed, open **Configure → My own installation** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
 
 Use **Configure → Managed by Copilot** to reinstall or uninstall it. Setup is complete at **Ready**.
 
@@ -38,12 +38,12 @@ Copilot connects through `codex-acp`, not the `codex` executable alone. Manual i
 
 1. Open **Basic → Agents → Codex → Configure**.
 2. Choose **Download & install** under **Managed by Copilot**. If this first installation fails, read the error in Configure, fix the reported problem, then choose **Download & install** again. Failed updates of an already-managed adapter show the same error in Settings and Copilot Chat. Open **Configure** in Settings to retry, or use **Retry** in Copilot Chat.
-3. For an adapter you manage yourself, choose **My own installation**, then **Auto-detect** or enter the absolute path to `codex-acp` on macOS/Linux or its `dist\index.js` on Windows. Copilot does not update custom binaries.
-4. Click **Sign in** and finish authentication in your browser. If it does not open, click **Open sign-in page**. Cancel or retry if needed. Managed Codex includes its runtime; Node.js and npm are not required.
+3. For an adapter you manage yourself, choose **My own installation**, then **Auto-detect** or enter the absolute path to `codex-acp` on macOS/Linux or its `dist\index.js` on Windows. Copilot does not update your own installation.
+4. Click **Sign in with your browser** and finish authentication in your browser. If it does not open, click **Open sign-in page**. Cancel or retry if needed. Managed Codex includes its runtime; Node.js and npm are not required.
 
-You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
+If a chat shows **Codex not signed in**, click **Sign in**. To sign in from a terminal, open **Configure**, follow **Sign in using a terminal instead** and run the command shown.
 
-See [Getting started](getting-started.md) for the complete setup flow and [Windows setup for Copilot Chat](agent-mode-windows-setup.md) for Windows-specific commands.
+See [Get started with your own API key or subscription](getting-started.md) for the first setup and [Set up agents on Windows](agent-mode-windows-setup.md) for Windows-specific commands.
 
 ## Models, licenses, and API keys
 
@@ -55,7 +55,7 @@ Open **Basic → Agents → Quick Chat**, enable a model, and choose a **Default
 - **Not offered by agent:** the active agent no longer advertises that saved model. Select one it currently offers.
 - A locked Copilot-hosted model requires an active license under **Basic → Copilot license**. **Invalid license key** means that key was not accepted.
 
-Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Models](models-and-parameters.md) and [Providers](llm-providers.md).
+Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Models, effort and permissions](models-and-parameters.md) and [API keys and local models](llm-providers.md).
 
 ### Keys disappeared
 
@@ -77,11 +77,11 @@ A chat keeps its original agent after work begins. Create an empty chat to choos
 
 ### A skill or skill command is missing
 
-In **Settings → Copilot → Skills**, confirm the skill has a valid `SKILL.md` and is enabled for your agent. Toggle the agent off and on to recreate its link.
+In **Settings → Copilot → Skills**, confirm the skill has a valid `SKILL.md` and is turned on for your agent. Turn it off and on for that agent to recreate its link.
 
-On Windows, **Turn on Windows Developer Mode to share skills with your agents** means you must enable **Settings → Privacy & security → For developers → Developer Mode** (or run Obsidian as administrator), then toggle again. The same repair works when vault sync replaces a link.
+On Windows, **Turn on Windows Developer Mode to share skills with your agents** means you must enable **Settings → Privacy & security → For developers → Developer Mode** (or run Obsidian as administrator), then turn the skill off and on again. The same repair works when vault sync replaces a link.
 
-Learn more in [Skills across agents](skills.md).
+Learn more in [Skills](skills.md).
 
 ### A connector shows Needs login or Couldn't reach
 
@@ -123,7 +123,7 @@ Use **Advanced → Debugging & support → Report an issue** for any Copilot pro
 
 ### Reporting from Copilot Chat
 
-When something goes wrong in a chat, select **More actions** (⋯) above the composer and choose **Report an issue**. **Report an issue** opens for that chat without going through Settings: the screenshot is of the Obsidian window, every available attachment starts ticked, and the description ends with which agent, model and chat the report came from. Write what went wrong above that line, then continue with the steps above.
+When something goes wrong in a chat, select **More actions** (⋯) above the message box and choose **Report an issue**. **Report an issue** opens for that chat without going through Settings: the screenshot is of the Obsidian window, every available attachment starts ticked, and the description ends with which agent, model and chat the report came from. Write what went wrong above that line, then continue with the steps above.
 
 When Copilot itself fails in Copilot Chat, such as a Copilot tool erroring, a needed tool missing, or you telling the agent Copilot crashed or lost your text, the agent may draft a report for you. The agent's own mistakes and answers don't get a card, since the Copilot team can't change how a model reasons. Neither does a failing tool that isn't Copilot's, such as the agent's own shell or a connected service. A **Report this to the Copilot team?** card appears under its reply, with a one-line summary and your own words. The card never interrupts the agent, and it appears at most once each time you open a chat. The card is not saved with the chat, so it is gone once you close the chat or reload Obsidian.
 
@@ -186,8 +186,8 @@ Copilot Chat, including OpenCode, Claude, Codex, Projects, Skill execution, and 
 
 ## Related
 
-- [Getting started](getting-started.md)
+- [Get started with your own API key or subscription](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Context and Mentions](context-and-mentions.md)
+- [Context and mentions](context-and-mentions.md)
 - [Set up your agents](agents.md)
 - [Plans and privacy](copilot-plus-and-self-host.md)

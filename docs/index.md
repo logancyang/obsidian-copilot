@@ -1,18 +1,20 @@
-# Copilot for Obsidian V4
+# Copilot for Obsidian
 
-Copilot V4 starts with **Copilot Chat**, where OpenCode, Claude Code, or Codex can read your vault, use tools, and complete multi-step work with your approval. Quick Ask, Copilot Commands, and Quick Chat remain available for smaller jobs and mobile use.
+Ask about your notes, have an agent tidy a folder, or find a note by what it means, without leaving Obsidian. Copilot has two ways to chat:
+
+- **[Copilot Chat](agent-mode-and-tools.md)** is the main one. An agent (OpenCode, Claude or Codex) reads your notes, uses tools and finishes multi-step work, with your approval. Desktop only.
+- **[Quick Chat](chat-interface.md)** is for short questions about notes you pick. It also works on mobile.
+
+Not sure? Start with Copilot Chat on desktop and Quick Chat on mobile.
 
 ## Start here
 
-1. Install Copilot from Obsidian's Community Plugins.
-2. Open **Settings → Copilot → Basic → Agents**. Follow [Getting Started with Copilot V4](getting-started.md) to download managed OpenCode or Codex, or auto-detect Claude Code.
-3. Run **Open Copilot Chat window**. A ready default agent opens automatically; if **Select your agent** appears, choose an **Installed** agent and select **Start chat**.
+Pick the guide for what you have:
 
-For most people, OpenCode is the best starting point. Copilot can install and manage both OpenCode and the Codex adapter; Claude Code and Codex use their existing command-line accounts. Windows users can also follow [Windows setup for Copilot Chat](agent-mode-windows-setup.md).
+- **A Copilot Plus license:** [Get started with Copilot Plus](plus-getting-started.md). No API key needed.
+- **Your own API key, local model, or Claude Code or Codex account:** [Get started with your own API key or subscription](getting-started.md).
 
 ## Copilot Plus
-
-[Get started with Copilot Plus](plus-getting-started.md) goes from a new install to your first chat, with pictures. Then try what comes with it:
 
 - [Premium models](premium-models.md) work right away, with no API keys.
 - [Copilot Teammates](copilot-teammates.md) are an AI team that collaborates on your tasks.
@@ -24,33 +26,31 @@ For most people, OpenCode is the best starting point. Copilot can install and ma
 
 ## Copilot Chat
 
-- [Copilot Chat](agent-mode-and-tools.md) explains agents, models, permissions, chats, and safe use.
-- [Choose an agent](agent-mode-and-tools.md#choose-an-agent) for OpenCode, Claude Code, or Codex.
-- [Share Skills across agents](agent-mode-and-tools.md#skills-across-agents) so one reusable workflow works in OpenCode, Claude Code, and Codex.
-- [Projects](projects.md) give ongoing work its own instructions, context, and chat history.
-- [Context and Mentions](context-and-mentions.md) add notes, selections, folders, and URLs to a request.
-- [Instructions for Copilot Chat and Quick Chat](system-prompts.md) and [`AGENTS.md` examples](agents-md-examples.md) set durable guidance for your vault and projects.
+- [Set up your agents](agents.md): install OpenCode, Claude or Codex. On Windows, see [Set up agents on Windows](agent-mode-windows-setup.md).
+- [Models, effort and permissions](models-and-parameters.md): choose how the agent thinks and what it may do without asking.
+- [Context and mentions](context-and-mentions.md): add notes, selections, folders and web pages.
+- [Projects](projects.md): give ongoing work its own instructions, files and chats.
+- [Skills](skills.md): teach every agent the same workflow once.
+- [Custom instructions](system-prompts.md) and [`AGENTS.md` examples](agents-md-examples.md): guide every chat in your vault.
+- [Saved chats and the Copilot folder](saved-chats.md): where your chats and files are kept.
 
-## Everyday tools
+## Quick Chat and commands
 
-- [Copilot search](copilot-search.md) finds notes, chats, actions, teammates and projects from one box.
-- [Copilot Commands and Quick Ask](custom-commands.md) reuse prompts or work with selected text without leaving the editor.
-- [Quick Chat](chat-interface.md) handles lightweight conversations and is the main chat view on mobile, where Copilot Chat is unavailable.
-- [Live Relevant Notes](relevant-notes.md) shows how to preview related notes, drag links into your writing, and add chat context.
+- [Quick Chat](chat-interface.md): ask about your notes without an agent.
+- [Commands and Quick Ask](custom-commands.md): reuse prompts and edit selected text in a note.
 
-## Models, plans, and Miyo
+## Search and Miyo
 
-- [Model Sources and BYOK](llm-providers.md) covers Copilot-hosted models, BYOK for OpenCode and Quick Chat, and local endpoints.
-- [Models, Effort, and Permissions](models-and-parameters.md) explains model selection, defaults, approval behavior, and reasoning effort.
-- [Miyo: Local-First Search and AI Ownership](vault-search-and-indexing.md) brings more powerful local-first search and AI ownership to your knowledge.
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md) compares free and paid access, hosted features, privacy, and self-hosting.
-- [Connect Miyo with Copilot](miyo-setup.md) walks through setup with screenshots and short videos.
-- [Use one Miyo server from several devices](miyo-remote-setup.md) connects Copilot to a shared host through Tailscale.
+- [Copilot search](copilot-search.md): find notes, chats, actions, teammates and projects from one box.
+- [Relevant Notes](relevant-notes.md): see notes related to the one you have open.
+- [Miyo](vault-search-and-indexing.md): search your notes by meaning, on your computer. [Connect it](miyo-setup.md) or [share one server between devices](miyo-remote-setup.md).
 
-## Settings
+## Your own models and services
 
-[Copilot Settings](settings.md) walks through every tab in the order it appears in Obsidian: **Basic**, **BYOK**, **Miyo**, **Skills**, **Connectors**, **Commands**, **Self-Host**, and **Advanced**.
+- [API keys and local models](llm-providers.md): use your own provider, Ollama or LM Studio.
+- [Self-Host Mode](self-host.md): use your own web search provider and put local models first.
+- [Plans and privacy](copilot-plus-and-self-host.md): what each plan includes and where your data goes.
 
 ## Help
 
-- [Troubleshooting and FAQ](troubleshooting-and-faq.md) fixes common Copilot Chat, model, search, and Quick Ask problems.
+- [Troubleshooting and FAQ](troubleshooting-and-faq.md)

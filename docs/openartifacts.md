@@ -48,6 +48,6 @@ To get an email when someone comments or asks for access, click **Link account**
 
 Private pages stay private and invited people keep access. You can still remove people, decline requests and make a page public. Making a page private, inviting someone or publishing needs an active plan.
 
-## Privacy
+## OpenArtifacts privacy
 
 Copilot sends the page and your license key to OpenArtifacts over HTTPS when you publish. Nothing is published until you ask or click **Yes, publish**.

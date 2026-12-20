@@ -14,7 +14,7 @@ Images you send are saved in an `attachments` folder beside your chats. If you d
 
 ## Name chat notes
 
-Expand **Chat note name template** under **Saving chats**, edit it and click **Apply**. The default is `{$topic}@{$date}_{$time}`. Keep all three parts, and don't use `\ / : * ? " < > |` in the rest of the name.
+Under **Saving chats**, click **Advanced**, edit **Chat note name template** and click **Apply**. The default is `{$topic}@{$date}_{$time}`. Keep all three parts, and don't use `\ / : * ? " < > |` in the rest of the name.
 
 You can add your own properties to a chat note. Copilot keeps them when it saves again.
 

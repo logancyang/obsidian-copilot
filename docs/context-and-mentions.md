@@ -1,4 +1,4 @@
-# Context and Mentions
+# Context and mentions
 
 Context is the material Copilot gives an AI with your request. Choose the shortest lifetime that fits the job:
 

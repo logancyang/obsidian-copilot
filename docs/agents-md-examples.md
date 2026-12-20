@@ -1,4 +1,4 @@
-# `AGENTS.md` Examples for Copilot Chat
+# `AGENTS.md` examples
 
 `AGENTS.md` holds instructions that Copilot Chat should keep following. Write shared vault rules once at the vault root. Copilot makes them available to **OpenCode**, **Claude**, and **Codex**. A Project can add a second `AGENTS.md` in its folder, and those more specific rules take precedence when the two files conflict.
 

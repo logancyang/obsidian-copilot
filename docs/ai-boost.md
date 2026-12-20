@@ -35,6 +35,6 @@ Type at least three characters to get scores. AI boost scores up to 25 files per
 
 Click the colored **AI boost** button. Scoring stops immediately and the same search refreshes without percentages.
 
-## Privacy
+## AI boost search privacy
 
 While AI boost is on, Copilot sends your search text and details from up to 25 matching files to Brevilabs for scoring. See [what gets shared](copilot-search.md#what-gets-shared) for the full list.

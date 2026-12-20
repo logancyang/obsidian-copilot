@@ -52,7 +52,7 @@ Plus includes a five-hour limit and a weekly limit. Hover over the ring above th
 
 The [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard) shows your usage too. To keep going after you reach a limit, add credits there and turn on **Use credits past my plan limit**.
 
-## Privacy
+## Premium model privacy
 
 Premium models run on servers in the US. Brevilabs doesn't keep your content or use it to train models. See the [privacy policy](https://www.obsidiancopilot.com/en/privacy).
 

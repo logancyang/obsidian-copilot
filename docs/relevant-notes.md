@@ -1,10 +1,10 @@
-# Use Live Relevant Notes in Copilot
+# Relevant Notes
 
 Relevant Notes brings related notes into view while you work. You can read a suggestion, link it into your writing, or add it to a chat before asking your question.
 
 This guide covers two workflows: discovering connections while writing a note, and finding useful context while composing a chat message.
 
-## Before you start
+## Before you use Relevant Notes
 
 Use desktop Copilot 4.0.8 or newer with Miyo 0.2.27 or newer, running and connected to your indexed vault. If you have not connected it yet, follow [Connect Miyo with Obsidian Copilot](miyo-setup.md).
 
