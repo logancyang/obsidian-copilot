@@ -60,7 +60,11 @@ interface SaveOutcome {
   acknowledgedRevision: number | null;
 }
 
-type ExcalidrawView = View & { file?: TFile | null; saveWithOutcome(): Promise<SaveOutcome> };
+type ExcalidrawView = View & {
+  id: string;
+  file?: TFile | null;
+  saveWithOutcome(): Promise<SaveOutcome>;
+};
 
 function excalidrawAutomate(app: App): ExcalidrawAutomate | null {
   const { plugins } = app as unknown as {
@@ -112,6 +116,11 @@ export function getExcalidrawApi(app: App): ExcalidrawApi | null {
     const file = app.vault.getAbstractFileByPath(vaultPath(path));
     return file instanceof TFile && ea.isExcalidrawFile(file) ? file : null;
   };
+  const openViews = (path: string) =>
+    app.workspace
+      .getLeavesOfType(EXCALIDRAW_VIEW_TYPE)
+      .map((leaf) => leaf.view as ExcalidrawView)
+      .filter((view) => view.file?.path === vaultPath(path));
   const withFreshApi = async <T>(
     view: View | undefined,
     job: (fresh: ExcalidrawAutomate) => Promise<T>
@@ -137,13 +146,17 @@ export function getExcalidrawApi(app: App): ExcalidrawApi | null {
       ea.executeCLI(
         typeof request.path === "string" ? { ...request, path: vaultPath(request.path) } : request
       ),
-    async connectLabelled(path: string, connection: LabelledConnection) {
-      const target = vaultPath(path);
-      const view = app.workspace
-        .getLeavesOfType(EXCALIDRAW_VIEW_TYPE)
-        .map((leaf) => leaf.view as ExcalidrawView)
-        .find((v) => v.file?.path === target);
-      if (!view) throw new Error(`${target} is not open.`);
+    // Excalidraw refuses a request for a drawing open in several tabs unless it names one, so every edit failed until the
+    // user closed a tab.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1175
+    openViewId(path: string) {
+      const views = openViews(path);
+      const front = app.workspace.getMostRecentLeaf()?.view;
+      return (views.find((view) => view === front) ?? views[0])?.id;
+    },
+    async connectLabelled(path: string, viewId: string, connection: LabelledConnection) {
+      const view = openViews(path).find((v) => v.id === viewId);
+      if (!view) throw new Error(`${vaultPath(path)} is not open.`);
       return withFreshApi(view, async (fresh) => {
         const scene = fresh.getViewElements();
         const [from, to] = [connection.from, connection.to].map((id) =>

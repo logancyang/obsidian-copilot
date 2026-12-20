@@ -223,8 +223,10 @@ export interface ExcalidrawApi {
   sceneElements(path: string): Promise<readonly SceneElement[] | null>;
   renderPng(path: string): Promise<string>;
   execute(request: Record<string, unknown>): Promise<ExcalidrawCliReply>;
+  openViewId(path: string): string | undefined;
   connectLabelled(
     path: string,
+    viewId: string,
     connection: LabelledConnection
   ): Promise<{ arrowId: string; labelId: string | null }>;
 }
@@ -416,8 +418,17 @@ async function edit(
     return failure("No change made: via must be a list of [x, y] points, such as [[540, 40]].");
   if (operations.some((op) => op.op === "add" && bindsArrowToStickyNote(op.elements)))
     return failure(STICKY_NOTE_ARROW);
-  const opened = await api.execute({ apiVersion: 1, command: "open", path });
+  const openView = api.openViewId(path);
+  const opened = await api.execute({
+    apiVersion: 1,
+    command: "open",
+    path,
+    // Excalidraw rejects a request whose view is undefined, so a closed drawing must not name one.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1175
+    ...(openView ? { view: openView } : {}),
+  });
   if (!opened.ok) return failure(`Could not open ${path}: ${describeFailure(opened)}`);
+  const view = opened.data?.viewId as string;
 
   // The plugin's connect operation can't label, dash, colour, route or restyle an arrow, so those connections are built on the open drawing.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/787
@@ -435,13 +446,14 @@ async function edit(
   const done: string[] = [];
   let idMap: Record<string, string> = {};
   if (plain.length) {
-    const live = await api.execute({ apiVersion: 1, command: "read", path, source: "live" });
+    const live = await api.execute({ apiVersion: 1, command: "read", path, view, source: "live" });
     if (!live.ok) return failure(`Could not read ${path}: ${describeFailure(live)}`);
     const applied = await api.execute({
       apiVersion: 1,
       command: "apply",
       requestId: requestId(),
       path,
+      view,
       expectedRevision: live.data?.revision,
       operations: plain,
     });
@@ -456,7 +468,7 @@ async function edit(
     try {
       // A styled connection runs after apply, so it names shapes added in the same call by their real ids.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/787
-      const { arrowId, labelId } = await api.connectLabelled(path, {
+      const { arrowId, labelId } = await api.connectLabelled(path, view, {
         ...connection,
         from: idMap[connection.from] ?? connection.from,
         to: idMap[connection.to] ?? connection.to,
