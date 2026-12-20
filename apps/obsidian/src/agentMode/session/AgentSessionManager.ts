@@ -2071,11 +2071,11 @@ export class AgentSessionManager {
     const unlisted = Array.from(this.unlistedSessions.values()).flatMap((entry) =>
       entry ? [entry.session] : []
     );
-    await Promise.allSettled(allSessions.map((s) => this.drainAutoSave(s)));
-    for (const id of Array.from(this.sessionState.keys())) {
-      this.detachAutoSave(id);
-    }
-
+    // Cancel before draining: the drain loop flushes every armed debounce timer on its pass,
+    // so a session still streaming would turn the 500ms autosave into a note write per chunk
+    // and stall plugin unload until the reply ended. closeSessionOnce cancels before it
+    // drains for the same reason.
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
     await Promise.allSettled(
       [...allSessions, ...unlisted].map(async (session) => {
         try {
@@ -2083,6 +2083,15 @@ export class AgentSessionManager {
         } catch (e) {
           logError("[AgentMode] cancel during shutdown failed", e);
         }
+      })
+    );
+    await Promise.allSettled(allSessions.map((s) => this.drainAutoSave(s)));
+    for (const id of Array.from(this.sessionState.keys())) {
+      this.detachAutoSave(id);
+    }
+
+    await Promise.allSettled(
+      [...allSessions, ...unlisted].map(async (session) => {
         try {
           await session.dispose();
         } catch (e) {
@@ -2992,42 +3001,60 @@ export class AgentSessionManager {
     // https://github.com/logancyang/obsidian-copilot/issues/5067
     await session.whenTaskFileCapturesDrain();
     const state = this.sessionState.get(session.internalId);
-    if (state?.indexTimer) {
-      window.clearTimeout(state.indexTimer);
-      state.indexTimer = undefined;
-      try {
-        await this.flushIndexTouch(session);
-      } catch (e) {
-        logWarn(`[AgentMode] drain session-index update failed for ${session.internalId}`, e);
+    if (!state) return;
+    // A pass can append work while it waits: an armed debounce timer can fire mid-await and
+    // chain a new save off the old tail, and the capture drain's late notify can arm one.
+    // Each pass disarms the timers, flushes, and awaits the tails as they now stand, then
+    // runs again while the debounce timer is armed or a save was appended during its own
+    // awaits; a pass where neither happened is the quiescent one. One pass could return
+    // while a newer note save was still in flight, and close the chat mid-write. The check
+    // reads the state captured when the drain began; a backend-exit detach racing it is left
+    // to writeSession's sessions guard, since a save chained after the session leaves the
+    // map cannot write.
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    for (;;) {
+      const tail = state.saving;
+      if (state.indexTimer) {
+        window.clearTimeout(state.indexTimer);
+        state.indexTimer = undefined;
+        try {
+          await this.flushIndexTouch(session);
+        } catch (e) {
+          logWarn(`[AgentMode] drain session-index update failed for ${session.internalId}`, e);
+        }
       }
-    }
-    // A save that already started is in neither timer; closing must still wait for it.
-    // https://github.com/logancyang/obsidian-copilot/issues/2888
-    await state?.saving;
-    // A sidecar write in flight must settle before the session goes away, and a failed one gets
-    // its last retry here, or the sidecar would silently stay stale until the next open save.
-    // https://github.com/logancyang/obsidian-copilot/issues/5067
-    await state?.sidecarSaving;
-    if (!state?.timer) {
-      if (state) this.retrySidecarIfNeeded(state);
-      await state?.sidecarSaving;
-      return;
-    }
-    window.clearTimeout(state.timer);
-    state.timer = undefined;
-    try {
-      await this.flushAutoSave(session);
-    } catch (e) {
-      logWarn(`[AgentMode] drain auto-save failed for ${session.internalId}`, e);
-    }
-    // The flush's own save may have queued a sidecar write; the session is going away, so
-    // the tail settles here too, or the last write is abandoned mid-flight (its signature
-    // already advanced) and its retry arms into a state object nothing will read again.
-    // https://github.com/logancyang/obsidian-copilot/issues/5067
-    await state?.sidecarSaving;
-    if (state) {
+      // A save that already started is in neither timer; closing must still wait for it.
+      // https://github.com/logancyang/obsidian-copilot/issues/2888
+      let settled: Promise<unknown> | undefined = tail;
+      if (state.timer) {
+        window.clearTimeout(state.timer);
+        state.timer = undefined;
+        settled = this.flushAutoSave(session);
+      }
+      try {
+        await settled;
+      } catch (e) {
+        logWarn(`[AgentMode] drain auto-save failed for ${session.internalId}`, e);
+      }
+      // A sidecar write in flight must settle before the session goes away, and a failed one
+      // gets its last retry here, or the sidecar would silently stay stale until the next open
+      // save. The flush's own save may have queued a sidecar write; the session is going away,
+      // so the tail settles here too, or the last write is abandoned mid-flight (its signature
+      // already advanced) and its retry arms into a state object nothing will read again.
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      await state.sidecarSaving;
       this.retrySidecarIfNeeded(state);
-      await state?.sidecarSaving;
+      await state.sidecarSaving;
+      // The pass compares against the tail it started with: a timer that fired mid-pass has
+      // chained a new save onto state.saving, and that save is work this pass never awaited.
+      // A failed sidecar retry is deliberately not part of the check: a retry acts at most
+      // once per pass and a failing one re-arms for the next save, so the loop never takes
+      // another pass for the retry alone. An index timer is not checked either: the
+      // pass-start branch above flushes one armed when the drain began, and one armed
+      // mid-pass is left to detach rather than hold a closing chat's teardown open for a
+      // Recent-list update.
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      if (!state.timer && state.saving === tail) break;
     }
   }
 

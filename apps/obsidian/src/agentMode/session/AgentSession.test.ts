@@ -3867,14 +3867,22 @@ describe("AgentSession", () => {
               const vault = makeVault({ "notes/b.md": "b\n" });
               // Hold every vault read from here on: the announce-time snapshot and the
               // finalize's after-read both stay pending, which keeps the capture in flight
-              // exactly the way a slow vault read would across a close.
+              // exactly the way a slow vault read would across a close. The capture-read
+              // signal fires on the first read after the task's end, so the test knows the
+              // capture is in flight before it starts the drain (STYLE_GUIDE Async ordering).
               // https://github.com/logancyang/obsidian-copilot/issues/5067
               let releaseRead!: () => void;
               const readGate = new Promise<void>((resolve) => (releaseRead = resolve));
+              let markCaptureRead!: () => void;
+              const captureRead = new Promise<void>((resolve) => (markCaptureRead = resolve));
+              let capturePhase = false;
               const baseRead = vault.adapter.read.bind(vault.adapter);
-              vault.adapter.read = jest.fn((path: string) =>
-                Promise.resolve(baseRead(path)).then((text: string) => readGate.then(() => text))
-              );
+              vault.adapter.read = jest.fn((path: string) => {
+                if (capturePhase) markCaptureRead();
+                return Promise.resolve(baseRead(path)).then((text: string) =>
+                  readGate.then(() => text)
+                );
+              });
               const chat = liveChat(vault.app);
               const { turn: launch } = await chat.send("start a subagent that rewrites b");
               chat.run("launch", [
@@ -3892,6 +3900,10 @@ describe("AgentSession", () => {
                 onStatusChanged: () => {},
                 onTasksChanged: taskChanges,
               });
+              // The task's end launches the capture; its after-read is the first vault
+              // read after this point, so the flag arms the entered signal for it alone.
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
+              capturePhase = true;
               chat.mock.emitUpdate({
                 sessionUpdate: "task_ended",
                 taskId: "task-1",
@@ -3903,19 +3915,21 @@ describe("AgentSession", () => {
               const changesBeforeCapture = taskChanges.mock.calls.length;
 
               let drained = false;
-              void chat.session.whenTaskFileCapturesDrain().then(() => {
+              const drain = chat.session.whenTaskFileCapturesDrain();
+              void drain.then(() => {
                 drained = true;
               });
-              // Run the drain to exhaustion while the capture is held: if the drain does
-              // not wait for the capture, it settles within the bound and drained flips,
-              // which the assertion below fails. The hold binds the drain only if it
-              // waits for the capture.
+              // Awaiting the entered signal turns the queue with the capture's read known
+              // to be in flight: a drain that settled without waiting had its handler
+              // queued before this await's continuation (the drain promise was already
+              // resolved when .then ran), so drained flips before the assertion. A drain
+              // that waits stays pending: readGate holds the capture's read.
               // https://github.com/logancyang/obsidian-copilot/issues/5067
-              for (let i = 0; i < 500 && !drained; i++) await Promise.resolve();
+              await captureRead;
               expect(drained).toBe(false);
 
               releaseRead();
-              await chat.session.whenTaskFileCapturesDrain();
+              await drain;
               expect(drained).toBe(true);
               // The capture's change reached the store and its notify fired only after the
               // gate released: a close that passed the capture would have torn the session

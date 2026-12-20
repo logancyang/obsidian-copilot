@@ -213,6 +213,7 @@ interface MockSessionTestHandle {
   setQueuedPromptCount(count: number): void;
   holdReplyClose(): () => void;
   holdTaskFileCaptures(): () => void;
+  whenTaskFileCapturesDrainEntered(): Promise<void>;
   setModel(current: { baseModelId: string; effort: string | null }): void;
   sendPrompt(): void;
   disconnect(): void;
@@ -254,6 +255,12 @@ function makeMockSession(overrides: {
   // Controllable in-flight task-file-capture drain for the close-ordering tests.
   // https://github.com/logancyang/obsidian-copilot/issues/5067
   let taskFileCaptureDrain: Promise<void> = Promise.resolve();
+  // Entered signal for the close-ordering test: fires when production code consults the
+  // drain, so the test can wait for the consultation itself instead of running the close
+  // chain to exhaustion by tick count (STYLE_GUIDE Async ordering).
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
+  let markDrainEntered!: () => void;
+  const drainEntered = new Promise<void>((resolve) => (markDrainEntered = resolve));
   // Controllable task-store snapshot for the persistence wiring tests.
   // https://github.com/logancyang/obsidian-copilot/issues/5067
   let taskState: PersistedTaskState = { version: 1, tasks: [], taskContent: {} };
@@ -279,7 +286,10 @@ function makeMockSession(overrides: {
     getStatus: () => status,
     sendPrompt: () => ({ userMessageId: "accepted", turn: Promise.resolve("end_turn") }),
     whenReplyClosed: () => replyClosed,
-    whenTaskFileCapturesDrain: () => taskFileCaptureDrain,
+    whenTaskFileCapturesDrain: () => {
+      markDrainEntered();
+      return taskFileCaptureDrain;
+    },
     store: { getDisplayMessages: () => displayMessages },
     cancel: mockSessionCancel,
     backend: overrides.backend,
@@ -371,6 +381,7 @@ function makeMockSession(overrides: {
         release();
       };
     },
+    whenTaskFileCapturesDrainEntered: () => drainEntered,
     setTaskStatuses: (statuses, kinds = []) => {
       tasks = statuses.map((taskStatus, i) => ({
         taskId: `task-${i}`,
@@ -2964,22 +2975,187 @@ describe("AgentSessionManager", () => {
         // The capture is held from the start, the way a vault read held across a close
         // would be: close cannot resolve while the drain waits for it.
         // https://github.com/logancyang/obsidian-copilot/issues/5067
-        const release = getSessionTestHandle(session).holdTaskFileCaptures();
+        const handle = getSessionTestHandle(session);
+        const release = handle.holdTaskFileCaptures();
+        const drainEntered = handle.whenTaskFileCapturesDrainEntered();
         let closed = false;
         const closing = mgr.closeSession(session.internalId).then(() => {
           closed = true;
         });
-        // Run the close chain to exhaustion while the capture is held: if close does not
-        // consult the capture drain, its chain completes within the bound and the loop
-        // exits with closed === true, which the assertion below fails. The hold binds
-        // close only if the drain waits for it.
+        // Deferred signals ordered with the work by construction (STYLE_GUIDE Async
+        // ordering): the close chain enters the capture drain, or it completes without
+        // ever consulting it; the race names which happened, with no tick bound.
         // https://github.com/logancyang/obsidian-copilot/issues/5067
-        for (let i = 0; i < 500 && !closed; i++) await Promise.resolve();
+        const outcome = await Promise.race([
+          drainEntered.then(() => "drain-entered"),
+          closing.then(() => "closed-early"),
+        ]);
+        expect(outcome).toBe("drain-entered");
+        // The drain is entered and held: the close chain cannot pass it, so close has
+        // not resolved and the session is not disposed.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
         expect(closed).toBe(false);
         expect(mockSessionDispose).not.toHaveBeenCalled();
         release();
         await closing;
         expect(closed).toBe(true);
+        await mgr.shutdown();
+      });
+
+      it("close waits for the save a debounce timer chained while the drain waited, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence } = sidecarSaveFixture();
+        const session = await mgr.createSession();
+        // Deferred signals ordered with the work by construction (STYLE_GUIDE Async
+        // ordering): each hold fires a started signal when the write begins, and the
+        // event log records every settle and close-done. A zero-ms fake-timer advance
+        // turns the whole microtask queue (the async advance defers through a real
+        // macrotask, and microtasks run to exhaustion before it), so no wait is sized
+        // to a hop count.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        let markSidecarStarted!: () => void;
+        const sidecarStarted = new Promise<void>((resolve) => (markSidecarStarted = resolve));
+        let markNoteStarted!: () => void;
+        const noteStarted = new Promise<void>((resolve) => (markNoteStarted = resolve));
+        const events: string[] = [];
+        let releaseSidecar!: (ok: boolean) => void;
+        let releaseNote!: () => void;
+        let noteCalls = 0;
+        let sidecarCalls = 0;
+        persistence.saveSession.mockImplementation(() => {
+          noteCalls++;
+          if (noteCalls === 1) return Promise.resolve({ path: "chats/agent__saved.md" });
+          events.push("note2-started");
+          markNoteStarted();
+          return new Promise<{ path: string }>((resolve) => {
+            releaseNote = () => {
+              events.push("note2-settled");
+              resolve({ path: "chats/agent__saved.md" });
+            };
+          });
+        });
+        persistence.writeTaskSidecar.mockImplementation((_notePath: string, _json: string) => {
+          sidecarCalls++;
+          if (sidecarCalls === 1) {
+            events.push("sidecar1-started");
+            markSidecarStarted();
+            return new Promise<boolean>((resolve) => {
+              releaseSidecar = (ok: boolean) => {
+                events.push("sidecar1-settled");
+                resolve(ok);
+              };
+            });
+          }
+          events.push("sidecar2-started");
+          return Promise.resolve(true);
+        });
+        // Arm the task store before the first save fires, so the save takes the sidecar
+        // write branch the hold is on; an empty store would take the delete branch.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        getSessionTestHandle(session).setTaskState(savedState());
+        getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
+        // The debounce fires: save one writes the note and queues sidecar one, which
+        // the hold keeps in flight.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        await jest.advanceTimersByTimeAsync(2000);
+        await sidecarStarted;
+        let closed = false;
+        const closing = mgr.closeSession(session.internalId).then(() => {
+          closed = true;
+          events.push("close-done");
+        });
+        // One zero-ms turn: the drain reaches its park on the held sidecar write, past
+        // its timer check.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        await jest.advanceTimersByTimeAsync(0);
+        // The task change now arms a debounce timer; when it fires it chains a second
+        // save onto the tail, whose note write the hold keeps in flight. A drain that
+        // returned from its park here would close the chat mid-write; the pass loop
+        // sees the appended tail and waits for it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        getSessionTestHandle(session).setTaskState(savedState());
+        await jest.advanceTimersByTimeAsync(2000);
+        await noteStarted;
+        // Release the sidecar the drain parked on, then turn the queue: a single-pass
+        // drain returns here and closes the chat while the chained note save is still
+        // in flight, which the assertion below fails; the pass loop runs another pass
+        // and parks on that save, so close is still pending.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        releaseSidecar(true);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(closed).toBe(false);
+        releaseNote();
+        await closing;
+        expect(closed).toBe(true);
+        expect(mockSessionDispose).toHaveBeenCalledTimes(1);
+        expect(events).toEqual([
+          "sidecar1-started",
+          "note2-started",
+          "sidecar1-settled",
+          "note2-settled",
+          "sidecar2-started",
+          "close-done",
+        ]);
+        await mgr.shutdown();
+      });
+
+      it("close runs the save of a debounce timer armed while the drain waited, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence } = sidecarSaveFixture();
+        const session = await mgr.createSession();
+        // The timer armed while the drain waits is NOT fired before the release: the
+        // pass loop must not break while it is armed. The next pass takes the timer
+        // branch and runs the save it armed; a drain that broke with the timer armed
+        // would close first, and detach would clear the timer with the save never
+        // running (the note stays at one save call).
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        let markSidecarStarted!: () => void;
+        const sidecarStarted = new Promise<void>((resolve) => (markSidecarStarted = resolve));
+        const events: string[] = [];
+        let releaseSidecar!: (ok: boolean) => void;
+        let sidecarCalls = 0;
+        persistence.writeTaskSidecar.mockImplementation((_notePath: string, _json: string) => {
+          sidecarCalls++;
+          if (sidecarCalls === 1) {
+            events.push("sidecar1-started");
+            markSidecarStarted();
+            return new Promise<boolean>((resolve) => {
+              releaseSidecar = (ok: boolean) => {
+                events.push("sidecar1-settled");
+                resolve(ok);
+              };
+            });
+          }
+          events.push("sidecar2-started");
+          return Promise.resolve(true);
+        });
+        getSessionTestHandle(session).setTaskState(savedState());
+        getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
+        await jest.advanceTimersByTimeAsync(2000);
+        await sidecarStarted;
+        let closed = false;
+        const closing = mgr.closeSession(session.internalId).then(() => {
+          closed = true;
+          events.push("close-done");
+        });
+        // One zero-ms turn parks the drain on the held sidecar write, past its timer
+        // check; the task change then arms a debounce timer that stays armed.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        await jest.advanceTimersByTimeAsync(0);
+        getSessionTestHandle(session).setTaskState(savedState());
+        releaseSidecar(true);
+        await jest.advanceTimersByTimeAsync(0);
+        await closing;
+        // The pass after the release did not break while the timer was armed: it ran
+        // the save the timer armed before closing.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        expect(persistence.saveSession).toHaveBeenCalledTimes(2);
+        expect(closed).toBe(true);
+        expect(events).toEqual([
+          "sidecar1-started",
+          "sidecar1-settled",
+          "sidecar2-started",
+          "close-done",
+        ]);
+        expect(mockSessionDispose).toHaveBeenCalledTimes(1);
         await mgr.shutdown();
       });
     });
