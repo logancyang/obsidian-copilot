@@ -150,6 +150,17 @@ export function useModelCandidatePool({
     return mode === "edit" && providerId ? api.providerRegistry.getApiKey(providerId) : null;
   }, [apiKey, mode, providerId, api]);
 
+  // The list and a typed name are looked up separately, and either can answer last.
+  // https://github.com/logancyang/obsidian-copilot/issues/4980
+  const addContextWindows = useCallback(
+    (windows: Readonly<Record<string, number>>): void =>
+      setDiscoveredContext((prev) => ({
+        baseUrl: effectiveBaseUrl,
+        windows: prev?.baseUrl === effectiveBaseUrl ? { ...prev.windows, ...windows } : windows,
+      })),
+    [effectiveBaseUrl]
+  );
+
   const fetchModels = useCallback(async (): Promise<void> => {
     if (!providerType || !effectiveBaseUrl) return;
     setFetching(true);
@@ -162,10 +173,7 @@ export function useModelCandidatePool({
         savedModelIds: [...knownIdsRef.current],
       });
       if (result.ok) {
-        setDiscoveredContext({
-          baseUrl: effectiveBaseUrl,
-          windows: result.contextWindows ?? NO_CONTEXT_WINDOWS,
-        });
+        addContextWindows(result.contextWindows ?? NO_CONTEXT_WINDOWS);
         const known = knownIdsRef.current;
         const trulyNew = result.modelIds.filter((id) => !known.has(id));
         if (trulyNew.length > 0) {
@@ -179,7 +187,7 @@ export function useModelCandidatePool({
     } finally {
       setFetching(false);
     }
-  }, [providerType, templateId, effectiveBaseUrl, extras, loadApiKey]);
+  }, [providerType, templateId, effectiveBaseUrl, extras, loadApiKey, addContextWindows]);
 
   // New custom providers start without a routing target. Do not consume the
   // one-shot fetch while the user is still typing that free-form URL; Test
@@ -237,15 +245,7 @@ export function useModelCandidatePool({
           return false;
         }
         const { id, contextWindow } = found;
-        if (contextWindow !== undefined) {
-          setDiscoveredContext((prev) => ({
-            baseUrl: effectiveBaseUrl,
-            windows: {
-              ...(prev?.baseUrl === effectiveBaseUrl ? prev.windows : NO_CONTEXT_WINDOWS),
-              [id]: contextWindow,
-            },
-          }));
-        }
+        if (contextWindow !== undefined) addContextWindows({ [id]: contextWindow });
         selectId(id);
         if (id !== typed) setAddNote(`“${typed}” is ${id} in Ollama. It is selected below.`);
         return true;
@@ -253,7 +253,7 @@ export function useModelCandidatePool({
         setAdding(false);
       }
     },
-    [templateId, effectiveBaseUrl, loadApiKey, selectId]
+    [templateId, effectiveBaseUrl, loadApiKey, addContextWindows, selectId]
   );
 
   const removeId = useCallback(

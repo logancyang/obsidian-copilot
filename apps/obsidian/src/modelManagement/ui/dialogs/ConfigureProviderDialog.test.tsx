@@ -337,6 +337,26 @@ describe("ConfigureProviderDialog", () => {
       );
     });
 
+    it("keeps the context window of a typed model when the model list arrives after it (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      let list: (result: unknown) => void = () => {};
+      mockListProviderModels.mockReturnValue(new Promise((resolve) => (list = resolve)));
+      mockFindOllamaModel.mockResolvedValue({ id: "just-pulled:8b", contextWindow: 40960 });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      manualAddId("just-pulled:8b");
+      await screen.findByTestId("model-row-just-pulled:8b");
+
+      list({
+        ok: true,
+        modelIds: ["llama3.2:latest"],
+        contextWindows: { "llama3.2:latest": 8192 },
+      });
+      await screen.findByTestId("model-row-llama3.2:latest");
+      expect(within(screen.getByTestId("model-row-just-pulled:8b")).getByText("41K")).toBeTruthy();
+    });
+
     it("says that Ollama has no such model, adds nothing, and keeps the typed name for correction (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
       mockFindOllamaModel.mockResolvedValue(null);
       render(
