@@ -1,6 +1,6 @@
-# AI boost
+# AI boost search
 
-AI boost reads your question, scores the notes that match and puts the most relevant ones first in [Copilot search](copilot-search.md). It requires Plus and [Miyo](miyo-setup.md), and it is **off by default**.
+AI boost search reads your question, scores the notes that match and puts the most relevant ones first in [Copilot search](copilot-search.md). It requires Plus and [Miyo](miyo-setup.md), and it is **off by default**.
 
 Take the search "why do customers cancel". Without AI boost, an interview that mentions customers comes first.
 
@@ -10,7 +10,7 @@ With AI boost, the note that answers the question moves to the top with a score 
 
 ![The same search with AI boost, led by Retention pre-read at 94%](https://images.brevilabs.com/newsletters/copilot-docs/ai-boost/boost-on-17c1c8c2.png)
 
-## Turn on AI boost
+## Turn on AI boost search
 
 1. [Add your Plus license](plus-getting-started.md#2-add-your-license) and [connect Miyo](miyo-setup.md).
 2. Open **Copilot search** and choose **Notes**.
@@ -21,6 +21,8 @@ With AI boost, the note that answers the question moves to the top with a score 
 
 Your current search updates right away. Your choice applies to this vault on this device.
 
+Use it every day? [Set a hotkey for Copilot search](copilot-search.md#set-a-hotkey).
+
 ## Read the scores
 
 - **Green** is a strong match, 80% or higher.
@@ -29,7 +31,7 @@ Your current search updates right away. Your choice applies to this vault on thi
 
 Type at least three characters to get scores. AI boost scores up to 25 files per search: 20 matches from Miyo and five file name matches. If scoring fails, you see the usual results without percentages.
 
-## Turn off AI boost
+## Turn off AI boost search
 
 Click the colored **AI boost** button. Scoring stops immediately and the same search refreshes without percentages.
 

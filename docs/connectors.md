@@ -1,13 +1,20 @@
 # Connectors
 
-Connectors let Claude Code, Codex, and OpenCode work with services such as Notion, Linear, Jira, and Todoist from your chats. Log in to a service once and every agent can use it.
+Connect your agents to Notion, Linear, Jira and 30+ more apps. Ask in a chat, and the agent reads and updates them for you. Log in to a service once and OpenCode, Claude Code and Codex can all use it.
 
-Connectors is a preview for Supporters and works on desktop only. Without Supporter access, the Connectors tab offers **Already a Supporter? Enter your license key** and **See plans**.
+Connectors requires Plus and works on desktop. A few things to try:
+
+- "Find the Linear issues assigned to me and add them to today's note."
+- "Turn these meeting notes into Todoist tasks."
+- "Compare this spec with the page in Notion and list what changed."
 
 ## Connect a service
 
 1. Open **Settings → Copilot → Connectors** and click **Browse connectors**.
 2. Find the service by name, by category, or by what you want to do, such as "tasks" or "meetings".
+
+![The Browse connectors list with Airtable, Apify, Atlassian and more, each with a Connect button](https://images.brevilabs.com/newsletters/copilot-docs/connectors/browse-connectors-9d224c8c.png)
+
 3. Click **Connect**, then log in and approve Copilot on the service's page in your browser.
 4. When the browser says the service is connected, go back to Obsidian.
 

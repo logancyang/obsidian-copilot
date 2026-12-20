@@ -319,41 +319,6 @@ Turning on Self-Host Mode never waits: it restarts the agent straight away, so n
 - [Copilot Commands and Quick Ask](custom-commands.md)
 - [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
 
-### Publishing from Copilot Chat
-
-Claude Code, Codex, and OpenCode publish through Copilot's own OpenArtifacts tools, which send your Copilot Plus license key to `api.openartifacts.ai` over HTTPS. There is nothing to install and no skill to turn on. Every chat has the tools; without Copilot Plus, the agent tells you that OpenArtifacts comes with Copilot Plus and gives you an upgrade link, and nothing is published.
-
-Ask the agent to publish a Markdown note or an existing HTML file. For Markdown, the agent renders the note to HTML and publishes it in the same turn, without writing a file. For an HTML file, it publishes that file's contents; only that page is uploaded, so relative local images or styles in it will not load. A page the agent creates is always private: only you, and anyone you name, can open it. Copilot opens a new page in your browser, already signed in, and to make it open to anyone with the link, choose **Anyone with the link** in **Share** on the page. Updating a page that is already published keeps who can open it.
-
-After publishing a Markdown note, Copilot saves the link in the note's `openartifacts` property, so publishing the note again updates the same page and the regular **Publish file to OpenArtifacts** command recognizes it as published. Notes published under the older `symposium` property keep working and move to `openartifacts` the next time they are published. Ask the agent to withdraw a page to take it down; it confirms first, and Copilot removes the note's link to that page. For HTML, keep the returned OpenArtifacts link to update or withdraw the page later; publishing the HTML file again creates a new page.
-
-Earlier versions shipped an `openartifacts-publish` skill. Updating Copilot removes it.
-
-### Sharing a page with only some people
-
-Private sharing is included with every plan that can publish to OpenArtifacts: Plus and Supporter, including existing Believer licenses. If your plan cannot publish, nothing is published, public or private, and you get an upgrade link. If your plan lapses after you share a page, private pages stay private and invited people keep access. You can still see who has access, remove people, decline requests, and make a page public, but making a page private or adding a person tells you private sharing needs a paid plan, and nothing is changed.
-
-When you name people, the agent adds each address after the private publish. Only you and those people can open it, and they sign in with the address that was invited. **Open** in the Share with OpenArtifacts dialog opens your page without signing in. If the server does not support private documents, or your plan does not include private sharing, the agent tells you and publishes nothing.
-
-You can also ask the agent later to add or remove a person, show who has access and who has asked to open it, or open one of your pages in your browser. It changes one address at a time, and approves or declines a request only when you say so.
-
-People you add can comment on the page by default. Ask the agent to let someone only read it, and it adds them as a viewer; ask again to let them comment. A public link never lets a stranger comment.
-
-### Addressing comments from Copilot Chat
-
-Ask the agent to address the comments on a page. It lists the open threads, revises the note so each comment is addressed, publishes the update, then replies to each thread it addressed, naming the new version, and resolves it. Threads that ask a question or need your decision stay open, and the agent raises them with you. Replies and resolutions show as your agent.
-
-### The Share with OpenArtifacts dialog
-
-The **Publish file to OpenArtifacts** command opens the **Share with OpenArtifacts** dialog.
-
-- **Link access** chooses **Anyone with the link** or **Only those invited**. Choose it before the first publish, or change it later from a published note's dialog. To invite people or answer requests, use the **Share** button on the published page.
-- **Copy link** (**Copy** right after you publish or update) copies the page link, and **Open** opens the page for you without a sign-in.
-
-Without a Copilot Plus license key, the dialog opens on **OpenArtifacts access required** with an **Upgrade** link. If your key cannot publish to OpenArtifacts, publishing shows the same screen with OpenArtifacts' reason, and nothing is published, whichever **Link access** you chose. If your plan has lapsed, choosing **Only those invited** shows the plan message with an **Upgrade** link and changes nothing; **Anyone with the link** keeps working. If OpenArtifacts does not support private documents yet, the dialog says so, and **Update**, **Delete**, **Copy link**, and **Open** keep working.
-
-If your Copilot license is not linked to an OpenArtifacts account, the first new page you publish, from the dialog or the agent, adds one line offering to link it, with a **Link account** link. Linking gets you an email when people you share with comment or ask for access. Copilot shows this once per vault, whichever way you publish, and records that in `.openartifacts/link-offer-shown`; delete that file to see the offer again.
-
 ### Updating an agent
 
 When an installed agent needs a supported version, select **Configure** in Basic → Agents. Copilot Chat offers **Update** if Copilot can update that installation. Both surfaces show the same progress and failures, including updates started in Configure. If an update fails, retry in Configure or use **Retry** in Copilot Chat. A failed custom-path selection is reported in Configure and does not turn the update action into a path-validation retry.

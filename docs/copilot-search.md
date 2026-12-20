@@ -14,6 +14,19 @@ Before you type, **All** shows recently edited files, recent chats and actions, 
 
 ![Copilot search before typing, with recently edited files, recent chats and actions](https://images.brevilabs.com/newsletters/copilot-docs/copilot-search/all-recent-b7d592e5.png)
 
+## Set a hotkey
+
+Open Copilot search from anywhere in Obsidian with one key combination.
+
+1. Open **Obsidian Settings → Hotkeys** and search for **Open Copilot search**.
+2. Click **+** beside **Copilot: Open Copilot search**.
+3. Press the keys you want, such as **Cmd+Shift+K** (**Ctrl+Shift+K** on Windows and Linux).
+4. Close Settings and press them to open search.
+
+![Setting Cmd+Shift+K for Open Copilot search, then pressing it to open search](https://images.brevilabs.com/newsletters/copilot-docs/copilot-search/set-hotkey-bf211c03.webp)
+
+If Obsidian shows the keys in red, another command uses them too. Pick a different combination.
+
 ## Search one type
 
 Type once, then switch types. Your search text stays.
@@ -63,7 +76,7 @@ With Miyo connected, Copilot combines Miyo's results with up to 50 file name mat
 
 ### Most relevant first
 
-With Plus and Miyo, [turn on AI boost](ai-boost.md) to score each match and put the most relevant notes first.
+With Plus and Miyo, [turn on AI boost search](ai-boost.md) to score each match and put the most relevant notes first.
 
 ## Use the keyboard
 
