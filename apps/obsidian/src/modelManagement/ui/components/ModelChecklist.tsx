@@ -6,14 +6,17 @@ import { Input } from "@/components/ui/input";
 import { ModelCapabilityIcons, hasCapabilityIcons } from "@/components/ui/model-display";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { cn } from "@/lib/utils";
-import { capabilitiesFromConfiguredInfo } from "@/modelManagement/chatModel/modelCapabilityFlags";
+import {
+  capabilitiesFromConfiguredInfo,
+  readsImages,
+} from "@/modelManagement/chatModel/modelCapabilityFlags";
 import type { ModelInfo } from "@/modelManagement/types/catalog";
 import {
   formatContextWindow,
   formatReleaseDate,
 } from "@/modelManagement/ui/utils/formatModelMetadata";
 import { orderCatalogModels } from "@/modelManagement/ui/utils/orderCatalogModels";
-import { Loader2, X, XCircle } from "lucide-react";
+import { Check, Loader2, Plus, X, XCircle } from "lucide-react";
 import React, { useMemo, useState } from "react";
 
 export interface ModelChecklistProps {
@@ -28,6 +31,8 @@ export interface ModelChecklistProps {
   fetching?: boolean;
   fetchError?: string | null;
   customIds?: ReadonlySet<string>;
+  attachmentEditableIds?: ReadonlySet<string>;
+  onReadsAttachmentsChange?: (id: string, next: boolean) => void;
 }
 
 export const ModelChecklist: React.FC<ModelChecklistProps> = ({
@@ -42,6 +47,8 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
   fetching,
   fetchError,
   customIds,
+  attachmentEditableIds,
+  onReadsAttachmentsChange,
 }) => {
   const [manualId, setManualId] = useState("");
 
@@ -119,6 +126,11 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
             const isLastChecked = index === checkedCount - 1 && checkedCount < filtered.length;
             const removable = onRemoveId !== undefined && customIds?.has(model.id) === true;
             const capabilities = capabilitiesFromConfiguredInfo(model);
+            const attachmentsEditable =
+              checked &&
+              onReadsAttachmentsChange !== undefined &&
+              attachmentEditableIds?.has(model.id) === true;
+            const readsAttachments = readsImages(model);
             return (
               <label
                 key={model.id}
@@ -144,10 +156,32 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
                       Embedding
                     </Badge>
                   )}
-                  {hasCapabilityIcons(capabilities) && (
-                    <span className="tw-flex tw-shrink-0 tw-items-center tw-gap-0.5">
-                      <ModelCapabilityIcons capabilities={capabilities} iconSize={14} />
-                    </span>
+                  {attachmentsEditable ? (
+                    <Button
+                      variant="ghost2"
+                      size="fit"
+                      aria-pressed={readsAttachments}
+                      data-testid={`model-row-attachments-${model.id}`}
+                      className={cn("tw-shrink-0", readsAttachments && "tw-text-accent")}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onReadsAttachmentsChange(model.id, !readsAttachments);
+                      }}
+                    >
+                      {readsAttachments ? (
+                        <Check className="tw-size-3.5" />
+                      ) : (
+                        <Plus className="tw-size-3.5" />
+                      )}
+                      Images & PDFs
+                    </Button>
+                  ) : (
+                    hasCapabilityIcons(capabilities) && (
+                      <span className="tw-flex tw-shrink-0 tw-items-center tw-gap-0.5">
+                        <ModelCapabilityIcons capabilities={capabilities} iconSize={14} />
+                      </span>
+                    )
                   )}
                 </span>
                 <span className="tw-shrink-0 tw-text-xs tw-text-muted">{contextLabel}</span>
