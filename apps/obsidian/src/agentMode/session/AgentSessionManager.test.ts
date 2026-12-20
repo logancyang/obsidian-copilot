@@ -4815,6 +4815,129 @@ describe("AgentSessionManager", () => {
         expect(mgr.getActiveSession()?.backendId).toBe("opencode");
       });
 
+      it("immediate restart cancels the running reply before draining its pending save, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence } = sidecarSaveFixture();
+        const session = await mgr.createSession();
+        // The running reply's save parks on the held note write. The immediate restart
+        // (the self-host-mode toggle's deferWhileBusy: false) must stop the producer
+        // before the drain waits on that save: cancel is recorded while the write is
+        // still held, where a drain-first restart has not reached its closeSession
+        // cancel yet. The zero-ms advances turn the whole microtask queue (STYLE_GUIDE
+        // Async ordering), so no wait is sized to a hop count.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        let markNoteStarted!: () => void;
+        const noteStarted = new Promise<void>((resolve) => (markNoteStarted = resolve));
+        let releaseNote!: () => void;
+        let noteCalls = 0;
+        persistence.saveSession.mockImplementation(() => {
+          noteCalls++;
+          if (noteCalls === 1) {
+            return new Promise<{ path: string }>((resolve) => {
+              markNoteStarted();
+              releaseNote = () => resolve({ path: "chats/agent__saved.md" });
+            });
+          }
+          return Promise.resolve({ path: "chats/agent__saved.md" });
+        });
+        getSessionTestHandle(session).setStatus("running");
+        getSessionTestHandle(session).setTaskState(savedState());
+        getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
+        // The debounce fires and the save parks on the held note write.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        await jest.advanceTimersByTimeAsync(2000);
+        await noteStarted;
+        const restarting = mgr.restartBackend("opencode", "managed agent env changed", {
+          deferWhileBusy: false,
+        });
+        // One zero-ms turn: the restart reaches the drain, which parks on the held
+        // write. The producer was cancelled first, so the drain waits for a stopped
+        // reply instead of blocking behind a running one.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        await jest.advanceTimersByTimeAsync(0);
+        expect(mockSessionCancel).toHaveBeenCalledTimes(1);
+        releaseNote();
+        await jest.advanceTimersByTimeAsync(0);
+        await expect(restarting).resolves.toBe(true);
+      });
+
+      it("immediate restart stays pending until the save a stopped producer's last update arms settles, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr, persistence } = sidecarSaveFixture();
+        const session = await mgr.createSession();
+        // The restart must not complete while a save is pending: an update already in
+        // flight when the producer is stopped arms a debounce, the chained save lands
+        // after the drain parks, and the restart stays pending until it settles. The
+        // close-side drain enforces the same wait on the restart path, so this test pins
+        // the operation-level contract, not which drain waits; the quiescence loop's
+        // chase is pinned by the close-side drain-race tests. Same hold shape as those
+        // tests (the first save's note settles and its sidecar write is held, so the
+        // chained save's note starts while a drain parks); the zero-ms advances turn the
+        // whole microtask queue (STYLE_GUIDE Async ordering), so no wait is sized to a
+        // hop count.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        let markSidecarStarted!: () => void;
+        const sidecarStarted = new Promise<void>((resolve) => (markSidecarStarted = resolve));
+        let releaseSidecar!: (ok: boolean) => void;
+        let markNote2Started!: () => void;
+        const note2Started = new Promise<void>((resolve) => (markNote2Started = resolve));
+        let releaseNote2!: () => void;
+        let noteCalls = 0;
+        let sidecarCalls = 0;
+        persistence.saveSession.mockImplementation(() => {
+          noteCalls++;
+          if (noteCalls === 1) return Promise.resolve({ path: "chats/agent__saved.md" });
+          return new Promise<{ path: string }>((resolve) => {
+            markNote2Started();
+            releaseNote2 = () => resolve({ path: "chats/agent__saved.md" });
+          });
+        });
+        persistence.writeTaskSidecar.mockImplementation((_notePath: string, _json: string) => {
+          sidecarCalls++;
+          if (sidecarCalls === 1) {
+            markSidecarStarted();
+            return new Promise<boolean>((resolve) => {
+              releaseSidecar = (ok: boolean) => resolve(ok);
+            });
+          }
+          return Promise.resolve(true);
+        });
+        getSessionTestHandle(session).setStatus("running");
+        getSessionTestHandle(session).setTaskState(savedState());
+        getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
+        // The debounce fires: the first save's note settles and its sidecar write is
+        // held.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        await jest.advanceTimersByTimeAsync(2000);
+        await sidecarStarted;
+        let restarted = false;
+        const restarting = mgr
+          .restartBackend("opencode", "managed agent env changed", { deferWhileBusy: false })
+          .then(() => {
+            restarted = true;
+          });
+        // One zero-ms turn: the producer was cancelled first, and the drain now parks on
+        // the held sidecar write.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        await jest.advanceTimersByTimeAsync(0);
+        expect(mockSessionCancel).toHaveBeenCalledTimes(1);
+        // The stopped producer's last in-flight update arms another save, which chains
+        // onto the drain's tail.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        getSessionTestHandle(session).setTaskState(savedState());
+        await jest.advanceTimersByTimeAsync(2000);
+        await note2Started;
+        // Release the sidecar the drain parked on: the loop sees the appended tail and
+        // runs another pass, so the restart is still pending while the chained note
+        // write is held.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        releaseSidecar(true);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(restarted).toBe(false);
+        releaseNote2();
+        await jest.advanceTimersByTimeAsync(0);
+        await restarting;
+        expect(restarted).toBe(true);
+      });
+
       it("refreshes a warm preload probe when the manager owns no process yet", async () => {
         const refresh = jest.fn(() => Promise.resolve());
         const mgr = buildManager({ preloader: { refresh } });

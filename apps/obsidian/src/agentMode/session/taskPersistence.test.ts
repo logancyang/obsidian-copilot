@@ -9,7 +9,7 @@ import {
   TASK_STATE_VERSION,
   type PersistedTaskState,
 } from "./taskPersistence";
-import type { AgentToolKind } from "./types";
+import type { AgentToolKind, CompactionStatus, CompactionTrigger } from "./types";
 
 // These tests cover the pure half of the fix: the snapshot format, the sidecar path, and
 // defensive parsing of untrusted note-adjacent JSON. The full round trip from a live
@@ -538,6 +538,74 @@ describe("taskPersistence", () => {
         );
         expect(parsed).not.toBeNull();
         expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
+      }
+    });
+
+    it("rejects a compaction status or trigger outside its closed union, including inherited-member keys, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const withCompaction = (part: Record<string, unknown>): string =>
+        JSON.stringify({
+          ...state,
+          taskContent: {
+            "tool-agent": [
+              {
+                ...state.taskContent["tool-agent"][0],
+                parts: [{ kind: "compaction", startedAtMs: 1, id: "c1", ...part }],
+              },
+            ],
+          },
+        });
+
+      // The running row's label table is a plain object keyed by the trigger union: a
+      // trigger outside it resolves an inherited member ("__proto__" and friends), and the
+      // row hands that object to React as its label and crashes the task view. The row's
+      // status switch has no default either, so a status outside the union makes the row
+      // render nothing, which React throws on.
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      expect(
+        parseTaskState(withCompaction({ status: "in_progress", trigger: "__proto__" }))
+      ).toBeNull();
+      expect(
+        parseTaskState(withCompaction({ status: "in_progress", trigger: "constructor" }))
+      ).toBeNull();
+      expect(
+        parseTaskState(withCompaction({ status: "in_progress", trigger: "toString" }))
+      ).toBeNull();
+      expect(
+        parseTaskState(withCompaction({ status: "in_progress", trigger: "manual-ish" }))
+      ).toBeNull();
+      expect(parseTaskState(withCompaction({ status: "in_progress", trigger: 7 }))).toBeNull();
+      expect(parseTaskState(withCompaction({ status: "exploded", trigger: "manual" }))).toBeNull();
+      // "pending" is a tool status, not a compaction status: the unions are checked per kind.
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      expect(parseTaskState(withCompaction({ status: "pending", trigger: "auto" }))).toBeNull();
+      expect(parseTaskState(withCompaction({ status: 7, trigger: "auto" }))).toBeNull();
+    });
+
+    it("accepts every compaction status and trigger the unions declare, so the union check does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const statuses: CompactionStatus[] = [
+        "in_progress",
+        "completed",
+        "failed",
+        "cancelled",
+        "skipped",
+      ];
+      const triggers: CompactionTrigger[] = ["manual", "auto"];
+      for (const status of statuses) {
+        for (const trigger of triggers) {
+          const part = { kind: "compaction", startedAtMs: 1, id: "c1", status, trigger };
+          const parsed = parseTaskState(
+            JSON.stringify({
+              ...state,
+              taskContent: {
+                "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts: [part] }],
+              },
+            })
+          );
+          expect(parsed).not.toBeNull();
+          expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
+        }
       }
     });
 

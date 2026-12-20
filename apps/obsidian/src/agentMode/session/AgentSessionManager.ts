@@ -3449,6 +3449,19 @@ export class AgentSessionManager {
     let reselectId: string | null = null;
     try {
       const affected = Array.from(this.sessions.values()).filter((s) => s.backendId === backendId);
+      // Stop the producers before the drain: the quiescence loop keeps flushing the save
+      // tails a running reply keeps appending, and this restart is about to cancel those
+      // turns anyway. Without this, an immediate restart (deferWhileBusy: false, the
+      // self-host-mode toggle) blocks behind the running reply and rewrites the note and
+      // sidecar until the stream ends.
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      for (const session of affected) {
+        try {
+          await session.cancel();
+        } catch (e) {
+          logWarn(`[AgentMode] cancel during ${backendId} restart failed`, e);
+        }
+      }
       // A chat's first save can still be pending, and its note must exist before the note is read below.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/742
       for (const session of affected) await this.drainAutoSave(session);

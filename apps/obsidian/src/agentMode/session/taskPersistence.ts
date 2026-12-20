@@ -71,6 +71,22 @@ const TOOL_KINDS: readonly string[] = [
 // https://github.com/logancyang/obsidian-copilot/issues/5067
 const FILE_CHANGE_STATUSES: readonly string[] = ["modified", "created", "deleted"];
 
+// Mirrors CompactionStatus and CompactionTrigger (types.ts). The running row's label table
+// is keyed by the trigger union, and a lookup through a plain object resolves inherited
+// members ("__proto__" and friends) for a trigger outside it, handing the row an inherited
+// object as its label, which crashes the task view as a React child. The row's status switch
+// has no default either, so a status outside the closed union makes the row render nothing,
+// which React throws on.
+// https://github.com/logancyang/obsidian-copilot/issues/5067
+const COMPACTION_STATUSES: readonly string[] = [
+  "in_progress",
+  "completed",
+  "failed",
+  "cancelled",
+  "skipped",
+];
+const COMPACTION_TRIGGERS: readonly string[] = ["manual", "auto"];
+
 // A sidecar above this size is not parsed: subagent transcripts are machine-generated and can
 // grow to megabytes, and parsing one on the chat-open path would block the main thread. The
 // payload degrades to "no task cards" (today's behaviour) instead.
@@ -269,7 +285,9 @@ export function parseTaskState(json: string): PersistedTaskState | null {
                 typeof part.startedAtMs !== "number" ||
                 typeof part.id !== "string" ||
                 typeof part.status !== "string" ||
-                typeof part.trigger !== "string"
+                !COMPACTION_STATUSES.includes(part.status) ||
+                typeof part.trigger !== "string" ||
+                !COMPACTION_TRIGGERS.includes(part.trigger)
               )
                 return null;
               break;
