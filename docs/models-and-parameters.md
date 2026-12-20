@@ -1,4 +1,4 @@
-# Models, Effort, and Permissions
+# Models, effort and permissions
 
 Copilot keeps a separate model list for each experience. A model can be
 available in Copilot without appearing in every picker: you choose where it is
@@ -15,7 +15,7 @@ enabled, then choose the default for new chats.
 | Models reported by Codex                | **Codex** only                                                    |
 
 The available lineups can change, so the lists in Copilot are the source of
-truth. See [Model Sources and BYOK](llm-providers.md) to activate a Copilot license, add
+truth. See [API keys and local models](llm-providers.md) to activate a Copilot license, add
 a BYOK provider, or connect an agent account.
 
 ## Enable models and choose defaults
@@ -77,25 +77,26 @@ In **Quick Chat**, the picker shows only enabled **Quick Chat models**. Its
 
 ## Model, effort, and permissions
 
-| Experience     | Choices available now                                                                                                                                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **OpenCode**   | Model; effort when the model reports it; **Default** or **Auto** permissions. **Plan** is not available.                                                                                                                                         |
-| **Claude**     | Model; effort when supported; **Default**, **Plan**, and **Auto** permissions. **Auto mode permissions** controls what Auto may approve. **Show extended thinking** controls whether reasoning blocks are displayed; it is separate from effort. |
-| **Codex**      | Model; effort when reported; whichever of **Default**, **Plan**, and **Auto** the installed adapter supports.                                                                                                                                    |
-| **Quick Chat** | Model only. Agent effort and permission controls do not apply.                                                                                                                                                                                   |
+| Experience     | Choices available now                                                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **OpenCode**   | Model; effort when the model supports it; **Safe** or **Auto** permissions. **Plan** is not available.                                                                                                                                        |
+| **Claude**     | Model; effort when supported; **Safe**, **Plan**, and **Auto** permissions. **Auto mode permissions** controls what Auto may approve. **Show extended thinking** controls whether reasoning blocks are displayed; it is separate from effort. |
+| **Codex**      | Model; effort when reported; whichever of **Safe**, **Plan**, and **Auto** the installed adapter supports.                                                                                                                                    |
+| **Quick Chat** | Model only. Agent effort and permission controls do not apply.                                                                                                                                                                                |
 
-**Default** uses the agent's normal approval behavior, **Plan** prepares a plan
+**Safe** uses the agent's normal approval behavior, **Plan** prepares a plan
 before editing, and **Auto** uses the selected agent's automatic permission
 behavior.
 
-Copilot V4 does not expose temperature, top-p, or similar tuning in these model
+Copilot does not expose temperature, top-p, or similar tuning in these model
 lists. Quick Chat uses your vault-root `AGENTS.md` by default. **Chat settings**
 can select a saved prompt for that chat; it does not add Copilot Chat effort
 or permission controls.
 
 ## Related
 
-- [Model Sources and BYOK](llm-providers.md)
+- [API keys and local models](llm-providers.md)
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Settings: Basic](settings.md#basic)
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
+- [Premium models](premium-models.md)
+- [Set up your agents](agents.md)
+- [Plans and privacy](copilot-plus-and-self-host.md)

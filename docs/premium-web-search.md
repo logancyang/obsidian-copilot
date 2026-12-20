@@ -43,4 +43,4 @@ With these skills off, the agent uses its own web tools if it has any.
 
 ## Privacy
 
-Copilot sends the search text or page link to Brevilabs to get the result. [Self-Host Mode](copilot-plus-and-self-host.md#self-host-mode-is-a-guide-not-a-firewall) lets you use your own search provider instead.
+Copilot sends the search text or page link to Brevilabs to get the result. [Self-Host Mode](self-host.md) lets you use your own search provider instead.

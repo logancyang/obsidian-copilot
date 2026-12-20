@@ -32,7 +32,7 @@ Useful Project instructions include:
 - naming, style, or citation rules; and
 - actions that should always require confirmation.
 
-Keep stable rules in `AGENTS.md` and put one-off requests in chat. Start a new Project chat after changing the file so every backend reads the latest instructions. See [Instructions for Copilot Chat and Quick Chat](system-prompts.md).
+Keep stable rules in `AGENTS.md` and put one-off requests in chat. Start a new Project chat after changing the file so every backend reads the latest instructions. See [Custom instructions](system-prompts.md).
 
 ## Browse Project files
 
@@ -96,4 +96,4 @@ Use a Project when a task has a stable scope or will continue across several cha
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Context and Mentions](context-and-mentions.md)
 - [`AGENTS.md` Examples](agents-md-examples.md)
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
+- [Plans and privacy](copilot-plus-and-self-host.md)

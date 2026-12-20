@@ -1,6 +1,6 @@
-# Model Sources and BYOK
+# API keys and local models
 
-Copilot V4 can get models from a Copilot plan, your own provider key or local
+Copilot can get models from a Copilot plan, your own provider key or local
 endpoint, or an agent account you already use. These options are separate.
 Adding a key does not change the models supplied by Claude Code or Codex.
 
@@ -83,6 +83,15 @@ For enabled, routable models, Copilot passes the saved key and any custom
 endpoint override to OpenCode when it starts. A model that OpenCode cannot route
 is left out of the OpenCode list, but may still work in Quick Chat.
 
+### Change or remove a provider
+
+Expand a provider in **BYOK** to see its models.
+
+- The menu on its row has **Edit** and **Remove**. **Remove** deletes the provider, its key and its models.
+- The remove button beside a model deletes that model only.
+
+Use **Search providers** to find a provider or model in a long list.
+
 ### Local and Custom Endpoints
 
 Inside **BYOK → Add a provider**, choose **Ollama** or **LM Studio** from the
@@ -147,8 +156,9 @@ BYOK**.
 
 ## Related
 
-- [Getting Started](getting-started.md)
+- [Getting started](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Models, Effort, and Permissions](models-and-parameters.md)
-- [Settings: BYOK](settings.md#byok)
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
+- [Models, effort and permissions](models-and-parameters.md)
+- [Premium models](premium-models.md)
+- [Set up your agents](agents.md)
+- [Plans and privacy](copilot-plus-and-self-host.md)

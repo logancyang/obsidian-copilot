@@ -1,6 +1,6 @@
 # Miyo: Local-First Search and AI Ownership
 
-Copilot V4 uses ordinary file tools for exact text and file lookup. For meaning-based search across a large vault, connect [Miyo](https://miyo.md).
+Copilot uses ordinary file tools for exact text and file lookup. For meaning-based search across a large vault, connect [Miyo](https://miyo.md).
 
 Miyo is a local-first knowledge service built for more than one plugin. It can search notes by meaning, process supported documents, search selected chat histories, and make the same knowledge available to the AI tools you choose. Your knowledge stays in a system you control instead of being locked inside one chat feature.
 
@@ -154,7 +154,7 @@ Copilot uses Miyo’s recommendation API for related notes. Older Miyo installat
 
 ## Related
 
-- [Settings: Miyo](settings.md#miyo)
+- [Connect Miyo](miyo-setup.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Context and Mentions](context-and-mentions.md)
 - [Copilot Paid Plans and Data Routes](copilot-plus-and-self-host.md)

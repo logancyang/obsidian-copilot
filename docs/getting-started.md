@@ -1,6 +1,6 @@
-# Getting Started with Copilot V4
+# Getting started
 
-Copilot V4 is built around **Copilot Chat**, a desktop workspace where OpenCode, Claude Code, or Codex can read your vault, use tools, and complete multi-step work with the permissions you choose.
+Copilot is built around **Copilot Chat**, a desktop workspace where OpenCode, Claude Code, or Codex can read your vault, use tools, and complete multi-step work with the permissions you choose.
 
 Copilot Chat is available in Obsidian on desktop. Quick Chat, Copilot Commands, and Quick Ask remain available for shorter tasks and on mobile.
 
@@ -47,7 +47,7 @@ Copilot connects to Codex through the `codex-acp` adapter, which includes a comp
 
 If your adapter is below the supported minimum, open **Configure** in Settings to manage the installation. Copilot Chat also offers **Update**, with shared progress and errors. You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
 
-For manual installations, Copilot requires a supported `@agentclientprotocol/codex-acp` adapter and checks compatibility in **Configure**. See [Codex installation details](agent-mode-and-tools.md#codex). Codex uses the login stored by the bundled Codex CLI; there is no Codex key to paste into Copilot.
+For manual installations, Copilot requires a supported `@agentclientprotocol/codex-acp` adapter and checks compatibility in **Configure**. See [Codex installation details](agents.md#codex). Codex uses the login stored by the bundled Codex CLI; there is no Codex key to paste into Copilot.
 
 ## Start Your First Chat
 
@@ -55,7 +55,7 @@ For manual installations, Copilot requires a supported `@agentclientprotocol/cod
 2. If **Select your agent** appears, choose an **Installed** agent and select **Start chat**. When the default backend is already ready, Copilot opens its chat automatically.
 3. Pick a model and permission setting beside the message box, then describe the outcome you want.
 
-Try a concrete first request such as: “Review the unfinished tasks in this vault and make a short plan.” With **Default** selected, the chat shows its work and asks before actions that need your approval.
+Try a concrete first request such as: “Review the unfinished tasks in this vault and make a short plan.” With **Safe** selected, the chat shows its work and asks before actions that need your approval.
 
 ## Projects, Skills, and Commands
 
@@ -67,11 +67,11 @@ From the Copilot Chat home screen, choose **No project** or the current project 
 
 Skills are reusable instruction packets for jobs such as reviewing a change or drafting a release note. Open **Settings → Copilot → Skills** to see skills from Copilot's shared skills folder and the native OpenCode, Claude, and Codex skill folders. Enable each skill for the agents that should use it; Copilot links shared skills into the right agent folders for you.
 
-Type `/` in Copilot Chat to choose an available skill. Copilot also includes skills for Obsidian Markdown, Bases, and Canvas. Learn more in [Skills across agents](agent-mode-and-tools.md#skills-across-agents).
+Type `/` in Copilot Chat to choose an available skill. Copilot also includes skills for Obsidian Markdown, Bases, and Canvas. Learn more in [Skills](skills.md).
 
 ### Reuse Copilot Commands
 
-Create preset prompts under **Settings → Copilot → Command**. Run them from the command palette, the editor's **Copilot** menu, or by typing `/` in Copilot Chat. See [Copilot Commands and Quick Ask](custom-commands.md).
+Create preset prompts under **Settings → Copilot → Commands**. Run them from the command palette, the editor's **Copilot** menu, or by typing `/` in Copilot Chat. See [Copilot Commands and Quick Ask](custom-commands.md).
 
 ### Ask Without Leaving the Editor
 
@@ -82,5 +82,5 @@ Run **Quick Ask** from the command palette, or assign it a hotkey under **Obsidi
 - [Copilot Chat](agent-mode-and-tools.md): agents, permissions, context, models, and skills
 - [Projects](projects.md): focused agent workspaces
 - [Copilot Commands and Quick Ask](custom-commands.md): reusable prompts and in-editor help
-- [Model Sources and BYOK](llm-providers.md): BYOK setup for OpenCode and Quick Chat
-- [Copilot Settings](settings.md): every settings tab explained
+- [API keys and local models](llm-providers.md): BYOK setup for OpenCode and Quick Chat
+- [Saved chats and the Copilot folder](saved-chats.md): where Copilot keeps your files

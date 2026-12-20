@@ -71,5 +71,5 @@ For vault-wide semantic search and AI history that you own outside the plugin, u
 
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Projects](projects.md)
-- [Instructions for Copilot Chat and Quick Chat](system-prompts.md)
+- [Custom instructions](system-prompts.md)
 - [Quick Chat](chat-interface.md)
