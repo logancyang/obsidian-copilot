@@ -191,11 +191,14 @@ describe("excalidrawTools", () => {
     });
 
     it("renders a drawing as a PNG image after a line naming it", async () => {
-      expect(await toolsFor(fakeApi()).render.call({ path: FLOW })).toEqual({
+      const api = fakeApi();
+
+      expect(await toolsFor(api).render.call({ path: FLOW })).toEqual({
         text: `Rendered ${FLOW}.`,
         isError: false,
         image: { data: "iVBORw0KGgo=", mimeType: "image/png" },
       });
+      expect(api.renderPng).toHaveBeenCalledWith(FLOW, START);
     });
 
     it("creates a drawing with one create request and reports the plugin's id map", async () => {
