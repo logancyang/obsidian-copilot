@@ -99,6 +99,22 @@ describe("listOpenAICompatibleModels", () => {
       });
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/4824 returns the `file` input type, OpenRouter's name for PDFs, as `pdf`", async () => {
+      mockSafeFetch.mockResolvedValue(
+        fakeResponse(200, {
+          data: [
+            { id: "pdf-model", architecture: { input_modalities: ["text", "image", "file"] } },
+          ],
+        })
+      );
+      const result = await listOpenAICompatibleModels("http://localhost:8000/v1");
+      expect(result).toEqual({
+        ok: true,
+        modelIds: ["pdf-model"],
+        inputModalities: { "pdf-model": ["text", "image", "pdf"] },
+      });
+    });
+
     it("requests /models from the base URL without its trailing slash", async () => {
       mockSafeFetch.mockResolvedValue(fakeResponse(200, { data: [] }));
       await listOpenAICompatibleModels("http://localhost:1234/v1/");

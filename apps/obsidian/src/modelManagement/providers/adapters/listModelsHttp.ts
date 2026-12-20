@@ -115,5 +115,8 @@ export async function parseModelListResponse(
 function reportedInputModalities(architecture: unknown): string[] | undefined {
   const input = (architecture as Record<string, unknown> | null | undefined)?.input_modalities;
   if (!Array.isArray(input) || input.length === 0) return undefined;
-  return input.every((modality) => typeof modality === "string") ? input : undefined;
+  if (!input.every((modality) => typeof modality === "string")) return undefined;
+  // OpenCode only knows PDFs as `pdf` and refuses them for a model that lists OpenRouter's `file`.
+  // https://github.com/logancyang/obsidian-copilot/issues/4824
+  return input.map((modality) => (modality === "file" ? "pdf" : modality));
 }
