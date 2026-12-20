@@ -52,6 +52,36 @@ describe("toolSummaries", () => {
       expect(s.outcome(t)).toMatch(/tokens$/);
     });
 
+    it("falls back to the generic summary for a vendor name that names an inherited Object member, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      // vendorToolName is an open string, and the summary table is a plain object: a restored
+      // sidecar naming "constructor" would otherwise hand the card an inherited Object member
+      // as its summary, and the card would crash calling a method on it.
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      for (const key of ["constructor", "toString", "__proto__"]) {
+        const t = tool({ vendorToolName: key, title: "run the thing" });
+        const s = lookupToolSummary(t);
+        expect(typeof s.collapsedLine).toBe("function");
+        expect(() => s.collapsedLine(t, CTX)).not.toThrow();
+      }
+    });
+
+    it("falls back to the generic summary for a tool kind that names an inherited Object member, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      // toolKind is validated when a sidecar is parsed, but the ACP wire path carries it
+      // here unvalidated (the protocol SDK widens the kind union with plain string), so
+      // the part below is what a live session can deliver even though the app's types
+      // call the field a closed union.
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      for (const key of ["constructor", "toString", "valueOf", "__proto__"]) {
+        const t = tool({
+          toolKind: key as unknown as ToolCallPart["toolKind"],
+          title: "run the thing",
+        });
+        const s = lookupToolSummary(t);
+        expect(typeof s.collapsedLine).toBe("function");
+        expect(() => s.collapsedLine(t, CTX)).not.toThrow();
+      }
+    });
+
     it("names a read file by its file name and keeps the vault path as the link target", () => {
       const t = tool({
         vendorToolName: "Read",

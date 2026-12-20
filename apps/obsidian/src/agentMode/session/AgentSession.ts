@@ -286,6 +286,11 @@ export class AgentSession implements ChatStateHost, ChatView {
   private readonly tasks = new Map<string, AgentTask>();
   private taskList: readonly AgentTask[] = EMPTY_TASKS;
   private readonly taskContent = new Map<string, AgentMessageStore>();
+  // In-flight end-of-task file captures: endTask launches the capture without awaiting it, so
+  // a close must wait for them before it drains the autosave state, or the capture's late
+  // change notifies an empty listener set and never saves.
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
+  private readonly pendingTaskFileCaptures = new Set<Promise<void>>();
   // Bumped on every task notification, so the save signature can tell "task store changed" even
   // when the change is metadata-only (model, output file) or invisible to a content fingerprint.
   // https://github.com/logancyang/obsidian-copilot/issues/5067
@@ -1137,6 +1142,18 @@ export class AgentSession implements ChatStateHost, ChatView {
     return this.taskRevision;
   }
 
+  // A close waits for in-flight end-of-task file captures before it drains the autosave
+  // state: endTask launches the capture without awaiting it, and the capture's late change
+  // must still reach a save, or a chat closed mid-capture loses the file-change snapshots
+  // its reopened card would restore.
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
+  whenTaskFileCapturesDrain(): Promise<void> {
+    const pending = [...this.pendingTaskFileCaptures];
+    return pending.length === 0
+      ? Promise.resolve()
+      : Promise.allSettled(pending).then(() => undefined);
+  }
+
   // A lossless snapshot of the whole task store for persistence: every task's metadata plus each
   // subagent's rendered transcript, so a restored card expands to the same content it had live.
   // Task cards are live-session state otherwise; they vanish on chat reload.
@@ -1706,7 +1723,11 @@ export class AgentSession implements ChatStateHost, ChatView {
     if (contentId) content?.stopToolCalls(contentId, EMPTY_TOOL_CALL_IDS);
     this.endUnstartedTasks();
     this.publishTasks();
-    void this.finalizeTaskFileChanges(task.toolCallId);
+    // Tracked so a close can wait for the capture: its late change must still reach a save.
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    const capture = this.finalizeTaskFileChanges(task.toolCallId);
+    this.pendingTaskFileCaptures.add(capture);
+    void capture.finally(() => this.pendingTaskFileCaptures.delete(capture));
   }
 
   private async finalizeTaskFileChanges(toolCallId: string): Promise<void> {

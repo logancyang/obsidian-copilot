@@ -47,6 +47,24 @@ const TOOL_STATUSES: readonly string[] = [
   "cancelled",
 ];
 
+// Mirrors AgentToolKind (types.ts). The restored card's summary and icon tables are keyed by
+// this union, and a lookup through a plain object resolves inherited members ("constructor"
+// and friends) for a kind outside it, handing the card an inherited function as its summary.
+// The union is closed, so an unknown kind is rejected like any other wrong-typed field.
+// https://github.com/logancyang/obsidian-copilot/issues/5067
+const TOOL_KINDS: readonly string[] = [
+  "read",
+  "edit",
+  "delete",
+  "move",
+  "search",
+  "execute",
+  "think",
+  "fetch",
+  "switch_mode",
+  "other",
+];
+
 // Mirrors TurnFileChange["status"] (types.ts). FilesChangedCard sorts rows by path and sums
 // additions/deletions, so an entry outside this contract would crash the restored task view;
 // it is rejected like any other malformed shape.
@@ -206,6 +224,14 @@ export function parseTaskState(json: string): PersistedTaskState | null {
               // the declared contracts, so these checks never reject our own snapshot.
               // https://github.com/logancyang/obsidian-copilot/issues/5067
               if (part.vendorToolName !== undefined && typeof part.vendorToolName !== "string")
+                return null;
+              // A toolKind outside the union resolves to an inherited Object member through the
+              // plain-object summary and icon tables, so it is refused like any wrong-typed field.
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
+              if (
+                part.toolKind !== undefined &&
+                (typeof part.toolKind !== "string" || !TOOL_KINDS.includes(part.toolKind))
+              )
                 return null;
               if (part.userResponse !== undefined && typeof part.userResponse !== "string")
                 return null;

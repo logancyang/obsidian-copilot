@@ -48,10 +48,13 @@ const KIND_ICONS: Record<string, LucideIcon> = {
 };
 
 export function pickToolIcon(opts: { vendorToolName?: string; toolKind?: string }): LucideIcon {
-  if (opts.vendorToolName && VENDOR_ICONS[opts.vendorToolName]) {
+  // Both names are open strings at this seam, so the table lookups check own keys only: an
+  // inherited Object member ("constructor" and friends) would be returned as an icon.
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
+  if (opts.vendorToolName && Object.hasOwn(VENDOR_ICONS, opts.vendorToolName)) {
     return VENDOR_ICONS[opts.vendorToolName];
   }
-  if (opts.toolKind && KIND_ICONS[opts.toolKind]) {
+  if (opts.toolKind && Object.hasOwn(KIND_ICONS, opts.toolKind)) {
     return KIND_ICONS[opts.toolKind];
   }
   return Hammer;

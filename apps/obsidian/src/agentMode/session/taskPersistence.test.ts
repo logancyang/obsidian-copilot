@@ -9,6 +9,7 @@ import {
   TASK_STATE_VERSION,
   type PersistedTaskState,
 } from "./taskPersistence";
+import type { AgentToolKind } from "./types";
 
 // These tests cover the pure half of the fix: the snapshot format, the sidecar path, and
 // defensive parsing of untrusted note-adjacent JSON. The full round trip from a live
@@ -477,6 +478,67 @@ describe("taskPersistence", () => {
       const parsed = parseTaskState(json);
       expect(parsed).not.toBeNull();
       expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
+    });
+
+    it("rejects a tool_call whose toolKind names something outside the union the card's tables are keyed by, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const withToolCall = (part: Record<string, unknown>): string =>
+        JSON.stringify({
+          ...state,
+          taskContent: {
+            "tool-agent": [
+              {
+                ...state.taskContent["tool-agent"][0],
+                parts: [{ kind: "tool_call", id: "t1", title: "x", status: "completed", ...part }],
+              },
+            ],
+          },
+        });
+
+      // The summary and icon tables are plain objects: a kind outside AgentToolKind such as
+      // "constructor" resolves to an inherited Object member through them, and the card
+      // would call a method on that member and crash instead of degrading to "no task cards".
+      // https://github.com/logancyang/obsidian-copilot/issues/5067
+      expect(parseTaskState(withToolCall({ toolKind: "constructor" }))).toBeNull();
+      expect(parseTaskState(withToolCall({ toolKind: "toString" }))).toBeNull();
+      expect(parseTaskState(withToolCall({ toolKind: "__proto__" }))).toBeNull();
+      expect(parseTaskState(withToolCall({ toolKind: "reads" }))).toBeNull();
+      expect(parseTaskState(withToolCall({ toolKind: 7 }))).toBeNull();
+    });
+
+    it("accepts every tool kind the union declares, so the union check does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {
+      const state = sampleState();
+      const kinds: AgentToolKind[] = [
+        "read",
+        "edit",
+        "delete",
+        "move",
+        "search",
+        "execute",
+        "think",
+        "fetch",
+        "switch_mode",
+        "other",
+      ];
+      for (const kind of kinds) {
+        const part = {
+          kind: "tool_call",
+          id: "t1",
+          title: "Count",
+          status: "completed",
+          toolKind: kind,
+        };
+        const parsed = parseTaskState(
+          JSON.stringify({
+            ...state,
+            taskContent: {
+              "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts: [part] }],
+            },
+          })
+        );
+        expect(parsed).not.toBeNull();
+        expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
+      }
     });
 
     it("accepts the writer's tool_call fields, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5067", () => {

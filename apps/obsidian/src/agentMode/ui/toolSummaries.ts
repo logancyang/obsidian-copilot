@@ -44,13 +44,20 @@ function selectToolSummary(part: ToolCallPart): ToolSummary {
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/41
   if (part.userResponse) return USER_RESPONSE_SUMMARY;
   if (isSubagentTask(part)) return TASK_SUMMARY;
-  if (part.vendorToolName) {
-    const v = VENDOR_SUMMARIES[part.vendorToolName];
-    if (v) return v;
+  // vendorToolName is an open string (each vendor names its own tools), so the table lookup
+  // checks own keys only: a restored sidecar naming "constructor" would otherwise hand the
+  // card an inherited Object member as its summary.
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
+  if (part.vendorToolName && Object.hasOwn(VENDOR_SUMMARIES, part.vendorToolName)) {
+    return VENDOR_SUMMARIES[part.vendorToolName];
   }
-  if (part.toolKind) {
-    const k = KIND_SUMMARIES[part.toolKind];
-    if (k) return k;
+  // toolKind is validated when a sidecar is parsed, but the ACP wire path carries it
+  // here unvalidated (the protocol SDK widens the kind union with plain string), so a
+  // kind naming "constructor" would otherwise resolve an inherited Object member as
+  // the card's summary. Own keys only, the rule the vendor lookup above follows.
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
+  if (part.toolKind && Object.hasOwn(KIND_SUMMARIES, part.toolKind)) {
+    return KIND_SUMMARIES[part.toolKind];
   }
   return GENERIC_SUMMARY;
 }

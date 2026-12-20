@@ -2986,6 +2986,11 @@ export class AgentSessionManager {
   }
 
   private async drainAutoSave(session: AgentSession): Promise<void> {
+    // endTask launches a task's file capture without awaiting it, so a chat can close while
+    // the capture is still reading the vault; wait for in-flight captures before the state
+    // drains, or the save their late change schedules is abandoned with the session.
+    // https://github.com/logancyang/obsidian-copilot/issues/5067
+    await session.whenTaskFileCapturesDrain();
     const state = this.sessionState.get(session.internalId);
     if (state?.indexTimer) {
       window.clearTimeout(state.indexTimer);

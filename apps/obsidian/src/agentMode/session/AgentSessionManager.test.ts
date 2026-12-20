@@ -212,6 +212,7 @@ interface MockSessionTestHandle {
   setPendingPermissionCount(count: number): void;
   setQueuedPromptCount(count: number): void;
   holdReplyClose(): () => void;
+  holdTaskFileCaptures(): () => void;
   setModel(current: { baseModelId: string; effort: string | null }): void;
   sendPrompt(): void;
   disconnect(): void;
@@ -250,6 +251,9 @@ function makeMockSession(overrides: {
   let queuedPrompts: unknown[] = [];
   let modelState: unknown = null;
   let replyClosed = Promise.resolve();
+  // Controllable in-flight task-file-capture drain for the close-ordering tests.
+  // https://github.com/logancyang/obsidian-copilot/issues/5067
+  let taskFileCaptureDrain: Promise<void> = Promise.resolve();
   // Controllable task-store snapshot for the persistence wiring tests.
   // https://github.com/logancyang/obsidian-copilot/issues/5067
   let taskState: PersistedTaskState = { version: 1, tasks: [], taskContent: {} };
@@ -275,6 +279,7 @@ function makeMockSession(overrides: {
     getStatus: () => status,
     sendPrompt: () => ({ userMessageId: "accepted", turn: Promise.resolve("end_turn") }),
     whenReplyClosed: () => replyClosed,
+    whenTaskFileCapturesDrain: () => taskFileCaptureDrain,
     store: { getDisplayMessages: () => displayMessages },
     cancel: mockSessionCancel,
     backend: overrides.backend,
@@ -357,6 +362,14 @@ function makeMockSession(overrides: {
       let close!: () => void;
       replyClosed = new Promise((resolve) => (close = resolve));
       return close;
+    },
+    holdTaskFileCaptures: () => {
+      let release!: () => void;
+      taskFileCaptureDrain = new Promise<void>((resolve) => (release = resolve));
+      return () => {
+        taskFileCaptureDrain = Promise.resolve();
+        release();
+      };
     },
     setTaskStatuses: (statuses, kinds = []) => {
       tasks = statuses.map((taskStatus, i) => ({
@@ -2943,6 +2956,31 @@ describe("AgentSessionManager", () => {
         await closing;
         expect(closed).toBe(true);
         expect(events).toEqual(["write-started", "write-settled", "close-done"]);
+      });
+
+      it("close waits for an in-flight task file capture before it ends the session, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+        const { mgr } = sidecarSaveFixture();
+        const session = await mgr.createSession();
+        // The capture is held from the start, the way a vault read held across a close
+        // would be: close cannot resolve while the drain waits for it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        const release = getSessionTestHandle(session).holdTaskFileCaptures();
+        let closed = false;
+        const closing = mgr.closeSession(session.internalId).then(() => {
+          closed = true;
+        });
+        // Run the close chain to exhaustion while the capture is held: if close does not
+        // consult the capture drain, its chain completes within the bound and the loop
+        // exits with closed === true, which the assertion below fails. The hold binds
+        // close only if the drain waits for it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5067
+        for (let i = 0; i < 500 && !closed; i++) await Promise.resolve();
+        expect(closed).toBe(false);
+        expect(mockSessionDispose).not.toHaveBeenCalled();
+        release();
+        await closing;
+        expect(closed).toBe(true);
+        await mgr.shutdown();
       });
     });
 

@@ -3861,6 +3861,70 @@ describe("AgentSession", () => {
             await waitFor(() => expect(chat.subagentChanges()).toEqual(["notes/b.md"]));
             expect(fileChangesOf(chat.session)).toBeUndefined();
           });
+
+          describe("whenTaskFileCapturesDrain()", () => {
+            it("holds the drain until an in-flight end-of-task capture lands, so a close cannot pass it, for https://github.com/logancyang/obsidian-copilot/issues/5067", async () => {
+              const vault = makeVault({ "notes/b.md": "b\n" });
+              // Hold every vault read from here on: the announce-time snapshot and the
+              // finalize's after-read both stay pending, which keeps the capture in flight
+              // exactly the way a slow vault read would across a close.
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
+              let releaseRead!: () => void;
+              const readGate = new Promise<void>((resolve) => (releaseRead = resolve));
+              const baseRead = vault.adapter.read.bind(vault.adapter);
+              vault.adapter.read = jest.fn((path: string) =>
+                Promise.resolve(baseRead(path)).then((text: string) => readGate.then(() => text))
+              );
+              const chat = liveChat(vault.app);
+              const { turn: launch } = await chat.send("start a subagent that rewrites b");
+              chat.run("launch", [
+                AGENT_CARD,
+                SUBAGENT_STARTED,
+                fromSubagent(editCall("subagent-edit", "/vault/notes/b.md")),
+              ]);
+              vault.files.set("notes/b.md", "B\n");
+              chat.endRun("launch");
+              await launch;
+
+              const taskChanges = jest.fn();
+              chat.session.subscribe({
+                onMessagesChanged: () => {},
+                onStatusChanged: () => {},
+                onTasksChanged: taskChanges,
+              });
+              chat.mock.emitUpdate({
+                sessionUpdate: "task_ended",
+                taskId: "task-1",
+                status: "completed",
+              });
+              // The task's end itself notifies; this count is the baseline the capture's own
+              // notify grows past.
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
+              const changesBeforeCapture = taskChanges.mock.calls.length;
+
+              let drained = false;
+              void chat.session.whenTaskFileCapturesDrain().then(() => {
+                drained = true;
+              });
+              // Run the drain to exhaustion while the capture is held: if the drain does
+              // not wait for the capture, it settles within the bound and drained flips,
+              // which the assertion below fails. The hold binds the drain only if it
+              // waits for the capture.
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
+              for (let i = 0; i < 500 && !drained; i++) await Promise.resolve();
+              expect(drained).toBe(false);
+
+              releaseRead();
+              await chat.session.whenTaskFileCapturesDrain();
+              expect(drained).toBe(true);
+              // The capture's change reached the store and its notify fired only after the
+              // gate released: a close that passed the capture would have torn the session
+              // down before this point, and the change would never have been saved.
+              // https://github.com/logancyang/obsidian-copilot/issues/5067
+              expect(chat.subagentChanges()).toEqual(["notes/b.md"]);
+              expect(taskChanges.mock.calls.length).toBeGreaterThan(changesBeforeCapture);
+            });
+          });
         });
       });
     });
