@@ -1,4 +1,4 @@
-# Troubleshooting Copilot V4
+# Troubleshooting and FAQ
 
 Start in **Settings → Copilot → Basic → Agents** and check the status beside the agent you want to use.
 
@@ -43,7 +43,7 @@ Copilot connects through `codex-acp`, not the `codex` executable alone. Manual i
 
 You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
 
-See [Getting Started](getting-started.md) for the complete setup flow and [Windows setup for Copilot Chat](agent-mode-windows-setup.md) for Windows-specific commands.
+See [Getting started](getting-started.md) for the complete setup flow and [Windows setup for Copilot Chat](agent-mode-windows-setup.md) for Windows-specific commands.
 
 ## Models, licenses, and API keys
 
@@ -81,7 +81,7 @@ In **Settings → Copilot → Skills**, confirm the skill has a valid `SKILL.md`
 
 On Windows, **Turn on Windows Developer Mode to share skills with your agents** means you must enable **Settings → Privacy & security → For developers → Developer Mode** (or run Obsidian as administrator), then toggle again. The same repair works when vault sync replaces a link.
 
-Learn more in [Skills across agents](agent-mode-and-tools.md#skills-across-agents).
+Learn more in [Skills across agents](skills.md).
 
 ### A connector shows Needs login or Couldn't reach
 
@@ -160,11 +160,25 @@ That deletion covers the uploaded copy only. The zip on your own computer is you
 - **Closing the dialog does not stop an upload.** It finishes in the background; when it lands, a notice shows the report ID and a link to the issue page, and the zip stays where it was.
 - **If uploads are turned away because too many were sent recently,** wait a while and try again, or file it by hand. On a shared or office network it may not have been your own uploads that used up the limit.
 
+### Choose what Copilot records
+
+These are under **Settings → Copilot → Advanced → Debugging & support**:
+
+- **Agent activity log** (on) records messages between Copilot and the agent, so a report has recent activity. It stays on this device, outside your vault, and can contain prompts and note text. Turn it off to stop.
+- **Debug mode** (off) logs chat activity to the developer console and selects the chat log when you report an issue.
+- **Offer feedback reports in Copilot Chat** (on) lets Copilot draft a report when something goes wrong. Nothing is sent unless you press **Report**.
+
 ### Collecting logs by hand
 
 Run **Copilot: Open Copilot log file** from the command palette to save the Copilot log into your vault as a note and open it. The agent activity log can be opened or cleared under **Advanced → Debugging & support → Agent activity log**.
 
 Logs and screenshots can contain prompts, note contents, paths, and tool inputs. Review them before attaching anything to a public issue.
+
+## Reset settings
+
+Click **Reset settings** at the top of **Settings → Copilot** to go back to the defaults. Copilot keeps your license, API keys, providers that have a key, and connectors. Turn your models on again under **Basic → Agents** if they're missing.
+
+Your notes, chats, commands, skills and `AGENTS.md` stay as they are.
 
 ## What works on mobile?
 
@@ -172,8 +186,8 @@ Copilot Chat, including OpenCode, Claude, Codex, Projects, Skill execution, and 
 
 ## Related
 
-- [Getting Started](getting-started.md)
+- [Getting started](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Context and Mentions](context-and-mentions.md)
-- [Copilot Settings](settings.md)
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
+- [Set up your agents](agents.md)
+- [Plans and privacy](copilot-plus-and-self-host.md)

@@ -8,30 +8,32 @@ For a fast question or rewrite while you are editing, use **Quick Ask** instead.
 
 Commands appear when you type `/` in Quick Chat or Copilot Chat. Skills appear only in Copilot Chat. You can also run saved commands from the editor or command palette.
 
-| Use                 | Best for                                                                     | Managed in                                              |
-| ------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **Copilot command** | A short, repeatable prompt with optional note variables                      | [**Settings → Copilot → Command**](settings.md#command) |
-| **Skill**           | A reusable agent workflow that can include instructions and supporting files | [**Settings → Copilot → Skills**](settings.md#skills)   |
+| Use                 | Best for                                                                     | Managed in                                   |
+| ------------------- | ---------------------------------------------------------------------------- | -------------------------------------------- |
+| **Copilot command** | A short, repeatable prompt with optional note variables                      | **Settings → Copilot → Commands**            |
+| **Skill**           | A reusable agent workflow that can include instructions and supporting files | [**Settings → Copilot → Skills**](skills.md) |
 
 Skills can be shared with OpenCode, Claude, and Codex. Commands stay inside Copilot and also work from the editor and Obsidian command palette. If a command and skill have the same name, the skill takes the slash-menu spot.
 
 ## Create a command
 
-1. Open [**Settings → Copilot → Command**](settings.md#command).
+1. Open **Settings → Copilot → Commands**.
 2. Click **Add command**.
 3. Enter a **Name** and **Prompt**.
 4. Optionally choose **Model (optional)**, **Show in context menu**, and **Show in slash menu**.
 5. Click **Save**.
 
-Choose **Default model** to use **Default quick command model** from **Settings → Copilot → Command**. A command-specific model applies to editor and command-palette runs. A slash run uses the model selected for that Quick Chat or Copilot Chat.
+Choose **Default model** to use **Default quick command model** from **Settings → Copilot → Commands**. A command-specific model applies to editor and command-palette runs. A slash run uses the model selected for that Quick Chat or Copilot Chat.
 
-If a saved command’s selected model or the shared default is unavailable, configure it in **Settings → Copilot → Command**, then rerun the command. Copilot does not substitute your chat model or another enabled model, and changing the popup picker does not retry the original command. Quick Ask and Quick Command keep your unsent input while you choose a model.
+If a saved command’s selected model or the shared default is unavailable, configure it in **Settings → Copilot → Commands**, then rerun the command. Copilot does not substitute your chat model or another enabled model, and changing the popup picker does not retry the original command. Quick Ask and Quick Command keep your unsent input while you choose a model.
 
-Use **Generate defaults** for a starter set. You can edit, duplicate, delete, or drag commands to reorder them. **Command sort order** controls their order in the slash menu.
+Use **Generate defaults** for a starter set. In the list, you can edit, duplicate, delete, or drag commands, and choose whether each one shows in the **Right-click** menu and the **Slash menu**.
+
+**Command sort order** sets the order in the slash menu: **Recency** by last use, **Alphabetical** by name, or **Manual** to follow the order you drag them into.
 
 ### Add note context to a prompt
 
-With **Command templating** enabled, these variables add vault context:
+With **Command templating** on, these variables add vault context. Turn it off to send braces exactly as written.
 
 | Variable           | Adds                                                       |
 | ------------------ | ---------------------------------------------------------- |
@@ -67,7 +69,7 @@ Editor and command-palette runs open a result panel. You can refine the result, 
 3. Ask your question. Use the model picker if needed, and enable **Note** to include the full active note.
 4. Use **Copy to clipboard**, **Insert at cursor**, or **Replace selection** on the answer. You can continue with follow-up questions in the same panel.
 
-Quick Ask is an inline panel, not a chat in Copilot Chat or the full Quick Chat view. It uses a Copilot-hosted or [BYOK](settings.md#byok) Quick Chat model, not the model selected in Copilot Chat. It starts with **Default quick command model**, shared with **Trigger quick command** and saved commands set to **Default model**. Model changes in either popup apply only to that run; change the shared default in **Settings → Copilot → Command**. The **Note** choice is remembered and shared.
+Quick Ask is an inline panel, not a chat in Copilot Chat or the full Quick Chat view. It uses a Copilot-hosted or [BYOK](llm-providers.md#bring-your-own-key-byok) Quick Chat model, not the model selected in Copilot Chat. It starts with **Default quick command model**, shared with **Trigger quick command** and saved commands set to **Default model**. Model changes in either popup apply only to that run; change the shared default in **Settings → Copilot → Commands**. The **Note** choice is remembered and shared.
 
 Quick Ask is unavailable in Source mode. **Replace selection** appears only when text was selected and stays available only while Copilot can safely identify the original text in the same note and editor pane.
 
@@ -79,7 +81,7 @@ Quick Command is also unavailable in Source mode.
 
 ## Where commands are stored
 
-Each command is a Markdown file in `<Copilot folder>/copilot-custom-prompts/`. The filename is the command name, and Copilot keeps file changes and the **Commands** settings tab in sync. Change the root under [**Settings → Copilot → Basic → Copilot folder location**](settings.md#basic).
+Each command is a Markdown file in `<Copilot folder>/copilot-custom-prompts/`. The filename is the command name, and Copilot keeps file changes and the **Commands** settings tab in sync. You can [change the Copilot folder](saved-chats.md#change-the-copilot-folder).
 
 When updating from older command settings, Copilot migrates supported commands to these files. If a name cannot be migrated, Copilot keeps it under the `unsupported/` subfolder and shows a startup notice.
 
@@ -87,4 +89,4 @@ When updating from older command settings, Copilot migrates supported commands t
 
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Context and Mentions](context-and-mentions.md)
-- [Getting Started](getting-started.md)
+- [Getting started](getting-started.md)

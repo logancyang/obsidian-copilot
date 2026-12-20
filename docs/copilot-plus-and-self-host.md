@@ -1,4 +1,4 @@
-# Copilot Plans, Privacy, and Self-Hosting
+# Plans and privacy
 
 Copilot Chat is free. You can use it with your own API keys, local models, a Claude Code subscription, or a ChatGPT plan through Codex. A Copilot paid plan is optional and adds managed models or services when you do not want to assemble everything yourself.
 
@@ -105,34 +105,20 @@ The [privacy policy](https://www.obsidiancopilot.com/en/privacy) describes how C
 
 ## Self-Host Mode is a guide, not a firewall
 
-Supporter and eligible legacy licenses can open **Settings → Copilot → Self-Host** and enable **Self-Host Mode**.
-
-When it is on, Copilot:
-
-- Lets you supply Firecrawl, Perplexity, Parallel, or Exa credentials for web search.
-- With OpenCode selected, routes Copilot Chat web searches through that selected provider while keeping its API key inside Obsidian. This does not require Obsidian's command line interface.
-- Disables OpenCode's native web-search and web-fetch tools so they cannot bypass the selected route. Full-page fetching through OpenCode is unavailable until the self-host providers share a supported fetch interface.
-- Lets you supply a Supadata key for YouTube transcripts.
-- Directs you to BYOK for local or self-hosted model endpoints.
-- Flags and sorts cloud agents and models below local or self-hosted choices.
-
-It does not disable the cloud. Claude, Codex, Copilot-hosted models, cloud BYOK providers, Firecrawl, Perplexity, Parallel, Exa, and Supadata can still send data to their services when you select them. The warnings make those routes visible so you can decide.
-
-You do not need Self-Host Mode to use a local BYOK model or local Miyo. Those are available independently.
+Self-Host Mode lets you use your own search provider and puts local models first. It doesn't block cloud services. See [Self-Host Mode](self-host.md).
 
 ## Add or change a license
 
 1. Open **Settings → Copilot → Basic**.
 2. Paste your license key under **Copilot license**.
 3. Select **Apply**.
-4. Review the hosted models enabled under **Basic → Agents → OpenCode** and **Basic → Agents → Quick Chat**.
+4. Choose which [premium models](premium-models.md#add-or-hide-models) to show.
 
 Use the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard) for current plan, allowance, and credit details. Removing a Copilot license does not remove your BYOK providers or vendor subscriptions.
 
 ## Related
 
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Model Sources and BYOK](llm-providers.md)
+- [API keys and local models](llm-providers.md)
 - [Miyo: Local-First Search and AI Ownership](vault-search-and-indexing.md)
-- [Settings: Basic](settings.md#basic)
-- [Settings: Self-Host](settings.md#self-host)
+- [Self-Host Mode](self-host.md)

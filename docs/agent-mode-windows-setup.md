@@ -4,7 +4,7 @@ Copilot Chat runs in the Obsidian desktop app. On Windows, start with **OpenCode
 
 ## 1. Install OpenCode with Copilot
 
-1. Open [**Settings → Copilot → Basic → Agents**](settings.md#basic).
+1. Open **Settings → Copilot → Basic → Agents**.
 2. Open the **OpenCode** tab.
 3. Open **Configure**, choose **Managed by Copilot**, then select **Download & install**. Copilot downloads and manages the Windows executable outside your vault.
 4. When the status shows **Ready**, choose a **Default model** and set **Default agent** to **OpenCode**.
@@ -35,7 +35,7 @@ Copilot uses Claude Code's credentials. Do not add an Anthropic API key to this 
 
 ## 3. Connect Codex
 
-For manual installations, the Codex backend needs a supported `@agentclientprotocol/codex-acp` adapter, which includes a compatible Codex CLI. Copilot checks compatibility in **Configure**. Managed downloads use Windows `tar.exe` to extract ZIP files. See [Codex installation details](agent-mode-and-tools.md#codex).
+For manual installations, the Codex backend needs a supported `@agentclientprotocol/codex-acp` adapter, which includes a compatible Codex CLI. Copilot checks compatibility in **Configure**. Managed downloads use Windows `tar.exe` to extract ZIP files. See [Codex installation details](agents.md#codex).
 
 1. Open **Settings → Copilot → Basic → Agents → Codex** and select **Configure**.
 2. Under **Managed by Copilot**, choose **Download & install**. Copilot downloads a verified native adapter and its Codex runtime. You do not need Node.js or npm.
@@ -46,7 +46,7 @@ You can also choose **Sign in to Codex** on the chat's status card. For terminal
 
 ## Share Skills across agents
 
-Open [**Settings → Copilot → Skills**](settings.md#skills) and toggle the OpenCode, Claude, or Codex icons for each Skill. Copilot keeps one shared copy and creates folder links into `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/`.
+Open [**Settings → Copilot → Skills**](skills.md) and toggle the OpenCode, Claude, or Codex icons for each Skill. Copilot keeps one shared copy and creates folder links into `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/`.
 
 Windows may block creation of these links. Enable **Windows Settings → Privacy & security → For developers → Developer Mode**, or run Obsidian with administrator access, then toggle the affected agent off and on in the **Skills** tab.
 
