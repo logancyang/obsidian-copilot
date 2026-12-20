@@ -1211,6 +1211,31 @@ describe("TurnTracker", () => {
         expect(tracker.resolveContentTarget("m2")).toBe(nextReply);
       });
 
+      it("https://github.com/logancyang/obsidian-copilot/issues/4904 routes a message that starts after the turn ended to that turn's reply, and keeps it there once a new reply opens", async () => {
+        const { tracker } = setup();
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+        tracker.resolveContentTarget("promise");
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+        await outcome;
+
+        expect(tracker.resolveContentTarget("subagent-answer")).toBe(replyId);
+
+        const nextReply = tracker.openReply();
+        expect(tracker.resolveContentTarget("subagent-answer")).toBe(replyId);
+        expect(tracker.resolveContentTarget("next-answer")).toBe(nextReply);
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4904 drops a message that starts after the user stopped the turn", async () => {
+        const { tracker } = setup();
+        const { turnSend } = runningTurn(tracker, "p1", "t1");
+        tracker.stop(false);
+        tracker.endTurn({ turnId: "t1", stopReason: "cancelled" });
+        tracker.endSend(turnSend.signal);
+        await tracker.whenReplyClosed();
+
+        expect(tracker.resolveContentTarget("subagent-answer")).toBeNull();
+      });
+
       it("drops content while a Stop is in progress and later content of a message Stop cut off", () => {
         const { tracker } = setup();
         const { turnSend } = runningTurn(tracker, "p1", "t1");
@@ -1282,6 +1307,15 @@ describe("TurnTracker", () => {
       it("routes an update without an earlier owner to the open reply", () => {
         const { tracker } = setup();
         const replyId = tracker.openReply();
+
+        expect(tracker.resolveToolTarget(undefined)).toBe(replyId);
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4904 routes a tool call that starts after the turn ended to that turn's reply", async () => {
+        const { tracker } = setup();
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+        await outcome;
 
         expect(tracker.resolveToolTarget(undefined)).toBe(replyId);
       });
