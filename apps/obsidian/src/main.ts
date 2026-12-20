@@ -900,30 +900,23 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     void this.processText(editor, eventType, eventSubtype);
   }
 
-  emitChatIsVisible(viewType: typeof CHAT_VIEWTYPE | typeof CHAT_AGENT_VIEWTYPE = CHAT_VIEWTYPE) {
+  emitChatIsVisible() {
     const view = this.app.workspace
-      .getLeavesOfType(viewType)
+      .getLeavesOfType(CHAT_VIEWTYPE)
       .map((leaf) => leaf.view)
-      .find(
-        (v): v is CopilotView | InstanceType<NonNullable<typeof this.CopilotAgentView>> =>
-          v instanceof CopilotView || this.isCopilotAgentView(v)
-      );
-
-    if (view) {
-      view.eventTarget.dispatchEvent(new CustomEvent(EVENT_NAMES.CHAT_IS_VISIBLE));
-    }
+      .find((v) => v instanceof CopilotView);
+    view?.eventTarget.dispatchEvent(new CustomEvent(EVENT_NAMES.CHAT_IS_VISIBLE));
   }
 
   initActiveLeafChangeHandler() {
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
-        if (!leaf) {
-          return;
-        }
-        const activeViewType = leaf.getViewState().type;
-        if (activeViewType === CHAT_VIEWTYPE || activeViewType === CHAT_AGENT_VIEWTYPE) {
-          this.emitChatIsVisible(activeViewType);
-        }
+        const view = leaf?.view;
+        if (!(view instanceof CopilotView || this.isCopilotAgentView(view))) return;
+        // Focusing the input while the mouse is held down in the chat cancels the text selection being dragged.
+        // https://github.com/logancyang/obsidian-copilot/issues/4667
+        if (view.containerEl.matches(":active")) return;
+        view.eventTarget.dispatchEvent(new CustomEvent(EVENT_NAMES.CHAT_IS_VISIBLE));
       })
     );
   }

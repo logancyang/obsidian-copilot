@@ -621,27 +621,64 @@ describe("main", () => {
     });
 
     describe("initActiveLeafChangeHandler()", () => {
-      function activate(viewType: string) {
+      class AgentView {}
+
+      function chatPane(prototype: object, pressed = false) {
+        const eventTarget = new EventTarget();
+        const focusInput = jest.fn();
+        eventTarget.addEventListener(EVENT_NAMES.CHAT_IS_VISIBLE, focusInput);
+        const containerEl = { matches: (selector: string) => pressed && selector === ":active" };
+        const view = Object.assign(Object.create(prototype) as object, {
+          eventTarget,
+          containerEl,
+        });
+        return { leaf: { view }, focusInput };
+      }
+
+      function activate(leaf: unknown, openLeaves = [leaf]) {
         const plugin = createPluginUnderTest([]);
         let onLeafChange: (leaf: unknown) => void = () => {};
         Object.assign(plugin, {
+          CopilotAgentView: AgentView,
           registerEvent: jest.fn(),
           app: {
             workspace: {
+              getLeavesOfType: () => openLeaves,
               on: (_name: string, handler: (leaf: unknown) => void) => (onLeafChange = handler),
             },
           },
         });
-        const emitChatIsVisible = jest.spyOn(plugin, "emitChatIsVisible").mockImplementation();
         plugin.initActiveLeafChangeHandler();
-        onLeafChange({ getViewState: () => ({ type: viewType }) });
-        return emitChatIsVisible;
+        onLeafChange(leaf);
       }
 
-      it("focuses the chat input when a chat becomes the active tab, and nothing for other tabs", () => {
-        expect(activate(CHAT_AGENT_VIEWTYPE)).toHaveBeenCalledWith(CHAT_AGENT_VIEWTYPE);
-        expect(activate(CHAT_VIEWTYPE)).toHaveBeenCalledWith(CHAT_VIEWTYPE);
-        expect(activate("markdown")).not.toHaveBeenCalled();
+      it("focuses the chat input when a chat becomes the active tab", () => {
+        for (const prototype of [AgentView.prototype, CopilotView.prototype]) {
+          const pane = chatPane(prototype);
+          activate(pane.leaf);
+          expect(pane.focusInput).toHaveBeenCalledTimes(1);
+        }
+      });
+
+      it("does nothing when another tab, or none, becomes active", () => {
+        const chat = chatPane(AgentView.prototype);
+        activate({ view: {} }, [chat.leaf]);
+        activate(null, [chat.leaf]);
+        expect(chat.focusInput).not.toHaveBeenCalled();
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4667 focuses the input of the pane that became active when the chat is open in two panes", () => {
+        const upper = chatPane(AgentView.prototype);
+        const lower = chatPane(AgentView.prototype);
+        activate(lower.leaf, [upper.leaf, lower.leaf]);
+        expect(lower.focusInput).toHaveBeenCalledTimes(1);
+        expect(upper.focusInput).not.toHaveBeenCalled();
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4667 leaves the focus alone while the mouse is held down in the chat, so text can be dragged over", () => {
+        const pane = chatPane(AgentView.prototype, true);
+        activate(pane.leaf);
+        expect(pane.focusInput).not.toHaveBeenCalled();
       });
     });
 
