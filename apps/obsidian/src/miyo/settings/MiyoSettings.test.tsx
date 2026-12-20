@@ -41,12 +41,15 @@ const mockProbeUrls: Array<string | undefined> = [];
 let mockRegistrationGate: Promise<"registered"> | null = null;
 let mockRegistration: "registered" | "unregistered" | "error" = "registered";
 const addFolderBodies: unknown[] = [];
+const mockCheckedFolders: string[] = [];
 let expireLifecycleBeforeAddRequest = false;
 let addFolderError: Error | null = null;
 let mockFolders: Array<{ path: string; origin?: string }> = [];
 let mockListFoldersError: Error | null = null;
 const mockListedBaseUrls: string[] = [];
 jest.mock("@/miyo/MiyoClient", () => ({
+  MiyoRequestError:
+    jest.requireActual<typeof import("@/miyo/MiyoClient")>("@/miyo/MiyoClient").MiyoRequestError,
   MiyoClient: class {
     resolveBaseUrl = async (url?: string) => url || "http://127.0.0.1:8742";
     listFolders = async (baseUrl: string) => {
@@ -58,7 +61,10 @@ jest.mock("@/miyo/MiyoClient", () => ({
       mockProbeUrls.push(url);
       return mockProbeGate ?? mockReachable;
     };
-    checkFolderRegistration = async () => mockRegistrationGate ?? mockRegistration;
+    checkFolderRegistration = async (folder: string) => {
+      mockCheckedFolders.push(folder);
+      return mockRegistrationGate ?? mockRegistration;
+    };
     addFolder = async (request: unknown, _overrideUrl?: string, beforeRequest?: () => void) => {
       if (expireLifecycleBeforeAddRequest) {
         mockLifecycleActive = false;
@@ -151,6 +157,7 @@ jest.mock("obsidian", () => ({
   },
 }));
 
+import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { MiyoSettings } from "./MiyoSettings";
 import { refreshMiyoStatus } from "@/miyo/miyoStatusStore";
 
@@ -194,6 +201,7 @@ describe("MiyoSettings", () => {
     mockRegistrationGate = null;
     lastModalOptions = null;
     addFolderBodies.length = 0;
+    mockCheckedFolders.length = 0;
     mockIgnoreFilters = [];
     mockOnDesktop.mockReturnValue(true);
     mockLifecycleActive = true;
@@ -441,21 +449,39 @@ describe("MiyoSettings", () => {
       );
     });
 
-    it("keeps registration incomplete without enabling or announcing index changes after a folder conflict (https://github.com/Brevilabs/obsidian-copilot-private/issues/402)", async () => {
+    it("keeps registration incomplete without enabling or announcing index changes after a folder conflict, and returns Miyo's reason (https://github.com/Brevilabs/obsidian-copilot-private/issues/402, https://github.com/Brevilabs/obsidian-copilot-private/issues/1174)", async () => {
       mockRegistration = "unregistered";
-      addFolderError = new Error(
-        "Miyo add-folder failed with status 409: Folder overlaps with existing registration"
-      );
+      const detail = "Folder overlaps with existing registration: /home/u/Documents";
+      addFolderError = new MiyoRequestError(409, detail);
       render(<MiyoSettings />);
       fireEvent.click(await screen.findByText("Connect"));
       await waitFor(() => expect(lastModalOptions?.onAddVault).toBeDefined());
       jest.mocked(refreshMiyoStatus).mockClear();
       await act(async () => {
-        await expect(lastModalOptions?.onAddVault?.()).resolves.toBe("error");
+        await expect(lastModalOptions?.onAddVault?.()).resolves.toEqual({ error: detail });
       });
       expect(updateSetting).not.toHaveBeenCalledWith("enableMiyo", true);
       expect(refreshMiyoStatus).not.toHaveBeenCalled();
       expect(notifyMiyoIndexChanged).not.toHaveBeenCalled();
+    });
+
+    it("asks this computer's Miyo about the vault's path, so a folder that only shares the vault's name does not count (https://github.com/Brevilabs/obsidian-copilot-private/issues/1174)", async () => {
+      mockRegistration = "unregistered";
+      render(<MiyoSettings />);
+      fireEvent.click(await screen.findByText("Connect"));
+      await waitFor(() => expect(lastModalOptions?.onAddVault).toBeDefined());
+      expect(mockCheckedFolders).toEqual(["/vault"]);
+    });
+
+    it("returns an error with no reason when the add-folder request never reaches Miyo (https://github.com/Brevilabs/obsidian-copilot-private/issues/1174)", async () => {
+      mockRegistration = "unregistered";
+      addFolderError = new Error("net::ERR_CONNECTION_REFUSED");
+      render(<MiyoSettings />);
+      fireEvent.click(await screen.findByText("Connect"));
+      await waitFor(() => expect(lastModalOptions?.onAddVault).toBeDefined());
+      await act(async () => {
+        await expect(lastModalOptions?.onAddVault?.()).resolves.toEqual({ error: "" });
+      });
     });
 
     it("connects to a healthy explicit loopback server without local registration when this vault is missing — https://github.com/Brevilabs/obsidian-copilot-private/issues/466", async () => {
