@@ -18,63 +18,49 @@ const sidebar = [
       { slug: "youtube" },
       { slug: "x-posts" },
       { slug: "openartifacts" },
-      { label: "Plans and privacy", link: "/copilot-plus-and-self-host/" },
+      { slug: "copilot-plus-and-self-host" },
     ],
   },
   {
     label: "Copilot Chat",
     items: [
-      { label: "Copilot Chat overview", link: "/agent-mode-and-tools/" },
-      { label: "Choose an agent", link: "/agent-mode-and-tools/#choose-an-agent" },
-      { label: "Skills across agents", link: "/agent-mode-and-tools/#skills-across-agents" },
-      { slug: "projects" },
+      { label: "Overview", link: "/agent-mode-and-tools/" },
+      { slug: "agents" },
+      { slug: "models-and-parameters" },
       { slug: "context-and-mentions" },
+      { slug: "projects" },
+      { slug: "skills" },
       { slug: "system-prompts" },
       { slug: "agents-md-examples" },
+      { slug: "saved-chats" },
       { slug: "agent-mode-windows-setup" },
     ],
   },
   {
-    label: "Everyday tools",
+    label: "Quick Chat and commands",
+    items: [{ slug: "chat-interface" }, { slug: "custom-commands" }],
+  },
+  {
+    label: "Search and Miyo",
     items: [
       { slug: "copilot-search" },
-      { slug: "custom-commands" },
-      { slug: "chat-interface" },
       { slug: "relevant-notes" },
-    ],
-  },
-  {
-    label: "Models and Miyo",
-    items: [
-      { label: "Providers and BYOK", link: "/llm-providers/" },
-      { label: "Model selection", link: "/models-and-parameters/" },
-      { label: "Miyo and semantic search", link: "/vault-search-and-indexing/" },
+      { label: "Miyo", link: "/vault-search-and-indexing/" },
       { slug: "miyo-setup" },
       { slug: "miyo-remote-setup" },
+      { slug: "miyo-api" },
     ],
   },
   {
-    label: "Settings",
-    items: [
-      { label: "Settings overview", link: "/settings/" },
-      { label: "Basic", link: "/settings/#basic" },
-      { label: "BYOK", link: "/settings/#byok" },
-      { label: "Miyo", link: "/settings/#miyo" },
-      { label: "Skills", link: "/settings/#skills" },
-      { label: "Connectors", link: "/settings/#connectors" },
-      { label: "Command", link: "/settings/#command" },
-      { label: "Self-Host", link: "/settings/#self-host" },
-      { label: "Advanced", link: "/settings/#advanced" },
-    ],
+    label: "Your own models and services",
+    items: [{ slug: "llm-providers" }, { slug: "self-host" }],
   },
-  {
-    label: "Help and reference",
-    items: [{ slug: "troubleshooting-and-faq" }, { slug: "miyo-api" }],
-  },
+  { label: "Help", items: [{ slug: "troubleshooting-and-faq" }] },
 ];
 
 export default defineConfig({
   site: "https://docs.obsidiancopilot.com",
+  redirects: { "/settings": "/" },
   markdown: { remarkPlugins: [remarkPublishedDocs] },
   integrations: [
     starlight({
