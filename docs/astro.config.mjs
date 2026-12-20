@@ -1,5 +1,6 @@
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import starlightLlmsTxt from "starlight-llms-txt";
 import { remarkPublishedDocs } from "./src/remark-published-docs.mjs";
 
 // Existing guide routes stay stable while section links make the most important
@@ -79,6 +80,16 @@ export default defineConfig({
       components: {
         Head: "./src/components/Head.astro",
       },
+      plugins: [
+        starlightLlmsTxt({
+          projectName: "Copilot for Obsidian",
+          description:
+            "Copilot is an Obsidian plugin with two chats. In Copilot Chat, on desktop, an agent (OpenCode, Claude or Codex) works in your vault. Quick Chat talks to a chat model on desktop and mobile. Copilot Plus adds premium models, Copilot Teammates, connectors, AI boost search, premium web search, reading YouTube videos and X posts, and sharing agent work on OpenArtifacts.",
+          exclude: ["miyo-api"],
+          demote: ["miyo-api"],
+          customSelectors: { all: [".sl-anchor-link"] },
+        }),
+      ],
       sidebar,
     }),
   ],
