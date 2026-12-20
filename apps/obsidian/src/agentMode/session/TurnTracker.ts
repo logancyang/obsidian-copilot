@@ -491,6 +491,9 @@ export class TurnTracker {
       store.stopToolCalls(placeholderId, this.deps.runningTaskToolCallIds());
     }
     store.settleOpenParts(placeholderId);
+    // A reply that opened before the session knew its model takes the label here, read before anything is awaited; one already labelled keeps it, so switching models mid-turn cannot relabel a reply.
+    // https://github.com/logancyang/obsidian-copilot/issues/5049
+    const attributed = store.fillModelAttribution(placeholderId, this.deps.modelAttribution());
     this.deps.endLaunches(stopReason === "cancelled" ? "stopped" : "failed");
     // A turn whose file changes cannot be captured, such as one with a malformed agent diff, must still end. https://github.com/Brevilabs/obsidian-copilot-private/issues/175
     const turnFiles = this.turnFiles;
@@ -502,9 +505,6 @@ export class TurnTracker {
         return false;
       });
     if (filesChanged) this.deps.notifyMessages();
-    // A reply that opened before the session knew its model gets the label here; one already labelled keeps it, so switching models mid-turn cannot relabel a reply.
-    // https://github.com/logancyang/obsidian-copilot/issues/5049
-    const attributed = store.fillModelAttribution(placeholderId, this.deps.modelAttribution());
     const completed = store.markTurnComplete(
       placeholderId,
       stopReason,

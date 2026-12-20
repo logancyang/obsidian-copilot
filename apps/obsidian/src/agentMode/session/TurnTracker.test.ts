@@ -157,52 +157,6 @@ describe("TurnTracker", () => {
       });
     });
 
-    describe("endTurn()", () => {
-      it("https://github.com/logancyang/obsidian-copilot/issues/5049 keeps the model and effort a reply opened with when the chat switches model mid-turn", async () => {
-        const { deps, tracker } = setup();
-        deps.modelAttribution.mockReturnValue({
-          baseModelId: "sonnet",
-          displayName: "Sonnet",
-          effort: "high",
-        });
-        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
-        deps.modelAttribution.mockReturnValue({
-          baseModelId: "opus",
-          displayName: "Opus",
-          effort: "medium",
-        });
-
-        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
-        await outcome;
-
-        expect(deps.store.getMessage(replyId)?.modelAttribution).toEqual({
-          baseModelId: "sonnet",
-          displayName: "Sonnet",
-          effort: "high",
-        });
-      });
-
-      it("https://github.com/logancyang/obsidian-copilot/issues/5049 gives a reply that opened without a model the one the session reports by the turn's end", async () => {
-        const { deps, tracker } = setup();
-        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
-        expect(deps.store.getMessage(replyId)?.modelAttribution).toBeUndefined();
-        deps.modelAttribution.mockReturnValue({
-          baseModelId: "opus",
-          displayName: "Opus",
-          effort: "medium",
-        });
-
-        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
-        await outcome;
-
-        expect(deps.store.getMessage(replyId)?.modelAttribution).toEqual({
-          baseModelId: "opus",
-          displayName: "Opus",
-          effort: "medium",
-        });
-      });
-    });
-
     describe("getQueuedPrompts()", () => {
       it("returns the same empty list whenever nothing is queued", () => {
         const { tracker } = setup();
@@ -1080,6 +1034,50 @@ describe("TurnTracker", () => {
         await outcome;
 
         expect(deps.store.getMessage(replyId)?.agentCancelCause).toBeUndefined();
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/5049 keeps the model and effort a reply opened with when the chat switches model mid-turn", async () => {
+        const { deps, tracker } = setup();
+        deps.modelAttribution.mockReturnValue({
+          baseModelId: "sonnet",
+          displayName: "Sonnet",
+          effort: "high",
+        });
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+        deps.modelAttribution.mockReturnValue({
+          baseModelId: "opus",
+          displayName: "Opus",
+          effort: "medium",
+        });
+
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+        await outcome;
+
+        expect(deps.store.getMessage(replyId)?.modelAttribution).toEqual({
+          baseModelId: "sonnet",
+          displayName: "Sonnet",
+          effort: "high",
+        });
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/5049 gives a reply that opened without a model the one the session reports by the turn's end", async () => {
+        const { deps, tracker } = setup();
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+        expect(deps.store.getMessage(replyId)?.modelAttribution).toBeUndefined();
+        deps.modelAttribution.mockReturnValue({
+          baseModelId: "opus",
+          displayName: "Opus",
+          effort: "medium",
+        });
+
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+        await outcome;
+
+        expect(deps.store.getMessage(replyId)?.modelAttribution).toEqual({
+          baseModelId: "opus",
+          displayName: "Opus",
+          effort: "medium",
+        });
       });
 
       it("keeps a prompt the agent has not taken waiting for the turn that answers it", async () => {
