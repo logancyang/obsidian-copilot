@@ -102,6 +102,24 @@ export function parseTaskState(json: string): PersistedTaskState | null {
     if (!isRecord(task) || typeof task.toolCallId !== "string") return null;
     if (typeof task.status !== "string" || !TASK_STATUSES.includes(task.status)) return null;
     if (task.kind !== "subagent" && task.kind !== "command") return null;
+    // Task metadata feeds the renderers directly: SubagentDetail synthesizes a transcript
+    // part from a wrong-typed summary and buildAgentTrail crashes on it. description is
+    // required and every renderer-facing optional field must be a string when present, or
+    // the payload degrades to "no task cards" like any other malformed data.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    if (typeof task.description !== "string") return null;
+    const optionalStringFields = [
+      "taskId",
+      "prompt",
+      "subagentType",
+      "command",
+      "model",
+      "outputFile",
+      "summary",
+    ] as const;
+    for (const field of optionalStringFields) {
+      if (task[field] !== undefined && typeof task[field] !== "string") return null;
+    }
     // A duplicate tool-call id would silently last-win through the restore Map.set; the
     // file is corrupt, so it degrades to "no task cards" like every other malformed shape.
     // https://github.com/logancyang/obsidian-copilot/issues/5044

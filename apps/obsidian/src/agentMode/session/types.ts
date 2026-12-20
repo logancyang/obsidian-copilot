@@ -570,6 +570,7 @@ export type AgentMessagePart =
       copilotTools?: CopilotToolUse;
       parentToolCallId?: string;
       progress?: AgentToolProgress;
+      launchAnchor?: true;
     }
   | {
       kind: "thought";

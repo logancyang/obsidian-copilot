@@ -7449,6 +7449,162 @@ describe("AgentSession", () => {
         expect(reopened.getTasks()).toEqual(liveTasks);
       });
 
+      it("rebuilds a launch anchor on the last assistant message for each restored task the messages cannot carry, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+        const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
+        reopened.loadDisplayMessages([
+          {
+            id: "u1",
+            sender: USER_SENDER,
+            timestamp: null,
+            isVisible: true,
+            message: "count words",
+          },
+          { id: "a1", sender: AI_SENDER, timestamp: null, isVisible: true, message: "counting" },
+        ]);
+        reopened.restoreTaskPersistence({
+          version: 1,
+          tasks: [
+            {
+              toolCallId: "tool-agent",
+              kind: "subagent",
+              description: "Count words",
+              status: "completed",
+            },
+            {
+              toolCallId: "tool-cmd",
+              kind: "command",
+              description: "Run tests",
+              status: "completed",
+            },
+          ],
+          taskContent: {},
+        });
+
+        const messages = reopened.getDisplayMessages();
+        expect(messages[messages.length - 1].parts).toEqual([
+          {
+            kind: "tool_call",
+            id: "tool-agent",
+            title: "Count words",
+            status: "completed",
+            launchAnchor: true,
+          },
+          {
+            kind: "tool_call",
+            id: "tool-cmd",
+            title: "Run tests",
+            status: "completed",
+            launchAnchor: true,
+          },
+        ]);
+      });
+
+      it("keeps a launch part the replay already carries instead of anchoring again, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+        const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
+        reopened.loadDisplayMessages([
+          {
+            id: "a1",
+            sender: AI_SENDER,
+            timestamp: null,
+            isVisible: true,
+            message: "working",
+            parts: [
+              { kind: "tool_call", id: "tool-agent", title: "Count words", status: "completed" },
+            ],
+          },
+        ]);
+        reopened.restoreTaskPersistence({
+          version: 1,
+          tasks: [
+            {
+              toolCallId: "tool-agent",
+              kind: "subagent",
+              description: "Count words",
+              status: "completed",
+            },
+          ],
+          taskContent: {},
+        });
+
+        const messages = reopened.getDisplayMessages();
+        expect(messages[messages.length - 1].parts).toEqual([
+          { kind: "tool_call", id: "tool-agent", title: "Count words", status: "completed" },
+        ]);
+      });
+
+      it("anchors the running-settled task as cancelled and the failed task as failed, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+        const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
+        reopened.loadDisplayMessages([
+          { id: "a1", sender: AI_SENDER, timestamp: null, isVisible: true, message: "working" },
+        ]);
+        reopened.restoreTaskPersistence({
+          version: 1,
+          tasks: [
+            {
+              toolCallId: "tool-run",
+              kind: "subagent",
+              description: "Long job",
+              status: "running",
+            },
+            {
+              toolCallId: "tool-failed",
+              kind: "subagent",
+              description: "Bad job",
+              status: "failed",
+            },
+          ],
+          taskContent: {},
+        });
+
+        const messages = reopened.getDisplayMessages();
+        expect(messages[messages.length - 1].parts).toEqual([
+          {
+            kind: "tool_call",
+            id: "tool-run",
+            title: "Long job",
+            status: "cancelled",
+            launchAnchor: true,
+          },
+          {
+            kind: "tool_call",
+            id: "tool-failed",
+            title: "Bad job",
+            status: "failed",
+            launchAnchor: true,
+          },
+        ]);
+      });
+
+      it("adds no anchor when the note holds no assistant message, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+        const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
+        reopened.loadDisplayMessages([
+          {
+            id: "u1",
+            sender: USER_SENDER,
+            timestamp: null,
+            isVisible: true,
+            message: "count words",
+          },
+        ]);
+        reopened.restoreTaskPersistence({
+          version: 1,
+          tasks: [
+            {
+              toolCallId: "tool-agent",
+              kind: "subagent",
+              description: "Count words",
+              status: "completed",
+            },
+          ],
+          taskContent: {},
+        });
+
+        const messages = reopened.getDisplayMessages();
+        expect(messages).toHaveLength(1);
+        expect(messages[0].parts).toBeUndefined();
+        expect(reopened.getTasks()).toHaveLength(1);
+      });
+
       it("settles a task still running at save time to stopped on restore, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);

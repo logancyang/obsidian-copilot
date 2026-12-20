@@ -529,6 +529,26 @@ export class AgentChatPersistenceManager {
     }
   }
 
+  // History deletion trashes the note so the user can restore it; the sidecar follows the
+  // same recoverable policy, or restoring a note from the trash leaves its transcript
+  // permanently gone. Stale-sidecar cleanup keeps the permanent delete: an orphan file has
+  // no note to be restored with.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  async trashTaskSidecar(notePath: string): Promise<boolean> {
+    const sidecarPath = sidecarPathFor(notePath);
+    try {
+      const file = this.app.vault.getAbstractFileByPath(sidecarPath);
+      if (file) await trashFile(this.app, file);
+      return true;
+    } catch (err) {
+      logWarn(
+        `[AgentChatPersistenceManager] could not trash the task sidecar for ${notePath}`,
+        err
+      );
+      return false;
+    }
+  }
+
   async getAgentChatHistoryFiles(): Promise<TFile[]> {
     const files = listMarkdownFiles(this.app, getEffectiveConversationsFolder());
     return files.filter((file) => file.basename.startsWith(AGENT_FILENAME_PREFIX));

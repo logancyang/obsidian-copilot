@@ -148,6 +148,10 @@ export function toolsUsedLines(
   const lines = new Set<string>();
   for (const part of message.parts ?? []) {
     if (part.kind !== "tool_call") continue;
+    // A note-only load rebuilds a launch anchor for each restored task; the note's tool
+    // list and the resent history would otherwise record it as a tool the reply used.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    if (part.launchAnchor) continue;
     const reported = editTargetPaths(
       { locations: part.locations, input: part.input, diffPaths: diffTargetPaths(part.output) },
       vaultBase

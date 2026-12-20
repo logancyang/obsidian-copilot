@@ -546,6 +546,8 @@ function withTaskSidecarStubs(persistence: unknown): unknown {
   // https://github.com/logancyang/obsidian-copilot/issues/5044
   if (typeof target.deleteTaskSidecar !== "function")
     target.deleteTaskSidecar = jest.fn(async () => undefined);
+  if (typeof target.trashTaskSidecar !== "function")
+    target.trashTaskSidecar = jest.fn(async () => undefined);
   if (typeof target.writeTaskSidecar !== "function")
     target.writeTaskSidecar = jest.fn(async () => undefined);
   return persistence;
@@ -9372,17 +9374,17 @@ describe("AgentSessionManager", () => {
         expect(jest.mocked(session.restoreTaskPersistence).mock.calls[0]).toEqual([state]);
       });
 
-      it("deletes the sidecar beside a deleted chat's note, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      it("trashes the sidecar beside a deleted chat's note, so restoring the note also restores its transcript, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
         const { manager, persistence } = buildHistoryHarness({
           files: { "chats/gone.md": { epoch: 1_000, backendId: "opencode" } },
         });
 
         await manager.deleteChatHistory("chats/gone.md");
 
-        const sidecarDelete = (persistence as unknown as { deleteTaskSidecar: jest.Mock })
-          .deleteTaskSidecar;
+        const sidecarTrash = (persistence as unknown as { trashTaskSidecar: jest.Mock })
+          .trashTaskSidecar;
         expect(persistence.deleteFile).toHaveBeenCalledWith("chats/gone.md");
-        expect(sidecarDelete).toHaveBeenCalledWith("chats/gone.md");
+        expect(sidecarTrash).toHaveBeenCalledWith("chats/gone.md");
       });
 
       it("close waits for the sidecar write the drain's final flush queued, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {

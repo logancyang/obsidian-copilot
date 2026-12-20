@@ -122,6 +122,43 @@ describe("taskPersistence", () => {
       ).toBeNull();
     });
 
+    // Codex review found a completed subagent with summary: 123 and no persisted parts
+    // passing validation: SubagentDetail synthesizes a transcript part from the summary
+    // and buildAgentTrail crashes on it. Task metadata is validated like the parts: the
+    // renderer-facing fields must be strings or absent, or the payload degrades to "no
+    // task cards" like any other malformed data.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    it("rejects a snapshot whose renderer-facing task metadata is wrong-typed, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const withTask = (task: Record<string, unknown>): string =>
+        JSON.stringify({ ...state, tasks: [{ ...state.tasks[0], ...task }] });
+
+      expect(parseTaskState(withTask({ summary: 123 }))).toBeNull();
+      expect(parseTaskState(withTask({ description: 123 }))).toBeNull();
+      expect(parseTaskState(withTask({ taskId: 42 }))).toBeNull();
+      expect(parseTaskState(withTask({ prompt: 42 }))).toBeNull();
+      expect(parseTaskState(withTask({ subagentType: 42 }))).toBeNull();
+      expect(parseTaskState(withTask({ command: 42 }))).toBeNull();
+      expect(parseTaskState(withTask({ model: 42 }))).toBeNull();
+      expect(parseTaskState(withTask({ outputFile: 42 }))).toBeNull();
+      expect(parseTaskState(withTask({ description: undefined }))).toBeNull();
+    });
+
+    it("accepts every optional metadata field as a string, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const task = {
+        ...state.tasks[0],
+        prompt: "count the words",
+        subagentType: "counter",
+        model: "claude-x",
+        outputFile: "out.txt",
+      };
+      expect(parseTaskState(JSON.stringify({ ...state, tasks: [task] }))).toEqual({
+        ...state,
+        tasks: [task],
+      });
+    });
+
     // Codex review found parts: [{ kind: "text", text: 123 }] passing validation and then
     // crashing a renderer that calls .trim() on the payload. Parts are now validated kind by
     // kind against the AgentMessagePart union: text/thought need a string text, tool_call a

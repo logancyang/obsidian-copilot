@@ -845,10 +845,11 @@ export class AgentSessionManager {
     if (persistence) {
       for (const path of notePaths) {
         await persistence.deleteFile(path);
-        // The sidecar beside a deleted note goes with it, or an orphan file outlives the chat.
-        // Every in-flight sidecar write settled already: closeOpenChatForDelete awaited the
-        // per-chat sidecar tail. https://github.com/logancyang/obsidian-copilot/issues/5044
-        await persistence.deleteTaskSidecar(path);
+        // The sidecar beside a deleted note is trashed with it, so restoring the note from
+        // the trash also restores its transcript. Every in-flight sidecar write settled
+        // already: closeOpenChatForDelete awaited the per-chat sidecar tail.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        await persistence.trashTaskSidecar(path);
       }
     }
     this.markHistoryChanged();

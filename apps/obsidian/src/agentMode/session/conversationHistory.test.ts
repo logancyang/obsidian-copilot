@@ -67,6 +67,20 @@ describe("conversationHistory", () => {
       ]);
     });
 
+    it("leaves out the launch anchor rebuilt for a restored task, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const reply = replyWithTools("Here is the summary.", [
+        toolCall({ id: "anchor", title: "Count words", launchAnchor: true }),
+        toolCall({ title: "Read a.md", toolKind: "read", locations: [{ path: "notes/a.md" }] }),
+      ]);
+
+      expect(toolsUsedLines(reply, null)).toEqual(["Read a.md (read): notes/a.md"]);
+
+      const anchorOnly = replyWithTools("Done.", [
+        toolCall({ id: "anchor", title: "Count words", launchAnchor: true }),
+      ]);
+      expect(toolsUsedLines(anchorOnly, null)).toEqual([]);
+    });
+
     it("names the vault-relative file a call touched when its title does not, as Claude's bare Read titles do", () => {
       const reply = replyWithTools("Summary.", [
         toolCall({

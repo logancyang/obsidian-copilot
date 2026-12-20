@@ -1,4 +1,4 @@
-import { AI_SENDER } from "@/constants";
+import { AI_SENDER, USER_SENDER } from "@/constants";
 import { logInfo, logWarn } from "@/logger";
 import { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@/agentMode/session/scope";
@@ -137,6 +137,10 @@ export interface AgentTask extends TaskStart {
   model?: string;
   outputFile?: string;
   summary?: string;
+}
+
+function settledTaskStatus(status: AgentTask["status"]): TaskEndStatus {
+  return status === "running" ? "stopped" : status;
 }
 
 function isTaskLifecycleUpdate(update: SessionEvent["update"]): boolean {
@@ -1162,8 +1166,7 @@ export class AgentSession implements ChatStateHost, ChatView {
   restoreTaskPersistence(state: PersistedTaskState): void {
     this.tasks.clear();
     for (const task of state.tasks) {
-      const settled: AgentTask =
-        task.status === "running" ? { ...task, status: "stopped" } : { ...task };
+      const settled: AgentTask = { ...task, status: settledTaskStatus(task.status) };
       this.tasks.set(settled.toolCallId, settled);
     }
     this.taskContent.clear();
@@ -1181,7 +1184,35 @@ export class AgentSession implements ChatStateHost, ChatView {
       }
       this.taskContent.set(toolCallId, store);
     }
+    this.rebuildTaskLaunchAnchors();
     this.publishTasks();
+  }
+
+  // A note-only load carries text-only messages: a restored task's card has no launch part
+  // to attach to, so its transcript would reopen with no visible entry point. Each task
+  // without a launch part gets an anchor on the last assistant message; the marker keeps
+  // the anchor out of the note's tool list and the resent history.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  private rebuildTaskLaunchAnchors(): void {
+    const messages = this.store.getDisplayMessages();
+    let anchorTargetId: string | undefined;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].sender !== USER_SENDER) {
+        anchorTargetId = messages[i].id;
+        break;
+      }
+    }
+    if (anchorTargetId === undefined) return;
+    for (const task of this.tasks.values()) {
+      if (this.store.findMessageIdWithToolCall(task.toolCallId)) continue;
+      this.store.upsertAgentPart(anchorTargetId, {
+        kind: "tool_call",
+        id: task.toolCallId,
+        title: task.description,
+        status: LAUNCH_CARD_STATUS[settledTaskStatus(task.status)],
+        launchAnchor: true,
+      });
+    }
   }
 
   getReportEvidence(): FeedbackEvidence {
