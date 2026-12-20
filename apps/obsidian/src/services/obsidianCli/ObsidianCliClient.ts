@@ -25,6 +25,7 @@ export interface ObsidianCliProcessResult {
   binary: string;
   attemptedBinaries: string[];
   ok: boolean;
+  timedOut: boolean;
   stdout: string;
   stderr: string;
   exitCode: number | null;
@@ -151,10 +152,14 @@ async function executeOnce(
       (...outcome) => resolve(outcome)
     );
   });
+  // Node also kills the CLI when it prints more than maxBuffer allows, and only that kill carries this code; a kill from outside Copilot leaves child.killed false.
+  // https://github.com/logancyang/obsidian-copilot/issues/4905
+  const timedOut = child.killed && error?.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
   const outcome = {
     command,
     args,
     binary,
+    timedOut,
     attemptedBinaries: [...attemptedBinaries],
     stdout: stdout || "",
     stderr: stderr || "",
@@ -171,7 +176,7 @@ async function executeOnce(
   }
   // On macOS the CLI exits 0 when the timeout's SIGTERM stops it, so execFile reports a killed call as a success.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
-  if (child.killed) {
+  if (timedOut) {
     return { ...outcome, ok: false, exitCode: null, errorCode: null, signal: "SIGTERM" };
   }
   return { ...outcome, ok: true, exitCode: 0, errorCode: null, signal: null };
