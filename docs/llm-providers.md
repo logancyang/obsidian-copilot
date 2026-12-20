@@ -8,13 +8,13 @@ Settings show where each source sends your requests. Hover the small icon next t
 
 ## Choose a model source
 
-| Model source                        | Quick Chat | Copilot Chat                               |
-| ----------------------------------- | ---------- | ------------------------------------------ |
-| **Copilot-hosted models**           | Yes        | OpenCode                                   |
-| **Your API key or endpoint (BYOK)** | Yes        | OpenCode, when the provider is shown there |
-| **Models reported by OpenCode**     | No         | OpenCode                                   |
-| **Claude Code account**             | No         | Claude                                     |
-| **Codex account**                   | No         | Codex                                      |
+| Model source                        | Quick Chat | Copilot Chat                               | Who handles your prompt                                           |
+| ----------------------------------- | ---------- | ------------------------------------------ | ----------------------------------------------------------------- |
+| **Copilot-hosted models**           | Yes        | OpenCode                                   | Brevilabs and the enterprise model provider used for that model   |
+| **Your API key or endpoint (BYOK)** | Yes        | OpenCode, when the provider is shown there | The provider you set up, or your local endpoint for a local model |
+| **Models reported by OpenCode**     | No         | OpenCode                                   | The provider behind that OpenCode model                           |
+| **Claude Code account**             | No         | Claude                                     | Anthropic, under your Claude Code login or environment            |
+| **Codex account**                   | No         | Codex                                      | OpenAI, under your Codex or ChatGPT account, through `codex-acp`  |
 
 Models reported by OpenCode are routed to their backing provider. Free
 OpenCode Zen models show a warning because that provider may log or train on
@@ -22,9 +22,10 @@ prompts; review its terms before sending sensitive content.
 
 ## Copilot-hosted models
 
-Lite, Plus, and included Supporter access can provide Copilot-hosted models.
-You do not need an API key from an AI provider. Enter your license under
-**Settings → Copilot → Basic → Copilot license**, then select **Apply**.
+A Copilot Plus license, including the Plus that comes with Supporter, provides
+Copilot-hosted models. You do not need an API key from an AI provider. Enter
+your license under **Settings → Copilot → Basic → Copilot license**, then
+select **Apply**.
 
 Without a license, Copilot models appear with a lock. Click a locked row or its
 lock icon in a model picker or model settings to open the
@@ -158,7 +159,7 @@ BYOK**.
 
 - [Get started with your own API key or subscription](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Models, effort and permissions](models-and-parameters.md)
+- [Choose models and effort](models-and-parameters.md)
 - [Premium models](premium-models.md)
 - [Set up your agents](agents.md)
 - [Plans and privacy](copilot-plus-and-self-host.md)

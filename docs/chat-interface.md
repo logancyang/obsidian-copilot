@@ -78,7 +78,7 @@ Use **Chat history** to search saved conversations, reopen one, rename it, open 
 
 Select **Copy chat link** beside **New chat** to copy an `obsidian://` link to the current conversation. Paste it into another note to reopen that chat in the same vault. The button becomes available once the chat has a message and is disabled while a response is streaming. If the chat has no conversation note yet, for example because autosave is off, Copilot saves one first. The link still works if the conversation note is renamed.
 
-Quick Chat saves chats as notes the same way Copilot Chat does. See [Saved chats and the Copilot folder](saved-chats.md).
+Quick Chat saves chats as notes the same way Copilot Chat does. See [Save chats as notes](saved-chats.md#save-chats-as-notes).
 
 ## Chat settings
 

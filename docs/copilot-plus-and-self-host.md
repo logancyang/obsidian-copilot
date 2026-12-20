@@ -6,12 +6,11 @@ This guide explains the practical difference between the plans, who supplies eac
 
 ## Choose a plan by what you need
 
-| Plan          | Best for                                                    | What it adds                                                                                                                        |
-| ------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Free**      | You already have model access or want a local setup         | Copilot Chat, Projects, Quick Ask, Copilot Commands, BYOK, local models, and custom Skills                                          |
-| **Lite**      | You want Copilot-hosted models without configuring API keys | Hosted models with plan allowances and optional credits                                                                             |
-| **Plus**      | You want premium models and an AI team in your vault        | Premium models, Copilot Teammates, Connectors, AI boost search, premium web search, YouTube and X, and OpenArtifacts sharing        |
-| **Supporter** | You want a long-term local-first setup and early access     | Lifetime Self-Host Mode and Miyo, two years of Plus, preview access, and ongoing credit-purchase benefits shown on the pricing page |
+| Plan          | Best for                                                | What it adds                                                                                                                        |
+| ------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Free**      | You already have model access or want a local setup     | Copilot Chat, Projects, Quick Ask, Copilot Commands, BYOK, local models, and custom Skills                                          |
+| **Plus**      | You want premium models and an AI team in your vault    | Premium models, Copilot Teammates, Connectors, AI boost search, premium web search, YouTube and X, and OpenArtifacts sharing        |
+| **Supporter** | You want a long-term local-first setup and early access | Lifetime Self-Host Mode and Miyo, two years of Plus, preview access, and ongoing credit-purchase benefits shown on the pricing page |
 
 Existing Believer customers keep their original benefits. The plugin may show **Lifetime** for a Believer or Supporter license because both grant the same long-term self-host entitlement inside Copilot.
 
@@ -29,21 +28,6 @@ You can use:
 - The separately available Miyo desktop app and CLI for local semantic search and local-first knowledge ownership.
 
 Free does not mean every model is free. Anthropic, OpenAI, Google, OpenRouter, or another provider may charge your account. A local model uses your own computer instead.
-
-## Lite
-
-Lite adds Copilot-hosted models. Enter the Copilot license key once, then eligible models appear in the OpenCode and Quick Chat model lists without separate provider setup.
-
-Lite is a good fit when you want managed model access but do not need Copilot's collaboration and premium research features. Usage is subject to the current plan allowances. You can purchase Copilot credits from the dashboard when you need additional hosted usage.
-
-Lite does not include:
-
-- Copilot Teammates, Connectors or AI boost search
-- Premium web search, YouTube and X
-- OpenArtifacts sharing
-- Self-Host Mode
-
-Your own BYOK, Claude, Codex, local model, Commands, Projects, Quick Ask, and custom Skills continue to work independently of the Lite allowance.
 
 ## Plus
 
@@ -75,16 +59,7 @@ After the included Plus period ends, the lifetime Self-Host and Miyo benefits re
 
 ## Understand who supplies the model
 
-The label in the model picker tells you which service handles the conversation:
-
-| Model source                | How access works                                               | Who processes the prompt                                        |
-| --------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------- |
-| **Copilot-hosted**          | Lite, Plus, or included Supporter access                       | Brevilabs and the enterprise model provider used for that model |
-| **Cloud BYOK**              | Your API key under BYOK                                        | The provider and endpoint you configured                        |
-| **Local BYOK**              | Ollama, LM Studio, or another local OpenAI-compatible endpoint | Your local endpoint                                             |
-| **opencode-reported model** | Authentication managed by OpenCode                             | The provider behind that OpenCode model                         |
-| **Claude**                  | Claude Code login or environment                               | Anthropic under your Claude account                             |
-| **Codex**                   | Codex CLI login through `codex-acp`                            | OpenAI under your Codex or ChatGPT account                      |
+The label in the model picker tells you which service handles the conversation. [Choose a model source](llm-providers.md#choose-a-model-source) lists, for each source, where it works and who handles your prompt.
 
 A Claude or ChatGPT subscription is not an API key. Use the Claude or Codex agent setup for those subscriptions. Use BYOK only when you have API access or an OpenAI-compatible endpoint.
 

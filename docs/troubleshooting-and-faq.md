@@ -16,6 +16,14 @@ Copilot ran into an error while loading and stayed off for this session. To see 
 
 ## Copilot Chat setup
 
+### Copilot Chat opens Select your agent
+
+Copilot opens **Select your agent** when your default agent is missing, outdated or not signed in. Each agent shows why it can't start.
+
+- Click **Configure** to fix that agent, or pick another agent that is ready and click **Start chat**.
+- If an agent is still starting, wait for it to finish before you start another. **Configure** stays available while you wait.
+- A chat that is already open keeps its conversation and your unsent draft, with a warning above the chat.
+
 ### OpenCode shows “Not set up” or “Error”
 
 1. Open **Basic → Agents → OpenCode**.
@@ -55,7 +63,7 @@ Open **Basic → Agents → Quick Chat**, enable a model, and choose a **Default
 - **Not offered by agent:** the active agent no longer advertises that saved model. Select one it currently offers.
 - A locked Copilot-hosted model requires an active license under **Basic → Copilot license**. **Invalid license key** means that key was not accepted.
 
-Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Models, effort and permissions](models-and-parameters.md) and [API keys and local models](llm-providers.md).
+Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Choose models and effort](models-and-parameters.md) and [API keys and local models](llm-providers.md).
 
 ### Keys disappeared
 
@@ -67,7 +75,7 @@ Do not delete `data.json`: it contains the vault's Keychain namespace. Use the i
 
 ### Nothing happens after you send
 
-Look for **Permission required** or **Question for you**. Review the inputs or diff, then choose an offered option. Check the count on **Chats** to see whether another chat needs you.
+Look for **Permission required** or **Question for you**. Review the inputs or diff, then choose an offered option. See [Permissions](permissions.md#approve-or-deny-a-request). Check the count on **Chats** to see whether another chat needs you.
 
 Permission choices depend on the active agent. **Stop** cancels the current reply and Claude's running subagents, including their unanswered requests. Review every persistent permission carefully.
 

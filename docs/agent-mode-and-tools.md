@@ -23,90 +23,69 @@ OpenCode, Claude or Codex does the work. OpenCode is the best start for most peo
 
 ## Start a chat
 
-Select the **Open Copilot Chat** ribbon icon or run **Open Copilot Chat window** from the command palette. From an open note, select the Copilot icon beside the note's view controls to open Copilot Chat with that note attached to your next message. If Copilot Chat is already open, the icon brings it into view; otherwise, it opens in the right sidebar. If the default agent is missing, outdated or not signed in, Copilot opens **Select your agent** with the reason and a **Configure** action. You can also choose another working agent and select **Start chat**. If an agent is still starting, wait for that launch to finish before starting another agent. **Configure** remains available while you wait. If you already have a chat open, Copilot keeps the conversation and your unsent draft visible and shows a warning above the chat.
+1. Click the **Open Copilot Chat** ribbon icon, or run **Open Copilot Chat window** from the command palette. Copilot Chat opens in the right sidebar, or comes into view if it is already open.
+2. To ask about the note you're reading, click the Copilot icon beside the note's view controls instead. The note is attached to your next message.
+3. Type your message. Type `@` to add context or `/` for skills and commands.
+4. Press Enter to send, or the key you chose under **Send shortcut**.
 
-An empty chat shows a fixed hint: "Ask anything • @ to add context • / for commands".
+If your default agent can't start, Copilot opens **Select your agent**. See [Copilot Chat opens Select your agent](troubleshooting-and-faq.md#copilot-chat-opens-select-your-agent).
+
+When a new Copilot release is out, a card on the Copilot Chat home offers **See what’s new**, with the notes for every stable release since yours, newest first, up to ten.
+
+## Follow the agent's work
 
 The chat groups consecutive tool calls and reasoning into a compact activity row. The row reports the total tool commands, distinct files read or edited, and recorded reasoning time. Open it to inspect every step.
 
-After execution, OpenCode steps keep **Execute** and list the connector tools OpenCode reports, such as **Execute · Notion · Search**. A block that runs several tools lists each distinct tool once. Approval cards and steps without reported tool names show **Execute**; expand their details to inspect the code.
+OpenCode steps name the connector tools they ran, such as **Execute · Notion · Search**. A block that runs several tools lists each distinct tool once. Approval cards and steps without reported tool names show **Execute**; expand their details to inspect the code.
 
-Copilot checks for updates in the background when the plugin loads, including when Obsidian starts. If a newer version is available, a notice offers **View release notes** once per release. This is remembered separately from dismissing the Copilot Chat home banner. You can keep using or close Obsidian while the check runs. Copilot reads the version from the published release’s manifest, and Settings and Copilot Chat share that check.
+### When a reply stops early
 
-When a newer Copilot release is available, a card appears at the bottom of the Copilot Chat home. Select **See what’s new** to read the release notes, or dismiss the card for that release. If the release has a demo video, select its thumbnail to watch it.
+A model can only write so much in one reply. When a reply runs out of room partway through a step, such as writing a long note, that step never runs. Its row shows as failed instead of spinning, and Copilot asks the agent once, in the same reply, to continue in smaller steps. Copilot never continues a turn you stopped or one the model refused, and it continues only once per message.
 
-The release notes open with the newest release. If you skipped earlier stable releases, their notes follow below it, newest first, so you can catch up on every change since your installed version. The dialog shows up to ten releases and leaves out prereleases. If GitHub’s release list can’t be loaded, only the newest release appears.
+If the reply still stops early, it ends with a **Stopped early** notice that names the cause: the model hit its output limit, the agent hit its step limit, or the model's safety system stopped it. The last step may not have run. Send another message to continue.
 
-## Models, effort, and permissions
+A step cut short by **Stop** shows as stopped. Any other step the agent left unfinished when its turn ended shows as failed, including in chats you reopen from history.
 
-Each agent has its own model list. The models shown in one agent do not automatically appear in another.
+## While the agent works
 
-- Set the model and effort used by new chats under **Settings → Copilot → Basic → Agents**.
-- Use the controls beside the message box to change the model or effort for the current chat.
-- Before the first message, choosing a model from another installed agent switches the chat to that agent. A chat opened with **Continue from here in a new chat** keeps its earlier messages, title and chat note when it switches. Once you send a message, the chat stays with its agent.
-- **Effort** appears only when the selected agent and model support it. Higher effort can improve difficult reasoning but may take longer and use more of your account allowance.
-- Models with effort controls always use a concrete effort. A supported saved effort is kept; otherwise Copilot chooses the lowest supported effort and updates the saved default. Models without effort controls omit effort. **Agent default** clears the saved model preference; the new chat shows the agent's model and its resolved effort.
-- Reloading an agent keeps each open chat's model and effort. If that model is no longer enabled for the agent, or is still waiting for its API key, the chat falls back to your saved default, or to one of your enabled models.
+### Send a message
 
-The permission picker shows only choices supported by the current agent:
+You can type and send while the agent works. The button beside the message box is **Stop** while the agent's reply runs and the box is empty. Otherwise it is **Send**. With Claude, the message waits above the message box under **The agent reads these at its next step**, then moves into the chat when the agent reads it. Select **Withdraw queued message** to take it back into the message box, or **Send now** to stop the agent's current reply so it reads every waiting message right away. Background subagents and commands keep running. With Codex and OpenCode, the message waits with **Sends when the agent finishes**.
 
-| Choice   | What it does                                                                                         |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| **Safe** | Allows edits under the agent's approval rules                                                        |
-| **Plan** | Drafts a plan and waits for your approval before editing when the current agent supports this choice |
-| **Auto** | Reduces approval prompts according to the current agent's automatic permission rule                  |
+### Stop the agent
 
-OpenCode supports **Safe** and **Auto**. Claude supports **Safe**, **Plan**, and **Auto**. Codex shows the choices supported by the installed adapter. Claude also has an **Auto mode permissions** setting that controls how much Auto may approve.
+Select **Stop** to cancel the current turn. Messages the agent has not read yet return to the message box, with their notes, web pages, agent mentions and images, so you can edit or resend them. They come before the current draft, and custom commands return as their expanded text. Subagents and background commands keep running; stop each one from the running-tasks list.
 
-With Codex, **Safe** uses the adapter's **Ask for approval** preset. It can edit files in the working directory; the adapter asks before editing external files or using the internet. **Auto** uses automatic review within the same workspace-write sandbox, without enabling full access. **Plan** uses Auto's approval preset while Codex drafts a plan and waits for your approval. Once you approve it, Codex continues in **Auto** mode to implement the plan.
+### Background subagents and commands
 
-When Codex presents a plan, you can **Approve** it, **Reject** it, or type feedback in the plan card. Feedback starts a new chat turn so Codex can revise the plan; review the new proposal before approving it. If you ask Codex to save the plan to a note, approve the revised plan to let it create the note.
+Claude runs subagents and long commands in the background unless it needs to wait on one, so you can keep chatting. A task appears as soon as Claude starts launching it. When one finishes, Claude replies with its result on its own. The chat's spinner stays on until every subagent has finished and Claude has replied about it.
 
-When an action needs approval, the chat displays a **Permission required** card with the proposed change or tool input. Choose one of the temporary or persistent allow or deny options offered by that agent. The one-time allow is highlighted. Hover an "always" option to see what it covers and how long it lasts: Claude names its rule and the settings file it saves to, and Codex and OpenCode say when they save a rule for later chats. Claude offers "Allow always" only when it has a rule to save. To review or remove the rules Claude, Codex, or OpenCode saved, open that agent's tab in Copilot settings and select **Edit approved rules**. A Codex chat that is already open keeps a removed rule until you start a new chat. **Stop** cancels the agent's unanswered requests. A running subagent's requests stay open.
+- Hover the task count above the message box, such as **2 tasks running**, to see each running task.
+- Select a task, or its card in the chat, to open its view: a subagent's steps or a command's output. Select **Back to chat** or press Escape to return.
+- Select **Stop task** on a task to end only that task. It turns on once the task starts.
 
-Approved rules can be shared with other chats using the same agent settings file or project. For file-backed rules, a removed rule stays on the approved-rules page, crossed out, with **Undo** until you leave the page. A restoration preserves other changes made since removal. If the file cannot be safely updated, the rule's row shows an error and keeps Undo available to retry.
+## Add context
 
-When Claude or Codex asks a set of questions, answer the current tab and select **Next**. Clicking an answer to a pick-one question moves to the next tab for you. On the final tab, **Submit** becomes available after every question has an answer. You can use the tabs to review or skip ahead. **Cancel** dismisses the entire request. If Codex withdraws or times out the question, its card disappears.
-
-Codex can ask questions while the permission picker is on **Safe**, **Plan**, or **Auto**. You do not need to switch to Plan to answer a question.
-
-OpenCode does not show question cards yet. If it asks a clarifying question in chat, answer in the message box.
-
-Permission and question cards stay in a scrolling action area above the message box until you answer them, even while the response continues streaming.
-
-Your vault or project is the agent's working directory, not a security sandbox. Auto or bypass permissions can reach other files and services available to the agent or your account. Use **Safe** for unfamiliar work and review persistent permissions carefully.
-
-## Context and history
-
-Each chat keeps its own history, draft, attachments, and queued follow-ups.
-
-- Select **New chat** or **Back** to return home. If you left a first message unsent on the home screen, it will be there when you return. The chat you left can keep working. Choose **Chats** at the top right to switch chats without going home. The count shows how many other chats need you.
-- In **Chats**, a highlight marks your open chat. Under **Recent**, each card shows up to two lines of the latest message. Your question stays visible until the reply starts. If you stop a reply, any text that arrived stays in the preview. If your chat is older than the others, it shows last under **Recent**. When the chats don't fit, the list scrolls and **All chats** stays at the bottom. Select a preview to open that chat.
-- The home lists chats that need you first, followed by **Pinned** and **Recent**. Recent chats have a message from the last 48 hours or an agent still responding. Each **Recent** chat shows up to two lines of its latest message, and older chats are under **All chats**. When the chats don't fit, they scroll under the message box. In a short pane, every chat shows its title alone. Picking a project or teammate for your next chat leaves this list unchanged.
-- Select **Stop** to cancel the current turn. Messages the agent has not read yet return to the message box, with their notes, web pages, agent mentions, and images, so you can edit or resend them. They come before the current draft, and custom commands return as their expanded text. Subagents and background commands keep running; stop each one from the running-tasks list.
-- Choose **All chats** to find older chats. Use **Search chats** to find a chat by name or **Filter chats** to narrow the list to a project or teammate. A long chat opens at its latest messages. Scroll up to load earlier ones.
-- A new Codex chat starts with a title based on your first message. Copilot uses the short title Codex suggests as soon as it arrives, even while Codex is replying. If you choose **Rename**, Copilot keeps your title.
-- Right-click a chat and choose **Pin chat** to keep it under **Pinned**. Choose **Unpin chat** to return it to its usual place. The pin is saved in the chat's Markdown note. Pinning a chat that has no note yet saves it as a note first, even when autosave is off.
-- The bar above the message box holds **Save chat as note** (when autosave is off) and **More actions** (⋯). While background tasks run, the bar starts with a task count, such as **2 tasks running**. **More actions** has **Copy chat link**, **Add to bookmarks**, **Archive chat**, and **Report an issue**. **Copy chat link** and **Add to bookmarks** stay dimmed until you send the chat's first message.
-- Hover a chat and select **Archive chat** to put it away. Choose **All chats** → **Archive** to open or unarchive it. For a busy chat, confirm **Stop and archive** to end its work. Sending a message restores an archived chat. A late reply leaves it archived.
-- To archive or delete several chats at once in **All chats**, Shift-click to select every chat between two chats, or Cmd-click (Ctrl-click on Windows) to add or remove one chat. Right-click a selected chat and choose **Archive N chats** or **Delete N chats**, then confirm. Click a chat or press Esc to clear the selection.
-- To bookmark the open chat in Obsidian's **Bookmarks** pane, select **More actions** above the message box and choose **Add to bookmarks**. To bookmark a chat without opening it, hover it in **All chats**, select **More actions** (or right-click the row), and choose **Add to bookmarks**. The bookmark uses the chat's title, and clicking it opens the chat in Copilot Chat. A chat that has no note yet is saved as one first, even when autosave is off. Choose **Remove from bookmarks** to remove it. Deleting the chat from **All chats** also removes its bookmark, while renaming the chat keeps the bookmark's title. While the **Bookmarks** core plugin is turned off, **Add to bookmarks** is dimmed, with an info icon explaining why. Selecting it opens **Settings → Core plugins** filtered to **Bookmarks** so you can turn it on.
-- Select **More actions** above the message box and choose **Report an issue** to report a problem with the current chat, with its screenshot and agent details ready. See [Reporting from Copilot Chat](troubleshooting-and-faq.md#reporting-from-copilot-chat).
-- Select **More actions** above the message box and choose **Copy chat link** to copy an `obsidian://` link to the current conversation. Paste it into another note to reopen the chat in the same vault. The link points to the conversation's Markdown note, so Copilot saves the note first if it does not exist yet, including when autosave is off. The link keeps working after the note is renamed. To copy a link without opening the chat, hover it in **All chats**, select **More actions**, and choose **Copy chat link**. A chat that has no note yet is saved as one first.
-- To branch off from an earlier point, hover a reply and select **Continue from here in a new chat**. Copilot saves the chat as a note, saves the conversation up to that reply as a new chat note, even when autosave is off, and opens the new chat with the same title, agent, model and Project. The new chat shows that conversation as plain messages with their attached notes and images, without tool steps, and your first message there passes it to the agent, along with an instruction not to read the original chat's note, which holds the later messages. The original chat stays as it was. The option is hidden while the chat is responding.
-- Properties you add to a chat note stay when Copilot saves the chat again. Copilot updates only the properties it manages, such as `backendId`, `sessionId`, `projectId`, `model`, `usage`, `carriedMessages`, `continuedFrom`, and `tags`.
-- A spinner marks a chat while its agent is responding or a background task runs. To stop the agent, right-click the chat and choose **Shut down**. Copilot also shuts down idle chats after an hour, or sooner if more than five chats are loaded. It keeps chats with unsent drafts open. You can reopen a saved chat from **All chats**.
-- Deleting a chat removes Copilot's chat note and its entry in Copilot's chat history. Claude Code, Codex, and OpenCode may keep their own copy of the conversation on your computer. Copilot does not delete or change those files, so you can still resume the chat in that agent's own tool. The confirmation and the notice after the delete both say this. Deleting an open chat closes it and stops any reply in progress.
 - Add the active note, selected text, other notes, folders, a Copilot Web Viewer tab, or supported images. You can also mention a note with `[[Note title]]`.
+- Attachments apply to the next message. For instructions and context to reuse, create a [Project](projects.md) or add rules to [`AGENTS.md`](system-prompts.md). See [Context and mentions](context-and-mentions.md) for every context option.
+- You can send an image without text, for example when the agent asks for a screenshot. Choose a model that supports images.
+- Type `/` to insert an enabled Skill or [Copilot command](custom-commands.md). For a quick question or rewrite beside the current selection, use [Quick Ask](custom-commands.md#quick-ask).
 - Hover the context ring beside the send controls to see how much of the model's context window is in use. The ring stays empty until the agent reports usage, and a stopped response keeps the last reported reading. If the connected account reports usage limits, the same panel shows the available limit and reset time.
 
-You can send an image without adding text, for example when the agent asks for a screenshot. Choose a model that supports images.
+## Choose a model and permissions
 
-Attachments apply to the next message. For instructions and context that should be reused, create a [Project](projects.md) or add rules to [`AGENTS.md`](system-prompts.md). See [Context and mentions](context-and-mentions.md) for every context option.
+Use the controls beside the message box to change the model, effort or permissions for the current chat.
 
-Uploaded images are embedded in saved conversation notes. Copilot stores the image files under `<Copilot folder>/copilot-conversations/attachments/`, not in your vault attachment folder, and saves each unique image once per conversation. Identical images in the same conversation reuse the saved attachment, including when it has been deleted. Later saves preserve attachment links updated by Obsidian or an attachment organizer; deleting a saved attachment leaves a missing image instead of recreating the file.
+- [Choose models and effort](models-and-parameters.md): each agent's model list, defaults for new chats and effort levels.
+- [Permissions: Safe, Plan and Auto](permissions.md): what the agent may do without asking, approval cards, question cards and the rules you always allow.
 
-Type `/` to insert an enabled Skill or [Copilot command](custom-commands.md). For a quick question or rewrite beside the current selection, use [Quick Ask](custom-commands.md#quick-ask).
+## Manage your chats
+
+Each chat keeps its own history, draft, attachments and queued follow-ups. Select **Chats** at the top right to switch chats, and **All chats** to find older ones. See [Find, pin, archive and save chats](saved-chats.md) to rename, pin, archive, bookmark, link, branch, shut down, delete and save chats.
+
+To report a problem with the current chat, select **More actions** (⋯) above the message box and choose **Report an issue**. See [Reporting from Copilot Chat](troubleshooting-and-faq.md#reporting-from-copilot-chat).
+
+## Find and compact long chats
 
 ### Find text in a chat
 
@@ -138,49 +117,9 @@ When a finished compaction reports its new size, the context ring drops to that 
 
 Reopening a Codex or OpenCode chat from chat history shows its past compactions again, each in the place it happened. A compaction that never finished shows as **Compaction cancelled**. Reopening does not change the context ring.
 
-### When a reply stops early
+## Review and undo changes
 
-A model can only write so much in one reply. When a reply runs out of room partway through a step, such as writing a long note, that step never runs. Its row shows as failed instead of spinning, and Copilot asks the agent once, in the same reply, to continue in smaller steps. Copilot never continues a turn you stopped or one the model refused, and it continues only once per message.
-
-If the reply still stops early, it ends with a **Stopped early** notice that names the cause: the model hit its output limit, the agent hit its step limit, or the model's safety system stopped it. The last step may not have run. Send another message to continue.
-
-A step cut short by **Stop** shows as stopped. Any other step the agent left unfinished when its turn ended shows as failed, including in chats you reopen from history.
-
-## While the agent works
-
-### Send a message
-
-You can type and send while the agent works. The button beside the message box is **Stop** while the agent's reply runs and the box is empty. Otherwise it is **Send**. With Claude, the message waits above the message box under **The agent reads these at its next step**, then moves into the chat when the agent reads it. Select **Withdraw queued message** to take it back into the message box, or **Send now** to stop the agent's current reply so it reads every waiting message right away. Background subagents and commands keep running. With Codex and OpenCode, the message waits with **Sends when the agent finishes**.
-
-### Background subagents and commands
-
-Claude runs subagents and long commands in the background unless it needs to wait on one, so you can keep chatting. A task appears as soon as Claude starts launching it. When one finishes, Claude replies with its result on its own. The chat's spinner stays on until every subagent has finished and Claude has replied about it.
-
-- Hover the task count above the message box, such as **2 tasks running**, to see each running task.
-- Select a task, or its card in the chat, to open its view: a subagent's steps or a command's output. Select **Back to chat** or press Escape to return.
-- Select **Stop task** on a task to end only that task. It turns on once the task starts.
-
-## Review what a turn changed
-
-When a turn finishes after the agent has edited your vault, a **Files changed** card closes that turn. It lists one row per note, with the number of added and removed lines, and a **new** or **deleted** badge for notes the agent created or removed. The card totals the changes in its header and scrolls when a turn touched many files. A subagent's edits show on a card in that subagent's view instead.
-
-Select a row to open that note's before and after as a single tab. Removed text is struck through, added text is highlighted, and everything else reads as the note normally does, including the blank lines between paragraphs, so you can see the exact wording the agent changed without leaving Obsidian. Use **Open note** in its header to open the note itself and edit it there. Files that are not notes, such as canvases, are shown as a plain line-by-line comparison.
-
-To undo part of a turn, hover over a stretch of changes and select **Revoke**. That stretch goes back to what the note said before the turn, and the rest of the note stays as it is. Revoke is unavailable for a stretch that you or a later turn edited after this turn, and for notes the agent created or deleted. The agent is not told about a revoke.
-
-To undo everything the turn did to the note, select **Revoke all** in the tab's header. An edited note goes back to its text from before the turn, a note the agent created is deleted according to your **Files and links > Deleted files** setting, and a note the agent deleted is recreated. Revoke all is unavailable once you or a later turn edits the note, or, for a deleted note, once another file takes its place.
-
-Select text in the tab to attach it to your next message. Removed and added words in the selection stay marked, so a question such as "why did you change this?" is about exactly that change.
-
-In a long note, a narrow strip along the left edge of the tab shows where the changes are. The strip stands for the whole note, with one mark for each change at its position in the note: green where text was added, red where it was removed, and blue where both happened. Select a mark to jump to that change.
-
-The header shows which change you are at, such as "1 of 6". Use the up and down arrows beside it to move to the previous or next change; moving past the last change returns to the first. The **Go to next change in file diff** and **Go to previous change in file diff** commands do the same, so you can assign them hotkeys in Obsidian's settings.
-
-Selecting the same row again returns you to the tab that is already open. This review lasts until you close Obsidian or reload the plugin, which drops the cards and the diff tabs. Earlier turns show no card when you reopen a saved chat.
-
-In a Project chat, the Project info menu beside the Project name lists every file the chat has changed so far. See [See what a chat changed](projects.md#see-what-a-chat-changed).
-
-The card covers the notes an agent changed with its editing tools. Changes an agent makes by running a shell command, such as deleting a note with `rm`, are not listed. Treat the card as a review aid rather than a complete audit of the turn.
+When a turn edits your vault, a **Files changed** card lists each note the agent changed. Open a note's changes, then **Revoke** a stretch or **Revoke all**. See [Review and undo agent changes](review-changes.md).
 
 ## Skills across agents
 
@@ -199,11 +138,11 @@ While the Excalidraw plugin (2.29 or later) is enabled, Claude Code, Codex, and 
 - When the agent edits a drawing, Obsidian opens it in a tab and saves each change.
 - After drawing or editing, the agent looks at a picture of the result and fixes overlaps before it answers.
 - In the chat, a Copilot card marks each drawing the agent draws, edits or reads. Click the drawing's name to open it.
-- Codex asks you to approve each change to a drawing unless the chat is in **Auto**.
+- Codex asks you to approve each change to a drawing unless the chat is in **Auto**. See [Permissions](permissions.md).
 
 ## Outside services
 
-Agents can use Notion, Linear, Jira and more through [Connectors](connectors.md). OpenCode calls connected tools individually, so each step and permission request names its tool. Native OpenCode code execution still uses Execute.
+Agents can use Notion, Linear, Jira and more through [Connectors](connectors.md). OpenCode calls connected tools individually, so each step and permission request names its tool.
 
 ## Make it yours
 
@@ -218,7 +157,7 @@ These are under **Settings → Copilot → Basic → General**, unless noted:
 | **Enable tab management** under **Advanced**   | Off              | Shows a tab for each chat you open. Closing a tab never stops or deletes the chat.                                          |
 | Hotkeys, under **Obsidian Settings → Hotkeys** | None             | Give **Open Copilot Chat window**, **Add note selection to chat** or **Find in chat** a key of your own.                    |
 
-You can also get [a sound when an agent finishes](agents.md#get-a-sound-when-an-agent-finishes) and choose [how chats are saved](saved-chats.md).
+You can also get [a sound when an agent finishes](agents.md#get-a-sound-when-an-agent-finishes) and choose [how chats are saved](saved-chats.md#save-chats-as-notes).
 
 ## Applying a settings change
 
@@ -233,7 +172,10 @@ Turning on Self-Host Mode never waits: it restarts the agent straight away, so n
 ## Related
 
 - [Set up your agents](agents.md)
-- [Models, effort and permissions](models-and-parameters.md)
+- [Choose models and effort](models-and-parameters.md)
+- [Permissions: Safe, Plan and Auto](permissions.md)
+- [Review and undo agent changes](review-changes.md)
+- [Find, pin, archive and save chats](saved-chats.md)
 - [Skills](skills.md)
 - [Projects](projects.md)
 - [Connectors](connectors.md)
