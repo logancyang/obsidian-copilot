@@ -417,13 +417,15 @@ export async function buildOpencodeConfig(
     // ignored, so a model with no list stays at its default effort.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/557
     const levels = info.reasoning ? (info.reasoningEfforts ?? []) : [];
+    // The size the user entered wins: they may run the model with less than its endpoint reports.
+    // https://github.com/logancyang/obsidian-copilot/issues/5014
+    const contextWindow = info.userContextWindow ?? info.limits?.context;
     models[info.id] = {
       // A model OpenCode's catalog does not know falls back to its 200k default without the
       // context Copilot Plus publishes or the user's endpoint reports.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/644
       // https://github.com/logancyang/obsidian-copilot/issues/3840
-      limit:
-        !hasCatalogIdentity && info.limits?.context ? { context: info.limits.context } : undefined,
+      limit: !hasCatalogIdentity && contextWindow ? { context: contextWindow } : undefined,
       capabilities: declaresCapabilities
         ? {
             tools: info.toolCall ?? true,

@@ -25,6 +25,7 @@ import { useAtomValue } from "jotai";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { App, Notice } from "obsidian";
 import React, { useEffect, useMemo, useState } from "react";
+import { parseContextWindow } from "@/modelManagement/ui/utils/formatModelMetadata";
 import { useModelCandidatePool } from "./useModelCandidatePool";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
@@ -382,8 +383,13 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
   const missingCustomBaseUrl =
     providerType === "openai-compatible" && !catalogProviderId && !effectiveBaseUrl;
 
+  const hasUnreadableContextWindow = [...pool.selectedWireIds].some(
+    (id) => parseContextWindow(pool.contextWindowText[id] ?? "") === null
+  );
+
   const canSave =
     pool.selectedWireIds.size > 0 &&
+    !hasUnreadableContextWindow &&
     !missingCustomBaseUrl &&
     !missingRequiredKey &&
     !verificationBlocksSave;
@@ -478,6 +484,8 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
             onToggle={pool.toggle}
             onAddId={pool.addId}
             onRemoveId={pool.removeId}
+            contextWindowText={pool.contextWindowText}
+            onContextWindowChange={catalogProviderId ? undefined : pool.setContextWindowText}
             customIds={pool.customIds}
             query={modelQuery}
             onQueryChange={setModelQuery}

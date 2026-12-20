@@ -11,6 +11,7 @@ import type { ModelInfo } from "@/modelManagement/types/catalog";
 import {
   formatContextWindow,
   formatReleaseDate,
+  parseContextWindow,
 } from "@/modelManagement/ui/utils/formatModelMetadata";
 import { orderCatalogModels } from "@/modelManagement/ui/utils/orderCatalogModels";
 import { Loader2, X, XCircle } from "lucide-react";
@@ -22,6 +23,8 @@ export interface ModelChecklistProps {
   onToggle: (id: string, next: boolean) => void;
   onAddId: (id: string) => void;
   onRemoveId?: (id: string) => void;
+  contextWindowText?: Readonly<Record<string, string>>;
+  onContextWindowChange?: (id: string, text: string) => void;
   query: string;
   onQueryChange: (query: string) => void;
   modelInputHint?: string;
@@ -36,6 +39,8 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
   onToggle,
   onAddId,
   onRemoveId,
+  contextWindowText,
+  onContextWindowChange,
   query,
   onQueryChange,
   modelInputHint,
@@ -56,6 +61,13 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
   }, [availableModels, query, selected, customIds]);
 
   const checkedCount = filtered.reduce((n, m) => (selected.has(m.id) ? n + 1 : n), 0);
+
+  const hasContextWindowField = (model: ModelInfo): boolean =>
+    onContextWindowChange !== undefined && selected.has(model.id) && !model.isEmbedding;
+  const editable = availableModels.filter(hasContextWindowField);
+  const unreadable = editable.find(
+    (model) => parseContextWindow(contextWindowText?.[model.id] ?? "") === null
+  );
 
   const handleManualAdd = (): void => {
     const id = manualId.trim();
@@ -100,6 +112,23 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
         <div className="tw-flex tw-items-center tw-gap-1.5 tw-text-xs tw-text-error">
           <XCircle className="tw-size-3.5 tw-shrink-0" />
           <span>{fetchError}</span>
+        </div>
+      )}
+
+      {editable.length > 0 && (
+        <div className="tw-text-xs tw-text-muted">
+          The number beside a selected model is its context window: how many tokens fit in one chat.
+          Enter your provider&apos;s limit, such as 128000 or 128k. If it is not set, OpenCode
+          assumes 200K, and long chats can fail.
+        </div>
+      )}
+
+      {unreadable && (
+        <div className="tw-flex tw-items-center tw-gap-1.5 tw-text-xs tw-text-error">
+          <XCircle className="tw-size-3.5 tw-shrink-0" />
+          <span>
+            Enter the context window of {unreadable.displayName} in tokens, such as 128000 or 128k.
+          </span>
         </div>
       )}
 
@@ -150,7 +179,17 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="tw-shrink-0 tw-text-xs tw-text-muted">{contextLabel}</span>
+                {hasContextWindowField(model) ? (
+                  <Input
+                    className="!tw-h-7 !tw-w-24 tw-text-right !tw-text-xs placeholder:tw-text-xs"
+                    label={`Context window of ${model.displayName}`}
+                    value={contextWindowText?.[model.id] ?? ""}
+                    placeholder={contextLabel || "Not set"}
+                    onChange={(e) => onContextWindowChange?.(model.id, e.target.value)}
+                  />
+                ) : (
+                  <span className="tw-shrink-0 tw-text-xs tw-text-muted">{contextLabel}</span>
+                )}
                 <span className="tw-w-20 tw-shrink-0 tw-text-right tw-text-xs tw-text-muted">
                   {releaseLabel}
                 </span>

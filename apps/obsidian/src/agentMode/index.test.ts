@@ -615,6 +615,17 @@ describe("agentMode", () => {
       );
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 offers an OpenCode reload when the user changes a model's context window", () => {
+      createAgentSessionManager({} as App, plugin, customAgents);
+
+      emitSettingsChange(settingsWith({}), settingsWith({ userContextWindow: 60000 }));
+
+      expect(mockManager.noteSpawnConfigChanged).toHaveBeenCalledWith(
+        "opencode",
+        "model config changed"
+      );
+    });
+
     it(`leaves a running agent alone when only a model's display metadata changes ${LINEUP_ISSUE}`, () => {
       createAgentSessionManager({} as App, plugin, customAgents);
 
