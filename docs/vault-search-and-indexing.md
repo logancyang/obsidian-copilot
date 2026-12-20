@@ -84,7 +84,7 @@ On desktop, [Copilot search](copilot-search.md) finds chats, actions, projects a
 
 #### Searching notes
 
-Desktop search finds notes by file name and keyword. Connect Miyo to search by meaning. With Miyo connected, Plus users can [turn on AI boost](ai-boost.md). It sends search text and note excerpts for scoring even if Miyo runs locally. [Learn what gets shared](copilot-search.md#what-gets-shared).
+Desktop search finds notes by file name and keyword. Connect Miyo to search by meaning. With Miyo connected, Plus users can [turn on AI boost search](ai-boost.md). It sends search text and note excerpts for scoring even if Miyo runs locally. [Learn what gets shared](copilot-search.md#what-gets-shared).
 
 ### Relevant Notes
 

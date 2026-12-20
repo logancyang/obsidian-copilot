@@ -10,7 +10,7 @@ This guide explains the practical difference between the plans, who supplies eac
 | ------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | **Free**      | You already have model access or want a local setup         | Copilot Chat, Projects, Quick Ask, Copilot Commands, BYOK, local models, and custom Skills                                          |
 | **Lite**      | You want Copilot-hosted models without configuring API keys | Hosted models with plan allowances and optional credits                                                                             |
-| **Plus**      | You want Copilot's complete hosted research workflow        | Higher hosted allowance, premium web and document tools, capture Skills, and OpenArtifacts publishing                               |
+| **Plus**      | You want premium models and an AI team in your vault        | Premium models, Copilot Teammates, Connectors, AI boost search, premium web search, YouTube and X, and OpenArtifacts sharing        |
 | **Supporter** | You want a long-term local-first setup and early access     | Lifetime Self-Host Mode and Miyo, two years of Plus, preview access, and ongoing credit-purchase benefits shown on the pricing page |
 
 Existing Believer customers keep their original benefits. The plugin may show **Lifetime** for a Believer or Supporter license because both grant the same long-term self-host entitlement inside Copilot.
@@ -38,26 +38,28 @@ Lite is a good fit when you want managed model access but do not need Copilot's 
 
 Lite does not include:
 
-- Premium web search and PDF processing
-- Copilot's hosted YouTube and X capture Skills
-- OpenArtifacts publishing
+- Copilot Teammates, Connectors or AI boost search
+- Premium web search, YouTube and X
+- OpenArtifacts sharing
 - Self-Host Mode
 
 Your own BYOK, Claude, Codex, local model, Commands, Projects, Quick Ask, and custom Skills continue to work independently of the Lite allowance.
 
 ## Plus
 
-Plus includes everything in Lite with a higher hosted-model allowance. It also unlocks the full Copilot service layer:
-
-- **Premium web and PDF tools** for research and document understanding.
-- Built-in **YouTube and X capture Skills**.
-- **OpenArtifacts publishing** for supported outputs.
-- [Copilot Teammates](copilot-teammates.md), each with its own instruction, memory and chats.
-- [AI boost](ai-boost.md) for note results in Copilot search.
-
 New to Plus? [Get started with Copilot Plus](plus-getting-started.md).
 
-Plus is for people who want Copilot to provide both the model access and the research services. It does not include Self-Host Mode.
+Plus includes everything in Free, and adds:
+
+- [Premium models](premium-models.md), with no API keys to set up.
+- [Copilot Teammates](copilot-teammates.md), an AI team that works on your tasks with you.
+- [Connectors](connectors.md) that link your agents to Notion, Linear, Jira and 30+ more apps.
+- [AI boost search](ai-boost.md), which puts the note that answers your question first.
+- [Premium web search](premium-web-search.md) for your agents.
+- [YouTube videos](youtube.md) and [X posts](x-posts.md) your agents can read for you.
+- [OpenArtifacts](openartifacts.md) to share agent work with anyone.
+
+Plus is for people who want Copilot to provide both the models and the services around them. It does not include Self-Host Mode.
 
 ## Supporter
 
@@ -91,7 +93,7 @@ A Claude or ChatGPT subscription is not an API key. Use the Claude or Codex agen
 The selected model is only one possible route. A feature may call another service for the part of the task you asked it to perform:
 
 - A **Copilot-hosted Skill** sends the search query or URL needed by that Skill to Brevilabs.
-- In [Copilot search](copilot-search.md), desktop searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server. If you turn on [AI boost](ai-boost.md) (Plus), Copilot also sends search text, metadata and excerpts from up to 25 files to Brevilabs for scoring with TypeSafe AI’s Jev. [Learn what gets shared](copilot-search.md#what-gets-shared).
+- In [Copilot search](copilot-search.md), desktop searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server. If you turn on [AI boost search](ai-boost.md) (Plus), Copilot also sends search text, metadata and excerpts from up to 25 files to Brevilabs for scoring with TypeSafe AI’s Jev. [Learn what gets shared](copilot-search.md#what-gets-shared).
 - In **Copilot Chat**, **Miyo document processing** gives agents Copilot's Miyo parse tool, which asks the connected Miyo service to parse PDF and EPUB files. A configured remote Miyo server parses vault files there and can't reach files outside the vault. If Miyo cannot parse a file, the agent reads it with its own tools.
 - In **Quick Chat**, **Miyo document processing** uses the connected Miyo service to read PDFs. A configured remote Miyo server processes the document there rather than on this computer. Without Miyo document processing, Quick Chat does not send PDFs anywhere and tells you to use Miyo or Copilot Chat.
 - Saved **project context** is not converted. The agent receives the path of each file, such as a PDF or Office document, and reads it itself. It fetches a saved web page or YouTube link only when a question needs it, through its own tools or a Copilot-hosted Skill.

@@ -8,7 +8,18 @@ const sidebar = [
   { label: "Start here", items: [{ slug: "" }, { slug: "getting-started" }] },
   {
     label: "Copilot Plus",
-    items: [{ slug: "plus-getting-started" }, { slug: "ai-boost" }],
+    items: [
+      { slug: "plus-getting-started" },
+      { slug: "premium-models" },
+      { slug: "copilot-teammates" },
+      { slug: "connectors" },
+      { slug: "ai-boost" },
+      { slug: "premium-web-search" },
+      { slug: "youtube" },
+      { slug: "x-posts" },
+      { slug: "openartifacts" },
+      { label: "Plans and privacy", link: "/copilot-plus-and-self-host/" },
+    ],
   },
   {
     label: "Copilot Chat",
@@ -16,8 +27,6 @@ const sidebar = [
       { label: "Copilot Chat overview", link: "/agent-mode-and-tools/" },
       { label: "Choose an agent", link: "/agent-mode-and-tools/#choose-an-agent" },
       { label: "Skills across agents", link: "/agent-mode-and-tools/#skills-across-agents" },
-      { slug: "copilot-teammates" },
-      { slug: "connectors" },
       { slug: "projects" },
       { slug: "context-and-mentions" },
       { slug: "system-prompts" },
@@ -35,14 +44,13 @@ const sidebar = [
     ],
   },
   {
-    label: "Models, plans, and Miyo",
+    label: "Models and Miyo",
     items: [
       { label: "Providers and BYOK", link: "/llm-providers/" },
       { label: "Model selection", link: "/models-and-parameters/" },
       { label: "Miyo and semantic search", link: "/vault-search-and-indexing/" },
       { slug: "miyo-setup" },
       { slug: "miyo-remote-setup" },
-      { label: "Copilot paid plans", link: "/copilot-plus-and-self-host/" },
     ],
   },
   {

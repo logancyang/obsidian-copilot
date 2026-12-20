@@ -12,16 +12,21 @@ For most people, OpenCode is the best starting point. Copilot can install and ma
 
 ## Copilot Plus
 
-- [Get started with Copilot Plus](plus-getting-started.md) goes from a new install to your first chat with OpenCode and Copilot Plus Flash.
-- [AI boost](ai-boost.md) puts the most relevant notes first in Copilot search.
+[Get started with Copilot Plus](plus-getting-started.md) goes from a new install to your first chat, with pictures. Then try what comes with it:
+
+- [Premium models](premium-models.md) work right away, with no API keys.
+- [Copilot Teammates](copilot-teammates.md) are an AI team that collaborates on your tasks.
+- [Connectors](connectors.md) link your agents to Notion, Linear, Jira and 30+ more apps.
+- [AI boost search](ai-boost.md) puts the note that answers your question first.
+- [Premium web search](premium-web-search.md) lets agents search the web for you.
+- [YouTube videos](youtube.md) and [X posts](x-posts.md): paste a link and ask about it.
+- [OpenArtifacts](openartifacts.md) shares agent work as a web page.
 
 ## Copilot Chat
 
 - [Copilot Chat](agent-mode-and-tools.md) explains agents, models, permissions, chats, and safe use.
 - [Choose an agent](agent-mode-and-tools.md#choose-an-agent) for OpenCode, Claude Code, or Codex.
 - [Share Skills across agents](agent-mode-and-tools.md#skills-across-agents) so one reusable workflow works in OpenCode, Claude Code, and Codex.
-- [Copilot Teammates](copilot-teammates.md) give each kind of work its own teammate with its own instruction, memory, and chats.
-- [Connectors](connectors.md) let agents work with services such as Notion, Linear, and Todoist.
 - [Projects](projects.md) give ongoing work its own instructions, context, and chat history.
 - [Context and Mentions](context-and-mentions.md) add notes, selections, folders, and URLs to a request.
 - [Instructions for Copilot Chat and Quick Chat](system-prompts.md) and [`AGENTS.md` examples](agents-md-examples.md) set durable guidance for your vault and projects.

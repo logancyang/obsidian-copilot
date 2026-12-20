@@ -52,6 +52,12 @@ A few more to try:
 
 ## More with Plus
 
-- [AI boost](ai-boost.md) puts the most relevant notes first in Copilot search.
-- [Copilot Teammates](copilot-teammates.md) give each kind of work its own helper.
-- [Compare plans](copilot-plus-and-self-host.md) to see everything your license includes.
+- [Premium models](premium-models.md): switch models in a chat, or choose a new default.
+- [Copilot Teammates](copilot-teammates.md): hire an AI team to collaborate on your tasks.
+- [Connectors](connectors.md): connect agents to Notion, Linear, Jira and 30+ more apps.
+- [AI boost search](ai-boost.md): put the note that answers your question first.
+- [Premium web search](premium-web-search.md): let agents search the web and check it against your notes.
+- [YouTube videos](youtube.md) and [X posts](x-posts.md): paste a link and ask about it.
+- [OpenArtifacts](openartifacts.md): share agent work as a web page.
+
+[Compare plans](copilot-plus-and-self-host.md) to see what else is included.
