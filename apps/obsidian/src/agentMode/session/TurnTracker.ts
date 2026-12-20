@@ -1,6 +1,7 @@
 import { AI_SENDER } from "@/constants";
 import { logError, logWarn } from "@/logger";
 import type { AgentMessageStore } from "@/agentMode/session/AgentMessageStore";
+import type { MessageModelAttribution } from "@/agentMode/session/types";
 import type { FileCaptures } from "@/agentMode/session/turnFileChanges";
 import type {
   BackendId,
@@ -29,6 +30,7 @@ export interface TurnSend {
 export interface TurnTrackerDeps {
   store: AgentMessageStore;
   backendId: BackendId;
+  modelAttribution: () => MessageModelAttribution | null;
   prompt: (input: TurnPrompt) => Promise<void>;
   notifyMessages: () => void;
   notifyQueuedPrompts: () => void;
@@ -137,6 +139,7 @@ export class TurnTracker {
       timestamp: formatDateTime(new Date(this.replyStartedAtMs)),
       isVisible: true,
       parts: [],
+      modelAttribution: this.deps.modelAttribution() ?? undefined,
     });
     this.currentMessageIds = new Set();
     if (!continuesTurn) {
@@ -497,6 +500,7 @@ export class TurnTracker {
         return false;
       });
     if (filesChanged) this.deps.notifyMessages();
+    store.setModelAttribution(placeholderId, this.deps.modelAttribution());
     if (store.markTurnComplete(placeholderId, stopReason, Date.now() - turnStartedAtMs)) {
       this.deps.notifyMessages();
     }

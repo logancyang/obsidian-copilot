@@ -108,6 +108,23 @@ describe("TurnTracker", () => {
         expect(continuedFiles).toBe(firstTurnFiles);
         expect(tracker.getTurnFiles()).not.toBe(firstTurnFiles);
       });
+
+      it("stamps the selected model and effort on the reply it opens", () => {
+        const { deps, tracker } = setup();
+        deps.modelAttribution.mockReturnValue({
+          baseModelId: "sonnet",
+          displayName: "Sonnet",
+          effort: "high",
+        });
+
+        const replyId = tracker.openReply();
+
+        expect(deps.store.getMessage(replyId)?.modelAttribution).toEqual({
+          baseModelId: "sonnet",
+          displayName: "Sonnet",
+          effort: "high",
+        });
+      });
     });
 
     describe("getReplyId()", () => {
@@ -137,6 +154,32 @@ describe("TurnTracker", () => {
 
         expect(deps.captureFileChanges).toHaveBeenCalledWith(turnFiles, replyId, turnDiff);
         expect(tracker.getTurnFiles()).not.toBe(turnFiles);
+      });
+    });
+
+    describe("endTurn()", () => {
+      it("refreshes the reply's model and effort from the state at completion", async () => {
+        const { deps, tracker } = setup();
+        deps.modelAttribution.mockReturnValue({
+          baseModelId: "sonnet",
+          displayName: "Sonnet",
+          effort: "high",
+        });
+        const { outcome, replyId } = runningTurn(tracker, "p1", "t1");
+        deps.modelAttribution.mockReturnValue({
+          baseModelId: "opus",
+          displayName: "Opus",
+          effort: "medium",
+        });
+
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+        await outcome;
+
+        expect(deps.store.getMessage(replyId)?.modelAttribution).toEqual({
+          baseModelId: "opus",
+          displayName: "Opus",
+          effort: "medium",
+        });
       });
     });
 

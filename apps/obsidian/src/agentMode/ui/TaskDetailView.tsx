@@ -1,10 +1,17 @@
 import type { AgentTask } from "@/agentMode/session/AgentSession";
 import type { AgentChatMessage, AgentMessagePart } from "@/agentMode/session/types";
 import { AgentTrail } from "@/agentMode/ui/AgentTrailView";
+import { useAgentTasks } from "@/agentMode/ui/AgentTasksContext";
 import { FilesChangedCard } from "@/agentMode/ui/FilesChangedCard";
 import { useTaskOutputTail } from "@/agentMode/ui/hooks/useTaskOutputTail";
 import { TaskStatusMark } from "@/agentMode/ui/TaskCard";
-import { taskKindLabel, taskTitle, type TaskDisplayStatus } from "@/agentMode/ui/taskDisplay";
+import {
+  taskKindLabel,
+  taskModelAttribution,
+  taskTitle,
+  type TaskDisplayStatus,
+} from "@/agentMode/ui/taskDisplay";
+import { formatModelAttribution } from "@/agentMode/ui/modelAttributionDisplay";
 import { openTurnDiff } from "@/agentMode/ui/TurnDiffView";
 import ChatSingleMessage from "@/components/chat-components/ChatSingleMessage";
 import { Button } from "@/components/ui/button";
@@ -90,10 +97,12 @@ export const TaskDetailView: React.FC<TaskDetailViewProps> = ({
   chatAwaitsAnswer = false,
 }) => {
   const Icon = task.kind === "command" ? Terminal : Bot;
+  const currentModel = useAgentTasks()?.currentModel;
+  const model = formatModelAttribution(taskModelAttribution(task, currentModel));
   const subtitle =
     task.kind === "command"
       ? "Background command"
-      : [taskKindLabel(task), task.model].filter(Boolean).join(" · ");
+      : [taskKindLabel(task), model].filter(Boolean).join(" · ");
 
   return (
     <TaskDetailFrame

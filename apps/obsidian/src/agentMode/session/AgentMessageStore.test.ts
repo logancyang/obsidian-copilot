@@ -24,6 +24,12 @@ const MAYA_MENTION = Object.freeze({
   chat: { backendId: "claude", sessionId: "hidden-1" },
 });
 
+const MODEL_ATTRIBUTION = Object.freeze({
+  baseModelId: "sonnet",
+  displayName: "Sonnet",
+  effort: "high",
+});
+
 describe("AgentMessageStore", () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -824,6 +830,19 @@ describe("AgentMessageStore", () => {
       expect(store.getDisplayMessages()[0].agentMentions).toEqual([MAYA_MENTION]);
     });
 
+    it("gives a replayed reply the model and effort its note saved", () => {
+      const store = new AgentMessageStore();
+      store.addMessage(replayed(USER_SENDER, "q"));
+      store.addMessage(replayed(AI_SENDER, "a"));
+
+      store.adoptNoteRows([
+        noteRow(USER_SENDER, "q"),
+        noteRow(AI_SENDER, "a", { modelAttribution: MODEL_ATTRIBUTION }),
+      ]);
+
+      expect(store.getDisplayMessages()[1].modelAttribution).toEqual(MODEL_ATTRIBUTION);
+    });
+
     it("gives a replayed reply the rules its note says the custom agent saved (https://github.com/Brevilabs/obsidian-copilot-private/issues/942)", () => {
       const store = new AgentMessageStore();
       store.addMessage(replayed(USER_SENDER, "q"));
@@ -1073,6 +1092,34 @@ describe("AgentMessageStore", () => {
 
     it("returns false for an unknown message", () => {
       expect(new AgentMessageStore().setAgentMentions("nope", [MAYA_MENTION])).toBe(false);
+    });
+  });
+
+  describe("setModelAttribution()", () => {
+    it("publishes the model and effort that produced a reply and invalidates its cached view", () => {
+      const store = new AgentMessageStore();
+      const id = store.addMessage(placeholder());
+      const before = store.getDisplayMessages().find((m) => m.id === id);
+
+      expect(store.setModelAttribution(id, MODEL_ATTRIBUTION)).toBe(true);
+
+      const after = store.getDisplayMessages().find((m) => m.id === id);
+      expect(after?.modelAttribution).toEqual(MODEL_ATTRIBUTION);
+      expect(after).not.toBe(before);
+    });
+
+    it("keeps the same cached view when the attribution has not changed", () => {
+      const store = new AgentMessageStore();
+      const id = store.addMessage(placeholder());
+      store.setModelAttribution(id, MODEL_ATTRIBUTION);
+      const before = store.getMessage(id);
+
+      expect(store.setModelAttribution(id, { ...MODEL_ATTRIBUTION })).toBe(false);
+      expect(store.getMessage(id)).toBe(before);
+    });
+
+    it("returns false for an unknown message", () => {
+      expect(new AgentMessageStore().setModelAttribution("nope", MODEL_ATTRIBUTION)).toBe(false);
     });
   });
 

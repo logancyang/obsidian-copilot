@@ -4,6 +4,11 @@ import React, { createContext, useContext, useMemo } from "react";
 export interface AgentTasksContextValue {
   tasks: readonly AgentTask[];
   openTask: (toolCallId: string) => void;
+  currentModel?: {
+    baseModelId: string;
+    displayName: string;
+    effort: string | null;
+  } | null;
 }
 
 const AgentTasksContext = createContext<AgentTasksContextValue | null>(null);
@@ -15,9 +20,10 @@ interface AgentTasksProviderProps extends AgentTasksContextValue {
 export const AgentTasksProvider: React.FC<AgentTasksProviderProps> = ({
   tasks,
   openTask,
+  currentModel,
   children,
 }) => {
-  const value = useMemo(() => ({ tasks, openTask }), [tasks, openTask]);
+  const value = useMemo(() => ({ tasks, openTask, currentModel }), [tasks, openTask, currentModel]);
   return <AgentTasksContext.Provider value={value}>{children}</AgentTasksContext.Provider>;
 };
 

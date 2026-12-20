@@ -352,6 +352,17 @@ export function AgentChatView({
     ) : null;
 
   const activeSession = manager.getSession(sessionId);
+  const modelState = backend.getBackendState()?.model;
+  const currentModelSelection = modelState?.current;
+  const currentModel = currentModelSelection
+    ? {
+        ...currentModelSelection,
+        displayName:
+          modelState?.availableModels.find(
+            (model) => model.baseModelId === currentModelSelection.baseModelId
+          )?.name ?? currentModelSelection.baseModelId,
+      }
+    : null;
   const runningAgents = chatRunningAgents({
     messages,
     chat: activeSession,
@@ -433,7 +444,11 @@ export function AgentChatView({
                 </>
               )
             ) : (
-              <AgentTasksProvider tasks={tasks} openTask={handleOpenTask}>
+              <AgentTasksProvider
+                tasks={tasks}
+                openTask={handleOpenTask}
+                currentModel={currentModel}
+              >
                 {detailTask ? (
                   <TaskDetailView
                     task={detailTask}

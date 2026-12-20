@@ -264,6 +264,23 @@ describe("AgentTrail", () => {
     expect(screen.queryByText("Worked for")).toBeNull();
   });
 
+  it("shows the responding model and effort beside a completed duration", () => {
+    renderTrail({
+      parts: [text("The final answer.")],
+      turnStopReason: "end_turn",
+      turnDurationMs: 138_000,
+      timestampMs: SENT_AT,
+      modelAttribution: {
+        baseModelId: "sonnet",
+        displayName: "Sonnet",
+        effort: "high",
+      },
+    });
+
+    expect(screen.getByText("Worked for")).toBeTruthy();
+    expect(screen.getByText("Sonnet · high")).toBeTruthy();
+  });
+
   it("keeps research inline while showing a non-collapsible completed duration", () => {
     renderTrail({
       parts: [

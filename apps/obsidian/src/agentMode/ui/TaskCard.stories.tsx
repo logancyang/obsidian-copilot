@@ -43,6 +43,27 @@ export const LongTitle: StoryObj<TaskCardProps> = {
   },
 };
 
+export const WithModelAttribution: StoryObj<TaskCardProps> = {
+  args: { task: makeTask({ model: "claude-haiku-9" }) },
+  render: (args) => {
+    const task = args.task ?? makeTask();
+    const onOpen = args.onOpen ?? (() => {});
+    return (
+      <AgentTasksProvider
+        tasks={[task]}
+        openTask={onOpen}
+        currentModel={{
+          baseModelId: "claude-haiku-9",
+          displayName: "Haiku 9",
+          effort: "high",
+        }}
+      >
+        <TaskCard task={task} onOpen={onOpen} />
+      </AgentTasksProvider>
+    );
+  },
+};
+
 const LAUNCH_REPLY: AgentMessagePart[] = [
   { kind: "text", text: "I'll count the words and print progress in the background." },
   {

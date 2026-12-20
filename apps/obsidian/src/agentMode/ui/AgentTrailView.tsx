@@ -3,6 +3,7 @@ import { agentResponseText, buildAgentTrail } from "@/agentMode/ui/agentTrail";
 import type {
   AgentCancelCause,
   AgentMessagePart,
+  MessageModelAttribution,
   StopReason,
   TurnFileChange,
 } from "@/agentMode/session/types";
@@ -17,6 +18,7 @@ import {
 import { activityLiveStep, isReasoningActive } from "@/agentMode/ui/activityLiveStep";
 import { CompactionRow } from "@/agentMode/ui/CompactionRow";
 import { AgentMessageActions } from "@/agentMode/ui/AgentMessageActions";
+import { ModelAttributionLabel } from "@/agentMode/ui/ModelAttributionLabel";
 import { SubAgentCard } from "@/agentMode/ui/SubAgentCard";
 import { ReasoningBlock } from "@/agentMode/ui/ReasoningBlock";
 import { AgentMarkdownText } from "@/agentMode/ui/AgentMarkdownText";
@@ -40,6 +42,7 @@ interface AgentTrailProps {
   turnDurationMs?: number;
   timestampMs?: number;
   responseText?: string;
+  modelAttribution?: MessageModelAttribution | null;
   hideFooter?: boolean;
   app: App;
   turnStopReason?: StopReason;
@@ -86,6 +89,7 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
   turnDurationMs,
   timestampMs,
   responseText,
+  modelAttribution,
   hideFooter = false,
   app,
   turnStopReason,
@@ -117,12 +121,18 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
         app={app}
         durationMs={turnDurationMs}
         timestampMs={timestampMs}
+        modelAttribution={modelAttribution}
         onContinue={onContinue}
       />
-    ) : turnDurationMs !== undefined ? (
+    ) : turnDurationMs !== undefined || modelAttribution ? (
       <AssistantResponseFooter
         leading={
-          <AgentTurnDurationIndicator status="complete" durationMs={turnDurationMs} inline />
+          <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+            {turnDurationMs !== undefined ? (
+              <AgentTurnDurationIndicator status="complete" durationMs={turnDurationMs} inline />
+            ) : null}
+            <ModelAttributionLabel attribution={modelAttribution} />
+          </div>
         }
       />
     ) : null;

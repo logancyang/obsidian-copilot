@@ -299,6 +299,28 @@ describe("AgentChatPersistenceManager", () => {
       expect(loaded.messages[1].message).toBe("hi back");
     });
 
+    it("round-trips the model and effort that produced each reply", async () => {
+      const messages = [
+        makeMessage(USER_SENDER, "hello world"),
+        {
+          ...makeMessage(AI_SENDER, "hi back"),
+          modelAttribution: {
+            baseModelId: "sonnet",
+            displayName: "Sonnet",
+            effort: "high",
+          },
+        },
+      ];
+      const saved = await manager.saveSession(messages, "claude", { label: "My chat" });
+      const file = app.files.get(saved!.path)!;
+
+      expect(file.contents).toContain(
+        '<!-- copilot-message {"modelAttribution":{"baseModelId":"sonnet","displayName":"Sonnet","effort":"high"}} -->'
+      );
+      const loaded = await manager.loadFile(file as unknown as TFile);
+      expect(loaded.messages[1].modelAttribution).toEqual(messages[1].modelAttribution);
+    });
+
     it("saves a reply that starts with a code fence so the note renders it and it loads back unchanged (https://github.com/Brevilabs/obsidian-copilot-private/issues/889)", async () => {
       const reply = "```mermaid\nflowchart LR\n  A --> B\n```\n\nThat is the flow.";
       const saved = await manager.saveSession(

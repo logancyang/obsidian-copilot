@@ -1,5 +1,6 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import { TaskOutputReaderContext } from "@/agentMode/ui/hooks/useTaskOutputTail";
+import { AgentTasksProvider } from "@/agentMode/ui/AgentTasksContext";
 import {
   COMMAND_OUTPUT_MAX_BYTES,
   TaskDetailFrame,
@@ -56,15 +57,18 @@ const SUBAGENT_MESSAGES: AgentChatMessage[] = [
 
 function renderDetail(
   props: Partial<React.ComponentProps<typeof TaskDetailView>>,
-  files: Record<string, string> = {}
+  files: Record<string, string> = {},
+  currentModel?: React.ComponentProps<typeof AgentTasksProvider>["currentModel"]
 ) {
   const onBack = jest.fn();
   const app = {} as never;
   render(
     <AppContext.Provider value={app}>
-      <TaskOutputReaderContext.Provider value={textOutputReader(files)}>
-        <TaskDetailView task={makeTask()} messages={[]} app={app} onBack={onBack} {...props} />
-      </TaskOutputReaderContext.Provider>
+      <AgentTasksProvider tasks={[]} openTask={jest.fn()} currentModel={currentModel}>
+        <TaskOutputReaderContext.Provider value={textOutputReader(files)}>
+          <TaskDetailView task={makeTask()} messages={[]} app={app} onBack={onBack} {...props} />
+        </TaskOutputReaderContext.Provider>
+      </AgentTasksProvider>
     </AppContext.Provider>
   );
   return { onBack };
@@ -111,13 +115,17 @@ describe("TaskDetailView", () => {
   });
 
   it(`shows a subagent's title and model, that it runs only by its spinner, its task as the first user message, then its work, live while it runs (${ISSUE_749})`, () => {
-    renderDetail({
-      task: makeTask({ prompt: "Count the words in Welcome.md", model: "claude-haiku-9" }),
-      messages: SUBAGENT_MESSAGES,
-    });
+    renderDetail(
+      {
+        task: makeTask({ prompt: "Count the words in Welcome.md", model: "claude-haiku-9" }),
+        messages: SUBAGENT_MESSAGES,
+      },
+      {},
+      { baseModelId: "claude-haiku-9", displayName: "Haiku 9", effort: "high" }
+    );
 
     expect(screen.getByText("Count words in Welcome")).toBeTruthy();
-    expect(screen.getByText("general-purpose · claude-haiku-9")).toBeTruthy();
+    expect(screen.getByText("general-purpose · Haiku 9 · high")).toBeTruthy();
     expect(screen.getByText("Running").classList.contains("tw-sr-only")).toBe(true);
     expect(screen.getByTestId("message-user").textContent).toBe("Count the words in Welcome.md");
     expect(screen.getByTestId("trail").textContent).toBe(
@@ -125,6 +133,17 @@ describe("TaskDetailView", () => {
     );
     expect(screen.getByTestId("trail").getAttribute("data-streaming")).toBe("true");
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("shows a subagent's reported effort without borrowing the current model's", () => {
+    renderDetail(
+      { task: makeTask({ model: "claude-haiku-9", modelEffort: "low" }) },
+      {},
+      { baseModelId: "claude-opus-9", displayName: "Opus 9", effort: "high" }
+    );
+
+    expect(screen.getByText("general-purpose · claude-haiku-9 · low")).toBeTruthy();
+    expect(screen.queryByText("claude-opus-9")).toBeNull();
   });
 
   it(`stays open when its subagent ends and shows the final status by its check (${ISSUE_749})`, () => {

@@ -18,6 +18,7 @@ import type { AgentReply } from "@/agents/agentReply";
 import type { AgentMention } from "@/agents/agentMentions";
 import { AskedAgentRequester } from "@/agents/agentMode/ui/AskedAgentRequester";
 import { AgentTurnDurationIndicator } from "@/agentMode/ui/AgentTurnDurationIndicator";
+import { ModelAttributionLabel } from "@/agentMode/ui/ModelAttributionLabel";
 import ChatSingleMessage from "@/components/chat-components/ChatSingleMessage";
 import { ChatDayLabel } from "@/components/chat-components/ui/ChatDayLabel";
 import { ChatTranscriptViewport } from "@/components/chat-components/ui/ChatTranscriptViewport";
@@ -159,8 +160,13 @@ const AgentMessageRow = memo(function AgentMessageRow({
   const endsResponse = responseText !== undefined;
   const runningTurnStartedAtMs = isStreaming ? message.timestamp?.epoch : undefined;
   const completedTurnDuration =
-    responseDurationMs !== undefined ? (
-      <AgentTurnDurationIndicator status="complete" durationMs={responseDurationMs} inline />
+    responseDurationMs !== undefined || message.modelAttribution ? (
+      <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+        {responseDurationMs !== undefined ? (
+          <AgentTurnDurationIndicator status="complete" durationMs={responseDurationMs} inline />
+        ) : null}
+        <ModelAttributionLabel attribution={message.modelAttribution} />
+      </div>
     ) : null;
   const runningTurnDuration =
     runningTurnStartedAtMs !== undefined ? (
@@ -203,6 +209,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             turnDurationMs={responseDurationMs}
             timestampMs={message.timestamp?.epoch}
             responseText={responseText}
+            modelAttribution={message.modelAttribution}
             hideFooter={!endsResponse}
             app={app}
             turnStopReason={message.turnStopReason}

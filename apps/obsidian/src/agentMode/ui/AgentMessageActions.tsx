@@ -1,4 +1,6 @@
 import { AgentTurnDurationIndicator } from "@/agentMode/ui/AgentTurnDurationIndicator";
+import { ModelAttributionLabel } from "@/agentMode/ui/ModelAttributionLabel";
+import type { MessageModelAttribution } from "@/agentMode/session/types";
 import { CopyButton } from "@/components/chat-components/CopyButton";
 import { MessageActionButton } from "@/components/chat-components/MessageActionButton";
 import { AssistantResponseFooter } from "@/components/ui/AssistantResponseFooter";
@@ -12,6 +14,7 @@ interface AgentMessageActionsProps {
   app: App;
   durationMs?: number;
   timestampMs?: number;
+  modelAttribution?: MessageModelAttribution | null;
   onContinue?: () => void;
 }
 
@@ -20,12 +23,18 @@ export const AgentMessageActions: React.FC<AgentMessageActionsProps> = ({
   app,
   durationMs,
   timestampMs,
+  modelAttribution,
   onContinue,
 }) => (
   <AssistantResponseFooter
     leading={
-      durationMs !== undefined ? (
-        <AgentTurnDurationIndicator status="complete" durationMs={durationMs} inline />
+      durationMs !== undefined || modelAttribution ? (
+        <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+          {durationMs !== undefined ? (
+            <AgentTurnDurationIndicator status="complete" durationMs={durationMs} inline />
+          ) : null}
+          <ModelAttributionLabel attribution={modelAttribution} />
+        </div>
       ) : undefined
     }
     timestampMs={timestampMs}

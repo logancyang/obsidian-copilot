@@ -1,5 +1,9 @@
 import type { AgentTask } from "@/agentMode/session/AgentSession";
-import type { AgentToolStatus, PermissionPrompt } from "@/agentMode/session/types";
+import type {
+  AgentToolStatus,
+  MessageModelAttribution,
+  PermissionPrompt,
+} from "@/agentMode/session/types";
 
 export type TaskDisplayStatus = AgentTask["status"] | "needs_approval";
 
@@ -32,6 +36,23 @@ export function taskLabel(task: AgentTask): string {
 export function taskKindLabel(task: AgentTask): string {
   if (task.kind === "command") return "Command";
   return task.subagentType ?? "Subagent";
+}
+
+// A task reports its own model once its first assistant frame arrives. The chat's effort is
+// only a safe attribution while the task names that same model; a later per-task effort wins.
+// https://github.com/logancyang/obsidian-copilot/issues/5049
+export function taskModelAttribution(
+  task: AgentTask,
+  current?: { baseModelId: string; displayName: string; effort: string | null } | null
+): MessageModelAttribution | null {
+  if (task.kind === "command" || !task.model) return null;
+  const sameModel = current?.baseModelId === task.model;
+  const displayName = sameModel && current ? current.displayName : task.model;
+  return {
+    baseModelId: task.model,
+    displayName,
+    effort: task.modelEffort ?? (sameModel ? current?.effort : null),
+  };
 }
 
 export function taskStatusLabel(status: TaskDisplayStatus): string {

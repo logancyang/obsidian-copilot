@@ -6,10 +6,12 @@ import {
   AgentChatMessage,
   AgentMessagePart,
   AgentToolCallOutput,
+  MessageModelAttribution,
   NewAgentChatMessage,
   StopReason,
   TurnFileChange,
 } from "@/agentMode/session/types";
+import { sameModelAttribution } from "@/agentMode/session/modelAttribution";
 import { isCompactCommand } from "@/commands/compactCommand";
 import { USER_SENDER } from "@/constants";
 import { FormattedDateTime, MessageContext } from "@/types/message";
@@ -34,6 +36,7 @@ interface StoredAgentMessage {
   toolsUsed?: readonly string[];
   memorySaves?: readonly MemorySave[];
   agentMentions?: readonly AgentMention[];
+  modelAttribution?: MessageModelAttribution;
   version: number;
 }
 
@@ -237,6 +240,7 @@ export class AgentMessageStore {
       parts: message.parts,
       turnStopReason: message.turnStopReason,
       turnDurationMs: message.turnDurationMs,
+      modelAttribution: message.modelAttribution,
       version: 0,
     });
     this.lastDisplay = null;
@@ -250,6 +254,16 @@ export class AgentMessageStore {
     this.finishTrailingThought(msg);
     msg.turnStopReason = stopReason;
     msg.turnDurationMs = Math.max(0, durationMs);
+    this.touch(msg);
+    return true;
+  }
+
+  setModelAttribution(id: string, attribution: MessageModelAttribution | null): boolean {
+    const msg = this.messages.find((m) => m.id === id);
+    if (!msg) return false;
+    if (sameModelAttribution(msg.modelAttribution, attribution)) return false;
+    if (attribution) msg.modelAttribution = attribution;
+    else delete msg.modelAttribution;
     this.touch(msg);
     return true;
   }
@@ -306,6 +320,7 @@ export class AgentMessageStore {
       if (row.toolsUsed) msg.toolsUsed = row.toolsUsed;
       if (row.memorySaves) msg.memorySaves = row.memorySaves;
       if (row.agentMentions) msg.agentMentions = row.agentMentions;
+      if (row.modelAttribution) msg.modelAttribution = row.modelAttribution;
       this.touch(msg);
     }
   }
@@ -538,6 +553,7 @@ export class AgentMessageStore {
         toolsUsed: msg.toolsUsed,
         memorySaves: msg.memorySaves,
         agentMentions: msg.agentMentions,
+        modelAttribution: msg.modelAttribution,
         version: 0,
       });
     }
@@ -562,6 +578,7 @@ export class AgentMessageStore {
       toolsUsed: m.toolsUsed,
       memorySaves: m.memorySaves,
       agentMentions: m.agentMentions,
+      modelAttribution: m.modelAttribution,
     };
   }
 }
