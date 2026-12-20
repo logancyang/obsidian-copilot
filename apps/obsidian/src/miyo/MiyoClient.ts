@@ -89,6 +89,11 @@ export interface MiyoSearchResponse {
   results: MiyoSearchResult[];
 }
 
+export interface MiyoFileEntry {
+  path: string;
+  mtime: number | null;
+}
+
 export const RELATED_CONTEXT_MAX_FILE_PATHS = 100;
 
 export interface RelatedContextRequest {
@@ -450,6 +455,17 @@ export class MiyoClient {
   public async listFolders(baseUrl: string): Promise<{ folders: MiyoFolderEntry[] }> {
     return this.requestJson<{ folders: MiyoFolderEntry[] }>(baseUrl, "/v0/folder", {
       method: "GET",
+    });
+  }
+
+  public async listFiles(
+    baseUrl: string,
+    folderName: string,
+    { from, to }: { from?: number; to?: number }
+  ): Promise<{ files: MiyoFileEntry[] }> {
+    return this.requestJson<{ files: MiyoFileEntry[] }>(baseUrl, "/v0/folder/files", {
+      method: "GET",
+      query: { folder_name: folderName, mtime_after: from, mtime_before: to },
     });
   }
 

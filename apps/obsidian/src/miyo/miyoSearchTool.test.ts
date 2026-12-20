@@ -1,10 +1,14 @@
-import { MiyoRequestError, type MiyoSearchResult } from "@/miyo/MiyoClient";
+import { MiyoRequestError, type MiyoFileEntry, type MiyoSearchResult } from "@/miyo/MiyoClient";
 import type { CopilotSettings } from "@/settings/model";
+import { Settings } from "luxon";
 import { MIYO_SEARCH_TOOL, runMiyoSearch, type MiyoSearchDeps } from "./miyoSearchTool";
 
 jest.mock("@/logger", () => ({ logWarn: jest.fn() }));
 
 const BASE_URL = "http://127.0.0.1:8742";
+const ISSUE_1173 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1173";
+
+const folder = (path: string, origin: "user" | "chat_sync" = "user") => ({ path, origin });
 
 function chunk(overrides: Partial<MiyoSearchResult> & { path: string }): MiyoSearchResult {
   return {
@@ -18,11 +22,25 @@ function chunk(overrides: Partial<MiyoSearchResult> & { path: string }): MiyoSea
 
 function setup(
   settings: Partial<CopilotSettings> = {},
-  { vaultName = "step-1", chunks = [] as MiyoSearchResult[] } = {}
+  {
+    vaultName = "step-1",
+    chunks = [],
+    folders = [folder("step-1")],
+    files = {},
+  }: {
+    vaultName?: string;
+    chunks?: MiyoSearchResult[];
+    folders?: ReturnType<typeof folder>[];
+    files?: Record<string, MiyoFileEntry[]>;
+  } = {}
 ) {
   const client = {
     resolveBaseUrl: jest.fn().mockResolvedValue(BASE_URL),
     search: jest.fn().mockResolvedValue({ results: chunks }),
+    listFolders: jest.fn().mockResolvedValue({ folders }),
+    listFiles: jest.fn((_baseUrl: string, name: string) =>
+      Promise.resolve({ files: files[name] ?? [] })
+    ),
   };
   const deps: MiyoSearchDeps = {
     client,
@@ -43,14 +61,18 @@ function setup(
 
 describe("miyoSearchTool", () => {
   describe("MIYO_SEARCH_TOOL", () => {
-    it("requires a query, accepts at most two variants and optional path filters, and is read-only and always loaded", () => {
+    it(`accepts a query, at most two variants and optional path, date and source filters, none of them required because a list by date has no query, and is read-only and always loaded (${ISSUE_1173})`, () => {
       expect(MIYO_SEARCH_TOOL.inputSchema).toMatchObject({
-        required: ["query"],
         properties: {
+          query: { type: "string" },
           variants: { type: "array", maxItems: 2 },
           paths: { type: "array", items: { type: "string" } },
+          modified_from: { type: "string" },
+          modified_to: { type: "string" },
+          source: { type: "string", enum: ["notes", "chats"] },
         },
       });
+      expect(MIYO_SEARCH_TOOL.inputSchema).not.toHaveProperty("required");
       expect(MIYO_SEARCH_TOOL).toMatchObject({
         annotations: { readOnlyHint: true },
         _meta: { "anthropic/alwaysLoad": true },
@@ -86,9 +108,28 @@ describe("miyoSearchTool", () => {
       );
       expect(description).not.toMatch(/miyo-search|\.sh\b|miyo skill/i);
     });
+
+    it(`${ISSUE_1173} tells the agent how to list by date and to filter only when the user's request calls for it`, () => {
+      const { description } = MIYO_SEARCH_TOOL;
+
+      expect(description).toContain(
+        "To list what changed in a period, like today's notes, leave out query and give dates"
+      );
+      expect(description).toContain(
+        "Set dates, source or paths only when the user's request calls for them"
+      );
+    });
   });
 
   describe("runMiyoSearch()", () => {
+    beforeEach(() => {
+      Settings.defaultZone = "America/Los_Angeles";
+    });
+
+    afterEach(() => {
+      Settings.defaultZone = "system";
+    });
+
     it("searches only the active vault in Current vault scope and returns the CLI's result shape without the note envelope", async () => {
       const { client, deps } = setup(
         {},
@@ -501,7 +542,10 @@ describe("miyoSearchTool", () => {
         const result = await runMiyoSearch(args, deps);
 
         expect(client.search).not.toHaveBeenCalled();
-        expect(result).toEqual({ text: "query must be a non-empty string.", isError: true });
+        expect(result).toEqual({
+          text: "Give a query, or modified_from or modified_to to list by date.",
+          isError: true,
+        });
       }
     );
 
@@ -526,6 +570,311 @@ describe("miyoSearchTool", () => {
       expect(result.isError).toBe(true);
       expect(result.text).toContain("Continue with keyword search");
       expect(result.text).toContain("Embedding service is not ready");
+    });
+
+    const at = (iso: string) => Date.parse(iso);
+    const FOLDERS = [
+      folder("step-1"),
+      folder("Research"),
+      folder("ChatGPT chats", "chat_sync"),
+      folder("Claude AI chats", "chat_sync"),
+    ];
+
+    it.each([
+      [
+        "from a day",
+        { modified_from: "2026-12-14" },
+        { gte: at("2026-12-14T00:00:00-08:00"), lte: undefined },
+      ],
+      [
+        "up to and including a day",
+        { modified_to: "2026-12-18" },
+        { gte: undefined, lte: at("2026-12-18T23:59:59.999-08:00") },
+      ],
+      [
+        "within one day that loses an hour to daylight saving",
+        { modified_from: "2026-03-08", modified_to: "2026-03-08" },
+        { gte: at("2026-03-08T00:00:00-08:00"), lte: at("2026-03-08T23:59:59.999-07:00") },
+      ],
+    ])(
+      `${ISSUE_1173} limits a search to notes modified %s in the user's time zone, alongside variants and paths`,
+      async (_label, dates, range) => {
+        const { client, deps } = setup();
+
+        await runMiyoSearch(
+          { query: "pricing", variants: ["cost"], paths: ["Work"], ...dates },
+          deps
+        );
+
+        expect(client.search).toHaveBeenCalledWith(BASE_URL, "step-1", "pricing", 1000, {
+          variants: ["cost"],
+          paths: ["Work"],
+          folderNames: undefined,
+          filters: [{ field: "mtime", ...range }],
+        });
+        expect(client.listFolders).not.toHaveBeenCalled();
+      }
+    );
+
+    it(`${ISSUE_1173} gives each result its modified time in the user's time zone and whether it is a note or a chat`, async () => {
+      const { deps } = setup(
+        { miyoExtraSearchFolders: ["ChatGPT chats"] },
+        {
+          chunks: [
+            chunk({
+              path: "step-1/a.md",
+              chunk_text: "a",
+              mtime: at("2026-12-19T05:30:00Z"),
+              source: "documents",
+            }),
+            chunk({
+              path: "ChatGPT chats/b.md",
+              chunk_text: "b",
+              mtime: at("2026-12-18T20:00:00Z"),
+              source: "chats",
+            }),
+          ],
+        }
+      );
+
+      const result = await runMiyoSearch({ query: "q" }, deps);
+
+      expect(JSON.parse(result.text).results).toEqual([
+        { path: "a.md", modified: "2026-12-18 21:30", source: "notes", content: "a" },
+        {
+          folder: "ChatGPT chats",
+          path: "b.md",
+          modified: "2026-12-18 12:00",
+          source: "chats",
+          content: "b",
+        },
+      ]);
+    });
+
+    it.each([
+      ["notes", "step-1", ["step-1", "Research"]],
+      ["chats", "ChatGPT chats", undefined],
+    ])(
+      `${ISSUE_1173} searches only the %s among the vault and the ticked folders`,
+      async (source, folderName, folderNames) => {
+        const { client, deps } = setup(
+          { miyoExtraSearchFolders: ["Research", "ChatGPT chats"] },
+          { folders: FOLDERS }
+        );
+
+        await runMiyoSearch({ query: "q", source }, deps);
+
+        expect(client.search).toHaveBeenCalledTimes(1);
+        expect(client.search).toHaveBeenCalledWith(BASE_URL, folderName, "q", 1000, {
+          variants: [],
+          paths: [],
+          folderNames,
+        });
+      }
+    );
+
+    it.each([
+      ["notes", ["step-1", "Research"]],
+      ["chats", ["ChatGPT chats", "Claude AI chats"]],
+    ])(
+      `${ISSUE_1173} searches only the %s of every Miyo folder in Unrestricted scope`,
+      async (source, folderNames) => {
+        const { client, deps } = setup({ miyoSearchAll: true }, { folders: FOLDERS });
+
+        await runMiyoSearch({ query: "q", source }, deps);
+
+        expect(client.search).toHaveBeenCalledWith(
+          BASE_URL,
+          folderNames[0],
+          "q",
+          1000,
+          expect.objectContaining({ folderNames })
+        );
+      }
+    );
+
+    it(`${ISSUE_1173} searches nothing and says how to add a chat folder when the user ticked none, instead of widening the scope`, async () => {
+      const { client, deps } = setup(
+        { miyoExtraSearchFolders: ["Research"] },
+        { folders: FOLDERS }
+      );
+
+      const result = await runMiyoSearch({ query: "q", source: "chats" }, deps);
+
+      expect(client.search).not.toHaveBeenCalled();
+      expect(result.isError).toBe(false);
+      expect(JSON.parse(result.text)).toEqual({
+        results: [],
+        count: 0,
+        note: "No synced chats are in Copilot's search scope, so none were searched. The user can tick a chat folder under Search scope in Copilot's Miyo settings.",
+      });
+    });
+
+    it(`${ISSUE_1173} says Miyo has no chats when none are synced`, async () => {
+      const { client, deps } = setup({ miyoSearchAll: true });
+
+      const result = await runMiyoSearch({ query: "q", source: "chats" }, deps);
+
+      expect(client.search).not.toHaveBeenCalled();
+      expect(JSON.parse(result.text).note).toBe("Miyo has no folder of chats to search.");
+    });
+
+    it(`${ISSUE_1173} lists what was modified in a period without a query, newest first across the vault and the ticked folders`, async () => {
+      const { client, deps } = setup(
+        { miyoExtraSearchFolders: ["ChatGPT chats"] },
+        {
+          folders: FOLDERS,
+          files: {
+            "step-1": [
+              { path: "step-1/Work/new.md", mtime: at("2026-12-19T18:00:00Z") },
+              { path: "step-1/old.md", mtime: at("2026-12-19T10:00:00Z") },
+            ],
+            "ChatGPT chats": [{ path: "ChatGPT chats/mid.md", mtime: at("2026-12-19T12:00:00Z") }],
+          },
+        }
+      );
+
+      const result = await runMiyoSearch(
+        { modified_from: "2026-12-19", modified_to: "2026-12-19" },
+        deps
+      );
+
+      const range = {
+        from: at("2026-12-19T00:00:00-08:00"),
+        to: at("2026-12-19T23:59:59.999-08:00"),
+      };
+      expect(client.listFiles.mock.calls).toEqual([
+        [BASE_URL, "step-1", range],
+        [BASE_URL, "ChatGPT chats", range],
+      ]);
+      expect(client.search).not.toHaveBeenCalled();
+      expect(result.isError).toBe(false);
+      expect(JSON.parse(result.text)).toEqual({
+        results: [
+          { path: "Work/new.md", modified: "2026-12-19 10:00", source: "notes" },
+          {
+            folder: "ChatGPT chats",
+            path: "mid.md",
+            modified: "2026-12-19 04:00",
+            source: "chats",
+          },
+          { path: "old.md", modified: "2026-12-19 02:00", source: "notes" },
+        ],
+        count: 3,
+      });
+    });
+
+    it(`${ISSUE_1173} lists only the paths and the source asked for, matching paths as a search does`, async () => {
+      const { client, deps } = setup(
+        { miyoExtraSearchFolders: ["ChatGPT chats"] },
+        {
+          folders: FOLDERS,
+          files: {
+            "step-1": [
+              { path: "step-1\\Work\\a.md", mtime: 2 },
+              { path: "step-1/Home/b.md", mtime: 1 },
+            ],
+          },
+        }
+      );
+
+      const result = await runMiyoSearch(
+        { modified_from: "2026-12-19", source: "notes", paths: ["work/", " "] },
+        deps
+      );
+
+      expect(client.listFiles).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(result.text).results).toEqual([
+        expect.objectContaining({ path: "Work/a.md" }),
+      ]);
+    });
+
+    it.each([
+      [20, 32_000],
+      [5, 8_000],
+    ])(
+      `${ISSUE_1173} keeps the newest files that fit and says the list is cut short, with a result cap of %i`,
+      async (miyoSearchMaxResults, budget) => {
+        const files = Array.from({ length: 1_000 }, (_, i) => ({
+          path: `step-1/note-${i}.md`,
+          mtime: at("2026-12-19T12:00:00Z") + i,
+        }));
+        const { deps } = setup({ miyoSearchMaxResults }, { files: { "step-1": files } });
+
+        const result = await runMiyoSearch({ modified_from: "2026-12-19" }, deps);
+
+        const { results, count, note } = JSON.parse(result.text) as {
+          results: { path: string }[];
+          count: number;
+          note: string;
+        };
+        expect(new TextEncoder().encode(result.text).length).toBeLessThanOrEqual(budget);
+        expect(count).toBeGreaterThan(miyoSearchMaxResults);
+        expect(results).toHaveLength(count);
+        expect(results[0].path).toBe("note-999.md");
+        expect(note).toContain(`Cut short: only the ${count} newest of 1000.`);
+      }
+    );
+
+    it(`${ISSUE_1173} lists the rest and says so when Miyo lacks a ticked folder`, async () => {
+      const { client, deps } = setup({ miyoExtraSearchFolders: ["Gone"] });
+
+      const result = await runMiyoSearch({ modified_from: "2026-12-19" }, deps);
+
+      expect(client.listFiles).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(result.text)).toEqual({
+        results: [],
+        count: 0,
+        note: 'Miyo has no folder "Gone" ticked in Copilot settings, so it was not searched.',
+      });
+    });
+
+    it(`${ISSUE_1173} reports an error instead of an empty list when the vault is missing from Miyo`, async () => {
+      const { client, deps } = setup({}, { folders: [folder("Research")] });
+
+      const result = await runMiyoSearch({ modified_from: "2026-12-19" }, deps);
+
+      expect(client.listFiles).not.toHaveBeenCalled();
+      expect(result.isError).toBe(true);
+      expect(result.text).toContain("Folder not registered: step-1");
+    });
+
+    it.each([
+      [{ modified_from: "last week" }, "modified_from must be a real date as YYYY-MM-DD."],
+      [{ modified_to: "2026-02-30" }, "modified_to must be a real date as YYYY-MM-DD."],
+      [{ modified_from: 20261219 }, "modified_from must be a real date as YYYY-MM-DD."],
+      [
+        { modified_from: "2026-12-19", modified_to: "2026-12-18" },
+        "modified_from must not be after modified_to.",
+      ],
+      [{ source: "documents" }, 'source must be "notes" or "chats".'],
+    ])(
+      `${ISSUE_1173} returns a clear error and searches nothing for the filters %j`,
+      async (filters, text) => {
+        const { client, deps } = setup();
+
+        const result = await runMiyoSearch({ query: "q", ...filters }, deps);
+
+        expect(result).toEqual({ text, isError: true });
+        expect(client.search).not.toHaveBeenCalled();
+      }
+    );
+
+    it(`${ISSUE_1173} treats null filters as absent and sends the request it sends without them`, async () => {
+      const { client, deps } = setup();
+
+      await runMiyoSearch(
+        { query: "q", modified_from: null, modified_to: null, source: null },
+        deps
+      );
+
+      expect(client.listFolders).not.toHaveBeenCalled();
+      expect(client.search).toHaveBeenCalledWith(BASE_URL, "step-1", "q", 1000, {
+        variants: [],
+        paths: [],
+        folderNames: undefined,
+        filters: undefined,
+      });
     });
   });
 });
