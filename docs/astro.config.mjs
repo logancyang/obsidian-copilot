@@ -7,6 +7,10 @@ import { remarkPublishedDocs } from "./src/remark-published-docs.mjs";
 const sidebar = [
   { label: "Start here", items: [{ slug: "" }, { slug: "getting-started" }] },
   {
+    label: "Copilot Plus",
+    items: [{ slug: "plus-getting-started" }, { slug: "ai-boost" }],
+  },
+  {
     label: "Copilot Chat",
     items: [
       { label: "Copilot Chat overview", link: "/agent-mode-and-tools/" },
