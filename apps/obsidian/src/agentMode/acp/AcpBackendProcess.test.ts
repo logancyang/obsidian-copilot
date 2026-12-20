@@ -2594,7 +2594,7 @@ describe("AcpBackendProcess", () => {
       });
     });
 
-    describe("sessionUpdate()", () => {
+    describe("routeChildUpdate()", () => {
       function parentSend(backend: AcpBackendProcess, sessionId = "ses_root") {
         const client = getVaultClient(backend);
         return (update: Record<string, unknown>) =>
