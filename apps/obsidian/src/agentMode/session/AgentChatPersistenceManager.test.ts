@@ -1972,7 +1972,7 @@ describe("AgentChatPersistenceManager", () => {
       expect(await manager.deleteTaskSidecar(saved!.path)).toBe(true);
     });
 
-    it("readTaskSidecar reports an I/O failure through readFailed instead of a bare null", async () => {
+    it("readTaskSidecar reports an I/O failure through readFailed instead of a bare null, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
       app.vault.adapter.read.mockRejectedValueOnce(new Error("disk on fire"));
@@ -1983,7 +1983,7 @@ describe("AgentChatPersistenceManager", () => {
       });
     });
 
-    it("marks an absent or malformed sidecar as readable, not failed", async () => {
+    it("marks an absent or malformed sidecar as readable, not failed, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       expect(await manager.readTaskSidecar(saved!.path)).toEqual({
@@ -1998,7 +1998,7 @@ describe("AgentChatPersistenceManager", () => {
       });
     });
 
-    it("loadFile carries taskReadFailed only when the sidecar read itself failed", async () => {
+    it("loadFile carries taskReadFailed only when the sidecar read itself failed, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
 

@@ -9544,7 +9544,7 @@ describe("AgentSessionManager", () => {
         return { mgr, persistence, NOTE };
       }
 
-      it("preserves the sidecar when the open's read failed and a later save sees an empty store", async () => {
+      it("preserves the sidecar when the open's read failed and a later save sees an empty store, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
         const { mgr, persistence } = unreadableOpenFixture();
         const session = await mgr.loadSessionFromHistory(new MockTFile("chats/unreadable.md"));
 
@@ -9564,7 +9564,7 @@ describe("AgentSessionManager", () => {
         expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
       });
 
-      it("clears the unreadable mark once a sidecar write lands, so a later empty store deletes it", async () => {
+      it("clears the unreadable mark once a sidecar write lands, so a later empty store deletes it, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
         const { mgr, persistence, NOTE } = unreadableOpenFixture();
         const session = await mgr.loadSessionFromHistory(new MockTFile(NOTE));
 

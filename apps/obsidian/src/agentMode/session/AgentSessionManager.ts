@@ -2896,9 +2896,11 @@ export class AgentSessionManager {
       .then(run)
       .then((ok) => {
         // A landed retry write has the same effect as the first: it replaces an unread
-        // sidecar with authoritative data.
+        // sidecar with authoritative data. A retry that went stale between firing and
+        // running wrote nothing, so the mark must survive.
         // https://github.com/logancyang/obsidian-copilot/issues/5044
-        if (ok === true && "json" in retry) state.sidecarUnreadable = false;
+        if (ok === true && retry.seq === state.sidecarSeq && "json" in retry)
+          state.sidecarUnreadable = false;
         if (ok === false && retry.seq === state.sidecarSeq) state.sidecarRetry = retry;
       })
       .catch(() => {

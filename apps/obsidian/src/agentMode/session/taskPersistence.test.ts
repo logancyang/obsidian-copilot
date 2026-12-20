@@ -117,11 +117,14 @@ describe("parseTaskState()", () => {
   });
 
   // Codex review found parts: [{ kind: "text", text: 123 }] passing validation and then
-  // crashing a renderer that calls .trim() on the payload. Every kind's required fields are
-  // now checked against the AgentMessagePart union, so a wrong-typed payload degrades to
-  // "no task cards" like any other malformed data.
+  // crashing a renderer that calls .trim() on the payload. Parts are now validated kind by
+  // kind against the AgentMessagePart union: text/thought need a string text, tool_call a
+  // string id/title and a known status, plan an entries array of string-content entries,
+  // compaction a number startedAtMs and string id/status/trigger; an unknown kind is
+  // rejected. A wrong-typed payload degrades to "no task cards" like any other malformed
+  // data.
   // https://github.com/logancyang/obsidian-copilot/issues/5044
-  it("rejects a wrong-typed payload in any part kind, including the reported text: 123 case", () => {
+  it("rejects a wrong-typed payload in any part kind, including the reported text: 123 case, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
     const state = sampleState();
     const withParts = (parts: unknown[]): string =>
       JSON.stringify({
@@ -158,7 +161,7 @@ describe("parseTaskState()", () => {
     expect(parseTaskState(withParts([{ kind: "wizard", text: "hi" }]))).toBeNull();
   });
 
-  it("accepts one valid part of every kind, so the stricter parse does not over-reject", () => {
+  it("accepts one valid part of every kind, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
     const state = sampleState();
     const parts = [
       { kind: "text", text: "13 words." },

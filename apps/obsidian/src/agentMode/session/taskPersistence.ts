@@ -111,10 +111,11 @@ export function parseTaskState(json: string): PersistedTaskState | null {
         if (!Array.isArray(message.parts)) return null;
         for (const part of message.parts) {
           if (!isRecord(part) || typeof part.kind !== "string") return null;
-          // Validate each kind's required payload fields: the renderers call string/number
-          // methods on them, so a wrong-typed payload (e.g. a text part carrying a number)
-          // would crash a restored card instead of degrading to "no task cards". The kind
-          // union is closed for version 1, so an unknown kind is rejected too.
+          // Validate each kind's payload fields: the renderers call string/number methods
+          // on them, so a wrong-typed payload (e.g. a text part carrying a number) would
+          // crash a restored card instead of degrading to "no task cards". A tool_call's
+          // status is checked against the status union as well. The kind union is closed
+          // for version 1, so an unknown kind is rejected too.
           // https://github.com/logancyang/obsidian-copilot/issues/5044
           switch (part.kind) {
             case "text":
