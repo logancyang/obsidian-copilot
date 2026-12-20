@@ -69,7 +69,7 @@ For a short conversation that does not need an agent, use [Quick Chat](./docs/ch
 - **Claude and Codex accounts:** These agents use their own CLI login rather than a key from Copilot's BYOK settings.
 - **Models reported by OpenCode:** OpenCode routes them to their backing provider. Free OpenCode Zen models show a warning because that provider may log or train on prompts; review its terms before sending sensitive content.
 
-Your chosen route determines where prompts and included context are processed. Read [LLM Providers](./docs/llm-providers.md) for setup and [Copilot Plus and Self-Host](./docs/copilot-plus-and-self-host.md) for privacy and routing details.
+Your chosen route determines where prompts and included context are processed. Read [LLM Providers](./docs/llm-providers.md) for setup and [Plans and privacy](./docs/copilot-plus-and-self-host.md) for privacy and routing details.
 
 ## Plans
 
