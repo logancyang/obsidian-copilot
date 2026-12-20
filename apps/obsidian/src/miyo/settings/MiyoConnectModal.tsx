@@ -11,6 +11,8 @@ export type ConnectStep = "guide" | "addVault";
 
 export type ConnectOutcome = "connected" | "needs-add" | "unreachable" | "error";
 
+export type AddVaultOutcome = "added" | "manual" | "unreachable" | { error: string };
+
 const IconTile: React.FC<{ tone: "warning" | "info" | "success"; children: React.ReactNode }> = ({
   tone,
   children,
@@ -33,7 +35,7 @@ interface MiyoConnectContentProps {
   canAutoAdd: boolean;
   onClose: () => void;
   onRetry: () => void;
-  onAddVault: () => Promise<"added" | "manual" | "unreachable" | "error">;
+  onAddVault: () => Promise<AddVaultOutcome>;
 }
 
 export const MiyoConnectContent: React.FC<MiyoConnectContentProps> = ({
@@ -45,17 +47,18 @@ export const MiyoConnectContent: React.FC<MiyoConnectContentProps> = ({
   onAddVault,
 }) => {
   const [adding, setAdding] = React.useState(false);
-  const [addError, setAddError] = React.useState(false);
+  const [addError, setAddError] = React.useState<string | null>(null);
 
   const handleAddVault = React.useCallback(async () => {
-    setAddError(false);
     setAdding(true);
     const outcome = await onAddVault();
     setAdding(false);
-    if (outcome === "error") {
-      setAddError(true);
-    }
+    setAddError(typeof outcome === "object" ? outcome.error : null);
   }, [onAddVault]);
+
+  // A refused vault needs a change in Miyo first, so offer Open Miyo and a Retry that registers again.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1174
+  const showManualSetup = !canAutoAdd || addError !== null;
 
   return (
     <div className="tw-flex tw-flex-col tw-gap-4">
@@ -133,13 +136,13 @@ export const MiyoConnectContent: React.FC<MiyoConnectContentProps> = ({
                 </>
               )}
             </div>
-            {addError && (
+            {addError !== null && (
               <div className="tw-text-sm tw-text-error">
-                Couldn&apos;t register this vault with Miyo. Please try again.
+                {addError || "Couldn't register this vault with Miyo. Please try again."}
               </div>
             )}
           </div>
-          {canAutoAdd ? (
+          {!showManualSetup ? (
             <div className="tw-flex tw-items-center tw-justify-end tw-gap-2">
               <Button variant="secondary" size="sm" onClick={onClose}>
                 Cancel
@@ -178,9 +181,10 @@ export const MiyoConnectContent: React.FC<MiyoConnectContentProps> = ({
                   variant="link"
                   size="sm"
                   className="tw-border-none tw-bg-transparent tw-shadow-none"
-                  onClick={onRetry}
+                  disabled={adding}
+                  onClick={canAutoAdd ? () => void handleAddVault() : onRetry}
                 >
-                  <RefreshCw className="tw-size-3.5" /> Retry
+                  <RefreshCw className={cn("tw-size-3.5", adding && "tw-animate-spin")} /> Retry
                 </Button>
               </div>
             </>
@@ -197,7 +201,7 @@ export interface MiyoConnectModalOptions {
   canAutoAdd: boolean;
   onClose?: () => void;
   onRetry: () => Promise<ConnectOutcome>;
-  onAddVault: () => Promise<"added" | "manual" | "unreachable" | "error">;
+  onAddVault: () => Promise<AddVaultOutcome>;
 }
 
 export class MiyoConnectModal extends Modal {

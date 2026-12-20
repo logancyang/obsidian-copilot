@@ -94,8 +94,8 @@ describe("MiyoConnectContent", () => {
       await waitFor(() => expect(onAddVault).toHaveBeenCalledTimes(1));
     });
 
-    it("shows a register-failed message when registration returns an error", async () => {
-      const onAddVault = jest.fn(async () => "error" as const);
+    it("shows a register-failed message when registration fails without a reason, such as a network error (https://github.com/Brevilabs/obsidian-copilot-private/issues/1174)", async () => {
+      const onAddVault = jest.fn(async () => ({ error: "" }));
       render(
         <MiyoConnectContent
           step="addVault"
@@ -108,7 +108,46 @@ describe("MiyoConnectContent", () => {
       );
 
       fireEvent.click(screen.getByText("Register & connect"));
-      await waitFor(() => expect(screen.getByText(/Couldn't register this vault/i)).toBeTruthy());
+      await waitFor(() =>
+        expect(
+          screen.getByText("Couldn't register this vault with Miyo. Please try again.")
+        ).toBeTruthy()
+      );
+    });
+
+    it("shows Miyo's reason alone, with Open Miyo and a Retry that registers again, when Miyo refuses the vault (https://github.com/Brevilabs/obsidian-copilot-private/issues/1174)", async () => {
+      const reason =
+        'This folder is inside "Documents" (/home/u/Documents), which is already in Miyo. ' +
+        'Remove "Documents" from Miyo, or exclude this folder from it, then try again.';
+      const onRetry = jest.fn();
+      const onAddVault = jest
+        .fn<Promise<{ error: string } | "added">, []>()
+        .mockResolvedValueOnce({ error: reason })
+        .mockResolvedValueOnce("added");
+      const openSpy = jest.spyOn(window, "open").mockImplementation(() => null);
+      render(
+        <MiyoConnectContent
+          step="addVault"
+          downloadUrl="https://example.com"
+          canAutoAdd
+          onClose={noop}
+          onRetry={onRetry}
+          onAddVault={onAddVault}
+        />
+      );
+
+      fireEvent.click(screen.getByText("Register & connect"));
+      await waitFor(() => expect(screen.getByText(reason)).toBeTruthy());
+      expect(screen.queryByText(/Please try again/)).toBeNull();
+      expect(screen.queryByText("Register & connect")).toBeNull();
+      fireEvent.click(screen.getByText("Open Miyo"));
+      expect(openSpy).toHaveBeenCalledWith("miyo://add-folder", "_blank");
+      openSpy.mockRestore();
+
+      fireEvent.click(screen.getByText("Retry"));
+      await waitFor(() => expect(onAddVault).toHaveBeenCalledTimes(2));
+      expect(onRetry).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByText(reason)).toBeNull());
     });
 
     it("offers the add-folder deeplink and Retry instead of one-click registration when canAutoAdd is false", () => {

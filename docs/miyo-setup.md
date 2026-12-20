@@ -101,13 +101,13 @@ The discovered file was a stub, so this example demonstrates finding a file that
 
 ## If something is missing
 
-| What you see                 | What to check                                                                                                  |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Miyo is not connected        | Open Miyo on the same computer, then reconnect from Copilot settings.                                          |
-| Your vault is not registered | Register the current vault. A connected service does not mean every vault has been added.                      |
-| A note is still indexing     | Let Miyo finish processing it, then try again.                                                                 |
-| A note is excluded           | Review its folder rules in Miyo.                                                                               |
-| No relevant result           | Confirm the expected note is indexed and contains useful text. Try describing the idea with more context.      |
-| Registration fails           | Review the error and the folders already registered in Miyo, including naming or overlapping-folder conflicts. |
+| What you see                 | What to check                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Miyo is not connected        | Open Miyo on the same computer, then reconnect from Copilot settings.                                                                |
+| Your vault is not registered | Register the current vault. A connected service does not mean every vault has been added.                                            |
+| A note is still indexing     | Let Miyo finish processing it, then try again.                                                                                       |
+| A note is excluded           | Review its folder rules in Miyo.                                                                                                     |
+| No relevant result           | Confirm the expected note is indexed and contains useful text. Try describing the idea with more context.                            |
+| Registration fails           | Copilot shows why Miyo refused the vault, such as a folder that already contains it. Fix that folder in Miyo, then choose **Retry**. |
 
 Keep Miyo running while using these features. Local indexing happens on your computer; when you use a cloud chat model, the context sent to that model follows your chat configuration. Relay is a separate remote-access feature.
