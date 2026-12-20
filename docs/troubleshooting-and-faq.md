@@ -101,13 +101,52 @@ Click **Reload** on the chat's **settings changed** notice, then send your next 
 
 ## Miyo is unavailable or search is not running
 
-Open **Settings → Copilot → Miyo**.
+Open **Settings → Copilot → Miyo** and read the badge beside your connection: **Connected**, **Checking…** or **Offline**. To learn what Miyo does, see [Miyo: search your notes by meaning](vault-search-and-indexing.md).
 
-- **Miyo isn't running:** open Miyo, then choose **Retry** beside **Disconnect**.
-- **Register this vault with Miyo:** choose **Register & connect** on the same computer. For a remote connection or mobile device, register the vault in Miyo first, then retry.
-- **Chat sources are not set up:** this belongs to the separate **Search chat** row and does not block Copilot Chat vault search. Configure chat sources only if you want ChatGPT or Claude history search.
+### Copilot can't connect to Miyo
 
-Under **Powered by Miyo**, check that **Semantic search for agents** is on. Start a new chat after changing it; Claude, Codex and OpenCode then search through Copilot's Miyo search tool.
+- **Offline** or **Miyo is unavailable:** open Miyo, then click **Check connection**.
+- **Couldn't connect to this server:** check the **Server address**, that the host computer is awake and running Miyo, and that this device can reach it. For Tailscale, see [If the connection or search fails](miyo-remote-setup.md#if-the-connection-or-search-fails).
+- **Enter a valid HTTP or HTTPS server address:** enter the full address, such as `https://your-server.example/miyo`, without a user name or password in it.
+- **On a phone or tablet:** **Local** is unavailable. Select **Remote server** and enter the address of a Miyo on another computer.
+
+### Copilot asks you to register this vault with Miyo
+
+- **Register this vault with Miyo:** on the computer running Miyo, choose **Register & connect**.
+- **With a remote server or on mobile:** Copilot can't register the vault. Add it in Miyo on the host, then click **Connect** again. Its folder name in Miyo must match the vault name.
+- **Registration fails:** read the error, then review the folders already registered in Miyo, including folders with the same name or folders inside each other.
+
+**Connected** means Copilot reached Miyo. It does not mean this vault is registered.
+
+### Agents don't search with Miyo
+
+- Check that **Semantic search for agents** is on under **Powered by Miyo**, then start a new chat. The switch is only on desktop.
+- If the Miyo search card in the chat shows a failure, open Miyo and ask again. The agent keeps searching with its file tools meanwhile.
+
+### Miyo doesn't find a note
+
+- **A new note is missing:** run **Refresh Miyo index** from the command palette. Miyo shows indexing progress.
+- **A note is still indexing or excluded:** check the note's folder in Miyo. With a remote server, check the host's copy of the note.
+- **Miyo indexes a folder you wanted skipped:** add an exclusion in Miyo. See [Review which notes are included](miyo-setup.md#3-review-which-notes-are-included).
+- **No relevant result:** check that the note is indexed and has text, then describe the idea with more context.
+- **Relevant Notes shows a card instead of notes:** see [If suggestions do not appear](relevant-notes.md#if-suggestions-do-not-appear).
+
+### Miyo can't read a PDF or EPUB
+
+- **In Copilot Chat:** the agent reports the error and reads the file with its own tools. Check that Miyo is running and connected. With a remote server, check that the file is inside the vault. To stop using Miyo for documents, turn off **Miyo document processing**.
+- **In Quick Chat:** turn on **Miyo document processing** and connect Miyo, or ask in Copilot Chat. With a remote server, check that the server can reach the registered vault and the document.
+
+### The Search chat row says Not set up
+
+**Search chat** is Miyo's ChatGPT and Claude history search. **Not set up — add chat sources in Miyo** means Miyo has no ChatGPT or Claude history yet. Vault search works without it. Click **Manage in Miyo** only if you want to search those chats.
+
+### Where did Vault QA and the old index go?
+
+Copilot doesn't build its own index or store embeddings. Search by meaning comes from [Miyo](vault-search-and-indexing.md), which keeps the index outside your vault and Copilot's plugin data.
+
+- **Vault QA:** Quick Chat has two modes, **Chat (free)** and **Copilot Plus**. A Quick Chat set to Vault QA opens in **Chat (free)**. To search your vault from Quick Chat, choose **Copilot Plus**, or ask an agent in Copilot Chat.
+- **Old index files:** once on each device, Copilot deletes the files that match its old index file names in `.copilot-index` and in Obsidian's configuration folder, its old index settings, and the API keys saved for embedding models. It leaves every other file alone. If it can't delete them, a notice names the folder so you can delete the files yourself.
+- **Old search exclusions:** they don't carry over to Miyo. Set folder rules in Miyo.
 
 ## Quick Ask does not open or has no model
 

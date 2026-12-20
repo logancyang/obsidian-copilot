@@ -1,160 +1,122 @@
 # Miyo: search your notes by meaning
 
-Copilot uses ordinary file tools for exact text and file lookup. For meaning-based search across a large vault, connect [Miyo](https://miyo.md).
+[Miyo](https://miyo.md) is a local-first app that indexes your notes and finds them by meaning, even when your question uses different words from the note. Copilot finds exact words and file names without it. Connect Miyo when your vault is large or you want to ask about ideas, not keywords.
 
-Miyo is a local-first knowledge service built for more than one plugin. It can search notes by meaning, process supported documents, search selected chat histories, and make the same knowledge available to the AI tools you choose. Your knowledge stays in a system you control instead of being locked inside one chat feature.
+To connect it, follow [Connect Miyo](miyo-setup.md). To use one Miyo server from several devices, follow [Use one Miyo server from several devices](miyo-remote-setup.md).
 
-## What moved from Copilot V3
+## What Miyo adds to Copilot
 
-Semantic search from Copilot V3 has moved to Miyo. Connect Miyo and turn on **Semantic search for agents** for a more powerful local-first path. Copilot no longer exposes controls for its old in-plugin index.
+- **Search by meaning for agents.** Claude, Codex and OpenCode in Copilot Chat get a Miyo search tool.
+- **Search by meaning in Quick Chat.** In **Copilot Plus** mode, Quick Chat searches your vault through Miyo.
+- **[Relevant Notes](relevant-notes.md).** See notes related to the note you are writing or the chat you are drafting.
+- **Notes in [Copilot search](copilot-search.md).** Find notes that use different words from your search.
+- **PDF and EPUB reading.** Miyo reads documents for Quick Chat and for agents.
+- **ChatGPT and Claude history search.** Miyo can index your ChatGPT and Claude chat histories.
+- **Your notes in other AI tools.** Miyo's Connector lets supported ChatGPT and Claude apps use the folders you registered in Miyo.
 
-When you update, Copilot removes its retired index settings and recognized index files. It deletes only files that match Copilot's exact legacy index naming scheme. Other files in your vault and Obsidian configuration folder are left alone. If cleanup fails, Copilot names the folder so you can remove the old index files manually.
+## What Miyo costs and needs
 
-## How Copilot Chat searches
+- The Miyo desktop app and its connection to Copilot on the same computer are free.
+- Miyo runs on your computer. On a phone or tablet, Copilot connects to a Miyo running on another computer through **Remote server**.
+- Your chat model or subscription is a separate choice. Miyo does not answer questions; it finds notes for the model you chose.
+- Remote access for the Connector needs Miyo Relay or Lifetime access after its trial. Supporter and eligible legacy Copilot licenses can include that access.
 
-Copilot Chat can combine three kinds of search:
+## How agents search with Miyo
 
-- **File search** finds exact words, phrases, filenames, and paths with the active agent's normal tools. It needs no index.
-- **Obsidian-aware search** uses Copilot's Obsidian CLI tool when a question depends on Obsidian's index, such as links, backlinks, properties, tags, tasks, Bases, or the currently open note.
-- **Miyo semantic search** finds related ideas even when the notes use different words. It is useful for fuzzy recall, research across many notes, and large collections.
+Agents in Copilot Chat can combine three kinds of search:
 
-You can ask naturally, such as “Find everything I have written about memory consolidation,” or say “Use Miyo” when you want semantic search explicitly. Search results become context for the model you selected, so the model still receives the excerpts Copilot Chat uses in its answer.
+- **File search** finds exact words, phrases, file names and paths with the agent's own tools. It needs no index.
+- **Obsidian-aware search** uses Copilot's Obsidian CLI tool when a question depends on links, backlinks, properties, tags, tasks, Bases or the open note.
+- **Miyo search** finds related ideas even when your notes use different words. Use it for fuzzy recall, research across many notes and large vaults.
 
-With **Semantic search for agents** on, agents run a Miyo search only when you ask about your notes, or what you wrote, saved, decided, or planned, such as “What did I write about closures?” or “Find my notes on the trip.” Each Miyo search runs alongside file search for exact names and terms. Agents answer general, coding, and outside questions without a Miyo search, and work on a note you attached or named directly.
+Check that **Semantic search for agents** is on under **Settings → Copilot → Miyo → Powered by Miyo**. It is on by default, and only on desktop. Start a new chat after you change it.
 
-Each Miyo search appears in the chat as a card with the query and, when available, how many notes it found, or why the search failed.
+Agents run a Miyo search when you ask about your notes, or about what you wrote, saved, decided or planned, such as "What did I write about closures?" or "Find my notes on the trip." Each Miyo search runs alongside file search for exact names and terms. Agents answer general, coding and outside questions without a Miyo search, and open a note you attached or named directly. Say "Use Miyo" when you want a Miyo search for sure.
 
-Two settings in the Miyo tab shape each agent search. **Maximum results** sets the most notes one search returns, from 1 to 20; lower it if you use a local model with a small context window. **Search variants** sets how many rephrasings of the question a search can add, from 0 to 2.
+Each Miyo search appears in the chat as a card with the query and, when available, how many notes it found or why the search failed. Links in the answer to notes Miyo found get a small Miyo logo.
 
-Links in the answer to notes Miyo found get a small Miyo logo.
+Two settings below **Semantic search for agents** shape each search:
 
-## Connect Miyo
+- **Maximum results** sets the most notes one search returns, from 1 to 20. The default is 20. Lower it if you use a local model with a small context window.
+- **Search variants** sets how many rephrasings of the question one search can add, from 0 to 2. The default is 2.
 
-Open **Settings → Copilot → Miyo** and choose one connection:
+## How Quick Chat searches with Miyo
 
-- **Local** discovers Miyo on this device. Download and open Miyo, select **Connect**, and register the current vault if prompted. On mobile this option is disabled, because Copilot cannot discover a Miyo server on a phone or tablet.
-- **Remote server** connects using a server address such as `http://miyo-home:8742`. Enter the same Tailscale URL on your computers and select **Connect**. You do not need Miyo installed on the computer running Copilot.
+Quick Chat searches your vault on its own only in **Copilot Plus** mode, which needs an eligible license. **Chat (free)** mode answers from the context you attach and never searches the vault.
 
-Selecting a connection option or editing the address leaves the current connection running. Select **Connect** to apply the chosen connection. The saved remote address and feature preferences are retained. An incomplete address is not saved as an active endpoint. Existing remote configurations remain selected after an update.
+- With Miyo connected, **Copilot Plus** searches your vault by meaning.
+- Without Miyo, **Copilot Plus** uses keyword search.
+- If you connected Miyo and it stops responding, Quick Chat reports that Miyo is unavailable. It does not switch to keyword search.
 
-The badge beside the saved connection option shows **Connected**, **Checking…**, or **Offline**. It stays beside that option while you browse another. When the saved connection is selected, **Check connection** checks it again and **Disconnect** turns it off. Selecting another option or changing the remote address shows **Connect** instead.
+Learn more in [Quick Chat](chat-interface.md).
 
-A remote server can be connected without the current vault being registered there. Manage folders on the Miyo host to make this vault available for search. Copilot does not send this computer's filesystem path to register it remotely.
+## Choose what Miyo searches
 
-**Semantic search for agents** under **Powered by Miyo** gives agents a Miyo search tool while Miyo is connected. The switch appears on desktop only, since Copilot Chat does not run on mobile; a connected mobile device still uses Miyo for Copilot Plus chat search and Relevant Notes. For remote connections, manage chat sources and Relay on the Miyo host. The **External apps** Connector is separate from Copilot's connection and does not set its server address.
+Miyo decides which files it indexes. To keep a folder out of every search, add an exclusion to that folder in the Miyo app. See [Review which notes are included](miyo-setup.md#3-review-which-notes-are-included).
 
-Indexing and search requests go to your selected Miyo server. **Disconnect** disables Copilot's Miyo backend and removes the agents' Miyo search tool.
+Inside Copilot, **Search scope** in **Settings → Copilot → Miyo** narrows searches further. It appears when **Semantic search for agents** is on.
 
-## What Miyo availability means
+- **Current vault** searches only this vault. It is the default, and the safer choice when Miyo has several folders.
+- **Unrestricted** searches everything registered in that Miyo.
 
-Copilot checks Miyo when a feature needs it and when you open the Miyo settings tab. It does not poll in the background or show an availability notice at startup. If a check is running, Settings shows **Checking…** instead of reusing an older **Connected** result.
+With **Current vault** selected, **Also search these Miyo folders** lists the other folders in Miyo, such as a research folder or a second vault. Tick any of them to search them together with this vault. Synced ChatGPT and Claude chat folders are in the list too, tagged **Chat**. Quick Chat and agents then search this vault and the ticked folders, and no other folder.
 
-This table is the shared availability contract for the Miyo-only migration across Copilot. Free Chat never searches the vault automatically. "Quick Chat" below refers to Copilot Plus retrieval and its Miyo document processing.
+Searching several folders at once needs a Miyo version that supports it. An older Miyo searches only this vault until you update it. If a ticked folder is missing from this computer's Miyo, for example after your settings sync from another computer, the list marks it **Not in Miyo** and searches skip it.
 
-| Runtime state                               | Settings → Miyo                                                                                                 | Relevant Notes                                                                                          | Quick Chat retrieval                                                              | Copilot Chat Miyo search                                                        | PDF and EPUB processing                                                       | Miyo refresh command                               | Startup notice | Recovery                                                          |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- | -------------- | ----------------------------------------------------------------- |
-| Miyo was never enabled                      | Shows **Connect**; Miyo-only rows are unavailable.                                                              | Shows Miyo setup guidance.                                                                              | Copilot Plus uses keyword search. Free Chat uses no automatic vault retrieval.    | The agent has no Miyo search tool; its exact file tools still work.             | Turn off Miyo document processing.                                            | Not shown.                                         | None.          | Connect Miyo if you want semantic search.                         |
-| Miyo is healthy                             | Shows **Connected** beside the active connection option.                                                        | Shows Miyo results, then links and backlinks.                                                           | Copilot Plus uses Miyo for local search.                                          | Returns semantic results when **Semantic search for agents** is on.             | Copilot Chat and Quick Chat use the connected Miyo service.                   | Starts a Miyo folder scan.                         | None.          | No action needed.                                                 |
-| Miyo quit after a successful check          | Shows **Checking…**, then **Offline**, with **Check connection** and **Disconnect**.                            | Shows that Miyo is unavailable; no graph-only fallback appears.                                         | Reports that Miyo is unavailable instead of silently switching to keyword search. | Reports that Miyo is unavailable; the agent can continue with exact file tools. | Unavailable; agents read files with their own tools.                          | Reports that Miyo is unavailable.                  | None.          | Open Miyo, then retry the action.                                 |
-| Obsidian opened before Miyo started         | Shows **Checking…**, then **Offline**, with **Check connection** and **Disconnect**.                            | Shows that Miyo is unavailable.                                                                         | Reports that Miyo is unavailable.                                                 | Reports that Miyo is not running.                                               | Unavailable; agents read files with their own tools.                          | Reports that Miyo is unavailable.                  | None.          | Start Miyo, then select **Check connection**.                     |
-| The vault was removed from Miyo             | The service can remain **Connected**, but vault features report that registration is missing.                   | Names the unregistered vault and offers folder setup instead of showing links or backlinks.             | Reports that the vault is not registered.                                         | Reports that the vault is unavailable to Miyo.                                  | Vault files need the registered vault.                                        | Reports that the vault is not registered.          | None.          | Register the vault in Miyo, then retry.                           |
-| The vault or active note is not indexed yet | Remains **Connected**. Indexing progress stays in Miyo.                                                         | Distinguishes an empty, pending, failed, excluded, or older-Miyo unknown state when Miyo can report it. | May return no Miyo context; an empty search cannot identify the cause.            | May return no semantic results; an empty search cannot identify the cause.      | Processing does not depend on the semantic index.                             | Starts a folder scan.                              | None.          | Check indexing in Miyo, then refresh the feature.                 |
-| A configured remote URL is unreachable      | Shows **Checking…**, then **Offline**, with **Check connection** and **Disconnect**.                            | Shows that the remote Miyo is unavailable.                                                              | Reports that Miyo is unavailable without a keyword fallback.                      | Reports that the configured Miyo service is unavailable.                        | Unavailable; agents read files with their own tools.                          | Reports that Miyo is unavailable.                  | None.          | Fix or start the remote server, then select **Check connection**. |
-| Mobile has no remote URL                    | Shows **Offline** because local discovery is desktop-only.                                                      | Opens Miyo connection setup.                                                                            | Reports that Miyo is unavailable.                                                 | Copilot Chat is unavailable on mobile.                                          | Turn off Miyo document processing, or configure a remote Miyo for Quick Chat. | Reports that a remote Miyo connection is required. | None.          | Enter a reachable remote Miyo URL.                                |
-| Miyo returns after an unreachable state     | **Check connection** changes the existing status to **Connected** without disconnecting or enabling Miyo again. | **Refresh** resumes Miyo results.                                                                       | Retrying the message resumes Miyo retrieval.                                      | Asking again resumes semantic search.                                           | Retry the failed document action.                                             | Run the command again.                             | None.          | Retry the feature you were using.                                 |
+In chat sources, a result from another folder shows that folder's name, and a result from a chat folder shows **Chat**. These results are not notes in this vault, so you can't open them from the sources list.
 
-## Choose what Miyo can search
+**Search scope** is a search preference, not a security boundary. Keep Miyo's registered folders intentional, especially with **Unrestricted** or a shared remote server.
 
-Use **Search scope** in the Miyo settings tab:
+## Read PDFs and EPUBs with Miyo
 
-- **Current vault** keeps Copilot's integrated Miyo searches within this vault. This is the safer default when Miyo manages several folders.
-- **Unrestricted** allows searches across everything registered with that Miyo instance.
+**Miyo document processing** in **Settings → Copilot → Miyo** is on by default.
 
-With **Current vault** selected, the settings tab also lists the other folders registered in Miyo, such as a research folder or a second vault. Tick any of them to search them together with this vault. Synced ChatGPT and Claude chat folders are in the list too, tagged **Chat**. Quick Chat's vault search and the agents' Miyo search then cover this vault and the ticked folders, and no other folder.
+- **Copilot Chat:** agents get Copilot's Miyo tool for reading PDF and EPUB files while Miyo is connected. If Miyo can't read a file, the agent reports the error and reads the file with its own tools.
+- **Quick Chat:** Miyo reads PDF and EPUB files you add to the chat. Quick Chat never sends a PDF to a hosted reader.
+- **With the switch off, or Miyo not connected:** agents read documents with their own tools. Quick Chat can't read PDFs and tells you to turn the switch on and connect Miyo, or to ask in Copilot Chat.
 
-Searching several folders at once needs a Miyo version that supports it. An older Miyo searches only this vault until you update it. If this computer's Miyo doesn't have a ticked folder, for example after your settings sync from another computer, Quick Chat skips that folder and searches the rest. Agents search only this vault until you untick it. The list marks it **Not in Miyo** so you can find it.
+A remote Miyo server reads files on that server. It needs access to the registered vault files and can't reach files outside the vault.
 
-In chat sources, a result from another folder shows that folder's name, and a result from a chat folder shows **Chat**. These results aren't notes in this vault, so you can't open them from the sources list.
+Other formats such as DOCX are not read by Miyo. [Projects](projects.md) give the agent the path of each file to read itself.
 
-The scope is a retrieval preference, not a security boundary. Keep Miyo's registered folders intentional, especially when you use an unrestricted scope or connect to a shared remote server.
+## Search your ChatGPT and Claude history with Miyo
 
-### Copilot search
+Miyo can index your ChatGPT and Claude chat histories. Set up the chat sources in Miyo. In **Settings → Copilot → Miyo**, the **Search chat** row shows their status, such as **Ready · chats indexed**, and **Manage in Miyo** opens Miyo's screen for them. With a remote server, manage chat sources on the Miyo host.
 
-On desktop, [Copilot search](copilot-search.md) finds chats, actions, projects and available teammates without Miyo.
+ChatGPT and Claude history search is separate from searching your vault. To include those chats in Quick Chat and agent searches, tick their folders under **Also search these Miyo folders**.
 
-#### Searching notes
+## Let other AI tools use your notes through Miyo
 
-Desktop search finds notes by file name and keyword. Connect Miyo to search by meaning. With Miyo connected, Plus users can [turn on AI boost search](ai-boost.md). It sends search text and note excerpts for scoring even if Miyo runs locally. [Learn what gets shared](copilot-search.md#what-gets-shared).
+Miyo's Connector lets supported ChatGPT and Claude apps work with the folders you registered in Miyo. Click **Set up in Miyo** on the **Connector** row under **External apps** in **Settings → Copilot → Miyo**, or set it up in Miyo. Local desktop and command-line use is free; remote access needs Relay, as described in [What Miyo costs and needs](#what-miyo-costs-and-needs).
 
-### Relevant Notes
+The Connector is separate from Copilot's own connection to Miyo. Review the folders, remote access and write permissions in Miyo before you turn it on.
 
-Hover over a relevant note to read its Markdown preview, with formatted headings, lists, code, and links. The preview hides note properties and scrolls for longer notes.
+## What Miyo sends and keeps
 
-On the Copilot Chat home, select **Relevant notes**, then **Open in separate pane** to keep suggestions beside your chat. You can still use **Relevant notes** on the home while the pane is open. You can also find **Open Relevant Notes** under **Actions** in Copilot search.
+- Indexing and search requests go only to the Miyo server you connected. A **Local** connection stays on your computer.
+- Notes that a search finds become context for your chat model. A cloud model receives those excerpts like any other context.
+- With **AI boost search** on, Copilot search sends your search text and note excerpts to an online service for scoring, even when Miyo runs locally. See [What gets shared](copilot-search.md#what-gets-shared).
+- Your index lives in Miyo, outside Copilot's plugin data, so other AI tools you choose can use it too.
 
-Miyo is the source of Relevant Notes results and similarity percentages; Copilot's legacy local embedding index no longer scores this pane. Copilot keeps Miyo's result order. Direct links and backlinks annotate notes returned by Miyo but never add their own rows. Relevant Notes does not apply Copilot's inclusion or exclusion patterns; the registered folder's Miyo scope determines which notes can appear.
+See [Plans and privacy](copilot-plus-and-self-host.md) before using sensitive documents.
 
-If Miyo is disabled, unavailable, or its vault registration cannot be confirmed, the pane does not fall back to link and backlink rows. Instead, it offers Miyo download or setup actions. **Open Miyo settings** returns directly to the existing connection flow under **Settings → Copilot → Miyo**, including when you use a remote endpoint or mobile device.
+## If Miyo isn't connected, what still works
 
-A successful search with zero results shows **No semantic matches yet** without treating the empty result as a setup failure. If the active note has no indexed chunks, Copilot asks Miyo for that file's current state:
+| Feature                  | Without Miyo                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Copilot Chat             | Agents search with their own file tools and Copilot's Obsidian CLI tool. If a Miyo search fails, the agent keeps going with file tools. |
+| Quick Chat, Copilot Plus | Keyword search. If you connected Miyo and it stops responding, Quick Chat reports that Miyo is unavailable instead.                     |
+| Copilot search           | Finds notes by file name and keyword on desktop. On mobile it needs a remote Miyo connection.                                           |
+| Relevant Notes           | Shows how to set up Miyo. It does not list linked notes or backlinks instead.                                                           |
+| PDFs and EPUBs           | Agents read them with their own tools. Quick Chat can't read PDFs.                                                                      |
 
-- **This vault isn't registered in Miyo** names the missing vault while confirming that Miyo is connected. On a local desktop connection, **Open folder settings in Miyo** opens Sources so you can add the vault. Remote and mobile connections offer **Review Miyo connection** and ask you to add the vault on the host machine.
-- **Miyo found no text in this note** means Miyo processed the file but found no searchable text.
-- **Miyo is still indexing this note** covers files that are pending, not scanned yet, or not yet visible to Miyo. Select **Refresh** to check again.
-- **Miyo couldn't index this note** includes Miyo's error message. On a local desktop connection, **Open Miyo** opens this vault's folder under Sources.
-- **This note is excluded in Miyo** names the matching filter when Miyo provides it. On a local desktop connection, **Open folder settings in Miyo** opens this vault's folder under Sources.
-
-For a remote Miyo or mobile device, error and exclusion cards tell you to review the folder on the host machine. Copilot cannot open or change that machine's Miyo settings. Older Miyo builds show **This note isn't indexed in Miyo** and **Update Miyo to the latest version to see why** because they cannot report the more specific reason. Their local desktop action still opens the vault's folder under Sources; remote and mobile connections offer **Review Miyo connection** in Copilot.
-
-Links and backlinks do not create rows in any of these empty states. Copilot's own inclusion and exclusion patterns do not filter Relevant Notes; Miyo's folder filters are the only scope there.
-
-#### Live update
-
-The **Live** switch makes Relevant Notes follow the last editor or chat you focused. The source label shows the note name or **Chat context**. Clicking inside Relevant Notes preserves that source. The switch is on by default and your choice is remembered.
-
-For chat, suggestions use the conversation, your unsent draft, selected text, and notes attached to the chat. A Project chat also uses the Project's linked notes and folders until you type or send a message. Suggestions update after a 500 ms typing pause, attachment changes, and completed agent responses. Previous results stay visible while a refresh runs. An empty composer still uses conversation history; a completely empty chat uses the active note.
-
-**Add** includes a suggested note in the chat context and refreshes suggestions. Full attached notes are excluded from results. Selecting an excerpt alone leaves its source note eligible. Miyo looks up existing indexed attachments; this feature does not upload or index their contents. Skipped attachments produce a notice. If none of the chat context is usable, the pane explains that instead of switching to an unrelated note.
-
-Chat-context retrieval needs a compatible Miyo service. With an older Miyo, Relevant Notes returns to the editor-note flow and shows the note name as its source. Open a Markdown note if no source is available. Update Miyo to get conversation-based recommendations. Connection errors and valid empty chat results do not switch sources. Development previews can show a **Mock preview** notice; those example notes do not demonstrate relevance or retrieval speed.
-
-With Live off, only the active note supplies context, and the list stays fixed until you open another note or reconnect Miyo. Editor updates follow Miyo's index, so they arrive a few seconds behind typing. If your system is set to reduce motion, the list still updates without animation.
-
-## Search conversations and process documents
-
-Miyo can also index supported ChatGPT and Claude chat histories. Configure those sources in Miyo, then use the **Search chat** (ChatGPT and Claude history) row in Copilot to see their status and open Miyo's management screen. Chat-history search is separate from vault search.
-
-The **Miyo document processing** switch is on by default and affects more than one chat surface, so check the route you use:
-
-- In **Copilot Chat**, it gives agents Copilot's Miyo parse tool while Miyo is connected. The tool asks the connected Miyo service to parse PDF and EPUB files, so a configured remote server parses vault files there and can't reach files outside the vault. If Miyo cannot parse a file, the agent reports the error and reads the file with any other tool it has.
-- In **Quick Chat**, it asks the connected Miyo service to parse PDF and EPUB files. A local connection stays local; a configured remote connection processes them on that server and requires the server to have access to the registered vault files.
-- With the switch off, Copilot Chat does not offer the tool and the agent reads documents with its own tools. Quick Chat cannot read PDFs and tells you to turn the switch on and connect Miyo, or to use Copilot Chat, where your agent can read them directly. The same message appears when the switch is on but Miyo is not connected. Copilot never sends a PDF to a hosted parser in Quick Chat.
-
-Outside the Miyo route, EPUB and ordinary non-PDF formats such as DOCX are not processed by this switch in regular chat context. Projects give the agent the path of each binary file to read itself. See [Plans and privacy](copilot-plus-and-self-host.md) before using sensitive documents.
-
-## Let other AI tools use your knowledge
-
-Miyo's Connector can let supported ChatGPT and Claude clients work with files you registered in Miyo. Set it up from the **Connector** row in Copilot's Miyo settings or from Miyo itself. Local desktop and command-line use is free. Remote Connector access requires Miyo Relay or Lifetime access after its trial; Supporter and eligible legacy Copilot licenses can include that access.
-
-Connector access is separate from Copilot Chat search. Review the folders, remote access, and write permissions in Miyo before enabling it. This is the ownership advantage of Miyo: one local-first knowledge layer can serve several AI tools without turning Copilot's private plugin data into the permanent home of your knowledge.
-
-Copilot uses Miyo’s recommendation API for related notes. Older Miyo installations continue to support recommendations from the editor note. Update Miyo to use conversation context for recommendations.
-
-## Troubleshooting
-
-- **Unavailable:** open Miyo, return to **Settings → Copilot → Miyo**, and retry. Check the remote server address if you configured one.
-- **Register this vault:** register the folder in Miyo, then connect again.
-- **Semantic search is missing:** confirm the connection is healthy and **Semantic search for agents** is on. Start a new chat after changing it.
-- **New notes are missing:** run **Refresh Miyo index** from the command palette. Indexing progress is shown in Miyo.
-- **Relevant Notes has no semantic results:** Read the card for the active note's Miyo state. **No semantic matches yet** means Miyo found no related notes. The other cards distinguish an empty note, indexing work, an indexing error, and a Miyo folder filter. Older Miyo builds use the less specific **This note isn't indexed in Miyo** card. None of these states shows link-only or backlink-only rows.
-- **Copilot Chat Miyo document processing fails:** the agent reports the error and reads the file with its own tools. Check that Miyo is running and connected. With a remote server, check that the file is in the vault; to stop using it, turn off **Miyo document processing**.
-- **Quick Chat Miyo document processing fails:** confirm that the connected Miyo service can access the registered vault and document. When a remote server is configured, troubleshoot the document on that server.
-- **Miyo indexes folders you wanted skipped:** When Copilot first registers a vault, it supplies the subfolders of its working folders, except `projects/`, and Obsidian ignored paths as initial Miyo exclusions. It does not overwrite an existing registration or later folder edits, and Copilot shows Miyo's results as returned. Exclusions name folder paths, so moving or renaming an excluded folder stops excluding it. Edit the registered folder's include and exclude rules in Miyo.
-- **Mobile:** a remote Miyo server can be configured on mobile, but Copilot Chat and its Skills are desktop features. Use Quick Chat on mobile.
+To fix a Miyo connection or a missing result, see [Miyo is unavailable or search is not running](troubleshooting-and-faq.md#miyo-is-unavailable-or-search-is-not-running).
 
 ## Related
 
 - [Connect Miyo](miyo-setup.md)
+- [Use one Miyo server from several devices](miyo-remote-setup.md)
+- [Relevant Notes](relevant-notes.md)
+- [Copilot search](copilot-search.md)
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Context and mentions](context-and-mentions.md)
 - [Plans and privacy](copilot-plus-and-self-host.md)

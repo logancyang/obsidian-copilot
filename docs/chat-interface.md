@@ -34,7 +34,7 @@ Use the mode picker above the message box to choose between two distinct experie
 - **Chat (free)** answers from the context you attach. It does not search your vault automatically.
 - **Copilot Plus** can use tools, including local search. When Miyo is enabled, local search is semantic; when Miyo is disabled, it uses keyword search. Copilot Plus requires an eligible license.
 
-Choose **Copilot Plus** when you want Quick Chat to search your vault on its own. See [Miyo](vault-search-and-indexing.md).
+Choose **Copilot Plus** when you want Quick Chat to search your vault on its own. See [How Quick Chat searches with Miyo](vault-search-and-indexing.md#how-quick-chat-searches-with-miyo).
 
 ## Ask with context
 
