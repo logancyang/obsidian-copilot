@@ -12,7 +12,7 @@ Everything is under **Settings → Copilot → Basic → Agents**. Choose a **De
 
 ![The agent tabs, with OpenCode ready and Copilot Plus Flash as its default model](https://images.brevilabs.com/newsletters/copilot-docs/agents/agent-settings-bb8de88e.png)
 
-On Windows, see [Windows setup](agent-mode-windows-setup.md) for PowerShell commands and folder links.
+On Windows, see [Set up agents on Windows](agent-mode-windows-setup.md) for PowerShell commands and folder links.
 
 ## OpenCode
 
@@ -96,4 +96,4 @@ If an agent shows **Update required**, click **Update** in Copilot Chat or open 
 
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Models, effort and permissions](models-and-parameters.md)
-- [Windows setup](agent-mode-windows-setup.md)
+- [Set up agents on Windows](agent-mode-windows-setup.md)

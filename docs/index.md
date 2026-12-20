@@ -9,9 +9,10 @@ Not sure? Start with Copilot Chat on desktop and Quick Chat on mobile.
 
 ## Start here
 
-- **Have Copilot Plus?** [Get started with Copilot Plus](plus-getting-started.md) goes from a new install to your first chat, with pictures.
-- **Use your own account or API key?** Follow [Getting started](getting-started.md).
-- **On Windows?** See [Windows setup](agent-mode-windows-setup.md).
+Pick the guide for what you have:
+
+- **A Copilot Plus license:** [Get started with Copilot Plus](plus-getting-started.md). No API key needed.
+- **Your own API key, local model, or Claude Code or Codex account:** [Get started with your own account or API key](getting-started.md).
 
 ## Copilot Plus
 
@@ -25,7 +26,7 @@ Not sure? Start with Copilot Chat on desktop and Quick Chat on mobile.
 
 ## Copilot Chat
 
-- [Set up your agents](agents.md): install OpenCode, Claude or Codex.
+- [Set up your agents](agents.md): install OpenCode, Claude or Codex. On Windows, see [Set up agents on Windows](agent-mode-windows-setup.md).
 - [Models, effort and permissions](models-and-parameters.md): choose how the agent thinks and what it may do without asking.
 - [Context and mentions](context-and-mentions.md): add notes, selections, folders and web pages.
 - [Projects](projects.md): give ongoing work its own instructions, files and chats.

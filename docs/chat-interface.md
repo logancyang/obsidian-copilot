@@ -90,7 +90,7 @@ For one question or rewrite without opening a chat pane, run **Quick Ask** from 
 
 ## Related
 
-- [Getting started](getting-started.md)
+- [Get started with your own account or API key](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Copilot Commands and Quick Ask](custom-commands.md)
 - [Context and Mentions](context-and-mentions.md)

@@ -5,11 +5,13 @@ import { remarkPublishedDocs } from "./src/remark-published-docs.mjs";
 // Existing guide routes stay stable while section links make the most important
 // workflows visible without splitting their source files.
 const sidebar = [
-  { label: "Start here", items: [{ slug: "" }, { slug: "getting-started" }] },
+  {
+    label: "Start here",
+    items: [{ slug: "" }, { slug: "plus-getting-started" }, { slug: "getting-started" }],
+  },
   {
     label: "Copilot Plus",
     items: [
-      { slug: "plus-getting-started" },
       { slug: "premium-models" },
       { slug: "copilot-teammates" },
       { slug: "connectors" },
@@ -26,6 +28,7 @@ const sidebar = [
     items: [
       { label: "Overview", link: "/agent-mode-and-tools/" },
       { slug: "agents" },
+      { slug: "agent-mode-windows-setup" },
       { slug: "models-and-parameters" },
       { slug: "context-and-mentions" },
       { slug: "projects" },
@@ -33,7 +36,6 @@ const sidebar = [
       { slug: "system-prompts" },
       { slug: "agents-md-examples" },
       { slug: "saved-chats" },
-      { slug: "agent-mode-windows-setup" },
     ],
   },
   {

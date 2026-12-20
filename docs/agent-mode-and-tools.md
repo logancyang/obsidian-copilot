@@ -2,7 +2,7 @@
 
 Copilot Chat is where an AI agent works in your vault with you. It reads your notes, uses tools and changes files with your permission, and you can follow each step. It runs on desktop.
 
-New here? Follow [Getting started](getting-started.md), or [Get started with Copilot Plus](plus-getting-started.md) if you have a license.
+New here? Start with [Get started with Copilot Plus](plus-getting-started.md) if you have a license, or [Get started with your own account or API key](getting-started.md).
 
 ## Copilot Chat or Quick Chat?
 

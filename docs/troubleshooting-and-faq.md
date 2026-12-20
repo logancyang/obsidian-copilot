@@ -43,7 +43,7 @@ Copilot connects through `codex-acp`, not the `codex` executable alone. Manual i
 
 You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
 
-See [Getting started](getting-started.md) for the complete setup flow and [Windows setup for Copilot Chat](agent-mode-windows-setup.md) for Windows-specific commands.
+See [Get started with your own account or API key](getting-started.md) for the first setup and [Set up agents on Windows](agent-mode-windows-setup.md) for Windows-specific commands.
 
 ## Models, licenses, and API keys
 
@@ -186,7 +186,7 @@ Copilot Chat, including OpenCode, Claude, Codex, Projects, Skill execution, and 
 
 ## Related
 
-- [Getting started](getting-started.md)
+- [Get started with your own account or API key](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Context and Mentions](context-and-mentions.md)
 - [Set up your agents](agents.md)

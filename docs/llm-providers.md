@@ -156,7 +156,7 @@ BYOK**.
 
 ## Related
 
-- [Getting started](getting-started.md)
+- [Get started with your own account or API key](getting-started.md)
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Models, effort and permissions](models-and-parameters.md)
 - [Premium models](premium-models.md)

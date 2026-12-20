@@ -89,4 +89,4 @@ When updating from older command settings, Copilot migrates supported commands t
 
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Context and Mentions](context-and-mentions.md)
-- [Getting started](getting-started.md)
+- [Get started with your own account or API key](getting-started.md)

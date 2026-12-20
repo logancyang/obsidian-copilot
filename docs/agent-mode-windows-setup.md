@@ -1,4 +1,4 @@
-# Windows setup for Copilot Chat
+# Set up agents on Windows
 
 Copilot Chat runs in the Obsidian desktop app. On Windows, start with **OpenCode** unless you already use Claude Code or Codex.
 
