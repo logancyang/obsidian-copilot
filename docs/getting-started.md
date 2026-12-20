@@ -4,6 +4,8 @@ Copilot V4 is built around **Copilot Chat**, a desktop workspace where OpenCode,
 
 Copilot Chat is available in Obsidian on desktop. Quick Chat, Copilot Commands, and Quick Ask remain available for shorter tasks and on mobile.
 
+Have Copilot Plus? Follow [Get started with Copilot Plus](plus-getting-started.md) for the shortest path, with pictures.
+
 ## Install Copilot
 
 1. Open **Obsidian Settings → Community plugins**.

@@ -10,6 +10,11 @@ Copilot V4 starts with **Copilot Chat**, where OpenCode, Claude Code, or Codex c
 
 For most people, OpenCode is the best starting point. Copilot can install and manage both OpenCode and the Codex adapter; Claude Code and Codex use their existing command-line accounts. Windows users can also follow [Windows setup for Copilot Chat](agent-mode-windows-setup.md).
 
+## Copilot Plus
+
+- [Get started with Copilot Plus](plus-getting-started.md) goes from a new install to your first chat with OpenCode and Copilot Plus Flash.
+- [AI boost](ai-boost.md) puts the most relevant notes first in Copilot search.
+
 ## Copilot Chat
 
 - [Copilot Chat](agent-mode-and-tools.md) explains agents, models, permissions, chats, and safe use.
@@ -23,7 +28,7 @@ For most people, OpenCode is the best starting point. Copilot can install and ma
 
 ## Everyday tools
 
-- [Copilot search](copilot-search.md) helps you find a chat, run an action or open a project. The guide also explains what AI boost shares when searching notes.
+- [Copilot search](copilot-search.md) finds notes, chats, actions, teammates and projects from one box.
 - [Copilot Commands and Quick Ask](custom-commands.md) reuse prompts or work with selected text without leaving the editor.
 - [Quick Chat](chat-interface.md) handles lightweight conversations and is the main chat view on mobile, where Copilot Chat is unavailable.
 - [Live Relevant Notes](relevant-notes.md) shows how to preview related notes, drag links into your writing, and add chat context.
