@@ -2,11 +2,13 @@
 
 An agent does the work in [Copilot Chat](agent-mode-and-tools.md). Set up one to start; you can add the others later. Agents run on desktop.
 
-| Agent        | Choose it when                                        | Where models come from                                                                           |
-| ------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **OpenCode** | You're not sure. It's the best start for most people. | [Premium models](premium-models.md) with Plus, [your API key or a local model](llm-providers.md) |
-| **Claude**   | You already use Claude Code                           | Your Claude Code account                                                                         |
-| **Codex**    | You already use Codex or have a ChatGPT plan          | Your Codex or ChatGPT account                                                                    |
+| Agent        | Choose it when                                        |
+| ------------ | ----------------------------------------------------- |
+| **OpenCode** | You're not sure. It's the best start for most people. |
+| **Claude**   | You already use Claude Code                           |
+| **Codex**    | You already use Codex or have a ChatGPT plan          |
+
+Each agent gets its models from a different place. See [Choose a model source](llm-providers.md#choose-a-model-source).
 
 Everything is under **Settings → Copilot → Basic → Agents**. Choose a **Default agent** there for new chats. In an empty chat, picking another agent's model switches that chat to that agent.
 
@@ -42,12 +44,12 @@ Billing and limits come from your Claude Code account. Models you add under **BY
 
 These settings are in the **Claude** tab:
 
-| Setting                    | Default     | What it does                                                                                                                                                                                                                            |
-| -------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Auto mode permissions**  | **Auto**    | What Claude may do without asking in **Auto**. **Auto** lets Claude judge the risk and ask about sensitive work. **Accept edits** approves file edits only. **Bypass permissions** skips every check; use it only in a vault you trust. |
-| **Show extended thinking** | Off         | Shows Claude's reasoning as it works. Uses more tokens.                                                                                                                                                                                 |
-| **Claude in Chrome**       | Off         | Lets new chats read pages, click and type in Chrome. Install the [Claude in Chrome](https://claude.com/chrome) extension and connect it to Claude Code first. Browser actions ask for approval.                                         |
-| **Auto memory**            | **Default** | Lets Claude remember what it learns about you and this vault in later chats. **Default** follows your Claude Code setting.                                                                                                              |
+| Setting                    | Default     | What it does                                                                                                                                                                                    |
+| -------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Auto mode permissions**  | **Auto**    | What Claude may do without asking in **Auto**. See [Set what Claude may do in Auto](permissions.md#set-what-claude-may-do-in-auto).                                                             |
+| **Show extended thinking** | Off         | Shows Claude's reasoning as it works. Uses more tokens.                                                                                                                                         |
+| **Claude in Chrome**       | Off         | Lets new chats read pages, click and type in Chrome. Install the [Claude in Chrome](https://claude.com/chrome) extension and connect it to Claude Code first. Browser actions ask for approval. |
+| **Auto memory**            | **Default** | Lets Claude remember what it learns about you and this vault in later chats. **Default** follows your Claude Code setting.                                                                      |
 
 Claude keeps its memory files outside your vault. Once it has saved some, click **Open** under **Memory files** to review them. Deleting a chat doesn't remove what Claude saved from it.
 
@@ -76,9 +78,7 @@ For Claude or Codex, open **Configure** and click **Sign out** beside your accou
 
 ## Review what you always allow
 
-When you choose an "always" option on a permission request, the agent saves a rule and stops asking. To take one back, click **Edit approved rules** in the agent's tab, then **Remove**. **Undo** brings it back until you leave the page.
-
-A Codex chat that is already open keeps a removed rule; start a new chat.
+To see or remove the rules an agent saved when you chose an "always" option, click **Edit approved rules** in the agent's tab. See [Review what you always allow](permissions.md#review-what-you-always-allow).
 
 ## Set environment variables
 
@@ -95,5 +95,6 @@ If an agent shows **Update required**, click **Update** in Copilot Chat or open 
 ## Related
 
 - [Copilot Chat](agent-mode-and-tools.md)
-- [Models, effort and permissions](models-and-parameters.md)
+- [Choose models and effort](models-and-parameters.md)
+- [Permissions: Safe, Plan and Auto](permissions.md)
 - [Set up agents on Windows](agent-mode-windows-setup.md)

@@ -27,12 +27,14 @@ Pick the guide for what you have:
 ## Copilot Chat
 
 - [Set up your agents](agents.md): install OpenCode, Claude or Codex. On Windows, see [Set up agents on Windows](agent-mode-windows-setup.md).
-- [Models, effort and permissions](models-and-parameters.md): choose how the agent thinks and what it may do without asking.
+- [Choose models and effort](models-and-parameters.md): pick the model and how hard the agent thinks.
+- [Permissions: Safe, Plan and Auto](permissions.md): choose what the agent may do without asking.
+- [Review and undo agent changes](review-changes.md): see what the agent changed and revoke it.
 - [Context and mentions](context-and-mentions.md): add notes, selections, folders and web pages.
 - [Projects](projects.md): give ongoing work its own instructions, files and chats.
 - [Skills](skills.md): teach every agent the same workflow once.
 - [Custom instructions](system-prompts.md) and [`AGENTS.md` examples](agents-md-examples.md): guide every chat in your vault.
-- [Saved chats and the Copilot folder](saved-chats.md): where your chats and files are kept.
+- [Find, pin, archive and save chats](saved-chats.md): manage your chats and where Copilot keeps its files.
 
 ## Quick Chat and commands
 

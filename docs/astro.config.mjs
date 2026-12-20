@@ -30,6 +30,8 @@ const sidebar = [
       { slug: "agents" },
       { slug: "agent-mode-windows-setup" },
       { slug: "models-and-parameters" },
+      { slug: "permissions" },
+      { slug: "review-changes" },
       { slug: "context-and-mentions" },
       { slug: "projects" },
       { slug: "skills" },
