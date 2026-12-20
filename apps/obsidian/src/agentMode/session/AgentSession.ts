@@ -1135,7 +1135,7 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   // A lossless snapshot of the whole task store for persistence: every task's metadata plus each
   // subagent's rendered transcript, so a restored card expands to the same content it had live.
-  // Task cards are live-session state otherwise — they vanish on chat reload.
+  // Task cards are live-session state otherwise; they vanish on chat reload.
   // https://github.com/logancyang/obsidian-copilot/issues/5044
   getTaskPersistence(): PersistedTaskState {
     const tasks = [...this.tasks.values()];
@@ -1160,7 +1160,6 @@ export class AgentSession implements ChatStateHost, ChatView {
   // forever.
   // https://github.com/logancyang/obsidian-copilot/issues/5044
   restoreTaskPersistence(state: PersistedTaskState): void {
-    if (state.version !== TASK_STATE_VERSION) return;
     this.tasks.clear();
     for (const task of state.tasks) {
       const settled: AgentTask =

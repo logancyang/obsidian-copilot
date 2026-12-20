@@ -1,6 +1,7 @@
 import {
   emptyTaskState,
   isEmptyTaskState,
+  MAX_SIDECAR_CHARS,
   parseTaskState,
   sidecarPathFor,
   stringifyTaskState,
@@ -9,9 +10,9 @@ import {
   type PersistedTaskState,
 } from "./taskPersistence";
 
-// These tests cover the pure half of the fix — the snapshot
-// format, the sidecar path, and defensive parsing of untrusted note-adjacent JSON. The full
-// live→snapshot→restore→identical-card round trip is proven in AgentSession.test.ts.
+// These tests cover the pure half of the fix: the snapshot format, the sidecar path, and
+// defensive parsing of untrusted note-adjacent JSON. The full round trip from a live
+// session through snapshot and restore to identical cards is proven in AgentSession.test.ts.
 // https://github.com/logancyang/obsidian-copilot/issues/5044
 
 const sampleState = (): PersistedTaskState => ({
@@ -40,179 +41,210 @@ const sampleState = (): PersistedTaskState => ({
   },
 });
 
-describe("sidecarPathFor()", () => {
-  it("replaces the .md extension with .tasks.json", () => {
-    expect(sidecarPathFor("copilot/copilot-conversations/agent__chat-1.md")).toBe(
-      "copilot/copilot-conversations/agent__chat-1.tasks.json"
-    );
+describe("taskPersistence", () => {
+  describe("sidecarPathFor()", () => {
+    it("replaces the .md extension with .tasks.json, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      expect(sidecarPathFor("copilot/copilot-conversations/agent__chat-1.md")).toBe(
+        "copilot/copilot-conversations/agent__chat-1.tasks.json"
+      );
+    });
+
+    it("is case-insensitive on the extension and appends when there is none, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      expect(sidecarPathFor("vault/Chat.MD")).toBe("vault/Chat.tasks.json");
+      expect(sidecarPathFor("vault/noext")).toBe("vault/noext.tasks.json");
+    });
   });
 
-  it("is case-insensitive on the extension and appends when there is none", () => {
-    expect(sidecarPathFor("vault/Chat.MD")).toBe("vault/Chat.tasks.json");
-    expect(sidecarPathFor("vault/noext")).toBe("vault/noext.tasks.json");
-  });
-});
+  describe("isEmptyTaskState()", () => {
+    it("treats null, undefined, and an empty store as empty, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      expect(isEmptyTaskState(null)).toBe(true);
+      expect(isEmptyTaskState(undefined)).toBe(true);
+      expect(isEmptyTaskState(emptyTaskState())).toBe(true);
+    });
 
-describe("isEmptyTaskState()", () => {
-  it("treats null, undefined, and an empty store as empty", () => {
-    expect(isEmptyTaskState(null)).toBe(true);
-    expect(isEmptyTaskState(undefined)).toBe(true);
-    expect(isEmptyTaskState(emptyTaskState())).toBe(true);
-  });
-
-  it("is non-empty when there is a task or any content", () => {
-    expect(isEmptyTaskState(sampleState())).toBe(false);
-    expect(isEmptyTaskState({ version: 1, tasks: [], taskContent: { t: [] } })).toBe(false);
-  });
-});
-
-describe("parseTaskState()", () => {
-  it("round-trips a valid snapshot", () => {
-    const state = sampleState();
-    expect(parseTaskState(stringifyTaskState(state))).toEqual(state);
+    it("is non-empty when there is a task or any content, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      expect(isEmptyTaskState(sampleState())).toBe(false);
+      expect(isEmptyTaskState({ version: 1, tasks: [], taskContent: { t: [] } })).toBe(false);
+    });
   });
 
-  it("returns null for malformed JSON rather than throwing", () => {
-    expect(parseTaskState("{not json")).toBeNull();
-    expect(parseTaskState("")).toBeNull();
-  });
+  describe("parseTaskState()", () => {
+    it("round-trips a valid snapshot, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      expect(parseTaskState(stringifyTaskState(state))).toEqual(state);
+    });
 
-  it("returns null for a future or missing version", () => {
-    expect(parseTaskState(JSON.stringify({ ...sampleState(), version: 999 }))).toBeNull();
-    expect(parseTaskState(JSON.stringify({ tasks: [], taskContent: {} }))).toBeNull();
-  });
+    it("returns null for malformed JSON rather than throwing, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      expect(parseTaskState("{not json")).toBeNull();
+      expect(parseTaskState("")).toBeNull();
+    });
 
-  it("returns null for a structurally wrong payload", () => {
-    expect(parseTaskState(JSON.stringify({ version: 1, tasks: {}, taskContent: {} }))).toBeNull();
-    expect(parseTaskState(JSON.stringify({ version: 1, tasks: [{}], taskContent: {} }))).toBeNull();
-    expect(parseTaskState(JSON.stringify({ version: 1, tasks: [], taskContent: [] }))).toBeNull();
-    expect(
-      parseTaskState(JSON.stringify({ version: 1, tasks: [], taskContent: { t: "not an array" } }))
-    ).toBeNull();
-  });
+    it("returns null for a future or missing version, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      expect(parseTaskState(JSON.stringify({ ...sampleState(), version: 999 }))).toBeNull();
+      expect(parseTaskState(JSON.stringify({ tasks: [], taskContent: {} }))).toBeNull();
+    });
 
-  it("rejects an unknown task kind, an idless tool_call part, and duplicate tool-call ids", () => {
-    const state = sampleState();
-    expect(
-      parseTaskState(JSON.stringify({ ...state, tasks: [{ ...state.tasks[0], kind: "wizard" }] }))
-    ).toBeNull();
-    expect(
-      parseTaskState(
+    it("returns null for a structurally wrong payload, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      expect(parseTaskState(JSON.stringify({ version: 1, tasks: {}, taskContent: {} }))).toBeNull();
+      expect(
+        parseTaskState(JSON.stringify({ version: 1, tasks: [{}], taskContent: {} }))
+      ).toBeNull();
+      expect(parseTaskState(JSON.stringify({ version: 1, tasks: [], taskContent: [] }))).toBeNull();
+      expect(
+        parseTaskState(
+          JSON.stringify({ version: 1, tasks: [], taskContent: { t: "not an array" } })
+        )
+      ).toBeNull();
+    });
+
+    it("rejects an unknown task kind, an idless tool_call part, and duplicate tool-call ids, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      expect(
+        parseTaskState(JSON.stringify({ ...state, tasks: [{ ...state.tasks[0], kind: "wizard" }] }))
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          JSON.stringify({
+            ...state,
+            taskContent: {
+              "tool-agent": [
+                {
+                  ...state.taskContent["tool-agent"][0],
+                  parts: [{ kind: "tool_call", title: "x", status: "completed" }],
+                },
+              ],
+            },
+          })
+        )
+      ).toBeNull();
+      expect(
+        parseTaskState(JSON.stringify({ ...state, tasks: [state.tasks[0], state.tasks[0]] }))
+      ).toBeNull();
+    });
+
+    // Codex review found parts: [{ kind: "text", text: 123 }] passing validation and then
+    // crashing a renderer that calls .trim() on the payload. Parts are now validated kind by
+    // kind against the AgentMessagePart union: text/thought need a string text, tool_call a
+    // string id/title and a known status, plan an entries array of string-content entries,
+    // compaction a number startedAtMs and string id/status/trigger; an unknown kind is
+    // rejected. A wrong-typed payload degrades to "no task cards" like any other malformed
+    // data.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    it("rejects a wrong-typed payload in any part kind, including the reported text: 123 case, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const withParts = (parts: unknown[]): string =>
         JSON.stringify({
           ...state,
-          taskContent: {
-            "tool-agent": [
-              {
-                ...state.taskContent["tool-agent"][0],
-                parts: [{ kind: "tool_call", title: "x", status: "completed" }],
-              },
-            ],
-          },
-        })
-      )
-    ).toBeNull();
-    expect(
-      parseTaskState(JSON.stringify({ ...state, tasks: [state.tasks[0], state.tasks[0]] }))
-    ).toBeNull();
-  });
+          taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts }] },
+        });
 
-  // Codex review found parts: [{ kind: "text", text: 123 }] passing validation and then
-  // crashing a renderer that calls .trim() on the payload. Parts are now validated kind by
-  // kind against the AgentMessagePart union: text/thought need a string text, tool_call a
-  // string id/title and a known status, plan an entries array of string-content entries,
-  // compaction a number startedAtMs and string id/status/trigger; an unknown kind is
-  // rejected. A wrong-typed payload degrades to "no task cards" like any other malformed
-  // data.
-  // https://github.com/logancyang/obsidian-copilot/issues/5044
-  it("rejects a wrong-typed payload in any part kind, including the reported text: 123 case, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
-    const state = sampleState();
-    const withParts = (parts: unknown[]): string =>
-      JSON.stringify({
+      expect(parseTaskState(withParts([{ kind: "text", text: 123 }]))).toBeNull();
+      expect(parseTaskState(withParts([{ kind: "text" }]))).toBeNull();
+      expect(parseTaskState(withParts([{ kind: "thought", text: { nested: true } }]))).toBeNull();
+      expect(
+        parseTaskState(withParts([{ kind: "tool_call", id: "t1", title: 7, status: "completed" }]))
+      ).toBeNull();
+      expect(
+        parseTaskState(withParts([{ kind: "tool_call", id: "t1", title: "x", status: "exploded" }]))
+      ).toBeNull();
+      expect(parseTaskState(withParts([{ kind: "plan", entries: "not an array" }]))).toBeNull();
+      expect(
+        parseTaskState(withParts([{ kind: "plan", entries: [{ content: 5, priority: "high" }] }]))
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withParts([
+            {
+              kind: "compaction",
+              startedAtMs: "now",
+              id: "c1",
+              status: "completed",
+              trigger: "auto",
+            },
+          ])
+        )
+      ).toBeNull();
+      expect(parseTaskState(withParts([{ kind: "wizard", text: "hi" }]))).toBeNull();
+    });
+
+    it("accepts one valid part of every kind, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const parts = [
+        { kind: "text", text: "13 words." },
+        { kind: "thought", text: "counting", startedAtMs: 1, durationMs: 2 },
+        { kind: "tool_call", id: "t1", title: "Count", status: "completed" },
+        { kind: "plan", entries: [{ content: "step", priority: "high", status: "pending" }] },
+        {
+          kind: "compaction",
+          startedAtMs: 1,
+          id: "c1",
+          status: "completed",
+          trigger: "auto",
+        },
+      ];
+
+      const json = JSON.stringify({
         ...state,
         taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts }] },
       });
-
-    expect(parseTaskState(withParts([{ kind: "text", text: 123 }]))).toBeNull();
-    expect(parseTaskState(withParts([{ kind: "text" }]))).toBeNull();
-    expect(parseTaskState(withParts([{ kind: "thought", text: { nested: true } }]))).toBeNull();
-    expect(
-      parseTaskState(withParts([{ kind: "tool_call", id: "t1", title: 7, status: "completed" }]))
-    ).toBeNull();
-    expect(
-      parseTaskState(withParts([{ kind: "tool_call", id: "t1", title: "x", status: "exploded" }]))
-    ).toBeNull();
-    expect(parseTaskState(withParts([{ kind: "plan", entries: "not an array" }]))).toBeNull();
-    expect(
-      parseTaskState(withParts([{ kind: "plan", entries: [{ content: 5, priority: "high" }] }]))
-    ).toBeNull();
-    expect(
-      parseTaskState(
-        withParts([
-          {
-            kind: "compaction",
-            startedAtMs: "now",
-            id: "c1",
-            status: "completed",
-            trigger: "auto",
-          },
-        ])
-      )
-    ).toBeNull();
-    expect(parseTaskState(withParts([{ kind: "wizard", text: "hi" }]))).toBeNull();
-  });
-
-  it("accepts one valid part of every kind, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
-    const state = sampleState();
-    const parts = [
-      { kind: "text", text: "13 words." },
-      { kind: "thought", text: "counting", startedAtMs: 1, durationMs: 2 },
-      { kind: "tool_call", id: "t1", title: "Count", status: "completed" },
-      { kind: "plan", entries: [{ content: "step", priority: "high", status: "pending" }] },
-      {
-        kind: "compaction",
-        startedAtMs: 1,
-        id: "c1",
-        status: "completed",
-        trigger: "auto",
-      },
-    ];
-
-    const json = JSON.stringify({
-      ...state,
-      taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts }] },
+      const parsed = parseTaskState(json);
+      expect(parsed).not.toBeNull();
+      expect(parsed?.taskContent["tool-agent"][0].parts).toEqual(parts);
     });
-    const parsed = parseTaskState(json);
-    expect(parsed).not.toBeNull();
-    expect(parsed?.taskContent["tool-agent"][0].parts).toEqual(parts);
-  });
-});
 
-describe("taskStateSignature()", () => {
-  it("is stable for the same state", () => {
-    const state = sampleState();
-    expect(taskStateSignature(state)).toBe(taskStateSignature(sampleState()));
+    // The fixture is oversized but otherwise valid: without the size guard the parse would
+    // succeed, so the refusal proves the guard and not the JSON parse.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    it("refuses an oversized but otherwise valid payload, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const oversized = JSON.stringify({
+        version: TASK_STATE_VERSION,
+        tasks: [],
+        taskContent: {
+          "tool-agent": [
+            {
+              id: "m1",
+              sender: "ai",
+              timestamp: null,
+              isVisible: true,
+              message: "x".repeat(MAX_SIDECAR_CHARS + 1),
+              parts: [],
+            },
+          ],
+        },
+      });
+
+      expect(oversized.length).toBeGreaterThan(MAX_SIDECAR_CHARS);
+      expect(parseTaskState(oversized)).toBeNull();
+    });
   });
 
-  it("changes when a task's status changes", () => {
-    const before = sampleState();
-    const after: PersistedTaskState = {
-      ...before,
-      tasks: [{ ...before.tasks[0], status: "stopped" }],
-    };
-    expect(taskStateSignature(after)).not.toBe(taskStateSignature(before));
-  });
+  describe("taskStateSignature()", () => {
+    it("is stable for the same state, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      expect(taskStateSignature(state)).toBe(taskStateSignature(sampleState()));
+    });
 
-  it("changes when a task's transcript length changes", () => {
-    const before = sampleState();
-    const after: PersistedTaskState = {
-      ...before,
-      taskContent: {
-        "tool-agent": [
-          ...before.taskContent["tool-agent"],
-          { ...before.taskContent["tool-agent"][0], id: "m2" },
-        ],
-      },
-    };
-    expect(taskStateSignature(after)).not.toBe(taskStateSignature(before));
+    it("changes when a task's status changes, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const before = sampleState();
+      const after: PersistedTaskState = {
+        ...before,
+        tasks: [{ ...before.tasks[0], status: "stopped" }],
+      };
+      expect(taskStateSignature(after)).not.toBe(taskStateSignature(before));
+    });
+
+    it("changes when a task's transcript length changes, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const before = sampleState();
+      const after: PersistedTaskState = {
+        ...before,
+        taskContent: {
+          "tool-agent": [
+            ...before.taskContent["tool-agent"],
+            { ...before.taskContent["tool-agent"][0], id: "m2" },
+          ],
+        },
+      };
+      expect(taskStateSignature(after)).not.toBe(taskStateSignature(before));
+    });
   });
 });

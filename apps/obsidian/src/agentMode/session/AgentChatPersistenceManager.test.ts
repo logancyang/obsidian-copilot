@@ -1904,7 +1904,7 @@ describe("AgentChatPersistenceManager", () => {
       app.files.set(sidecarPath, { path: sidecarPath, basename: sidecarPath, contents });
     }
 
-    it("reads the sidecar beside the note into taskState on load", async () => {
+    it("reads the sidecar beside the note into taskState on load, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "count words")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
 
@@ -1913,7 +1913,7 @@ describe("AgentChatPersistenceManager", () => {
       expect(loaded.taskState).toEqual(validState);
     });
 
-    it("has no taskState when no sidecar exists", async () => {
+    it("has no taskState when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       const loaded = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
@@ -1921,7 +1921,7 @@ describe("AgentChatPersistenceManager", () => {
       expect(loaded.taskState).toBeNull();
     });
 
-    it("degrades to no task cards on every malformed payload, keeping the note's messages", async () => {
+    it("degrades to no task cards on every malformed payload, keeping the note's messages, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const malformed = [
         "{not json",
         JSON.stringify({ ...validState, version: 2 }),
@@ -1955,7 +1955,7 @@ describe("AgentChatPersistenceManager", () => {
       }
     });
 
-    it("writeTaskSidecar writes JSON beside the note and deleteTaskSidecar removes it", async () => {
+    it("writeTaskSidecar writes JSON beside the note and deleteTaskSidecar removes it, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       const sidecarPath = sidecarPathFor(saved!.path);
 
@@ -1966,10 +1966,25 @@ describe("AgentChatPersistenceManager", () => {
       expect(app.files.has(sidecarPath)).toBe(false);
     });
 
-    it("deleteTaskSidecar succeeds when no sidecar exists", async () => {
+    it("deleteTaskSidecar succeeds when no sidecar exists, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
 
       expect(await manager.deleteTaskSidecar(saved!.path)).toBe(true);
+    });
+
+    it("reports a sidecar write the adapter rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      app.vault.adapter.write.mockRejectedValueOnce(new Error("disk on fire"));
+
+      expect(await manager.writeTaskSidecar(saved!.path, JSON.stringify(validState))).toBe(false);
+    });
+
+    it("reports a sidecar delete the adapter rejects as false, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      seedSidecar(saved!.path, JSON.stringify(validState));
+      app.vault.adapter.remove.mockRejectedValueOnce(new Error("disk on fire"));
+
+      expect(await manager.deleteTaskSidecar(saved!.path)).toBe(false);
     });
 
     it("readTaskSidecar reports an I/O failure through readFailed instead of a bare null, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {

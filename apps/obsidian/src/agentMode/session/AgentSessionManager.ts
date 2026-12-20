@@ -2746,7 +2746,7 @@ export class AgentSessionManager {
     const taskRevision = session.getTaskRevision();
     // Serialize at capture time, before any await: the display views share parts arrays
     // with the live stores, so a backend event landing during the note save's I/O would
-    // otherwise mutate what the sidecar records — a torn snapshot of pre-event metadata
+    // otherwise mutate what the sidecar records; a torn snapshot of pre-event metadata
     // over a post-event transcript. The signature is computed from the same capture, so
     // note and sidecar always describe one moment. https://github.com/logancyang/obsidian-copilot/issues/5044
     const taskEmpty = isEmptyTaskState(taskState);
@@ -2794,7 +2794,7 @@ export class AgentSessionManager {
       // sidecar could not be read at open: an empty store then proves nothing about the file,
       // and the still-valid sidecar is preserved for the next open to retry. The write joins a
       // per-chat tail that close and delete await, and a failed write re-arms for the next save.
-      // The JSON was serialized at capture time, above — this only enqueues it.
+      // The JSON was serialized at capture time, above; this only enqueues it.
       // https://github.com/logancyang/obsidian-copilot/issues/5044
       let sidecarOp: "write" | "delete" | "preserve" = "write";
       if (taskEmpty) sidecarOp = state.sidecarUnreadable ? "preserve" : "delete";
@@ -2831,7 +2831,7 @@ export class AgentSessionManager {
       return;
     }
     // An oversized payload is never written: parse refuses it on the next open, and the
-    // empty-store branch would then delete the file — a write/refuse/delete cycle that
+    // empty-store branch would then delete the file; a write/refuse/delete cycle that
     // destroys data merely for being too big to render. Skipping keeps any older, still
     // parseable sidecar as stale-but-recoverable instead.
     // https://github.com/logancyang/obsidian-copilot/issues/5044
@@ -2877,9 +2877,9 @@ export class AgentSessionManager {
     const retry = state.sidecarRetry;
     const path = state.source?.path;
     if (!persistence || !retry || !path) return;
-    // A retry older than the newest capture is stale by definition: the newer write (or
-    // skip) already reflects the latest state, and firing the older JSON over it would
-    // regress the sidecar until the next task change.
+    // A retry older than the newest capture is stale by definition: a newer write or
+    // delete has superseded it, and firing the older JSON would regress the sidecar
+    // until the next task change.
     // https://github.com/logancyang/obsidian-copilot/issues/5044
     if (retry.seq !== state.sidecarSeq) {
       state.sidecarRetry = undefined;
@@ -2896,11 +2896,9 @@ export class AgentSessionManager {
       .then(run)
       .then((ok) => {
         // A landed retry write has the same effect as the first: it replaces an unread
-        // sidecar with authoritative data. A retry that went stale between firing and
-        // running wrote nothing, so the mark must survive.
+        // sidecar with authoritative data.
         // https://github.com/logancyang/obsidian-copilot/issues/5044
-        if (ok === true && retry.seq === state.sidecarSeq && "json" in retry)
-          state.sidecarUnreadable = false;
+        if (ok === true && "json" in retry) state.sidecarUnreadable = false;
         if (ok === false && retry.seq === state.sidecarSeq) state.sidecarRetry = retry;
       })
       .catch(() => {
@@ -2977,7 +2975,7 @@ export class AgentSessionManager {
       logWarn(`[AgentMode] drain auto-save failed for ${session.internalId}`, e);
     }
     // The flush's own save may have queued a sidecar write; the session is going away, so
-    // the tail settles here too — or the last write is abandoned mid-flight (its signature
+    // the tail settles here too, or the last write is abandoned mid-flight (its signature
     // already advanced) and its retry arms into a state object nothing will read again.
     // https://github.com/logancyang/obsidian-copilot/issues/5044
     await state?.sidecarSaving;

@@ -728,7 +728,7 @@ describe("AgentMessageStore", () => {
       expect(store.getMessage(id)?.fileChanges).toBeUndefined();
     });
 
-    it("keeps file changes and the cancel cause when a lossless snapshot is loaded back", () => {
+    it("keeps file changes and the cancel cause when a lossless snapshot is loaded back, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
       const store = new AgentMessageStore();
       const id = store.addMessage(placeholder());
       store.setFileChanges(id, [change("notes/a.md")]);

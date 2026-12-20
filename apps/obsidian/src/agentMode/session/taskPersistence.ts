@@ -26,7 +26,7 @@ export interface PersistedTask extends TaskStart {
 export interface PersistedTaskState {
   version: 1;
   tasks: PersistedTask[];
-  // key: toolCallId — the same key `AgentSession.taskContent` uses.
+  // key: toolCallId; the same key `AgentSession.taskContent` uses.
   // https://github.com/logancyang/obsidian-copilot/issues/5044
   taskContent: Record<string, AgentChatMessage[]>;
 }
@@ -53,8 +53,14 @@ const TOOL_STATUSES: readonly string[] = [
 // https://github.com/logancyang/obsidian-copilot/issues/5044
 export const MAX_SIDECAR_CHARS = 8_000_000;
 
+const EMPTY_TASK_STATE = Object.freeze({
+  version: TASK_STATE_VERSION,
+  tasks: Object.freeze([]),
+  taskContent: Object.freeze({}),
+}) as unknown as PersistedTaskState;
+
 export function emptyTaskState(): PersistedTaskState {
-  return { version: TASK_STATE_VERSION, tasks: [], taskContent: {} };
+  return EMPTY_TASK_STATE;
 }
 
 // A chat that never ran a subagent has nothing to persist; skipping the sidecar keeps ordinary
