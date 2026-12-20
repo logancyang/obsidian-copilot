@@ -38,7 +38,15 @@ import {
 } from "@/utils/chatHistoryUtils";
 import { readFrontmatterViaAdapter } from "@/utils/vaultAdapterUtils";
 import type { QuoteContext } from "@/types/message";
-import { App, FileSystemAdapter, Notice, Platform, TFile } from "obsidian";
+import {
+  App,
+  FileSystemAdapter,
+  Notice,
+  Platform,
+  TFile,
+  type EventRef,
+  type TAbstractFile,
+} from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 import { AgentSession, ATTENTION_TRIGGER_STATUSES } from "./AgentSession";
 import { summarizeLastMessage, summarizeTurnEnd } from "./chatReply";
@@ -227,6 +235,7 @@ export class AgentSessionManager {
   private readonly firstSessionPromiseByScope = new Map<ProjectScopeId, Promise<AgentSession>>();
   private readonly replacementCursorByChatInputId = new Map<string, Promise<string>>();
   readonly drafts: AgentInputDraftStore;
+  private readonly chatNoteEventRefs: EventRef[] = [];
   private readonly resumedSessionPromiseById = new Map<string, Promise<AgentSession | null>>();
   private latestHistoryLoadRequestId = 0;
   private pendingCreates = 0;
@@ -279,6 +288,8 @@ export class AgentSessionManager {
       saving?: Promise<unknown>;
       indexTimer?: number;
       unsub?: () => void;
+      noteDeleted?: boolean;
+      sourceGeneration?: number;
       signature?: string;
       savedLabel?: string | null;
       attentionUnsub?: () => void;
@@ -318,6 +329,12 @@ export class AgentSessionManager {
       this.onDefaultSelectionsChanged(prev, next)
     );
     this.contentTracker = new ProjectContentTracker(this.app);
+    // A chat keeps its note when the file explorer renames it, and deleting that note must not make autosave write it again.
+    // https://github.com/logancyang/obsidian-copilot/issues/5043
+    this.chatNoteEventRefs.push(
+      this.app.vault.on("delete", (file) => this.onChatNoteDeleted(file)),
+      this.app.vault.on("rename", (file, oldPath) => this.onChatNoteRenamed(file, oldPath))
+    );
     this.setupProjectRecordChangeMonitor();
   }
 
@@ -2028,6 +2045,8 @@ export class AgentSessionManager {
     this.projectRecordsUnsubscriber = undefined;
     this.contentTracker.dispose();
     this.drafts.dispose();
+    for (const ref of this.chatNoteEventRefs) this.app.vault.offref(ref);
+    this.chatNoteEventRefs.length = 0;
     for (const { timer } of this.idleSessions.values()) window.clearTimeout(timer);
     this.idleSessions.clear();
     logInfo(
@@ -2568,8 +2587,35 @@ export class AgentSessionManager {
       .catch((e) => logWarn(`[AgentMode] unarchive on send failed for ${path}`, e));
   }
 
+  private onChatNoteDeleted(file: TAbstractFile): void {
+    if (this.disposed) return;
+    for (const state of this.sessionState.values()) {
+      if (state.source?.path !== file.path) continue;
+      state.sourceGeneration = (state.sourceGeneration ?? 0) + 1;
+      state.source = undefined;
+      state.noteDeleted = true;
+      state.signature = undefined;
+      if (state.timer) {
+        window.clearTimeout(state.timer);
+        state.timer = undefined;
+      }
+    }
+  }
+
+  private onChatNoteRenamed(file: TAbstractFile, oldPath: string): void {
+    if (this.disposed || !(file instanceof TFile)) return;
+    for (const state of this.sessionState.values()) {
+      if (state.source?.path !== oldPath) continue;
+      state.sourceGeneration = (state.sourceGeneration ?? 0) + 1;
+      state.source = file;
+    }
+  }
+
   private scheduleAutoSave(session: AgentSession): void {
     const state = this.getSessionState(session.internalId);
+    // Deleting the note stops autosave; an explicit save can still create one.
+    // https://github.com/logancyang/obsidian-copilot/issues/5043
+    if (state.noteDeleted) return;
     // Manual Save opts this chat into keeping its note current.
     // https://github.com/logancyang/obsidian-copilot/issues/3225
     if (!getSettings().autosaveChat && !state.source) return;
@@ -2649,11 +2695,15 @@ export class AgentSessionManager {
 
   private async saveSessionNow(session: AgentSession): Promise<{ path: string } | null> {
     const state = this.sessionState.get(session.internalId);
+    // An explicit Save made after a deletion creates a replacement; one already running when the deletion arrives does not re-enable autosave.
+    // https://github.com/logancyang/obsidian-copilot/issues/5043
+    const deletedBeforeSave = state?.noteDeleted;
     if (state?.timer) {
       window.clearTimeout(state.timer);
       state.timer = undefined;
     }
     const result = await this.flushAutoSave(session);
+    if (result && state && (deletedBeforeSave || !state.noteDeleted)) state.noteDeleted = undefined;
     this.scheduleAutoSave(session);
     return result;
   }
@@ -2710,6 +2760,8 @@ export class AgentSessionManager {
       return state.source ?? null;
     }
 
+    const sourceGeneration = state.sourceGeneration ?? 0;
+    const canWrite = () => sourceGeneration === (state.sourceGeneration ?? 0);
     const result = await persistence.saveSession(messages, session.backendId, {
       label,
       existingPath: this.getSessionSourcePath(session.internalId) || undefined,
@@ -2721,8 +2773,12 @@ export class AgentSessionManager {
       agent: session.agentSlug,
       chatStates,
       lastReplyAt: state.lastReplyAtMs,
+      canWrite,
     });
-    if (result) {
+    const currentSourcePath = this.getSessionSourcePath(session.internalId);
+    // A rename or deletion during the write owns the note now. Accept the write only when it landed on the note the chat still owns; otherwise write the current note again unless deletion stopped autosave.
+    // https://github.com/logancyang/obsidian-copilot/issues/5043
+    if (result && (currentSourcePath === previousSourcePath || currentSourcePath === result.path)) {
       state.source = this.app.vault.getAbstractFileByPath(result.path) ?? result;
       state.signature = signature;
       state.savedLabel = label;
@@ -2731,6 +2787,9 @@ export class AgentSessionManager {
       // and adds the chat to the saved lists, which reload on the history revision.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/803
       if (previousSourcePath !== result.path) this.markHistoryChanged();
+    } else if (!canWrite()) {
+      state.signature = undefined;
+      if (!state.noteDeleted) this.scheduleAutoSave(session);
     }
     return result;
   }

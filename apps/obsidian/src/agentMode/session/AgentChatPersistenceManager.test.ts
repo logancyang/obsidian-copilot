@@ -656,6 +656,35 @@ describe("AgentChatPersistenceManager", () => {
       expect(app.files.size).toBe(1);
       expect(hidden.contents).toContain("**ai**: hello");
     });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5043 stops a save when the note is deleted while Obsidian is writing it", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      const original = app.files.get(saved!.path)!.contents;
+      let releaseWrite!: () => void;
+      const writeStarted = new Promise<void>((resolve) => {
+        app.vault.process.mockImplementationOnce(async (file, update) => {
+          resolve();
+          await new Promise<void>((release) => {
+            releaseWrite = release;
+          });
+          file.contents = update(file.contents ?? "");
+          return file.contents;
+        });
+      });
+      let current = true;
+      const saving = manager.saveSession(
+        [makeMessage(USER_SENDER, "hi"), makeMessage(AI_SENDER, "hello")],
+        "claude",
+        { existingPath: saved!.path, canWrite: () => current }
+      );
+
+      await writeStarted;
+      current = false;
+      releaseWrite();
+
+      await expect(saving).resolves.toBeNull();
+      expect(app.files.get(saved!.path)!.contents).toBe(original);
+    });
   });
 
   describe("updateTopic()", () => {

@@ -60,6 +60,15 @@ const MESSAGE_DATA_LINE = /(?:^|\r?\n)<!-- copilot-message ([^>\r\n]*) -->$/;
 const LABEL_LINE = /^(\*\*(?:user|ai)\*\*)(\\*): /gm;
 const ESCAPED_LABEL_LINE = /^(\*\*(?:user|ai)\*\*)\\(\\*): /gm;
 
+// A rename or deletion that lands while a save is rendering owns the note, so the older write stops before it touches the vault.
+// https://github.com/logancyang/obsidian-copilot/issues/5043
+class StaleChatWriteError extends Error {
+  constructor() {
+    super("Chat note write is no longer current");
+    this.name = "StaleChatWriteError";
+  }
+}
+
 interface SavedMessageData {
   tools?: readonly string[];
   // A reopened or continued chat gets its attached context back only from the note; JSON keeps paths holding ", " or " | " whole.
@@ -294,9 +303,12 @@ export class AgentChatPersistenceManager {
       agent?: string | null;
       chatStates?: SavedChatStates;
       lastReplyAt?: number;
+      canWrite?: () => boolean;
     }
   ): Promise<{ path: string } | null> {
     if (messages.length === 0) return null;
+    const canWrite = options?.canWrite ?? (() => true);
+    if (!canWrite()) return null;
 
     try {
       const firstMessageEpoch = messages[0].timestamp?.epoch ?? Date.now();
@@ -343,6 +355,7 @@ export class AgentChatPersistenceManager {
       // A chat link finds its note by exact epoch, and a resumed Claude transcript starts at a later time than the note.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/744
       const renderNote = (current: string) => {
+        if (!canWrite()) throw new StaleChatWriteError();
         const existingEpoch = parseLinkableEpoch(this.splitFrontmatter(current).frontmatter.epoch);
         const owned = existingEpoch ? updates.filter(([key]) => key !== "epoch") : updates;
         return `${mergeFrontmatter(current, owned)}\n\n${chatContent}`;
@@ -384,6 +397,7 @@ export class AgentChatPersistenceManager {
         throw err;
       }
     } catch (error) {
+      if (error instanceof StaleChatWriteError) return null;
       logError("[AgentChatPersistenceManager] Error saving session:", error);
       return null;
     }
