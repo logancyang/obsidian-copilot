@@ -54,6 +54,7 @@ import {
   revertFilePatch,
   type FileCaptures,
 } from "@/agentMode/session/turnFileChanges";
+import { refreshOpenNotes } from "@/agentMode/session/refreshOpenNotes";
 import { TurnTracker, type TurnOutcome, type TurnSend } from "@/agentMode/session/TurnTracker";
 import { joinPosix } from "@/utils/pathUtils";
 import { getVaultBase } from "@/utils/vaultPath";
@@ -139,6 +140,15 @@ function isTaskLifecycleUpdate(update: SessionEvent["update"]): boolean {
     update.sessionUpdate === "task_started" ||
     update.sessionUpdate === "task_progress" ||
     update.sessionUpdate === "task_ended"
+  );
+}
+
+function mayFollowFileWrites(update: SessionEvent["update"]): boolean {
+  return (
+    update.sessionUpdate === "turn_ended" ||
+    update.sessionUpdate === "task_ended" ||
+    (update.sessionUpdate === "tool_call_update" &&
+      (update.status === "completed" || update.status === "failed"))
   );
 }
 
@@ -1265,6 +1275,9 @@ export class AgentSession implements ChatStateHost, ChatView {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/944
     this.observeSessionEvent?.(event);
     const update = event.update;
+    // A shell command names no files, so every open note is checked after any finished step, not only after edits.
+    // https://github.com/logancyang/obsidian-copilot/issues/4865
+    if (mayFollowFileWrites(update) && !this.historyReplay.isOpen()) this.refreshOpenNotes();
     // Task lifecycle updates describe the task itself, even when reported from inside a task. https://github.com/Brevilabs/obsidian-copilot-private/issues/749
     if (event.taskToolCallId !== undefined && !isTaskLifecycleUpdate(update)) {
       this.applyTaskContent(event.taskToolCallId, update);
@@ -1471,6 +1484,14 @@ export class AgentSession implements ChatStateHost, ChatView {
         );
         return;
     }
+  }
+
+  private refreshOpenNotes(): void {
+    const app = this.getApp?.();
+    if (!app) return;
+    refreshOpenNotes(app).catch((err: unknown) =>
+      logWarn(`[AgentMode] could not refresh the open notes`, err)
+    );
   }
 
   private handleDisconnect(error: Error): void {
