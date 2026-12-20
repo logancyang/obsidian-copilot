@@ -115,6 +115,73 @@ describe("parseTaskState()", () => {
       parseTaskState(JSON.stringify({ ...state, tasks: [state.tasks[0], state.tasks[0]] }))
     ).toBeNull();
   });
+
+  // Codex review found parts: [{ kind: "text", text: 123 }] passing validation and then
+  // crashing a renderer that calls .trim() on the payload. Every kind's required fields are
+  // now checked against the AgentMessagePart union, so a wrong-typed payload degrades to
+  // "no task cards" like any other malformed data.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  it("rejects a wrong-typed payload in any part kind, including the reported text: 123 case", () => {
+    const state = sampleState();
+    const withParts = (parts: unknown[]): string =>
+      JSON.stringify({
+        ...state,
+        taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts }] },
+      });
+
+    expect(parseTaskState(withParts([{ kind: "text", text: 123 }]))).toBeNull();
+    expect(parseTaskState(withParts([{ kind: "text" }]))).toBeNull();
+    expect(parseTaskState(withParts([{ kind: "thought", text: { nested: true } }]))).toBeNull();
+    expect(
+      parseTaskState(withParts([{ kind: "tool_call", id: "t1", title: 7, status: "completed" }]))
+    ).toBeNull();
+    expect(
+      parseTaskState(withParts([{ kind: "tool_call", id: "t1", title: "x", status: "exploded" }]))
+    ).toBeNull();
+    expect(parseTaskState(withParts([{ kind: "plan", entries: "not an array" }]))).toBeNull();
+    expect(
+      parseTaskState(withParts([{ kind: "plan", entries: [{ content: 5, priority: "high" }] }]))
+    ).toBeNull();
+    expect(
+      parseTaskState(
+        withParts([
+          {
+            kind: "compaction",
+            startedAtMs: "now",
+            id: "c1",
+            status: "completed",
+            trigger: "auto",
+          },
+        ])
+      )
+    ).toBeNull();
+    expect(parseTaskState(withParts([{ kind: "wizard", text: "hi" }]))).toBeNull();
+  });
+
+  it("accepts one valid part of every kind, so the stricter parse does not over-reject", () => {
+    const state = sampleState();
+    const parts = [
+      { kind: "text", text: "13 words." },
+      { kind: "thought", text: "counting", startedAtMs: 1, durationMs: 2 },
+      { kind: "tool_call", id: "t1", title: "Count", status: "completed" },
+      { kind: "plan", entries: [{ content: "step", priority: "high", status: "pending" }] },
+      {
+        kind: "compaction",
+        startedAtMs: 1,
+        id: "c1",
+        status: "completed",
+        trigger: "auto",
+      },
+    ];
+
+    const json = JSON.stringify({
+      ...state,
+      taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts }] },
+    });
+    const parsed = parseTaskState(json);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.taskContent["tool-agent"][0].parts).toEqual(parts);
+  });
 });
 
 describe("taskStateSignature()", () => {

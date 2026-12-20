@@ -292,6 +292,12 @@ export class AgentSessionManager {
       sidecarSaving?: Promise<unknown>;
       sidecarSeq?: number;
       sidecarRetry?: { delete: true; seq: number } | { json: string; seq: number };
+      // True when the sidecar read at open failed with an I/O error: an empty task store then
+      // says nothing about the file, so the autosave delete branch preserves it instead of
+      // destroying still-valid transcripts. A landed sidecar write clears the flag, because it
+      // replaces the unread file with authoritative data.
+      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      sidecarUnreadable?: boolean;
       indexTimer?: number;
       unsub?: () => void;
       signature?: string;
@@ -2233,6 +2239,11 @@ export class AgentSessionManager {
     if (loaded.taskState && !isEmptyTaskState(loaded.taskState)) {
       session.restoreTaskPersistence(loaded.taskState);
     }
+    // A failed sidecar read leaves an empty store that proves nothing about the file: mark the
+    // chat so the autosave delete branch preserves the (possibly still valid) sidecar for the
+    // next open to retry. A landed sidecar write clears the mark.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    if (loaded.taskReadFailed) state.sidecarUnreadable = true;
     state.source = file;
     state.savedLabel = loaded.label;
     // A fresh session has no transcript until its first prompt; saving it earlier repoints the note away from the session
@@ -2779,11 +2790,15 @@ export class AgentSessionManager {
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/803
       if (previousSourcePath !== result.path) this.markHistoryChanged();
       // Task cards persist in a sidecar beside the note; an empty store removes a stale sidecar so
-      // a chat that stopped running subagents does not resurrect old cards. The write joins a
+      // a chat that stopped running subagents does not resurrect old cards, except when the
+      // sidecar could not be read at open: an empty store then proves nothing about the file,
+      // and the still-valid sidecar is preserved for the next open to retry. The write joins a
       // per-chat tail that close and delete await, and a failed write re-arms for the next save.
       // The JSON was serialized at capture time, above — this only enqueues it.
       // https://github.com/logancyang/obsidian-copilot/issues/5044
-      this.queueSidecarWrite(state, result.path, taskEmpty, taskJson);
+      let sidecarOp: "write" | "delete" | "preserve" = "write";
+      if (taskEmpty) sidecarOp = state.sidecarUnreadable ? "preserve" : "delete";
+      this.queueSidecarWrite(state, result.path, sidecarOp, taskJson);
     }
     return result;
   }
@@ -2799,13 +2814,22 @@ export class AgentSessionManager {
       sidecarSaving?: Promise<unknown>;
       sidecarSeq?: number;
       sidecarRetry?: { delete: true; seq: number } | { json: string; seq: number };
+      sidecarUnreadable?: boolean;
     },
     notePath: string,
-    empty: boolean,
+    op: "write" | "delete" | "preserve",
     json: string | undefined
   ): void {
     const persistence = this.opts.persistenceManager;
     if (!persistence) return;
+    // A sidecar that could not be read at open is preserved, not deleted: an empty store then
+    // proves nothing about the file. Any armed retry carries a capture older than this
+    // decision, so it is disarmed too.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    if (op === "preserve") {
+      state.sidecarRetry = undefined;
+      return;
+    }
     // An oversized payload is never written: parse refuses it on the next open, and the
     // empty-store branch would then delete the file — a write/refuse/delete cycle that
     // destroys data merely for being too big to render. Skipping keeps any older, still
@@ -2819,19 +2843,22 @@ export class AgentSessionManager {
     }
     const seq = (state.sidecarSeq = (state.sidecarSeq ?? 0) + 1);
     state.sidecarRetry = undefined;
-    const retry: { delete: true; seq: number } | { json: string; seq: number } = empty
-      ? { delete: true, seq }
-      : { json: json!, seq };
+    const retry: { delete: true; seq: number } | { json: string; seq: number } =
+      op === "delete" ? { delete: true, seq } : { json: json!, seq };
     const run = () =>
       seq !== state.sidecarSeq
         ? Promise.resolve(true)
-        : empty
+        : op === "delete"
           ? persistence.deleteTaskSidecar(notePath)
           : persistence.writeTaskSidecar(notePath, json!);
     state.sidecarSaving = (state.sidecarSaving ?? Promise.resolve())
       .then(run)
       .then((ok) => {
         if (seq !== state.sidecarSeq) return;
+        // A landed write replaces an unread sidecar with authoritative data, so a later
+        // empty store is real evidence and the delete branch may run again.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        if (ok === true && op === "write") state.sidecarUnreadable = false;
         state.sidecarRetry = ok === false ? retry : undefined;
       })
       .catch(() => {
@@ -2843,6 +2870,7 @@ export class AgentSessionManager {
     sidecarSaving?: Promise<unknown>;
     sidecarSeq?: number;
     sidecarRetry?: { delete: true; seq: number } | { json: string; seq: number };
+    sidecarUnreadable?: boolean;
     source?: { path: string };
   }): void {
     const persistence = this.opts.persistenceManager;
@@ -2867,11 +2895,23 @@ export class AgentSessionManager {
     state.sidecarSaving = (state.sidecarSaving ?? Promise.resolve())
       .then(run)
       .then((ok) => {
+        // A landed retry write has the same effect as the first: it replaces an unread
+        // sidecar with authoritative data.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        if (ok === true && "json" in retry) state.sidecarUnreadable = false;
         if (ok === false && retry.seq === state.sidecarSeq) state.sidecarRetry = retry;
       })
       .catch(() => {
         if (retry.seq === state.sidecarSeq) state.sidecarRetry = retry;
       });
+  }
+
+  // A test seam: resolves when this chat's sidecar write tail has drained, so tests can wait
+  // for every queued sidecar operation instead of counting ticks.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  whenSidecarTailDrains(internalId: string): Promise<void> {
+    const state = this.getSessionState(internalId);
+    return (state.sidecarSaving ?? Promise.resolve()).then(() => undefined);
   }
 
   private saveSignature(

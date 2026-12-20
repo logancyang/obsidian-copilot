@@ -1972,12 +1972,43 @@ describe("AgentChatPersistenceManager", () => {
       expect(await manager.deleteTaskSidecar(saved!.path)).toBe(true);
     });
 
-    it("readTaskSidecar never throws when the vault adapter fails", async () => {
+    it("readTaskSidecar reports an I/O failure through readFailed instead of a bare null", async () => {
       const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
       seedSidecar(saved!.path, JSON.stringify(validState));
       app.vault.adapter.read.mockRejectedValueOnce(new Error("disk on fire"));
 
-      expect(await manager.readTaskSidecar(saved!.path)).toBeNull();
+      expect(await manager.readTaskSidecar(saved!.path)).toEqual({
+        state: null,
+        readFailed: true,
+      });
+    });
+
+    it("marks an absent or malformed sidecar as readable, not failed", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+
+      expect(await manager.readTaskSidecar(saved!.path)).toEqual({
+        state: null,
+        readFailed: false,
+      });
+
+      seedSidecar(saved!.path, "{not json");
+      expect(await manager.readTaskSidecar(saved!.path)).toEqual({
+        state: null,
+        readFailed: false,
+      });
+    });
+
+    it("loadFile carries taskReadFailed only when the sidecar read itself failed", async () => {
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude");
+      seedSidecar(saved!.path, JSON.stringify(validState));
+
+      const clean = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
+      expect(clean.taskReadFailed).toBe(false);
+
+      app.vault.adapter.read.mockRejectedValueOnce(new Error("disk on fire"));
+      const failed = await manager.loadFile(app.files.get(saved!.path)! as unknown as TFile);
+      expect(failed.taskReadFailed).toBe(true);
+      expect(failed.taskState).toBeNull();
     });
   });
 });

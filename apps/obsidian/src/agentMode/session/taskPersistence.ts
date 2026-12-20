@@ -35,6 +35,18 @@ export const TASK_STATE_VERSION = 1 as const;
 
 export const TASK_STATUSES: readonly string[] = ["running", "completed", "failed", "stopped"];
 
+// Mirrors AgentToolStatus (types.ts). A persisted tool_call status outside this set would feed
+// the card's lifecycle an unknown state, so the payload is rejected like any other wrong-typed
+// field.
+// https://github.com/logancyang/obsidian-copilot/issues/5044
+const TOOL_STATUSES: readonly string[] = [
+  "pending",
+  "in_progress",
+  "completed",
+  "failed",
+  "cancelled",
+];
+
 // A sidecar above this size is not parsed: subagent transcripts are machine-generated and can
 // grow to megabytes, and parsing one on the chat-open path would block the main thread. The
 // payload degrades to "no task cards" (today's behaviour) instead.
@@ -99,10 +111,46 @@ export function parseTaskState(json: string): PersistedTaskState | null {
         if (!Array.isArray(message.parts)) return null;
         for (const part of message.parts) {
           if (!isRecord(part) || typeof part.kind !== "string") return null;
-          // A tool_call part without a string id breaks the merge lookups in the task
-          // lifecycle after restore, so the whole payload is rejected instead.
+          // Validate each kind's required payload fields: the renderers call string/number
+          // methods on them, so a wrong-typed payload (e.g. a text part carrying a number)
+          // would crash a restored card instead of degrading to "no task cards". The kind
+          // union is closed for version 1, so an unknown kind is rejected too.
           // https://github.com/logancyang/obsidian-copilot/issues/5044
-          if (part.kind === "tool_call" && typeof part.id !== "string") return null;
+          switch (part.kind) {
+            case "text":
+            case "thought":
+              if (typeof part.text !== "string") return null;
+              break;
+            case "tool_call":
+              // A tool_call part without a string id breaks the merge lookups in the task
+              // lifecycle after restore; title and status feed the card's rendering.
+              // https://github.com/logancyang/obsidian-copilot/issues/5044
+              if (
+                typeof part.id !== "string" ||
+                typeof part.title !== "string" ||
+                typeof part.status !== "string" ||
+                !TOOL_STATUSES.includes(part.status)
+              )
+                return null;
+              break;
+            case "plan":
+              if (!Array.isArray(part.entries)) return null;
+              for (const entry of part.entries) {
+                if (!isRecord(entry) || typeof entry.content !== "string") return null;
+              }
+              break;
+            case "compaction":
+              if (
+                typeof part.startedAtMs !== "number" ||
+                typeof part.id !== "string" ||
+                typeof part.status !== "string" ||
+                typeof part.trigger !== "string"
+              )
+                return null;
+              break;
+            default:
+              return null;
+          }
         }
       }
     }

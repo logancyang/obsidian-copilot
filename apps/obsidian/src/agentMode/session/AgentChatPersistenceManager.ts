@@ -249,6 +249,16 @@ function parseUsageJson(raw: unknown): SessionUsage | undefined {
   }
 }
 
+// The outcome of reading a task sidecar: state is null for absent, malformed, or failed reads.
+// readFailed marks only I/O failures, so a caller can tell "no usable snapshot" from "the
+// snapshot could not be checked"; only the first may justify treating the chat as having no
+// task cards.
+// https://github.com/logancyang/obsidian-copilot/issues/5044
+export interface TaskSidecarRead {
+  state: PersistedTaskState | null;
+  readFailed: boolean;
+}
+
 export interface LoadedAgentChat {
   messages: AgentChatMessage[];
   backendId: BackendId;
@@ -264,6 +274,10 @@ export interface LoadedAgentChat {
   // Task-card snapshot read from the chat's sidecar, or null when the chat ran no subagents or
   // the sidecar is absent/malformed. https://github.com/logancyang/obsidian-copilot/issues/5044
   taskState?: PersistedTaskState | null;
+  // True when reading the sidecar failed with an I/O error, so taskState says nothing about
+  // the file. Absent or malformed sidecars leave this false; those are safe to treat as empty.
+  // https://github.com/logancyang/obsidian-copilot/issues/5044
+  taskReadFailed?: boolean;
 }
 
 export class AgentChatPersistenceManager {
@@ -438,7 +452,7 @@ export class AgentChatPersistenceManager {
       continuedFrom ? undefined : parseLinkableEpoch(frontmatter.epoch)
     );
 
-    const taskState = await this.readTaskSidecar(file.path);
+    const taskRead = await this.readTaskSidecar(file.path);
     logInfo(
       `[AgentChatPersistenceManager] Loaded ${messages.length} messages from ${file.path} (backend=${backendId}, sessionId=${sessionId ?? "none"}, projectId=${projectId})`
     );
@@ -454,22 +468,30 @@ export class AgentChatPersistenceManager {
       continuedFrom,
       agent,
       chatStates,
-      taskState,
+      taskState: taskRead.state,
+      taskReadFailed: taskRead.readFailed,
     };
   }
 
   // The task-card sidecar sits beside the note it belongs to. It is a user file like the note,
   // so reads are defensive: a missing, malformed, oversized, or future-version sidecar degrades
   // to "no task cards" (today's behaviour) rather than throwing or blocking the chat open.
+  // An I/O failure is reported through readFailed instead: "no usable snapshot" and "the
+  // snapshot could not be checked" are different facts, and only the first may justify
+  // concluding the chat has no task cards.
   // https://github.com/logancyang/obsidian-copilot/issues/5044
-  async readTaskSidecar(notePath: string): Promise<PersistedTaskState | null> {
+  async readTaskSidecar(notePath: string): Promise<TaskSidecarRead> {
     const sidecarPath = sidecarPathFor(notePath);
     try {
-      if (!(await this.app.vault.adapter.exists(sidecarPath))) return null;
-      return parseTaskState(await this.app.vault.adapter.read(sidecarPath));
+      if (!(await this.app.vault.adapter.exists(sidecarPath)))
+        return { state: null, readFailed: false };
+      return {
+        state: parseTaskState(await this.app.vault.adapter.read(sidecarPath)),
+        readFailed: false,
+      };
     } catch (err) {
       logWarn(`[AgentChatPersistenceManager] could not read the task sidecar for ${notePath}`, err);
-      return null;
+      return { state: null, readFailed: true };
     }
   }
 

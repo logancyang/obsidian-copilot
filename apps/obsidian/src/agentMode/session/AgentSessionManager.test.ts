@@ -9316,25 +9316,17 @@ describe("AgentSessionManager", () => {
         return { mgr, persistence };
       }
 
-      // The sidecar chain runs in microtasks behind the save; let it settle before asserting.
-      // The close-ordering test chains through drain → flush → save → queue → run, so the
-      // budget is deeper than a single save's tail.
-      // https://github.com/logancyang/obsidian-copilot/issues/5044
-      const flushSidecarChain = async () => {
-        for (let i = 0; i < 12; i++) await Promise.resolve();
-      };
-
       it("writes the sidecar beside the note when a task-only change autosaves", async () => {
         const { mgr, persistence } = sidecarSaveFixture();
         const session = await mgr.createSession();
         getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.deleteTaskSidecar).toHaveBeenCalledWith("chats/agent__saved.md");
 
         getSessionTestHandle(session).setTaskState(savedState());
         await jest.advanceTimersByTimeAsync(2000);
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
 
         expect(persistence.saveSession).toHaveBeenCalledTimes(2);
         expect(persistence.writeTaskSidecar).toHaveBeenCalledWith(
@@ -9351,11 +9343,11 @@ describe("AgentSessionManager", () => {
         await mgr.saveActiveSession();
         getSessionTestHandle(session).setTaskState(savedState());
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(1);
 
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(2);
       });
 
@@ -9396,13 +9388,28 @@ describe("AgentSessionManager", () => {
       it("close waits for the sidecar write the drain's final flush queued", async () => {
         const { mgr, persistence } = sidecarSaveFixture();
         let releaseHeld!: (ok: boolean) => void;
-        persistence.writeTaskSidecar.mockImplementation(
-          () => new Promise<boolean>((resolve) => (releaseHeld = resolve))
-        );
+        // Deferred signals ordered with the work by construction (STYLE_GUIDE Async
+        // ordering): started fires when the held write begins, the event log records
+        // settle and close-done, and the log proves close finishes only after the
+        // write lands.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        let markStarted!: () => void;
+        const started = new Promise<void>((resolve) => (markStarted = resolve));
+        const events: string[] = [];
+        persistence.writeTaskSidecar.mockImplementation(() => {
+          events.push("write-started");
+          markStarted();
+          return new Promise<boolean>((resolve) => {
+            releaseHeld = (ok) => {
+              events.push("write-settled");
+              resolve(ok);
+            };
+          });
+        });
         const session = await mgr.createSession();
         getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
 
         // The task change arms the debounce timer; closing before it fires takes drain's
         // timer branch, whose own flush queues the sidecar write.
@@ -9411,16 +9418,20 @@ describe("AgentSessionManager", () => {
         let closed = false;
         const closing = mgr.closeSession(session.internalId).then(() => {
           closed = true;
+          events.push("close-done");
         });
-        await flushSidecarChain();
+        await started;
 
         expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(1);
-        // The write is held: close must not resolve while it is still landing.
+        // The write has begun and is held. Close cannot have resolved: it awaits this
+        // chain, and the chain cannot settle while the write is held. closed === false
+        // at this point is therefore not vacuous.
         // https://github.com/logancyang/obsidian-copilot/issues/5044
         expect(closed).toBe(false);
         releaseHeld(true);
         await closing;
         expect(closed).toBe(true);
+        expect(events).toEqual(["write-started", "write-settled", "close-done"]);
       });
 
       it("a newer capture supersedes an armed retry instead of letting the stale json fire", async () => {
@@ -9429,25 +9440,25 @@ describe("AgentSessionManager", () => {
         const session = await mgr.createSession();
         getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
 
         getSessionTestHandle(session).setTaskState(savedState());
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(1);
 
         const second = savedState();
         second.tasks[0].description = "Second capture";
         getSessionTestHandle(session).setTaskState(second);
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(2);
         expect(persistence.writeTaskSidecar.mock.calls[1][1]).toContain("Second capture");
 
         // Unchanged save: the superseded retry must stay disarmed.
         // https://github.com/logancyang/obsidian-copilot/issues/5044
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(2);
       });
 
@@ -9461,13 +9472,13 @@ describe("AgentSessionManager", () => {
         const session = await mgr.createSession();
         getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
 
         // Write #1 fails, arming the retry for the first capture's json.
         // https://github.com/logancyang/obsidian-copilot/issues/5044
         getSessionTestHandle(session).setTaskState(savedState());
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
 
         // Write #2 (second capture) queues and is held in flight.
         // https://github.com/logancyang/obsidian-copilot/issues/5044
@@ -9481,8 +9492,7 @@ describe("AgentSessionManager", () => {
         // https://github.com/logancyang/obsidian-copilot/issues/5044
         await mgr.saveActiveSession();
         releaseHeld(true);
-        await flushSidecarChain();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
 
         expect(persistence.writeTaskSidecar).toHaveBeenCalledTimes(2);
         expect(persistence.writeTaskSidecar.mock.calls[1][1]).toContain("Second capture");
@@ -9493,20 +9503,83 @@ describe("AgentSessionManager", () => {
         const session = await mgr.createSession();
         getSessionTestHandle(session).setMessages([{ message: "hi" }], true);
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
 
         const huge = savedState();
         huge.taskContent["tool-0"][0].message = "x".repeat(MAX_SIDECAR_CHARS + 1);
         getSessionTestHandle(session).setTaskState(huge);
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
 
         // An unchanged save arms and fires nothing either.
         // https://github.com/logancyang/obsidian-copilot/issues/5044
         await mgr.saveActiveSession();
-        await flushSidecarChain();
+        await mgr.whenSidecarTailDrains(session.internalId);
         expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
+      });
+
+      // A one-time adapter read failure must not be read as "this chat has no task cards":
+      // the empty store it leaves behind says nothing about the file, so the autosave
+      // delete branch preserves the (possibly still valid) sidecar instead.
+      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      function unreadableOpenFixture() {
+        jest.useFakeTimers();
+        getSettingsMock.mockReturnValue({ ...getSettingsMock(), autosaveChat: true });
+        const NOTE = "chats/unreadable.md";
+        const persistence = {
+          loadFile: jest.fn(async () => ({
+            backendId: "opencode",
+            projectId: GLOBAL_SCOPE,
+            label: "Saved",
+            messages: [{ sender: USER_SENDER, message: "Question", isVisible: true }],
+            taskState: null,
+            taskReadFailed: true,
+          })),
+          saveSession: jest.fn(async () => ({ path: NOTE })),
+          writeTaskSidecar: jest.fn(async () => true),
+          deleteTaskSidecar: jest.fn(async () => true),
+        };
+        const mgr = buildManager({ app: buildApp(), persistence });
+        return { mgr, persistence, NOTE };
+      }
+
+      it("preserves the sidecar when the open's read failed and a later save sees an empty store", async () => {
+        const { mgr, persistence } = unreadableOpenFixture();
+        const session = await mgr.loadSessionFromHistory(new MockTFile("chats/unreadable.md"));
+
+        expect(session.getTasks()).toEqual([]);
+        // Change the chat so the save actually runs: an unchanged save exits at the
+        // signature gate and would prove nothing about the delete branch.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        getSessionTestHandle(session).setMessages(
+          [{ sender: USER_SENDER, message: "Question" }, { message: "Reply" }],
+          true
+        );
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+
+        expect(persistence.saveSession).toHaveBeenCalledTimes(1);
+        expect(persistence.deleteTaskSidecar).not.toHaveBeenCalled();
+        expect(persistence.writeTaskSidecar).not.toHaveBeenCalled();
+      });
+
+      it("clears the unreadable mark once a sidecar write lands, so a later empty store deletes it", async () => {
+        const { mgr, persistence, NOTE } = unreadableOpenFixture();
+        const session = await mgr.loadSessionFromHistory(new MockTFile(NOTE));
+
+        getSessionTestHandle(session).setTaskState(savedState());
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.writeTaskSidecar).toHaveBeenCalledWith(
+          NOTE,
+          expect.stringContaining("Count words")
+        );
+
+        getSessionTestHandle(session).setTaskState({ version: 1, tasks: [], taskContent: {} });
+        await mgr.saveActiveSession();
+        await mgr.whenSidecarTailDrains(session.internalId);
+        expect(persistence.deleteTaskSidecar).toHaveBeenCalledWith(NOTE);
       });
     });
   });
