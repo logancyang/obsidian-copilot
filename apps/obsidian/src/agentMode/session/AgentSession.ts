@@ -1203,8 +1203,27 @@ export class AgentSession implements ChatStateHost, ChatView {
       }
     }
     if (anchorTargetId === undefined) return;
+    let proseSeeded = false;
     for (const task of this.tasks.values()) {
-      if (this.store.findMessageIdWithToolCall(task.toolCallId)) continue;
+      // A nested subagent's launch part lives in its parent's task-content store, not the
+      // main conversation store; a main-store-only lookup misses it and anchors a duplicate
+      // card even when the backend replay already supplied the launch. The lookup searches
+      // both stores, so anchors appear only for genuinely missing launches.
+      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      if (this.findLaunchCard(task.toolCallId)) continue;
+      // A note-only load leaves the saved answer in message.message with no parts, and the
+      // anchor would flip rendersTrail() to the trail view, which renders only parts: the
+      // prose would vanish from the row, replyText(), and Find. Seed the prose as a text
+      // part first so the anchor adds the card without swallowing the answer. Note saving
+      // reads prose from message.message, so the seed never duplicates into the note.
+      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      if (!proseSeeded) {
+        proseSeeded = true;
+        const target = this.store.getMessage(anchorTargetId);
+        if (target && !target.parts?.length && target.message) {
+          this.store.upsertAgentPart(anchorTargetId, { kind: "text", text: target.message });
+        }
+      }
       this.store.upsertAgentPart(anchorTargetId, {
         kind: "tool_call",
         id: task.toolCallId,

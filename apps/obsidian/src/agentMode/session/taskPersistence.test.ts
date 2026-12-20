@@ -229,6 +229,167 @@ describe("taskPersistence", () => {
       expect(parsed?.taskContent["tool-agent"][0].parts).toEqual(parts);
     });
 
+    // Codex review found fileChanges: [null] passing validation even with no parts: the
+    // lossless loadMessages path preserves the array, SubagentDetail forwards it to
+    // FilesChangedCard, and opening the restored task throws when the renderer reads
+    // row.additions. The message-level fileChanges array is validated against the full
+    // TurnFileChange contract (the writer always emits every field), so a malformed
+    // sidecar degrades to "no task cards" rather than crashing the task view.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    it("rejects a malformed message-level fileChanges array, including the reported [null] case, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const message = state.taskContent["tool-agent"][0];
+      const withFileChanges = (fileChanges: unknown): string =>
+        JSON.stringify({
+          ...state,
+          taskContent: { "tool-agent": [{ ...message, fileChanges }] },
+        });
+
+      expect(parseTaskState(withFileChanges([null]))).toBeNull();
+      expect(parseTaskState(withFileChanges("not an array"))).toBeNull();
+      expect(
+        parseTaskState(
+          withFileChanges([
+            { path: 7, status: "modified", before: null, after: null, additions: 1, deletions: 0 },
+          ])
+        )
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withFileChanges([
+            {
+              path: "a.md",
+              status: "rewritten",
+              before: null,
+              after: null,
+              additions: 1,
+              deletions: 0,
+            },
+          ])
+        )
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withFileChanges([
+            {
+              path: "a.md",
+              status: "modified",
+              before: 5,
+              after: null,
+              additions: 1,
+              deletions: 0,
+            },
+          ])
+        )
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withFileChanges([
+            {
+              path: "a.md",
+              status: "modified",
+              before: null,
+              after: "x",
+              additions: "1",
+              deletions: 0,
+            },
+          ])
+        )
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withFileChanges([
+            { path: "a.md", status: "modified", before: null, after: null, additions: 1 },
+          ])
+        )
+      ).toBeNull();
+    });
+
+    it("accepts a valid fileChanges array, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const message = state.taskContent["tool-agent"][0];
+      const fileChanges = [
+        { path: "a.md", status: "modified", before: "x", after: "y", additions: 1, deletions: 2 },
+        { path: "b.md", status: "created", before: null, after: "z", additions: 3, deletions: 0 },
+        { path: "c.md", status: "deleted", before: "w", after: null, additions: 0, deletions: 4 },
+      ];
+      const json = JSON.stringify({
+        ...state,
+        taskContent: { "tool-agent": [{ ...message, fileChanges }] },
+      });
+      expect(parseTaskState(json)).toEqual({
+        ...state,
+        taskContent: { "tool-agent": [{ ...message, fileChanges }] },
+      });
+    });
+
+    // The same lossless path preserves a tool_call part's output and locations; ActionCard
+    // maps over output entries and reads their fields, activityGroups reads location.path,
+    // and diffTargetPaths reads output.type, so a null entry or a wrong-typed field would
+    // crash the restored card. They are validated against the AgentToolCallOutput union and
+    // the locations entry shape the writer (messageParts.ts) emits.
+    // https://github.com/logancyang/obsidian-copilot/issues/5044
+    it("rejects a malformed tool_call output or locations array, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const withToolCall = (part: Record<string, unknown>): string =>
+        JSON.stringify({
+          ...state,
+          taskContent: {
+            "tool-agent": [
+              {
+                ...state.taskContent["tool-agent"][0],
+                parts: [{ kind: "tool_call", id: "t1", title: "x", status: "completed", ...part }],
+              },
+            ],
+          },
+        });
+
+      expect(parseTaskState(withToolCall({ output: [null] }))).toBeNull();
+      expect(parseTaskState(withToolCall({ output: "not an array" }))).toBeNull();
+      expect(parseTaskState(withToolCall({ output: [{ type: "text", text: 7 }] }))).toBeNull();
+      expect(
+        parseTaskState(withToolCall({ output: [{ type: "screenshot", path: "a.png" }] }))
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withToolCall({ output: [{ type: "diff", path: 7, oldText: null, newText: "x" }] })
+        )
+      ).toBeNull();
+      expect(
+        parseTaskState(
+          withToolCall({ output: [{ type: "diff", path: "a.md", oldText: 5, newText: "x" }] })
+        )
+      ).toBeNull();
+      expect(parseTaskState(withToolCall({ locations: [null] }))).toBeNull();
+      expect(parseTaskState(withToolCall({ locations: "not an array" }))).toBeNull();
+      expect(parseTaskState(withToolCall({ locations: [{ path: 7 }] }))).toBeNull();
+      expect(
+        parseTaskState(withToolCall({ locations: [{ path: "a.md", line: null }] }))
+      ).toBeNull();
+    });
+
+    it("accepts valid output and locations entries, so the stricter parse does not over-reject, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+      const state = sampleState();
+      const part = {
+        kind: "tool_call",
+        id: "t1",
+        title: "Count",
+        status: "completed",
+        output: [
+          { type: "text", text: "13 words." },
+          { type: "diff", path: "a.md", oldText: null, newText: "x" },
+        ],
+        locations: [{ path: "a.md", line: 3 }, { path: "b.md" }],
+      };
+      const json = JSON.stringify({
+        ...state,
+        taskContent: { "tool-agent": [{ ...state.taskContent["tool-agent"][0], parts: [part] }] },
+      });
+      const parsed = parseTaskState(json);
+      expect(parsed).not.toBeNull();
+      expect(parsed?.taskContent["tool-agent"][0].parts).toEqual([part]);
+    });
+
     // The fixture is oversized but otherwise valid: without the size guard the parse would
     // succeed, so the refusal proves the guard and not the JSON parse.
     // https://github.com/logancyang/obsidian-copilot/issues/5044

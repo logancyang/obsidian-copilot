@@ -7396,7 +7396,80 @@ describe("AgentSession", () => {
     // Snapshot the live task store, restore it into a fresh session as reopening a chat would,
     // and the card must expand to the same transcript.
     // https://github.com/logancyang/obsidian-copilot/issues/5044
-    describe("getTaskPersistence() / restoreTaskPersistence()", () => {
+    describe("getTaskPersistence()", () => {
+      it("snapshots empty for a chat that ran no subagents, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+        const session = makeSession(makeMockBackend(), { backendId: "claude" });
+        expect(session.getTaskPersistence()).toEqual({ version: 1, tasks: [], taskContent: {} });
+      });
+
+      it("snapshots a rich store to plain JSON that survives stringify and parse unchanged, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock, { backendId: "claude" });
+        mock.emitUpdate({
+          sessionUpdate: "task_started",
+          taskId: "task-1",
+          toolCallId: "tool-agent",
+          kind: "subagent",
+          description: "Count words",
+        });
+        const { turn } = session.sendPrompt("count the words");
+        mock.emit({
+          sessionId: "acp-1",
+          taskToolCallId: "tool-agent",
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "tool-bash",
+            title: "wc -w",
+            kind: "execute",
+            status: "in_progress",
+          },
+        });
+        mock.emit({
+          sessionId: "acp-1",
+          taskToolCallId: "tool-agent",
+          update: replayText("agent_message_chunk", "13 words."),
+        });
+        mock.emitUpdate({
+          sessionUpdate: "task_ended",
+          taskId: "task-1",
+          status: "completed",
+          summary: "13 words.",
+        });
+
+        const snapshot = session.getTaskPersistence();
+        // A leaked TFile would make this throw: TFile.vault is circular and JSON.stringify
+        // rejects cycles, so the round trip fails loudly the day a non-plain value enters.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        expect(JSON.parse(stringifyTaskState(snapshot))).toEqual(snapshot);
+        finishPrompt();
+        await turn;
+      });
+
+      it("leaves no phantom store when a frame the router tags reaches an unhandled kind, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock, { backendId: "claude" });
+        const { turn } = session.sendPrompt("work");
+        mock.emit({
+          sessionId: "acp-1",
+          taskToolCallId: "tool-agent",
+          update: { sessionUpdate: "current_mode_update", currentModeId: "plan" },
+        });
+        // The store and its empty message existed during the switch; the unhandled kind must
+        // not leave them behind, or the empty-check fails and an invisible card gets persisted.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        expect(session.getTaskPersistence()).toEqual({
+          version: 1,
+          tasks: [],
+          taskContent: {},
+        });
+        finishPrompt();
+        await turn;
+      });
+    });
+
+    describe("restoreTaskPersistence()", () => {
       it("restores a reopened chat's task card to the same transcript it had live, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
         const mock = makeMockBackend();
         const finishPrompt = holdPrompt(mock);
@@ -7482,6 +7555,7 @@ describe("AgentSession", () => {
 
         const messages = reopened.getDisplayMessages();
         expect(messages[messages.length - 1].parts).toEqual([
+          { kind: "text", text: "counting" },
           {
             kind: "tool_call",
             id: "tool-agent",
@@ -7532,6 +7606,128 @@ describe("AgentSession", () => {
         ]);
       });
 
+      // Codex review found the anchor flip: a note-only load holds the saved answer in
+      // message.message with no parts, and adding the launch part switches rendersTrail() to
+      // the trail view, which renders only parts, so reopening the chat hides the last
+      // assistant answer and drops it from Find/Copy. The prose is seeded as a text part
+      // before the anchors; note saving reads prose from message.message, so the seed never
+      // duplicates into the note.
+      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      it("seeds the note's saved answer as a text part before the launch anchors, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+        const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
+        reopened.loadDisplayMessages([
+          {
+            id: "u1",
+            sender: USER_SENDER,
+            timestamp: null,
+            isVisible: true,
+            message: "count words",
+          },
+          { id: "a1", sender: AI_SENDER, timestamp: null, isVisible: true, message: "13 words." },
+        ]);
+        reopened.restoreTaskPersistence({
+          version: 1,
+          tasks: [
+            {
+              toolCallId: "tool-agent",
+              kind: "subagent",
+              description: "Count words",
+              status: "completed",
+            },
+          ],
+          taskContent: {},
+        });
+
+        const messages = reopened.getDisplayMessages();
+        expect(messages[messages.length - 1].parts).toEqual([
+          { kind: "text", text: "13 words." },
+          {
+            kind: "tool_call",
+            id: "tool-agent",
+            title: "Count words",
+            status: "completed",
+            launchAnchor: true,
+          },
+        ]);
+        expect(messages[messages.length - 1].message).toBe("13 words.");
+      });
+
+      // Codex review found a nested subagent's launch part lives in its parent's
+      // task-content store, not the main conversation store; the main-store-only lookup
+      // missed it and anchored a duplicate card on the last main-chat reply even when
+      // backend replay already supplied the parent launch. The lookup now searches both
+      // stores, so anchors appear only for genuinely missing launches.
+      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      it("finds a nested task's launch in the parent's transcript store instead of anchoring a duplicate, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
+        const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
+        reopened.loadDisplayMessages([
+          {
+            id: "a1",
+            sender: AI_SENDER,
+            timestamp: null,
+            isVisible: true,
+            message: "working",
+            parts: [
+              {
+                kind: "tool_call",
+                id: "tool-parent",
+                title: "Parent job",
+                status: "completed",
+              },
+            ],
+          },
+        ]);
+        reopened.restoreTaskPersistence({
+          version: 1,
+          tasks: [
+            {
+              toolCallId: "tool-parent",
+              kind: "subagent",
+              description: "Parent job",
+              status: "completed",
+            },
+            {
+              toolCallId: "tool-child",
+              kind: "subagent",
+              description: "Child job",
+              status: "completed",
+            },
+          ],
+          taskContent: {
+            "tool-parent": [
+              {
+                id: "m1",
+                sender: AI_SENDER,
+                timestamp: null,
+                isVisible: true,
+                message: "launching the child",
+                parts: [
+                  {
+                    kind: "tool_call",
+                    id: "tool-child",
+                    title: "Child job",
+                    status: "completed",
+                  },
+                ],
+              },
+            ],
+          },
+        });
+
+        const messages = reopened.getDisplayMessages();
+        // The child's launch lives in the parent's transcript; anchoring it again would
+        // duplicate the card on the main reply. The parent's own launch came from replay.
+        // https://github.com/logancyang/obsidian-copilot/issues/5044
+        expect(messages[messages.length - 1].parts).toEqual([
+          {
+            kind: "tool_call",
+            id: "tool-parent",
+            title: "Parent job",
+            status: "completed",
+          },
+        ]);
+      });
+
       it("anchors the running-settled task as cancelled and the failed task as failed, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
         const reopened = makeSession(makeMockBackend(), { backendId: "claude" });
         reopened.loadDisplayMessages([
@@ -7558,6 +7754,7 @@ describe("AgentSession", () => {
 
         const messages = reopened.getDisplayMessages();
         expect(messages[messages.length - 1].parts).toEqual([
+          { kind: "text", text: "working" },
           {
             kind: "tool_call",
             id: "tool-run",
@@ -7691,25 +7888,6 @@ describe("AgentSession", () => {
         }
       });
 
-      it("bumps the revision on every task notification so a metadata-only change still saves, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
-        const mock = makeMockBackend();
-        const session = makeSession(mock, { backendId: "claude" });
-        const before = session.getTaskRevision();
-        mock.emitUpdate({
-          sessionUpdate: "task_started",
-          taskId: "task-1",
-          toolCallId: "tool-agent",
-          kind: "subagent",
-          description: "Long job",
-        });
-        expect(session.getTaskRevision()).toBeGreaterThan(before);
-      });
-
-      it("snapshots empty for a chat that ran no subagents, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
-        const session = makeSession(makeMockBackend(), { backendId: "claude" });
-        expect(session.getTaskPersistence()).toEqual({ version: 1, tasks: [], taskContent: {} });
-      });
-
       it("keeps a restored card as history when the resumed chat launches new work, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
         const mock = makeMockBackend();
         const session = makeSession(mock, { backendId: "claude" });
@@ -7776,27 +7954,21 @@ describe("AgentSession", () => {
         });
         expect(reopened.getTasks()).toEqual(liveTasks);
       });
+    });
 
-      it("leaves no phantom store when a frame the router tags reaches an unhandled kind, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
+    describe("getTaskRevision()", () => {
+      it("bumps the revision on every task notification so a metadata-only change still saves, for https://github.com/logancyang/obsidian-copilot/issues/5044", () => {
         const mock = makeMockBackend();
-        const finishPrompt = holdPrompt(mock);
         const session = makeSession(mock, { backendId: "claude" });
-        const { turn } = session.sendPrompt("work");
-        mock.emit({
-          sessionId: "acp-1",
-          taskToolCallId: "tool-agent",
-          update: { sessionUpdate: "current_mode_update", currentModeId: "plan" },
+        const before = session.getTaskRevision();
+        mock.emitUpdate({
+          sessionUpdate: "task_started",
+          taskId: "task-1",
+          toolCallId: "tool-agent",
+          kind: "subagent",
+          description: "Long job",
         });
-        // The store and its empty message existed during the switch; the unhandled kind must
-        // not leave them behind, or the empty-check fails and an invisible card gets persisted.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
-        expect(session.getTaskPersistence()).toEqual({
-          version: 1,
-          tasks: [],
-          taskContent: {},
-        });
-        finishPrompt();
-        await turn;
+        expect(session.getTaskRevision()).toBeGreaterThan(before);
       });
 
       it("does not bump the revision or store an empty part for an empty text chunk, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
@@ -7816,50 +7988,6 @@ describe("AgentSession", () => {
           tasks: [],
           taskContent: {},
         });
-        finishPrompt();
-        await turn;
-      });
-
-      it("snapshots a rich store to plain JSON that survives stringify and parse unchanged, for https://github.com/logancyang/obsidian-copilot/issues/5044", async () => {
-        const mock = makeMockBackend();
-        const finishPrompt = holdPrompt(mock);
-        const session = makeSession(mock, { backendId: "claude" });
-        mock.emitUpdate({
-          sessionUpdate: "task_started",
-          taskId: "task-1",
-          toolCallId: "tool-agent",
-          kind: "subagent",
-          description: "Count words",
-        });
-        const { turn } = session.sendPrompt("count the words");
-        mock.emit({
-          sessionId: "acp-1",
-          taskToolCallId: "tool-agent",
-          update: {
-            sessionUpdate: "tool_call",
-            toolCallId: "tool-bash",
-            title: "wc -w",
-            kind: "execute",
-            status: "in_progress",
-          },
-        });
-        mock.emit({
-          sessionId: "acp-1",
-          taskToolCallId: "tool-agent",
-          update: replayText("agent_message_chunk", "13 words."),
-        });
-        mock.emitUpdate({
-          sessionUpdate: "task_ended",
-          taskId: "task-1",
-          status: "completed",
-          summary: "13 words.",
-        });
-
-        const snapshot = session.getTaskPersistence();
-        // A leaked TFile would make this throw: TFile.vault is circular and JSON.stringify
-        // rejects cycles, so the round trip fails loudly the day a non-plain value enters.
-        // https://github.com/logancyang/obsidian-copilot/issues/5044
-        expect(JSON.parse(stringifyTaskState(snapshot))).toEqual(snapshot);
         finishPrompt();
         await turn;
       });

@@ -47,6 +47,12 @@ const TOOL_STATUSES: readonly string[] = [
   "cancelled",
 ];
 
+// Mirrors TurnFileChange["status"] (types.ts). FilesChangedCard sorts rows by path and sums
+// additions/deletions, so an entry outside this contract would crash the restored task view;
+// it is rejected like any other malformed shape.
+// https://github.com/logancyang/obsidian-copilot/issues/5044
+const FILE_CHANGE_STATUSES: readonly string[] = ["modified", "created", "deleted"];
+
 // A sidecar above this size is not parsed: subagent transcripts are machine-generated and can
 // grow to megabytes, and parsing one on the chat-open path would block the main thread. The
 // payload degrades to "no task cards" (today's behaviour) instead.
@@ -157,6 +163,39 @@ export function parseTaskState(json: string): PersistedTaskState | null {
                 !TOOL_STATUSES.includes(part.status)
               )
                 return null;
+              // output and locations feed the restored card's renderers and the file-capture
+              // lookups: ActionCard maps over output entries and reads their fields,
+              // activityGroups reads location.path, and diffTargetPaths reads output.type, so
+              // a null entry or a wrong-typed field would crash the task view instead of
+              // degrading to "no task cards". The writer (messageParts.ts) emits exactly the
+              // AgentToolCallOutput union and { path, line?: number } locations, so this check
+              // never rejects our own snapshot.
+              // https://github.com/logancyang/obsidian-copilot/issues/5044
+              if (part.output !== undefined) {
+                if (!Array.isArray(part.output)) return null;
+                for (const output of part.output) {
+                  if (!isRecord(output)) return null;
+                  if (output.type === "text") {
+                    if (typeof output.text !== "string") return null;
+                  } else if (output.type === "diff") {
+                    if (
+                      typeof output.path !== "string" ||
+                      (output.oldText !== null && typeof output.oldText !== "string") ||
+                      typeof output.newText !== "string"
+                    )
+                      return null;
+                  } else {
+                    return null;
+                  }
+                }
+              }
+              if (part.locations !== undefined) {
+                if (!Array.isArray(part.locations)) return null;
+                for (const location of part.locations) {
+                  if (!isRecord(location) || typeof location.path !== "string") return null;
+                  if (location.line !== undefined && !isFiniteNumber(location.line)) return null;
+                }
+              }
               break;
             case "plan":
               if (!Array.isArray(part.entries)) return null;
@@ -176,6 +215,24 @@ export function parseTaskState(json: string): PersistedTaskState | null {
             default:
               return null;
           }
+        }
+      }
+      // A message-level fileChanges array feeds FilesChangedCard and the chat file-change
+      // merge directly: both sort rows by path.localeCompare and sum additions/deletions, so
+      // a null entry or a wrong-typed field would crash the task view (or the next note save)
+      // instead of degrading to "no task cards". The writer always emits the full
+      // TurnFileChange contract, so requiring every field never rejects our own snapshot.
+      // https://github.com/logancyang/obsidian-copilot/issues/5044
+      if (message.fileChanges !== undefined) {
+        if (!Array.isArray(message.fileChanges)) return null;
+        for (const change of message.fileChanges) {
+          if (!isRecord(change)) return null;
+          if (typeof change.path !== "string") return null;
+          if (typeof change.status !== "string" || !FILE_CHANGE_STATUSES.includes(change.status))
+            return null;
+          if (change.before !== null && typeof change.before !== "string") return null;
+          if (change.after !== null && typeof change.after !== "string") return null;
+          if (!isFiniteNumber(change.additions) || !isFiniteNumber(change.deletions)) return null;
         }
       }
     }
@@ -209,4 +266,11 @@ export function taskStateSignature(state: PersistedTaskState): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// JSON.parse can still produce Infinity (an exponent literal like 1e400), so a plain typeof
+// check is not enough for the numeric contract fields.
+// https://github.com/logancyang/obsidian-copilot/issues/5044
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }
