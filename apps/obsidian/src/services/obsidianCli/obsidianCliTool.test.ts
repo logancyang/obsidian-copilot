@@ -167,6 +167,24 @@ describe("obsidianCliTool", () => {
       });
     });
 
+    it("reports subprocess output overflow without returning partial notes or retrying (https://github.com/logancyang/obsidian-copilot/issues/4821)", async () => {
+      const { call, run } = setup(
+        processResult({
+          ok: false,
+          exitCode: null,
+          errorCode: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+          signal: "SIGTERM",
+          stdout: '{"notes":["incomplete',
+        })
+      );
+
+      await expect(call({ args: ["eval", "code=listNotes()"] })).resolves.toEqual({
+        text: "The Obsidian CLI stopped because it produced too much output. Request fewer results or shorter excerpts, or use file tools to read individual notes.",
+        isError: true,
+      });
+      expect(run).toHaveBeenCalledTimes(1);
+    });
+
     it("reports a CLI that could not be started", async () => {
       const { call } = setup(
         new Error("Obsidian CLI commands are only supported in desktop Obsidian.")
