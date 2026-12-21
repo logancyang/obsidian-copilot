@@ -10,7 +10,7 @@ Messages the user sends while the agent is still working, listed above the [chat
 - queue-withdraw: `Withdraw queued message` takes back a message before the agent reads it and puts it back in the chat input.
 - queue-remove: `Remove queued message` deletes a held message.
 - queue-combine: held messages go out together as one message when the agent finishes.
-- queue-stop: stopping the reply puts held messages back in the chat input instead of sending them.
+- queue-stop: stopping the reply puts held messages back in the chat input instead of sending them. A `/compact` held with other messages is dropped.
 
 ## How to get to it
 
@@ -30,4 +30,4 @@ Send a message from the [chat input](chat-input.md) while the agent is working (
 ## Gotchas
 
 - `/compact` is never combined with other held messages; it always goes out alone.
-- Stopping the reply, with `Stop generating` or Escape, never sends held messages; they return to the chat input.
+- Stopping the reply, with `Stop generating` or Escape, never sends held messages; they return to the chat input. `/compact` returns only when nothing else was held.
