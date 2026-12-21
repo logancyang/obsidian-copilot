@@ -1,0 +1,64 @@
+name: Feature request
+description: Ask for something Copilot can't do yet
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We decide what to build from the problem it solves, so a real case matters more than the idea itself. The same request can be built several ways, and your answers below tell us which one fits. Requests without them are asked for these details before the team reviews them.
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What were you trying to do?
+      description: Describe a real time you needed this. What were you working on, and what did you do, step by step?
+      placeholder: |
+        I was writing a weekly review from my daily notes. I asked Copilot to summarize last week's notes, then had to open each one to check which tasks were still open…
+    validations:
+      required: true
+
+  - type: textarea
+    id: consequence
+    attributes:
+      label: What goes wrong without it?
+      description: What it costs you, such as lost time, wrong or incomplete answers, private data you'd rather not send, or work you can't do at all. How often does it happen?
+      placeholder: |
+        It takes me about 20 minutes every week, and I sometimes miss a task.
+    validations:
+      required: true
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you get around it today?
+      description: What you do instead, even if it's slow or manual, or another tool you use for it. If nothing works, say so and what you tried.
+      placeholder: |
+        I search for "- [ ]" in each note and copy the open tasks into the review by hand.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Copilot to do?
+      description: Your idea for a solution, if you have one.
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where would you use it?
+      multiple: true
+      options:
+        - Copilot Chat with Claude
+        - Copilot Chat with Codex
+        - Copilot Chat with OpenCode
+        - Quick Chat
+        - Copilot search
+        - Somewhere else in Copilot
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Screenshots, examples, or links that help explain the request.
