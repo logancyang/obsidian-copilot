@@ -88,7 +88,7 @@ Claude Code, Codex and OpenCode may keep their own copy of the conversation on y
 
 ## Save chats as notes
 
-**Autosave chats as Markdown** is on by default. Copilot writes each chat to `copilot/copilot-conversations/` after every message and reply.
+**Autosave chats as Markdown** is on by default. Copilot writes each chat to `copilot/copilot-conversations/` after every message and reply. If you move a chat note somewhere else in your vault, it stays in **All chats**.
 
 To save only the chats you choose, turn it off under **Settings → Copilot → Basic → Saving chats**. Then select **Save chat as note** above the message box in the chat you want to keep. These also save a note when you use them: **Copy chat link**, **Add to bookmarks**, **Pin chat** and **Continue from here in a new chat**.
 

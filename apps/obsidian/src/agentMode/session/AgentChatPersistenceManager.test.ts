@@ -11,6 +11,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { App } from "obsidian";
 import { getSettings } from "@/settings/model";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
+import { listMarkdownFiles } from "@/utils/vaultAdapterUtils";
 
 jest.mock("obsidian", () => ({
   normalizePath: (path: string) => path,
@@ -66,6 +67,7 @@ function makeApp() {
       getConfig: jest.fn(() => "attachments"),
       createFolder: jest.fn(),
       getAbstractFileByPath: jest.fn((path: string) => files.get(path) ?? null),
+      getMarkdownFiles: jest.fn((): TFile[] => Array.from(files.values()) as unknown as TFile[]),
       create: jest.fn(async (path: string, content: string) => {
         if (files.has(path)) throw new Error("File already exists.");
         const basename = path.split("/").pop()!.replace(/\.md$/, "");
@@ -655,6 +657,73 @@ describe("AgentChatPersistenceManager", () => {
       expect(again!.path).toBe(first!.path);
       expect(app.files.size).toBe(1);
       expect(hidden.contents).toContain("**ai**: hello");
+    });
+  });
+
+  describe("getAgentChatHistoryFiles()", () => {
+    it("lists an agent chat note in the conversations folder and leaves a Quick Chat note out", async () => {
+      const chat = addNote(app, "test-folder/agent__hi.md");
+      const quickChat = addNote(app, "test-folder/hi.md");
+      jest.mocked(listMarkdownFiles).mockReturnValueOnce([chat, quickChat]);
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([chat]);
+    });
+
+    it("lists a chat note moved outside the conversations folder when it keeps its agent identity (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const moved = addNote(app, "archive/My chat.md");
+      app.metadataCache.getFileCache.mockReturnValue({
+        frontmatter: { mode: "agent", backendId: "claude" },
+      });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([moved]);
+    });
+
+    it("lists a moved chat note that kept its agent filename prefix (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const moved = addNote(app, "archive/agent__My chat.md");
+      app.metadataCache.getFileCache.mockReturnValue({
+        frontmatter: { mode: "agent", backendId: "claude" },
+      });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([moved]);
+    });
+
+    it("leaves an unrelated note with only the agent mode outside the conversations folder out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      addNote(app, "archive/Mode.md");
+      app.metadataCache.getFileCache.mockReturnValue({ frontmatter: { mode: "agent" } });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+    });
+
+    it("leaves an unrelated note with only an agent id outside the conversations folder out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      addNote(app, "archive/Backend.md");
+      app.metadataCache.getFileCache.mockReturnValue({ frontmatter: { backendId: "claude" } });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+    });
+
+    it("leaves an agent-named note without agent frontmatter outside the conversations folder out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      addNote(app, "archive/agent__Plain.md");
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+    });
+
+    it("leaves a copied conversations folder outside the effective folder out (https://github.com/Brevilabs/obsidian-copilot-private/issues/940)", async () => {
+      addNote(app, "test-folder-backup/agent__copy.md");
+      app.metadataCache.getFileCache.mockReturnValue({
+        frontmatter: { mode: "agent", backendId: "claude" },
+      });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+    });
+
+    it("still finds a moved chat note when the conversations folder is missing (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      jest.mocked(listMarkdownFiles).mockReturnValueOnce([]);
+      const moved = addNote(app, "archive/Moved.md");
+      app.metadataCache.getFileCache.mockReturnValue({
+        frontmatter: { mode: "agent", backendId: "claude" },
+      });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([moved]);
     });
   });
 
