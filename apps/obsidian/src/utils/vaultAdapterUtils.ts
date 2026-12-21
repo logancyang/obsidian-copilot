@@ -1,4 +1,7 @@
-import { App, Platform, TAbstractFile, TFile, TFolder } from "obsidian";
+import { AGENT_CHAT_MODE } from "@/constants";
+import { basename, joinPosix, parentDir } from "@/utils/pathUtils";
+import { isRecord } from "@/utils/obsidianInternals";
+import { App, parseYaml, Platform, TAbstractFile, TFile, TFolder } from "obsidian";
 
 export function hasCaseInsensitiveFilesystem(): boolean {
   return Platform.isWin || Platform.isMacOS || Platform.isIosApp;
@@ -17,6 +20,46 @@ export function listMarkdownFiles(app: App, folderPath: string): TFile[] {
   // A sibling folder that shares the name's start, such as a copied backup of the chats folder, holds notes that are not chats.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
   return app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(`${folder.path}/`));
+}
+
+export async function isMovedAgentChatFile(
+  app: App,
+  file: TFile,
+  folder: string
+): Promise<boolean> {
+  const folderPrefix = `${folder}/`;
+  const copiedFolderPrefix = joinPosix(parentDir(folder), basename(folder));
+  if (file.path.startsWith(folderPrefix)) return false;
+  // A copied backup folder that shares the conversations folder's name start is not the effective folder.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
+  if (file.path.startsWith(copiedFolderPrefix)) return false;
+
+  // A chat note moved elsewhere keeps the agent identity its note was saved with, so All chats can find it without treating a generic property as ownership.
+  // https://github.com/logancyang/obsidian-copilot/issues/5043
+  const cache = app.metadataCache.getFileCache(file);
+  // A note Obsidian has not indexed yet still carries the frontmatter saved in its file; parsing it keeps YAML scalar types intact.
+  // https://github.com/logancyang/obsidian-copilot/issues/5043
+  const frontmatter = cache ? cache.frontmatter : await readUncachedFrontmatter(app, file.path);
+  return (
+    frontmatter?.mode === AGENT_CHAT_MODE &&
+    typeof frontmatter.backendId === "string" &&
+    frontmatter.backendId.trim().length > 0
+  );
+}
+
+async function readUncachedFrontmatter(
+  app: App,
+  path: string
+): Promise<Record<string, unknown> | undefined> {
+  try {
+    const raw = await app.vault.adapter.read(path);
+    const yaml = raw.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
+    if (!yaml) return undefined;
+    const frontmatter = parseYaml(yaml);
+    return isRecord(frontmatter) ? frontmatter : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function patchFrontmatter(

@@ -46,10 +46,8 @@ jest.mock("@/utils", () => ({
   }),
 }));
 jest.mock("@/utils/vaultAdapterUtils", () => ({
-  isFileAlreadyExistsError: jest.requireActual("@/utils/vaultAdapterUtils")
-    .isFileAlreadyExistsError,
+  ...jest.requireActual<typeof import("@/utils/vaultAdapterUtils")>("@/utils/vaultAdapterUtils"),
   listMarkdownFiles: jest.fn().mockReturnValue([]),
-  patchFrontmatter: jest.requireActual("@/utils/vaultAdapterUtils").patchFrontmatter,
 }));
 
 interface FakeFile {
@@ -765,6 +763,14 @@ describe("AgentChatPersistenceManager", () => {
       });
 
       expect(await manager.getAgentChatHistoryFiles()).toEqual([moved]);
+    });
+
+    it("does not reread a cached ordinary note that has no frontmatter (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      addNote(app, "archive/Ordinary.md");
+      app.metadataCache.getFileCache.mockReturnValue({});
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+      expect(app.vault.adapter.read).not.toHaveBeenCalled();
     });
 
     it("leaves an agent-named note without agent frontmatter outside the conversations folder out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {

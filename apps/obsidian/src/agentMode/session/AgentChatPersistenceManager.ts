@@ -16,7 +16,7 @@ import {
   type MessageContext,
   type QuoteContext,
 } from "@/types/message";
-import { basename, joinPosix, parentDir } from "@/utils/pathUtils";
+import { basename, joinPosix } from "@/utils/pathUtils";
 import {
   ensureFolderExists,
   formatDateTime,
@@ -25,6 +25,7 @@ import {
 } from "@/utils";
 import {
   isFileAlreadyExistsError,
+  isMovedAgentChatFile,
   isNameTooLongError,
   listMarkdownFiles,
   patchFrontmatter,
@@ -453,44 +454,14 @@ export class AgentChatPersistenceManager {
 
   async getAgentChatHistoryFiles(): Promise<TFile[]> {
     const folder = getEffectiveConversationsFolder();
-    const folderPrefix = `${folder}/`;
-    const copiedFolderPrefix = joinPosix(parentDir(folder), basename(folder));
     const inFolder = listMarkdownFiles(this.app, folder).filter((file) =>
       file.basename.startsWith(AGENT_FILENAME_PREFIX)
     );
-    // A chat note moved elsewhere keeps the agent identity its note was saved with, so All chats can find it without treating a generic property as ownership.
-    // https://github.com/logancyang/obsidian-copilot/issues/5043
     const moved: TFile[] = [];
     for (const file of this.app.vault.getMarkdownFiles()) {
-      if (file.path.startsWith(folderPrefix)) continue;
-      // A copied backup folder that shares the conversations folder's name start is not the effective folder.
-      // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
-      if (file.path.startsWith(copiedFolderPrefix)) continue;
-      const cache = this.app.metadataCache.getFileCache(file);
-      // A note Obsidian has not indexed yet still carries the frontmatter saved in its file; parsing it keeps YAML scalar types intact.
-      // https://github.com/logancyang/obsidian-copilot/issues/5043
-      const frontmatter = cache?.frontmatter ?? (await this.readUncachedFrontmatter(file));
-      if (
-        frontmatter?.mode === AGENT_CHAT_MODE &&
-        typeof frontmatter.backendId === "string" &&
-        frontmatter.backendId.trim().length > 0
-      ) {
-        moved.push(file);
-      }
+      if (await isMovedAgentChatFile(this.app, file, folder)) moved.push(file);
     }
     return [...inFolder, ...moved];
-  }
-
-  private async readUncachedFrontmatter(file: TFile): Promise<Record<string, unknown> | undefined> {
-    try {
-      const raw = await this.app.vault.adapter.read(file.path);
-      const yaml = raw.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
-      if (!yaml) return undefined;
-      const frontmatter = parseYaml(yaml);
-      return isRecord(frontmatter) ? frontmatter : undefined;
-    } catch {
-      return undefined;
-    }
   }
 
   async updateTopic(fileId: string, newTopic: string): Promise<void> {
