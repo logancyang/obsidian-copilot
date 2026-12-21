@@ -473,6 +473,31 @@ describe("AcpBackendProcess", () => {
           sessionId: "ses_root",
           update: dispatch,
         });
+        const firstSource = wireInbound();
+        firstSource.enqueue({
+          jsonrpc: "2.0",
+          method: "opencode/session/child_update",
+          params: {
+            rootSessionId: "ses_root",
+            parentSessionId: "ses_root",
+            depth: 1,
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+        });
+        firstSource.enqueue({ jsonrpc: "2.0", id: "first-ping", result: null });
+        await tapRead();
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "call_B",
+            title: "subagent",
+            rawInput: { description: "Read notes", prompt: "Read the notes again" },
+          },
+        });
 
         await backend.shutdown();
         await backend.start();
