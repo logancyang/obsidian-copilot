@@ -224,7 +224,7 @@ You can type and send while the agent works. The button beside the message box i
 
 ### Background subagents and commands
 
-Claude runs subagents and long commands in the background unless it needs to wait on one, so you can keep chatting. A task appears as soon as Claude starts launching it. When one finishes, Claude replies with its result on its own. The chat's spinner stays on until every subagent has finished and Claude has replied about it.
+Claude runs subagents and long commands in the background unless it needs to wait on one, so you can keep chatting. OpenCode runs its subagents in the background too. A task appears as soon as the agent starts it. When one finishes, the agent replies with its result on its own. With Claude, the chat's spinner stays on until every subagent has finished and Claude has replied about it.
 
 - Hover the task count above the composer, such as **2 tasks running**, to see each running task.
 - Select a task, or its card in the chat, to open its view: a subagent's steps or a command's output. Select **Back to chat** or press Escape to return.

@@ -12,6 +12,7 @@ import { isCatalogProviderDefaultEndpoint, opencodeSdkBaseUrl } from "@/utils/pr
 import { agentShellPath } from "@/utils/loginShellPath";
 import type { BackendConfigRegistry, ProviderRegistry } from "@/modelManagement";
 import { AcpBackend, AcpSpawnDescriptor } from "@/agentMode/acp/types";
+import { OPENCODE_CHILD_UPDATES_CAPABILITY } from "@/agentMode/acp/opencodeChildTasks";
 import type {
   AgentMcpServer,
   BackendConfigOption,
@@ -84,6 +85,9 @@ export class OpencodeBackend implements AcpBackend {
   readonly id = "opencode" as const;
   readonly displayName = "opencode";
   readonly readCopilotTools = readOpencodeCopilotTools;
+
+  // Only a client that opts in hears from a subagent after the turn that launched it has ended. https://github.com/logancyang/obsidian-copilot/issues/4904
+  readonly clientCapabilitiesMeta = { [OPENCODE_CHILD_UPDATES_CAPABILITY]: true };
 
   readonly #deps: OpencodeModelDeps;
 

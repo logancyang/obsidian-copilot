@@ -99,6 +99,7 @@ export const OpencodeBackendDescriptor: BackendDescriptor = {
   restartOnSystemPromptChange: true,
   listsSummarizedSessionTitles: true,
   connectsCopilotMcpServerAtSpawn: true,
+  stopTask: true,
   wire: opencodeWire,
 
   initialEnabledModels(models): string[] {

@@ -52,12 +52,14 @@ import type {
   SessionId,
   SessionUpdateHandler as DomainSessionUpdateHandler,
   SessionUsage,
+  StopTaskInput,
   TurnEnd,
 } from "@/agentMode/session/types";
 import { isCompactCommand } from "@/commands/compactCommand";
 import { ENABLED_MODEL_WAIT_MS } from "@/agentMode/session/enabledModelSelection";
 import { wrapStreamsForDebug } from "./debugTap";
 import { formToQuestionPrompt } from "./elicitation";
+import { OPENCODE_CHILD_UPDATE_METHOD, OpencodeChildTasks } from "./opencodeChildTasks";
 import { deliverSessionUpdatesInWireOrder } from "./sessionUpdateWireOrder";
 import { AcpBackend } from "./types";
 import {
@@ -154,6 +156,9 @@ export class AcpBackendProcess implements BackendProcess {
   private planUsageReadQueued = false;
   private readonly backendContextWindows = new Map<string, number>();
   private readonly configOptionWaiters = new Map<SessionId, () => void>();
+  private readonly childTasks = new OpencodeChildTasks((notification) =>
+    this.translateUpdate(notification)
+  );
 
   constructor(
     private readonly app: App,
@@ -186,6 +191,9 @@ export class AcpBackendProcess implements BackendProcess {
 
     proc.onExit(() => {
       logWarn(`[AgentMode] backend ${this.backend.id} exited`);
+      for (const event of this.childTasks.stopRunning()) {
+        this.domainHandlers.get(event.sessionId)?.(event);
+      }
       this.connection = null;
       this.domainHandlers.clear();
       this.pendingUpdates.clear();
@@ -213,7 +221,8 @@ export class AcpBackendProcess implements BackendProcess {
     });
     const stream = deliverSessionUpdatesInWireOrder(
       ndJsonStream(stdin, stdout),
-      (notification) => void client.sessionUpdate(notification)
+      (notification) => void client.sessionUpdate(notification),
+      { [OPENCODE_CHILD_UPDATE_METHOD]: (params) => this.routeChildUpdate(params) }
     );
     this.connection = createClient()
       .onRequest("fs/read_text_file", ({ params }) => client.readTextFile(params))
@@ -515,6 +524,11 @@ export class AcpBackendProcess implements BackendProcess {
     );
     this.sessionWireState.delete(params.sessionId);
     this.pendingUpdates.delete(params.sessionId);
+  }
+
+  // OpenCode names a subagent task by its child session, and closing that session interrupts only the child. https://github.com/logancyang/obsidian-copilot/issues/4904
+  async stopTask(params: StopTaskInput): Promise<void> {
+    await this.requireConnection().agent.request("session/close", { sessionId: params.taskId });
   }
 
   async cancel(params: CancelInput): Promise<void> {
@@ -892,12 +906,22 @@ export class AcpBackendProcess implements BackendProcess {
       return;
     }
 
-    for (const event of acpNotificationToEvents(
+    for (const event of this.childTasks.acceptUpdate(update)) handler(event);
+  }
+
+  private routeChildUpdate(params: unknown): void {
+    for (const event of this.childTasks.acceptChildUpdate(params)) {
+      this.domainHandlers.get(event.sessionId)?.(event);
+    }
+  }
+
+  private translateUpdate(update: SessionNotification): SessionEvent[] {
+    const sessionId = sessionIdFromAcp(update.sessionId);
+    return acpNotificationToEvents(
       update,
       this.todoToolCallIdsFor(sessionId),
       this.compactionTriggerFor(sessionId)
-    ))
-      handler(this.withBackendContextWindow(this.withCopilotTools(event)));
+    ).map((event) => this.withBackendContextWindow(this.withCopilotTools(event)));
   }
 
   private withCopilotTools(event: SessionEvent): SessionEvent {
