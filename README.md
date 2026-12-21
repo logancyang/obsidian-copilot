@@ -123,7 +123,7 @@ Your notes remain files in your vault, and local Miyo indexes stay on your devic
 
 ## Help and links
 
-[Documentation](./docs/index.md) · [YouTube](https://www.youtube.com/@loganhallucinates) · [Report a bug](https://github.com/logancyang/obsidian-copilot/issues/new?template=bug_report.md) · [Request a feature](https://github.com/logancyang/obsidian-copilot/issues/new?template=feature_request.md) · [Join Discord](https://www.obsidiancopilot.com/en/register?utm_source=github&utm_medium=readme&utm_campaign=discord) · [Privacy](https://www.obsidiancopilot.com/en/privacy)
+[Documentation](./docs/index.md) · [YouTube](https://www.youtube.com/@loganhallucinates) · [Report a bug](https://github.com/logancyang/obsidian-copilot/issues/new?template=bug_report.md) · [Request a feature](https://github.com/logancyang/obsidian-copilot/issues/new?template=feature_request.yml) · [Join Discord](https://www.obsidiancopilot.com/en/register?utm_source=github&utm_medium=readme&utm_campaign=discord) · [Privacy](https://www.obsidiancopilot.com/en/privacy)
 
 To report a bug with its evidence attached, use **Settings → Copilot → Advanced → Debugging & support → Report an issue**. It packs a screenshot and recent logs into a zip you review before anything is sent, uploads it privately, and opens a prefilled issue carrying the report ID.
 
