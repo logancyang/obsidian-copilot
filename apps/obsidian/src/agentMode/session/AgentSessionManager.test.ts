@@ -1970,6 +1970,80 @@ describe("AgentSessionManager", () => {
         expect(mgr.getSessionSourcePath(session.internalId)).toBe("archive/saved.md");
         await mgr.shutdown();
       });
+
+      it("advances the source generation when Obsidian mutates the retained TFile before emitting rename (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+        const { mgr, app, saveSession } = savedNoteFixture(true);
+        const renamedFile = mockTFile({ path: "chats/saved.md" });
+        jest.mocked(app.vault.getAbstractFileByPath).mockReturnValue(renamedFile);
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        handle.setMessages([{ message: "Question" }], true);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        const started = deferred<void>();
+        let finishSave!: (result: { path: string }) => void;
+        saveSession.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              started.resolve();
+              finishSave = () => resolve({ path: "chats/saved.md" });
+            })
+        );
+        handle.setMessages([{ message: "Question" }, { message: "Answer" }], true);
+        await jest.advanceTimersByTimeAsync(2000);
+        await started.promise;
+
+        const oldPath = renamedFile.path;
+        renamedFile.path = "archive/saved.md";
+        emitVaultEvent(app, "rename", renamedFile, oldPath);
+        finishSave({ path: "chats/saved.md" });
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(saveSession).toHaveBeenCalledTimes(3);
+        expect(saveSession).toHaveBeenLastCalledWith(
+          expect.anything(),
+          session.backendId,
+          expect.objectContaining({ existingPath: "archive/saved.md" })
+        );
+        expect(mgr.getSessionSourcePath(session.internalId)).toBe("archive/saved.md");
+        await mgr.shutdown();
+      });
+
+      it("does not let an autosave queued behind another save recreate a note deleted before it starts (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+        const { mgr, app, saveSession } = savedNoteFixture(true);
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        handle.setMessages([{ message: "Question" }], true);
+        await jest.advanceTimersByTimeAsync(2000);
+        saveSession.mockImplementation(async (_messages, _backendId, options = {}) => ({
+          path: options.existingPath ?? "chats/replacement.md",
+        }));
+
+        const started = deferred<void>();
+        let finishSave!: (result: { path: string }) => void;
+        saveSession.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              started.resolve();
+              finishSave = () => resolve({ path: "chats/saved.md" });
+            })
+        );
+        handle.setMessages([{ message: "Question" }, { message: "Answer" }], true);
+        await jest.advanceTimersByTimeAsync(2000);
+        await started.promise;
+
+        handle.setMessages(
+          [{ message: "Question" }, { message: "Answer" }, { message: "More" }],
+          true
+        );
+        await jest.advanceTimersByTimeAsync(2000);
+        emitVaultEvent(app, "delete", mockTFile({ path: "chats/saved.md" }));
+        finishSave({ path: "chats/saved.md" });
+        await mgr.shutdown();
+
+        expect(saveSession).toHaveBeenCalledTimes(2);
+        expect(mgr.getSessionSourcePath(session.internalId)).toBe("");
+      });
     });
 
     describe("startUnlistedSession()", () => {
@@ -6286,6 +6360,40 @@ describe("AgentSessionManager", () => {
         await saving;
 
         expect(mgr.getSessionSourcePath(session.internalId)).toBe("archive/saved.md");
+        await mgr.shutdown();
+      });
+
+      it("does not let deletion during an explicit save's frontmatter read recreate the note (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+        const { mgr, app, saveSession } = savedNoteFixture(true);
+        const savedFile = mockTFile({ path: "chats/saved.md" });
+        jest.mocked(app.vault.getAbstractFileByPath).mockReturnValue(savedFile);
+        const session = await mgr.createSession();
+        const handle = getSessionTestHandle(session);
+        handle.setMessages([{ message: "Question" }]);
+        await mgr.saveActiveSession();
+
+        saveSession.mockImplementation(async (_messages, _backendId, options = {}) => ({
+          path: options.existingPath ?? "chats/replacement.md",
+        }));
+        const readStarted = deferred<void>();
+        let finishRead!: (value: unknown) => void;
+        jest.mocked(app.metadataCache.getFileCache).mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              readStarted.resolve();
+              finishRead = resolve;
+            }) as never
+        );
+        handle.setMessages([{ message: "Question" }, { message: "Answer" }]);
+        const saving = mgr.saveActiveSession();
+        await readStarted.promise;
+
+        emitVaultEvent(app, "delete", savedFile);
+        finishRead(null);
+        await saving;
+
+        expect(saveSession).toHaveBeenCalledTimes(1);
+        expect(mgr.getSessionSourcePath(session.internalId)).toBe("");
         await mgr.shutdown();
       });
 

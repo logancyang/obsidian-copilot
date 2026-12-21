@@ -2605,7 +2605,9 @@ export class AgentSessionManager {
   private onChatNoteRenamed(file: TAbstractFile, oldPath: string): void {
     if (this.disposed || !(file instanceof TFile)) return;
     for (const state of this.sessionState.values()) {
-      if (state.source?.path !== oldPath) continue;
+      // Obsidian can mutate the retained TFile before emitting rename, so identity still names the moved note.
+      // https://github.com/logancyang/obsidian-copilot/issues/5043
+      if (state.source !== file && state.source?.path !== oldPath) continue;
       state.sourceGeneration = (state.sourceGeneration ?? 0) + 1;
       state.source = file;
     }
@@ -2717,16 +2719,22 @@ export class AgentSessionManager {
   // tail so close and delete wait for every save that already started.
   // https://github.com/logancyang/obsidian-copilot/issues/2888
   private flushAutoSave(session: AgentSession): Promise<{ path: string } | null> {
+    // Capture the note generation when the save is requested, not when a serialized write starts.
+    // https://github.com/logancyang/obsidian-copilot/issues/5043
     const state = this.getSessionState(session.internalId);
+    const requestedSourceGeneration = state.sourceGeneration ?? 0;
     const previous = state.saving;
     const run = previous
-      ? previous.then(() => this.writeSession(session))
-      : this.writeSession(session);
+      ? previous.then(() => this.writeSession(session, requestedSourceGeneration))
+      : this.writeSession(session, requestedSourceGeneration);
     state.saving = run.catch(() => {});
     return run;
   }
 
-  private async writeSession(session: AgentSession): Promise<{ path: string } | null> {
+  private async writeSession(
+    session: AgentSession,
+    requestedSourceGeneration: number
+  ): Promise<{ path: string } | null> {
     const persistence = this.opts.persistenceManager;
     if (!persistence) return null;
     if (!this.sessions.has(session.internalId)) return null;
@@ -2735,11 +2743,18 @@ export class AgentSessionManager {
     if (messages.length === 0) return null;
 
     const state = this.getSessionState(session.internalId);
+    const canWrite = () => requestedSourceGeneration === (state.sourceGeneration ?? 0);
+    // A deletion wins when it lands while the save waits in the chain or reads frontmatter.
+    // https://github.com/logancyang/obsidian-copilot/issues/5043
+    const deletedSinceRequest = () => !canWrite() && state.noteDeleted === true;
+    if (deletedSinceRequest()) return null;
+
     const previousSourcePath = this.getSessionSourcePath(session.internalId);
     // A title edited in the note's Properties since this chat last loaded or saved it is the chat's title now, not one to overwrite.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/815
     if (previousSourcePath) {
       const topic = (await this.readChatFrontmatter(previousSourcePath))?.topic;
+      if (deletedSinceRequest()) return null;
       if (typeof topic === "string" && topic.trim() && topic.trim() !== state.savedLabel) {
         session.setLabel(topic);
       }
@@ -2760,8 +2775,6 @@ export class AgentSessionManager {
       return state.source ?? null;
     }
 
-    const sourceGeneration = state.sourceGeneration ?? 0;
-    const canWrite = () => sourceGeneration === (state.sourceGeneration ?? 0);
     const result = await persistence.saveSession(messages, session.backendId, {
       label,
       existingPath: this.getSessionSourcePath(session.internalId) || undefined,
