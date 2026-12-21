@@ -17,6 +17,7 @@ jest.mock("obsidian", () => ({
   normalizePath: (path: string) => path,
   Notice: jest.fn(),
   TFile: jest.fn(),
+  TFolder: jest.fn(),
   parseYaml: (text: string) => jest.requireActual("yaml").parse(text),
 }));
 jest.mock("@/logger");
@@ -665,6 +666,9 @@ describe("AgentChatPersistenceManager", () => {
       const chat = addNote(app, "test-folder/agent__hi.md");
       const quickChat = addNote(app, "test-folder/hi.md");
       jest.mocked(listMarkdownFiles).mockReturnValueOnce([chat, quickChat]);
+      app.metadataCache.getFileCache.mockImplementation((file) =>
+        file === chat ? { frontmatter: { mode: "agent", backendId: "claude" } } : undefined
+      );
 
       expect(await manager.getAgentChatHistoryFiles()).toEqual([chat]);
     });
@@ -701,6 +705,68 @@ describe("AgentChatPersistenceManager", () => {
       expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
     });
 
+    it("leaves a moved note with a non-string agent id out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      addNote(app, "archive/Numeric.md");
+      app.metadataCache.getFileCache.mockReturnValue({
+        frontmatter: { mode: "agent", backendId: 42 },
+      });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+    });
+
+    it("leaves a moved note with a blank agent id out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      addNote(app, "archive/Blank.md");
+      app.metadataCache.getFileCache.mockReturnValue({
+        frontmatter: { mode: "agent", backendId: "   " },
+      });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+    });
+
+    it("reads a moved chat note's saved identity when Obsidian has not cached it (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const moved = addNote(app, "archive/Uncached.md");
+      app.files.get(moved.path)!.contents = [
+        "---",
+        "mode: agent",
+        "backendId: claude",
+        "---",
+        "Conversation",
+      ].join("\n");
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([moved]);
+    });
+
+    it("leaves a moved note with an uncached non-string agent id out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      addNote(app, "archive/UncachedNumeric.md");
+      app.files.get("archive/UncachedNumeric.md")!.contents = [
+        "---",
+        "mode: agent",
+        "backendId: 42",
+        "---",
+        "Conversation",
+      ].join("\n");
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([]);
+    });
+
+    it("keeps listing readable moved chat notes when one uncached note cannot be read (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const unreadable = addNote(app, "archive/Unreadable.md");
+      const moved = addNote(app, "archive/Moved.md");
+      app.files.get(moved.path)!.contents = [
+        "---",
+        "mode: agent",
+        "backendId: claude",
+        "---",
+        "Conversation",
+      ].join("\n");
+      app.vault.adapter.read.mockImplementation(async (path) => {
+        if (path === unreadable.path) throw new Error("read failed");
+        return app.files.get(path)?.contents ?? "";
+      });
+
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([moved]);
+    });
+
     it("leaves an agent-named note without agent frontmatter outside the conversations folder out (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
       addNote(app, "archive/agent__Plain.md");
 
@@ -717,7 +783,9 @@ describe("AgentChatPersistenceManager", () => {
     });
 
     it("still finds a moved chat note when the conversations folder is missing (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
-      jest.mocked(listMarkdownFiles).mockReturnValueOnce([]);
+      jest
+        .mocked(listMarkdownFiles)
+        .mockImplementationOnce(jest.requireActual("@/utils/vaultAdapterUtils").listMarkdownFiles);
       const moved = addNote(app, "archive/Moved.md");
       app.metadataCache.getFileCache.mockReturnValue({
         frontmatter: { mode: "agent", backendId: "claude" },
