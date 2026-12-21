@@ -320,6 +320,8 @@ export interface TaskEnd {
   status: TaskEndStatus;
   summary?: string;
   outputFile?: string;
+  // OpenCode reports a finished task in a turn it never marks, so nothing tells Copilot when that report ends. https://github.com/logancyang/obsidian-copilot/issues/4904
+  unmarkedReport?: boolean;
 }
 
 export interface TurnEnd {

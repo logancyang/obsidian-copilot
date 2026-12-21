@@ -5,7 +5,8 @@ const SESSION_UPDATE_METHOD = "session/update";
 
 export function deliverSessionUpdatesInWireOrder(
   stream: Stream,
-  deliver: (notification: SessionNotification) => void
+  deliver: (notification: SessionNotification) => void,
+  extensions: Readonly<Record<string, (params: unknown) => void>> = {}
 ): Stream {
   // The SDK settles a response before dispatching notifications read ahead of it, so session/load
   // resolved before its replay landed; route updates here, where wire order still holds.
@@ -13,7 +14,12 @@ export function deliverSessionUpdatesInWireOrder(
   const readable = stream.readable.pipeThrough(
     new TransformStream<AnyMessage, AnyMessage>({
       transform(message, controller) {
-        if (!("method" in message) || message.method !== SESSION_UPDATE_METHOD) {
+        // An agent's own notifications about a session must land in order with that session's updates. https://github.com/logancyang/obsidian-copilot/issues/4904
+        const extension =
+          "method" in message && !("id" in message) ? extensions[message.method] : undefined;
+        if (extension && "params" in message) {
+          extension(message.params);
+        } else if (!("method" in message) || message.method !== SESSION_UPDATE_METHOD) {
           controller.enqueue(message);
         } else if (isRoutableSessionUpdate(message.params)) {
           deliver(message.params);

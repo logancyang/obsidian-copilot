@@ -69,6 +69,29 @@ describe("sessionUpdateWireOrder", () => {
       expect(stream.writable).toBe(source.writable);
     });
 
+    it("delivers a named agent notification to its handler in order with the session updates around it https://github.com/logancyang/obsidian-copilot/issues/4904", async () => {
+      const delivered: string[] = [];
+      const response: AnyMessage = { jsonrpc: "2.0", id: 3, result: {} };
+      const stream = deliverSessionUpdatesInWireOrder(
+        inboundStream([
+          sessionUpdate("before"),
+          { jsonrpc: "2.0", method: "opencode/session/child_update", params: { n: "child" } },
+          sessionUpdate("after"),
+          response,
+        ]),
+        (n: SessionNotification) =>
+          delivered.push((n.update as { content: { text: string } }).content.text),
+        {
+          "opencode/session/child_update": (params) => delivered.push((params as { n: string }).n),
+        }
+      );
+
+      const read = await stream.readable.getReader().read();
+
+      expect(read.value).toEqual(response);
+      expect(delivered).toEqual(["before", "child", "after"]);
+    });
+
     it("delivers a session/update unchanged whatever its update kind and fields, leaving their interpretation to the translator", async () => {
       const toolCallUpdate = {
         sessionId: "ses_1",

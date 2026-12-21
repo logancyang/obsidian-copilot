@@ -93,6 +93,11 @@ jest.mock("@agentclientprotocol/sdk", () => {
               source.enqueue({ jsonrpc: "2.0", id: "after-update", result: null });
               await reader.read();
             },
+            agentNotification: async (method: string, params: unknown) => {
+              source.enqueue({ jsonrpc: "2.0", method, params });
+              source.enqueue({ jsonrpc: "2.0", id: "after-notification", result: null });
+              await reader.read();
+            },
             requestPermission: (params: unknown) =>
               handlers["session/request_permission"]({ params }),
             createElicitation: (params: unknown, requestId: string, signal: AbortSignal) =>
@@ -184,6 +189,33 @@ function buildStubDescriptor(overrides: Partial<BackendDescriptor> = {}): Backen
 function getVaultClient(backend: AcpBackendProcess): VaultClient {
   const connection = (backend as unknown as { connection: { _client: VaultClient } }).connection;
   return connection._client;
+}
+
+function sendAgentNotification(
+  backend: AcpBackendProcess,
+  method: string,
+  params: unknown
+): Promise<void> {
+  const connection = (
+    backend as unknown as {
+      connection: {
+        _client: { agentNotification(method: string, params: unknown): Promise<void> };
+      };
+    }
+  ).connection;
+  return connection._client.agentNotification(method, params);
+}
+
+function childStatus(status: string) {
+  return {
+    rootSessionId: "s1",
+    childSessionId: "child-1",
+    parentSessionId: "s1",
+    depth: 1,
+    title: "Slow count",
+    type: "status",
+    status,
+  };
 }
 
 function modelOptions(currentValue: string): SessionConfigOption[] {
@@ -299,6 +331,15 @@ describe("AcpBackendProcess", () => {
           backend.setSessionModel({ sessionId: "test-session", modelId: "model-b" })
         ).rejects.toBeInstanceOf(MethodUnsupportedError);
         expect(mockSetSessionConfigOption).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("stopTask()", () => {
+      it("closes the subagent's child session and leaves the chat's own session open https://github.com/logancyang/obsidian-copilot/issues/4904", async () => {
+        const backend = await startBackend();
+        await backend.stopTask({ sessionId: "s1", taskId: "child-1" });
+        expect(mockCloseSession).toHaveBeenCalledTimes(1);
+        expect(mockCloseSession).toHaveBeenCalledWith({ sessionId: "child-1" });
       });
     });
 
@@ -420,6 +461,69 @@ describe("AcpBackendProcess", () => {
     });
 
     describe("registerSessionHandler()", () => {
+      it("reports an OpenCode subagent to its root chat as a task with its own messages, in wire order https://github.com/logancyang/obsidian-copilot/issues/4904", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("s1", handler);
+        const client = getVaultClient(backend);
+
+        await sendAgentNotification(
+          backend,
+          "opencode/session/child_update",
+          childStatus("created")
+        );
+        await client.sessionUpdate({
+          sessionId: "s1",
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "launch",
+            status: "completed",
+            rawOutput: { metadata: { sessionID: "child-1", status: "running" } },
+          },
+        });
+        await sendAgentNotification(backend, "opencode/session/child_update", {
+          ...childStatus("running"),
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "DONE" },
+          },
+        });
+        await sendAgentNotification(
+          backend,
+          "opencode/session/child_update",
+          childStatus("completed")
+        );
+
+        const events = handler.mock.calls.map(([event]: [SessionEvent]) => event);
+        expect(events).toEqual([
+          {
+            sessionId: "s1",
+            update: {
+              sessionUpdate: "task_started",
+              taskId: "child-1",
+              toolCallId: "launch",
+              kind: "subagent",
+              description: "Slow count",
+            },
+          },
+          expect.objectContaining({
+            sessionId: "s1",
+            taskToolCallId: "launch",
+            update: expect.objectContaining({ sessionUpdate: "agent_message_chunk" }),
+          }),
+          {
+            sessionId: "s1",
+            update: {
+              sessionUpdate: "task_ended",
+              taskId: "child-1",
+              status: "completed",
+              unmarkedReport: true,
+            },
+          },
+        ]);
+      });
+
       it("delivers a session update to the handler registered for that session and ignores updates for unknown sessions", async () => {
         const backend = new AcpBackendProcess(
           buildApp(),
@@ -693,6 +797,38 @@ describe("AcpBackendProcess", () => {
           },
         } as unknown as Parameters<typeof client2.sessionUpdate>[0]);
         expect(handler.mock.calls.some(([e]) => e.update.sessionUpdate === "plan")).toBe(false);
+      });
+
+      it("stops an OpenCode subagent that was still running when the agent process exited https://github.com/logancyang/obsidian-copilot/issues/4904", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("s1", handler);
+        await sendAgentNotification(
+          backend,
+          "opencode/session/child_update",
+          childStatus("created")
+        );
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "s1",
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "launch",
+            rawOutput: { metadata: { sessionID: "child-1" } },
+          },
+        });
+        handler.mockClear();
+
+        for (const fn of exitListeners) fn();
+
+        expect(handler).toHaveBeenCalledWith({
+          sessionId: "s1",
+          update: {
+            sessionUpdate: "task_ended",
+            taskId: "child-1",
+            status: "stopped",
+            unmarkedReport: true,
+          },
+        });
       });
 
       describe("plan usage snapshots", () => {
