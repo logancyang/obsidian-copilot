@@ -31,7 +31,7 @@ import {
   type StateField,
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, FileView, MarkdownView, type App, type Plugin } from "obsidian";
+import { editorInfoField, FileView, MarkdownView, Platform, type App, type Plugin } from "obsidian";
 import { installDOMRect } from "@/selection/testing/domRect";
 
 const ISSUE_597 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/597";
@@ -46,6 +46,7 @@ const ISSUE_1120 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1126 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1126";
 const ISSUE_1150 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1150";
 const ISSUE_1127 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1127";
+const ISSUE_1179 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1179";
 const ISSUE_1128 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1128";
 
 const research = { path: "Research.md", basename: "Research" };
@@ -454,6 +455,95 @@ describe("selectionWatcher", () => {
 
       expect(getSelectedTextContexts()).toEqual([]);
       unload();
+    });
+
+    describe("on mobile, where notes have no Add to chat", () => {
+      beforeEach(() => {
+        jest.replaceProperty(Platform, "isMobile", true);
+      });
+
+      function openChat(): HTMLElement {
+        const chat = document.createElement("div");
+        chat.tabIndex = 0;
+        chat.textContent = "Chat input";
+        document.body.append(chat);
+        return chat;
+      }
+
+      it(`attaches text selected in a note's editor with its lines, keeps it when the chat takes focus, and drops it once the note's selection is cleared (${ISSUE_1179})`, () => {
+        const { cm, app } = editingNote("First line\nSecond line", [EditorSelection.range(0, 5)]);
+        const chat = openChat();
+        const { plugin, unload } = fakePlugin(app);
+
+        watchSelections(plugin);
+        cm.dispatch({ selection: { anchor: 16, head: 0 } });
+        document.dispatchEvent(new Event("selectionchange"));
+        chat.focus();
+        selectText(chat.firstChild!, 0);
+        jest.advanceTimersByTime(500);
+        expect(getSelectedTextContexts()).toEqual([
+          expect.objectContaining({
+            content: "First line\nSecon",
+            sourceType: "note",
+            notePath: "Research.md",
+            startLine: 1,
+            endLine: 2,
+          }),
+        ]);
+
+        cm.focus();
+        cm.dispatch({ selection: { anchor: 0 } });
+        document.dispatchEvent(new Event("selectionchange"));
+        jest.advanceTimersByTime(500);
+        expect(getSelectedTextContexts()).toEqual([]);
+        cm.destroy();
+        unload();
+      });
+
+      it(`attaches reading view text without lines, keeps it when the chat takes the selection, and drops it once the note's selection is cleared (${ISSUE_1179})`, () => {
+        const { preview, app } = readingNote("Excerpt from the note");
+        const chat = openChat();
+        const { plugin, unload } = fakePlugin(app);
+
+        watchSelections(plugin);
+        selectText(preview.firstChild!, 7);
+        selectText(chat.firstChild!, 0);
+        jest.advanceTimersByTime(500);
+        expect(getSelectedTextContexts()).toEqual([
+          expect.objectContaining({ content: "Excerpt", notePath: "Research.md", startLine: 0 }),
+        ]);
+
+        selectText(preview.firstChild!, 0);
+        jest.advanceTimersByTime(500);
+        expect(getSelectedTextContexts()).toEqual([]);
+        unload();
+      });
+
+      it(`attaches text selected in a PDF (${ISSUE_1179})`, () => {
+        const { page, app } = openFileView("Attention is all you need", "pdf");
+        const { plugin, unload } = fakePlugin(app);
+
+        watchSelections(plugin);
+        selectText(page.firstChild!, 9);
+        jest.advanceTimersByTime(500);
+
+        expect(getSelectedTextContexts()).toEqual([
+          expect.objectContaining({ content: "Attention", notePath: "Papers/Attention.pdf" }),
+        ]);
+        unload();
+      });
+
+      it(`attaches nothing for text selected in other views, such as a Canvas (${ISSUE_1179})`, () => {
+        const { page, app } = openFileView("Card text", "canvas");
+        const { plugin, unload } = fakePlugin(app);
+
+        watchSelections(plugin);
+        selectText(page.firstChild!, 4);
+        jest.advanceTimersByTime(500);
+
+        expect(getSelectedTextContexts()).toEqual([]);
+        unload();
+      });
     });
 
     it("drops a pending selection update when the plugin unloads", () => {

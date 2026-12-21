@@ -38,7 +38,7 @@ Choose **Copilot Plus** when you want Quick Chat to search your vault on its own
 
 ## Ask with context
 
-Quick Chat can include the active note, other notes, folders, images, and text selected in a PDF, a Canvas, an Excalidraw drawing, or an agent turn's diff tab; on desktop it can also include open Web Viewer tabs and text selected in them. The selected model must support images. Context appears above the message box, where you can review or remove it before sending.
+Quick Chat can include the active note, other notes, folders, images, and what you select in a Canvas or an Excalidraw drawing. On desktop it can also include text selected in an agent turn's diff tab, open Web Viewer tabs, and text selected in them. On mobile, text you select in a note or PDF is attached as you select it. The selected model must support images. Context appears above the message box, where you can review or remove it before sending.
 
 A new Quick Chat attaches the active note (unless **Auto-attach active note** is off in settings) and, on desktop, the page open in the Web Viewer, including pages you are signed in to. If you remove either badge, it stays off for that chat until you start a new chat or switch modes.
 
