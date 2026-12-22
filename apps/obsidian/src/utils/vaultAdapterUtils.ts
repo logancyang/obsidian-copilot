@@ -30,9 +30,14 @@ export async function isMovedAgentChatFile(
   const folderPrefix = `${folder}/`;
   const copiedFolderPrefix = joinPosix(parentDir(folder), basename(folder));
   if (file.path.startsWith(folderPrefix)) return false;
-  // A copied backup folder that shares the conversations folder's name start is not the effective folder.
+  // A copied backup folder that shares the conversations folder's name start holds notes outside the effective folder.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
-  if (file.path.startsWith(copiedFolderPrefix)) return false;
+  if (
+    file.path.startsWith(copiedFolderPrefix) &&
+    file.path.slice(copiedFolderPrefix.length).includes("/")
+  ) {
+    return false;
+  }
 
   // A chat note moved elsewhere keeps the agent identity its note was saved with, so All chats can find it without treating a generic property as ownership.
   // https://github.com/logancyang/obsidian-copilot/issues/5043

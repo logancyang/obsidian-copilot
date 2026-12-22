@@ -106,6 +106,16 @@ describe("vaultAdapterUtils", () => {
       );
       expect(app.vault.adapter.read).not.toHaveBeenCalled();
     });
+
+    it("accepts a same-prefix note outside a sibling folder (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const file = mockTFile({ path: "copilot/copilot-conversations-archive.md" });
+      const app = makeApp(file, { frontmatter: { mode: "agent", backendId: "claude" } });
+
+      await expect(isMovedAgentChatFile(app, file, "copilot/copilot-conversations")).resolves.toBe(
+        true
+      );
+      expect(app.vault.adapter.read).not.toHaveBeenCalled();
+    });
   });
 
   describe("patchFrontmatter()", () => {

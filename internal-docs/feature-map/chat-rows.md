@@ -33,7 +33,7 @@ A conversation in the lists on the [Copilot home](copilot-home.md), under `Chats
 - Open saved, long chat: reopen the same way a chat whose saved note runs past about 200,000 characters, and send a message. A notice says the agent wasn't told the oldest messages; the next message shows none.
 - Open saved with an attached note: attach a note to a message and send it, then reopen the chat the same way. The earlier message shows the note's chip. Ask which note was attached earlier: the agent names it by path.
 - Open saved with an image: paste an image into a message and get a reply, then reopen the chat the same way. Ask what the image shows: the agent opens the saved image and describes it.
-- Moved note: move a saved chat note somewhere else in your vault, then open `All chats`. Its row stays in the list and opens the same conversation.
+- Moved note: move a saved chat note to another, unrelated folder in your vault, then open `All chats`. Its row stays in the list and opens the same conversation.
 - Pin: choose `More actions` → `Pin chat` on a recent chat. It moves to `Pinned` and offers `Unpin chat`.
 - Title: start a Codex chat with a detailed request and open `Chats`. When Codex suggests a title, the row changes from the start of your message to the suggested title. Reopen the chat and check that the title stays.
 - Rename: choose `More actions` → `Rename`, type a name, confirm. The row shows the new name.
