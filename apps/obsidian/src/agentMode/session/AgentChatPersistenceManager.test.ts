@@ -46,6 +46,7 @@ jest.mock("@/utils", () => ({
 jest.mock("@/utils/vaultAdapterUtils", () => ({
   isFileAlreadyExistsError: jest.requireActual("@/utils/vaultAdapterUtils")
     .isFileAlreadyExistsError,
+  isNameTooLongError: jest.requireActual("@/utils/vaultAdapterUtils").isNameTooLongError,
   listMarkdownFiles: jest.fn().mockReturnValue([]),
   patchFrontmatter: jest.requireActual("@/utils/vaultAdapterUtils").patchFrontmatter,
 }));
@@ -655,6 +656,27 @@ describe("AgentChatPersistenceManager", () => {
       expect(again!.path).toBe(first!.path);
       expect(app.files.size).toBe(1);
       expect(hidden.contents).toContain("**ai**: hello");
+    });
+
+    it("announces the minimal new-note target before Obsidian creates it (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const targets: string[] = [];
+      app.vault.create.mockImplementationOnce(async () => {
+        throw new Error("ENAMETOOLONG");
+      });
+
+      const saved = await manager.saveSession([makeMessage(USER_SENDER, "hi")], "claude", {
+        onNoteTarget: (path) => {
+          targets.push(path);
+          return true;
+        },
+      });
+
+      expect(targets).toEqual([
+        "test-folder/agent__20260101_120000__hi.md",
+        "test-folder/agent__chat-1735732800000.md",
+      ]);
+      expect(saved!.path).toBe(targets[1]);
+      expect(app.vault.create.mock.calls.map(([path]) => path)).toEqual(targets);
     });
 
     it("https://github.com/logancyang/obsidian-copilot/issues/5043 stops a save when the note is deleted while Obsidian is writing it", async () => {

@@ -289,6 +289,7 @@ export class AgentSessionManager {
       indexTimer?: number;
       unsub?: () => void;
       noteDeleted?: boolean;
+      creatingChatNotePath?: string;
       sourceGeneration?: number;
       signature?: string;
       savedLabel?: string | null;
@@ -2590,6 +2591,18 @@ export class AgentSessionManager {
   private onChatNoteDeleted(file: TAbstractFile): void {
     if (this.disposed) return;
     for (const state of this.sessionState.values()) {
+      // A create that has not returned its path yet can be renamed or deleted while it is still in flight.
+      // https://github.com/logancyang/obsidian-copilot/issues/5043
+      if (state.creatingChatNotePath === file.path) {
+        state.creatingChatNotePath = undefined;
+        state.noteDeleted = true;
+        state.signature = undefined;
+        if (state.timer) {
+          window.clearTimeout(state.timer);
+          state.timer = undefined;
+        }
+        continue;
+      }
       if (state.source?.path !== file.path) continue;
       state.sourceGeneration = (state.sourceGeneration ?? 0) + 1;
       state.source = undefined;
@@ -2605,6 +2618,11 @@ export class AgentSessionManager {
   private onChatNoteRenamed(file: TAbstractFile, oldPath: string): void {
     if (this.disposed || !(file instanceof TFile)) return;
     for (const state of this.sessionState.values()) {
+      if (state.creatingChatNotePath === oldPath) {
+        state.creatingChatNotePath = file.path;
+        state.source = file;
+        continue;
+      }
       // Obsidian can mutate the retained TFile before emitting rename, so identity still names the moved note.
       // https://github.com/logancyang/obsidian-copilot/issues/5043
       if (state.source !== file && state.source?.path !== oldPath) continue;
@@ -2743,9 +2761,10 @@ export class AgentSessionManager {
     if (messages.length === 0) return null;
 
     const state = this.getSessionState(session.internalId);
-    const canWrite = () => requestedSourceGeneration === (state.sourceGeneration ?? 0);
-    // A deletion wins when it lands while the save waits in the chain or reads frontmatter.
+    // Shutdown ends write ownership before the next render, and a deletion wins when it lands while the save waits in the chain or reads frontmatter.
     // https://github.com/logancyang/obsidian-copilot/issues/5043
+    const canWrite = () =>
+      !this.disposed && requestedSourceGeneration === (state.sourceGeneration ?? 0);
     const deletedSinceRequest = () => !canWrite() && state.noteDeleted === true;
     if (deletedSinceRequest()) return null;
 
@@ -2775,9 +2794,11 @@ export class AgentSessionManager {
       return state.source ?? null;
     }
 
+    const existingPath = this.getSessionSourcePath(session.internalId) || undefined;
+    state.creatingChatNotePath = undefined;
     const result = await persistence.saveSession(messages, session.backendId, {
       label,
-      existingPath: this.getSessionSourcePath(session.internalId) || undefined,
+      existingPath,
       sessionId,
       projectId: session.projectId,
       usage: usage ?? undefined,
@@ -2787,11 +2808,21 @@ export class AgentSessionManager {
       chatStates,
       lastReplyAt: state.lastReplyAtMs,
       canWrite,
+      onNoteTarget: (path) => {
+        state.creatingChatNotePath = path;
+        return canWrite();
+      },
     });
+    const creatingChatNotePath = state.creatingChatNotePath;
+    state.creatingChatNotePath = undefined;
     const currentSourcePath = this.getSessionSourcePath(session.internalId);
-    // A rename or deletion during the write owns the note now. Accept the write only when it landed on the note the chat still owns; otherwise write the current note again unless deletion stopped autosave.
+    // A rename or deletion during the write owns the note now. Accept the write only when it landed on the note the chat still owns; otherwise write the current note again unless deletion or shutdown stopped the save.
     // https://github.com/logancyang/obsidian-copilot/issues/5043
-    if (result && (currentSourcePath === previousSourcePath || currentSourcePath === result.path)) {
+    if (
+      result &&
+      ((previousSourcePath && currentSourcePath === previousSourcePath) ||
+        (creatingChatNotePath && creatingChatNotePath === result.path))
+    ) {
       state.source = this.app.vault.getAbstractFileByPath(result.path) ?? result;
       state.signature = signature;
       state.savedLabel = label;
@@ -2800,9 +2831,19 @@ export class AgentSessionManager {
       // and adds the chat to the saved lists, which reload on the history revision.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/803
       if (previousSourcePath !== result.path) this.markHistoryChanged();
-    } else if (!canWrite()) {
+    } else {
       state.signature = undefined;
-      if (!state.noteDeleted) this.scheduleAutoSave(session);
+      // The renamed note owns the chat now, so the explicit save writes it again before returning.
+      // https://github.com/logancyang/obsidian-copilot/issues/5043
+      if (
+        !state.noteDeleted &&
+        !this.disposed &&
+        state.source &&
+        state.source.path !== previousSourcePath
+      ) {
+        return this.writeSession(session, state.sourceGeneration ?? 0);
+      }
+      return null;
     }
     return result;
   }

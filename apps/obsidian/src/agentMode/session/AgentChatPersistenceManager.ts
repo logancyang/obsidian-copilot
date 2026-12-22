@@ -304,6 +304,7 @@ export class AgentChatPersistenceManager {
       chatStates?: SavedChatStates;
       lastReplyAt?: number;
       canWrite?: () => boolean;
+      onNoteTarget?: (path: string) => boolean;
     }
   ): Promise<{ path: string } | null> {
     if (messages.length === 0) return null;
@@ -327,6 +328,11 @@ export class AgentChatPersistenceManager {
             this.generateFileName(messages, firstMessageEpoch, conversationsFolder),
             options?.existingPath
           );
+      // A note create waits for Obsidian, so the manager needs its target before the create can be renamed or deleted.
+      // https://github.com/logancyang/obsidian-copilot/issues/5043
+      if (!existingFile && options?.onNoteTarget && !options.onNoteTarget(preferredFileName)) {
+        return null;
+      }
 
       const preparedMessages = await prepareChatImagesForSave(
         this.app,
@@ -383,6 +389,7 @@ export class AgentChatPersistenceManager {
         if (isNameTooLongError(err)) {
           logWarn("[AgentChatPersistenceManager] Filename too long, falling back to minimal name");
           const fallback = `${conversationsFolder}/${AGENT_FILENAME_PREFIX}chat-${firstMessageEpoch}.md`;
+          if (options?.onNoteTarget && !options.onNoteTarget(fallback)) return null;
           try {
             const created = await this.app.vault.create(fallback, renderNote(""));
             return { path: created.path };
