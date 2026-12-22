@@ -9,6 +9,7 @@ const apiKeys = {
   perplexity: "pplx-example",
   parallel: "parallel-example",
   exa: "exa-example",
+  searchapi: "searchapi-example",
 };
 
 const meta = {
@@ -30,4 +31,8 @@ export const Parallel: StoryObj<SelfHostWebSearchSettingsProps> = {
 
 export const Exa: StoryObj<SelfHostWebSearchSettingsProps> = {
   args: { provider: "exa" },
+};
+
+export const SearchApi: StoryObj<SelfHostWebSearchSettingsProps> = {
+  args: { provider: "searchapi" },
 };

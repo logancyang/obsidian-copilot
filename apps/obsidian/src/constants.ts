@@ -523,6 +523,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
   perplexityApiKey: "",
   parallelApiKey: "",
   exaApiKey: "",
+  searchapiApiKey: "",
   supadataApiKey: "",
   enableMiyoDocumentProcessing: true,
   enableLexicalBoosts: true,

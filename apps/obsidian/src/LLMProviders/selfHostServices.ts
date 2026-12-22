@@ -18,6 +18,9 @@ const PARALLEL_SEARCH_URL = "https://api.parallel.ai/v1/search";
 const PARALLEL_SEARCH_QUERY_MAX_LENGTH = 200;
 const PARALLEL_OBJECTIVE_MAX_LENGTH = 5000;
 const EXA_SEARCH_URL = "https://api.exa.ai/search";
+const SEARCHAPI_SEARCH_URL = "https://www.searchapi.io/api/v1/search";
+const SEARCHAPI_MAX_RESULTS = 5;
+const GOOGLE_REDIRECT_PREFIX = "https://www.google.com/goto?";
 const SUPADATA_TRANSCRIPT_URL = "https://api.supadata.ai/v1/transcript";
 /** Bounds agent-controlled input. https://github.com/Brevilabs/obsidian-copilot-private/issues/165 */
 const AGENT_SEARCH_REQUEST_MAX_BYTES = 64 * 1024;
@@ -173,6 +176,8 @@ export function hasSelfHostSearchKey(): boolean {
       return !!settings.parallelApiKey;
     case "exa":
       return !!settings.exaApiKey;
+    case "searchapi":
+      return !!settings.searchapiApiKey;
     case "perplexity":
       return !!settings.perplexityApiKey;
     case "firecrawl":
@@ -307,6 +312,60 @@ async function exaSearch(query: string, apiKey: string): Promise<SelfHostWebSear
   return normalizeProviderResults(json?.results, "highlights");
 }
 
+interface SearchApiOrganicResult {
+  title?: unknown;
+  link?: unknown;
+  snippet?: unknown;
+  domain?: unknown;
+}
+
+function toSearchApiProviderResult(item: unknown): unknown {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return item;
+  }
+
+  const result = item as SearchApiOrganicResult;
+  const link = typeof result.link === "string" ? result.link : "";
+  const excerpts = [result.snippet];
+  if (link.startsWith(GOOGLE_REDIRECT_PREFIX) && typeof result.domain === "string") {
+    excerpts.push(`Site: ${result.domain}`);
+  }
+  return { title: result.title, url: link, excerpts };
+}
+
+async function searchApiSearch(query: string, apiKey: string): Promise<SelfHostWebSearchResult> {
+  const params = new URLSearchParams({ engine: "google", q: query });
+  const response = await safeFetchNoThrow(`${SEARCHAPI_SEARCH_URL}?${params.toString()}`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`SearchApi search failed (${response.status}): ${text}`);
+  }
+
+  const json = (await response.json()) as {
+    organic_results?: unknown;
+    search_metadata?: { status?: unknown };
+    error?: unknown;
+  };
+  if (!Array.isArray(json?.organic_results)) {
+    if (json?.search_metadata?.status !== "Success" && typeof json?.error === "string") {
+      throw new Error(`SearchApi search failed: ${json.error}`);
+    }
+    return { content: "", citations: [] };
+  }
+
+  return normalizeProviderResults(
+    json.organic_results.slice(0, SEARCHAPI_MAX_RESULTS).map(toSearchApiProviderResult),
+    "excerpts"
+  );
+}
+
 export async function selfHostWebSearch(query: string): Promise<SelfHostWebSearchResult> {
   const settings = getSettings();
   switch (settings.selfHostSearchProvider) {
@@ -314,6 +373,8 @@ export async function selfHostWebSearch(query: string): Promise<SelfHostWebSearc
       return parallelSearch(query, settings.parallelApiKey);
     case "exa":
       return exaSearch(query, settings.exaApiKey);
+    case "searchapi":
+      return searchApiSearch(query, settings.searchapiApiKey);
     case "perplexity":
       return perplexitySonarSearch(query, settings.perplexityApiKey);
     case "firecrawl":
