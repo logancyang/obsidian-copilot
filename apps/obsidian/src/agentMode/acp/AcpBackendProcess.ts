@@ -52,6 +52,7 @@ import type {
   SessionId,
   SessionUpdateHandler as DomainSessionUpdateHandler,
   SessionUsage,
+  TaskEndStatus,
   TurnEnd,
 } from "@/agentMode/session/types";
 import { isCompactCommand } from "@/commands/compactCommand";
@@ -183,8 +184,9 @@ export class AcpBackendProcess implements BackendProcess {
   private planUsageReadQueued = false;
   private readonly backendContextWindows = new Map<string, number>();
   private readonly configOptionWaiters = new Map<SessionId, () => void>();
-  // Child-session routing state for the opencode/child-session-updates capability; cleared on exit
-  // and shutdown like every other per-process map.
+  // Child-session routing state for the opencode/child-session-updates capability. Session-scoped
+  // records are removed when a session closes or unregisters; the remaining state is cleared on
+  // exit and shutdown like every other per-process map.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private readonly childTaskBySessionId = new Map<string, ChildTaskMapping>();
   private readonly childDescriptionQueue: ChildDescriptionEntry[] = [];
@@ -192,6 +194,10 @@ export class AcpBackendProcess implements BackendProcess {
   private readonly startedChildTaskBySessionId = new Map<string, string>();
   private readonly endedChildTaskBySessionId = new Set<string>();
   private readonly childParentBySessionId = new Map<string, string>();
+  // A retired owner stays ineligible for child-routing reconstruction until it registers again.
+  // Ordinary buffered wire content may still replay; only late child/parent side effects are suppressed.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private readonly retiredChildRoutingSessionIds = new Set<SessionId>();
   private readonly recordedChildDescriptionCalls = new Map<SessionId, Set<string>>();
   private readonly childTaskMetadataByCall = new Map<
     SessionId,
@@ -248,6 +254,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.startedChildTaskBySessionId.clear();
       this.endedChildTaskBySessionId.clear();
       this.childParentBySessionId.clear();
+      this.retiredChildRoutingSessionIds.clear();
       this.recordedChildDescriptionCalls.clear();
       this.childTaskMetadataByCall.clear();
       for (const fn of this.exitListeners) {
@@ -360,6 +367,7 @@ export class AcpBackendProcess implements BackendProcess {
   }
 
   registerSessionHandler(sessionId: SessionId, handler: DomainSessionUpdateHandler): () => void {
+    this.retiredChildRoutingSessionIds.delete(sessionId);
     this.domainHandlers.set(sessionId, handler);
     const buffered = this.pendingUpdates.get(sessionId);
     if (buffered) {
@@ -403,6 +411,8 @@ export class AcpBackendProcess implements BackendProcess {
         this.domainHandlers.delete(sessionId);
         this.todoToolCallIdsBySession.delete(sessionId);
         this.sawLiveUsage.delete(sessionId);
+        this.clearChildRoutingState(sessionId);
+        this.retiredChildRoutingSessionIds.add(sessionId);
       }
     };
   }
@@ -568,6 +578,8 @@ export class AcpBackendProcess implements BackendProcess {
     );
     this.sessionWireState.delete(params.sessionId);
     this.pendingUpdates.delete(params.sessionId);
+    this.clearChildRoutingState(params.sessionId);
+    this.retiredChildRoutingSessionIds.add(params.sessionId);
   }
 
   async cancel(params: CancelInput): Promise<void> {
@@ -828,6 +840,7 @@ export class AcpBackendProcess implements BackendProcess {
     this.startedChildTaskBySessionId.clear();
     this.endedChildTaskBySessionId.clear();
     this.childParentBySessionId.clear();
+    this.retiredChildRoutingSessionIds.clear();
     this.recordedChildDescriptionCalls.clear();
     this.childTaskMetadataByCall.clear();
     if (this.process) {
@@ -909,7 +922,9 @@ export class AcpBackendProcess implements BackendProcess {
 
   private routeSessionUpdate(acpSessionId: AcpSessionId, update: SessionNotification): void {
     const sessionId = sessionIdFromAcp(acpSessionId);
-    this.recordChildTaskMapping(sessionId, update.update);
+    if (!this.retiredChildRoutingSessionIds.has(sessionId)) {
+      this.recordChildTaskMapping(sessionId, update.update);
+    }
 
     const wire = this.sessionWireState.get(sessionId);
     if (wire) {
@@ -962,6 +977,49 @@ export class AcpBackendProcess implements BackendProcess {
       handler(this.withBackendContextWindow(this.withCopilotTools(event)));
   }
 
+  // A chat can unregister its handler or close its session while the shared backend process stays
+  // alive. Remove the child-routing records owned by or rooted at that session so they do not
+  // accumulate until process exit; records belonging to sibling sessions stay untouched.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private clearChildRoutingState(sessionId: SessionId): void {
+    const childSessionIds = new Set<string>();
+    for (const [childSessionId, mapping] of this.childTaskBySessionId) {
+      if (mapping.ownerSessionId === sessionId) childSessionIds.add(childSessionId);
+    }
+    for (const [childSessionId, frames] of this.unresolvedChildUpdates) {
+      if (frames.some((frame) => frame.rootSessionId === sessionId)) {
+        childSessionIds.add(childSessionId);
+      }
+    }
+    for (const [childSessionId, parentSessionId] of this.childParentBySessionId) {
+      if (parentSessionId === sessionId) childSessionIds.add(childSessionId);
+    }
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const [childSessionId, parentSessionId] of this.childParentBySessionId) {
+        if (!childSessionIds.has(childSessionId) && childSessionIds.has(parentSessionId)) {
+          childSessionIds.add(childSessionId);
+          expanded = true;
+        }
+      }
+    }
+    for (const childSessionId of childSessionIds) {
+      this.childTaskBySessionId.delete(childSessionId);
+      this.startedChildTaskBySessionId.delete(childSessionId);
+      this.endedChildTaskBySessionId.delete(childSessionId);
+      this.childParentBySessionId.delete(childSessionId);
+      this.unresolvedChildUpdates.delete(childSessionId);
+    }
+    for (let index = this.childDescriptionQueue.length - 1; index >= 0; index--) {
+      if (this.childDescriptionQueue[index].ownerSessionId === sessionId) {
+        this.childDescriptionQueue.splice(index, 1);
+      }
+    }
+    this.recordedChildDescriptionCalls.delete(sessionId);
+    this.childTaskMetadataByCall.delete(sessionId);
+  }
+
   // The latest dispatching call owns a resumed child so its frames stay on the current Task card.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private recordChildTaskMapping(
@@ -981,57 +1039,131 @@ export class AcpBackendProcess implements BackendProcess {
     // while the dispatching frame or its result metadata binds the child session.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     this.recordChildTaskMetadata(sessionId, toolCallId, rawInput);
-    const childSessionId = (update.rawOutput as { metadata?: { sessionID?: unknown } } | null)
+    const metadataSessionId = (update.rawOutput as { metadata?: { sessionID?: unknown } } | null)
       ?.metadata?.sessionID;
-    if (typeof childSessionId === "string" && childSessionId.length > 0) {
-      this.childTaskBySessionId.set(childSessionId, {
-        toolCallId,
-        ownerSessionId: sessionId,
-        authoritative: true,
-      });
-      this.discardQueuedChildDescription(sessionId, toolCallId);
-      this.flushUnresolvedChildUpdates(childSessionId);
-      return;
-    }
     // A tool call naming the child session it addresses (a resume or result query) re-points that
     // child's map at this call before the child's new-run frames arrive, so they belong to the
     // resuming card instead of the previous run's completed one.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const addressedSessionId = rawInput?.sessionID;
-    if (typeof addressedSessionId === "string" && addressedSessionId.length > 0) {
-      this.childTaskBySessionId.set(addressedSessionId, {
+    const boundSessionId =
+      typeof metadataSessionId === "string" && metadataSessionId.length > 0
+        ? metadataSessionId
+        : typeof addressedSessionId === "string" && addressedSessionId.length > 0
+          ? addressedSessionId
+          : undefined;
+    const failed = (update as { status?: unknown }).status === "failed";
+
+    if (boundSessionId) {
+      this.childTaskBySessionId.set(boundSessionId, {
         toolCallId,
         ownerSessionId: sessionId,
         authoritative: true,
       });
       this.discardQueuedChildDescription(sessionId, toolCallId);
-      this.flushUnresolvedChildUpdates(addressedSessionId);
-      return;
-    }
-    // A Task dispatch carries a prompt next to its description; other described tool calls (a
-    // shell command, for instance) do not. Requiring it keeps a command's description out of the
-    // Task title queue, where a later Task's child would otherwise resolve to the command's card.
-    // https://github.com/logancyang/obsidian-copilot/issues/5035
-    const description = rawInput?.description;
-    if (typeof description !== "string" || description.trim().length === 0) return;
-    const prompt = rawInput?.prompt;
-    if (typeof prompt !== "string" || prompt.trim().length === 0) return;
-    // One queued description per dispatched tool call, ever: a later frame of the same call must
-    // not re-queue the entry its child already consumed, or a later same-titled child would fold
-    // into this call's card instead of its own.
-    // https://github.com/logancyang/obsidian-copilot/issues/5035
-    const recordedCalls = this.recordedChildDescriptionCalls.get(sessionId);
-    if (recordedCalls?.has(toolCallId)) return;
-    if (recordedCalls) {
-      recordedCalls.add(toolCallId);
+      this.flushUnresolvedChildUpdates(boundSessionId);
+    } else if (failed) {
+      // A dispatch that failed before it ever named its child keeps no title-queue entry, whether
+      // the failure lands on its initial frame or a later update: the dead call's description beside
+      // a later same-titled dispatch's entry would give two candidates and defer the live child's
+      // frames until result metadata arrives, where the unresolved buffer's cap drops the overflow
+      // for good. Retire it and re-scan, so frames buffered behind the dead pairing bind to their
+      // live dispatch at once.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      this.discardQueuedChildDescription(sessionId, toolCallId);
+      this.flushUnresolvedChildUpdatesByTitle();
     } else {
-      this.recordedChildDescriptionCalls.set(sessionId, new Set([toolCallId]));
+      // A Task dispatch carries a prompt next to its description; other described tool calls (a
+      // shell command, for instance) do not. Requiring it keeps a command's description out of the
+      // Task title queue, where a later Task's child would otherwise resolve to the command's card.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      const description = rawInput?.description;
+      if (typeof description !== "string" || description.trim().length === 0) return;
+      const prompt = rawInput?.prompt;
+      if (typeof prompt !== "string" || prompt.trim().length === 0) return;
+      // One queued description per dispatched tool call, ever: a later frame of the same call must
+      // not re-queue the entry its child already consumed, or a later same-titled child would fold
+      // into this call's card instead of its own.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      const recordedCalls = this.recordedChildDescriptionCalls.get(sessionId);
+      if (recordedCalls?.has(toolCallId)) return;
+      if (recordedCalls) {
+        recordedCalls.add(toolCallId);
+      } else {
+        this.recordedChildDescriptionCalls.set(sessionId, new Set([toolCallId]));
+      }
+      this.childDescriptionQueue.push({ description, toolCallId, ownerSessionId: sessionId });
+      if (this.childDescriptionQueue.length > AcpBackendProcess.CHILD_DESCRIPTION_QUEUE_LIMIT) {
+        this.childDescriptionQueue.shift();
+      }
+      this.flushUnresolvedChildUpdatesByTitle();
     }
-    this.childDescriptionQueue.push({ description, toolCallId, ownerSessionId: sessionId });
-    if (this.childDescriptionQueue.length > AcpBackendProcess.CHILD_DESCRIPTION_QUEUE_LIMIT) {
-      this.childDescriptionQueue.shift();
+
+    if (failed) {
+      this.settleStartedDescendantsOnParentFailure(sessionId, toolCallId);
     }
-    this.flushUnresolvedChildUpdatesByTitle();
+  }
+
+  // Every producer of a child terminal shares one settlement boundary: the first terminal wins,
+  // while late non-terminal content remains deliverable to the settled card.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private settleChildTaskEnd(
+    handler: DomainSessionUpdateHandler,
+    ownerSessionId: SessionId,
+    childSessionId: string,
+    status: TaskEndStatus
+  ): void {
+    if (this.endedChildTaskBySessionId.has(childSessionId)) return;
+    handler({
+      sessionId: ownerSessionId,
+      update: {
+        sessionUpdate: "task_ended",
+        taskId: childSessionId,
+        status,
+      },
+    });
+    this.endedChildTaskBySessionId.add(childSessionId);
+  }
+
+  // A failed parent dispatch settles only the descendants that still belong to its owner and call.
+  // The current mapping protects resumed runs, while the started record prevents ending a card that
+  // never launched. Tool-call IDs are not globally unique, so the owner remains part of the scope.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private settleStartedDescendantsOnParentFailure(
+    ownerSessionId: SessionId,
+    toolCallId: string
+  ): void {
+    const handler = this.domainHandlers.get(ownerSessionId);
+    if (!handler) return;
+    const scopedChildSessionIds = new Set<string>();
+    for (const [childSessionId, mapping] of this.childTaskBySessionId) {
+      if (mapping.ownerSessionId === ownerSessionId && mapping.toolCallId === toolCallId) {
+        scopedChildSessionIds.add(childSessionId);
+      }
+    }
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const [childSessionId, parentSessionId] of this.childParentBySessionId) {
+        if (
+          scopedChildSessionIds.has(childSessionId) ||
+          !scopedChildSessionIds.has(parentSessionId)
+        )
+          continue;
+        scopedChildSessionIds.add(childSessionId);
+        expanded = true;
+      }
+    }
+    for (const childSessionId of scopedChildSessionIds) {
+      const mapping = this.childTaskBySessionId.get(childSessionId);
+      if (
+        mapping &&
+        (mapping.ownerSessionId !== ownerSessionId || mapping.toolCallId !== toolCallId)
+      )
+        continue;
+      if (this.startedChildTaskBySessionId.get(childSessionId) !== toolCallId) continue;
+      this.settleChildTaskEnd(handler, ownerSessionId, childSessionId, "failed");
+    }
   }
 
   // The dispatching call carries the task description, prompt, and agent type the Task card
@@ -1153,7 +1285,20 @@ export class AcpBackendProcess implements BackendProcess {
 
   private flushUnresolvedChildUpdates(childSessionId: string): void {
     const queued = this.takeUnresolvedChildUpdates(childSessionId) ?? [];
-    for (const frame of queued) this.dispatchChildUpdate(frame);
+    // The take already removed these frames, so a throw escaping this loop would discard the rest
+    // of the queue (including a terminal status) and the parent update that triggered the replay,
+    // leaving the started task card running forever. Isolate each frame so one malformed frame
+    // costs only itself. https://github.com/logancyang/obsidian-copilot/issues/5035
+    for (const frame of queued) {
+      try {
+        this.dispatchChildUpdate(frame);
+      } catch (e) {
+        logWarn(
+          `[AgentMode] dropping child session update for ${frame.childSessionId}: buffered replay threw`,
+          e
+        );
+      }
+    }
     // A nested child buffered behind this one resolves through the parent map now that this child
     // has a Task card of its own; recursing carries the same drain to deeper descendants.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
@@ -1240,6 +1385,7 @@ export class AcpBackendProcess implements BackendProcess {
   // Child frames reuse the Claude backend's task-card wiring so their activity stays ordered with the parent.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private routeChildUpdate(params: OpencodeChildUpdateNotification): void {
+    if (this.retiredChildRoutingSessionIds.has(params.rootSessionId)) return;
     // Every frame records its parent link so a deeper descendant can walk the chain up to the
     // nearest mapped ancestor. https://github.com/logancyang/obsidian-copilot/issues/5035
     this.childParentBySessionId.set(params.childSessionId, params.parentSessionId);
@@ -1288,15 +1434,8 @@ export class AcpBackendProcess implements BackendProcess {
     if (previousToolCallId !== mapping.toolCallId) {
       // A resumed run replaces its previous card, so settle an earlier live card first.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
-      if (previousToolCallId && !this.endedChildTaskBySessionId.has(frame.childSessionId)) {
-        handler({
-          sessionId: ownerSessionId,
-          update: {
-            sessionUpdate: "task_ended",
-            taskId: frame.childSessionId,
-            status: "stopped",
-          },
-        });
+      if (previousToolCallId) {
+        this.settleChildTaskEnd(handler, ownerSessionId, frame.childSessionId, "stopped");
       }
       this.endedChildTaskBySessionId.delete(frame.childSessionId);
       this.startedChildTaskBySessionId.set(frame.childSessionId, mapping.toolCallId);
@@ -1321,15 +1460,7 @@ export class AcpBackendProcess implements BackendProcess {
       // created/running keep the card live; only the terminal statuses end it.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (!endStatus) return;
-      handler({
-        sessionId: ownerSessionId,
-        update: {
-          sessionUpdate: "task_ended",
-          taskId: frame.childSessionId,
-          status: endStatus,
-        },
-      });
-      this.endedChildTaskBySessionId.add(frame.childSessionId);
+      this.settleChildTaskEnd(handler, ownerSessionId, frame.childSessionId, endStatus);
       return;
     }
     const inner = frame.update;

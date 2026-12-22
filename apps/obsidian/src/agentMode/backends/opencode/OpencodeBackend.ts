@@ -12,6 +12,7 @@ import { isCatalogProviderDefaultEndpoint, opencodeSdkBaseUrl } from "@/utils/pr
 import { agentShellPath } from "@/utils/loginShellPath";
 import type { BackendConfigRegistry, ProviderRegistry } from "@/modelManagement";
 import { AcpBackend, AcpSpawnDescriptor } from "@/agentMode/acp/types";
+import { OPENCODE_CHILD_SESSION_UPDATES_CAPABILITY } from "@/agentMode/acp/wireTranslate";
 import type {
   AgentMcpServer,
   BackendConfigOption,
@@ -89,7 +90,9 @@ export class OpencodeBackend implements AcpBackend {
   // session/update stream and the parallel replies interleave into one bubble; with it, child
   // sessions arrive as structured opencode/session/child_update notifications instead.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
-  readonly clientCapabilitiesMeta = { "opencode/child-session-updates": true };
+  readonly clientCapabilitiesMeta = {
+    [OPENCODE_CHILD_SESSION_UPDATES_CAPABILITY]: true,
+  };
 
   readonly #deps: OpencodeModelDeps;
 
