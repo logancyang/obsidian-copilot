@@ -1276,7 +1276,7 @@ export class AcpBackendProcess implements BackendProcess {
       }
       this.childDescriptionQueue.push({ description, toolCallId, ownerSessionId: sessionId });
       if (this.childDescriptionQueue.length > AcpBackendProcess.CHILD_DESCRIPTION_QUEUE_LIMIT) {
-        this.childDescriptionQueue.shift();
+        this.evictChildDescriptionFromLargestOwner(sessionId);
       }
       this.flushUnresolvedChildUpdatesByTitle();
     }
@@ -1289,6 +1289,33 @@ export class AcpBackendProcess implements BackendProcess {
       }
       failedCalls.add(toolCallId);
       this.settleStartedDescendantsOnParentFailure(sessionId, toolCallId);
+    }
+  }
+
+  // All chats' pending title pairings share one FIFO, so oldest-first eviction lets a busy chat
+  // silently delete another chat's only pending pairing - that chat's child then never maps by
+  // title and its card never appears. Evict oldest-first but from the owner currently holding the
+  // most entries (the pushing chat on a tie), so a chat can only ever crowd out its own pending
+  // dispatches.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private evictChildDescriptionFromLargestOwner(pushingOwner: SessionId): void {
+    const counts = new Map<SessionId, number>();
+    for (const entry of this.childDescriptionQueue) {
+      counts.set(entry.ownerSessionId, (counts.get(entry.ownerSessionId) ?? 0) + 1);
+    }
+    let victimOwner = pushingOwner;
+    let victimCount = counts.get(pushingOwner) ?? 0;
+    for (const [owner, count] of counts) {
+      if (count > victimCount) {
+        victimOwner = owner;
+        victimCount = count;
+      }
+    }
+    const index = this.childDescriptionQueue.findIndex(
+      (entry) => entry.ownerSessionId === victimOwner
+    );
+    if (index >= 0) {
+      this.childDescriptionQueue.splice(index, 1);
     }
   }
 
