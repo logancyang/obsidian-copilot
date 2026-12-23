@@ -5,6 +5,7 @@ import { getVaultBase } from "@/utils/vaultPath";
 import type {
   AgentChatMessage,
   AgentMcpServer,
+  BackendError,
   BackendState,
   SessionUsage,
 } from "@/agentMode/session/types";
@@ -233,7 +234,7 @@ export class AgentSessionManager {
   private listeners = new Set<() => void>();
   private disposed = false;
   private startingBackendId: BackendId | null = null;
-  private lastError: string | null = null;
+  private lastError: BackendError | null = null;
   private lastErrorSeq = 0;
 
   private readonly pendingBackendRestarts = new Map<
@@ -911,7 +912,7 @@ export class AgentSessionManager {
     const resolvedSeed = seedSelection ?? this.getSeedSelection(resolvedId) ?? undefined;
     if (!resolvedSeed && descriptor.routesCopilotModels) {
       const message = `Enable a model for ${descriptor.displayName} in Copilot's model settings to start a chat.`;
-      this.setLastError(message);
+      this.setLastError(resolvedId, message);
       this.notify();
       throw new Error(message);
     }
@@ -932,7 +933,7 @@ export class AgentSessionManager {
     try {
       backend = await this.ensureBackend(resolvedId, descriptor);
     } catch (err) {
-      this.setLastError(err2String(err));
+      this.setLastError(resolvedId, err2String(err));
       this.finishPendingCreate();
       throw err;
     }
@@ -1016,7 +1017,7 @@ export class AgentSessionManager {
         await replayPersistedMode(session, this.getDefaultMode(resolvedId));
       })
       .catch((err) => {
-        this.setLastError(err2String(err));
+        this.setLastError(resolvedId, err2String(err));
       })
       .finally(() => this.finishPendingCreate());
 
@@ -1159,8 +1160,8 @@ export class AgentSessionManager {
     }));
   }
 
-  private setLastError(message: string): void {
-    this.lastError = message;
+  private setLastError(backendId: BackendId, message: string): void {
+    this.lastError = { backendId, message };
     this.lastErrorSeq++;
   }
 
@@ -1906,7 +1907,7 @@ export class AgentSessionManager {
     return this.startingBackendId;
   }
 
-  getLastError(): string | null {
+  getLastError(): BackendError | null {
     return this.lastError;
   }
 
@@ -2413,7 +2414,7 @@ export class AgentSessionManager {
     try {
       backend = await this.ensureBackend(backendId, descriptor);
     } catch (err) {
-      this.setLastError(err2String(err));
+      this.setLastError(backendId, err2String(err));
       this.finishPendingCreate();
       return null;
     }
@@ -2946,7 +2947,7 @@ export class AgentSessionManager {
       // restartBackend defers while that session is running.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/561
       void this.restartBackend(backendId, "internal service stopped").catch((err) => {
-        this.setLastError(err2String(err));
+        this.setLastError(backendId, err2String(err));
         logError(`[AgentMode] ${backendId} internal service restart failed`, err);
       });
     });
@@ -3050,7 +3051,7 @@ export class AgentSessionManager {
           this.scopeSeq++;
         }
       }
-      this.setLastError(`${descriptor.displayName} stopped unexpectedly.`);
+      this.setLastError(backendId, `${descriptor.displayName} stopped unexpectedly.`);
       this.notify();
     });
   }
@@ -3089,7 +3090,7 @@ export class AgentSessionManager {
     try {
       await this.restartBackendNow(backendId, pending.reason, pending.immediate);
     } catch (err) {
-      this.setLastError(err2String(err));
+      this.setLastError(backendId, err2String(err));
       logError(`[AgentMode] deferred ${backendId} backend restart failed`, err);
       this.notify();
     }
@@ -3294,7 +3295,7 @@ export class AgentSessionManager {
       try {
         await this.restartBackendNow(backendId, queued.reason, queued.immediate);
       } catch (err) {
-        this.setLastError(err2String(err));
+        this.setLastError(backendId, err2String(err));
         logError(`[AgentMode] queued ${backendId} backend restart failed`, err);
         this.notify();
       }

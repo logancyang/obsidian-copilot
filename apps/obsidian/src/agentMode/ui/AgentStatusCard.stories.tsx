@@ -51,6 +51,24 @@ export const LongErrorRetry: StoryObj<AgentStatusCardProps> = {
   },
 };
 
+export const StartFailedRetry: StoryObj<AgentStatusCardProps> = {
+  args: {
+    summary: "OpenCode ran into a problem",
+    tone: "error",
+    message: "Enable a model for OpenCode in Copilot's model settings to start a chat.",
+    action: { label: "Retry", onClick: () => undefined },
+  },
+};
+
+export const StartFailedRetryWhileStarting: StoryObj<AgentStatusCardProps> = {
+  args: {
+    summary: "OpenCode ran into a problem",
+    tone: "error",
+    message: "Enable a model for OpenCode in Copilot's model settings to start a chat.",
+    action: { label: "Retry", onClick: () => undefined, disabled: true },
+  },
+};
+
 export const ManagedUpgradeRequired: StoryObj<AgentStatusCardProps> = {
   args: {
     summary: "opencode update required",
