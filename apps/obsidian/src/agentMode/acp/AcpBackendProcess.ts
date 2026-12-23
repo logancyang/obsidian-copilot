@@ -1234,6 +1234,18 @@ export class AcpBackendProcess implements BackendProcess {
       // https://github.com/logancyang/obsidian-copilot/issues/5035
     } else if (
       boundSessionId &&
+      this.startedChildTaskBySessionId.has(boundSessionId) &&
+      this.isForeignChainOwnedChild(boundSessionId, sessionId)
+    ) {
+      // The named child's routing is LIVE under another chat: its card started there through
+      // its own mapping or an inherited parent chain, and installing a direct map here would
+      // strand that live card behind the owner gates. A result-metadata claim is strong enough
+      // to bind a foreign-chained child that never started anywhere (a wire root can mislabel
+      // a dispatch's real child, and the pairing doors' refusal makes result metadata the only
+      // recovery door) - never strong enough to move a running card.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+    } else if (
+      boundSessionId &&
       !this.declinesFailedChildTakeover(boundSessionId, toolCallId, failed)
     ) {
       if (!this.isSupersededChildRebind(boundSessionId, sessionId, toolCallId, dispatchOrdinal)) {
@@ -1417,6 +1429,21 @@ export class AcpBackendProcess implements BackendProcess {
     return undefined;
   }
 
+  // A child whose recorded routing chain resolves to a chat other than the claimant is that
+  // chat's stream: neither an authoritative tool result naming the child outright nor a title
+  // pairing may move it, whether or not it has a direct mapping of its own yet - an inherited
+  // descendant carries its ownership in the chain. Chains that resolve to no chat at all
+  // (absent, cyclic, or landing on unknown sessions) name no owner and stay claimable.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private isForeignChainOwnedChild(childSessionId: string, claimerSessionId: SessionId): boolean {
+    const chainOwner = this.resolveChildRoutingOwner(childSessionId);
+    return (
+      chainOwner !== undefined &&
+      chainOwner !== claimerSessionId &&
+      this.isChatSessionId(chainOwner)
+    );
+  }
+
   // The dispatching call carries the task description, prompt, and agent type the Task card
   // displays. Keep them keyed by the owning session and tool call for the synthetic start.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
@@ -1480,22 +1507,36 @@ export class AcpBackendProcess implements BackendProcess {
     }
   }
 
-  // Resolution order: an authoritative child mapping; a mapped ancestor; then a direct child's
-  // provisional title match. A title mapping yields to a re-dispatched ancestor so descendants move with it.
+  // Resolution order: an authoritative child mapping; the child's OWN recorded parent chain;
+  // the frame's declared parent chain only when the recorded one names no mapping (no chain
+  // yet, or one dead-ending on unmapped sessions); then a direct child's provisional title
+  // match. A title mapping yields to a re-dispatched ancestor so descendants move with it.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private resolveChildTaskMapping(
     frame: OpencodeChildUpdateNotification
   ): ResolvedChildTaskMapping | null {
     const direct = this.childTaskBySessionId.get(frame.childSessionId);
     if (direct?.authoritative) return { mapping: direct, mappedSessionId: frame.childSessionId };
+    // The frame's declared parent is a claim; the child's recorded chain is the record.
+    // Resolving through the claim would let a frame naming another chat's mapped ancestor
+    // deliver this chat's descendant into that chat's card, so the recorded chain is walked
+    // first and the declared chain only serves children nothing has recorded yet.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
     const visited = new Set<string>();
-    let ancestorSessionId: string | undefined = frame.parentSessionId;
-    while (ancestorSessionId && !visited.has(ancestorSessionId)) {
-      visited.add(ancestorSessionId);
-      const ancestor = this.childTaskBySessionId.get(ancestorSessionId);
-      if (ancestor) return { mapping: ancestor, mappedSessionId: ancestorSessionId };
-      ancestorSessionId = this.childParentBySessionId.get(ancestorSessionId);
-    }
+    const walkAncestors = (startSessionId: string | undefined): ResolvedChildTaskMapping | null => {
+      let ancestorSessionId = startSessionId;
+      while (ancestorSessionId && !visited.has(ancestorSessionId)) {
+        visited.add(ancestorSessionId);
+        const ancestor = this.childTaskBySessionId.get(ancestorSessionId);
+        if (ancestor) return { mapping: ancestor, mappedSessionId: ancestorSessionId };
+        ancestorSessionId = this.childParentBySessionId.get(ancestorSessionId);
+      }
+      return null;
+    };
+    const viaRecorded = walkAncestors(this.childParentBySessionId.get(frame.childSessionId));
+    if (viaRecorded) return viaRecorded;
+    const viaDeclared = walkAncestors(frame.parentSessionId);
+    if (viaDeclared) return viaDeclared;
     if (direct) return { mapping: direct, mappedSessionId: frame.childSessionId };
     const title = frame.title;
     if (frame.depth === 1 && title) {
@@ -1520,12 +1561,7 @@ export class AcpBackendProcess implements BackendProcess {
       // to its own dispatch and end up owning records the other chat's cleanup sweeps. A chain
       // that lands on no chat at all is not a foreign claim and must not block pairing.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
-      const chainOwner = this.resolveChildRoutingOwner(frame.childSessionId);
-      if (
-        chainOwner !== undefined &&
-        chainOwner !== frame.rootSessionId &&
-        this.isChatSessionId(chainOwner)
-      ) {
+      if (this.isForeignChainOwnedChild(frame.childSessionId, frame.rootSessionId)) {
         return null;
       }
       if (
@@ -1602,12 +1638,7 @@ export class AcpBackendProcess implements BackendProcess {
       // Chains landing on no chat are not foreign claims.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (this.isChatSessionId(childSessionId)) continue;
-      const chainOwner = this.resolveChildRoutingOwner(childSessionId);
-      if (
-        chainOwner !== undefined &&
-        chainOwner !== entry.ownerSessionId &&
-        this.isChatSessionId(chainOwner)
-      ) {
+      if (this.isForeignChainOwnedChild(childSessionId, entry.ownerSessionId)) {
         continue;
       }
       const entryIndex = this.childDescriptionQueue.indexOf(entry);
@@ -1683,9 +1714,11 @@ export class AcpBackendProcess implements BackendProcess {
     // is another chat than the frame's root is refused outright. A chat that claims the child
     // as its own child may record the link, and close-time cleanup gates on the resolved
     // owner, so links alone can neither move ownership nor delete another chat's records.
-    // Frames that contradict the recorded link still flow: their ownership filtering happens
-    // against their declared root, and dropping them could hang a live card whose parent
-    // field merely contradicts what was recorded first.
+    // Frames that contradict the recorded link still flow: delivery resolves through the
+    // child's recorded chain, not the frame's declared parent, so a mislabelled parent costs
+    // the true owner's frames nothing, while a frame declaring another chat's root is dropped
+    // by the resolution owner gate. Dropping contradicting frames outright could hang a live
+    // card whose parent field merely contradicts what was recorded first.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const recordedParent = this.childParentBySessionId.get(params.childSessionId);
     if (recordedParent === undefined) {
