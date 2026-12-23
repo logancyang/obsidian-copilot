@@ -4034,6 +4034,16 @@ describe("AcpBackendProcess", () => {
           type: "status",
           status: "created",
         });
+        // A later dispatch pushes the title queue, which re-runs the by-title flush over the
+        // buffered frames: that door must refuse the foreign child too.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B2",
+          title: "subagent",
+          rawInput: { description: "Second task", prompt: "Read the notes again" },
+          status: "in_progress",
+        });
         unsubscribeSecond();
         expect(childTaskMappingFor(backend, "ses_child1")).toBeUndefined();
         expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(0);
