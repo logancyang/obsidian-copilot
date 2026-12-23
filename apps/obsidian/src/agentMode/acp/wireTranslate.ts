@@ -151,6 +151,13 @@ function toolStatusFromAcp(
   return status as AgentToolStatus;
 }
 
+// Consumers that act on failure must see the same normalized status the Task card receives,
+// including OpenCode's completed-with-error result shape.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+export function isFailedToolUpdate(update: { status?: unknown; rawOutput?: unknown }): boolean {
+  return toolStatusFromAcp(update.status as string | undefined, update.rawOutput) === "failed";
+}
+
 export function promptContentToAcp(blocks: PromptContent[]): ContentBlock[] {
   return blocks.map((b): ContentBlock => {
     if (b.type === "text") return { type: "text", text: b.text };

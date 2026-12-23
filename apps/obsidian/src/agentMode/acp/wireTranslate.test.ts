@@ -4,6 +4,7 @@ import {
   acpNotificationToEvents,
   acpPermissionRequestToPrompt,
   acpUpdateToSessionUpdate,
+  isFailedToolUpdate,
   isOpencodeChildUpdateNotification,
   opencodeChildEndStatus,
   opencodeChildStatus,
@@ -836,10 +837,47 @@ const testOpencodeChildEndStatus = () => {
   );
 };
 
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+const testIsFailedToolUpdate = () => {
+  it.each([
+    {
+      label: "a literal failed status",
+      update: { status: "failed" },
+      expected: true,
+    },
+    {
+      label: "a completed status carrying OpenCode error metadata",
+      update: { status: "completed", rawOutput: { metadata: { error: true } } },
+      expected: true,
+    },
+    {
+      label: "a completed status whose metadata carries no error flag",
+      update: { status: "completed", rawOutput: { metadata: { truncated: false } } },
+      expected: false,
+    },
+    {
+      label: "a completed status whose metadata error flag is not true",
+      update: { status: "completed", rawOutput: { metadata: { error: "true" } } },
+      expected: false,
+    },
+    {
+      label: "an in-progress status carrying OpenCode error metadata",
+      update: { status: "in_progress", rawOutput: { metadata: { error: true } } },
+      expected: false,
+    },
+  ])(
+    "reports $label as failed for child routing only when normalization says so (https://github.com/logancyang/obsidian-copilot/issues/5035)",
+    ({ update, expected }: { update: Record<string, unknown>; expected: boolean }) => {
+      expect(isFailedToolUpdate(update)).toBe(expected);
+    }
+  );
+};
+
 describe("wireTranslate", () => {
   describe("acpNotificationToEvents()", testAcpNotificationToEvents);
   describe("acpPermissionRequestToPrompt()", testAcpPermissionRequestToPrompt);
   describe("acpUpdateToSessionUpdate()", testAcpUpdateToSessionUpdate);
+  describe("isFailedToolUpdate()", testIsFailedToolUpdate);
   describe("isOpencodeChildUpdateNotification()", testIsOpencodeChildUpdateNotification);
   describe("opencodeChildStatus()", testOpencodeChildStatus);
   describe("opencodeChildEndStatus()", testOpencodeChildEndStatus);

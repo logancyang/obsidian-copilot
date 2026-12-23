@@ -74,6 +74,7 @@ import {
   cancelInputToAcp,
   configOptionsFromAcp,
   decisionToAcpResponse,
+  isFailedToolUpdate,
   listedSessionFromAcp,
   opencodeChildEndStatus,
   opencodeChildStatus,
@@ -1052,7 +1053,7 @@ export class AcpBackendProcess implements BackendProcess {
         : typeof addressedSessionId === "string" && addressedSessionId.length > 0
           ? addressedSessionId
           : undefined;
-    const failed = (update as { status?: unknown }).status === "failed";
+    const failed = isFailedToolUpdate(update);
 
     if (boundSessionId) {
       this.childTaskBySessionId.set(boundSessionId, {

@@ -4772,6 +4772,206 @@ describe("AcpBackendProcess", () => {
         }
       );
 
+      it("settles a started child when its parent completes with OpenCode error metadata (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_normalized_failure",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_normalized_failure",
+          status: "completed",
+          rawOutput: { metadata: { error: true, truncated: false } },
+        });
+
+        const events = taskEvents(handler);
+        expect(eventsOfKind(events, "task_started")).toHaveLength(1);
+        expect(eventsOfKind(events, "task_ended")).toEqual([
+          {
+            sessionId: "ses_root",
+            update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "failed" },
+          },
+        ]);
+        expect(childRoutingRecords(backend, "ses_root", "ses_child1")).toMatchObject({
+          started: true,
+          ended: true,
+        });
+      });
+
+      it("settles a child bound by a completed initial frame carrying OpenCode error metadata (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: undefined,
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_initial_normalized_failure",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          rawOutput: { metadata: { error: true, sessionID: "ses_child1" } },
+          status: "completed",
+        });
+
+        const events = taskEvents(handler);
+        expect(events.map((event) => event.update.sessionUpdate)).toEqual([
+          "task_started",
+          "task_ended",
+          "tool_call",
+        ]);
+        expect(eventsOfKind(events, "task_ended")[0]).toEqual({
+          sessionId: "ses_root",
+          update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "failed" },
+        });
+      });
+
+      it("keeps a completed parent frame without OpenCode error metadata from settling its child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_success",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_success",
+          status: "completed",
+          rawOutput: { metadata: { truncated: false } },
+        });
+
+        const events = taskEvents(handler);
+        expect(eventsOfKind(events, "task_started")).toHaveLength(1);
+        expect(eventsOfKind(events, "task_ended")).toHaveLength(0);
+      });
+
+      it("settles a child when its parent reports the literal failed status (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_literal_failure",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_literal_failure",
+          status: "failed",
+        });
+
+        const events = taskEvents(handler);
+        expect(eventsOfKind(events, "task_started")).toHaveLength(1);
+        expect(eventsOfKind(events, "task_ended")).toEqual([
+          {
+            sessionId: "ses_root",
+            update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "failed" },
+          },
+        ]);
+      });
+
+      it.each([
+        ["in an update", false],
+        ["in its initial frame", true],
+      ])(
+        "retires a dispatch completed with OpenCode error metadata %s so a later same-titled task maps its child (https://github.com/logancyang/obsidian-copilot/issues/5035)",
+        async (_label, failedInitial) => {
+          const backend = await startBackend();
+          const handler = jest.fn();
+          backend.registerSessionHandler("ses_root", handler);
+          const send = parentSend(backend);
+
+          if (!failedInitial) {
+            await send({
+              sessionUpdate: "tool_call",
+              toolCallId: "call_A",
+              title: "subagent",
+              rawInput: { description: "Read notes", prompt: "Read the notes" },
+              status: "in_progress",
+            });
+          }
+          await send({
+            sessionUpdate: failedInitial ? "tool_call" : "tool_call_update",
+            toolCallId: "call_A",
+            ...(failedInitial
+              ? {
+                  title: "subagent",
+                  rawInput: { description: "Read notes", prompt: "Read the notes" },
+                }
+              : {}),
+            status: "completed",
+            rawOutput: { metadata: { error: true, truncated: false } },
+          });
+
+          await send({
+            sessionUpdate: "tool_call",
+            toolCallId: "call_B",
+            title: "subagent",
+            rawInput: { description: "Read notes", prompt: "Read the notes" },
+            status: "in_progress",
+          });
+          await childFrames({
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          });
+
+          const started = eventsOfKind(taskEvents(handler), "task_started");
+          expect(started).toHaveLength(1);
+          expect(started[0]).toEqual(
+            expect.objectContaining({
+              update: expect.objectContaining({
+                sessionUpdate: "task_started",
+                toolCallId: "call_B",
+                taskId: "ses_child1",
+              }),
+            })
+          );
+        }
+      );
+
       it("settles every started descendant of one owner without touching another owner's same-ID call (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const first = jest.fn();
