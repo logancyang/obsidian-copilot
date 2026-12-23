@@ -1,5 +1,5 @@
 import { AgentReasoningBlock } from "@/components/chat-components/AgentReasoningBlock";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 describe("AgentReasoningBlock", () => {
@@ -32,6 +32,23 @@ describe("AgentReasoningBlock", () => {
       expect(screen.getByText("Thought for")).toBeTruthy();
       expect(screen.getByText("4s")).toBeTruthy();
       expect(container.querySelector(".copilot-shimmer-text")).toBeNull();
+    });
+
+    it("keeps the opened thought card's step text selectable (https://github.com/logancyang/obsidian-copilot/issues/5036)", () => {
+      const { container } = render(
+        <AgentReasoningBlock
+          status="reasoning"
+          elapsedSeconds={3}
+          steps={["Inspecting the current interface"]}
+        />
+      );
+
+      // The card renders its body only while expanded. https://github.com/logancyang/obsidian-copilot/issues/5036
+      fireEvent.click(screen.getByRole("button"));
+
+      const list = container.querySelector("ul");
+      expect(list).toBeTruthy();
+      expect(list?.classList.contains("tw-select-text")).toBe(true);
     });
   });
 });

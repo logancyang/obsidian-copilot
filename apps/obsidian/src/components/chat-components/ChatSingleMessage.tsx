@@ -375,10 +375,15 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
         const ensureClosingTagOnNewLine = (text: string) => text.trim() + "\n";
 
+        // The content divs below — the <details> form and the streaming fallback —
+        // carry tw-select-text: Obsidian turns off text selection app-wide and these
+        // bodies inherited it, so thought text could not be selected or copied. The
+        // summary bars keep their intentional inline user-select: none.
+        // https://github.com/logancyang/obsidian-copilot/issues/5036
         const buildDetails = (sectionContent: string, openAttr: string, domId: string) =>
           `<details id="${domId}"${openAttr} style="${detailsStyle}">` +
           `<summary style="${summaryStyle}">${summaryText}</summary>` +
-          `<div class="tw-text-muted" style="${contentStyle}">${ensureClosingTagOnNewLine(sectionContent)}</div>` +
+          `<div class="tw-text-muted tw-select-text" style="${contentStyle}">${ensureClosingTagOnNewLine(sectionContent)}</div>` +
           `</details>\n\n`;
 
         if (isStreaming && content.includes(openTag)) {
@@ -397,7 +402,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
             (_match, partialContent: string) =>
               `<div style="${detailsStyle}">` +
               `<div style="${summaryStyle}">${streamingSummaryText}</div>` +
-              `<div class="tw-text-muted" style="${contentStyle}">${ensureClosingTagOnNewLine(partialContent)}</div>` +
+              `<div class="tw-text-muted tw-select-text" style="${contentStyle}">${ensureClosingTagOnNewLine(partialContent)}</div>` +
               `</div>`
           );
           return content;

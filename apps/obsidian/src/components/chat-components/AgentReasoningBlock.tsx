@@ -58,7 +58,11 @@ export const AgentReasoningBlock: React.FC<AgentReasoningBlockProps> = ({
       open={isExpanded}
       onToggle={() => setIsExpanded((expanded) => !expanded)}
     >
-      <ul className="tw-list-outside tw-list-disc tw-space-y-1.5 tw-pl-4 max-md:tw-space-y-1">
+      {/* select-text: Obsidian turns off text selection app-wide and only the
+          transcript turns it back on, so the opened thought card inherited none
+          and its step text could not be selected or copied.
+          https://github.com/logancyang/obsidian-copilot/issues/5036 */}
+      <ul className="tw-select-text tw-list-outside tw-list-disc tw-space-y-1.5 tw-pl-4 max-md:tw-space-y-1">
         {steps.map((step, i) => (
           // eslint-disable-next-line @eslint-react/no-array-index-key -- steps are append-only with no stable id; text may repeat
           <li key={i} className="tw-text-xs tw-leading-[1.4] tw-text-muted">
