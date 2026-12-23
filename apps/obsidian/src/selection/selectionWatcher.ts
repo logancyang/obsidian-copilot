@@ -5,7 +5,7 @@ import {
 } from "@/selection/selectionStore";
 import { isSourceModeOn } from "@/utils";
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, FileView, MarkdownView, type App, type Plugin } from "obsidian";
+import { editorInfoField, FileView, MarkdownView, Platform, type App, type Plugin } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 
 export type InputSelectionSource = (app: App) => (() => SelectionReport) | null;
@@ -44,7 +44,71 @@ export function watchSelections(
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/794
     plugin.registerDomEvent(doc, "pointerup", readInputSources);
     plugin.registerDomEvent(doc, "keyup", readInputSources);
+    // Add to chat needs the desktop agent chat, so without this a phone or tablet has no way to send part of a note.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1179
+    if (Platform.isMobile) {
+      plugin.registerDomEvent(doc, "selectionchange", () => {
+        const read = activeNoteSelection(plugin.app);
+        if (read) schedule(read);
+      });
+    }
   });
+}
+
+function activeNoteSelection(app: App): (() => SelectionReport) | null {
+  const view = app.workspace.getActiveViewOfType(FileView);
+  const file = view?.file;
+  if (!view || !file) return null;
+
+  const report = (content: string, startLine: number, endLine: number): SelectionReport => {
+    if (!content.trim()) return { location: file.path, context: null };
+    return {
+      location: file.path,
+      key: `note:${file.path}:${startLine}:${endLine}:${content}`,
+      context: {
+        id: uuidv4(),
+        content,
+        sourceType: "note",
+        noteTitle: file.basename,
+        notePath: file.path,
+        startLine,
+        endLine,
+      },
+    };
+  };
+
+  const renderedEl = renderedTextEl(view);
+  if (renderedEl) {
+    const selection = selectionInside(renderedEl);
+    if (!selection) return null;
+    // The chat takes the document's selection when it is tapped, so rendered text is read before the debounce. https://github.com/Brevilabs/obsidian-copilot-private/issues/1179
+    const content = selection.toString();
+    return () => report(content, 0, 0);
+  }
+
+  const cm = view instanceof MarkdownView ? view.editor.cm : undefined;
+  if (!cm || !focusedEditor(cm)) return null;
+  return () => {
+    const { doc, selection } = cm.state;
+    const { from, to } = selection.main;
+    return report(doc.sliceString(from, to), doc.lineAt(from).number, doc.lineAt(to).number);
+  };
+}
+
+// Obsidian's PDF viewer renders a selectable text layer, so a PDF passage is quoted like reading view's rendered text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1126
+function renderedTextEl(view: FileView): HTMLElement | null {
+  if (view instanceof MarkdownView) {
+    return view.getMode() === "preview" ? view.previewMode.containerEl : null;
+  }
+  return view.getViewType() === "pdf" ? view.contentEl : null;
+}
+
+// Only rendered text inside the note is a note selection, not one that runs into chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/597
+function selectionInside(el: HTMLElement): Selection | null {
+  const selection = el.ownerDocument.getSelection();
+  const { anchorNode, focusNode } = selection ?? {};
+  if (!anchorNode || !focusNode) return null;
+  return el.contains(anchorNode) && el.contains(focusNode) ? selection : null;
 }
 
 function watchEveryDocument(plugin: Plugin, watchDocument: (doc: Document) => void): void {
@@ -113,20 +177,14 @@ export function noteSelection(app: App, target: Element): NoteSelection | null {
   });
 
   const doc = view.containerEl.ownerDocument;
-  // Obsidian's PDF viewer renders a selectable text layer, so a PDF passage is quoted like reading view's rendered text. https://github.com/Brevilabs/obsidian-copilot-private/issues/1126
-  const readingEl = markdown
-    ? markdown.getMode() === "preview" && markdown.previewMode.containerEl
-    : view.getViewType() === "pdf" && view.contentEl;
+  const readingEl = renderedTextEl(view);
   if (readingEl) {
-    const selection = doc.getSelection();
-    const { anchorNode, focusNode } = selection ?? {};
-    // Only rendered text inside the note is a note selection, not one that runs into chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/597
-    if (!selection || !anchorNode || !focusNode) return null;
-    if (!readingEl.contains(anchorNode) || !readingEl.contains(focusNode)) return null;
+    const selection = selectionInside(readingEl);
+    if (!selection?.focusNode) return null;
     const content = selection.toString();
     if (!content.trim()) return null;
     const caret = doc.createRange();
-    caret.setStart(focusNode, selection.focusOffset);
+    caret.setStart(selection.focusNode, selection.focusOffset);
     const range = selection.getRangeAt(0).cloneRange();
     const page = markdown
       ? null
