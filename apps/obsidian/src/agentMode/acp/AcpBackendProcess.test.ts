@@ -346,6 +346,22 @@ describe("AcpBackendProcess", () => {
       };
     }
 
+    function childTaskMappingFor(
+      backend: AcpBackendProcess,
+      childSessionId: string
+    ): { toolCallId: string; ownerSessionId: string } | undefined {
+      const state = backend as unknown as {
+        childTaskBySessionId: Map<
+          string,
+          { ownerSessionId: string; toolCallId: string; authoritative?: boolean }
+        >;
+      };
+      const mapping = state.childTaskBySessionId.get(childSessionId);
+      return mapping
+        ? { toolCallId: mapping.toolCallId, ownerSessionId: mapping.ownerSessionId }
+        : undefined;
+    }
+
     function isChildRoutingRetired(backend: AcpBackendProcess, sessionId: string): boolean {
       const state = backend as unknown as {
         retiredChildRoutingSessionIds: Set<string>;
@@ -4027,6 +4043,318 @@ describe("AcpBackendProcess", () => {
         expect(ended[0]).toEqual({
           sessionId: "ses_root",
           update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "stopped" },
+        });
+      });
+
+      it("rejects a superseded authoritative update that addresses a resumed child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_new",
+          status: "in_progress",
+          rawInput: {
+            sessionID: "ses_child1",
+            description: "Read notes again",
+            prompt: "Re-read the notes",
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes again",
+          type: "status",
+          status: "running",
+        });
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes again",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "still belongs to the resumed run" },
+          },
+        });
+
+        const events = taskEvents(handler);
+        expect(
+          eventsOfKind(events, "task_started").map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_old", "call_new"]);
+        expect(eventsOfKind(events, "task_ended")).toHaveLength(1);
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_new",
+          ownerSessionId: "ses_root",
+        });
+        const content = events.filter((event) => event.taskToolCallId !== undefined);
+        expect(content).toHaveLength(1);
+        expect(content[0]).toEqual(expect.objectContaining({ taskToolCallId: "call_new" }));
+      });
+
+      it("rejects a re-broadcast initial frame of a superseded dispatch (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_new",
+          status: "in_progress",
+          rawInput: {
+            sessionID: "ses_child1",
+            description: "Read notes again",
+            prompt: "Re-read the notes",
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes again",
+          type: "status",
+          status: "running",
+        });
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes again",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "still belongs to the resumed run" },
+          },
+        });
+
+        const events = taskEvents(handler);
+        expect(
+          eventsOfKind(events, "task_started").map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_old", "call_new"]);
+        expect(eventsOfKind(events, "task_ended")).toHaveLength(1);
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_new",
+          ownerSessionId: "ses_root",
+        });
+      });
+
+      it("lets a genuinely later resume reclaim a child after rejecting a stale dispatch (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_new",
+          status: "in_progress",
+          rawInput: {
+            sessionID: "ses_child1",
+            description: "Read notes again",
+            prompt: "Re-read the notes",
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes again",
+          type: "status",
+          status: "running",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_newer",
+          status: "in_progress",
+          rawInput: {
+            sessionID: "ses_child1",
+            description: "Read notes once more",
+            prompt: "Read the notes once more",
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes once more",
+          type: "status",
+          status: "running",
+        });
+
+        const events = taskEvents(handler);
+        expect(
+          eventsOfKind(events, "task_started").map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_old", "call_new", "call_newer"]);
+        expect(eventsOfKind(events, "task_ended")).toHaveLength(2);
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_newer",
+          ownerSessionId: "ses_root",
+        });
+      });
+
+      it("lets authoritative metadata correct a provisional title match made by a later call (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "other",
+          status: "in_progress",
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_new",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "running",
+        });
+
+        const events = taskEvents(handler);
+        expect(
+          eventsOfKind(events, "task_started").map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_new", "call_old"]);
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_old",
+          ownerSessionId: "ses_root",
+        });
+      });
+
+      it("rejects a different owner session claiming a started authoritative child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_other",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "running",
+        });
+
+        expect(
+          eventsOfKind(taskEvents(first), "task_started").map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_old"]);
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_old",
+          ownerSessionId: "ses_root",
         });
       });
 

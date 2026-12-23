@@ -142,6 +142,7 @@ interface ChildTaskMapping {
   toolCallId: string;
   ownerSessionId: SessionId;
   authoritative?: boolean;
+  dispatchOrdinal?: number;
 }
 
 interface ResolvedChildTaskMapping {
@@ -204,6 +205,12 @@ export class AcpBackendProcess implements BackendProcess {
     SessionId,
     Map<string, ChildTaskDispatchMetadata>
   >();
+  // An authoritative child mapping records the dispatch order of its owning tool call. A child that
+  // already started under a later authoritative call must not be pulled back by a re-emitted older
+  // dispatch frame, while a genuinely later call can still take over.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private readonly childCallOrdinalsBySession = new Map<SessionId, Map<string, number>>();
+  private childCallOrdinalSequence = 0;
   private static readonly CHILD_DESCRIPTION_QUEUE_LIMIT = 64;
 
   constructor(
@@ -258,6 +265,8 @@ export class AcpBackendProcess implements BackendProcess {
       this.retiredChildRoutingSessionIds.clear();
       this.recordedChildDescriptionCalls.clear();
       this.childTaskMetadataByCall.clear();
+      this.childCallOrdinalsBySession.clear();
+      this.childCallOrdinalSequence = 0;
       for (const fn of this.exitListeners) {
         try {
           fn();
@@ -844,6 +853,8 @@ export class AcpBackendProcess implements BackendProcess {
     this.retiredChildRoutingSessionIds.clear();
     this.recordedChildDescriptionCalls.clear();
     this.childTaskMetadataByCall.clear();
+    this.childCallOrdinalsBySession.clear();
+    this.childCallOrdinalSequence = 0;
     if (this.process) {
       try {
         await this.process.shutdown();
@@ -1019,6 +1030,49 @@ export class AcpBackendProcess implements BackendProcess {
     }
     this.recordedChildDescriptionCalls.delete(sessionId);
     this.childTaskMetadataByCall.delete(sessionId);
+    this.childCallOrdinalsBySession.delete(sessionId);
+  }
+
+  // Every owner-scoped tool call receives one ordinal when first observed. Later frames of that
+  // call, including a re-broadcast initial snapshot, keep the original ordinal.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private assignChildCallOrdinal(sessionId: SessionId, toolCallId: string): number {
+    let ordinals = this.childCallOrdinalsBySession.get(sessionId);
+    if (!ordinals) {
+      ordinals = new Map();
+      this.childCallOrdinalsBySession.set(sessionId, ordinals);
+    }
+    let ordinal = ordinals.get(toolCallId);
+    if (ordinal === undefined) {
+      ordinal = ++this.childCallOrdinalSequence;
+      ordinals.set(toolCallId, ordinal);
+    }
+    return ordinal;
+  }
+
+  // A re-emitted authoritative frame from an older owner-scoped call must not move a child that
+  // already started under a later authoritative mapping. Provisional title mappings have no
+  // dispatch ordinal and remain correctable by any authoritative metadata.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private isSupersededChildRebind(
+    childSessionId: string,
+    ownerSessionId: SessionId,
+    toolCallId: string,
+    dispatchOrdinal: number
+  ): boolean {
+    const existing = this.childTaskBySessionId.get(childSessionId);
+    if (!existing?.authoritative || existing.toolCallId === toolCallId) {
+      return false;
+    }
+    if (this.startedChildTaskBySessionId.get(childSessionId) !== existing.toolCallId) {
+      return false;
+    }
+    if (existing.ownerSessionId !== ownerSessionId) {
+      return true;
+    }
+    return (
+      typeof existing.dispatchOrdinal === "number" && existing.dispatchOrdinal > dispatchOrdinal
+    );
   }
 
   // The latest dispatching call owns a resumed child so its frames stay on the current Task card.
@@ -1031,6 +1085,7 @@ export class AcpBackendProcess implements BackendProcess {
     if (kind !== "tool_call" && kind !== "tool_call_update") return;
     const toolCallId = (update as { toolCallId?: unknown }).toolCallId;
     if (typeof toolCallId !== "string" || toolCallId.length === 0) return;
+    const dispatchOrdinal = this.assignChildCallOrdinal(sessionId, toolCallId);
     const rawInput = update.rawInput as {
       description?: unknown;
       prompt?: unknown;
@@ -1056,13 +1111,16 @@ export class AcpBackendProcess implements BackendProcess {
     const failed = isFailedToolUpdate(update);
 
     if (boundSessionId) {
-      this.childTaskBySessionId.set(boundSessionId, {
-        toolCallId,
-        ownerSessionId: sessionId,
-        authoritative: true,
-      });
-      this.discardQueuedChildDescription(sessionId, toolCallId);
-      this.flushUnresolvedChildUpdates(boundSessionId);
+      if (!this.isSupersededChildRebind(boundSessionId, sessionId, toolCallId, dispatchOrdinal)) {
+        this.childTaskBySessionId.set(boundSessionId, {
+          toolCallId,
+          ownerSessionId: sessionId,
+          authoritative: true,
+          dispatchOrdinal,
+        });
+        this.discardQueuedChildDescription(sessionId, toolCallId);
+        this.flushUnresolvedChildUpdates(boundSessionId);
+      }
     } else if (failed) {
       // A dispatch that failed before it ever named its child keeps no title-queue entry, whether
       // the failure lands on its initial frame or a later update: the dead call's description beside
