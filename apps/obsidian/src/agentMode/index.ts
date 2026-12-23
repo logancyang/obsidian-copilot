@@ -226,6 +226,7 @@ function spawnModelConfigKey(
         model.info.modalities,
         model.info.toolCall,
         model.info.limits?.context,
+        model.info.userContextWindow,
       ])
     )
     .sort()

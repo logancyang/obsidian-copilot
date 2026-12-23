@@ -1,4 +1,4 @@
-import { formatContextWindow, formatReleaseDate } from "./formatModelMetadata";
+import { formatContextWindow, formatReleaseDate, parseContextWindow } from "./formatModelMetadata";
 
 describe("formatModelMetadata", () => {
   describe("formatContextWindow()", () => {
@@ -22,6 +22,32 @@ describe("formatModelMetadata", () => {
       expect(formatContextWindow(1_500_000)).toBe("1.5M");
       expect(formatContextWindow(2_000_000)).toBe("2M");
     });
+  });
+
+  describe("parseContextWindow()", () => {
+    it.each([
+      ["128000", 128000],
+      ["128,000", 128000],
+      ["128k", 128000],
+      [" 128 K ", 128000],
+      ["1.5M", 1500000],
+    ])(
+      "https://github.com/logancyang/obsidian-copilot/issues/5014 reads %s as %d tokens",
+      (text, tokens) => {
+        expect(parseContextWindow(text)).toBe(tokens);
+      }
+    );
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 reads a blank field as no context window set", () => {
+      expect(parseContextWindow("  ")).toBeUndefined();
+    });
+
+    it.each(["big", "-5", "0", "k", "128"])(
+      "https://github.com/logancyang/obsidian-copilot/issues/5014 rejects %s, which is no usable size in tokens",
+      (text) => {
+        expect(parseContextWindow(text)).toBeNull();
+      }
+    );
   });
 
   describe("formatReleaseDate()", () => {
