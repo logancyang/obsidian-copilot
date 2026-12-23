@@ -1,5 +1,9 @@
 import { mockTFile, mockTFolder } from "@/__tests__/mockObsidian";
-import { listMarkdownFiles, patchFrontmatter } from "@/utils/vaultAdapterUtils";
+import {
+  isMovedAgentChatFile,
+  listMarkdownFiles,
+  patchFrontmatter,
+} from "@/utils/vaultAdapterUtils";
 import type { App, TFile } from "obsidian";
 
 function makeNoteApp(note: TFile, frontmatter: Record<string, unknown>) {
@@ -47,6 +51,70 @@ describe("vaultAdapterUtils", () => {
       const app = { vault: { getAbstractFileByPath: () => null } } as unknown as App;
 
       expect(listMarkdownFiles(app, "copilot/copilot-conversations")).toEqual([]);
+    });
+  });
+
+  describe("isMovedAgentChatFile()", () => {
+    function makeApp(
+      file: TFile,
+      cache: unknown,
+      contents = ""
+    ): App & { vault: { adapter: { read: jest.Mock } } } {
+      return {
+        metadataCache: { getFileCache: jest.fn(() => cache) },
+        vault: { adapter: { read: jest.fn(async () => contents) } },
+      } as unknown as App & { vault: { adapter: { read: jest.Mock } } };
+    }
+
+    it("reads uncached typed frontmatter (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const file = mockTFile({ path: "archive/chat.md" });
+      const app = makeApp(
+        file,
+        null,
+        ["---", "mode: agent", "backendId: claude", "---", "Conversation"].join("\n")
+      );
+
+      await expect(isMovedAgentChatFile(app, file, "copilot/conversations")).resolves.toBe(true);
+      expect(app.vault.adapter.read).toHaveBeenCalledWith(file.path);
+    });
+
+    it("rejects an uncached non-string agent id (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const file = mockTFile({ path: "archive/chat.md" });
+      const app = makeApp(
+        file,
+        null,
+        ["---", "mode: agent", "backendId: 42", "---", "Conversation"].join("\n")
+      );
+
+      await expect(isMovedAgentChatFile(app, file, "copilot/conversations")).resolves.toBe(false);
+    });
+
+    it("does not read a cached note that has no frontmatter (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const file = mockTFile({ path: "archive/ordinary.md" });
+      const app = makeApp(file, {});
+
+      await expect(isMovedAgentChatFile(app, file, "copilot/conversations")).resolves.toBe(false);
+      expect(app.vault.adapter.read).not.toHaveBeenCalled();
+    });
+
+    it("leaves a copied conversations folder out (https://github.com/Brevilabs/obsidian-copilot-private/issues/940)", async () => {
+      const file = mockTFile({ path: "copilot/copilot-conversations-backup/chat.md" });
+      const app = makeApp(file, { frontmatter: { mode: "agent", backendId: "claude" } });
+
+      await expect(isMovedAgentChatFile(app, file, "copilot/copilot-conversations")).resolves.toBe(
+        false
+      );
+      expect(app.vault.adapter.read).not.toHaveBeenCalled();
+    });
+
+    it("accepts a same-prefix note outside a sibling folder (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const file = mockTFile({ path: "copilot/copilot-conversations-archive.md" });
+      const app = makeApp(file, { frontmatter: { mode: "agent", backendId: "claude" } });
+
+      await expect(isMovedAgentChatFile(app, file, "copilot/copilot-conversations")).resolves.toBe(
+        true
+      );
+      expect(app.vault.adapter.read).not.toHaveBeenCalled();
     });
   });
 

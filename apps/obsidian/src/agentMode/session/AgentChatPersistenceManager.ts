@@ -16,7 +16,7 @@ import {
   type MessageContext,
   type QuoteContext,
 } from "@/types/message";
-import { basename } from "@/utils/pathUtils";
+import { basename, joinPosix } from "@/utils/pathUtils";
 import {
   ensureFolderExists,
   formatDateTime,
@@ -25,6 +25,7 @@ import {
 } from "@/utils";
 import {
   isFileAlreadyExistsError,
+  isMovedAgentChatFile,
   isNameTooLongError,
   listMarkdownFiles,
   patchFrontmatter,
@@ -32,7 +33,6 @@ import {
 } from "@/utils/vaultAdapterUtils";
 import { formatChatNoteMessage } from "@/utils/chatHistoryUtils";
 import { isRecord } from "@/utils/obsidianInternals";
-import { joinPosix } from "@/utils/pathUtils";
 import { getVaultBase } from "@/utils/vaultPath";
 import { parseYaml, TFile, type App } from "obsidian";
 import {
@@ -453,8 +453,15 @@ export class AgentChatPersistenceManager {
   }
 
   async getAgentChatHistoryFiles(): Promise<TFile[]> {
-    const files = listMarkdownFiles(this.app, getEffectiveConversationsFolder());
-    return files.filter((file) => file.basename.startsWith(AGENT_FILENAME_PREFIX));
+    const folder = getEffectiveConversationsFolder();
+    const inFolder = listMarkdownFiles(this.app, folder).filter((file) =>
+      file.basename.startsWith(AGENT_FILENAME_PREFIX)
+    );
+    const moved: TFile[] = [];
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (await isMovedAgentChatFile(this.app, file, folder)) moved.push(file);
+    }
+    return [...inFolder, ...moved];
   }
 
   async updateTopic(fileId: string, newTopic: string): Promise<void> {
