@@ -2372,11 +2372,32 @@ describe("AcpBackendProcess", () => {
         await backend.newSession({ cwd: "/vault" });
         const recover = jest.fn();
         backend.setUnhealthyHandler(recover);
+        // A started child must survive a healthy probe untouched: the service-death sweep only
+        // runs on the confirmed-dead branch.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(1);
         const failure = serviceFailure();
         mockNewSession.mockRejectedValueOnce(failure);
 
         await expect(backend.newSession({ cwd: "/missing" })).rejects.toBe(failure);
         expect(recover).not.toHaveBeenCalled();
+        expect(eventsOfKind(taskEvents(handler), "task_ended")).toHaveLength(0);
       });
 
       it("https://github.com/anomalyco/opencode/issues/51716 rethrows internal errors without probing when the agent cannot list sessions", async () => {
@@ -2982,6 +3003,298 @@ describe("AcpBackendProcess", () => {
           }),
         });
         expect(recover).not.toHaveBeenCalled();
+      });
+
+      it("settles a started child as failed when the service-death sweep finds the internal service confirmed dead (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const recover = jest.fn();
+        backend.setUnhealthyHandler(recover);
+        const send = parentSend(backend);
+
+        // A dispatch carrying description and prompt queues the child's title; the title-paired
+        // status frame starts the card. Child frames alone do not: without the queue entry they
+        // buffer unresolved.
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        // Wedge precondition: the card is started and nothing has settled it.
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(1);
+        expect(started[0].update).toMatchObject({ taskId: "ses_child1", kind: "subagent" });
+        expect(eventsOfKind(taskEvents(handler), "task_ended")).toHaveLength(0);
+        expect(childRoutingRecords(backend, "ses_root", "ses_child1").started).toBe(true);
+
+        // Persistent rejections: the prompt dies with the internal-service error and the probe
+        // confirms the service is dead.
+        promptMock(backend).mockRejectedValue(serviceFailure());
+        mockListSessions.mockRejectedValue(serviceFailure());
+
+        await expect(promptTurn(backend)).resolves.toMatchObject({
+          error: new Error("opencode's internal service stopped. Please try again."),
+        });
+
+        // The sweep settles the un-settleable card as failed before the restart is requested.
+        expect(eventsOfKind(taskEvents(handler), "task_ended")).toEqual([
+          {
+            sessionId: "ses_root",
+            update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "failed" },
+          },
+        ]);
+        expect(recover).toHaveBeenCalledTimes(1);
+        const records = childRoutingRecords(backend, "ses_root", "ses_child1");
+        expect(records.started).toBe(true);
+        expect(records.ended).toBe(true);
+      });
+
+      it("settles a started child exactly once when the service-death sweep runs twice (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const recover = jest.fn();
+        backend.setUnhealthyHandler(recover);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        // The probe must keep failing: a persistent rejection re-enters the dead branch on the
+        // second hit, so the second sweep genuinely runs against the ended mark.
+        promptMock(backend).mockRejectedValue(serviceFailure());
+        mockListSessions.mockRejectedValue(serviceFailure());
+
+        await expect(promptTurn(backend)).resolves.toMatchObject({
+          error: new Error("opencode's internal service stopped. Please try again."),
+        });
+        expect(recover).toHaveBeenCalledTimes(1);
+
+        // hasServedSession never resets within an instance. In production the second hit queues
+        // a second restart (the manager's existing reason-concatenation machinery); the ACP-level
+        // probe just counts the recovery requests, and the card must not settle twice.
+        await expect(promptTurn(backend)).resolves.toMatchObject({
+          error: new Error("opencode's internal service stopped. Please try again."),
+        });
+        expect(recover).toHaveBeenCalledTimes(2);
+
+        const ended = eventsOfKind(taskEvents(handler), "task_ended");
+        expect(ended).toHaveLength(1);
+        expect(ended[0].update).toMatchObject({ taskId: "ses_child1", status: "failed" });
+        expect(childRoutingRecords(backend, "ses_root", "ses_child1").ended).toBe(true);
+      });
+
+      it("emits no second task_ended for a late child terminal after the service-death sweep and still delivers late content to the settled card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const recover = jest.fn();
+        backend.setUnhealthyHandler(recover);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+
+        promptMock(backend).mockRejectedValue(serviceFailure());
+        mockListSessions.mockRejectedValue(serviceFailure());
+        await expect(promptTurn(backend)).resolves.toMatchObject({
+          error: new Error("opencode's internal service stopped. Please try again."),
+        });
+
+        // The sweep settled the card exactly once.
+        expect(eventsOfKind(taskEvents(handler), "task_ended")).toHaveLength(1);
+
+        // A late terminal status changes nothing: the first terminal (the sweep's failed) stands.
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+        const ended = eventsOfKind(taskEvents(handler), "task_ended");
+        expect(ended).toHaveLength(1);
+        expect(ended[0].update).toMatchObject({ status: "failed" });
+
+        // Late non-terminal content remains deliverable to the settled card.
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "late chunk" },
+          },
+        });
+        const delivered = taskEvents(handler).filter((event) => event.taskToolCallId !== undefined);
+        expect(delivered).toHaveLength(1);
+        expect(delivered[0]).toEqual(expect.objectContaining({ taskToolCallId: "call_A" }));
+      });
+
+      it("isolates a throwing owner handler so the service-death sweep still settles the remaining children (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn((event: SessionEvent) => {
+          const update = event.update as { sessionUpdate?: string; taskId?: string };
+          if (update.sessionUpdate === "task_ended" && update.taskId === "ses_child1") {
+            throw new Error("owner handler exploded");
+          }
+        });
+        backend.registerSessionHandler("ses_root", handler);
+        const recover = jest.fn();
+        backend.setUnhealthyHandler(recover);
+        const send = parentSend(backend);
+        jest.mocked(logWarn).mockClear();
+
+        // Two children under distinct titles: unique pairing needs distinct descriptions.
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: { description: "Write notes", prompt: "Write the notes" },
+          status: "in_progress",
+        });
+        await childFrames(
+          {
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+          {
+            childSessionId: "ses_child2",
+            title: "Write notes",
+            type: "status",
+            status: "created",
+          }
+        );
+
+        promptMock(backend).mockRejectedValue(serviceFailure());
+        mockListSessions.mockRejectedValue(serviceFailure());
+        await expect(promptTurn(backend)).resolves.toMatchObject({
+          error: new Error("opencode's internal service stopped. Please try again."),
+        });
+
+        // The throw is isolated per item: the recovery request and the clean error stand, the
+        // remaining child settles, and the throwing child's failed settlement skipped its
+        // ended-mark add (the add follows the emit inside settleChildTaskEnd), leaving the
+        // retry window open for a false-death recovery.
+        expect(recover).toHaveBeenCalledTimes(1);
+        expect(childRoutingRecords(backend, "ses_root", "ses_child2").ended).toBe(true);
+        const records1 = childRoutingRecords(backend, "ses_root", "ses_child1");
+        expect(records1.ended).toBe(false);
+        expect(records1.started).toBe(true);
+        expect(jest.mocked(logWarn)).toHaveBeenCalledTimes(1);
+        expect(jest.mocked(logWarn)).toHaveBeenCalledWith(
+          expect.stringContaining("ses_child1"),
+          expect.any(Error)
+        );
+      });
+
+      it("skips a started-without-mapping child during the service-death sweep, a documented residual gap rather than a coverage claim (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const recover = jest.fn();
+        backend.setUnhealthyHandler(recover);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+
+        // A provisional (title-paired) mapping started under ses_root's call.
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(1);
+
+        // A different owner session addresses the started child: the provisional mapping is
+        // correctable, the displaced routing is remembered, and the mapping re-points.
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+
+        // The new call fails before starting: the takeover is declined, the hand-back is invalid
+        // (the displaced owner differs), and the mapping plus displaced record are deleted while
+        // the started record is kept. Documented residual: cross-owner provisional displacement
+        // can leave a started child with no mapping. The sweep skips it rather than guessing an
+        // owner; this test pins the skip, NOT a coverage claim that the residual cannot arise.
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B",
+          status: "failed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        const records = childRoutingRecords(backend, "ses_root", "ses_child1");
+        expect(records.mapping).toBe(false);
+        expect(records.started).toBe(true);
+
+        promptMock(backend).mockRejectedValue(serviceFailure());
+        mockListSessions.mockRejectedValue(serviceFailure());
+        await expect(promptTurn(backend)).resolves.toMatchObject({
+          error: new Error("opencode's internal service stopped. Please try again."),
+        });
+
+        // The sweep continues past the skip: recovery still fires with the clean error, and no
+        // task_ended lands on either handler.
+        expect(recover).toHaveBeenCalledTimes(1);
+        expect(eventsOfKind(taskEvents(first), "task_ended")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
       });
 
       it("https://github.com/logancyang/obsidian-copilot/issues/4483 marks an internal error the agent answers a prompt with as the agent's own report", async () => {

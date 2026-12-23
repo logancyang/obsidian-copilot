@@ -896,6 +896,35 @@ export class AcpBackendProcess implements BackendProcess {
         `${this.backend.displayName}'s internal service failed to start. Check the Copilot log for its error.`
       );
     }
+    // A confirmed-dead service leaves every started child un-settleable through its own path: no
+    // final per-tool update will arrive and the turn's end skips tasks with a taskId. Settle each
+    // started child as failed before the restart is requested, so no card is left running with
+    // nothing that can end it. Process-wide scope: service death is process-wide, and the restart
+    // replaces this process. The started record is a superset of the tasks that exist; descendant
+    // residue settles as a harmless no-op.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    for (const [childSessionId] of this.startedChildTaskBySessionId) {
+      const mapping = this.childTaskBySessionId.get(childSessionId);
+      // A started child whose mapping was deleted (an invalid cross-owner hand-back) has no owner
+      // to settle on: a documented residual gap, skipped rather than guessed at.
+      if (!mapping) continue;
+      const ownerSessionId = mapping.ownerSessionId;
+      const handler = this.domainHandlers.get(ownerSessionId);
+      // Same guard convention as settleStartedDescendantsOnParentFailure.
+      if (!handler) continue;
+      // Isolate each settlement like flushUnresolvedChildUpdates: one throwing owner handler must
+      // not skip the remaining children or swallow the recovery request and clean error below.
+      // The ended-mark add inside settleChildTaskEnd follows the emit, so a throwing child stays
+      // unsettled and a false-death recovery can still settle it on retry.
+      try {
+        this.settleChildTaskEnd(handler, ownerSessionId, childSessionId, "failed");
+      } catch (e) {
+        logWarn(
+          `[AgentMode] failed to settle child session ${childSessionId} while the internal service stopped`,
+          e
+        );
+      }
+    }
     this.unhealthyHandler?.();
     return new Error(`${this.backend.displayName}'s internal service stopped. Please try again.`);
   }
