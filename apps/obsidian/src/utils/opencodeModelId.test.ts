@@ -1,4 +1,4 @@
-import { isOpencodeZenWireId } from "@/utils/opencodeModelId";
+import { isOpencodeLocalProviderId, isOpencodeZenWireId } from "@/utils/opencodeModelId";
 
 describe("opencodeModelId", () => {
   describe("isOpencodeZenWireId()", () => {
@@ -10,6 +10,17 @@ describe("opencodeModelId", () => {
       ["opencode-zen/x", false],
     ])("classifies %s as Zen: %s", (id, expected) => {
       expect(isOpencodeZenWireId(id)).toBe(expected);
+    });
+  });
+
+  describe("isOpencodeLocalProviderId()", () => {
+    it.each([
+      ["lmstudio", true],
+      ["ollama", true],
+      ["opencode", false],
+      ["anthropic", false],
+    ])("classifies %s as a local server: %s", (id, expected) => {
+      expect(isOpencodeLocalProviderId(id)).toBe(expected);
     });
   });
 });
