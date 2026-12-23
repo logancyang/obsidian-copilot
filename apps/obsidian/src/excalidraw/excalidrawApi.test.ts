@@ -5,6 +5,7 @@ import { activeDrawingSelection, getExcalidrawApi } from "./excalidrawApi";
 const ISSUE_787 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/787";
 const ISSUE_792 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/792";
 const ISSUE_794 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/794";
+const ISSUE_4827 = "https://github.com/logancyang/obsidian-copilot/issues/4827";
 const FLOW = "Drawings/Flow.excalidraw.md";
 const ELEMENTS = [{ id: "box1", type: "rectangle", x: 0, y: 0, width: 10, height: 10 }];
 
@@ -36,6 +37,10 @@ function fakeEa() {
   };
   const fresh = {
     createPNGBase64: jest.fn().mockResolvedValue("data:image/png;base64,iVBORw0KGgo="),
+    getBoundingBox: jest.fn((shapes: Array<{ width: number; height: number }>) => ({
+      width: Math.max(0, ...shapes.map((e) => e.width)),
+      height: Math.max(0, ...shapes.map((e) => e.height)),
+    })),
     getViewElements: jest.fn().mockReturnValue([
       { id: "box1", type: "rectangle" },
       { id: "box2", type: "rectangle" },
@@ -191,10 +196,25 @@ describe("excalidrawApi", () => {
     it("renders with a fresh plugin API at scale 1, returns bare base64 and releases the API", async () => {
       const { ea, fresh } = fakeEa();
 
-      expect(await getExcalidrawApi(appWith(ea))!.renderPng(FLOW)).toBe("iVBORw0KGgo=");
+      expect(await getExcalidrawApi(appWith(ea))!.renderPng(FLOW, ELEMENTS)).toBe("iVBORw0KGgo=");
       expect(fresh.createPNGBase64).toHaveBeenCalledWith(FLOW, 1);
       expect(fresh.destroy).toHaveBeenCalled();
     });
+
+    it.each([
+      { size: "2000x2000", width: 2000, height: 2000, scale: 1 },
+      { size: "16000x10000", width: 16000, height: 10000, scale: 0.158 },
+      { size: "5000x60300", width: 5000, height: 60300, scale: 0.115 },
+    ])(
+      `${ISSUE_4827} renders a $size drawing at scale $scale so the picture stays within 4 megapixels`,
+      async ({ width, height, scale }) => {
+        const { ea, fresh } = fakeEa();
+
+        await getExcalidrawApi(appWith(ea))!.renderPng(FLOW, [{ ...ELEMENTS[0], width, height }]);
+
+        expect(fresh.createPNGBase64).toHaveBeenCalledWith(FLOW, expect.closeTo(scale, 3));
+      }
+    );
 
     it("sends requests to the plugin's executeCLI with a vault-relative path", async () => {
       const { ea } = fakeEa();
