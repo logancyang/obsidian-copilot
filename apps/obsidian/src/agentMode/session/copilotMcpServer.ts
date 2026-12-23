@@ -258,6 +258,7 @@ export function createCopilotMcpServer(
         get readOnlyToolNames() {
           return listReadOnlyToolNames();
         },
+        ownToolNames: hostedTools.map(({ definition }) => definition.name),
         promptHints: promptHintsFor(hostedTools, isToolOn, listing),
       });
     },

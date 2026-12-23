@@ -156,7 +156,12 @@ export class OpencodeBackend implements AcpBackend {
         // ACP-added MCP servers need the same direct-call policy even with a user's custom configuration.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/875
         const plugins = (overriddenConfig.plugins as OpencodeConfig["plugins"]) ?? [];
-        overriddenConfig.plugins = [...new Set([...plugins, pluginDir])];
+        overriddenConfig.plugins = [
+          ...plugins.filter(
+            (plugin) => (typeof plugin === "string" ? plugin : plugin.package) !== pluginDir
+          ),
+          copilotPluginEntry(pluginDir, copilotMcpServer),
+        ];
       }
       if (copilotMcpServer) {
         const mcp = (overriddenConfig.mcp as OpencodeConfig["mcp"]) ?? {};
@@ -301,6 +306,24 @@ function withCopilotMcpServer(
         headers: { ...server.headers },
       },
     },
+  };
+}
+
+// OpenCode's name for a tool is `<server>_<tool>` with other characters than [A-Za-z0-9_-] as `_`.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/862
+function opencodeToolName(copilotTool: string): string {
+  return `${COPILOT_MCP_SERVER_NAME}_${copilotTool.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+}
+
+// A model that can't see a Copilot tool such as miyo_search calls it anyway and is refused, so only connector tools load on demand.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1181
+function copilotPluginEntry(
+  pluginDir: string,
+  server: AgentMcpServer | null | undefined
+): NonNullable<OpencodeConfig["plugins"]>[number] {
+  return {
+    package: pluginDir,
+    options: { alwaysLoadedTools: (server?.ownToolNames ?? []).map(opencodeToolName) },
   };
 }
 
@@ -505,7 +528,10 @@ export async function buildOpencodeConfig(
     // gains `max`) and merges them over configured variants, which cannot be
     // disabled individually. Only published levels are trusted, so drop it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/557
-    plugins: ["-opencode.variant", ...(copilotPluginDir ? [copilotPluginDir] : [])],
+    plugins: [
+      "-opencode.variant",
+      ...(copilotPluginDir ? [copilotPluginEntry(copilotPluginDir, copilotMcpServer)] : []),
+    ],
     // Without a configured provider, native web search asks the user to pick
     // one through OpenCode's form service, and OpenCode's ACP bridge cancels
     // every form, so each search ends as "Web search cancelled". "random" is
@@ -531,12 +557,11 @@ export async function buildOpencodeConfig(
           ...(selfHost ? [] : [{ action: "websearch", resource: "*", effect: "ask" } as const]),
           // OpenCode runs MCP tools without asking, even from its execute tool, so the ask-first
           // agent asks before every Copilot tool not marked read-only, as Claude and Codex do.
-          // Its action for a tool is `<server>_<tool>` with other characters than [A-Za-z0-9_-] as `_`.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/862
           { action: `${COPILOT_MCP_SERVER_NAME}_*`, resource: "*", effect: "ask" },
           ...readOnlyCopilotTools.map(
             (name): PermissionRule => ({
-              action: `${COPILOT_MCP_SERVER_NAME}_${name.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+              action: opencodeToolName(name),
               resource: "*",
               effect: "allow",
             })

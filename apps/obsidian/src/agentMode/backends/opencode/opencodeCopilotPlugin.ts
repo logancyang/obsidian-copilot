@@ -1,7 +1,14 @@
+import { COPILOT_MCP_SERVER_NAME } from "@/agentMode/session/copilotMcpServer";
 import { logWarn } from "@/logger";
 import { requireNodeModule } from "@/utils/desktopRuntime";
 import { opencodeManagedDataDir } from "./OpencodeBinaryManager";
 import { COPILOT_PLUS_OPENCODE_PROVIDER_ID } from "./opencodeModelResolve";
+
+export const FIND_TOOLS_NAME = "find_tools";
+
+// A connector with 200 tools filled a chat's context before its first message, while a few connectors cost little and are worth having in view from the start.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1181
+export const LOAD_ON_DEMAND_CHARS = 40_000;
 
 // A Copilot Plus model's output cap cut off a skill's one huge write, and an agent stopped to ask after one blocked step instead of finishing the job; other agents and models keep their skills' write instructions. https://github.com/Brevilabs/obsidian-copilot-private/issues/739 https://github.com/Brevilabs/obsidian-copilot-private/issues/741
 export const COPILOT_PLUS_STEP_FAILURE_POLICY = `Write at most 200 lines per write/edit, even if a skill says otherwise. If a step is cut off, blocked or fails, finish without asking: redo cut-off steps smaller; skip blocked content, noting it.`;
@@ -15,6 +22,9 @@ export const COPILOT_PLUS_STEP_FAILURE_POLICY = `Write at most 200 lines per wri
 // the tool's result, because OpenCode names the file only milliseconds before writing it.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/687
 // MCP tools need independent names and approvals instead of an execute wrapper. https://github.com/Brevilabs/obsidian-copilot-private/issues/875
+// Past a size limit they load on demand: a chat gets the ones its searches found or its agent already called, read from the chat's own messages so a restored chat keeps them.
+// OpenCode sizes a chat from its registered tools before any plugin sees the request, and compacted a chat on its first message, so a tool no chat has loaded is registered without its definition.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1181
 export const OPENCODE_COPILOT_PLUGIN_SOURCE = `"use strict";
 const fs = require("fs");
 const path = require("path");
@@ -96,6 +106,121 @@ function addPlusStepFailurePolicy(event) {
   event.system.push({ type: "text", text: ${JSON.stringify(COPILOT_PLUS_STEP_FAILURE_POLICY)} });
 }
 
+const FIND_TOOLS = ${JSON.stringify(FIND_TOOLS_NAME)};
+const MAX_FOUND = 15;
+
+function wordsOf(text) {
+  const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return new Set(words.map((word) => word.replace(/ies$/, "y").replace(/s$/, "")));
+}
+
+function rankTools(tools, query) {
+  const docs = tools.map((tool) => ({
+    tool,
+    name: wordsOf(tool.id),
+    description: wordsOf(tool.description),
+  }));
+  const weigh = (doc, word) => (doc.name.has(word) ? 3 : doc.description.has(word) ? 1 : 0);
+  const terms = [...wordsOf(query)].map((word) => {
+    const matches = docs.filter((doc) => weigh(doc, word) > 0).length;
+    return { word, rarity: Math.log(1 + docs.length / (1 + matches)) };
+  });
+  return docs
+    .map((doc) => ({
+      tool: doc.tool,
+      score: terms.reduce((sum, { word, rarity }) => sum + weigh(doc, word) * rarity, 0),
+    }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_FOUND)
+    .map(({ tool }) => tool);
+}
+
+const foundLine = (name) => "- " + name + ":";
+
+function loadOnDemand(ctx) {
+  const alwaysLoaded = new Set(ctx.options?.alwaysLoadedTools);
+  const inUse = new Set();
+  const offeredBySession = new Map();
+  let deferrable = new Map();
+
+  const findTools = {
+    name: FIND_TOOLS,
+    options: { codemode: false },
+    description: "Load tools from the user's connected services.",
+    input: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "The service, action and subject, such as 'calendar create event'" },
+      },
+      required: ["query"],
+    },
+    execute: async ({ query }, { sessionID }) => {
+      const offered = (offeredBySession.get(sessionID) ?? []).flatMap((id) => deferrable.get(id) ?? []);
+      const lines = rankTools(offered, query).map(
+        ({ id, description }) => foundLine(id) + " " + description.split(/\\.\\s|\\n/)[0]
+      );
+      return {
+        content: lines.length > 0
+          ? "These tools are now in your tool list. Call them directly by name, not through execute. Search again for anything missing:\\n" + lines.join("\\n")
+          : "No matching tools. Try other words, such as the service name.",
+      };
+    },
+  };
+
+  function loadedIds(messages, offered) {
+    const called = new Set();
+    let found = "";
+    for (const part of messages.flatMap((message) => message.content)) {
+      if (part.type === "tool-call") called.add(part.name);
+      if (part.type === "tool-result" && part.name === FIND_TOOLS) found += JSON.stringify(part.result);
+    }
+    return offered.filter((id) =>
+      called.has(id) || called.has(deferrable.get(id).name) || found.includes(foundLine(id))
+    );
+  }
+
+  return {
+    register: (editor) => {
+      deferrable = new Map();
+      const tools = editor.list().filter(({ id, options }) =>
+        options?.namespace && options.codemode === false && !alwaysLoaded.has(id)
+      );
+      const size = tools.reduce((sum, { description, input }) => sum + description.length + JSON.stringify(input).length, 0);
+      if (size <= ${LOAD_ON_DEMAND_CHARS}) return;
+      editor.add(findTools);
+      for (const { id, name, options, description, input } of tools) {
+        const service = options.namespace === ${JSON.stringify(COPILOT_MCP_SERVER_NAME)} ? name.split("_")[0] : options.namespace;
+        deferrable.set(id, { id, name, service, description, input });
+        if (inUse.has(id)) continue;
+        editor.update(id, (tool) => {
+          tool.description = "";
+          tool.input = { type: "object" };
+        });
+      }
+    },
+    apply: async ({ sessionID, messages, tools }) => {
+      const offered = Object.keys(tools).filter((id) => deferrable.has(id));
+      if (offered.length === 0) return;
+      offeredBySession.set(sessionID, offered);
+      const loaded = tools[FIND_TOOLS] ? loadedIds(messages, offered) : offered;
+      for (const id of offered) delete tools[id];
+      for (const id of loaded) {
+        const { description, input } = deferrable.get(id);
+        tools[id] = { description, input: structuredClone(input) };
+      }
+      if (tools[FIND_TOOLS]) {
+        const services = [...new Set(offered.map((id) => deferrable.get(id).service))].join(", ");
+        tools[FIND_TOOLS].description = "Load tools from the user's connected services before using them. Connected: " + services + ". Whenever a request could involve data in these services, call this first, even if the user does not name the service. Matching tools are added to your tool list and called directly by name. The execute tool cannot reach them.";
+      }
+      const newlyUsed = loaded.filter((id) => !inUse.has(id));
+      if (newlyUsed.length === 0) return;
+      for (const id of newlyUsed) inUse.add(id);
+      await ctx.tool.reload();
+    },
+  };
+}
+
 module.exports = {
   id: "copilot",
   setup: async (ctx) => {
@@ -104,8 +229,16 @@ module.exports = {
         editor.update(name, (server) => { server.codemode = false; });
       }
     });
+    const onDemand = loadOnDemand(ctx);
+    await ctx.tool.transform(onDemand.register);
+    const shapeRequest = async (event) => {
+      trimRequest(event);
+      try {
+        await onDemand.apply(event);
+      } catch {}
+    };
     for (const hook of ["context", "compaction", "generate"]) {
-      await ctx.session.hook(hook, trimRequest);
+      await ctx.session.hook(hook, shapeRequest);
     }
     await ctx.session.hook("context", addPlusStepFailurePolicy, {
       providerID: ${JSON.stringify(COPILOT_PLUS_OPENCODE_PROVIDER_ID)},

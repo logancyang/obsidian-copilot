@@ -198,6 +198,10 @@ function copilotMcpServer(readOnlyToolNames: readonly string[] = []): AgentMcpSe
   };
 }
 
+function pluginEntry(pluginDir: string, alwaysLoadedTools: readonly string[] = []) {
+  return { package: pluginDir, options: { alwaysLoadedTools } };
+}
+
 const COPILOT_MCP_CONFIG = {
   type: "remote",
   url: "http://127.0.0.1:4100/mcp",
@@ -976,7 +980,22 @@ describe("OpencodeBackend", () => {
 
       expect(cfg.plugins).toEqual([
         "-opencode.variant",
-        "/home/.obsidian-copilot/opencode/plugins/copilot",
+        pluginEntry("/home/.obsidian-copilot/opencode/plugins/copilot"),
+      ]);
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1181 tells the plugin which tools are Copilot's own, by OpenCode's names for them, so they never wait to be found", async () => {
+      const cfg = await buildOpencodeConfig(getSettings(), NO_MODELS_DEPS, "/plugins/copilot", {
+        ...copilotMcpServer(),
+        ownToolNames: ["send_feedback", "miyo.search"],
+      });
+
+      expect(cfg.plugins).toEqual([
+        "-opencode.variant",
+        pluginEntry("/plugins/copilot", [
+          "obsidian-copilot_send_feedback",
+          "obsidian-copilot_miyo_search",
+        ]),
       ]);
     });
 
@@ -1334,7 +1353,7 @@ describe("OpencodeBackend", () => {
           const cfg: GeneratedOpencodeConfig = JSON.parse(
             desc.env.OPENCODE_CONFIG_CONTENT as string
           );
-          expect(cfg.plugins).toEqual(["-opencode.variant", pluginDir]);
+          expect(cfg.plugins).toEqual(["-opencode.variant", pluginEntry(pluginDir)]);
           expect(await fs.promises.readFile(path.join(pluginDir, "index.js"), "utf8")).toBe(
             OPENCODE_COPILOT_PLUGIN_SOURCE
           );
@@ -1347,7 +1366,11 @@ describe("OpencodeBackend", () => {
         const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), "opencode-direct-config-"));
         const pluginDir = path.join(root, "copilot");
         try {
-          for (const plugins of [["custom-plugin"], ["custom-plugin", pluginDir]]) {
+          for (const plugins of [
+            ["custom-plugin"],
+            ["custom-plugin", pluginDir],
+            ["custom-plugin", { package: pluginDir }],
+          ]) {
             setOpencodeSettings({
               binaryPath: "/path/to/opencode",
               envOverrides: {
@@ -1360,7 +1383,7 @@ describe("OpencodeBackend", () => {
             }).buildSpawnDescriptor({ vaultBasePath: "/vault" });
             expect(JSON.parse(desc.env.OPENCODE_CONFIG_CONTENT as string)).toEqual({
               model: "custom",
-              plugins: ["custom-plugin", pluginDir],
+              plugins: ["custom-plugin", pluginEntry(pluginDir)],
             });
           }
         } finally {
