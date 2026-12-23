@@ -216,6 +216,11 @@ export class AcpBackendProcess implements BackendProcess {
   // so the routing is kept for exactly that hand-back.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private readonly displacedChildRoutingBySessionId = new Map<string, ChildTaskMapping>();
+  // Tool calls that already reported failure per owner session. A dead call must not take over
+  // (or retake) a child through a later frame: nothing will ever end the card of a run owned by
+  // a call that has failed, so a child that starts under one is settled at start instead.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private readonly failedChildCallIdsBySession = new Map<SessionId, Set<string>>();
   private static readonly CHILD_DESCRIPTION_QUEUE_LIMIT = 64;
 
   constructor(
@@ -1070,6 +1075,7 @@ export class AcpBackendProcess implements BackendProcess {
     this.recordedChildDescriptionCalls.delete(sessionId);
     this.childTaskMetadataByCall.delete(sessionId);
     this.childCallOrdinalsBySession.delete(sessionId);
+    this.failedChildCallIdsBySession.delete(sessionId);
   }
 
   // Every owner-scoped tool call receives one ordinal when first observed. Later frames of that
@@ -1196,7 +1202,15 @@ export class AcpBackendProcess implements BackendProcess {
           : undefined;
     const failed = isFailedToolUpdate(update);
 
-    if (boundSessionId && !this.declinesFailedChildTakeover(boundSessionId, toolCallId, failed)) {
+    if (boundSessionId && this.failedChildCallIdsBySession.get(sessionId)?.has(toolCallId)) {
+      // A call that has already reported failure is dead for routing: a later in-progress or
+      // re-broadcast frame of it must not re-acquire a live child, and it is not a fresh dispatch
+      // either, so it queues nothing.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+    } else if (
+      boundSessionId &&
+      !this.declinesFailedChildTakeover(boundSessionId, toolCallId, failed)
+    ) {
       if (!this.isSupersededChildRebind(boundSessionId, sessionId, toolCallId, dispatchOrdinal)) {
         this.rememberDisplacedChildRouting(boundSessionId, toolCallId);
         this.childTaskBySessionId.set(boundSessionId, {
@@ -1257,6 +1271,12 @@ export class AcpBackendProcess implements BackendProcess {
     }
 
     if (failed) {
+      let failedCalls = this.failedChildCallIdsBySession.get(sessionId);
+      if (!failedCalls) {
+        failedCalls = new Set();
+        this.failedChildCallIdsBySession.set(sessionId, failedCalls);
+      }
+      failedCalls.add(toolCallId);
       this.settleStartedDescendantsOnParentFailure(sessionId, toolCallId);
     }
   }
@@ -1625,6 +1645,13 @@ export class AcpBackendProcess implements BackendProcess {
           ...(metadata?.subagentType ? { subagentType: metadata.subagentType } : {}),
         },
       });
+      // The owning dispatch had already reported failure before this child first started: the
+      // card is kept only as a visible record of the run, settled at start, because no future
+      // frame of a dead call will ever end it.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      if (this.failedChildCallIdsBySession.get(ownerSessionId)?.has(mapping.toolCallId)) {
+        this.settleChildTaskEnd(handler, ownerSessionId, frame.childSessionId, "failed");
+      }
     }
     if (frame.type === "status") {
       const status = opencodeChildStatus(frame.status ?? "");
