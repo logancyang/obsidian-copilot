@@ -518,7 +518,9 @@ export const RecentChatCard = memo(function RecentChatCard({
           openMenu();
         }}
         className={cn(
-          "clickable-icon tw-col-span-2 tw-grid tw-h-auto tw-w-full tw-grid-cols-subgrid tw-items-start tw-whitespace-normal",
+          // Layout containment, which some themes set on every button, turns the subgrid into one narrow centered column.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1169
+          "clickable-icon tw-col-span-2 tw-grid tw-h-auto tw-w-full tw-grid-cols-subgrid tw-items-start tw-whitespace-normal ![contain:none]",
           "tw-rounded-md tw-bg-transparent tw-p-2 tw-text-left !tw-shadow-none hover:tw-bg-transparent",
           "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring",
           // A short pane lists each chat on one line, spaced like an archived row in the full pane.

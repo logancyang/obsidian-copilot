@@ -209,7 +209,9 @@ export function CreateAgentForm({
             <button
               type="button"
               aria-label="Change face"
-              className="clickable-icon tw-relative tw-h-auto tw-shrink-0 tw-rounded-full tw-bg-transparent tw-p-0 tw-shadow-none"
+              // A theme that sets `contain: content` on buttons clips the pencil badge over the face's edge.
+              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1169
+              className="clickable-icon tw-relative tw-h-auto tw-shrink-0 tw-rounded-full tw-bg-transparent tw-p-0 tw-shadow-none ![contain:none]"
             >
               <AgentFace src={face?.src ?? NEUTRAL_FACE_SRC} size="xl" />
               <span className="tw-absolute -tw-bottom-0.5 -tw-right-0.5 tw-flex tw-size-[22px] tw-items-center tw-justify-center tw-rounded-full tw-border tw-border-solid tw-border-border tw-bg-secondary tw-text-muted">

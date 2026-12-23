@@ -256,7 +256,9 @@ export function AgentProfileView({
                   type="button"
                   aria-label={`Change ${name}'s face`}
                   className={cn(
-                    "clickable-icon tw-relative tw-mb-1.5 tw-h-auto tw-rounded-full tw-bg-transparent tw-p-0 tw-shadow-none",
+                    // A theme that sets `contain: content` on buttons clips the pencil badge over the face's edge.
+                    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1169
+                    "clickable-icon tw-relative tw-mb-1.5 tw-h-auto tw-rounded-full tw-bg-transparent tw-p-0 tw-shadow-none ![contain:none]",
                     NO_OBSIDIAN_TOOLTIP
                   )}
                 >
@@ -501,7 +503,9 @@ function InlineEdit({
           setDraft(value);
         }}
         className={cn(
-          "clickable-icon tw-relative -tw-my-0.5 tw-mx-4 tw-h-auto tw-whitespace-normal tw-bg-transparent tw-px-1.5 tw-py-0.5 tw-shadow-none",
+          // A theme that sets `contain: content` on buttons hides the pencil drawn beside the name, outside the button.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1169
+          "clickable-icon tw-relative -tw-my-0.5 tw-mx-4 tw-h-auto tw-whitespace-normal tw-bg-transparent tw-px-1.5 tw-py-0.5 tw-shadow-none ![contain:none]",
           NO_OBSIDIAN_TOOLTIP
         )}
       >
