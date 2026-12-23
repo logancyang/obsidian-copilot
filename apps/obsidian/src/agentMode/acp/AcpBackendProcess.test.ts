@@ -3682,6 +3682,113 @@ describe("AcpBackendProcess", () => {
         expect(deliveredFirst).toHaveLength(0);
       });
 
+      it("a cross-root child frame cannot re-hang the parent link away from the owner's failure settlement (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+
+        // The foreign-root content frame is dropped before its parent link lands: recording it
+        // would re-hang the child under the other chat and hide the live card from its own
+        // owner's failure settlement.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child1",
+          rootSessionId: "ses_root_second",
+          parentSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "second chat text" },
+          },
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "failed",
+        });
+        const endedFirst = eventsOfKind(taskEvents(first), "task_ended");
+        expect(endedFirst).toHaveLength(1);
+        expect(endedFirst[0].update).toMatchObject({
+          sessionUpdate: "task_ended",
+          taskId: "ses_child1",
+          status: "failed",
+        });
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+      });
+
+      it("drops a nested frame whose declared root contradicts the ancestor mapping owner (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+
+        // A depth-2 frame names the first chat's mapped child as its parent but declares the
+        // second chat as its root. It resolves through the ancestor chain and must die at the
+        // post-resolution owner check, not fold into the first chat's card.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_deep",
+          rootSessionId: "ses_root_second",
+          parentSessionId: "ses_child1",
+          depth: 2,
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "deep foreign text" },
+          },
+        });
+        const deliveredFirst = taskEvents(first).filter(
+          (event) => event.taskToolCallId !== undefined
+        );
+        expect(deliveredFirst).toHaveLength(0);
+        expect(taskEvents(second)).toHaveLength(0);
+      });
+
       it("a failed call settles the card it started even after a resume moved the mapping (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
