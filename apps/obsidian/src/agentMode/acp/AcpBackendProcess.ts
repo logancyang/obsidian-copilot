@@ -211,6 +211,11 @@ export class AcpBackendProcess implements BackendProcess {
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private readonly childCallOrdinalsBySession = new Map<SessionId, Map<string, number>>();
   private childCallOrdinalSequence = 0;
+  // The mapping a legitimate resume displaced while the displaced call's card was still the child's
+  // live one. A resume that fails before its own run starts has to hand the child back to that card,
+  // so the routing is kept for exactly that hand-back.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private readonly displacedChildRoutingBySessionId = new Map<string, ChildTaskMapping>();
   private static readonly CHILD_DESCRIPTION_QUEUE_LIMIT = 64;
 
   constructor(
@@ -267,6 +272,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.childTaskMetadataByCall.clear();
       this.childCallOrdinalsBySession.clear();
       this.childCallOrdinalSequence = 0;
+      this.displacedChildRoutingBySessionId.clear();
       for (const fn of this.exitListeners) {
         try {
           fn();
@@ -855,6 +861,7 @@ export class AcpBackendProcess implements BackendProcess {
     this.childTaskMetadataByCall.clear();
     this.childCallOrdinalsBySession.clear();
     this.childCallOrdinalSequence = 0;
+    this.displacedChildRoutingBySessionId.clear();
     if (this.process) {
       try {
         await this.process.shutdown();
@@ -1018,6 +1025,7 @@ export class AcpBackendProcess implements BackendProcess {
     }
     for (const childSessionId of childSessionIds) {
       this.childTaskBySessionId.delete(childSessionId);
+      this.displacedChildRoutingBySessionId.delete(childSessionId);
       this.startedChildTaskBySessionId.delete(childSessionId);
       this.endedChildTaskBySessionId.delete(childSessionId);
       this.childParentBySessionId.delete(childSessionId);
@@ -1075,6 +1083,55 @@ export class AcpBackendProcess implements BackendProcess {
     );
   }
 
+  // A dispatch that already reports failure must not take over a child whose card was started under
+  // a different call: nothing ever ends the failed run's card, because the child's own terminal
+  // belongs to the run that started it and the parent's failure only settles cards started under
+  // the failed call itself.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private declinesFailedChildTakeover(
+    childSessionId: string,
+    toolCallId: string,
+    failed: boolean
+  ): boolean {
+    if (!failed) return false;
+    const startedToolCallId = this.startedChildTaskBySessionId.get(childSessionId);
+    return startedToolCallId !== undefined && startedToolCallId !== toolCallId;
+  }
+
+  // Records the routing a legitimate rebind displaces, but only while the displaced mapping is the
+  // card the child actually started under: that is the card a later failure of the new call has to
+  // hand the child back to. Repeated frames of the same call leave the record alone.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private rememberDisplacedChildRouting(childSessionId: string, toolCallId: string): void {
+    const existing = this.childTaskBySessionId.get(childSessionId);
+    if (!existing || existing.toolCallId === toolCallId) return;
+    if (this.startedChildTaskBySessionId.get(childSessionId) !== existing.toolCallId) return;
+    this.displacedChildRoutingBySessionId.set(childSessionId, existing);
+  }
+
+  // A failed call that ends up holding a child it never started hands the child back to the
+  // displaced mapping when that mapping still owns the child's live card, so the run's remaining
+  // frames keep landing on the card they belong to. A child that never started a card has no live
+  // card to return to, so the dead call's mapping is dropped instead of collecting them.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private returnDisplacedChildRouting(ownerSessionId: SessionId, toolCallId: string): void {
+    for (const [childSessionId, mapping] of [...this.childTaskBySessionId]) {
+      if (mapping.ownerSessionId !== ownerSessionId || mapping.toolCallId !== toolCallId) continue;
+      const startedToolCallId = this.startedChildTaskBySessionId.get(childSessionId);
+      if (startedToolCallId === toolCallId) continue;
+      const displaced = this.displacedChildRoutingBySessionId.get(childSessionId);
+      this.childTaskBySessionId.delete(childSessionId);
+      this.displacedChildRoutingBySessionId.delete(childSessionId);
+      if (
+        displaced &&
+        displaced.ownerSessionId === ownerSessionId &&
+        displaced.toolCallId === startedToolCallId
+      ) {
+        this.childTaskBySessionId.set(childSessionId, displaced);
+      }
+    }
+  }
+
   // The latest dispatching call owns a resumed child so its frames stay on the current Task card.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private recordChildTaskMapping(
@@ -1110,8 +1167,9 @@ export class AcpBackendProcess implements BackendProcess {
           : undefined;
     const failed = isFailedToolUpdate(update);
 
-    if (boundSessionId) {
+    if (boundSessionId && !this.declinesFailedChildTakeover(boundSessionId, toolCallId, failed)) {
       if (!this.isSupersededChildRebind(boundSessionId, sessionId, toolCallId, dispatchOrdinal)) {
+        this.rememberDisplacedChildRouting(boundSessionId, toolCallId);
         this.childTaskBySessionId.set(boundSessionId, {
           toolCallId,
           ownerSessionId: sessionId,
@@ -1127,6 +1185,12 @@ export class AcpBackendProcess implements BackendProcess {
         this.flushUnresolvedChildUpdatesByTitle();
       }
     } else if (failed) {
+      // A failed dispatch that holds a child whose card was started under another call never began
+      // that child's new run: its settlement only ends cards started under itself, so the child's
+      // next frame would start the failed run's card with nothing left to end it. Hand the routing
+      // back first, then retire the dead dispatch from the title queue.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      this.returnDisplacedChildRouting(sessionId, toolCallId);
       // A dispatch that failed before it ever named its child keeps no title-queue entry, whether
       // the failure lands on its initial frame or a later update: the dead call's description beside
       // a later same-titled dispatch's entry would give two candidates and defer the live child's
