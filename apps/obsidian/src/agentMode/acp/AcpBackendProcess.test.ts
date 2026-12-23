@@ -830,6 +830,75 @@ describe("AcpBackendProcess", () => {
         ]);
       });
 
+      it("clears the failed-call registry so a restarted process can reuse a tool call (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = new AcpBackendProcess(
+          buildApp(),
+          buildStubBackend(),
+          "1.0.0",
+          buildStubDescriptor()
+        );
+        await backend.start();
+        backend.registerSessionHandler("ses_root", jest.fn());
+        const dispatch = {
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        } as const;
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: dispatch,
+        });
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: { sessionUpdate: "tool_call_update", toolCallId: "call_A", status: "failed" },
+        });
+
+        await backend.shutdown();
+        await backend.start();
+
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        await getVaultClient(backend).sessionUpdate({
+          sessionId: "ses_root",
+          update: dispatch,
+        });
+        const source = wireInbound();
+        source.enqueue({
+          jsonrpc: "2.0",
+          method: "opencode/session/child_update",
+          params: {
+            rootSessionId: "ses_root",
+            parentSessionId: "ses_root",
+            depth: 1,
+            childSessionId: "ses_child1",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+        });
+        source.enqueue({ jsonrpc: "2.0", id: "child-ping", result: null });
+        await tapRead();
+
+        // The previous generation failed call_A; its dead-call mark must not follow the reuse.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        const started = handler.mock.calls
+          .map(([event]) => event)
+          .filter((event) => event.update.sessionUpdate === "task_started");
+        expect(started).toEqual([
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_child1",
+            }),
+          }),
+        ]);
+        expect(
+          handler.mock.calls.filter(([event]) => event.update.sessionUpdate === "task_ended")
+        ).toHaveLength(0);
+      });
+
       it("forgets a stale parent chain so a restarted descendant follows its new dispatch (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = new AcpBackendProcess(
           buildApp(),

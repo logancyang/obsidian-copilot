@@ -1351,11 +1351,13 @@ export class AcpBackendProcess implements BackendProcess {
     this.endedChildTaskBySessionId.add(childSessionId);
   }
 
-  // A failed parent dispatch settles the cards its own call started. The started record, not the
-  // current mapping, is the ground truth of which call owns a live card: a mapping may already
-  // point at a resume that never launched its first frame, and deferring to it would hide the
-  // live card from the failure that ends its run. Tool-call IDs are not globally unique, so the
-  // chat the child's routing chain resolves to must be this owner before its card is touched.
+  // A failed parent dispatch settles whatever its own call started. The started record, not the
+  // current mapping, is the ground truth of which call owns live child state: a mapping may
+  // already point at a resume that never launched its first frame, and deferring to it would
+  // hide the state from the failure that ends its run. Direct children own a card at the
+  // consumer; deeper descendants share the ancestor's card and their records settle so later
+  // frames of a dead run cannot route anywhere. Tool-call IDs are not globally unique, so the
+  // chat the child's routing chain resolves to must be this owner before its state is touched.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private settleStartedDescendantsOnParentFailure(
     ownerSessionId: SessionId,
