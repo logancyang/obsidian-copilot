@@ -1242,8 +1242,17 @@ export class AcpBackendProcess implements BackendProcess {
       // strand that live card behind the owner gates. A result-metadata claim is strong enough
       // to bind a foreign-chained child that never started anywhere (a wire root can mislabel
       // a dispatch's real child, and the pairing doors' refusal makes result metadata the only
-      // recovery door) - never strong enough to move a running card.
+      // recovery door) - never strong enough to move a running card. The refusal covers only
+      // the bind: when the refusing frame is this chat's own call failing, that dead call's
+      // retirement (displaced routing handed back, queued title dropped, pairings rescanned)
+      // still runs, or a later same-titled child of this chat would pair onto a call that can
+      // never end its card.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
+      if (failed) {
+        this.returnDisplacedChildRouting(sessionId, toolCallId);
+        this.discardQueuedChildDescription(sessionId, toolCallId);
+        this.flushUnresolvedChildUpdatesByTitle();
+      }
     } else if (
       boundSessionId &&
       !this.declinesFailedChildTakeover(boundSessionId, toolCallId, failed)
@@ -1430,10 +1439,13 @@ export class AcpBackendProcess implements BackendProcess {
   }
 
   // A child whose recorded routing chain resolves to a chat other than the claimant is that
-  // chat's stream: neither an authoritative tool result naming the child outright nor a title
-  // pairing may move it, whether or not it has a direct mapping of its own yet - an inherited
-  // descendant carries its ownership in the chain. Chains that resolve to no chat at all
-  // (absent, cyclic, or landing on unknown sessions) name no owner and stay claimable.
+  // chat's stream: this tells a door whether a claim crosses an ownership boundary, whether or
+  // not the child has a direct mapping of its own yet - an inherited descendant carries its
+  // ownership in the chain. The pairing doors refuse on this alone; the addressed door applies
+  // it only while the child's card has started, which is the difference between moving a live
+  // card and recovering a never-started child whose wire root mislabelled it. Chains that
+  // resolve to no chat at all (absent, cyclic, or landing on unknown sessions) name no owner
+  // and stay claimable.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private isForeignChainOwnedChild(childSessionId: string, claimerSessionId: SessionId): boolean {
     const chainOwner = this.resolveChildRoutingOwner(childSessionId);
@@ -1509,8 +1521,9 @@ export class AcpBackendProcess implements BackendProcess {
 
   // Resolution order: an authoritative child mapping; the child's OWN recorded parent chain;
   // the frame's declared parent chain only when the recorded one names no mapping (no chain
-  // yet, or one dead-ending on unmapped sessions); then a direct child's provisional title
-  // match. A title mapping yields to a re-dispatched ancestor so descendants move with it.
+  // yet, a cyclic one, or one dead-ending on unmapped sessions); then a direct child's
+  // provisional title match. A title mapping yields to a re-dispatched ancestor so
+  // descendants move with it.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private resolveChildTaskMapping(
     frame: OpencodeChildUpdateNotification
@@ -1520,7 +1533,8 @@ export class AcpBackendProcess implements BackendProcess {
     // The frame's declared parent is a claim; the child's recorded chain is the record.
     // Resolving through the claim would let a frame naming another chat's mapped ancestor
     // deliver this chat's descendant into that chat's card, so the recorded chain is walked
-    // first and the declared chain only serves children nothing has recorded yet.
+    // first, and the declared chain only serves children whose recorded chain (if any)
+    // reaches no mapping.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const visited = new Set<string>();
     const walkAncestors = (startSessionId: string | undefined): ResolvedChildTaskMapping | null => {
@@ -1716,9 +1730,10 @@ export class AcpBackendProcess implements BackendProcess {
     // owner, so links alone can neither move ownership nor delete another chat's records.
     // Frames that contradict the recorded link still flow: delivery resolves through the
     // child's recorded chain, not the frame's declared parent, so a mislabelled parent costs
-    // the true owner's frames nothing, while a frame declaring another chat's root is dropped
-    // by the resolution owner gate. Dropping contradicting frames outright could hang a live
-    // card whose parent field merely contradicts what was recorded first.
+    // the true owner's frames nothing, while a frame declaring another chat's root either
+    // resolves to the recorded owner and is dropped by the resolution owner gate, or names
+    // nothing resolvable and buffers. Dropping contradicting frames outright could hang a
+    // live card whose parent field merely contradicts what was recorded first.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const recordedParent = this.childParentBySessionId.get(params.childSessionId);
     if (recordedParent === undefined) {
