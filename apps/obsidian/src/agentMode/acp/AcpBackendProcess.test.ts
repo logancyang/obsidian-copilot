@@ -3805,6 +3805,15 @@ describe("AcpBackendProcess", () => {
           status: "failed",
         });
         expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+
+        // The damage a forged link would do lives past settlement too: re-registering the
+        // foreign chat and unregistering it (which clears that chat's child routing subtree)
+        // must not destroy the first chat's child records.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        const secondAgain = jest.fn();
+        const unsubscribeAgain = backend.registerSessionHandler("ses_root_second", secondAgain);
+        unsubscribeAgain();
+        expect(childRoutingRecords(backend, "ses_root", "ses_child1").mapping).toBe(true);
       });
 
       it("settles an addressed child whose frames declare an unstreamed intermediate parent (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
