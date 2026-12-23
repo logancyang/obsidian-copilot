@@ -3459,6 +3459,104 @@ describe("AcpBackendProcess", () => {
         expect((content[1].update as { content: { text: string } }).content.text).toBe("B");
       });
 
+      it("rescans the title queue after an authoritative child consumes one same-titled entry (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+        jest.mocked(logWarn).mockClear();
+
+        await childFrames(
+          {
+            childSessionId: "ses_childA",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          },
+          {
+            childSessionId: "ses_childB",
+            title: "Read notes",
+            type: "status",
+            status: "created",
+          }
+        );
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_childA" } },
+        });
+
+        const startedAfterAuthoritative = eventsOfKind(taskEvents(handler), "task_started");
+        expect(
+          startedAfterAuthoritative.map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_A", "call_B"]);
+
+        // childB later carries only untitled chunks. If its now-unique title pairing is not
+        // rescanned behind childA's authoritative result, this stream overflows the unresolved
+        // buffer and only survives because later result metadata happens to arrive.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        const chunks = Array.from({ length: 40 }, (_, i) => ({
+          childSessionId: "ses_childB",
+          type: "update" as const,
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text" as const, text: `chunk-${i}` },
+          },
+        }));
+        await childFrames(...chunks);
+
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_childB" } },
+        });
+        await childFrames({
+          childSessionId: "ses_childB",
+          type: "status",
+          status: "completed",
+        });
+
+        const events = taskEvents(handler);
+        expect(
+          eventsOfKind(events, "task_started").map(
+            (event) => (event.update as { toolCallId?: string }).toolCallId
+          )
+        ).toEqual(["call_A", "call_B"]);
+        const content = events.filter(
+          (event) => event.update.sessionUpdate === "agent_message_chunk"
+        );
+        expect(content).toHaveLength(40);
+        expect(content.map((event) => event.taskToolCallId)).toEqual(
+          Array.from({ length: 40 }, () => "call_B")
+        );
+        expect(
+          content.map((event) => (event.update as { content: { text: string } }).content.text)
+        ).toEqual(Array.from({ length: 40 }, (_, i) => `chunk-${i}`));
+        expect(eventsOfKind(events, "task_ended")).toHaveLength(1);
+        expect(logWarn).not.toHaveBeenCalledWith(
+          expect.stringContaining("unresolved buffer full"),
+          expect.anything()
+        );
+      });
+
       it("keeps a same-titled sibling ambiguous when its earlier buffered frame carried the title (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();

@@ -1120,6 +1120,11 @@ export class AcpBackendProcess implements BackendProcess {
         });
         this.discardQueuedChildDescription(sessionId, toolCallId);
         this.flushUnresolvedChildUpdates(boundSessionId);
+        // Removing the bound child's queued entry can turn its last same-titled sibling into a
+        // unique pairing. Rescan behind the authoritative match so that sibling's already buffered
+        // title stops deferring its stream until the sibling's own result metadata arrives.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        this.flushUnresolvedChildUpdatesByTitle();
       }
     } else if (failed) {
       // A dispatch that failed before it ever named its child keeps no title-queue entry, whether
