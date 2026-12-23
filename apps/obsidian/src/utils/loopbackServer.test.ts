@@ -12,15 +12,25 @@ jest.mock("@/logger", () => ({ logError: jest.fn() }));
 
 type ServerResponse = import("node:http").ServerResponse;
 
-function get(url: string): Promise<{ status: number; body: string }> {
+interface Reply {
+  status: number;
+  body: string;
+  headers: import("node:http").IncomingHttpHeaders;
+  socket: import("node:net").Socket;
+}
+
+function get(url: string, agent?: import("node:http").Agent): Promise<Reply> {
   const http = jest.requireActual<typeof import("node:http")>("node:http");
   return new Promise((resolve, reject) => {
     http
-      .get(url, (response) => {
+      .get(url, { agent }, (response) => {
+        const { headers, socket } = response;
         let body = "";
         response.setEncoding("utf8");
         response.on("data", (chunk: string) => (body += chunk));
-        response.on("end", () => resolve({ status: response.statusCode ?? 0, body }));
+        response.on("end", () =>
+          resolve({ status: response.statusCode ?? 0, body, headers, socket })
+        );
       })
       .on("error", reject);
   });
@@ -49,7 +59,7 @@ describe("loopbackServer", () => {
       const origin = await server.origin;
 
       expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-      await expect(get(`${origin}/hello`)).resolves.toEqual({
+      await expect(get(`${origin}/hello`)).resolves.toMatchObject({
         status: 200,
         body: JSON.stringify({ path: "/hello" }),
       });
@@ -61,6 +71,32 @@ describe("loopbackServer", () => {
       server.close();
 
       await expect(server.origin).rejects.toThrow("The test server is closed.");
+    });
+
+    describe("with a client that keeps its connection open", () => {
+      const http = jest.requireActual<typeof import("node:http")>("node:http");
+      const agent = new http.Agent({ keepAlive: true });
+
+      afterEach(() => agent.destroy());
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4973 sets no idle limit on the connection, so a later request cannot meet a closing socket", async () => {
+        const server = start(async (_request, response) => writeJson(response, 200, {}));
+
+        const { headers } = await get(await server.origin, agent);
+
+        expect(headers.connection).toBe("keep-alive");
+        expect(headers["keep-alive"]).toBeUndefined();
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4973 drops the idle connection when the server closes", async () => {
+        const server = start(async (_request, response) => writeJson(response, 200, {}));
+        const { socket } = await get(await server.origin, agent);
+        const dropped = new Promise<void>((resolve) => socket.once("close", () => resolve()));
+
+        server.close();
+
+        await expect(dropped).resolves.toBeUndefined();
+      });
     });
 
     it("stops accepting requests once closed", async () => {
