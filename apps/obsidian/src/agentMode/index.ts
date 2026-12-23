@@ -87,7 +87,8 @@ import {
 } from "@/agents/agentMode/askAgentTool";
 import { createDraftAgentTool } from "@/agents/agentMode/draftAgentTool";
 import { createListChatsTool } from "@/agents/agentMode/listChatsTool";
-import { createSaveMemoryTool } from "@/agents/agentMode/saveMemoryTool";
+import { createSaveMemoryTool, type SaveMemoryCaller } from "@/agents/agentMode/saveMemoryTool";
+import { createUpdateInstructionTool } from "@/agents/agentMode/updateInstructionTool";
 import { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { SkillManager } from "./skills";
@@ -115,6 +116,7 @@ import { ProjectPicker } from "@/projects/ui/ProjectPicker";
 import { useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
+import type { ChatStateHost } from "@/agentMode/session/chatExtension";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
 import {
   createDefaultAskUserQuestionPrompter,
@@ -342,6 +344,10 @@ export function createAgentSessionManager(
     isUnlistedChat: (sessionKey: string) => managerRef?.isUnlistedSession(sessionKey) ?? false,
     agents: () => customAgents.getAgents(),
   };
+  const teammateCallerOf = (chat: ChatStateHost | null): SaveMemoryCaller | null => {
+    const listed = managerRef?.getSessions().find((session) => session === chat);
+    return listed ? { session: listed, askedFrom: null } : hiddenAgentChats.askedChatOf(chat);
+  };
   const copilotMcpServer = createCopilotMcpServer(
     (toolName) => isCopilotToolOn(toolName, getSettings(), app),
     [
@@ -419,12 +425,10 @@ export function createAgentSessionManager(
       }),
       createSaveMemoryTool({
         agents: () => customAgents.getAgents(),
-        callerOf: (chat) => {
-          const listed = managerRef?.getSessions().find((session) => session === chat);
-          return listed ? { session: listed, askedFrom: null } : hiddenAgentChats.askedChatOf(chat);
-        },
+        callerOf: teammateCallerOf,
         vault: app.vault,
       }),
+      createUpdateInstructionTool({ store: customAgents, callerOf: teammateCallerOf }),
       ...(connectionManager
         ? [
             createSuggestConnectorTool({
