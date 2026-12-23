@@ -12,9 +12,11 @@ export const OBSIDIAN_CLI_TOOL_NAME = "obsidian_cli";
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/833
 const OUTPUT_BUDGET_BYTES = 32_000;
 
+// Agents without a PDF extractor fell back to the CLI and got raw PDF bytes from read or drove Obsidian's PDF viewer through eval.
+// https://github.com/logancyang/obsidian-copilot/issues/4833
 export const OBSIDIAN_CLI_TOOL = Object.freeze({
   name: OBSIDIAN_CLI_TOOL_NAME,
-  description: `Run an Obsidian CLI command in the running Obsidian app, on the user's vault (Copilot sets vault=). Use it for live app state and Obsidian's index and settings: open tabs (tabs ids), daily notes (daily:path, daily:read, daily:append), typed properties (property:set with type=), tasks, links (backlinks, links, unresolved, orphans), Bases (base:query format=json), templates (create path=<note> template=<name> fills {{title}} with the new file name without extension and {{date}}/{{time}} with now), link-aware move and rename, and plugin commands (commands filter=<prefix>, then command id=<id>). Use ordinary file tools for plain reads, writes and text search.
+  description: `Run an Obsidian CLI command in the running Obsidian app, on the user's vault (Copilot sets vault=). Use it for live app state and Obsidian's index and settings: open tabs (tabs ids), daily notes (daily:path, daily:read, daily:append), typed properties (property:set with type=), tasks, links (backlinks, links, unresolved, orphans), Bases (base:query format=json), templates (create path=<note> template=<name> fills {{title}} with the new file name without extension and {{date}}/{{time}} with now), link-aware move and rename, and plugin commands (commands filter=<prefix>, then command id=<id>). Use ordinary file tools for plain reads, writes and text search. Never read a PDF, image or other binary file through it, with read, eval or any other command: read those with your other tools, and tell the user if none can extract the text.
 Pass the command and each name=value parameter as separate args, e.g. ["backlinks", "path=Projects/Plan.md", "format=json"]; flags take no value. Call ["help", "<command>"] for a command's exact parameters. Use path= for an exact vault path and file= for wikilink-style name lookup.
 Never reload or restart Obsidian, or reload, disable or uninstall Copilot, including through command, eval or dev:cdp: that ends this chat. Delete permanently, restore history, install or uninstall plugins or themes, or change app state with eval only when the user asked for exactly that.`,
   inputSchema: {
