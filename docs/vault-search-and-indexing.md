@@ -91,6 +91,16 @@ Miyo's Connector lets supported ChatGPT and Claude apps work with the folders yo
 
 The Connector is separate from Copilot's own connection to Miyo. Review the folders, remote access and write permissions in Miyo before you turn it on.
 
+## See your notes as a map
+
+Run **Open Miyo Map**, or click the map icon in Obsidian's left ribbon. Miyo groups your files by topic and draws each one as a point, with files about similar things close together. Pick a topic to zoom in, and open a file from the map to read it in Obsidian.
+
+- The map opens as a tab. You can drag it to a sidebar or into its own window.
+- Miyo must be running on this computer, but its window can be closed and you don't need to connect Miyo in Copilot settings. Until Miyo runs, the panel shows a sample map. Your own map replaces it when Miyo starts.
+- The map covers every folder in Miyo, not only this vault. If a file is outside this vault, a notice names its Miyo folder.
+- If the panel says **Update Miyo to see your map**, your Miyo is too old to show the map in Obsidian.
+- Phones and tablets show only the sample. The panel never shows the map of a remote Miyo server.
+
 ## What Miyo sends and keeps
 
 - Indexing and search requests go only to the Miyo server you connected. A **Local** connection stays on your computer.

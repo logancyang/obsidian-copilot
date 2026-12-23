@@ -14,6 +14,7 @@ export type ProductUtmMedium =
   | "pairing"
   | "miyo_settings"
   | "miyo_note_search_dialog"
+  | "miyo_map"
   | "connection"
   | "relevant_notes"
   | "expired_modal"
