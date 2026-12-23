@@ -1,5 +1,6 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bindGestureEndSweep } from "@/lib/gesture-suppression";
 
 export type ResizeDirection = "right" | "bottom" | "bottom-left" | "bottom-right";
 
@@ -189,6 +190,7 @@ export function useRafResizable(options: UseRafResizableOptions): UseRafResizabl
       ownerDocument.removeEventListener("pointermove", handlePointerMove, true);
       ownerDocument.removeEventListener("pointerup", handlePointerUp, true);
       ownerDocument.removeEventListener("pointercancel", handlePointerUp, true);
+      unbindSweep();
 
       body.classList.remove("tw-select-none", "tw-cursor-[var(--copilot-resize-cursor)]");
       body.setCssProps({ "--copilot-resize-cursor": "" });
@@ -206,6 +208,17 @@ export function useRafResizable(options: UseRafResizableOptions): UseRafResizabl
     ownerDocument.addEventListener("pointerup", handlePointerUp, true);
     ownerDocument.addEventListener("pointercancel", handlePointerUp, true);
 
+    // Gesture-end sweep (#5037): any pointerup/pointercancel clears the body
+    // suppression and cursor state even when this gesture's own
+    // pointerId-guarded pointerup was missed — released outside the document,
+    // pointerId mismatch, or a swapped capturing element during a live
+    // re-render. Clear only; the resize logic stays pointerId-guarded.
+    // https://github.com/logancyang/obsidian-copilot/issues/5037
+    const unbindSweep = bindGestureEndSweep(ownerDocument, () => {
+      body.classList.remove("tw-select-none", "tw-cursor-[var(--copilot-resize-cursor)]");
+      body.setCssProps({ "--copilot-resize-cursor": "" });
+    });
+
     return () => {
       cancelRaf();
       pendingRef.current = null;
@@ -214,6 +227,7 @@ export function useRafResizable(options: UseRafResizableOptions): UseRafResizabl
       ownerDocument.removeEventListener("pointermove", handlePointerMove, true);
       ownerDocument.removeEventListener("pointerup", handlePointerUp, true);
       ownerDocument.removeEventListener("pointercancel", handlePointerUp, true);
+      unbindSweep();
 
       body.classList.remove("tw-select-none", "tw-cursor-[var(--copilot-resize-cursor)]");
       body.setCssProps({ "--copilot-resize-cursor": "" });
