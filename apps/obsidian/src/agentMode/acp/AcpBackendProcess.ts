@@ -1208,13 +1208,7 @@ export class AcpBackendProcess implements BackendProcess {
     // known from this process's wire state - and of the dispatching chat itself, as frames
     // that name no child at all.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
-    if (
-      boundSessionId !== undefined &&
-      (boundSessionId === sessionId ||
-        this.domainHandlers.has(boundSessionId) ||
-        this.retiredChildRoutingSessionIds.has(boundSessionId) ||
-        this.sessionWireState.has(boundSessionId))
-    ) {
+    if (boundSessionId !== undefined && this.isChatSessionId(boundSessionId, sessionId)) {
       boundSessionId = undefined;
     }
     const failed = isFailedToolUpdate(update);
@@ -1355,9 +1349,10 @@ export class AcpBackendProcess implements BackendProcess {
   // current mapping, is the ground truth of which call owns live child state: a mapping may
   // already point at a resume that never launched its first frame, and deferring to it would
   // hide the state from the failure that ends its run. Direct children own a card at the
-  // consumer; deeper descendants share the ancestor's card and their records settle so later
-  // frames of a dead run cannot route anywhere. Tool-call IDs are not globally unique, so the
-  // chat the child's routing chain resolves to must be this owner before its state is touched.
+  // consumer; deeper descendants share the ancestor's card, and settling them records the
+  // run's terminal once and suppresses repeats of it. Tool-call IDs are not globally unique,
+  // so the chat the child's routing chain resolves to must be this owner before its state is
+  // touched.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private settleStartedDescendantsOnParentFailure(
     ownerSessionId: SessionId,
@@ -1370,6 +1365,19 @@ export class AcpBackendProcess implements BackendProcess {
       if (this.resolveChildRoutingOwner(childSessionId) !== ownerSessionId) continue;
       this.settleChildTaskEnd(handler, ownerSessionId, childSessionId, "failed");
     }
+  }
+
+  // A session id this process has seen used as a chat: a currently registered handler, a
+  // retired one whose marker still stands, or a session it created on the wire itself. Chat
+  // sessions are never children of another chat's tool call.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private isChatSessionId(candidate: string, selfSessionId?: SessionId): boolean {
+    return (
+      candidate === selfSessionId ||
+      this.domainHandlers.has(candidate) ||
+      this.retiredChildRoutingSessionIds.has(candidate) ||
+      this.sessionWireState.has(candidate)
+    );
   }
 
   // The chat whose card a started child belongs to: the nearest mapped session on the child's
@@ -1492,9 +1500,18 @@ export class AcpBackendProcess implements BackendProcess {
       );
       // A title shared by several pending dispatches, or by another buffered direct child, cannot
       // identify this child. Defer it for the dispatching calls' authoritative result metadata
-      // instead of consuming whichever same-titled entry happens to be first.
+      // instead of consuming whichever same-titled entry happens to be first. A chat's own
+      // session id is never a child, whichever door pairs it, and a child whose own recorded
+      // parent chain lands on another chat is that chat's stream - this chat must not pair it
+      // to its own dispatch and end up owning records the other chat's cleanup will sweep.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
-      if (candidates.length === 1 && !siblingBuffered) {
+      const chainOwner = this.resolveChildRoutingOwner(frame.childSessionId);
+      if (chainOwner !== undefined && chainOwner !== frame.rootSessionId) return null;
+      if (
+        candidates.length === 1 &&
+        !siblingBuffered &&
+        !this.isChatSessionId(frame.childSessionId)
+      ) {
         const [entry] = candidates;
         const entryIndex = this.childDescriptionQueue.indexOf(entry);
         if (entryIndex >= 0) {
@@ -1559,6 +1576,12 @@ export class AcpBackendProcess implements BackendProcess {
       );
       if (matchingChildren.length !== 1) continue;
       const [childSessionId] = matchingChildren[0];
+      // A chat's own session id is never a child, whichever door pairs it, and a child whose
+      // recorded parent chain lands on another chat than the dispatch's owner stays there.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      if (this.isChatSessionId(childSessionId)) continue;
+      const chainOwner = this.resolveChildRoutingOwner(childSessionId);
+      if (chainOwner !== undefined && chainOwner !== entry.ownerSessionId) continue;
       const entryIndex = this.childDescriptionQueue.indexOf(entry);
       if (entryIndex < 0) continue;
       // Consume the entry before mapping, so a second same-titled child stays buffered for the
@@ -1627,18 +1650,30 @@ export class AcpBackendProcess implements BackendProcess {
       return;
     }
     // Every frame records its parent link so a deeper descendant can walk the chain up to the
-    // nearest mapped ancestor. The recorded lineage is fixed while the link exists: a later
-    // frame - even from the child's own root - may not re-hang the subtree under another
-    // session, which would mislead settlement and session-close cleanup.
+    // nearest mapped ancestor. A link is written only while it cannot move attribution: the
+    // first record refuses a parent that is another chat (a chat's own id is never a child's
+    // parent, and the first recorded link is the one that sticks), and a later frame never
+    // rewrites a contradicting link. The frames themselves still flow: they remain
+    // attributable through the root gates, and dropping them could hang a live card whose
+    // parent field merely contradicts what was recorded first.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const recordedParent = this.childParentBySessionId.get(params.childSessionId);
-    if (recordedParent !== undefined && recordedParent !== params.parentSessionId) {
+    if (recordedParent === undefined) {
+      if (
+        params.parentSessionId !== params.rootSessionId &&
+        this.isChatSessionId(params.parentSessionId)
+      ) {
+        logWarn(
+          `[AgentMode] not recording parent link for ${params.childSessionId}: ${params.parentSessionId} is a chat session`
+        );
+      } else {
+        this.childParentBySessionId.set(params.childSessionId, params.parentSessionId);
+      }
+    } else if (recordedParent !== params.parentSessionId) {
       logWarn(
-        `[AgentMode] dropping child session update for ${params.childSessionId}: lineage is fixed to ${recordedParent}, not ${params.parentSessionId}`
+        `[AgentMode] keeping recorded parent link for ${params.childSessionId}: ${recordedParent}, not ${params.parentSessionId}`
       );
-      return;
     }
-    this.childParentBySessionId.set(params.childSessionId, params.parentSessionId);
     this.dispatchChildUpdate(params);
     if (
       this.unresolvedChildUpdates.size > 0 &&

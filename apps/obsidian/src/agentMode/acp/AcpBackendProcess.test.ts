@@ -3848,7 +3848,9 @@ describe("AcpBackendProcess", () => {
         });
 
         // A content frame from the child's true root declaring another chat as the parent:
-        // the recorded session lineage is immutable, so the forged link must not land and the
+        // the contradicting link is refused while the frame still flows, so the owner's
+        // failure settlement must still find the card and the foreign chat's close-time
+        // cleanup must not find the child in its subtree.
         // owner's failure settlement must still find the card.
         // https://github.com/logancyang/obsidian-copilot/issues/5035
         await childFrames({
@@ -3883,6 +3885,177 @@ describe("AcpBackendProcess", () => {
         const unsubscribeAgain = backend.registerSessionHandler("ses_root_second", secondAgain);
         unsubscribeAgain();
         expect(childRoutingRecords(backend, "ses_root", "ses_child1").mapping).toBe(true);
+      });
+
+      it("keeps settling a card after a forged parent-link attempt is refused (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        // The very first frame of the child names another chat as its parent. Refusing the
+        // lineage write must not cost the child's own stream: its honest later frames and its
+        // terminal still route, so the card ends instead of hanging.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child1",
+          parentSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(1);
+        // The refused link never landed, so closing the other chat's routing state must
+        // leave this child's records alone.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        const secondAgain = jest.fn();
+        const unsubscribeAgain = backend.registerSessionHandler("ses_root_second", secondAgain);
+        unsubscribeAgain();
+        expect(childRoutingRecords(backend, "ses_root", "ses_child1").mapping).toBe(true);
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "honest chunk" },
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+        const endedFirst = eventsOfKind(taskEvents(first), "task_ended");
+        expect(endedFirst).toHaveLength(1);
+        expect(endedFirst[0].update).toMatchObject({
+          sessionUpdate: "task_ended",
+          taskId: "ses_child1",
+          status: "completed",
+        });
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+      });
+
+      it("binds no child by title pairing to a registered chat's session id (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        // The title-pairing binder must apply the same chat refusal as the addressed door:
+        // a chat's own session id is never another chat's child.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(childTaskMappingFor(backend, "ses_root_second")).toBeUndefined();
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+      });
+
+      it("binds no buffered child by title flush to a registered chat's session id (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        // Reversed order: the frame buffers before any dispatch queues its title, so the
+        // binding happens on the flush side of the title pairing.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        expect(childTaskMappingFor(backend, "ses_root_second")).toBeUndefined();
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+      });
+
+      it("a child whose frames first stream from another chat is not title-paired to this chat's dispatch (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        const unsubscribeSecond = backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        // The other chat's root claims the child first, and its recorded parent chain stays
+        // there. This chat's same-titled dispatch must not pair the foreign child onto its own
+        // call: the pairing would hand the records to the other chat's cleanup sweep.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child1",
+          rootSessionId: "ses_root_second",
+          parentSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        unsubscribeSecond();
+        expect(childTaskMappingFor(backend, "ses_child1")).toBeUndefined();
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+      });
+
+      it("binds no child to a chat session the process knows only from its wire state (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const { sessionId: wireOnly } = await backend.newSession({ cwd: "/vault" });
+        await parentSend(
+          backend,
+          "ses_root"
+        )({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_x",
+          title: "other",
+          rawInput: { sessionID: wireOnly },
+          status: "in_progress",
+        });
+        expect(childTaskMappingFor(backend, wireOnly)).toBeUndefined();
       });
 
       it("settles an addressed child whose frames declare an unstreamed intermediate parent (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
