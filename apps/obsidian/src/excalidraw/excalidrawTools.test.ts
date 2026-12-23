@@ -12,6 +12,7 @@ import {
 const ISSUE_787 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/787";
 const ISSUE_792 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/792";
 const ISSUE_816 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/816";
+const ISSUE_1175 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1175";
 const FLOW = "Drawings/Flow.excalidraw.md";
 
 const START: SceneElement[] = [
@@ -43,9 +44,10 @@ function fakeApi(overrides: Partial<ExcalidrawApi> = {}): jest.Mocked<Excalidraw
     renderPng: jest.fn().mockResolvedValue("iVBORw0KGgo="),
     execute: jest.fn().mockImplementation(async (request: Record<string, unknown>) => {
       if (request.command === "read") return { ok: true, data: { revision: "s1:v1:3:7" } };
-      if (request.command === "open") return { ok: true };
+      if (request.command === "open") return { ok: true, data: { viewId: "tab1" } };
       return { ok: true, data: { idMap: { a: "Xy12Ab34" } } };
     }),
+    openViewId: jest.fn().mockReturnValue(undefined),
     connectLabelled: jest.fn().mockResolvedValue({ arrowId: "Arr00001", labelId: "Lbl00001" }),
     ...overrides,
   } as jest.Mocked<ExcalidrawApi>;
@@ -472,6 +474,43 @@ describe("excalidrawTools", () => {
       });
     });
 
+    it(`${ISSUE_1175} sends every step of an edit to the same tab when the drawing is open in several`, async () => {
+      const api = fakeApi({
+        openViewId: jest.fn().mockReturnValue("tab2"),
+        execute: jest.fn().mockResolvedValue({ ok: true, data: { viewId: "tab2" } }),
+      });
+      const labelled = { op: "connect", from: "box1", to: "box2", label: "No" };
+
+      const result = await toolsFor(api).write.call({
+        path: FLOW,
+        operations: [{ op: "update", id: "box1", set: { x: 40 } }, labelled],
+      });
+
+      expect(result.isError).toBe(false);
+      expect(api.openViewId).toHaveBeenCalledTimes(1);
+      expect(api.execute.mock.calls.map(([request]) => [request.command, request.view])).toEqual([
+        ["open", "tab2"],
+        ["read", "tab2"],
+        ["apply", "tab2"],
+      ]);
+      expect(api.connectLabelled).toHaveBeenCalledWith(FLOW, "tab2", labelled);
+    });
+
+    it(`${ISSUE_1175} leaves view out of the open request for a closed drawing, because Excalidraw rejects an undefined field`, async () => {
+      const api = fakeApi();
+
+      await toolsFor(api).write.call({
+        path: FLOW,
+        operations: [{ op: "delete", ids: ["box2"] }],
+      });
+
+      expect(api.execute.mock.calls[0][0]).toStrictEqual({
+        apiVersion: 1,
+        command: "open",
+        path: FLOW,
+      });
+    });
+
     it(`${ISSUE_787} builds labelled, dashed, coloured, routed or restyled connections on the open drawing instead of sending them to apply`, async () => {
       const api = fakeApi();
       const labelled = { op: "connect", from: "box1", to: "box2", label: "No", dashed: true };
@@ -485,9 +524,9 @@ describe("excalidrawTools", () => {
 
       expect(api.execute.mock.calls.map(([request]) => request.command)).toEqual(["open"]);
       expect(api.connectLabelled.mock.calls).toEqual([
-        [FLOW, labelled],
-        [FLOW, routed],
-        [FLOW, sketchy],
+        [FLOW, "tab1", labelled],
+        [FLOW, "tab1", routed],
+        [FLOW, "tab1", sketchy],
       ]);
       expect(result.text).toBe(
         `Edited ${FLOW}. Connected box1 -> box2 with arrow Arr00001 (label Lbl00001). Connected box2 -> box1 with arrow Arr00001 (label Lbl00001). Connected box1 -> box2 with arrow Arr00001 (label Lbl00001).`
@@ -521,8 +560,8 @@ describe("excalidrawTools", () => {
         `Edited ${FLOW}. Connected box2 -> box1 with arrow Arr00002 (label Lbl00002).`
       );
       expect(api.connectLabelled.mock.calls).toEqual([
-        [FLOW, yes],
-        [FLOW, no],
+        [FLOW, "tab1", yes],
+        [FLOW, "tab1", no],
       ]);
     });
 
@@ -635,7 +674,7 @@ describe("excalidrawTools", () => {
         ],
       });
 
-      expect(api.connectLabelled).toHaveBeenCalledWith(FLOW, {
+      expect(api.connectLabelled).toHaveBeenCalledWith(FLOW, "tab1", {
         op: "connect",
         from: "box1",
         to: "Xy12Ab34",
