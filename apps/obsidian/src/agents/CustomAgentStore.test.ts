@@ -18,6 +18,7 @@ jest.mock("@/entitlement/paidActions", () => ({
 
 const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const PIN_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1041";
+const CONNECTORS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/954";
 const NOV_21 = Date.parse("2026-11-21T09:00:00.000Z");
 const NOV_22 = Date.parse("2026-11-22T09:00:00.000Z");
 const SONNET = { baseModelId: "claude-sonnet-4-5", effort: "medium" };
@@ -90,6 +91,7 @@ describe("CustomAgentStore", () => {
             model: SONNET,
             instruction: "Keep the vault in view.",
             pinnedAt: null,
+            connectorsOff: [],
             folderPath: "copilot/teammates/coco",
             instructionsPath: "copilot/teammates/coco/instructions.md",
             memoryPath: "copilot/teammates/coco/MEMORY.md",
@@ -530,6 +532,63 @@ describe("CustomAgentStore", () => {
         );
 
         expect(vault.readText("copilot/teammates/coco/instructions.md")).toBe(written);
+      });
+    });
+
+    describe("setConnectorOn()", () => {
+      it("writes a connector turned off as the connectorsOff property and reads it back", async () => {
+        seedAgent(vault, "coco", "Coco");
+        await store.start();
+
+        await store.setConnectorOn("coco", "mercury", false);
+
+        const written = vault.readText("copilot/teammates/coco/instructions.md")!;
+        expect(parseYaml(getFrontMatterInfo(written).frontmatter)).toMatchObject({
+          name: "Coco",
+          connectorsOff: '[{"service":"mercury"}]',
+        });
+        expect(store.getAgents()[0].connectorsOff).toEqual([{ service: "mercury" }]);
+      });
+
+      it(`keeps both connectors off when two are turned off at once (${CONNECTORS_ISSUE})`, async () => {
+        seedAgent(vault, "coco", "Coco");
+        await store.start();
+
+        await Promise.all([
+          store.setConnectorOn("coco", "mercury", false),
+          store.setConnectorOn("coco", "gmail", false),
+        ]);
+
+        expect(store.getAgents()[0].connectorsOff).toEqual([
+          { service: "mercury" },
+          { service: "gmail" },
+        ]);
+      });
+
+      it("removes the connectorsOff property when the last connector is back on and keeps the rest of instructions.md", async () => {
+        vault.writeByHand(
+          "copilot/teammates/coco/instructions.md",
+          `---\nname: Coco\ntags: [team]\nconnectorsOff: '[{"service":"mercury"}]'\n---\nBody`
+        );
+        await store.start();
+
+        await store.setConnectorOn("coco", "mercury", true);
+
+        const written = vault.readText("copilot/teammates/coco/instructions.md")!;
+        const info = getFrontMatterInfo(written);
+        expect(parseYaml(info.frontmatter)).toEqual({ name: "Coco", tags: ["team"] });
+        expect(written.slice(info.contentStart)).toBe("Body");
+        expect(store.getAgents()[0].connectorsOff).toEqual([]);
+      });
+
+      it(`refuses while custom agents are locked (${LOCKED_ISSUE})`, async () => {
+        seedAgent(vault, "coco", "Coco");
+        await setCustomAgentsAccess("free");
+        await store.start();
+
+        await expect(store.setConnectorOn("coco", "mercury", false)).rejects.toThrow(
+          "Copilot Teammates is locked."
+        );
       });
     });
 
