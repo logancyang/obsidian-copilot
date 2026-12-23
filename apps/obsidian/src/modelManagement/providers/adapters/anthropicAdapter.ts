@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 
+import { anthropicHostBaseUrl } from "@/utils/providerBaseUrl";
 import type { VerificationResult } from "@/modelManagement/types/runtime";
 import type { AdapterBuildContext, AdapterVerifyContext, ProviderAdapter } from "./ProviderAdapter";
 import { verifyViaListModels } from "./verifyViaListModels";
@@ -30,8 +31,7 @@ export const anthropicAdapter: ProviderAdapter<Extras> = {
         checkedAt: Date.now(),
       });
     }
-    const trimmedBaseUrl = ctx.provider.baseUrl?.trim();
-    const base = (trimmedBaseUrl || DEFAULT_BASE_URL).replace(/\/$/, "");
+    const base = anthropicHostBaseUrl(ctx.provider.baseUrl) ?? DEFAULT_BASE_URL;
     return verifyViaListModels(`${base}/v1/models`, {
       "x-api-key": ctx.apiKey,
       "anthropic-version": ANTHROPIC_VERSION,
