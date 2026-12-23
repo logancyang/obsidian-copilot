@@ -1,5 +1,6 @@
 import type { BackendId, StopReason } from "@/agentMode/session/types";
 import { err2String } from "@/utils";
+import { formatUsageCapError } from "@/utils/usageCapError";
 
 export function buildEmptyTurnMessage(backendId: BackendId, stopReason: StopReason): string {
   return `${backendId} finished the turn without returning any assistant text or tool activity (stop reason: ${stopReason}). Try again, or switch models if this repeats.`;
@@ -7,6 +8,8 @@ export function buildEmptyTurnMessage(backendId: BackendId, stopReason: StopReas
 
 export function formatPromptFailure(err: unknown): string {
   const base = err2String(err);
+  const capMessage = formatUsageCapError(base);
+  if (capMessage) return capMessage;
   const providerMessage = extractProviderErrorMessage(err);
   if (!providerMessage || base.includes(providerMessage)) return base;
   return `${base}\n${providerMessage}`;
