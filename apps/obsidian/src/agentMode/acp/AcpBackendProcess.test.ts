@@ -3315,7 +3315,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
       });
 
-      it("probe-b-CH-1 same-call-id cross-owner steal", async () => {
+      it("rejects a second chat's frame reusing the owning call id: the child's owner never flips (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -3377,7 +3377,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
       });
 
-      it("probe-b-CH-2 failed same-call-id cross-owner steal", async () => {
+      it("rejects a foreign chat's failed frame reusing the call id of a started child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -3423,7 +3423,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(1);
       });
 
-      it("probe-b-AD-1 provisional child cross-owner steal", async () => {
+      it("rejects a foreign chat addressing a child mapped provisionally by title (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -3470,7 +3470,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
       });
 
-      it("probe-b-AD-3X cross-owner frame during the resume pre-start window", async () => {
+      it("rejects a foreign chat's addressed frame during a resume's pre-start window (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -3523,7 +3523,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
       });
 
-      it("probe-b-AD-3S stale frame during the resume pre-start window cannot revert the rebind", async () => {
+      it("a stale older call frame cannot revert a resume rebind before the resumed run starts (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const handler = jest.fn();
@@ -3584,7 +3584,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(2);
       });
 
-      it("probe-b-AD-4 ended child gets a fresh cross-root card via provisional swap", async () => {
+      it("rejects a foreign chat's addressed frame for a child whose card already ended (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -3631,7 +3631,7 @@ describe("AcpBackendProcess", () => {
         expect(childRoutingRecords(backend, "ses_root", "ses_child1").ended).toBe(true);
       });
 
-      it("probe-b-CH-3 child frame declaring another root lands on the first card", async () => {
+      it("drops a child frame whose declared root contradicts the mapping owner (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -3682,7 +3682,7 @@ describe("AcpBackendProcess", () => {
         expect(deliveredFirst).toHaveLength(0);
       });
 
-      it("probe-b-AD-5 parent failure skips the live card after a resume rebind", async () => {
+      it("a failed call settles the card it started even after a resume moved the mapping (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const handler = jest.fn();
@@ -3715,7 +3715,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(handler), "task_ended")).toHaveLength(1);
       });
 
-      it("probe-b-AD-6 stale frame of a dead call force-stops a provisional live card", async () => {
+      it("a dead call's later frame cannot re-acquire the child or its live card (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const handler = jest.fn();
@@ -3769,7 +3769,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(1);
       });
 
-      it("probe-b-CH-4 service-death sweep skips the started nested descendant", async () => {
+      it("the service-death sweep settles started nested descendants without their own mapping (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const handler = jest.fn();
@@ -3810,7 +3810,7 @@ describe("AcpBackendProcess", () => {
         ]);
       });
 
-      it("probe-b-CH-5 root-valued addressed sessionID strands the chat's children", async () => {
+      it("an addressed session id naming a registered chat binds no child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const handler = jest.fn();
@@ -3839,7 +3839,7 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(1);
       });
 
-      it("probe-b-CH-6 other session's dispatch volume evicts this session's queued description", async () => {
+      it("one chat's dispatch volume cannot evict another chat's pending title pairing (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -4489,6 +4489,76 @@ describe("AcpBackendProcess", () => {
         expect(logWarn).not.toHaveBeenCalledWith(
           expect.stringContaining("unresolved buffer full"),
           expect.anything()
+        );
+      });
+
+      it("defers a same-titled child that arrives directly while buffered siblings hold the title pairing (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        // Two children are already buffered carrying the dispatch title, so the unique title
+        // pairing must not be consumed by whichever same-titled child resolves next: both
+        // buffered siblings and the arriving one wait for result metadata.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames(
+          {
+            childSessionId: "ses_childA",
+            title: "Read notes",
+            type: "update",
+            update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "A" } },
+          },
+          {
+            childSessionId: "ses_childB",
+            title: "Read notes",
+            type: "update",
+            update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "B" } },
+          }
+        );
+        expect(handler).not.toHaveBeenCalled();
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+        });
+        // The push triggers the by-title rescan; two buffered same-titled children keep it
+        // ambiguous, so nothing is paired or started yet.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        // A third same-titled child now resolves directly while both siblings stay buffered.
+        // Only the buffered-sibling guard can defer it: the queue holds one matching entry.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_childC",
+          title: "Read notes",
+          type: "update",
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "C" } },
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        // Result metadata identifies the first buffered sibling; it takes the pairing, and the
+        // others keep waiting for their own dispatches.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_childA" } },
+        });
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(1);
+        expect(started[0]).toEqual(
+          expect.objectContaining({
+            update: expect.objectContaining({
+              sessionUpdate: "task_started",
+              toolCallId: "call_A",
+              taskId: "ses_childA",
+            }),
+          })
         );
       });
 
@@ -6917,6 +6987,49 @@ describe("AcpBackendProcess", () => {
         expect(eventsOfKind(events, "task_ended")[0]).toEqual({
           sessionId: "ses_root",
           update: { sessionUpdate: "task_ended", taskId: "ses_child1", status: "failed" },
+        });
+      });
+
+      it("settles a child that first starts after its dispatch already failed, at start (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        // The dispatch fails while its child has not started any card yet; the failure names the
+        // child, so the mapping is kept but the run has no future terminal through this call.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "failed",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(0);
+
+        // The child's late first frame would otherwise start a card nothing can ever end.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        const started = eventsOfKind(taskEvents(handler), "task_started");
+        expect(started).toHaveLength(1);
+        const ended = eventsOfKind(taskEvents(handler), "task_ended");
+        expect(ended).toHaveLength(1);
+        expect(ended[0].update).toMatchObject({
+          sessionUpdate: "task_ended",
+          taskId: "ses_child1",
+          status: "failed",
         });
       });
 
