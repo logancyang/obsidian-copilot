@@ -17,6 +17,7 @@ jest.mock("@/utils/desktopRuntime", () => ({
 
 const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/833";
 const ISSUE_1032 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1032";
+const ISSUE_4905 = "https://github.com/logancyang/obsidian-copilot/issues/4905";
 
 function processResult(update: Partial<ObsidianCliProcessResult> = {}): ObsidianCliProcessResult {
   return {
@@ -25,6 +26,7 @@ function processResult(update: Partial<ObsidianCliProcessResult> = {}): Obsidian
     binary: "obsidian-cli",
     attemptedBinaries: ["obsidian-cli"],
     ok: true,
+    timedOut: false,
     stdout: "",
     stderr: "",
     exitCode: 0,
@@ -178,7 +180,45 @@ describe("obsidianCliTool", () => {
       });
     });
 
-    it("returns the CLI's output and SIGTERM as an error when the call is killed at its timeout", async () => {
+    it.each(["search", "search:context"])(
+      `tells the agent that a %s ran out of time and how to repeat it (${ISSUE_4905})`,
+      async (command) => {
+        const { call } = setup(
+          processResult({
+            ok: false,
+            timedOut: true,
+            exitCode: null,
+            signal: "SIGTERM",
+            durationMs: 45_030,
+          })
+        );
+
+        await expect(call({ args: [command, "query=6747"] })).resolves.toEqual({
+          text: `Copilot stopped "${command}" after 45 seconds because it had not finished. Obsidian may still be working on it, so the same search is often fast on a second try. Run it again by itself, not together with other searches, or limit it to one folder with path=<folder>.`,
+          isError: true,
+        });
+      }
+    );
+
+    it(`warns that another command may still take effect after it ran out of time, and keeps its output so far (${ISSUE_4905})`, async () => {
+      const { call } = setup(
+        processResult({
+          ok: false,
+          timedOut: true,
+          exitCode: null,
+          signal: "SIGTERM",
+          durationMs: 45_030,
+          stdout: "partial",
+        })
+      );
+
+      await expect(call({ args: ["eval", "code=reindex()"] })).resolves.toEqual({
+        text: 'Copilot stopped "eval" after 45 seconds because it had not finished. Obsidian may still be working on it. If it changes anything, check whether that happened before you run it again.\n\npartial',
+        isError: true,
+      });
+    });
+
+    it(`names the signal, not a timeout, when something else stops the CLI (${ISSUE_4905})`, async () => {
       const { call } = setup(
         processResult({ ok: false, exitCode: null, signal: "SIGTERM", stdout: "partial" })
       );

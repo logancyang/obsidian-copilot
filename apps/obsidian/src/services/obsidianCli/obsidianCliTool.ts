@@ -73,9 +73,22 @@ export function createObsidianCliCall(
     }
     const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
     if (result.ok) return withinBudget(output || "(no output)", false);
+    if (result.timedOut) {
+      const message = timedOutText(command, Math.round(result.durationMs / 1000));
+      return withinBudget(`${message}\n\n${output}`.trim(), true);
+    }
     const status = result.exitCode ?? result.signal ?? result.errorCode;
     return withinBudget(`The Obsidian CLI failed (${String(status)}). ${output}`.trim(), true);
   };
+}
+
+// Stopping the CLI does not stop Obsidian. An interrupted search goes on loading notes, so a second try is often fast, while repeating another command could apply it twice.
+// https://github.com/logancyang/obsidian-copilot/issues/4905
+function timedOutText(command: string, seconds: number): string {
+  const stopped = `Copilot stopped "${command}" after ${seconds} seconds because it had not finished. Obsidian may still be working on it`;
+  return command === "search" || command === "search:context"
+    ? `${stopped}, so the same search is often fast on a second try. Run it again by itself, not together with other searches, or limit it to one folder with path=<folder>.`
+    : `${stopped}. If it changes anything, check whether that happened before you run it again.`;
 }
 
 export async function runInRunningObsidian(

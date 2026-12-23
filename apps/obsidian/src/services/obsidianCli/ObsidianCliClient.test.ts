@@ -162,7 +162,7 @@ describe("ObsidianCliClient", () => {
       expect(execFileMock.mock.calls[0][2]).toMatchObject({ timeout: 45_000 });
     });
 
-    it("reports a call killed by its timeout as stopped by SIGTERM, keeping the output so far", async () => {
+    it("reports a call killed by its timeout as timed out, keeping the output so far (https://github.com/logancyang/obsidian-copilot/issues/4905)", async () => {
       installExecFile((_binary, callback) => {
         callback(
           Object.assign(execError("", "Command failed"), { code: null, signal: "SIGTERM" }),
@@ -174,13 +174,43 @@ describe("ObsidianCliClient", () => {
 
       await expect(runObsidianCliArgs("search", ["search", "query=6747"])).resolves.toMatchObject({
         ok: false,
+        timedOut: true,
         stdout: "partial",
         exitCode: null,
         signal: "SIGTERM",
       });
     });
 
-    it("reports a call killed by its timeout as stopped by SIGTERM even when the CLI exits 0 after the kill, as it does on macOS (https://github.com/Brevilabs/obsidian-copilot-private/issues/1032)", async () => {
+    it("does not report a timeout when something other than Copilot stops the CLI (https://github.com/logancyang/obsidian-copilot/issues/4905)", async () => {
+      installExecFile((_binary, callback) =>
+        callback(
+          Object.assign(execError("", "Command failed"), { code: null, signal: "SIGTERM" }),
+          "",
+          ""
+        )
+      );
+
+      await expect(runObsidianCliArgs("search", ["search", "query=6747"])).resolves.toMatchObject({
+        ok: false,
+        timedOut: false,
+        signal: "SIGTERM",
+      });
+    });
+
+    it("does not report a timeout when the CLI is killed for printing more than the output limit (https://github.com/logancyang/obsidian-copilot/issues/4905)", async () => {
+      installExecFile((_binary, callback) => {
+        callback(execError("ERR_CHILD_PROCESS_STDIO_MAXBUFFER"), "x", "");
+        return { killed: true };
+      });
+
+      await expect(runObsidianCliArgs("files", ["files"])).resolves.toMatchObject({
+        ok: false,
+        timedOut: false,
+        errorCode: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+      });
+    });
+
+    it("reports a call killed by its timeout as timed out even when the CLI exits 0 after the kill, as it does on macOS (https://github.com/Brevilabs/obsidian-copilot-private/issues/1032)", async () => {
       installExecFile((_binary, callback) => {
         callback(null, "", "");
         return { killed: true };
@@ -188,6 +218,7 @@ describe("ObsidianCliClient", () => {
 
       await expect(runObsidianCliArgs("eval", ["eval", "code=wait()"])).resolves.toMatchObject({
         ok: false,
+        timedOut: true,
         exitCode: null,
         errorCode: null,
         signal: "SIGTERM",
