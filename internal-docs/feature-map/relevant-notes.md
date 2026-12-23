@@ -28,7 +28,8 @@ Miyo finds notes related to the current note or chat, shown over the [Copilot ho
 - Live: with `Live` on, edit the open note. The percentages and order update without reopening the note.
 - Pane: choose `Open in separate pane`. With the pane open, choose `Relevant notes` on the home and then `Open in separate pane` again. The list closes and the same pane comes into view. `Open Relevant Notes` opens the same pane.
 - Without Miyo: turn Miyo off in Copilot settings. The list shows `Add semantic matches with Miyo` with `Download Miyo` and `Set up in Copilot`.
-- Miyo not reachable: with Miyo on but not running, or the vault not registered in it, the list shows `Miyo is not connected` with `Open Miyo settings`.
+- Miyo not reachable: with Miyo on but not running, the list shows `Miyo is not connected` with `Open Miyo settings`.
+- Vault not registered: with Miyo running, open a note in a vault Miyo does not have. The list shows "This vault isn't registered in Miyo" with `Open folder settings in Miyo`, or `Review Miyo connection` when Miyo runs on another machine.
 
 ## Gotchas
 
