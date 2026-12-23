@@ -1245,8 +1245,8 @@ export class AcpBackendProcess implements BackendProcess {
       // recovery door) - never strong enough to move a running card. The refusal covers only
       // the bind: when the refusing frame is this chat's own call failing, that dead call's
       // retirement (displaced routing handed back, queued title dropped, pairings rescanned)
-      // still runs, or a later same-titled child of this chat would pair onto a call that can
-      // never end its card.
+      // still runs, or a later same-titled child of this chat would pair onto the dead call
+      // instead of its live dispatch.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (failed) {
         this.returnDisplacedChildRouting(sessionId, toolCallId);
@@ -1730,10 +1730,11 @@ export class AcpBackendProcess implements BackendProcess {
     // owner, so links alone can neither move ownership nor delete another chat's records.
     // Frames that contradict the recorded link still flow: delivery resolves through the
     // child's recorded chain, not the frame's declared parent, so a mislabelled parent costs
-    // the true owner's frames nothing, while a frame declaring another chat's root either
-    // resolves to the recorded owner and is dropped by the resolution owner gate, or names
-    // nothing resolvable and buffers. Dropping contradicting frames outright could hang a
-    // live card whose parent field merely contradicts what was recorded first.
+    // the true owner's frames nothing, while a frame declaring another chat's root is dropped
+    // outright when the child's direct mapping names this chat, dropped at the resolution
+    // owner gate when a recorded chain resolves it here, or buffered when nothing resolves.
+    // Dropping contradicting frames outright could hang a live card whose parent field merely
+    // contradicts what was recorded first.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const recordedParent = this.childParentBySessionId.get(params.childSessionId);
     if (recordedParent === undefined) {
