@@ -3017,6 +3017,7 @@ describe("AcpBackendProcess", () => {
         // A dispatch carrying description and prompt queues the child's title; the title-paired
         // status frame starts the card. Child frames alone do not: without the queue entry they
         // buffer unresolved.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await send({
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
@@ -3032,6 +3033,7 @@ describe("AcpBackendProcess", () => {
         });
 
         // Wedge precondition: the card is started and nothing has settled it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         const started = eventsOfKind(taskEvents(handler), "task_started");
         expect(started).toHaveLength(1);
         expect(started[0].update).toMatchObject({ taskId: "ses_child1", kind: "subagent" });
@@ -3040,6 +3042,7 @@ describe("AcpBackendProcess", () => {
 
         // Persistent rejections: the prompt dies with the internal-service error and the probe
         // confirms the service is dead.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         promptMock(backend).mockRejectedValue(serviceFailure());
         mockListSessions.mockRejectedValue(serviceFailure());
 
@@ -3048,6 +3051,7 @@ describe("AcpBackendProcess", () => {
         });
 
         // The sweep settles the un-settleable card as failed before the restart is requested.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         expect(eventsOfKind(taskEvents(handler), "task_ended")).toEqual([
           {
             sessionId: "ses_root",
@@ -3085,6 +3089,7 @@ describe("AcpBackendProcess", () => {
 
         // The probe must keep failing: a persistent rejection re-enters the dead branch on the
         // second hit, so the second sweep genuinely runs against the ended mark.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         promptMock(backend).mockRejectedValue(serviceFailure());
         mockListSessions.mockRejectedValue(serviceFailure());
 
@@ -3096,6 +3101,7 @@ describe("AcpBackendProcess", () => {
         // hasServedSession never resets within an instance. In production the second hit queues
         // a second restart (the manager's existing reason-concatenation machinery); the ACP-level
         // probe just counts the recovery requests, and the card must not settle twice.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await expect(promptTurn(backend)).resolves.toMatchObject({
           error: new Error("opencode's internal service stopped. Please try again."),
         });
@@ -3137,9 +3143,11 @@ describe("AcpBackendProcess", () => {
         });
 
         // The sweep settled the card exactly once.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         expect(eventsOfKind(taskEvents(handler), "task_ended")).toHaveLength(1);
 
         // A late terminal status changes nothing: the first terminal (the sweep's failed) stands.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await childFrames({
           childSessionId: "ses_child1",
           title: "Read notes",
@@ -3151,6 +3159,7 @@ describe("AcpBackendProcess", () => {
         expect(ended[0].update).toMatchObject({ status: "failed" });
 
         // Late non-terminal content remains deliverable to the settled card.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await childFrames({
           childSessionId: "ses_child1",
           title: "Read notes",
@@ -3181,6 +3190,7 @@ describe("AcpBackendProcess", () => {
         jest.mocked(logWarn).mockClear();
 
         // Two children under distinct titles: unique pairing needs distinct descriptions.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await send({
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
@@ -3220,6 +3230,7 @@ describe("AcpBackendProcess", () => {
         // remaining child settles, and the throwing child's failed settlement skipped its
         // ended-mark add (the add follows the emit inside settleChildTaskEnd), leaving the
         // retry window open for a false-death recovery.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         expect(recover).toHaveBeenCalledTimes(1);
         expect(childRoutingRecords(backend, "ses_root", "ses_child2").ended).toBe(true);
         const records1 = childRoutingRecords(backend, "ses_root", "ses_child1");
@@ -3245,6 +3256,7 @@ describe("AcpBackendProcess", () => {
         const sendSecond = parentSend(backend, "ses_root_second");
 
         // A provisional (title-paired) mapping started under ses_root's call.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await sendFirst({
           sessionUpdate: "tool_call",
           toolCallId: "call_A",
@@ -3262,6 +3274,7 @@ describe("AcpBackendProcess", () => {
 
         // A different owner session addresses the started child: the provisional mapping is
         // correctable, the displaced routing is remembered, and the mapping re-points.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await sendSecond({
           sessionUpdate: "tool_call_update",
           toolCallId: "call_B",
@@ -3274,6 +3287,7 @@ describe("AcpBackendProcess", () => {
         // the started record is kept. Documented residual: cross-owner provisional displacement
         // can leave a started child with no mapping. The sweep skips it rather than guessing an
         // owner; this test pins the skip, NOT a coverage claim that the residual cannot arise.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await sendSecond({
           sessionUpdate: "tool_call_update",
           toolCallId: "call_B",
@@ -3292,6 +3306,7 @@ describe("AcpBackendProcess", () => {
 
         // The sweep continues past the skip: recovery still fires with the clean error, and no
         // task_ended lands on either handler.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         expect(recover).toHaveBeenCalledTimes(1);
         expect(eventsOfKind(taskEvents(first), "task_ended")).toHaveLength(0);
         expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);

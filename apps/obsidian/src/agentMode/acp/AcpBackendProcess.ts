@@ -907,15 +907,18 @@ export class AcpBackendProcess implements BackendProcess {
       const mapping = this.childTaskBySessionId.get(childSessionId);
       // A started child whose mapping was deleted (an invalid cross-owner hand-back) has no owner
       // to settle on: a documented residual gap, skipped rather than guessed at.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (!mapping) continue;
       const ownerSessionId = mapping.ownerSessionId;
       const handler = this.domainHandlers.get(ownerSessionId);
       // Same guard convention as settleStartedDescendantsOnParentFailure.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (!handler) continue;
       // Isolate each settlement like flushUnresolvedChildUpdates: one throwing owner handler must
       // not skip the remaining children or swallow the recovery request and clean error below.
       // The ended-mark add inside settleChildTaskEnd follows the emit, so a throwing child stays
       // unsettled and a false-death recovery can still settle it on retry.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
       try {
         this.settleChildTaskEnd(handler, ownerSessionId, childSessionId, "failed");
       } catch (e) {
