@@ -6,7 +6,7 @@ import { AI_SENDER, USER_SENDER } from "@/constants";
 import { CodexBackendDescriptor } from "@/agentMode/backends/codex/descriptor";
 import { ClaudeBackendDescriptor } from "@/agentMode/backends/claude/descriptor";
 import { waitFor } from "@testing-library/react";
-import { FileSystemAdapter, Notice, type App } from "obsidian";
+import { FileSystemAdapter, Notice, TextFileView, type App, type TFile } from "obsidian";
 import {
   AgentSession,
   type AgentSessionListener,
@@ -6596,6 +6596,85 @@ describe("AgentSession", () => {
     describe("readChatState()", () => {
       it("returns a feature's initial state until the feature stores one", () => {
         expect(makeSession(makeMockBackend()).readChatState(COUNTER)).toBe(0);
+      });
+    });
+
+    describe("handleSessionEvent()", () => {
+      describe("https://github.com/logancyang/obsidian-copilot/issues/4865 with an open note that Obsidian did not see change", () => {
+        function chatWithStaleOpenNote({ replaying = false } = {}) {
+          const view = Object.create(TextFileView.prototype) as TextFileView;
+          view.file = mockTFile({ path: "plan.md", stat: { ctime: 0, mtime: 1, size: 10 } });
+          const append = jest.fn((_file: TFile, _data: string) => Promise.resolve());
+          const app = {
+            workspace: { iterateAllLeaves: (visit: (leaf: unknown) => void) => visit({ view }) },
+            vault: {
+              adapter: {
+                stat: () => Promise.resolve({ type: "file", ctime: 0, mtime: 2, size: 12 }),
+              },
+              append,
+            },
+          } as unknown as App;
+          const mock = makeMockBackend();
+          const session = makeAwaitingResumeSession(mock, { getApp: () => app });
+          const endReplay = () => session.completeResume(null);
+          if (!replaying) endReplay();
+          return { mock, append, file: view.file, endReplay };
+        }
+
+        const toolUpdate = (status: "in_progress" | "completed" | "failed"): SessionEvent => ({
+          sessionId: "acp-1",
+          update: { sessionUpdate: "tool_call_update", toolCallId: "shell-1", status },
+        });
+
+        it.each<[string, SessionEvent]>([
+          ["a tool call completes", toolUpdate("completed")],
+          ["a tool call fails partway", toolUpdate("failed")],
+          [
+            "a subagent's tool call completes",
+            { ...toolUpdate("completed"), taskToolCallId: "agent-1" },
+          ],
+          [
+            "a background task ends",
+            {
+              sessionId: "acp-1",
+              update: { sessionUpdate: "task_ended", taskId: "task-1", status: "completed" },
+            },
+          ],
+          [
+            "the turn ends",
+            {
+              sessionId: "acp-1",
+              update: { sessionUpdate: "turn_ended", turnId: "t1", stopReason: "end_turn" },
+            },
+          ],
+        ])("makes Obsidian read the note again when %s", async (_moment, event) => {
+          const { mock, append, file } = chatWithStaleOpenNote();
+
+          mock.emit(event);
+
+          await waitFor(() => expect(append).toHaveBeenCalledWith(file, ""));
+        });
+
+        it("does not check open notes for tool calls replayed from a reopened chat's history", async () => {
+          const { mock, append, endReplay } = chatWithStaleOpenNote({ replaying: true });
+
+          mock.emit(toolUpdate("completed"));
+          endReplay();
+          mock.emit(toolUpdate("completed"));
+
+          await waitFor(() => expect(append).toHaveBeenCalled());
+          expect(append).toHaveBeenCalledTimes(1);
+        });
+
+        it("does not look at open notes while a tool call is still running", async () => {
+          const { mock, append } = chatWithStaleOpenNote();
+
+          mock.emit(toolUpdate("in_progress"));
+          mock.emit(toolUpdate("completed"));
+
+          await waitFor(() => expect(append).toHaveBeenCalled());
+          expect(append).toHaveBeenCalledTimes(1);
+        });
       });
     });
 
