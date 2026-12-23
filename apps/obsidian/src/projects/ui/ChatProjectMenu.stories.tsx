@@ -48,6 +48,11 @@ const TREE: ProjectTreeNode[] = [
   file("Pricing page.md"),
 ];
 
+const MANY_FILES: ProjectTreeNode[] = [
+  ...TREE,
+  ...Array.from({ length: 40 }, (_, i) => file(`Weekly update ${i + 1}.md`)),
+];
+
 const LINKED: LinkedProjectRow[] = [
   {
     pattern: "Interviews",
@@ -62,6 +67,7 @@ const noop = (): void => {};
 interface ChatProjectMenuStoryProps {
   projectName: string;
   changes: TurnFileChange[];
+  nodes: ProjectTreeNode[];
   open: "none" | "list" | "link-context";
   place: "chat" | "home";
 }
@@ -82,7 +88,13 @@ function openState(root: HTMLElement, open: ChatProjectMenuStoryProps["open"]): 
   return Boolean(link);
 }
 
-function ChatProjectMenuStory({ projectName, changes, open, place }: ChatProjectMenuStoryProps) {
+function ChatProjectMenuStory({
+  projectName,
+  changes,
+  nodes,
+  open,
+  place,
+}: ChatProjectMenuStoryProps) {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [line, setLine] = useState<HTMLDivElement | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -99,7 +111,7 @@ function ChatProjectMenuStory({ projectName, changes, open, place }: ChatProject
   const handlers = { onOpenFile: noop, onShowFileMenu: noop, onDragFile: noop };
   const sections = (
     <>
-      <ProjectFolderSection nodes={TREE} onToggleFolder={noop} {...handlers} />
+      <ProjectFolderSection nodes={nodes} onToggleFolder={noop} {...handlers} />
       <LinkedSection
         onLink={noop}
         rows={LINKED}
@@ -160,7 +172,7 @@ function ChatProjectMenuStory({ projectName, changes, open, place }: ChatProject
 const meta = {
   title: "Projects/Chat Project List",
   component: ChatProjectMenuStory,
-  args: { projectName: "Fall launch", changes: CHANGES, open: "none", place: "chat" },
+  args: { projectName: "Fall launch", changes: CHANGES, nodes: TREE, open: "none", place: "chat" },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<ChatProjectMenuStoryProps>;
 export default meta;
@@ -184,6 +196,10 @@ export const ListOpen: Story = {
   args: { open: "list" },
 };
 
+export const ManyFiles: Story = {
+  args: { nodes: MANY_FILES, open: "list" },
+};
+
 export const LinkContextOpen: Story = {
   args: { open: "link-context" },
 };
@@ -201,6 +217,10 @@ export const HomeClosed: Story = {
 
 export const HomeListOpen: Story = {
   args: { place: "home", open: "list" },
+};
+
+export const HomeManyFiles: Story = {
+  args: { place: "home", nodes: MANY_FILES, open: "list" },
 };
 
 export const HomeLinkContextOpen: Story = {

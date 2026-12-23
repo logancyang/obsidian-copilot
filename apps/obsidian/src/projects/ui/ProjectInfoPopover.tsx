@@ -23,7 +23,7 @@ import { App, TFile } from "obsidian";
 import React, { useId, useMemo, useRef, useState } from "react";
 
 const CHAT_PROJECT_ROW_CLASS =
-  "clickable-icon tw-flex tw-h-8 tw-w-full tw-items-center tw-justify-start tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5 [&>svg]:tw-text-muted";
+  "clickable-icon tw-flex tw-h-8 tw-w-full tw-shrink-0 tw-items-center tw-justify-start tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5 [&>svg]:tw-text-muted";
 
 const CHANGE_LABELS: Record<TurnFileChange["status"], string> = {
   created: "new",
@@ -165,7 +165,7 @@ export function ChatProjectMenu({
         collisionBoundary={container}
         collisionPadding={8}
         style={placement ? { width: placement.width } : undefined}
-        className="tw-z-popover tw-max-h-[var(--radix-popover-content-available-height)] tw-max-w-[var(--radix-popover-content-available-width)] tw-overflow-y-auto tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-py-1 tw-text-normal tw-shadow-[shadow:var(--menu-shadow)] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-zoom-in-95 data-[state=open]:tw-slide-in-from-bottom-2 motion-reduce:tw-animate-none"
+        className="tw-z-popover tw-flex tw-max-h-[min(400px,var(--radix-popover-content-available-height))] tw-max-w-[var(--radix-popover-content-available-width)] tw-flex-col tw-overflow-hidden tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-py-1 tw-text-normal tw-shadow-[shadow:var(--menu-shadow)] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-zoom-in-95 data-[state=open]:tw-slide-in-from-bottom-2 motion-reduce:tw-animate-none"
         onOpenAutoFocus={(event) => event.preventDefault()}
         // Radix loops focus inside the list, so Shift+Tab on its first row would wrap to its last one instead of going back to the button.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
@@ -193,8 +193,8 @@ export function ChatProjectMenu({
         <span id={titleId} className="tw-sr-only">
           Project info for {projectName}
         </span>
-        {children(close)}
-        <div className="tw-mx-1.5 tw-my-1 tw-h-px tw-bg-[var(--background-modifier-border)]" />
+        <div className="tw-min-h-0 tw-flex-1 tw-overflow-y-auto">{children(close)}</div>
+        <div className="tw-mx-1.5 tw-my-1 tw-h-px tw-shrink-0 tw-bg-[var(--background-modifier-border)]" />
         <button
           type="button"
           className={CHAT_PROJECT_ROW_CLASS}

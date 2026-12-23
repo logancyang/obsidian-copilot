@@ -258,6 +258,30 @@ describe("ProjectInfoPopover", () => {
       await waitFor(() => expect(mockRowActions.reveal).toHaveBeenCalled());
     });
 
+    it("caps the list's height and scrolls only the files, so Project settings and Reveal in vault stay in view however many files there are", async () => {
+      const files = Array.from({ length: 60 }, (_, i) =>
+        makeFile(`${PROJECT_FOLDER}/note-${i}.md`)
+      );
+      const { app } = makeApp([makeFolder(PROJECT_FOLDER, files)]);
+      renderButton(app, [turn("reply")]);
+
+      openList(/Q4 Launch/);
+      const list = await screen.findByRole("dialog", { name: "Project info for Q4 Launch" });
+      const scroller = screen
+        .getByRole("region", { name: "Project folder" })
+        .closest(".tw-overflow-y-auto");
+
+      expect(list.className).toContain(
+        "tw-max-h-[min(400px,var(--radix-popover-content-available-height))]"
+      );
+      expect(scroller).not.toBeNull();
+      expect(list.contains(scroller)).toBe(true);
+      expect(scroller).not.toBe(list);
+      for (const name of ["Project settings", "Reveal in vault"]) {
+        expect(scroller?.contains(within(list).getByRole("button", { name }))).toBe(false);
+      }
+    });
+
     it(`opens Project settings only once the keyboard is back on the project button, where Obsidian returns it when the dialog closes (${ISSUE_1137})`, async () => {
       const { app } = makeApp([projectFolderFixture()]);
       renderButton(app, [turn("reply")]);
