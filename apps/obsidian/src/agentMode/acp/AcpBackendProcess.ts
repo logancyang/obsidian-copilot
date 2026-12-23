@@ -900,18 +900,17 @@ export class AcpBackendProcess implements BackendProcess {
     // final per-tool update will arrive and the turn's end skips tasks with a taskId. Settle each
     // started child as failed before the restart is requested, so no card is left running with
     // nothing that can end it. Process-wide scope: service death is process-wide, and the restart
-    // replaces this process. The started record is a superset of the tasks that exist; descendant
-    // residue settles as a harmless no-op.
+    // replaces this process. Ownership comes from the recorded parent lineage, not the mapping:
+    // deeper descendants start cards under their ancestor's call without a mapping of their own.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     for (const [childSessionId] of this.startedChildTaskBySessionId) {
-      const mapping = this.childTaskBySessionId.get(childSessionId);
-      // A started child whose mapping was deleted (an invalid cross-owner hand-back) has no owner
-      // to settle on: a documented residual gap, skipped rather than guessed at.
+      const ownerSessionId = this.childLineageRoot(childSessionId);
+      // A child whose parent links are cyclic or absent names no owner to settle on; no live
+      // card of a registered chat has been started without a lineage to that chat.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
-      if (!mapping) continue;
-      const ownerSessionId = mapping.ownerSessionId;
+      if (!ownerSessionId) continue;
       const handler = this.domainHandlers.get(ownerSessionId);
-      // Same guard convention as settleStartedDescendantsOnParentFailure.
+      // Safer to skip than to guess: a settled card needs the handler it started on.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (!handler) continue;
       // Isolate each settlement like flushUnresolvedChildUpdates: one throwing owner handler must
