@@ -1194,12 +1194,23 @@ export class AcpBackendProcess implements BackendProcess {
     // resuming card instead of the previous run's completed one.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const addressedSessionId = rawInput?.sessionID;
-    const boundSessionId =
+    let boundSessionId =
       typeof metadataSessionId === "string" && metadataSessionId.length > 0
         ? metadataSessionId
         : typeof addressedSessionId === "string" && addressedSessionId.length > 0
           ? addressedSessionId
           : undefined;
+    // A wire frame may name any session id, but a chat session is never the child of another
+    // chat's tool call: binding one as a child would hang that chat's child stream behind a
+    // card gate that can never open. Treat names of known chats (or of the dispatching chat
+    // itself) as frames that name no child at all.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    if (
+      boundSessionId !== undefined &&
+      (boundSessionId === sessionId || this.domainHandlers.has(boundSessionId))
+    ) {
+      boundSessionId = undefined;
+    }
     const failed = isFailedToolUpdate(update);
 
     if (boundSessionId && this.failedChildCallIdsBySession.get(sessionId)?.has(toolCallId)) {
