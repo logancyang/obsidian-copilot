@@ -1,8 +1,9 @@
 import { cn } from "@/lib/utils";
-import React from "react";
+import React, { useId } from "react";
 
 export interface CopilotHomeFrameProps {
   header: React.ReactNode;
+  sidebar?: React.ReactNode;
   rootRef?: React.Ref<HTMLDivElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   children: React.ReactNode;
@@ -13,6 +14,7 @@ export const TOP_LINE_BUTTON =
 
 export function CopilotHomeFrame({
   header,
+  sidebar,
   rootRef,
   onKeyDown,
   children,
@@ -21,12 +23,37 @@ export function CopilotHomeFrame({
     <div
       ref={rootRef}
       data-copilot-home=""
-      className="tw-relative tw-flex tw-size-full tw-flex-col tw-overflow-hidden"
+      className="tw-relative tw-flex tw-size-full tw-overflow-hidden"
       onKeyDown={onKeyDown}
     >
-      {header}
-      <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
+      {sidebar}
+      <div className="tw-relative tw-flex tw-min-w-0 tw-flex-1 tw-flex-col">
+        {header}
+        <div className="tw-relative tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
+      </div>
     </div>
+  );
+}
+
+interface CopilotHomeSidebarProps {
+  children: React.ReactNode;
+}
+
+export function CopilotHomeSidebar({ children }: CopilotHomeSidebarProps): React.ReactElement {
+  const headingId = useId();
+  return (
+    <nav
+      aria-labelledby={headingId}
+      className="tw-flex tw-w-64 tw-shrink-0 tw-flex-col tw-border-0 tw-border-r tw-border-solid tw-border-border tw-bg-secondary"
+    >
+      <h2
+        id={headingId}
+        className="tw-m-0 tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-px-4 tw-text-ui-small tw-font-semibold tw-text-muted"
+      >
+        Chats
+      </h2>
+      <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
+    </nav>
   );
 }
 

@@ -150,6 +150,13 @@ describe("CopilotChatBar", () => {
       expect(children.at(-1)).toBe(screen.getByRole("button", { name: "New chat" }));
     });
 
+    it("shows no Chats button when it is given no chats, as beside the chats sidebar of a wide pane, and keeps New chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1182)", () => {
+      renderBar({ chats: undefined, needYouCount: 2 });
+
+      expect(screen.queryByRole("button", { name: /^Chats/ })).toBeNull();
+      expect(screen.getByRole("button", { name: "New chat" })).toBeTruthy();
+    });
+
     it(`shows Chats with a count of the other chats that need the user, read as "2 need you", and no count at zero (${ISSUE})`, () => {
       const { rerender } = renderBar({ needYouCount: 2 });
       expect(chatsButton().textContent).toBe("Chats2 need you");

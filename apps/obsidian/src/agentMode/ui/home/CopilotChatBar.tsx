@@ -40,7 +40,7 @@ export interface CopilotChatBarProps {
   onOpenProfile: () => void;
   needYouCount: number;
   othersRunning: boolean;
-  chats: (closeList: () => void) => React.ReactNode;
+  chats?: (closeList: () => void) => React.ReactNode;
 }
 
 export function CopilotChatBar({
@@ -92,68 +92,74 @@ export function CopilotChatBar({
             <span className="tw-min-w-0 tw-flex-1 tw-truncate tw-text-sm" title={title}>
               {title}
             </span>
-            <PopoverPrimitive.Trigger asChild>
-              <Button
-                ref={triggerRef}
-                variant="ghost2"
-                className="tw-h-6 tw-w-auto tw-shrink-0 tw-gap-1.5 tw-rounded-[6px] tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-2 tw-py-0 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
-              >
-                <MessagesSquare className="tw-size-3.5 tw-text-muted" />
-                Chats
-                {needYouCount > 0 ? (
-                  <span className="tw-flex tw-h-4 tw-min-w-4 tw-items-center tw-justify-center tw-rounded-full tw-bg-[var(--color-blue)] tw-px-1 tw-text-ui-smallest tw-font-semibold tw-text-on-accent">
-                    {needYouCount}
-                    <span className="tw-sr-only">
-                      {needYouCount === 1 ? " needs you" : " need you"}
-                    </span>
-                  </span>
-                ) : (
-                  othersRunning && (
-                    <span className="tw-flex tw-size-4 tw-items-center tw-justify-center">
-                      <LoaderCircle className="tw-size-3.5 tw-animate-spin tw-text-accent" />
-                      <span className="tw-sr-only"> responding</span>
-                    </span>
-                  )
-                )}
-              </Button>
-            </PopoverPrimitive.Trigger>
-            <PopoverPrimitive.Content
-              side="bottom"
-              align="end"
-              sideOffset={LIST_GAP}
-              alignOffset={LIST_INSET}
-              avoidCollisions={false}
-              collisionBoundary={barEl?.parentElement}
-              collisionPadding={LIST_INSET}
-              // Focus stays on Chats, so Tab enters the list as Shift+Tab leaves it and a click shows no card's buttons.
-              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-              onOpenAutoFocus={(event) => event.preventDefault()}
-              // The chosen chat puts the cursor in its own input once it opens, which focus returning to Chats could undo.
-              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-              onCloseAutoFocus={(event) => {
-                if (chatPickedRef.current) event.preventDefault();
-                chatPickedRef.current = false;
-              }}
-              // Radix loops focus inside the list, so Shift+Tab on its first chat would wrap to its last one instead of going back to Chats.
-              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-              onKeyDown={(event) => {
-                const first = event.currentTarget.querySelector("button");
-                if (event.key === "Tab" && event.shiftKey && event.target === first) {
-                  event.preventDefault();
-                  triggerRef.current?.focus();
-                }
-              }}
-              onFocusOutside={keepOpenOnFocusMove}
-              onPointerDownOutside={keepOpenUnderDialog}
-              onEscapeKeyDown={closeListOnEscape}
-              // The list grows to about six preview cards, or the room under the bar when that is shorter, then scrolls.
-              // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
-              className="tw-z-popover tw-flex tw-max-h-[min(var(--radix-popover-content-available-height),37rem)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
-            >
-              <div className="tw-flex tw-min-h-0 tw-w-full tw-flex-col tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
-                {chats(closeList)}
-              </div>
-            </PopoverPrimitive.Content>
+            {/* A wide pane lists the chats in its sidebar, so the bar drops Chats.
+                https://github.com/Brevilabs/obsidian-copilot-private/issues/1182 */}
+            {chats && (
+              <>
+                <PopoverPrimitive.Trigger asChild>
+                  <Button
+                    ref={triggerRef}
+                    variant="ghost2"
+                    className="tw-h-6 tw-w-auto tw-shrink-0 tw-gap-1.5 tw-rounded-[6px] tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-2 tw-py-0 tw-text-ui-smaller tw-font-semibold tw-text-normal tw-shadow-none hover:tw-bg-modifier-hover focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover"
+                  >
+                    <MessagesSquare className="tw-size-3.5 tw-text-muted" />
+                    Chats
+                    {needYouCount > 0 ? (
+                      <span className="tw-flex tw-h-4 tw-min-w-4 tw-items-center tw-justify-center tw-rounded-full tw-bg-[var(--color-blue)] tw-px-1 tw-text-ui-smallest tw-font-semibold tw-text-on-accent">
+                        {needYouCount}
+                        <span className="tw-sr-only">
+                          {needYouCount === 1 ? " needs you" : " need you"}
+                        </span>
+                      </span>
+                    ) : (
+                      othersRunning && (
+                        <span className="tw-flex tw-size-4 tw-items-center tw-justify-center">
+                          <LoaderCircle className="tw-size-3.5 tw-animate-spin tw-text-accent" />
+                          <span className="tw-sr-only"> responding</span>
+                        </span>
+                      )
+                    )}
+                  </Button>
+                </PopoverPrimitive.Trigger>
+                <PopoverPrimitive.Content
+                  side="bottom"
+                  align="end"
+                  sideOffset={LIST_GAP}
+                  alignOffset={LIST_INSET}
+                  avoidCollisions={false}
+                  collisionBoundary={barEl?.parentElement}
+                  collisionPadding={LIST_INSET}
+                  // Focus stays on Chats, so Tab enters the list as Shift+Tab leaves it and a click shows no card's buttons.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+                  onOpenAutoFocus={(event) => event.preventDefault()}
+                  // The chosen chat puts the cursor in its own input once it opens, which focus returning to Chats could undo.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+                  onCloseAutoFocus={(event) => {
+                    if (chatPickedRef.current) event.preventDefault();
+                    chatPickedRef.current = false;
+                  }}
+                  // Radix loops focus inside the list, so Shift+Tab on its first chat would wrap to its last one instead of going back to Chats.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+                  onKeyDown={(event) => {
+                    const first = event.currentTarget.querySelector("button");
+                    if (event.key === "Tab" && event.shiftKey && event.target === first) {
+                      event.preventDefault();
+                      triggerRef.current?.focus();
+                    }
+                  }}
+                  onFocusOutside={keepOpenOnFocusMove}
+                  onPointerDownOutside={keepOpenUnderDialog}
+                  onEscapeKeyDown={closeListOnEscape}
+                  // The list grows to about six preview cards, or the room under the bar when that is shorter, then scrolls.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1136
+                  className="tw-z-popover tw-flex tw-max-h-[min(var(--radix-popover-content-available-height),37rem)] tw-w-[min(460px,calc(var(--radix-popover-trigger-width)-16px))] tw-outline-none data-[state=open]:tw-animate-in data-[state=open]:tw-fade-in-0 data-[state=open]:tw-slide-in-from-top-1 motion-reduce:tw-animate-none"
+                >
+                  <div className="tw-flex tw-min-h-0 tw-w-full tw-flex-col tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-pb-1.5 tw-pt-2.5 tw-text-normal tw-shadow-[0_12px_32px_var(--background-modifier-box-shadow)]">
+                    {chats(closeList)}
+                  </div>
+                </PopoverPrimitive.Content>
+              </>
+            )}
             <Button
               variant="ghost2"
               size="icon"

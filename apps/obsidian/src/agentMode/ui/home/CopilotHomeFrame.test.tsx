@@ -2,6 +2,7 @@ import {
   CopilotHomeFrame,
   CopilotHomeGreeting,
   CopilotHomeLayout,
+  CopilotHomeSidebar,
 } from "@/agentMode/ui/home/CopilotHomeFrame";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
@@ -30,8 +31,25 @@ describe("CopilotHomeFrame", () => {
         </CopilotHomeFrame>
       );
 
+      expect(screen.getByTestId("chat").parentElement!.parentElement!.children).toHaveLength(1);
       expect(container.querySelector("[data-copilot-home]")!.children).toHaveLength(1);
-      expect(screen.getByTestId("chat")).toBeTruthy();
+    });
+
+    it("puts the sidebar it is given at the pane's left edge, full height, beside the header and the chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1182)", () => {
+      const { container } = render(
+        <CopilotHomeFrame
+          header={<div data-testid="header" />}
+          sidebar={<nav data-testid="side" />}
+        >
+          <div data-testid="chat" />
+        </CopilotHomeFrame>
+      );
+      const root = container.querySelector("[data-copilot-home]")!;
+
+      expect(root.firstElementChild).toBe(screen.getByTestId("side"));
+      expect(root.lastElementChild!.contains(screen.getByTestId("header"))).toBe(true);
+      expect(root.lastElementChild!.contains(screen.getByTestId("chat"))).toBe(true);
+      expect(root.lastElementChild!.className).toContain("tw-flex-1");
     });
 
     it(`hands keys pressed anywhere in the home, header included, to the handler it is given, so Escape can leave All chats (https://github.com/Brevilabs/obsidian-copilot-private/issues/1146)`, () => {
@@ -45,6 +63,27 @@ describe("CopilotHomeFrame", () => {
       fireEvent.keyDown(screen.getByRole("button", { name: "Back" }), { key: "Escape" });
 
       expect(onKeyDown).toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
+    });
+  });
+
+  describe("CopilotHomeSidebar()", () => {
+    it("is a 256px navigation named by its Chats heading, on the sidebar background with a border on its right, holding the list it is given under the heading (https://github.com/Brevilabs/obsidian-copilot-private/issues/1182)", () => {
+      render(
+        <CopilotHomeSidebar>
+          <button type="button">Launch plan</button>
+        </CopilotHomeSidebar>
+      );
+      const sidebar = screen.getByRole("navigation", { name: "Chats" });
+
+      for (const name of ["tw-w-64", "tw-shrink-0", "tw-bg-secondary", "tw-border-r"]) {
+        expect(sidebar.classList.contains(name)).toBe(true);
+      }
+      expect(
+        screen
+          .getByRole("heading", { name: "Chats" })
+          .compareDocumentPosition(screen.getByRole("button", { name: "Launch plan" })) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
     });
   });
 
