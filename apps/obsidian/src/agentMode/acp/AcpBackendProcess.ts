@@ -1090,9 +1090,12 @@ export class AcpBackendProcess implements BackendProcess {
     return ordinal;
   }
 
-  // A re-emitted authoritative frame from an older owner-scoped call must not move a child that
-  // already started under a later authoritative mapping. Provisional title mappings have no
-  // dispatch ordinal and remain correctable by any authoritative metadata.
+  // A child session already mapped to one owner never moves on a frame dispatched by another
+  // session: chats are isolated, and tool-call IDs are not globally unique, so neither an equal
+  // ID nor a provisional mapping exempts a frame from the owner check. A same-owner frame keeps
+  // its exemptions: an equal call updates, a provisional title mapping stays correctable, and an
+  // older call is superseded by ordinal - a comparison that holds for the whole pre-start window
+  // of a resumed mapping, not only after the resumed run's first child frame arrives.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private isSupersededChildRebind(
     childSessionId: string,
@@ -1101,15 +1104,10 @@ export class AcpBackendProcess implements BackendProcess {
     dispatchOrdinal: number
   ): boolean {
     const existing = this.childTaskBySessionId.get(childSessionId);
-    if (!existing?.authoritative || existing.toolCallId === toolCallId) {
-      return false;
-    }
-    if (this.startedChildTaskBySessionId.get(childSessionId) !== existing.toolCallId) {
-      return false;
-    }
-    if (existing.ownerSessionId !== ownerSessionId) {
-      return true;
-    }
+    if (!existing) return false;
+    if (existing.ownerSessionId !== ownerSessionId) return true;
+    if (existing.toolCallId === toolCallId) return false;
+    if (!existing.authoritative) return false;
     return (
       typeof existing.dispatchOrdinal === "number" && existing.dispatchOrdinal > dispatchOrdinal
     );

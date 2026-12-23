@@ -3243,7 +3243,7 @@ describe("AcpBackendProcess", () => {
         );
       });
 
-      it("skips a started-without-mapping child during the service-death sweep, a documented residual gap rather than a coverage claim (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+      it("a cross-owner failed frame cannot strand a started child: the mapping is kept and the sweep settles it (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await makeBackend();
         await backend.newSession({ cwd: "/vault" });
         const first = jest.fn();
@@ -3272,8 +3272,10 @@ describe("AcpBackendProcess", () => {
         });
         expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(1);
 
-        // A different owner session addresses the started child: the provisional mapping is
-        // correctable, the displaced routing is remembered, and the mapping re-points.
+        // A different owner session addresses the started child. Chats are isolated: neither the
+        // provisional state of the mapping nor a later failure of the foreign call may move the
+        // child, so the started-without-mapping residual that used to arise from the displacement
+        // plus the failed hand-back cannot form at all.
         // https://github.com/logancyang/obsidian-copilot/issues/5035
         await sendSecond({
           sessionUpdate: "tool_call_update",
@@ -3281,22 +3283,17 @@ describe("AcpBackendProcess", () => {
           status: "in_progress",
           rawInput: { sessionID: "ses_child1" },
         });
-
-        // The new call fails before starting: the takeover is declined, the hand-back is invalid
-        // (the displaced owner differs), and the mapping plus displaced record are deleted while
-        // the started record is kept. Documented residual: cross-owner provisional displacement
-        // can leave a started child with no mapping. The sweep skips it rather than guessing an
-        // owner; this test pins the skip, NOT a coverage claim that the residual cannot arise.
-        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await sendSecond({
           sessionUpdate: "tool_call_update",
           toolCallId: "call_B",
           status: "failed",
           rawOutput: { metadata: { sessionID: "ses_child1" } },
         });
-        const records = childRoutingRecords(backend, "ses_root", "ses_child1");
-        expect(records.mapping).toBe(false);
-        expect(records.started).toBe(true);
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_A",
+          ownerSessionId: "ses_root",
+        });
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
 
         promptMock(backend).mockRejectedValue(serviceFailure());
         mockListSessions.mockRejectedValue(serviceFailure());
@@ -3304,12 +3301,576 @@ describe("AcpBackendProcess", () => {
           error: new Error("opencode's internal service stopped. Please try again."),
         });
 
-        // The sweep continues past the skip: recovery still fires with the clean error, and no
-        // task_ended lands on either handler.
+        // The child kept its owner, so the service-death sweep settles it on that owner as failed;
+        // the foreign session sees nothing.
         // https://github.com/logancyang/obsidian-copilot/issues/5035
         expect(recover).toHaveBeenCalledTimes(1);
-        expect(eventsOfKind(taskEvents(first), "task_ended")).toHaveLength(0);
+        const endedFirst = eventsOfKind(taskEvents(first), "task_ended");
+        expect(endedFirst).toHaveLength(1);
+        expect(endedFirst[0].update).toMatchObject({
+          sessionUpdate: "task_ended",
+          taskId: "ses_child1",
+          status: "failed",
+        });
         expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+      });
+
+      it("probe-b-CH-1 same-call-id cross-owner steal", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_shared",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_shared",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_shared",
+          title: "subagent",
+          rawInput: { description: "Resume read", prompt: "Read again" },
+          status: "in_progress",
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_shared",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "b text" },
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(1);
+        expect(eventsOfKind(taskEvents(first), "task_ended")).toHaveLength(1);
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+      });
+
+      it("probe-b-CH-2 failed same-call-id cross-owner steal", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_shared",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_shared",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_shared",
+          title: "subagent",
+          rawInput: { description: "Resume", prompt: "Resume it" },
+          status: "in_progress",
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_shared",
+          status: "failed",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(1);
+      });
+
+      it("probe-b-AD-1 provisional child cross-owner steal", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "still A's run" },
+          },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+      });
+
+      it("probe-b-AD-3X cross-owner frame during the resume pre-start window", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: {
+            description: "Resume notes",
+            prompt: "Continue",
+            sessionID: "ses_child1",
+          },
+          status: "in_progress",
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_C",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_B",
+          ownerSessionId: "ses_root",
+        });
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(second), "task_ended")).toHaveLength(0);
+      });
+
+      it("probe-b-AD-3S stale frame during the resume pre-start window cannot revert the rebind", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B",
+          title: "subagent",
+          rawInput: {
+            description: "Resume notes",
+            prompt: "Continue",
+            sessionID: "ses_child1",
+          },
+          status: "in_progress",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_B",
+          ownerSessionId: "ses_root",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(2);
+      });
+
+      it("probe-b-AD-4 ended child gets a fresh cross-root card via provisional swap", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "completed",
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "late chunk" },
+          },
+        });
+        expect(eventsOfKind(taskEvents(second), "task_started")).toHaveLength(0);
+        expect(childRoutingRecords(backend, "ses_root", "ses_child1").ended).toBe(true);
+      });
+
+      it("probe-b-CH-3 child frame declaring another root lands on the first card", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_old",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_old",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_other",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          rootSessionId: "ses_root_second",
+          parentSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "second chat text" },
+          },
+        });
+        const deliveredFirst = taskEvents(first).filter(
+          (event) => event.taskToolCallId !== undefined
+        );
+        expect(deliveredFirst).toHaveLength(0);
+      });
+
+      it("probe-b-AD-5 parent failure skips the live card after a resume rebind", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_R",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "failed",
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_ended")).toHaveLength(1);
+      });
+
+      it("probe-b-AD-6 stale frame of a dead call force-stops a provisional live card", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_O",
+          title: "subagent",
+          rawInput: { description: "Old task", prompt: "Old prompt" },
+          status: "in_progress",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_O",
+          status: "failed",
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_O",
+          status: "in_progress",
+          rawInput: { sessionID: "ses_child1" },
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "live under call_A" },
+          },
+        });
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_A",
+          ownerSessionId: "ses_root",
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_ended")).toHaveLength(0);
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(1);
+      });
+
+      it("probe-b-CH-4 service-death sweep skips the started nested descendant", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const recover = jest.fn();
+        backend.setUnhealthyHandler(recover);
+        const send = parentSend(backend);
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await childFrames({
+          childSessionId: "ses_nested",
+          parentSessionId: "ses_child1",
+          depth: 2,
+          title: "Deep read",
+          type: "status",
+          status: "created",
+        });
+        promptMock(backend).mockRejectedValue(serviceFailure());
+        mockListSessions.mockRejectedValue(serviceFailure());
+        await expect(promptTurn(backend)).resolves.toMatchObject({
+          error: new Error("opencode's internal service stopped. Please try again."),
+        });
+        const ended = eventsOfKind(taskEvents(handler), "task_ended");
+        expect(ended.map((event) => (event.update as { taskId?: string }).taskId).sort()).toEqual([
+          "ses_child1",
+          "ses_nested",
+        ]);
+      });
+
+      it("probe-b-CH-5 root-valued addressed sessionID strands the chat's children", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_x",
+          title: "other",
+          rawInput: { sessionID: "ses_root" },
+          status: "in_progress",
+        });
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(1);
+      });
+
+      it("probe-b-CH-6 other session's dispatch volume evicts this session's queued description", async () => {
+        const backend = await makeBackend();
+        await backend.newSession({ cwd: "/vault" });
+        const first = jest.fn();
+        const second = jest.fn();
+        backend.registerSessionHandler("ses_root", first);
+        backend.registerSessionHandler("ses_root_second", second);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        for (let i = 0; i < 64; i++) {
+          await sendSecond({
+            sessionUpdate: "tool_call",
+            toolCallId: `call_q${i}`,
+            title: "subagent",
+            rawInput: { description: `Task ${i}`, prompt: `prompt ${i}` },
+            status: "in_progress",
+          });
+        }
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(eventsOfKind(taskEvents(first), "task_started")).toHaveLength(1);
       });
 
       it("https://github.com/logancyang/obsidian-copilot/issues/4483 marks an internal error the agent answers a prompt with as the agent's own report", async () => {
