@@ -399,9 +399,10 @@ function CopilotHomeInternal({
   // Until the chats are known the home draws none, so a new user never sees a list flash up.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   const listsChats = history.historyLoaded && picks.showAllChats;
-  // A wide pane lists the chats beside the home and the chat instead of under the input or behind Chats.
+  // A wide pane lists the chats beside the home and the chat instead of under the input or behind Chats; with only
+  // archived chats there is nothing to list, so All chats stays under the input.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1182
-  const sidebar = wide && listsChats;
+  const sidebar = wide && listsChats && chatHistoryItems.length > 0;
   const openTeammate = profile.openLocked ?? profile.open;
   const { closeSession } = history;
   const [chatId] = chatIds;

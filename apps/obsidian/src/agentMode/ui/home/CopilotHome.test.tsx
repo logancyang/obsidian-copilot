@@ -874,7 +874,7 @@ describe("CopilotHome", () => {
       expect(screen.getByText("Move search to Q2.")).toBeTruthy();
     });
 
-    it(`shows no Chats sidebar on a wide pane until the chats are known, nor on a home with no chats (${ISSUE_1182})`, () => {
+    it(`shows no Chats sidebar on a wide pane until the chats are known, nor on a home with no chats, and keeps All chats under the input when every chat is archived (${ISSUE_1182})`, () => {
       paneWidth = 1200;
       HISTORY.historyLoaded = false;
       HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
@@ -885,6 +885,11 @@ describe("CopilotHome", () => {
       HISTORY.chatHistoryItems = [];
       rerender(false);
       expect(chatsSidebar()).toBeNull();
+
+      HISTORY.archivedChatItems = [listedChat({ id: "chats/old.md", title: "Old plan" })];
+      rerender(false);
+      expect(chatsSidebar()).toBeNull();
+      expect(allChatsLink()).toBeTruthy();
     });
 
     it(`greets and lists nothing on a home with no chats, with no All chats link or Archive row (${ISSUE_1146})`, () => {
