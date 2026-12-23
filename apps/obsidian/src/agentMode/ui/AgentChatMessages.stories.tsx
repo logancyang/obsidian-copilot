@@ -297,6 +297,46 @@ export const AgentStoppedBeforeReplying: StoryObj<AgentChatMessagesProps> = {
   render: (props) => <QueuedActionsDemo {...actionRailArgs} {...props} />,
 };
 
+const ollamaUnreachable = {
+  attempt: 3,
+  message: "ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+};
+
+export const RetryingProviderError: StoryObj<AgentChatMessagesProps> = {
+  args: {
+    ...actionRailArgs,
+    pendingToolPermissions: [],
+    pendingAskUserQuestions: [],
+    messages: [
+      { ...message, id: "retry-request", sender: "user", message: "How are you?" },
+      { ...message, id: "retrying-reply", message: "", providerRetry: ollamaUnreachable },
+    ],
+    isLoading: true,
+  },
+  render: (props) => <QueuedActionsDemo {...actionRailArgs} {...props} />,
+};
+
+export const StoppedDuringProviderRetry: StoryObj<AgentChatMessagesProps> = {
+  args: {
+    ...actionRailArgs,
+    pendingToolPermissions: [],
+    pendingAskUserQuestions: [],
+    messages: [
+      { ...message, id: "stopped-retry-request", sender: "user", message: "How are you?" },
+      {
+        ...message,
+        id: "stopped-retry-reply",
+        message: "",
+        turnStopReason: "cancelled",
+        turnDurationMs: 42_000,
+        providerRetry: ollamaUnreachable,
+      },
+    ],
+    isLoading: false,
+  },
+  render: (props) => <QueuedActionsDemo {...actionRailArgs} {...props} />,
+};
+
 export const FinishedReplyWhileSubagentsRun: StoryObj<AgentChatMessagesProps> = {
   args: {
     ...actionRailArgs,

@@ -453,6 +453,35 @@ describe("AgentTrail", () => {
     ]);
   });
 
+  it("https://github.com/logancyang/obsidian-copilot/issues/4946 names the provider's error and the attempt while a running reply is being retried, even before any text or tool activity", () => {
+    renderTrail({
+      parts: [],
+      isStreaming: true,
+      turnStartedAtMs: Date.now(),
+      turnStopReason: undefined,
+      providerRetry: { attempt: 3, message: "ECONNREFUSED: Unable to connect." },
+    });
+
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain(
+      "Retrying after an error from the model provider: “ECONNREFUSED: Unable to connect.” (attempt 3)"
+    );
+    expect(screen.queryByTestId("agent-md")).toBeNull();
+  });
+
+  it("https://github.com/logancyang/obsidian-copilot/issues/4946 keeps the provider's last error on a reply that ended during a retry, below what the agent already wrote", () => {
+    renderTrail({
+      parts: [text("Reading the note first."), toolCall("r1")],
+      turnStopReason: "cancelled",
+      providerRetry: { attempt: 3, message: "ECONNREFUSED: Unable to connect." },
+    });
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getAllByTestId("agent-md").map((el) => el.textContent)).toEqual([
+      "Reading the note first.",
+      "**Error:** ECONNREFUSED: Unable to connect.",
+    ]);
+  });
+
   it("uses one aligned folding header for reasoning and every tool-card family", () => {
     const { container } = renderTrail({
       parts: [

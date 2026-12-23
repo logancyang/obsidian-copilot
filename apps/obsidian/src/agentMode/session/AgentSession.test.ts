@@ -1996,6 +1996,25 @@ describe("AgentSession", () => {
         );
       });
 
+      it("https://github.com/logancyang/obsidian-copilot/issues/4946 keeps the provider's error on the reply while the agent retries and drops it once the retry clears", async () => {
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock);
+        const { turn } = session.sendPrompt("how are you");
+
+        mock.emitUpdate({
+          sessionUpdate: "provider_retry",
+          retry: { attempt: 2, message: "ECONNRESET" },
+        });
+        expect(aiMessage(session)?.providerRetry).toEqual({ attempt: 2, message: "ECONNRESET" });
+
+        mock.emitUpdate({ sessionUpdate: "provider_retry", retry: null });
+        expect(aiMessage(session)?.providerRetry).toBeUndefined();
+
+        finishPrompt();
+        await turn;
+      });
+
       it("replaces the compaction row in the in-flight reply as its status advances, keeping when it started", async () => {
         jest.useFakeTimers();
         try {
@@ -4366,6 +4385,27 @@ describe("AgentSession", () => {
         expect(mock.cancel).toHaveBeenCalledWith({ sessionId: "acp-1" });
         finishPrompt("cancelled");
         expect(await turn).toBe("cancelled");
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/4946 keeps the provider's last error on a reply stopped during a retry, whatever the agent reports while it cancels", async () => {
+        const mock = makeMockBackend();
+        const finishPrompt = holdPrompt(mock);
+        const session = makeSession(mock);
+        const { turn } = session.sendPrompt("how are you");
+        mock.emitUpdate({
+          sessionUpdate: "provider_retry",
+          retry: { attempt: 4, message: "ECONNREFUSED" },
+        });
+
+        await session.cancel();
+        mock.emitUpdate({ sessionUpdate: "provider_retry", retry: null });
+        finishPrompt("cancelled");
+        await turn;
+
+        expect(aiMessage(session)).toMatchObject({
+          turnStopReason: "cancelled",
+          providerRetry: { attempt: 4, message: "ECONNREFUSED" },
+        });
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/633 drops compaction updates that arrive after a cancel and settles the open row to cancelled", async () => {

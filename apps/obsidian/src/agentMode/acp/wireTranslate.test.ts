@@ -21,6 +21,19 @@ function opencodeMarker(
   });
 }
 
+function retryMarker(
+  retry: Record<string, unknown> | null,
+  childSession?: Record<string, unknown>
+): SessionNotification {
+  return notification({
+    sessionUpdate: "session_info_update",
+    _meta: {
+      "opencode/retry": retry,
+      ...(childSession ? { "opencode/child-session": childSession } : {}),
+    },
+  });
+}
+
 const VALID_TODOS = [
   { content: "Brainstorm autumn imagery", status: "in_progress", priority: "high" },
   { content: "Draft the haiku", status: "pending", priority: "high" },
@@ -568,6 +581,43 @@ const testAcpNotificationToEvents = () => {
         update: { sessionUpdate: "compaction", id: "msg-1", status: "skipped", trigger: "manual" },
       },
     ]);
+  });
+
+  it("https://github.com/logancyang/obsidian-copilot/issues/4946 reports an opencode retry marker as the attempt and the provider's own message", () => {
+    expect(
+      acpNotificationToEvents(
+        retryMarker({
+          attempt: 3,
+          nextRetryAt: "2026-12-12T12:43:57.514Z",
+          error: { type: "provider.transport", message: "ECONNREFUSED: Unable to connect." },
+        })
+      )
+    ).toEqual([
+      {
+        sessionId: SESSION_ID,
+        update: {
+          sessionUpdate: "provider_retry",
+          retry: { attempt: 3, message: "ECONNREFUSED: Unable to connect." },
+        },
+      },
+    ]);
+  });
+
+  it("https://github.com/logancyang/obsidian-copilot/issues/4946 reports a null opencode retry marker as the end of the retry", () => {
+    expect(acpNotificationToEvents(retryMarker(null))).toEqual([
+      { sessionId: SESSION_ID, update: { sessionUpdate: "provider_retry", retry: null } },
+    ]);
+  });
+
+  it("https://github.com/logancyang/obsidian-copilot/issues/4946 emits no event for a subagent's retry, which is not the reply's own", () => {
+    expect(
+      acpNotificationToEvents(
+        retryMarker(
+          { attempt: 2, error: { type: "provider.transport", message: "ECONNRESET" } },
+          { id: "child-1", parentID: SESSION_ID, depth: 1 }
+        )
+      )
+    ).toEqual([]);
   });
 
   it("emits no event for a marker from a child session so subagent compaction stays out of the main trail (https://github.com/Brevilabs/obsidian-copilot-private/issues/639)", () => {
