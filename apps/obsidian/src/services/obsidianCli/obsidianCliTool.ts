@@ -58,6 +58,14 @@ export function createObsidianCliCall(
     const args = (raw as string[]).filter((arg) => !arg.startsWith("vault=")).map(unquoteValue);
     const [command] = args;
     if (!command) return { text: "args must start with a command.", isError: true };
+    // Reading a PDF sends raw binary data into the chat instead of extracting text.
+    // https://github.com/logancyang/obsidian-copilot/issues/4833
+    if (command === "read" && args.some((arg) => /^(?:path|file)=.*\.pdf$/i.test(arg))) {
+      return {
+        text: "The Obsidian CLI read command cannot extract text from PDFs. Use a PDF reader instead.",
+        isError: true,
+      };
+    }
     if (endsHostSession(args, deps.hostPluginId)) {
       return {
         text: `Refused: ${args.join(" ")} would reload Obsidian or turn off Copilot and end this chat. Tell the user to do it themselves after the chat if it is needed.`,
