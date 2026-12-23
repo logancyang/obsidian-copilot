@@ -4,11 +4,9 @@ import { requireNodeModule } from "@/utils/desktopRuntime";
 import { opencodeManagedDataDir } from "./OpencodeBinaryManager";
 import { COPILOT_PLUS_OPENCODE_PROVIDER_ID } from "./opencodeModelResolve";
 
-export const FIND_TOOLS_NAME = "find_tools";
-
 // A connector with 200 tools filled a chat's context before its first message, while a few connectors cost little and are worth having in view from the start.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1181
-export const LOAD_ON_DEMAND_CHARS = 40_000;
+const LOAD_ON_DEMAND_CHARS = 40_000;
 
 // A Copilot Plus model's output cap cut off a skill's one huge write, and an agent stopped to ask after one blocked step instead of finishing the job; other agents and models keep their skills' write instructions. https://github.com/Brevilabs/obsidian-copilot-private/issues/739 https://github.com/Brevilabs/obsidian-copilot-private/issues/741
 export const COPILOT_PLUS_STEP_FAILURE_POLICY = `Write at most 200 lines per write/edit, even if a skill says otherwise. If a step is cut off, blocked or fails, finish without asking: redo cut-off steps smaller; skip blocked content, noting it.`;
@@ -106,7 +104,7 @@ function addPlusStepFailurePolicy(event) {
   event.system.push({ type: "text", text: ${JSON.stringify(COPILOT_PLUS_STEP_FAILURE_POLICY)} });
 }
 
-const FIND_TOOLS = ${JSON.stringify(FIND_TOOLS_NAME)};
+const FIND_TOOLS = "find_tools";
 const MAX_FOUND = 15;
 
 function wordsOf(text) {
@@ -144,6 +142,13 @@ function loadOnDemand(ctx) {
   const offeredBySession = new Map();
   let deferrable = new Map();
 
+  async function registerInFull(ids) {
+    const added = ids.filter((id) => !inUse.has(id));
+    if (added.length === 0) return;
+    for (const id of added) inUse.add(id);
+    await ctx.tool.reload();
+  }
+
   const findTools = {
     name: FIND_TOOLS,
     options: { codemode: false },
@@ -157,7 +162,9 @@ function loadOnDemand(ctx) {
     },
     execute: async ({ query }, { sessionID }) => {
       const offered = (offeredBySession.get(sessionID) ?? []).flatMap((id) => deferrable.get(id) ?? []);
-      const lines = rankTools(offered, query).map(
+      const found = rankTools(offered, query);
+      await registerInFull(found.map(({ id }) => id));
+      const lines = found.map(
         ({ id, description }) => foundLine(id) + " " + description.split(/\\.\\s|\\n/)[0]
       );
       return {
@@ -213,10 +220,7 @@ function loadOnDemand(ctx) {
         const services = [...new Set(offered.map((id) => deferrable.get(id).service))].join(", ");
         tools[FIND_TOOLS].description = "Load tools from the user's connected services before using them. Connected: " + services + ". Whenever a request could involve data in these services, call this first, even if the user does not name the service. Matching tools are added to your tool list and called directly by name. The execute tool cannot reach them.";
       }
-      const newlyUsed = loaded.filter((id) => !inUse.has(id));
-      if (newlyUsed.length === 0) return;
-      for (const id of newlyUsed) inUse.add(id);
-      await ctx.tool.reload();
+      await registerInFull(loaded);
     },
   };
 }

@@ -403,11 +403,10 @@ describe("opencodeCopilotPlugin", () => {
         }
       });
 
-      it(`${ISSUE} registers a loaded tool's schema again so OpenCode can still repair its arguments`, async () => {
+      it(`${ISSUE} registers a found tool in full before the next step, so OpenCode can still repair its arguments`, async () => {
         const chat = await startChat(LARGE);
         await chat.nextRequest();
         await chat.findTools("tracker issues");
-        await chat.nextRequest();
 
         expect(chat.registry.get(SEARCH_ISSUES)).toMatchObject(chat.definitionOf(SEARCH_ISSUES));
         expect(chat.registry.get(CREATE_EVENT)!.input).toEqual({ type: "object" });
@@ -422,6 +421,7 @@ describe("opencodeCopilotPlugin", () => {
           const tools = await chat.nextRequest();
 
           expect(tools[CREATE_EVENT]).toEqual(chat.definitionOf(CREATE_EVENT));
+          expect(chat.registry.get(CREATE_EVENT)).toMatchObject(chat.definitionOf(CREATE_EVENT));
           expect(tools).not.toHaveProperty(SEARCH_ISSUES);
         }
       );
