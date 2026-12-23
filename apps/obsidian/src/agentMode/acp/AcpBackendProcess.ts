@@ -1544,6 +1544,17 @@ export class AcpBackendProcess implements BackendProcess {
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private routeChildUpdate(params: OpencodeChildUpdateNotification): void {
     if (this.retiredChildRoutingSessionIds.has(params.rootSessionId)) return;
+    // A frame whose declared root session contradicts the owner its child is already mapped to
+    // comes from another chat's stream: recording its parent link would re-hang this chat's
+    // subtree under the other one, so it is dropped before any state write.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    const directMapping = this.childTaskBySessionId.get(params.childSessionId);
+    if (directMapping && directMapping.ownerSessionId !== params.rootSessionId) {
+      logWarn(
+        `[AgentMode] dropping child session update for ${params.childSessionId}: root ${params.rootSessionId} is not the mapping owner`
+      );
+      return;
+    }
     // Every frame records its parent link so a deeper descendant can walk the chain up to the
     // nearest mapped ancestor. https://github.com/logancyang/obsidian-copilot/issues/5035
     this.childParentBySessionId.set(params.childSessionId, params.parentSessionId);
@@ -1563,6 +1574,16 @@ export class AcpBackendProcess implements BackendProcess {
       return;
     }
     const { mapping, mappedSessionId } = resolved;
+    // Resolution may have walked to an ancestor's mapping; a frame whose declared root is not
+    // that mapping's owner belongs to another chat's stream and must not fold into this chat's
+    // card, however its parent chain is shaped.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    if (mapping.ownerSessionId !== frame.rootSessionId) {
+      logWarn(
+        `[AgentMode] dropping child session update for ${frame.childSessionId}: root ${frame.rootSessionId} is not the mapping owner`
+      );
+      return;
+    }
     // A descendant's frames fold into its mapped ancestor's card, so they must not start that
     // card first: the direct child owns the card's task identity. Hold them until the mapped
     // ancestor session itself starts on this mapping.

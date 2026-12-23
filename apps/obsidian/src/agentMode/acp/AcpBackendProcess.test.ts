@@ -6831,14 +6831,20 @@ describe("AcpBackendProcess", () => {
           rawInput: { description: "Read first", prompt: "Read the first notes" },
           status: "in_progress",
         });
+        // Both chats' streams declare their own root: a child frame whose root contradicts the
+        // mapped owner belongs to no chat the backend can route.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
         await childFrames({
           childSessionId: "ses_child_first",
+          rootSessionId: "ses_root_first",
+          parentSessionId: "ses_root_first",
           title: "Read first",
           type: "status",
           status: "created",
         });
         await childFrames({
           childSessionId: "ses_nested_first",
+          rootSessionId: "ses_root_first",
           parentSessionId: "ses_child_first",
           depth: 2,
           title: "Deep read",
