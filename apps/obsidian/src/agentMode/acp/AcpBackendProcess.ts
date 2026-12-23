@@ -278,6 +278,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.childCallOrdinalsBySession.clear();
       this.childCallOrdinalSequence = 0;
       this.displacedChildRoutingBySessionId.clear();
+      this.failedChildCallIdsBySession.clear();
       for (const fn of this.exitListeners) {
         try {
           fn();
@@ -867,6 +868,7 @@ export class AcpBackendProcess implements BackendProcess {
     this.childCallOrdinalsBySession.clear();
     this.childCallOrdinalSequence = 0;
     this.displacedChildRoutingBySessionId.clear();
+    this.failedChildCallIdsBySession.clear();
     if (this.process) {
       try {
         await this.process.shutdown();
@@ -905,13 +907,13 @@ export class AcpBackendProcess implements BackendProcess {
     // final per-tool update will arrive and the turn's end skips tasks with a taskId. Settle each
     // started child as failed before the restart is requested, so no card is left running with
     // nothing that can end it. Process-wide scope: service death is process-wide, and the restart
-    // replaces this process. Ownership comes from the recorded parent lineage, not the mapping:
-    // deeper descendants start cards under their ancestor's call without a mapping of their own.
+    // replaces this process. Ownership resolves along the child's routing chain (the nearest
+    // mapping on it decides), so deeper descendants without a mapping of their own are settled.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     for (const [childSessionId] of this.startedChildTaskBySessionId) {
-      const ownerSessionId = this.childLineageRoot(childSessionId);
-      // A child whose parent links are cyclic or absent names no owner to settle on; no live
-      // card of a registered chat has been started without a lineage to that chat.
+      const ownerSessionId = this.resolveChildRoutingOwner(childSessionId);
+      // A child whose chain is cyclic, parentless, or ends at a session no chat registered
+      // names no owner to settle on.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (!ownerSessionId) continue;
       const handler = this.domainHandlers.get(ownerSessionId);
@@ -1202,12 +1204,16 @@ export class AcpBackendProcess implements BackendProcess {
           : undefined;
     // A wire frame may name any session id, but a chat session is never the child of another
     // chat's tool call: binding one as a child would hang that chat's child stream behind a
-    // card gate that can never open. Treat names of known chats (or of the dispatching chat
-    // itself) as frames that name no child at all.
+    // card gate that can never open. Treat names of known chats - registered, retired, or
+    // known from this process's wire state - and of the dispatching chat itself, as frames
+    // that name no child at all.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     if (
       boundSessionId !== undefined &&
-      (boundSessionId === sessionId || this.domainHandlers.has(boundSessionId))
+      (boundSessionId === sessionId ||
+        this.domainHandlers.has(boundSessionId) ||
+        this.retiredChildRoutingSessionIds.has(boundSessionId) ||
+        this.sessionWireState.has(boundSessionId))
     ) {
       boundSessionId = undefined;
     }
@@ -1263,6 +1269,11 @@ export class AcpBackendProcess implements BackendProcess {
       if (typeof description !== "string" || description.trim().length === 0) return;
       const prompt = rawInput?.prompt;
       if (typeof prompt !== "string" || prompt.trim().length === 0) return;
+      // A call that has reported failure is dead for routing in every branch: a later
+      // re-broadcast frame must not (re)queue its description either, or the next same-titled
+      // child would title-pair to a dead call's card.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      if (this.failedChildCallIdsBySession.get(sessionId)?.has(toolCallId)) return;
       // One queued description per dispatched tool call, ever: a later frame of the same call must
       // not re-queue the entry its child already consumed, or a later same-titled child would fold
       // into this call's card instead of its own.
@@ -1295,8 +1306,8 @@ export class AcpBackendProcess implements BackendProcess {
   // All chats' pending title pairings share one FIFO, so oldest-first eviction lets a busy chat
   // silently delete another chat's only pending pairing - that chat's child then never maps by
   // title and its card never appears. Evict oldest-first but from the owner currently holding the
-  // most entries (the pushing chat on a tie), so a chat can only ever crowd out its own pending
-  // dispatches.
+  // most entries (the pushing chat on a tie): under pressure the busiest chat loses its pairings
+  // first, and a quiet chat's pending pairing outlives a busy chat's dispatch storm.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private evictChildDescriptionFromLargestOwner(pushingOwner: SessionId): void {
     const counts = new Map<SessionId, number>();
@@ -1344,7 +1355,7 @@ export class AcpBackendProcess implements BackendProcess {
   // current mapping, is the ground truth of which call owns a live card: a mapping may already
   // point at a resume that never launched its first frame, and deferring to it would hide the
   // live card from the failure that ends its run. Tool-call IDs are not globally unique, so the
-  // child's recorded parent lineage must lead back to this owner before its card is touched.
+  // chat the child's routing chain resolves to must be this owner before its card is touched.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private settleStartedDescendantsOnParentFailure(
     ownerSessionId: SessionId,
@@ -1354,20 +1365,27 @@ export class AcpBackendProcess implements BackendProcess {
     if (!handler) return;
     for (const [childSessionId, startedToolCallId] of [...this.startedChildTaskBySessionId]) {
       if (startedToolCallId !== toolCallId) continue;
-      if (this.childLineageRoot(childSessionId) !== ownerSessionId) continue;
+      if (this.resolveChildRoutingOwner(childSessionId) !== ownerSessionId) continue;
       this.settleChildTaskEnd(handler, ownerSessionId, childSessionId, "failed");
     }
   }
 
-  // The session a child's recorded parent links hang under: direct children link to the root
-  // session itself, deeper ones walk up through their parents. Returns undefined when the child
-  // has no parent link or the links form a cycle, so callers scope on an exact match only.
+  // The chat whose card a started child belongs to: the nearest mapped session on the child's
+  // recorded parent chain decides (a direct or ancestor binding names the owner outright, and
+  // deeper descendants inherit it), so no forged link below the mapping can move the card to
+  // another chat. Only a chain that never meets a mapping falls through to its terminal session.
+  // Cyclic links, absent parents, and chains ending at an unstreamed session name no owner and
+  // return undefined.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
-  private childLineageRoot(childSessionId: string): string | undefined {
+  private resolveChildRoutingOwner(childSessionId: string): string | undefined {
+    const direct = this.childTaskBySessionId.get(childSessionId);
+    if (direct) return direct.ownerSessionId;
     const visited = new Set<string>([childSessionId]);
     let current: string | undefined = this.childParentBySessionId.get(childSessionId);
     while (current !== undefined && !visited.has(current)) {
       visited.add(current);
+      const mapped = this.childTaskBySessionId.get(current);
+      if (mapped) return mapped.ownerSessionId;
       const next: string | undefined = this.childParentBySessionId.get(current);
       if (next === undefined) return current;
       current = next;
@@ -1607,7 +1625,17 @@ export class AcpBackendProcess implements BackendProcess {
       return;
     }
     // Every frame records its parent link so a deeper descendant can walk the chain up to the
-    // nearest mapped ancestor. https://github.com/logancyang/obsidian-copilot/issues/5035
+    // nearest mapped ancestor. The recorded lineage is fixed while the link exists: a later
+    // frame - even from the child's own root - may not re-hang the subtree under another
+    // session, which would mislead settlement and session-close cleanup.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    const recordedParent = this.childParentBySessionId.get(params.childSessionId);
+    if (recordedParent !== undefined && recordedParent !== params.parentSessionId) {
+      logWarn(
+        `[AgentMode] dropping child session update for ${params.childSessionId}: lineage is fixed to ${recordedParent}, not ${params.parentSessionId}`
+      );
+      return;
+    }
     this.childParentBySessionId.set(params.childSessionId, params.parentSessionId);
     this.dispatchChildUpdate(params);
     if (
