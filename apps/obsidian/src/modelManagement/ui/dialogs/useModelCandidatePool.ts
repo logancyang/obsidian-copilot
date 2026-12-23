@@ -1,11 +1,10 @@
 import { looksLikeEmbeddingModel } from "@/modelManagement/catalog/catalogTransform";
 import type { ModelManagementApi } from "@/modelManagement/createModelManagement";
+import type { ListedModels } from "@/modelManagement/providers/adapters/listModelsHttp";
 import { listProviderModels } from "@/modelManagement/providers/adapters/listProviderModels";
 import type { ModelInfo, ProviderType } from "@/modelManagement/types/catalog";
 import type { ConfiguredModel } from "@/modelManagement/types/persisted";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-const NO_CONTEXT_WINDOWS: Readonly<Record<string, number>> = Object.freeze({});
 
 export interface UseModelCandidatePoolArgs {
   mode: "new" | "edit";
@@ -55,9 +54,9 @@ export function useModelCandidatePool({
     mode === "edit" ? new Set(existingModels.map((m) => m.info.id)) : new Set()
   );
   const [fetchedIds, setFetchedIds] = useState<string[]>([]);
-  const [discoveredContext, setDiscoveredContext] = useState<{
+  const [discovered, setDiscovered] = useState<{
     baseUrl: string;
-    windows: Readonly<Record<string, number>>;
+    models: ListedModels;
   } | null>(null);
   const [manualIds, setManualIds] = useState<string[]>([]);
   const [removedExistingIds, setRemovedExistingIds] = useState<Set<string>>(() => new Set());
@@ -69,12 +68,9 @@ export function useModelCandidatePool({
     [existingModels]
   );
 
-  // Context windows reported by one endpoint must not be saved for another.
+  // Model details reported by one endpoint must not be saved for another.
   // https://github.com/logancyang/obsidian-copilot/issues/3840
-  const fetchedContextWindows =
-    discoveredContext?.baseUrl === effectiveBaseUrl
-      ? discoveredContext.windows
-      : NO_CONTEXT_WINDOWS;
+  const reported = discovered?.baseUrl === effectiveBaseUrl ? discovered.models : undefined;
 
   const resolveModelInfo = useCallback(
     (id: string): ModelInfo => {
@@ -90,13 +86,19 @@ export function useModelCandidatePool({
       // does not fall back to its 200k default. https://github.com/logancyang/obsidian-copilot/issues/3840
       // Outside the catalog the endpoint is the only source, so a changed limit replaces the saved one.
       // https://github.com/logancyang/obsidian-copilot/issues/4710
-      const context = fetchedContextWindows[id];
-      const keepsCatalogWindow = !!catalogMetadata[id] && !!info.limits?.context;
-      return context && !keepsCatalogWindow
-        ? { ...info, limits: { ...info.limits, context } }
-        : info;
+      const catalogInfo = catalogMetadata[id];
+      const context = catalogInfo?.limits?.context ? undefined : reported?.contextWindows?.[id];
+      // Input types follow the same rule, so an image model is not saved as text-only.
+      // https://github.com/logancyang/obsidian-copilot/issues/4934
+      const input = catalogInfo?.modalities?.input ? undefined : reported?.inputModalities?.[id];
+      if (!context && !input) return info;
+      return {
+        ...info,
+        ...(context ? { limits: { ...info.limits, context } } : {}),
+        ...(input ? { modalities: { ...info.modalities, input } } : {}),
+      };
     },
-    [catalogMetadata, existingByWireId, fetchedContextWindows]
+    [catalogMetadata, existingByWireId, reported]
   );
 
   const availableModels = useMemo<readonly ModelInfo[]>(() => {
@@ -152,10 +154,7 @@ export function useModelCandidatePool({
         templateId,
       });
       if (result.ok) {
-        setDiscoveredContext({
-          baseUrl: effectiveBaseUrl,
-          windows: result.contextWindows ?? NO_CONTEXT_WINDOWS,
-        });
+        setDiscovered({ baseUrl: effectiveBaseUrl, models: result });
         const known = knownIdsRef.current;
         const trulyNew = result.modelIds.filter((id) => !known.has(id));
         if (trulyNew.length > 0) {

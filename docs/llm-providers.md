@@ -122,6 +122,10 @@ its models get that provider's details, such as image support. Edit and save the
 provider to refresh the details of models it already has. OpenCode sends images
 only to models known to support them.
 
+For any other endpoint, Copilot uses the input types its `/v1/models` response
+lists for a model under `architecture.input_modalities`. To update a provider you
+already added, edit and save it, then select **Reload** in Copilot Chat.
+
 If **Test** succeeds but Quick Chat cannot send a message, edit the provider
 and turn on **Enable CORS**. Responses then appear after completion instead of
 streaming token by token. For LM Studio, you can enable CORS in LM Studio to
