@@ -11,6 +11,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { App } from "obsidian";
 import { getSettings } from "@/settings/model";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
+import { listMarkdownFiles } from "@/utils/vaultAdapterUtils";
 
 jest.mock("obsidian", () => ({
   normalizePath: (path: string) => path,
@@ -821,6 +822,22 @@ describe("AgentChatPersistenceManager", () => {
       const after = await manager.loadFile(file as unknown as TFile);
 
       expect(after).toEqual({ ...before, backendId: "codex", model: codex });
+    });
+  });
+
+  describe("getAgentChatHistoryFiles()", () => {
+    it("lists the notes named for an agent chat and leaves out Quick Chat notes", async () => {
+      const agentNote = addNote(app, "test-folder/agent__hi.md");
+      const quickChatNote = addNote(app, "test-folder/hi.md");
+      jest.mocked(listMarkdownFiles).mockReturnValueOnce([agentNote, quickChatNote]);
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([agentNote]);
+    });
+
+    it("still lists an agent chat's note after the user renames it, so reopening the chat continues that note (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const renamed = addNote(app, "test-folder/My chat.md");
+      app.metadataCache.getFileCache.mockReturnValue({ frontmatter: { mode: "agent" } });
+      jest.mocked(listMarkdownFiles).mockReturnValueOnce([renamed]);
+      expect(await manager.getAgentChatHistoryFiles()).toEqual([renamed]);
     });
   });
 
