@@ -1,11 +1,14 @@
 import { TFile, App } from "obsidian";
 import { logWarn } from "@/logger";
+import { isTextReadableFile } from "@/utils";
 
 const NOTE_PREVIEW_MAX_LENGTH = 500;
 
 async function loadNoteContentForPreview(app: App, file: TFile): Promise<string> {
   try {
-    if (file.extension === "pdf" || file.extension === "canvas") {
+    // The active note can be a video or another large binary, which must not be read into memory as text.
+    // https://github.com/logancyang/obsidian-copilot/issues/4902
+    if (!isTextReadableFile(file) || file.extension === "canvas") {
       return "";
     }
 

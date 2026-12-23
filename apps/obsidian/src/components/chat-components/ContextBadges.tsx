@@ -107,8 +107,6 @@ export function ContextActiveNoteBadge({
   }
 
   const tooltipContent = <div className="tw-text-left">{currentActiveFile.path}</div>;
-  const isPdf = currentActiveFile.extension === "pdf";
-  const isCanvas = currentActiveFile.extension === "canvas";
 
   return (
     <ContextBadgeWrapper
@@ -121,8 +119,9 @@ export function ContextActiveNoteBadge({
         {currentActiveFile.basename}
       </TruncatedText>
       <span className="tw-text-xs tw-text-faint">Current</span>
-      {isPdf && <span className="tw-text-xs tw-text-faint">pdf</span>}
-      {isCanvas && <span className="tw-text-xs tw-text-faint">canvas</span>}
+      {currentActiveFile.extension !== "md" && (
+        <span className="tw-text-xs tw-text-faint">{currentActiveFile.extension}</span>
+      )}
     </ContextBadgeWrapper>
   );
 }
