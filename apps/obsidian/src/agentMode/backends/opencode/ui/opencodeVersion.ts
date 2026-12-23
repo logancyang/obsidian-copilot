@@ -5,6 +5,9 @@
 // Also check its edit, write and patch hooks still see each tool's file paths, or turn diffs
 // quietly fall back to snapshots that a fast write can overtake.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/687
+// Also check that a plugin's tool edits still run after MCP tools are registered, or a new chat
+// with large connectors is compacted on its first message.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1181
 // Older releases cut Perplexity replies short and fail PDF attachments on GitHub Copilot models.
 // https://github.com/logancyang/obsidian-copilot/issues/2921
 // https://github.com/logancyang/obsidian-copilot/issues/4116
