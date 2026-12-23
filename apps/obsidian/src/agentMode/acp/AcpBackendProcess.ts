@@ -1283,9 +1283,11 @@ export class AcpBackendProcess implements BackendProcess {
     this.endedChildTaskBySessionId.add(childSessionId);
   }
 
-  // A failed parent dispatch settles only the descendants that still belong to its owner and call.
-  // The current mapping protects resumed runs, while the started record prevents ending a card that
-  // never launched. Tool-call IDs are not globally unique, so the owner remains part of the scope.
+  // A failed parent dispatch settles the cards its own call started. The started record, not the
+  // current mapping, is the ground truth of which call owns a live card: a mapping may already
+  // point at a resume that never launched its first frame, and deferring to it would hide the
+  // live card from the failure that ends its run. Tool-call IDs are not globally unique, so the
+  // child's recorded parent lineage must lead back to this owner before its card is touched.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private settleStartedDescendantsOnParentFailure(
     ownerSessionId: SessionId,
@@ -1293,35 +1295,27 @@ export class AcpBackendProcess implements BackendProcess {
   ): void {
     const handler = this.domainHandlers.get(ownerSessionId);
     if (!handler) return;
-    const scopedChildSessionIds = new Set<string>();
-    for (const [childSessionId, mapping] of this.childTaskBySessionId) {
-      if (mapping.ownerSessionId === ownerSessionId && mapping.toolCallId === toolCallId) {
-        scopedChildSessionIds.add(childSessionId);
-      }
-    }
-    let expanded = true;
-    while (expanded) {
-      expanded = false;
-      for (const [childSessionId, parentSessionId] of this.childParentBySessionId) {
-        if (
-          scopedChildSessionIds.has(childSessionId) ||
-          !scopedChildSessionIds.has(parentSessionId)
-        )
-          continue;
-        scopedChildSessionIds.add(childSessionId);
-        expanded = true;
-      }
-    }
-    for (const childSessionId of scopedChildSessionIds) {
-      const mapping = this.childTaskBySessionId.get(childSessionId);
-      if (
-        mapping &&
-        (mapping.ownerSessionId !== ownerSessionId || mapping.toolCallId !== toolCallId)
-      )
-        continue;
-      if (this.startedChildTaskBySessionId.get(childSessionId) !== toolCallId) continue;
+    for (const [childSessionId, startedToolCallId] of [...this.startedChildTaskBySessionId]) {
+      if (startedToolCallId !== toolCallId) continue;
+      if (this.childLineageRoot(childSessionId) !== ownerSessionId) continue;
       this.settleChildTaskEnd(handler, ownerSessionId, childSessionId, "failed");
     }
+  }
+
+  // The session a child's recorded parent links hang under: direct children link to the root
+  // session itself, deeper ones walk up through their parents. Returns undefined when the child
+  // has no parent link or the links form a cycle, so callers scope on an exact match only.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private childLineageRoot(childSessionId: string): string | undefined {
+    const visited = new Set<string>([childSessionId]);
+    let current: string | undefined = this.childParentBySessionId.get(childSessionId);
+    while (current !== undefined && !visited.has(current)) {
+      visited.add(current);
+      const next: string | undefined = this.childParentBySessionId.get(current);
+      if (next === undefined) return current;
+      current = next;
+    }
+    return undefined;
   }
 
   // The dispatching call carries the task description, prompt, and agent type the Task card
