@@ -1062,6 +1062,20 @@ export class AcpBackendProcess implements BackendProcess {
       }
     }
     for (const childSessionId of childSessionIds) {
+      // Collection follows recorded parent links, but links only claim a child: deletion
+      // respects ownership. A child whose routing chain resolves to another chat belongs
+      // to that chat's records, and this chat's close must not delete them through a link
+      // the other chat's stream wrote. Chains that resolve to no chat (cycles, unknown
+      // session names) are this subtree's garbage and go.
+      // https://github.com/logancyang/obsidian-copilot/issues/5035
+      const resolvedOwner = this.resolveChildRoutingOwner(childSessionId);
+      if (
+        resolvedOwner !== undefined &&
+        this.isChatSessionId(resolvedOwner) &&
+        resolvedOwner !== sessionId
+      ) {
+        continue;
+      }
       this.childTaskBySessionId.delete(childSessionId);
       this.displacedChildRoutingBySessionId.delete(childSessionId);
       this.startedChildTaskBySessionId.delete(childSessionId);
@@ -1383,9 +1397,9 @@ export class AcpBackendProcess implements BackendProcess {
   // The chat whose card a started child belongs to: the nearest mapped session on the child's
   // recorded parent chain decides (a direct or ancestor binding names the owner outright, and
   // deeper descendants inherit it), so no forged link below the mapping can move the card to
-  // another chat. Only a chain that never meets a mapping falls through to its terminal session.
-  // Cyclic links, absent parents, and chains ending at an unstreamed session name no owner and
-  // return undefined.
+  // another chat. A chain that never meets a mapping returns the terminal session on it,
+  // which callers must not treat as a chat without checking. A cyclic chain, or a child with
+  // no parent link and no mapping, returns undefined.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private resolveChildRoutingOwner(childSessionId: string): string | undefined {
     const direct = this.childTaskBySessionId.get(childSessionId);
@@ -1502,11 +1516,18 @@ export class AcpBackendProcess implements BackendProcess {
       // identify this child. Defer it for the dispatching calls' authoritative result metadata
       // instead of consuming whichever same-titled entry happens to be first. A chat's own
       // session id is never a child, whichever door pairs it, and a child whose own recorded
-      // parent chain lands on another chat is that chat's stream - this chat must not pair it
-      // to its own dispatch and end up owning records the other chat's cleanup will sweep.
+      // parent chain lands on another CHAT is that chat's stream - this chat must not pair it
+      // to its own dispatch and end up owning records the other chat's cleanup sweeps. A chain
+      // that lands on no chat at all is not a foreign claim and must not block pairing.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       const chainOwner = this.resolveChildRoutingOwner(frame.childSessionId);
-      if (chainOwner !== undefined && chainOwner !== frame.rootSessionId) return null;
+      if (
+        chainOwner !== undefined &&
+        chainOwner !== frame.rootSessionId &&
+        this.isChatSessionId(chainOwner)
+      ) {
+        return null;
+      }
       if (
         candidates.length === 1 &&
         !siblingBuffered &&
@@ -1578,10 +1599,17 @@ export class AcpBackendProcess implements BackendProcess {
       const [childSessionId] = matchingChildren[0];
       // A chat's own session id is never a child, whichever door pairs it, and a child whose
       // recorded parent chain lands on another chat than the dispatch's owner stays there.
+      // Chains landing on no chat are not foreign claims.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (this.isChatSessionId(childSessionId)) continue;
       const chainOwner = this.resolveChildRoutingOwner(childSessionId);
-      if (chainOwner !== undefined && chainOwner !== entry.ownerSessionId) continue;
+      if (
+        chainOwner !== undefined &&
+        chainOwner !== entry.ownerSessionId &&
+        this.isChatSessionId(chainOwner)
+      ) {
+        continue;
+      }
       const entryIndex = this.childDescriptionQueue.indexOf(entry);
       if (entryIndex < 0) continue;
       // Consume the entry before mapping, so a second same-titled child stays buffered for the
@@ -1650,12 +1678,14 @@ export class AcpBackendProcess implements BackendProcess {
       return;
     }
     // Every frame records its parent link so a deeper descendant can walk the chain up to the
-    // nearest mapped ancestor. A link is written only while it cannot move attribution: the
-    // first record refuses a parent that is another chat (a chat's own id is never a child's
-    // parent, and the first recorded link is the one that sticks), and a later frame never
-    // rewrites a contradicting link. The frames themselves still flow: they remain
-    // attributable through the root gates, and dropping them could hang a live card whose
-    // parent field merely contradicts what was recorded first.
+    // nearest mapped ancestor. The link is a claim, not an ownership record: the first record
+    // is the one that sticks (later frames never rewrite it), and a first record whose parent
+    // is another chat than the frame's root is refused outright. A chat that claims the child
+    // as its own child may record the link, and close-time cleanup gates on the resolved
+    // owner, so links alone can neither move ownership nor delete another chat's records.
+    // Frames that contradict the recorded link still flow: their ownership filtering happens
+    // against their declared root, and dropping them could hang a live card whose parent
+    // field merely contradicts what was recorded first.
     // https://github.com/logancyang/obsidian-copilot/issues/5035
     const recordedParent = this.childParentBySessionId.get(params.childSessionId);
     if (recordedParent === undefined) {
