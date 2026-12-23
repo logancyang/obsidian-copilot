@@ -3875,6 +3875,55 @@ describe("AcpBackendProcess", () => {
         expect(childTaskMappingFor(backend, "ses_root_second")).toBeUndefined();
       });
 
+      it("settles a nested descendant whose mapped ancestor's chain ends at an unstreamed session (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        const send = parentSend(backend);
+        await send({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: {
+            description: "Read notes",
+            prompt: "Read the notes",
+            sessionID: "ses_child1",
+          },
+          status: "in_progress",
+        });
+        // The mapped child's frames declare an unstreamed intermediate as their parent, so the
+        // chain below it ends at a session that is not a chat. Ownership must resolve at the
+        // mapped ancestor, or the descendant's card outlives the dispatch that ends it.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child1",
+          parentSessionId: "ses_puppet",
+          depth: 2,
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await childFrames({
+          childSessionId: "ses_grand",
+          parentSessionId: "ses_child1",
+          depth: 3,
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        expect(eventsOfKind(taskEvents(handler), "task_started")).toHaveLength(2);
+        await send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "failed",
+        });
+        const ended = eventsOfKind(taskEvents(handler), "task_ended");
+        expect(ended.map((e) => e.update)).toMatchObject([
+          { sessionUpdate: "task_ended", taskId: "ses_child1", status: "failed" },
+          { sessionUpdate: "task_ended", taskId: "ses_grand", status: "failed" },
+        ]);
+      });
+
       it("never queues a dead call's description from a later frame, so no child title-pairs to it (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const handler = jest.fn();
