@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { ModelChecklist } from "./ModelChecklist";
 import type { ModelInfo } from "@/modelManagement/types/catalog";
@@ -8,7 +8,7 @@ function renderList(overrides: Partial<React.ComponentProps<typeof ModelChecklis
     availableModels: [],
     selected: new Set<string>(),
     onToggle: jest.fn(),
-    onAddId: jest.fn(),
+    onAddId: jest.fn().mockResolvedValue(true),
     query: "",
     onQueryChange: jest.fn(),
     ...overrides,
@@ -95,14 +95,37 @@ describe("ModelChecklist", () => {
       expect(inputs[1].getAttribute("placeholder")).toBe("Search available models…");
     });
 
-    it("calls onAddId with the typed id on Enter and clears the input", () => {
-      const onAddId = jest.fn();
+    it("calls onAddId with the typed id on Enter and clears the input", async () => {
+      const onAddId = jest.fn().mockResolvedValue(true);
       renderList({ onAddId });
       const input = screen.getByTestId<HTMLInputElement>("model-checklist-manual-input");
       fireEvent.change(input, { target: { value: "claude-haiku-4-5" } });
       fireEvent.keyDown(input, { key: "Enter" });
       expect(onAddId).toHaveBeenCalledWith("claude-haiku-4-5");
-      expect(input.value).toBe("");
+      await waitFor(() => expect(input.value).toBe(""));
+    });
+
+    it("keeps the typed id when it was not added (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      const onAddId = jest.fn().mockResolvedValue(false);
+      renderList({ onAddId, addError: "Ollama has no model named “gema4”." });
+      const input = screen.getByTestId<HTMLInputElement>("model-checklist-manual-input");
+      fireEvent.change(input, { target: { value: "gema4" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      await onAddId.mock.results[0].value;
+      expect(input.value).toBe("gema4");
+      expect(screen.getByText("Ollama has no model named “gema4”.")).toBeTruthy();
+    });
+
+    it("locks the Model ID field while the typed id is being checked (https://github.com/logancyang/obsidian-copilot/issues/4980)", () => {
+      renderList({ adding: true });
+      expect(screen.getByTestId<HTMLInputElement>("model-checklist-manual-input").disabled).toBe(
+        true
+      );
+    });
+
+    it("shows which model a typed id stands for (https://github.com/logancyang/obsidian-copilot/issues/4980)", () => {
+      renderList({ addNote: "“notes” is notes:latest in Ollama." });
+      expect(screen.getByText("“notes” is notes:latest in Ollama.")).toBeTruthy();
     });
 
     it("ignores a blank manual id submitted with Enter", () => {

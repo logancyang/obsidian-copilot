@@ -384,6 +384,7 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
 
   const canSave =
     pool.selectedWireIds.size > 0 &&
+    !pool.adding &&
     !missingCustomBaseUrl &&
     !missingRequiredKey &&
     !verificationBlocksSave;
@@ -477,6 +478,9 @@ const ConfigureProviderBody: React.FC<ConfigureProviderBodyProps> = ({
             selected={pool.selectedWireIds}
             onToggle={pool.toggle}
             onAddId={pool.addId}
+            adding={pool.adding}
+            addError={pool.addError}
+            addNote={pool.addNote}
             onRemoveId={pool.removeId}
             customIds={pool.customIds}
             query={modelQuery}
