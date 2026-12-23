@@ -878,13 +878,17 @@ export class AgentSessionManager {
       throw new Error("AgentSessionManager has been shut down");
     }
     const active = this.getActiveSession();
-    if (active && active.projectId === this.activeProjectId && active.getStatus() !== "closed") {
-      return active;
-    }
+    const open =
+      active?.projectId === this.activeProjectId && active.getStatus() !== "closed" ? active : null;
+    // A chat whose agent session failed to start can never take a message, so Retry has to start it again. https://github.com/logancyang/obsidian-copilot/issues/5048
+    const failedToStart = open?.getStatus() === "error" && !open.getBackendSessionId();
+    if (open && !failedToStart) return open;
     const scope = this.activeProjectId;
     const pending = this.firstSessionPromiseByScope.get(scope);
     if (pending) return pending;
-    const promise = this.createSession(undefined, scope);
+    const promise = open
+      ? this.replaceSessionInPlace(open.internalId, open.backendId)
+      : this.createSession(undefined, scope);
     this.firstSessionPromiseByScope.set(scope, promise);
     try {
       return await promise;
@@ -1767,16 +1771,22 @@ export class AgentSessionManager {
     // A new chat moved to the project picked on the home keeps the agent and model it has when the move runs, since a teammate picked a moment earlier may still be switching it.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1137
     const moving = options.projectId === undefined ? undefined : replaced;
+    // A saved chat that failed to start starts again on the model its note names, not on the default one. https://github.com/logancyang/obsidian-copilot/issues/5048
+    const noteModel =
+      loaded?.model && loaded.backendId === backendId
+        ? (this.getSeedSelection(loaded.backendId, loaded.model) ?? undefined)
+        : undefined;
     const created = await this.createSession(
       moving?.backendId ?? backendId,
       options.projectId ?? replaced?.projectId ?? this.activeProjectId,
-      moving?.getState()?.model?.current ?? options.seedSelection,
+      moving?.getState()?.model?.current ?? options.seedSelection ?? noteModel,
       replaced?.chatInputId,
       (options.agentSlug === undefined ? replaced?.agentSlug : options.agentSlug) ?? undefined
     );
     // A message sent before the other agent is up ties the chat to the agent that received it, so the switch is dropped.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
-    if (replaced && this.isTiedToAgent(oldId)) {
+    // A saved chat whose agent session failed to start received no message since it was reopened, so it starts again. https://github.com/logancyang/obsidian-copilot/issues/5048
+    if (replaced?.getBackendSessionId() && this.isTiedToAgent(oldId)) {
       await this.closeSession(created.internalId);
       this.setActiveSession(oldId);
       return replaced;

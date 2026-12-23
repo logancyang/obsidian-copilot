@@ -203,6 +203,7 @@ interface MockDisplayMessage {
 
 interface MockSessionTestHandle {
   setStatus(status: MockSessionStatus): void;
+  failStartup(): void;
   setMessages(messages: MockDisplayMessage[], notify?: boolean): void;
   setHasUserVisibleMessages(value: boolean): void;
   setTaskStatuses(statuses: AgentTask["status"][], kinds?: AgentTask["kind"][]): void;
@@ -235,7 +236,7 @@ function makeMockSession(overrides: {
   label?: string;
   agentSlug?: string;
 }): AgentSession {
-  const sessionId = overrides.backendSessionId ?? `backend-${nextBackendSessionId++}`;
+  let sessionId: string | null = overrides.backendSessionId ?? `backend-${nextBackendSessionId++}`;
   let label: string | null = overrides.label ?? null;
   let labelSource: "user" | "agent" | null = overrides.label ? "agent" : null;
   let status: MockSessionStatus = "idle";
@@ -333,6 +334,10 @@ function makeMockSession(overrides: {
       if (status === next) return;
       status = next;
       for (const l of listeners) l.onStatusChanged?.(next);
+    },
+    failStartup: () => {
+      sessionId = null;
+      status = "error";
     },
     setMessages: (messages, notify = false) => {
       displayMessages = messages;
@@ -2415,6 +2420,56 @@ describe("AgentSessionManager", () => {
         expect(a).toBe(b);
         expect(sessionCreateSpy).toHaveBeenCalledTimes(1);
         expect(mgr.getSessions()).toHaveLength(1);
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/5048 starts a chat whose agent session failed to start again, keeping its agent and unsent text", async () => {
+        const mgr = buildManager({ otherDescriptors: [buildDescriptor({ id: "claude" })] });
+        const failed = await mgr.createSession("claude");
+        getSessionTestHandle(failed).failStartup();
+        mgr.drafts.update(failed.chatInputId, (draft) => ({ ...draft, input: "my first message" }));
+
+        const [retried, retriedAgain] = await Promise.all([
+          mgr.getOrCreateActiveSession(),
+          mgr.getOrCreateActiveSession(),
+        ]);
+
+        expect(retriedAgain).toBe(retried);
+        expect(retried).not.toBe(failed);
+        expect(retried.backendId).toBe("claude");
+        expect(mgr.getActiveSession()).toBe(retried);
+        expect(mgr.getSessions()).toEqual([retried]);
+        expect(mgr.drafts.get(retried.chatInputId)?.input).toBe("my first message");
+      });
+
+      it("https://github.com/logancyang/obsidian-copilot/issues/5048 starts a reopened saved chat whose agent session failed to start again, keeping its messages, model and unsent text", async () => {
+        const path = "chats/note.md";
+        const messages = [
+          { id: "u1", sender: USER_SENDER, message: "The codeword is HERON.", timestamp: null },
+          { id: "a1", sender: AI_SENDER, message: "Noted.", timestamp: null },
+        ];
+        const model = { baseModelId: "big-pickle", effort: null };
+        const fixture = chatNoteFixture();
+        fixture.notes.set(path, {
+          messages: messages as never,
+          backendId: "opencode",
+          options: { sessionId: "elsewhere-1", model },
+        });
+        const mgr = buildManager({ app: fixture.app, persistence: fixture.persistence });
+        const reopened = await mgr.loadSessionFromHistory(mockTFile({ path }));
+        getSessionTestHandle(reopened).failStartup();
+        getSessionTestHandle(reopened).setHasUserVisibleMessages(true);
+        mgr.drafts.update(reopened.chatInputId, (draft) => ({ ...draft, input: "and the date?" }));
+
+        const retried = await mgr.getOrCreateActiveSession();
+
+        expect(retried).not.toBe(reopened);
+        expect(mgr.getActiveSession()).toBe(retried);
+        expect(sessionCreateSpy).toHaveBeenLastCalledWith(
+          expect.objectContaining({ defaultModelSelection: model })
+        );
+        expect(retried.store.getDisplayMessages()).toMatchObject(messages);
+        expect(mgr.getSessionSourcePath(retried.internalId)).toBe(path);
+        expect(mgr.drafts.get(retried.chatInputId)?.input).toBe("and the date?");
       });
     });
 

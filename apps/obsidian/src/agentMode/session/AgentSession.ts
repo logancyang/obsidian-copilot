@@ -750,6 +750,8 @@ export class AgentSession implements ChatStateHost, ChatView {
     if (status === "closed") {
       throw new Error("Session is closed");
     }
+    // No agent session receives the reply's events, so the chat would wait for it forever. https://github.com/logancyang/obsidian-copilot/issues/5048
+    if (!this.backendSessionId) throw new Error("Session failed to start");
     // Compaction is a whole turn of its own, so it waits for the agent to finish. https://github.com/Brevilabs/obsidian-copilot-private/issues/509
     const busy =
       status === "running" ||
