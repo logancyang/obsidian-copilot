@@ -40,6 +40,13 @@ const SEARCH_PROVIDER_CONFIGS: Record<SelfHostSearchProvider, SearchProviderConf
     placeholder: "exa-…",
     signupUrl: "https://dashboard.exa.ai/api-keys",
   },
+  searchapi: {
+    apiKeyTitle: "SearchApi API Key",
+    description: "Google web search via SearchApi.",
+    label: "SearchApi",
+    placeholder: "SearchApi key",
+    signupUrl: "https://www.searchapi.io/",
+  },
 };
 
 const SEARCH_PROVIDER_OPTIONS = Object.entries(SEARCH_PROVIDER_CONFIGS).map(([value, config]) => ({

@@ -56,8 +56,21 @@ describe("SelfHostSettings", () => {
     });
 
     it.each([
-      ["parallel", "Parallel API Key", ["Firecrawl API Key", "Perplexity API Key", "Exa API Key"]],
-      ["exa", "Exa API Key", ["Firecrawl API Key", "Perplexity API Key", "Parallel API Key"]],
+      [
+        "parallel",
+        "Parallel API Key",
+        ["Firecrawl API Key", "Perplexity API Key", "Exa API Key", "SearchApi API Key"],
+      ],
+      [
+        "exa",
+        "Exa API Key",
+        ["Firecrawl API Key", "Perplexity API Key", "Parallel API Key", "SearchApi API Key"],
+      ],
+      [
+        "searchapi",
+        "SearchApi API Key",
+        ["Firecrawl API Key", "Perplexity API Key", "Parallel API Key", "Exa API Key"],
+      ],
     ] as const)(
       "shows only the %s credential field when that provider is selected (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)",
       (provider, visibleTitle, hiddenTitles) => {
@@ -80,17 +93,18 @@ describe("SelfHostSettings", () => {
       expect(updateSetting).toHaveBeenCalledWith("selfHostSearchProvider", "perplexity");
     });
 
-    it("offers Firecrawl, Perplexity, Parallel, and Exa as provider options (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)", () => {
+    it("offers Firecrawl, Perplexity, Parallel, Exa, and SearchApi as provider options (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)", () => {
       setSettings({ enableSelfHostMode: true, selfHostSearchProvider: "firecrawl" });
       render(<SelfHostSettings />);
 
       const options = screen.getAllByRole("option").map((o) => o.textContent);
-      expect(options).toEqual(["Firecrawl", "Perplexity Sonar", "Parallel", "Exa"]);
+      expect(options).toEqual(["Firecrawl", "Perplexity Sonar", "Parallel", "Exa", "SearchApi"]);
     });
 
     it.each([
       ["parallel", "parallel-key", "parallelApiKey", "parallel-…"],
       ["exa", "exa-key", "exaApiKey", "exa-…"],
+      ["searchapi", "searchapi-key", "searchapiApiKey", "SearchApi key"],
     ] as const)(
       "persists the selected %s credential independently (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)",
       (provider, key, field, placeholder) => {
@@ -106,7 +120,7 @@ describe("SelfHostSettings", () => {
       }
     );
 
-    it.each(["parallel", "exa"] as const)(
+    it.each(["parallel", "exa", "searchapi"] as const)(
       "persists a provider change to %s (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)",
       (provider) => {
         setSettings({ enableSelfHostMode: true, selfHostSearchProvider: "firecrawl" });

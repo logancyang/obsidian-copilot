@@ -548,7 +548,7 @@ describe("model", () => {
       });
     });
 
-    it.each(["parallel", "exa"] as const)(
+    it.each(["parallel", "exa", "searchapi"] as const)(
       "preserves the %s self-host search provider (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)",
       (provider) => {
         const sanitized = sanitizeSettings({

@@ -34,6 +34,7 @@ function providerSettings(provider: string, overrides: Record<string, string> = 
     perplexityApiKey: "",
     parallelApiKey: "",
     exaApiKey: "",
+    searchapiApiKey: "",
     supadataApiKey: "",
     ...overrides,
   };
@@ -106,6 +107,7 @@ describe("selfHostServices", () => {
       ["perplexity", "perplexityApiKey", "pplx-key"],
       ["parallel", "parallelApiKey", "parallel-key"],
       ["exa", "exaApiKey", "exa-key"],
+      ["searchapi", "searchapiApiKey", "searchapi-key"],
     ])(
       "uses only the selected %s credential (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)",
       (provider, keyField, key) => {
@@ -120,6 +122,7 @@ describe("selfHostServices", () => {
       ["perplexity", "firecrawlApiKey", "fc-key"],
       ["parallel", "exaApiKey", "exa-key"],
       ["exa", "parallelApiKey", "parallel-key"],
+      ["searchapi", "exaApiKey", "exa-key"],
     ])(
       "does not accept another provider's credential for %s (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)",
       (provider, otherKeyField, otherKey) => {
@@ -639,6 +642,144 @@ describe("selfHostServices", () => {
             contents: { highlights: true },
           }),
         });
+      });
+    });
+
+    describe("SearchApi", () => {
+      beforeEach(() => {
+        mockGetSettings.mockReturnValue(
+          providerSettings("searchapi", { searchapiApiKey: "searchapi-test-key" })
+        );
+      });
+
+      it("normalizes Google organic results with snippets and only nonempty links as citations", async () => {
+        mockJsonResponse({
+          search_metadata: { status: "Success" },
+          organic_results: [
+            42,
+            {
+              title: "SearchApi result",
+              link: "https://searchapi.example/result",
+              domain: "searchapi.example",
+              snippet: "First snippet",
+            },
+            { title: "No link", snippet: "Still useful" },
+          ],
+        });
+
+        const result = await selfHostWebSearch("test query");
+
+        expect(result.content).toContain(
+          "### SearchApi result\nFirst snippet\nSource: https://searchapi.example/result"
+        );
+        expect(result.content).toContain("### No link\nStill useful");
+        expect(result.citations).toEqual(["https://searchapi.example/result"]);
+      });
+
+      it("names the publisher site next to a Google redirect link", async () => {
+        mockJsonResponse({
+          search_metadata: { status: "Success" },
+          organic_results: [
+            {
+              title: "Redirected result",
+              link: "https://www.google.com/goto?url=opaque-token",
+              domain: "publisher.example",
+              snippet: "Snippet",
+            },
+            {
+              title: "Redirect without domain",
+              link: "https://www.google.com/goto?url=other-token",
+              snippet: "Other snippet",
+            },
+          ],
+        });
+
+        const result = await selfHostWebSearch("test query");
+
+        expect(result.content).toContain(
+          "### Redirected result\nSnippet\nSite: publisher.example\nSource: https://www.google.com/goto?url=opaque-token"
+        );
+        expect(result.content).toContain(
+          "### Redirect without domain\nOther snippet\nSource: https://www.google.com/goto?url=other-token"
+        );
+        expect(result.citations).toEqual([
+          "https://www.google.com/goto?url=opaque-token",
+          "https://www.google.com/goto?url=other-token",
+        ]);
+      });
+
+      it("keeps the first five results of a longer page", async () => {
+        mockJsonResponse({
+          search_metadata: { status: "Success" },
+          organic_results: Array.from({ length: 8 }, (_, index) => ({
+            title: `Result ${index + 1}`,
+            link: `https://searchapi.example/${index + 1}`,
+          })),
+        });
+
+        const result = await selfHostWebSearch("test query");
+
+        expect(result.citations).toEqual(
+          [1, 2, 3, 4, 5].map((n) => `https://searchapi.example/${n}`)
+        );
+      });
+
+      it("returns empty results when a successful search has no organic results", async () => {
+        mockJsonResponse({
+          search_metadata: { status: "Success" },
+          error: "Google didn't return any results.",
+        });
+
+        await expect(selfHostWebSearch("test query")).resolves.toEqual({
+          content: "",
+          citations: [],
+        });
+      });
+
+      it("returns empty results for a malformed result collection", async () => {
+        mockJsonResponse({ organic_results: { title: "not an array" } });
+
+        await expect(selfHostWebSearch("test query")).resolves.toEqual({
+          content: "",
+          citations: [],
+        });
+      });
+
+      it("reports an error returned with HTTP 200 when the search did not succeed", async () => {
+        mockJsonResponse({ search_metadata: { status: "Error" }, error: "Search failed." });
+
+        await expect(selfHostWebSearch("test query")).rejects.toThrow(
+          "SearchApi search failed: Search failed."
+        );
+      });
+
+      it("includes the status and body in provider errors", async () => {
+        mockFetch.mockResolvedValueOnce({
+          ok: false,
+          status: 401,
+          text: async () => '{"error":"Invalid API key."}',
+        });
+
+        await expect(selfHostWebSearch("test query")).rejects.toThrow(
+          'SearchApi search failed (401): {"error":"Invalid API key."}'
+        );
+      });
+
+      it("sends a Google search request with only the SearchApi credential", async () => {
+        mockJsonResponse({ search_metadata: { status: "Success" }, organic_results: [] });
+
+        await selfHostWebSearch("my query & more");
+
+        expect(mockFetch).toHaveBeenCalledWith(
+          "https://www.searchapi.io/api/v1/search?engine=google&q=my+query+%26+more",
+          {
+            method: "GET",
+            headers: {
+              Authorization: "Bearer searchapi-test-key",
+              Accept: "application/json",
+            },
+          }
+        );
       });
     });
 
