@@ -15,6 +15,7 @@ import {
   MethodUnsupportedError,
 } from "@/agentMode/session/errors";
 import { RequestError, type SessionConfigOption } from "@agentclientprotocol/sdk";
+import * as agentClientProtocolSdk from "@agentclientprotocol/sdk";
 
 jest.mock("@/logger", () => ({
   logInfo: jest.fn(),
@@ -43,6 +44,7 @@ jest.mock("@agentclientprotocol/sdk", () => {
     }
   }
   let inbound: ReadableStreamDefaultController<unknown> | null = null;
+  let tapReader: ReadableStreamDefaultReader<unknown> | null = null;
   function ndJsonStream() {
     return {
       readable: new ReadableStream<unknown>({
@@ -70,6 +72,7 @@ jest.mock("@agentclientprotocol/sdk", () => {
       connect(stream: { readable: ReadableStream<unknown> }) {
         const source = inbound!;
         const reader = stream.readable.getReader();
+        tapReader = reader;
         const prompt = jest.fn(async () => ({ stopReason: "end_turn" }));
         const requests: Record<string, (params: unknown) => unknown> = {
           initialize: async (params: unknown) => {
@@ -117,6 +120,14 @@ jest.mock("@agentclientprotocol/sdk", () => {
     client,
     ndJsonStream,
     PROTOCOL_VERSION: 1,
+    // Test-only: the inbound controller captured when ndJsonStream() is constructed, so a test can
+    // inject wire frames (e.g. opencode/session/child_update) exactly as the server sends them.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    __inboundController: () => inbound,
+    // Test-only: one read of the wire-order tap's output. The tap only delivers frames while the
+    // connection reads them, exactly as the real SDK's connection loop does in production.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    __tapRead: () => tapReader!.read(),
   };
 });
 
@@ -184,6 +195,61 @@ function buildStubDescriptor(overrides: Partial<BackendDescriptor> = {}): Backen
 function getVaultClient(backend: AcpBackendProcess): VaultClient {
   const connection = (backend as unknown as { connection: { _client: VaultClient } }).connection;
   return connection._client;
+}
+
+// The inbound wire controller: enqueue here to deliver frames exactly as the server sends them,
+// ahead of whatever the next connection read pulls through the wire-order tap.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+function wireInbound(): ReadableStreamDefaultController<unknown> {
+  const controller = (
+    agentClientProtocolSdk as unknown as {
+      __inboundController: () => ReadableStreamDefaultController<unknown> | null;
+    }
+  ).__inboundController();
+  if (!controller) throw new Error("backend not started: no inbound wire controller");
+  return controller;
+}
+
+// One read of the tap's output: drives the pre-SDK pump, exactly as the connection's read loop
+// does in production. https://github.com/logancyang/obsidian-copilot/issues/5035
+function tapRead(): Promise<IteratorResult<unknown, unknown>> {
+  return (
+    agentClientProtocolSdk as unknown as {
+      __tapRead: () => Promise<IteratorResult<unknown, unknown>>;
+    }
+  ).__tapRead();
+}
+
+// Enqueue opencode child-session frames, then a response frame whose read pulls everything queued
+// before it through the tap, in wire order, like the real connection loop.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+async function childFrames(...params: Record<string, unknown>[]): Promise<void> {
+  const source = wireInbound();
+  for (const childParams of params) {
+    source.enqueue({
+      jsonrpc: "2.0",
+      method: "opencode/session/child_update",
+      params: {
+        rootSessionId: "ses_root",
+        parentSessionId: "ses_root",
+        depth: 1,
+        title: "Read notes",
+        ...childParams,
+      },
+    });
+  }
+  source.enqueue({ jsonrpc: "2.0", id: "child-ping", result: null });
+  await tapRead();
+}
+
+// A parent-session wire update, delivered through the same client seam the production tap uses.
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+function parentUpdate(
+  backend: AcpBackendProcess,
+  sessionId: string,
+  update: Record<string, unknown>
+) {
+  return getVaultClient(backend).sessionUpdate({ sessionId, update } as never);
 }
 
 function modelOptions(currentValue: string): SessionConfigOption[] {
@@ -343,6 +409,168 @@ describe("AcpBackendProcess", () => {
         );
         expect(mockCloseSession).not.toHaveBeenCalled();
         expect(backend.isRunning()).toBe(true);
+      });
+    });
+
+    describe("child session task cards", () => {
+      const chunkUpdate = (text: string) => ({
+        type: "update",
+        update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },
+      });
+
+      async function openChildChat(): Promise<{ backend: AcpBackendProcess; handler: jest.Mock }> {
+        const backend = await startBackend();
+        const handler = jest.fn();
+        backend.registerSessionHandler("ses_root", handler);
+        return { backend, handler };
+      }
+
+      function cardEvents(handler: jest.Mock): SessionEvent[] {
+        return handler.mock.calls
+          .map((call: [SessionEvent]) => call[0])
+          .filter((event) => {
+            const kind = (event.update as { sessionUpdate?: string }).sessionUpdate;
+            return kind === "task_started" || kind === "task_ended";
+          });
+      }
+
+      function eventKinds(handler: jest.Mock): string[] {
+        return handler.mock.calls.map(
+          (call: [SessionEvent]) => (call[0].update as { sessionUpdate?: string }).sessionUpdate!
+        );
+      }
+
+      const dispatchCall = {
+        sessionUpdate: "tool_call",
+        toolCallId: "call_A",
+        title: "subagent",
+        rawInput: { description: "Read notes", prompt: "sweep the vault" },
+        status: "in_progress",
+      };
+      const metadataBind = {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "call_A",
+        status: "completed",
+        rawOutput: { metadata: { sessionID: "ses_child1" } },
+      };
+
+      it("routes a metadata-bound child's frames to its owner chat as Task card events https://github.com/logancyang/obsidian-copilot/issues/5035", async () => {
+        const { backend, handler } = await openChildChat();
+        await parentUpdate(backend, "ses_root", dispatchCall);
+        await parentUpdate(backend, "ses_root", metadataBind);
+        await childFrames(
+          { childSessionId: "ses_child1", type: "status", status: "created" },
+          { childSessionId: "ses_child1", ...chunkUpdate("working") },
+          { childSessionId: "ses_child1", type: "status", status: "completed" }
+        );
+        expect(eventKinds(handler)).toEqual([
+          "tool_call",
+          "tool_call_update",
+          "task_started",
+          "agent_message_chunk",
+          "task_ended",
+        ]);
+        const events = handler.mock.calls.map((call: [SessionEvent]) => call[0]);
+        expect(events[2].update).toMatchObject({
+          sessionUpdate: "task_started",
+          toolCallId: "call_A",
+          taskId: "ses_child1",
+          kind: "subagent",
+          description: "Read notes",
+          prompt: "sweep the vault",
+        });
+        expect(events[3]).toMatchObject({ sessionId: "ses_root", taskToolCallId: "call_A" });
+        expect(events[4].update).toEqual({
+          sessionUpdate: "task_ended",
+          taskId: "ses_child1",
+          status: "completed",
+        });
+      });
+
+      it("drains frames that arrived before the bind, in wire order, under one card https://github.com/logancyang/obsidian-copilot/issues/5035", async () => {
+        const { backend, handler } = await openChildChat();
+        await childFrames(
+          { childSessionId: "ses_child1", type: "status", status: "created" },
+          { childSessionId: "ses_child1", ...chunkUpdate("early") }
+        );
+        // Nothing claimed the child yet: no card, no delivery. https://github.com/logancyang/obsidian-copilot/issues/5035
+        expect(handler).not.toHaveBeenCalled();
+        await parentUpdate(backend, "ses_root", dispatchCall);
+        await parentUpdate(backend, "ses_root", metadataBind);
+        // The bind drains the buffer where the claim was observed, before that claim's own frame
+        // reaches the chat's handler delivery; the child's frames keep their wire order. https://github.com/logancyang/obsidian-copilot/issues/5035
+        expect(eventKinds(handler)).toEqual([
+          "tool_call",
+          "task_started",
+          "agent_message_chunk",
+          "tool_call_update",
+        ]);
+        const delivered = handler.mock.calls.map((call: [SessionEvent]) => call[0]);
+        expect(delivered[2].update).toMatchObject({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "early" },
+        });
+      });
+
+      it("settles the child's card stopped when its owner chat closes https://github.com/logancyang/obsidian-copilot/issues/5035", async () => {
+        mockInitializeResult = {
+          protocolVersion: 1,
+          agentCapabilities: { sessionCapabilities: { close: {} } },
+        };
+        const { backend, handler } = await openChildChat();
+        await parentUpdate(backend, "ses_root", dispatchCall);
+        await parentUpdate(backend, "ses_root", metadataBind);
+        await childFrames({ childSessionId: "ses_child1", type: "status", status: "created" });
+        await backend.closeSession({ sessionId: "ses_root" });
+        const events = handler.mock.calls.map((call: [SessionEvent]) => call[0]);
+        expect(events.at(-1)!.update).toEqual({
+          sessionUpdate: "task_ended",
+          taskId: "ses_child1",
+          status: "stopped",
+        });
+      });
+
+      it("renders nothing for a child nobody claimed, and one claim after its end renders a settled record https://github.com/logancyang/obsidian-copilot/issues/5035", async () => {
+        const { backend, handler } = await openChildChat();
+        await childFrames(
+          { childSessionId: "ses_ghost", type: "status", status: "created" },
+          { childSessionId: "ses_ghost", ...chunkUpdate("orphan") },
+          { childSessionId: "ses_ghost", type: "status", status: "completed" }
+        );
+        expect(handler).not.toHaveBeenCalled();
+        // A late claim names the already-ended child: its buffered record renders whole - one
+        // card, started and completed by its own frames, never left running. https://github.com/logancyang/obsidian-copilot/issues/5035
+        await parentUpdate(backend, "ses_root", dispatchCall);
+        await parentUpdate(backend, "ses_root", {
+          ...metadataBind,
+          rawOutput: { metadata: { sessionID: "ses_ghost" } },
+        });
+        expect(eventKinds(handler)).toEqual([
+          "tool_call",
+          "task_started",
+          "agent_message_chunk",
+          "task_ended",
+          "tool_call_update",
+        ]);
+        expect(cardEvents(handler)[1].update).toEqual({
+          sessionUpdate: "task_ended",
+          taskId: "ses_ghost",
+          status: "completed",
+        });
+      });
+
+      it("never binds a live chat's own session id as a child https://github.com/logancyang/obsidian-copilot/issues/5035", async () => {
+        const { backend, handler } = await openChildChat();
+        const other = jest.fn();
+        backend.registerSessionHandler("ses_other_chat", other);
+        await parentUpdate(backend, "ses_root", dispatchCall);
+        await parentUpdate(backend, "ses_root", {
+          ...metadataBind,
+          rawOutput: { metadata: { sessionID: "ses_other_chat" } },
+        });
+        await childFrames({ childSessionId: "ses_other_chat", type: "status", status: "created" });
+        expect(cardEvents(handler)).toHaveLength(0);
+        expect(cardEvents(other)).toHaveLength(0);
       });
     });
 
