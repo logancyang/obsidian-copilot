@@ -59,6 +59,7 @@ import { ENABLED_MODEL_WAIT_MS } from "@/agentMode/session/enabledModelSelection
 import { wrapStreamsForDebug } from "./debugTap";
 import { formToQuestionPrompt } from "./elicitation";
 import { deliverSessionUpdatesInWireOrder } from "./sessionUpdateWireOrder";
+import { OpencodeChildTaskRouter } from "./OpencodeChildTaskRouter";
 import { AcpBackend } from "./types";
 import {
   withoutExpiredWindows,
@@ -132,6 +133,21 @@ export class AcpBackendProcess implements BackendProcess {
   private process: AcpProcessManager | null = null;
   private connection: ClientConnection | null = null;
   private readonly domainHandlers = new Map<SessionId, DomainSessionUpdateHandler>();
+  // OpenCode subagent activity onto Task cards, per the chat that dispatched it.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private readonly childTasks = new OpencodeChildTaskRouter({
+    emit: (event) => {
+      const handler = this.domainHandlers.get(event.sessionId);
+      if (!handler) {
+        logWarn(`[AgentMode] dropping child task event for ${event.sessionId}: no handler`);
+        return;
+      }
+      handler(event);
+    },
+    isChatSession: (sessionId) => this.domainHandlers.has(sessionId),
+    compactionTriggerFor: (sessionId) => this.compactionTriggerFor(sessionId),
+    enrich: (event) => this.withCopilotTools(event),
+  });
   private readonly pendingUpdates = new Map<SessionId, SessionNotification[]>();
   private static readonly PENDING_UPDATE_LIMIT = 32;
   private permissionPrompter: ((req: PermissionPrompt) => Promise<PermissionDecision>) | null =
@@ -198,6 +214,7 @@ export class AcpBackendProcess implements BackendProcess {
       this.lastPlanUsage = null;
       this.planUsageReadQueued = false;
       this.backendContextWindows.clear();
+      this.childTasks.reset();
       for (const fn of this.exitListeners) {
         try {
           fn();
@@ -213,7 +230,8 @@ export class AcpBackendProcess implements BackendProcess {
     });
     const stream = deliverSessionUpdatesInWireOrder(
       ndJsonStream(stdin, stdout),
-      (notification) => void client.sessionUpdate(notification)
+      (notification) => void client.sessionUpdate(notification),
+      (params) => this.childTasks.onChildFrame(params)
     );
     this.connection = createClient()
       .onRequest("fs/read_text_file", ({ params }) => client.readTextFile(params))
@@ -350,6 +368,7 @@ export class AcpBackendProcess implements BackendProcess {
         this.domainHandlers.delete(sessionId);
         this.todoToolCallIdsBySession.delete(sessionId);
         this.sawLiveUsage.delete(sessionId);
+        this.childTasks.onChatClosed(sessionId);
       }
     };
   }
@@ -515,6 +534,10 @@ export class AcpBackendProcess implements BackendProcess {
     );
     this.sessionWireState.delete(params.sessionId);
     this.pendingUpdates.delete(params.sessionId);
+    // The chat's children retire with it: their cards end, their routing records go, and nothing
+    // this cleanup touches can belong to another chat.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    this.childTasks.onChatClosed(params.sessionId);
   }
 
   async cancel(params: CancelInput): Promise<void> {
@@ -759,6 +782,7 @@ export class AcpBackendProcess implements BackendProcess {
 
   async shutdown(): Promise<void> {
     this.connection = null;
+    this.childTasks.reset();
     this.domainHandlers.clear();
     this.pendingUpdates.clear();
     this.sessionWireState.clear();
@@ -848,6 +872,10 @@ export class AcpBackendProcess implements BackendProcess {
 
   private routeSessionUpdate(acpSessionId: AcpSessionId, update: SessionNotification): void {
     const sessionId = sessionIdFromAcp(acpSessionId);
+    // The child-task router observes the chat's own dispatch frames (metadata, title, failure)
+    // before anything else decides their fate.
+    // https://github.com/logancyang/obsidian-copilot/issues/5035
+    this.childTasks.onParentUpdate(sessionId, update.update);
 
     const wire = this.sessionWireState.get(sessionId);
     if (wire) {

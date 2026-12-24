@@ -1,11 +1,23 @@
 import type { RequestPermissionRequest, SessionNotification } from "@agentclientprotocol/sdk";
 import type { PermissionOption } from "@/agentMode/session/types";
-import { acpNotificationToEvents, acpPermissionRequestToPrompt } from "./wireTranslate";
+import {
+  acpNotificationToEvents,
+  acpPermissionRequestToPrompt,
+  acpUpdateToSessionUpdate,
+  isFailedToolUpdate,
+  isOpencodeChildUpdateNotification,
+  opencodeChildEndStatus,
+  opencodeChildStatus,
+} from "./wireTranslate";
 
 const SESSION_ID = "sess-1";
 
 function notification(update: Record<string, unknown>): SessionNotification {
   return { sessionId: SESSION_ID, update } as unknown as SessionNotification;
+}
+
+function update(update: Record<string, unknown>): SessionNotification["update"] {
+  return update as SessionNotification["update"];
 }
 
 function opencodeMarker(
@@ -688,7 +700,185 @@ const testAcpPermissionRequestToPrompt = () => {
   });
 };
 
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+const testIsOpencodeChildUpdateNotification = () => {
+  const VALID_CHILD_PARAMS = {
+    rootSessionId: "ses_root",
+    childSessionId: "ses_child",
+    parentSessionId: "ses_root",
+    depth: 1,
+    title: "Read notes",
+  };
+
+  it("accepts a status frame with every required field (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      isOpencodeChildUpdateNotification({
+        ...VALID_CHILD_PARAMS,
+        type: "status",
+        status: "created",
+      })
+    ).toBe(true);
+  });
+
+  it("accepts an update frame carrying a projected SessionUpdate (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      isOpencodeChildUpdateNotification({
+        ...VALID_CHILD_PARAMS,
+        type: "update",
+        update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "hi" } },
+      })
+    ).toBe(true);
+  });
+
+  it.each([
+    ["params that are not an object", "ses_child"],
+    ["params that are null", null],
+    ["a missing root session id", { ...VALID_CHILD_PARAMS, rootSessionId: undefined }],
+    ["an empty child session id", { ...VALID_CHILD_PARAMS, childSessionId: "" }],
+    ["a missing parent session id", { ...VALID_CHILD_PARAMS, parentSessionId: undefined }],
+    ["a non-numeric depth", { ...VALID_CHILD_PARAMS, depth: "1" }],
+    ["a non-finite depth", { ...VALID_CHILD_PARAMS, depth: Number.NaN }],
+    ["a non-string title", { ...VALID_CHILD_PARAMS, title: 7 }],
+    ["an unknown frame type", { ...VALID_CHILD_PARAMS, type: "heartbeat" }],
+    ["a status frame without a status", { ...VALID_CHILD_PARAMS, type: "status" }],
+    ["an update frame without an update", { ...VALID_CHILD_PARAMS, type: "update" }],
+    [
+      "an update frame whose update has no kind",
+      { ...VALID_CHILD_PARAMS, type: "update", update: { content: {} } },
+    ],
+  ])(
+    "drops %s instead of routing it (https://github.com/logancyang/obsidian-copilot/issues/5035)",
+    (_label, params) => {
+      expect(isOpencodeChildUpdateNotification(params)).toBe(false);
+    }
+  );
+};
+
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+const testAcpUpdateToSessionUpdate = () => {
+  it("normalizes an agent message chunk while preserving its content and message id (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      acpUpdateToSessionUpdate(
+        update({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "hi" },
+          messageId: "msg-1",
+        }),
+        "manual"
+      )
+    ).toEqual({
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "hi" },
+      messageId: "msg-1",
+    });
+  });
+
+  it("normalizes plan entries without changing their content, priority, or status (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      acpUpdateToSessionUpdate(
+        update({
+          sessionUpdate: "plan",
+          entries: [
+            { content: "Draft the haiku", priority: "high", status: "in_progress" },
+            { content: "Review the draft", priority: "medium", status: "pending" },
+          ],
+        }),
+        "manual"
+      )
+    ).toEqual({
+      sessionUpdate: "plan",
+      entries: [
+        { content: "Draft the haiku", priority: "high", status: "in_progress" },
+        { content: "Review the draft", priority: "medium", status: "pending" },
+      ],
+    });
+  });
+
+  it("drops an unknown update kind instead of turning it into another visible event (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(
+      acpUpdateToSessionUpdate(update({ sessionUpdate: "future_update" }), "manual")
+    ).toBeNull();
+  });
+};
+
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+const testOpencodeChildStatus = () => {
+  it.each([
+    ["created", "created"],
+    ["running", "running"],
+    ["completed", "completed"],
+    ["failed", "failed"],
+    ["interrupted", "interrupted"],
+  ])(
+    "maps the wire status %s onto %s (https://github.com/logancyang/obsidian-copilot/issues/5035)",
+    (wire, expected) => {
+      expect(opencodeChildStatus(wire)).toBe(expected);
+    }
+  );
+
+  it("maps an unknown wire status onto null instead of guessing (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(opencodeChildStatus("exploded")).toBeNull();
+  });
+};
+
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+const testOpencodeChildEndStatus = () => {
+  it("maps terminal statuses onto the task card's end statuses, an interrupted child reading stopped (https://github.com/logancyang/obsidian-copilot/issues/5035)", () => {
+    expect(opencodeChildEndStatus("completed")).toBe("completed");
+    expect(opencodeChildEndStatus("failed")).toBe("failed");
+    expect(opencodeChildEndStatus("interrupted")).toBe("stopped");
+  });
+
+  it.each([["created"], ["running"]])(
+    "leaves the non-terminal status %s without an end status (https://github.com/logancyang/obsidian-copilot/issues/5035)",
+    (status) => {
+      expect(opencodeChildEndStatus(status as "created")).toBeNull();
+    }
+  );
+};
+
+// https://github.com/logancyang/obsidian-copilot/issues/5035
+const testIsFailedToolUpdate = () => {
+  it.each([
+    {
+      label: "a literal failed status",
+      update: { status: "failed" },
+      expected: true,
+    },
+    {
+      label: "a completed status carrying OpenCode error metadata",
+      update: { status: "completed", rawOutput: { metadata: { error: true } } },
+      expected: true,
+    },
+    {
+      label: "a completed status whose metadata carries no error flag",
+      update: { status: "completed", rawOutput: { metadata: { truncated: false } } },
+      expected: false,
+    },
+    {
+      label: "a completed status whose metadata error flag is not true",
+      update: { status: "completed", rawOutput: { metadata: { error: "true" } } },
+      expected: false,
+    },
+    {
+      label: "an in-progress status carrying OpenCode error metadata",
+      update: { status: "in_progress", rawOutput: { metadata: { error: true } } },
+      expected: false,
+    },
+  ])(
+    "reports $label as failed for child routing only when normalization says so (https://github.com/logancyang/obsidian-copilot/issues/5035)",
+    ({ update, expected }: { update: Record<string, unknown>; expected: boolean }) => {
+      expect(isFailedToolUpdate(update)).toBe(expected);
+    }
+  );
+};
+
 describe("wireTranslate", () => {
   describe("acpNotificationToEvents()", testAcpNotificationToEvents);
   describe("acpPermissionRequestToPrompt()", testAcpPermissionRequestToPrompt);
+  describe("acpUpdateToSessionUpdate()", testAcpUpdateToSessionUpdate);
+  describe("isFailedToolUpdate()", testIsFailedToolUpdate);
+  describe("isOpencodeChildUpdateNotification()", testIsOpencodeChildUpdateNotification);
+  describe("opencodeChildStatus()", testOpencodeChildStatus);
+  describe("opencodeChildEndStatus()", testOpencodeChildEndStatus);
 });
