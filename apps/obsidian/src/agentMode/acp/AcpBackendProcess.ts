@@ -1470,11 +1470,12 @@ export class AcpBackendProcess implements BackendProcess {
   }
 
   // Whether the chat a foreign chain lands on still shows a live claim on this child: one of
-  // its pending dispatches carries a title the child has streamed, or - while the child has
-  // streamed no title at all - the chat has any pending dispatch at all. A child whose every
-  // streamed title differs from all of that chat's pending claims marks the chat a bystander
-  // whose wire root mislabelled it, which is the one state result metadata outranks the chain
-  // for. The comparison is the pairing door's own: exact title against the queued description.
+  // its pending dispatches carries a title the child's buffered frames carry, or - while the
+  // child has no title in its buffer at all - the chat has any pending dispatch at all. A
+  // child whose buffered titles all differ from that chat's pending claims marks the chat a
+  // bystander whose wire root mislabelled it, which is the one state result metadata outranks
+  // the chain for. The comparison mirrors the pairing door's equality - exact title against
+  // the queued description - without repeating its depth and root guards.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
   private hasPendingForeignDispatchClaim(
     chainOwnerSessionId: SessionId,
