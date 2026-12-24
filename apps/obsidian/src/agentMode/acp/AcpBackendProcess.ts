@@ -1226,6 +1226,9 @@ export class AcpBackendProcess implements BackendProcess {
       boundSessionId = undefined;
     }
     const failed = isFailedToolUpdate(update);
+    const foreignChainOwner = boundSessionId
+      ? this.foreignChainOwnerOfChild(boundSessionId, sessionId)
+      : undefined;
 
     if (boundSessionId && this.failedChildCallIdsBySession.get(sessionId)?.has(toolCallId)) {
       // A call that has already reported failure is dead for routing: a later in-progress or
@@ -1234,19 +1237,21 @@ export class AcpBackendProcess implements BackendProcess {
       // https://github.com/logancyang/obsidian-copilot/issues/5035
     } else if (
       boundSessionId &&
-      this.startedChildTaskBySessionId.has(boundSessionId) &&
-      this.isForeignChainOwnedChild(boundSessionId, sessionId)
+      foreignChainOwner !== undefined &&
+      (this.startedChildTaskBySessionId.has(boundSessionId) ||
+        this.hasPendingForeignDispatchClaim(foreignChainOwner, boundSessionId))
     ) {
-      // The named child's routing is LIVE under another chat: its card started there through
-      // its own mapping or an inherited parent chain, and installing a direct map here would
-      // strand that live card behind the owner gates. A result-metadata claim is strong enough
-      // to bind a foreign-chained child that never started anywhere (a wire root can mislabel
-      // a dispatch's real child, and the pairing doors' refusal makes result metadata the only
-      // recovery door) - never strong enough to move a running card. The refusal covers only
-      // the bind: when the refusing frame is this chat's own call failing, that dead call's
-      // retirement (displaced routing handed back, queued title dropped, pairings rescanned)
-      // still runs, or a later same-titled child of this chat would pair onto the dead call
-      // instead of its live dispatch.
+      // The named child's routing belongs to another chat: its card started there, or its stream
+      // is still pairing against that chat's pending dispatches. Installing a direct map here
+      // would drain that chat's buffered frames through this chat's owner gates and strand the
+      // child behind them. A result-metadata claim is strong enough to recover a foreign-chained
+      // child only while the chain's chat shows no live claim of its own (a bystander wire root
+      // mislabelled a dispatch's real child, and the pairing doors' refusal makes result
+      // metadata the only recovery door) - never strong enough to take a running card or a
+      // still-pairing child. The refusal covers only the bind: when the refusing frame is this
+      // chat's own call failing, that dead call's retirement (displaced routing handed back,
+      // queued title dropped, pairings rescanned) still runs, or a later same-titled child of
+      // this chat would pair onto the dead call instead of its live dispatch.
       // https://github.com/logancyang/obsidian-copilot/issues/5035
       if (failed) {
         this.returnDisplacedChildRouting(sessionId, toolCallId);
@@ -1442,18 +1447,50 @@ export class AcpBackendProcess implements BackendProcess {
   // chat's stream: this tells a door whether a claim crosses an ownership boundary, whether or
   // not the child has a direct mapping of its own yet - an inherited descendant carries its
   // ownership in the chain. The pairing doors refuse on this alone; the addressed door applies
-  // it only while the child's card has started, which is the difference between moving a live
-  // card and recovering a never-started child whose wire root mislabelled it. Chains that
+  // it only while the child's routing is live or the owning chat still shows a live dispatch
+  // claim on it - which is the difference between taking a running or still-pairing child and
+  // recovering a never-started child whose wire root mislabelled it. Chains that
   // resolve to no chat at all (absent, cyclic, or landing on unknown sessions) name no owner
   // and stay claimable.
   // https://github.com/logancyang/obsidian-copilot/issues/5035
-  private isForeignChainOwnedChild(childSessionId: string, claimerSessionId: SessionId): boolean {
+  private foreignChainOwnerOfChild(
+    childSessionId: string,
+    claimerSessionId: SessionId
+  ): SessionId | undefined {
     const chainOwner = this.resolveChildRoutingOwner(childSessionId);
-    return (
-      chainOwner !== undefined &&
+    return chainOwner !== undefined &&
       chainOwner !== claimerSessionId &&
       this.isChatSessionId(chainOwner)
+      ? chainOwner
+      : undefined;
+  }
+
+  private isForeignChainOwnedChild(childSessionId: string, claimerSessionId: SessionId): boolean {
+    return this.foreignChainOwnerOfChild(childSessionId, claimerSessionId) !== undefined;
+  }
+
+  // Whether the chat a foreign chain lands on still shows a live claim on this child: one of
+  // its pending dispatches carries a title the child has streamed, or - while the child has
+  // streamed no title at all - the chat has any pending dispatch at all. A child whose every
+  // streamed title differs from all of that chat's pending claims marks the chat a bystander
+  // whose wire root mislabelled it, which is the one state result metadata outranks the chain
+  // for. The comparison is the pairing door's own: exact title against the queued description.
+  // https://github.com/logancyang/obsidian-copilot/issues/5035
+  private hasPendingForeignDispatchClaim(
+    chainOwnerSessionId: SessionId,
+    childSessionId: string
+  ): boolean {
+    const pending = this.childDescriptionQueue.filter(
+      (entry) => entry.ownerSessionId === chainOwnerSessionId
     );
+    if (pending.length === 0) return false;
+    const titles = new Set(
+      (this.unresolvedChildUpdates.get(childSessionId) ?? [])
+        .map((frame) => frame.title)
+        .filter((title): title is string => typeof title === "string" && title.length > 0)
+    );
+    if (titles.size === 0) return true;
+    return pending.some((entry) => titles.has(entry.description));
   }
 
   // The dispatching call carries the task description, prompt, and agent type the Task card

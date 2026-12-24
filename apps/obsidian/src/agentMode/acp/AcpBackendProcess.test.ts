@@ -4584,6 +4584,136 @@ describe("AcpBackendProcess", () => {
         ).toHaveLength(1);
       });
 
+      it("a chat's addressed result does not take a not-yet-started child still pairing under another chat's queue (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handlerFirst = jest.fn();
+        const handlerSecond = jest.fn();
+        backend.registerSessionHandler("ses_root", handlerFirst);
+        backend.registerSessionHandler("ses_root_second", handlerSecond);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        // The second chat dispatches the same-titled task twice, so its own child cannot pair
+        // by title yet: the child's frames buffer on the second chat's stream, and its recorded
+        // chain hangs on that chat.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await sendSecond({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B1",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await sendSecond({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_B2",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes again" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          rootSessionId: "ses_root_second",
+          parentSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        // The first chat's result metadata names that still-buffered child. It must not bind:
+        // the child's pairing is pending under the second chat's ambiguous queue, and a bind
+        // here would drain that chat's buffered frames through the new owner's gates.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        // The second chat's own result then names the child: it binds, and the buffered stream
+        // starts exactly one card on the second chat's handler - none on the first's.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await sendSecond({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_B1",
+          status: "completed",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        expect(
+          eventsOfKind(taskEvents(handlerFirst), "task_started").filter(
+            (event) => (event.update as { taskId?: string }).taskId === "ses_child1"
+          )
+        ).toHaveLength(0);
+        expect(
+          eventsOfKind(taskEvents(handlerSecond), "task_started").filter(
+            (event) => (event.update as { taskId?: string }).taskId === "ses_child1"
+          )
+        ).toHaveLength(1);
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_B1",
+          ownerSessionId: "ses_root_second",
+        });
+      });
+
+      it("a busy bystander root does not block the addressed recovery of its mislabelled child (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
+        const backend = await startBackend();
+        const handlerFirst = jest.fn();
+        const handlerSecond = jest.fn();
+        backend.registerSessionHandler("ses_root", handlerFirst);
+        backend.registerSessionHandler("ses_root_second", handlerSecond);
+        const sendFirst = parentSend(backend, "ses_root");
+        const sendSecond = parentSend(backend, "ses_root_second");
+        // The bystander chat is mid-dispatch of something else entirely.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await sendSecond({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_X",
+          title: "subagent",
+          rawInput: { description: "Write report", prompt: "Write the report" },
+          status: "in_progress",
+        });
+        // This chat dispatches the task whose child the wire mislabels onto the other chat's
+        // root; the streamed title matches none of the bystander's pending claims, so the
+        // addressed result still recovers the child.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await sendFirst({
+          sessionUpdate: "tool_call",
+          toolCallId: "call_A",
+          title: "subagent",
+          rawInput: { description: "Read notes", prompt: "Read the notes" },
+          status: "in_progress",
+        });
+        await childFrames({
+          childSessionId: "ses_child1",
+          rootSessionId: "ses_root_second",
+          parentSessionId: "ses_root_second",
+          title: "Read notes",
+          type: "status",
+          status: "created",
+        });
+        await sendFirst({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "call_A",
+          status: "in_progress",
+          rawOutput: { metadata: { sessionID: "ses_child1" } },
+        });
+        expect(childTaskMappingFor(backend, "ses_child1")).toEqual({
+          toolCallId: "call_A",
+          ownerSessionId: "ses_root",
+        });
+        // The wire's later frames stream on the true root and start the card here.
+        // https://github.com/logancyang/obsidian-copilot/issues/5035
+        await childFrames({
+          childSessionId: "ses_child1",
+          title: "Read notes",
+          type: "status",
+          status: "running",
+        });
+        expect(
+          eventsOfKind(taskEvents(handlerFirst), "task_started").filter(
+            (event) => (event.update as { taskId?: string }).taskId === "ses_child1"
+          )
+        ).toHaveLength(1);
+      });
+
       it("a failed frame naming another chat's started child still retires its own dead call's queued title (https://github.com/logancyang/obsidian-copilot/issues/5035)", async () => {
         const backend = await startBackend();
         const first = jest.fn();
