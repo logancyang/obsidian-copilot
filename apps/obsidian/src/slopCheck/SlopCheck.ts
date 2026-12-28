@@ -2,7 +2,12 @@ import { logWarn } from "@/logger";
 import { askJev, failureOf, SENTENCES_PER_REQUEST, type JevClient } from "@/slopCheck/jev";
 import { isCovered, toProse, type Prose } from "@/slopCheck/scoring/prose";
 import { scoreNote, type Answer } from "@/slopCheck/scoring/scoreNote";
-import type { SlopCheckState, SlopMark, SlopReading } from "@/slopCheck/ui/slopCheckState";
+import {
+  hasFailed,
+  type SlopCheckState,
+  type SlopMark,
+  type SlopReading,
+} from "@/slopCheck/ui/slopCheckState";
 
 const REQUESTS_AT_ONCE = 4;
 const NOTHING_TO_CHECK: SlopCheckState = Object.freeze({ kind: "nothingToCheck" });
@@ -21,6 +26,7 @@ export class SlopCheck {
   private readonly dismissed = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private run = 0;
+  private asking: Promise<void> = Promise.resolve();
 
   constructor(private readonly client: JevClient) {}
 
@@ -33,17 +39,28 @@ export class SlopCheck {
 
   // While changed sentences are being checked the marks still belong to the earlier text, so their places fit only that text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
-  isScoreOf(markdown: string): boolean {
-    return this.scored?.markdown === markdown;
+  get scoredMarkdown(): string | undefined {
+    return this.scored?.markdown;
   }
 
-  async read(markdown: string): Promise<void> {
-    if (this.latest?.markdown === markdown) return;
+  read(markdown: string): Promise<void> {
+    if (this.latest?.markdown === markdown) {
+      // An agent's edit can be scored before Obsidian loads the new text into the note, so the marks are placed again once the note asks.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
+      this.show(this.state);
+      return this.asking;
+    }
     this.latest = { markdown, prose: toProse(markdown) };
-    await this.askAboutNewSentences();
+    return this.retry();
   }
 
-  readonly retry = (): Promise<void> => this.askAboutNewSentences();
+  readOrRetry(markdown: string): Promise<void> {
+    return hasFailed(this.state) && this.latest?.markdown === markdown
+      ? this.retry()
+      : this.read(markdown);
+  }
+
+  readonly retry = (): Promise<void> => (this.asking = this.askAboutNewSentences());
 
   readonly dismiss = ({ id }: SlopMark): void => {
     this.dismissed.add(id);

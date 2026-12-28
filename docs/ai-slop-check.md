@@ -9,14 +9,20 @@ An **AI pattern** is a way of writing that AI models fall into often, such as kn
 ## Check a note
 
 1. [Add your Supporter license](copilot-plus-and-self-host.md#add-or-change-a-license).
-2. Open a note and run **Check for AI slop** from the command palette. It is also in the note's **More options** menu and under **Copilot** when you right-click in the editor.
+2. Open a note and click the pencil on a note at the top right of the note. The **AI slop check** panel opens in the right sidebar.
 3. The first time, read what Copilot sends, then click **Check this note**.
 
-A bar opens above the note with the slop score, and the marks appear in the text. The check works while you edit and in reading view, on desktop and mobile.
+The panel shows the slop score and lists every mark, and the marks appear in the text. The check works while you edit and in reading view, on desktop and mobile. The panel follows the note you are in.
 
-To turn it off, click **×** in the bar or run **Check for AI slop** again. The bar and every mark disappear. Copilot checks a note only after you ask it to.
+You can also start it in these places:
 
-Use it often? Set a hotkey for **Check for AI slop** in **Settings → Hotkeys**.
+- Run **Check for AI slop** from the command palette. Use it often? Set a hotkey for it in **Settings → Hotkeys**.
+- Open the note's **More options** menu and choose **Check for AI slop**.
+- Right-click in the editor and choose **Copilot → Check for AI slop**.
+
+To stop, click **×** next to the note's name in the panel. The score and every mark disappear. Copilot checks a note only after you ask it to, and it asks again before it checks a note with more than 2,000 sentences.
+
+Copilot adds the panel to the right sidebar once. Close its tab if you don't want it there, and it stays closed until you check a note.
 
 ## Read a mark
 
@@ -28,9 +34,21 @@ The line under the text shows how much the pattern adds to the score:
 | Thin line   | Medium   | It adds a fair amount to the score |
 | Dotted line | Light    | It adds a little, so fix it last   |
 
-Click an underlined sentence to see the name of its pattern, what it does and one way to fix it. The arrows in the bar take you from mark to mark.
+Click an underlined sentence, or its row in the panel. The panel shows the name of its pattern, what it does and one way to fix it. When the sidebar is closed, the same card opens next to the sentence.
 
-If you want to keep a sentence, click **Dismiss**. Its mark goes away and stops counting in the score. To bring dismissed marks back, open **Details** and click **Show again**. Copilot remembers what you dismissed until you close Obsidian.
+If you want to keep a sentence, click **Dismiss**. Its mark goes away and stops counting in the score. To bring dismissed marks back, click **Show again** at the bottom of the panel. Copilot remembers what you dismissed until you close Obsidian.
+
+## Ask Copilot to fix the marks
+
+Copilot can read the marks too. With the check on for a note, open [Copilot Chat](agent-mode-and-tools.md) and ask, for example:
+
+- "Fix the AI slop in this note."
+- "Fix only the strong marks, and keep my first paragraph."
+- "Why is the open mark smelly? Give me three other ways to say it."
+
+Copilot sees the score, each marked sentence, its pattern, how strong it is and the suggested fix. It can also see which mark you have open and how many you dismissed. After it edits the note, the panel shows the new score.
+
+Copilot can't turn the check on. If you ask about a note you haven't checked, it asks you to check the note first.
 
 ## Read the slop score
 
@@ -45,7 +63,7 @@ The slop score says how much the note sounds like AI slop to a reader. Higher is
 
 A low score doesn't mean an AI detector will pass the text, because detectors look for something else.
 
-Click **Details** to see where in the note the smell is and which patterns add the most. Click a pattern or a part of the strip to go there. A pattern marked **Too faint to mark** counts a little across the whole note, with no single sentence to point at.
+The bottom of the panel names patterns that are **too faint to mark**. They count a little across the whole note, with no single sentence to point at.
 
 When you change a marked sentence, its mark disappears at once. About a second after you stop typing, Copilot checks the changed sentences and updates the score.
 
@@ -57,7 +75,9 @@ Copilot rates only what you wrote. It skips headings, code, tables, math, proper
 
 When you check a note, Copilot sends its sentences to Brevilabs. Brevilabs passes them on to TypeSafe AI, the company that runs Jev, the model that finds the patterns. While the check stays open, Copilot also sends the sentences you change, together with the text around them. It doesn't send the note's name, folder, headings, code, tables or properties.
 
-Brevilabs does not keep this content after returning the answer. The [privacy policy](https://www.obsidiancopilot.com/en/privacy) explains what its providers may do with it. Copilot sends nothing from notes you don't check, and closing the bar stops it. The score itself is worked out on your device.
+Brevilabs does not keep this content after returning the answer. The [privacy policy](https://www.obsidiancopilot.com/en/privacy) explains what its providers may do with it. Copilot sends nothing from notes you don't check, and **×** in the panel stops it. The score itself is worked out on your device.
+
+When you ask Copilot Chat about the marks, the agent you chat with reads the marked sentences, the same way it reads the note.
 
 ## When something goes wrong
 

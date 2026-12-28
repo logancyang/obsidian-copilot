@@ -98,7 +98,7 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
   addCheckCommand(plugin, COMMAND_IDS.CHECK_FOR_AI_SLOP, (checking) => {
     const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
     if (!view?.file) return false;
-    if (!checking) plugin.slopChecks.toggle(view);
+    if (!checking) plugin.slopChecks.checkNote(view);
     return true;
   });
 

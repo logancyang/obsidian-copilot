@@ -1121,25 +1121,38 @@ body:not(.is-mobile) .modal.copilot-search-dialog .modal-header-button {
   background-color: color-mix(in srgb, var(--color-orange) 60%, transparent);
 }
 
-/* The AI slop check docks its bar between a note's header and its content, which Obsidian owns. The content otherwise
-   claims the pane's full height and squeezes the header. On phones the header floats over the note and Obsidian pads the
-   content to clear it, so the bar takes over that padding, and the content needs no fade under the header.
+/* Obsidian owns a sidebar tab's icon and the buttons at the top of a note. A dot on both leads people to the note
+   companion panel until they open it for the first time.
    https://github.com/Brevilabs/obsidian-copilot-private/issues/1185 */
-.copilot-slop-bar {
-  flex: none;
-  margin-top: var(--view-top-spacing-markdown, 0);
+.copilot-note-companion-unopened .copilot-note-companion-action,
+.copilot-note-companion-unopened
+  .workspace-tab-header[data-type="copilot-note-companion-view"]
+  .workspace-tab-header-inner-icon {
+  position: relative;
 }
 
-.copilot-slop-bar + .view-content {
-  --view-top-spacing-markdown: var(--size-4-3);
-  --view-top-fade-mask: linear-gradient(#000, #000);
-  flex: 1 1 0;
-  min-height: 0;
+.copilot-note-companion-unopened .copilot-note-companion-action::after,
+.copilot-note-companion-unopened
+  .workspace-tab-header[data-type="copilot-note-companion-view"]
+  .workspace-tab-header-inner-icon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-orange);
+}
+
+.copilot-note-companion-unopened .copilot-note-companion-action::after {
+  top: var(--size-2-2);
+  right: var(--size-2-3);
 }
 
 /* AI slop marks lie on the note's own text, which React does not own: the editor draws them as spans and rendered
    Markdown as CSS Custom Highlight ranges, which only ::highlight() can style. The line's weight says how much the
-   pattern matters, and only the mark whose card is open gets a tint, so a note full of marks stays readable.
+   pattern matters, and only the mark that is open gets a tint, so a note full of marks stays readable.
    https://github.com/Brevilabs/obsidian-copilot-private/issues/1185 */
 .copilot-slop-mark {
   text-decoration: underline 3px var(--color-orange);

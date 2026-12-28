@@ -51,6 +51,11 @@ import {
   DESKTOP_VIEW_TYPES,
   EVENT_NAMES,
   PLAN_PREVIEW_VIEW_TYPE,
+  COMMAND_IDS,
+  COMMAND_NAMES,
+  NOTE_COMPANION_ICON_ID,
+  NOTE_COMPANION_ICON_SVG,
+  NOTE_COMPANION_VIEWTYPE,
   RELEVANT_NOTES_VIEWTYPE,
   SHARED_VIEW_TYPES,
   TURN_DIFF_VIEW_TYPE,
@@ -168,7 +173,9 @@ import { listMarkdownFiles, readFrontmatterViaAdapter, trashFile } from "@/utils
 import { withTimeout } from "@/utils";
 import { StartupLoadingView, type CopilotStartup } from "@/components/StartupLoadingView";
 import { OpenArtifactsPublisher } from "@/openArtifacts/OpenArtifactsPublisher";
+import { hasSlopCheck } from "@/slopCheck/slopCheckAccess";
 import { SlopCheckController } from "@/slopCheck/SlopCheckController";
+import { SlopCheckView } from "@/slopCheck/SlopCheckView";
 import { migrateOpenArtifactsFolder } from "@/openArtifacts/openArtifactsLedger";
 import {
   createSelfHostWebSearchAgentBridge,
@@ -400,8 +407,19 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     const openArtifactsPublisher = new OpenArtifactsPublisher(this.app);
     this.openArtifactsPublisher = openArtifactsPublisher;
     this.register(() => openArtifactsPublisher.dispose());
-    this.slopChecks = new SlopCheckController(this, BrevilabsClient.getInstance());
+    addIcon(NOTE_COMPANION_ICON_ID, NOTE_COMPANION_ICON_SVG);
+    this.slopChecks = new SlopCheckController(this, BrevilabsClient.getInstance(), () =>
+      this.openOrRevealView(NOTE_COMPANION_VIEWTYPE, true, false)
+    );
     this.slopChecks.start();
+    const syncSlopCheckButtons = registerNoteHeaderAction(this.app, this, {
+      icon: NOTE_COMPANION_ICON_ID,
+      title: COMMAND_NAMES[COMMAND_IDS.CHECK_FOR_AI_SLOP],
+      className: "copilot-note-companion-action",
+      isOffered: hasSlopCheck,
+      onClick: (_note, view) => this.slopChecks.checkNote(view),
+    });
+    this.register(subscribeToEntitlementChange(syncSlopCheckButtons));
 
     let customAgents: CustomAgentStore | undefined;
     let hiddenAgentChats: HiddenAgentChats | undefined;
@@ -546,9 +564,11 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     addIcon(COPILOT_AGENT_ICON_ID, COPILOT_AGENT_ICON_SVG);
 
     if (isDesktopRuntime()) {
-      registerNoteHeaderAction(this.app, this, (note, openInRightSidebar) =>
-        this.addNoteToAgentChat(note, openInRightSidebar)
-      );
+      registerNoteHeaderAction(this.app, this, {
+        icon: COPILOT_AGENT_ICON_ID,
+        title: "Open Copilot Chat with this note",
+        onClick: (note) => void this.addNoteToAgentChat(note, true),
+      });
     }
 
     this.startedViewCreators.set(CHAT_VIEWTYPE, (leaf) => new CopilotView(leaf, this));
@@ -556,6 +576,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     this.startedViewCreators.set(
       RELEVANT_NOTES_VIEWTYPE,
       (leaf) => new RelevantNotesView(leaf, (note) => void this.addNoteToActiveChat(note))
+    );
+    this.startedViewCreators.set(
+      NOTE_COMPANION_VIEWTYPE,
+      (leaf) => new SlopCheckView(leaf, this.slopChecks)
     );
     if (this.CopilotAgentView && this.PlanPreviewView && this.TurnDiffView && homeFeatures) {
       const AgentView = this.CopilotAgentView;

@@ -15,26 +15,11 @@ export interface SlopMark {
   pieces: readonly MarkPiece[];
 }
 
-export interface PatternShare {
-  pattern: PatternKey;
-  strength: Strength;
-  marks: number;
-  points: number;
-}
-
-export interface PassageScore {
-  from: number;
-  to: number;
-  sentences: number;
-  score: number;
-}
-
 export interface SlopReading {
   lang: Lang;
   score: number;
-  passages: readonly PassageScore[];
   marks: readonly SlopMark[];
-  patterns: readonly PatternShare[];
+  unmarked: readonly PatternKey[];
   dismissed: number;
 }
 
@@ -46,3 +31,17 @@ export type SlopCheckState =
   | { kind: "checking"; checked: number; sentences: number }
   | { kind: "failed"; failure: SlopCheckFailure }
   | { kind: "ready"; reading: SlopReading; recheck: "none" | "running" | SlopCheckFailure };
+
+export const FAILURES: Record<SlopCheckFailure, string> = {
+  unreachable: "Brevilabs didn’t answer. Check your connection and try again.",
+  license: "Brevilabs didn’t accept your license for this check.",
+  limit: "You’ve reached this hour’s limit for checks. Try again later.",
+};
+
+export const hasFailed = (state: SlopCheckState): boolean =>
+  state.kind === "failed" || (state.kind === "ready" && state.recheck in FAILURES);
+
+export type SlopPanel =
+  | { kind: "noNote" }
+  | { kind: "start"; longNote?: number }
+  | { kind: "open"; note: string; state: SlopCheckState; openedId?: string };

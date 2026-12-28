@@ -39,7 +39,7 @@ export interface SupporterPreviewUpsellProps {
   media?: React.ReactNode;
   medium: ProductUtmMedium;
   enterLicenseKeyLabel?: string;
-  onClose: () => void;
+  onClose?: () => void;
 }
 
 export function SupporterPreviewUpsell({
@@ -59,14 +59,14 @@ export function SupporterPreviewUpsell({
         ))}
       </ul>
       {media}
-      <div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2">
+      <div className="tw-flex tw-flex-wrap-reverse tw-items-center tw-justify-between tw-gap-2">
         <EnterLicenseKeyButton onOpenSettings={onClose}>
           {enterLicenseKeyLabel}
         </EnterLicenseKeyButton>
         <Button
           onClick={() => {
             navigateToPlusPage(medium);
-            onClose();
+            onClose?.();
           }}
         >
           See plans <ExternalLink className="tw-size-4" />

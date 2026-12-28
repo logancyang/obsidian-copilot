@@ -88,6 +88,8 @@ import {
 import { createDraftAgentTool } from "@/agents/agentMode/draftAgentTool";
 import { createListChatsTool } from "@/agents/agentMode/listChatsTool";
 import { createSaveMemoryTool } from "@/agents/agentMode/saveMemoryTool";
+import { createReadSlopMarksTool, READ_SLOP_MARKS_TOOL_NAME } from "@/slopCheck/slopMarksTool";
+import { hasSlopCheck } from "@/slopCheck/slopCheckAccess";
 import { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 import type { CustomAgentStore } from "@/agents/CustomAgentStore";
 import { SkillManager } from "./skills";
@@ -254,6 +256,9 @@ export function isCopilotToolOn(toolName: string, settings: CopilotSettings, app
   if (toolName === OBSIDIAN_CLI_TOOL_NAME) {
     return isObsidianCliEnabled();
   }
+  if (toolName === READ_SLOP_MARKS_TOOL_NAME) {
+    return hasSlopCheck();
+  }
   return true;
 }
 
@@ -385,6 +390,7 @@ export function createAgentSessionManager(
           run: runInRunningObsidian,
         }),
       },
+      createReadSlopMarksTool(plugin.slopChecks),
       createAskAgentTool(hiddenAgentChats, askingChatsHost),
       createCheckAgentTool(hiddenAgentChats, askingChatsHost),
       createAnswerAgentTool(hiddenAgentChats, askingChatsHost),

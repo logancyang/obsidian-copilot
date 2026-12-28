@@ -87,7 +87,7 @@ describe("scoreNote", () => {
       expect(reveals(two)).toBe(2);
     });
 
-    it("draws a beat as one line per piece and names it in the list of patterns", () => {
+    it("draws a beat as one line per piece", () => {
       const reading = read(DRUMMING);
       expect(reading.marked).toEqual([
         [
@@ -101,7 +101,8 @@ describe("scoreNote", () => {
           "one goal",
         ],
       ]);
-      expect(reading.patterns).toMatchObject([{ pattern: "beat", strength: "strong", marks: 1 }]);
+      expect(reading.marks[0].strength).toBe("strong");
+      expect(reading.unmarked).toEqual([]);
     });
 
     it(`counts a beat without marking it when other marks leave fewer than three pieces (${ISSUE})`, () => {
@@ -110,34 +111,23 @@ describe("scoreNote", () => {
         "No noise, no drift.": "line",
       });
       expect(reading.marked.map(([pattern]) => pattern)).toEqual(["threes", "line"]);
-      expect(reading.patterns.find(({ pattern }) => pattern === "beat")).toMatchObject({
-        marks: 0,
-      });
-    });
-
-    it("sorts the patterns by how much they add to the score", () => {
-      const { patterns } = read(`${PLAIN} ${CONTRAST} ${LATER} That is the point.`, {
-        ...FOUND,
-        "That is the point.": "line",
-      });
-      const points = patterns.map((share) => share.points);
-      expect(patterns[0].pattern).toBe("contrast");
-      expect(points).toEqual([...points].sort((a, b) => b - a));
+      expect(reading.unmarked).toEqual(["beat"]);
     });
 
     it(`does not score a long note higher because it is long (${ISSUE})`, () => {
       const text = `${CONTRAST} ${PLAIN}`;
       const short = read(text, FOUND);
       const long = read(Array.from({ length: 20 }, () => text).join("\n\n"), FOUND);
-      expect(long.passages.length).toBeGreaterThan(10);
+      expect(long.marks.length).toBeGreaterThan(10);
       expect(Math.abs(long.score - short.score)).toBeLessThanOrEqual(10);
     });
 
-    it("scores each passage by what stands in it", () => {
-      const { passages } = read(`${PLAIN} ${LATER}\n\n${CONTRAST} ${CONTRAST} ${CONTRAST}`, FOUND);
-      expect(passages).toHaveLength(2);
-      expect(passages[0].score).toBeLessThanOrEqual(10);
-      expect(passages[1].score).toBeGreaterThan(30);
+    it(`averages the passages of a note, so one smelly passage doesn't set the score of the rest (${ISSUE})`, () => {
+      const smelly = read(`${CONTRAST} ${CONTRAST} ${CONTRAST}`, FOUND).score;
+      const plain = read(`${PLAIN} ${LATER}`, FOUND).score;
+      const both = read(`${PLAIN} ${LATER}\n\n${CONTRAST} ${CONTRAST} ${CONTRAST}`, FOUND).score;
+      expect(both).toBeGreaterThan(plain);
+      expect(both).toBeLessThan(smelly);
     });
 
     it(`tells the same sentence in two places apart, so each can be opened and dismissed (${ISSUE})`, () => {

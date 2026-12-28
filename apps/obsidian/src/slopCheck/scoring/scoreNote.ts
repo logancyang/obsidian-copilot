@@ -111,7 +111,7 @@ export function scoreNote(note: NoteToScore): SlopReading {
 
   const marked: NamedHit[] = [...found];
   const points = new Map<PatternKey, number>();
-  const passages = passagesOf(lines).map(({ from, to, sentences }) => {
+  const total = passagesOf(lines).reduce((soFar, { from, to, sentences }) => {
     const inside = (hit: Hit) => hit.from >= from && hit.from < to;
     const units = Math.max((to - from) / UNIT[lang], 1);
     const amounts = new Map<PatternKey, number>();
@@ -130,7 +130,7 @@ export function scoreNote(note: NoteToScore): SlopReading {
     const beatSentences = tempo.sentences.filter((s) => s.from >= from && s.from < to);
     const forced = beatSentences
       .filter((sentence) => !dismissedBeats.some((run) => overlaps(run, sentence)))
-      .reduce((total, sentence) => total + sentence.forced, 0);
+      .reduce((sum, sentence) => sum + sentence.forced, 0);
     if (forced > 0) shares.set("beat", forced / beatSentences.length);
 
     let sum = 0;
@@ -139,15 +139,11 @@ export function scoreNote(note: NoteToScore): SlopReading {
       const added = AI_PATTERNS[pattern].points[lang] * share;
       sum += added;
       if (added >= 1) strong += 1;
-      points.set(pattern, (points.get(pattern) ?? 0) + (added * sentences) / lines.length);
+      points.set(pattern, (points.get(pattern) ?? 0) + added * sentences);
     }
     const together = sum * (1 + 0.25 * Math.max(strong - 1, 0));
-    return {
-      ...toSource(prose, { from, to }),
-      sentences,
-      score: 100 * (1 - Math.exp(-together / 20)),
-    };
-  });
+    return soFar + sentences * 100 * (1 - Math.exp(-together / 20));
+  }, 0);
 
   // Fewer than three lines under a run of text show no beat, so what is left of a beat between other marks counts in the score without being marked. Words whose mark was dismissed stay clean, or dismissing one mark would bring up another.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
@@ -171,14 +167,10 @@ export function scoreNote(note: NoteToScore): SlopReading {
         }),
       })
     );
-  const patterns = [...new Set([...marks.map(({ pattern }) => pattern), ...points.keys()])]
-    .map((pattern) => ({
-      pattern,
-      strength: strengthOf(pattern, lang),
-      marks: marks.filter((mark) => mark.pattern === pattern).length,
-      points: points.get(pattern) ?? 0,
-    }))
-    .sort((a, b) => b.points - a.points);
-  const score = passages.reduce((sum, p) => sum + p.score * p.sentences, 0) / lines.length;
-  return { lang, score: Math.round(score), passages, marks, patterns, dismissed: waved.length };
+  const unmarked = [...points]
+    .filter(([pattern]) => !marks.some((mark) => mark.pattern === pattern))
+    .sort(([, a], [, b]) => b - a)
+    .map(([pattern]) => pattern);
+  const score = Math.round(total / lines.length);
+  return { lang, score, marks, unmarked, dismissed: waved.length };
 }

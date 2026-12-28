@@ -133,14 +133,15 @@ export class NoteMarks {
     view.contentEl.addEventListener("click", this.select);
   }
 
-  show(marks: readonly SlopMark[], belongTo: (markdown: string) => boolean, openId?: string): void {
+  show(marks: readonly SlopMark[], markedText: string | undefined, openId?: string): void {
     this.shown = { marks, openId };
     const { cm } = this.view.editor;
     if (cm?.state.field(slopMarksField, false)) {
       cm.dispatch({
-        effects: belongTo(cm.state.doc.toString())
-          ? setMarks.of(this.shown)
-          : keepOnlyMarks.of(new Set(marks.map(({ id }) => id))),
+        effects:
+          cm.state.doc.toString() === markedText
+            ? setMarks.of(this.shown)
+            : keepOnlyMarks.of(new Set(marks.map(({ id }) => id))),
       });
     }
     this.markRenderedText();

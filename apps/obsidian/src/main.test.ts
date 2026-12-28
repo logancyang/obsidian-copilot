@@ -122,6 +122,7 @@ import {
   CHAT_AGENT_VIEWTYPE,
   CHAT_VIEWTYPE,
   PLAN_PREVIEW_VIEW_TYPE,
+  NOTE_COMPANION_VIEWTYPE,
   RELEVANT_NOTES_VIEWTYPE,
   SESSIONS_SIDEBAR_VIEWTYPE,
   TURN_DIFF_VIEW_TYPE,
@@ -727,9 +728,15 @@ describe("main", () => {
               on: jest.fn(),
               onLayoutReady: jest.fn(),
               getActiveViewOfType: jest.fn(() => null),
+              getMostRecentLeaf: jest.fn(() => null),
+              getRightLeaf: jest.fn(() => null),
+              iterateAllLeaves: jest.fn(),
+              rootSplit: { doc: document },
+              containerEl: { toggleClass: jest.fn(), removeClass: jest.fn() },
             },
             metadataCache: { on: jest.fn() },
             loadLocalStorage: jest.fn(),
+            saveLocalStorage: jest.fn(),
           },
           manifest: { version: "4.0.13" },
           pluginLifecycleActive: true,
@@ -834,6 +841,7 @@ describe("main", () => {
           CHAT_VIEWTYPE,
           APPLY_VIEW_TYPE,
           RELEVANT_NOTES_VIEWTYPE,
+          NOTE_COMPANION_VIEWTYPE,
         ]);
         expect(openRegisteredView(CHAT_VIEWTYPE)).toBeInstanceOf(StartupLoadingView);
       });
@@ -849,6 +857,7 @@ describe("main", () => {
           CHAT_VIEWTYPE,
           APPLY_VIEW_TYPE,
           RELEVANT_NOTES_VIEWTYPE,
+          NOTE_COMPANION_VIEWTYPE,
           CHAT_AGENT_VIEWTYPE,
           SESSIONS_SIDEBAR_VIEWTYPE,
           PLAN_PREVIEW_VIEW_TYPE,
@@ -1312,8 +1321,8 @@ describe("main", () => {
           const { plugin, finishStartup } = createLoadingPlugin();
           plugin.onload();
           await finishStartup();
-          const layoutReady = (plugin.app.workspace.onLayoutReady as jest.Mock).mock
-            .calls[0][0] as () => void;
+          const onLayoutReady = plugin.app.workspace.onLayoutReady as jest.Mock<void, [() => void]>;
+          const layoutReady = () => onLayoutReady.mock.calls.forEach(([ready]) => ready());
           const filesLoaded = deferred();
           Object.assign(plugin, {
             customCommandRegister: { initialize: () => filesLoaded.promise, cleanup: jest.fn() },

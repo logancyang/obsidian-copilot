@@ -70,8 +70,6 @@ function openNote(markdown: string, rendered = "") {
   };
 }
 
-const always = () => true;
-
 describe("NoteMarks", () => {
   beforeAll(() => {
     Object.defineProperty(window, "Highlight", { value: FakeHighlight, configurable: true });
@@ -97,7 +95,7 @@ describe("NoteMarks", () => {
           markOf(NOTE, "contrast", "strong", "Rest isn't a prize. It's maintenance"),
           markOf(NOTE, "line", "medium", "That is the **point"),
         ],
-        always
+        NOTE
       );
       cm.dispatch({ changes: { from: 0, insert: "Hello. " } });
       expect(underlined().map(([text]) => text)).toEqual([
@@ -114,7 +112,7 @@ describe("NoteMarks", () => {
       it("underlines each piece in the editor with its strength and highlights the open mark", () => {
         const { cm, marks, underlined } = openNote(NOTE);
         const line = markOf(NOTE, "line", "medium", "That is the **point");
-        marks.show([markOf(NOTE, "threes", "light", "Rest", "maintenance"), line], always, line.id);
+        marks.show([markOf(NOTE, "threes", "light", "Rest", "maintenance"), line], NOTE, line.id);
         expect(underlined()).toEqual([
           ["Rest", "light"],
           ["maintenance", "light"],
@@ -125,7 +123,7 @@ describe("NoteMarks", () => {
 
       it(`adds nothing to the editor when the marks belong to an earlier text (${ISSUE})`, () => {
         const { marks, underlined } = openNote(NOTE);
-        marks.show([markOf(NOTE, "threes", "light", "Rest")], () => false);
+        marks.show([markOf(NOTE, "threes", "light", "Rest")], "Another text.");
         expect(underlined()).toEqual([]);
       });
 
@@ -133,16 +131,16 @@ describe("NoteMarks", () => {
         const { cm, marks, underlined } = openNote(NOTE);
         const threes = markOf(NOTE, "threes", "light", "Rest");
         const line = markOf(NOTE, "line", "medium", "That is the **point");
-        marks.show([threes, line], always);
+        marks.show([threes, line], NOTE);
         cm.dispatch({ changes: { from: 0, insert: "Hello. " } });
-        marks.show([line], () => false);
+        marks.show([line], "Another text.");
         expect(underlined()).toEqual([["That is the **point", "medium"]]);
       });
 
       it("finds the marked words in reading view across bold text and leaves the page itself unchanged", () => {
         const html = "<p>The shop opens at nine. That is the <strong>point</strong>.</p>";
         const { marks, sizer } = openNote(NOTE, html);
-        marks.show([markOf(NOTE, "line", "medium", "That is the **point")], always);
+        marks.show([markOf(NOTE, "line", "medium", "That is the **point")], NOTE);
         expect(drawn("medium")).toEqual(["That is the point"]);
         expect(sizer.innerHTML).toBe(html);
       });
@@ -153,7 +151,7 @@ describe("NoteMarks", () => {
         const first = markOf(text, "line", "medium", "That is it");
         const second = { ...first, id: "second", from: 20, to: 30 };
         second.pieces = [{ ...first.pieces[0], from: 20, to: 30 }];
-        marks.show([first, second], always);
+        marks.show([first, second], text);
         expect([...layers().get("copilot-slop-medium")!].map((range) => range.startOffset)).toEqual(
           [0, 20]
         );
@@ -163,7 +161,7 @@ describe("NoteMarks", () => {
         const text = "No noise, no drift. That is it. One team, one goal.";
         const { marks } = openNote(text, `<p>${text}</p>`);
         const beat = markOf(text, "beat", "strong", "No noise", "no drift", "One team", "one goal");
-        marks.show([beat, markOf(text, "line", "medium", "That is it")], always);
+        marks.show([beat, markOf(text, "line", "medium", "That is it")], text);
         expect(drawn("strong")).toEqual(["No noise", "no drift", "One team", "one goal"]);
         expect(drawn("medium")).toEqual(["That is it"]);
       });
@@ -174,14 +172,14 @@ describe("NoteMarks", () => {
           text,
           "<h2>One goal</h2><p><code>One goal</code> <a>https://x.y/One</a> One goal.</p>"
         );
-        marks.show([markOf(text, "beat", "strong", "One goal")], always);
+        marks.show([markOf(text, "beat", "strong", "One goal")], text);
         const [range] = layers().get("copilot-slop-strong")!;
         expect(range.startContainer.parentElement?.tagName).toBe("P");
       });
 
       it(`marks parts of the reading view that appear later (${ISSUE})`, async () => {
         const { marks, sizer } = openNote(NOTE, "<p>Rest isn't a prize.</p>");
-        marks.show([markOf(NOTE, "line", "medium", "That is the **point")], always);
+        marks.show([markOf(NOTE, "line", "medium", "That is the **point")], NOTE);
         expect(drawn("medium")).toEqual([]);
         const settled = new Promise<void>((resolve) => {
           const observer = new MutationObserver(() => {
@@ -208,7 +206,7 @@ describe("NoteMarks", () => {
       it("scrolls the editor to the mark", () => {
         const { cm, marks } = openNote(NOTE);
         const mark = markOf(NOTE, "line", "medium", "That is the **point");
-        marks.show([mark], always);
+        marks.show([mark], NOTE);
         const dispatch = jest.spyOn(cm, "dispatch");
         marks.reveal({ mark, piece: mark.pieces[0] });
         expect(dispatch).toHaveBeenCalledTimes(1);
@@ -219,7 +217,7 @@ describe("NoteMarks", () => {
       it("starts at the left of the last line and covers every line of the mark", () => {
         const { marks } = openNote(NOTE);
         const mark = markOf(NOTE, "line", "medium", "That is the **point");
-        marks.show([mark], always);
+        marks.show([mark], NOTE);
         window.DOMRect ??= class {
           constructor(
             readonly left: number,
@@ -252,7 +250,7 @@ describe("NoteMarks", () => {
       it("opens the mark that was clicked in the editor", () => {
         const { cm, marks, onSelect } = openNote(NOTE);
         const mark = markOf(NOTE, "line", "medium", "That is the **point");
-        marks.show([mark], always);
+        marks.show([mark], NOTE);
         jest.spyOn(cm, "posAtCoords").mockReturnValue(mark.from + 3);
         const click = () =>
           cm.contentDOM
@@ -269,7 +267,7 @@ describe("NoteMarks", () => {
       it("opens the mark that was clicked in reading view", () => {
         const { marks, onSelect, sizer } = openNote("That is it.", "<p>That is it.</p>");
         const mark = markOf("That is it.", "line", "medium", "That is it");
-        marks.show([mark], always);
+        marks.show([mark], NOTE);
         Range.prototype.getClientRects = () =>
           [{ left: 0, right: 100, top: 0, bottom: 20 }] as unknown as DOMRectList;
         const clickAt = (clientX: number) =>
@@ -286,7 +284,7 @@ describe("NoteMarks", () => {
     describe("destroy()", () => {
       it("takes every mark off the note", () => {
         const { marks, setMode, underlined } = openNote(NOTE, "<p>That is the point.</p>");
-        marks.show([markOf(NOTE, "line", "medium", "That is the **point")], always);
+        marks.show([markOf(NOTE, "line", "medium", "That is the **point")], NOTE);
         expect(drawn("medium")).toHaveLength(1);
         setMode("source");
         marks.destroy();

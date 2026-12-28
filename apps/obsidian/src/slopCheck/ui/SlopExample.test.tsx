@@ -7,12 +7,11 @@ import React from "react";
 const FOUND: Record<string, FoundPattern> = {
   "It isn’t a schedule change.": "contrast",
   "It’s a new way of working.": "contrast",
-  "Small shifts create lasting momentum.": "line",
 };
 
 describe("SlopExample", () => {
   describe("SlopExample()", () => {
-    it("shows the score and marks the check gives this paragraph", () => {
+    it("marks what the check marks in this paragraph and explains that pattern", () => {
       render(<SlopExample />);
       const example = screen.getByRole("figure");
       const reading = scoreNote({
@@ -20,7 +19,8 @@ describe("SlopExample", () => {
         answerTo: (sentence) => ({ pattern: FOUND[sentence] ?? null, sure: 1 }),
         dismissed: new Set(),
       });
-      expect(example.textContent).toContain(`Slop score${reading.score}`);
+      expect(reading.marks.map(({ pattern }) => pattern)).toEqual(["contrast"]);
+      expect(example.textContent).toContain("Staged contrast");
       expect(
         [...example.querySelectorAll<HTMLElement>(".copilot-slop-mark")].map(
           ({ dataset }) => dataset.strength

@@ -57,7 +57,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 
 ## Notes
 
-- [ai-slop-check](ai-slop-check.md): lines under the sentences of a note that sound like AI slop, with a slop score in a bar above it. Supporters only.
+- [ai-slop-check](ai-slop-check.md): lines under the sentences of a note that sound like AI slop, with a slop score and a list of the marks in their own sidebar panel. Supporters only.
 
 ## Connectors
 

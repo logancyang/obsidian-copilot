@@ -66,6 +66,17 @@ describe("SlopCheck", () => {
         expect(readingOf(check).marks[0].from).toBe(41);
       });
 
+      it(`waits for the answers already on their way when the same text is read twice, and shows them again (${ISSUE})`, async () => {
+        const { check, broca, seen } = setUp();
+        void check.read(NOTE);
+        await check.read(NOTE);
+        expect(broca).toHaveBeenCalledTimes(1);
+        expect(readingOf(check).marks).toHaveLength(1);
+        seen.length = 0;
+        await check.read(NOTE);
+        expect(seen).toEqual([check.getState()]);
+      });
+
       it("splits a long note into requests of 80 sentences, asks four at a time and reports progress", async () => {
         const { answer, asked, broca, check, seen } = setUp();
         const waits = Array.from({ length: 6 }, () => deferred<void>());
@@ -130,19 +141,32 @@ describe("SlopCheck", () => {
       });
     });
 
-    describe("isScoreOf()", () => {
-      it(`is true only for the text the marks were made from (${ISSUE})`, async () => {
+    describe("scoredMarkdown", () => {
+      it(`stays the text the marks were made from until a changed note has its answers (${ISSUE})`, async () => {
         const { check, broca } = setUp();
         await check.read(NOTE);
-        expect(check.isScoreOf(NOTE)).toBe(true);
+        expect(check.scoredMarkdown).toBe(NOTE);
         const slow = deferred<Answers>();
         broca.mockReturnValueOnce(slow.promise);
         const edited = `${NOTE} It changes everything.`;
         const reading = check.read(edited);
-        expect(check.isScoreOf(edited)).toBe(false);
+        expect(check.scoredMarkdown).toBe(NOTE);
         slow.resolve({ L4: choiceOf({ plain: 0, weighty: 1 }) });
         await reading;
-        expect(check.isScoreOf(edited)).toBe(true);
+        expect(check.scoredMarkdown).toBe(edited);
+      });
+    });
+
+    describe("readOrRetry()", () => {
+      it(`asks again after a failure, though the text is the same (${ISSUE})`, async () => {
+        const { check, broca } = setUp();
+        broca.mockRejectedValueOnce(new Error("offline"));
+        await check.readOrRetry(NOTE);
+        expect(check.getState().kind).toBe("failed");
+        await check.readOrRetry(NOTE);
+        expect(readingOf(check).marks).toHaveLength(1);
+        await check.readOrRetry(NOTE);
+        expect(broca).toHaveBeenCalledTimes(2);
       });
     });
 
@@ -164,7 +188,7 @@ describe("SlopCheck", () => {
         await check.read(`${NOTE} It changes everything.`);
         check.dismiss(readingOf(check).marks[0]);
         expect(check.getState()).toMatchObject({ recheck: "unreachable", reading: { marks: [] } });
-        expect(check.isScoreOf(`${NOTE} It changes everything.`)).toBe(false);
+        expect(check.scoredMarkdown).toBe(NOTE);
         check.restoreDismissed();
         expect(check.getState()).toMatchObject({
           recheck: "unreachable",
