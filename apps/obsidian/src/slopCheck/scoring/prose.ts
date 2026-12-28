@@ -161,18 +161,16 @@ const columnsOf = (space: string) =>
 
 export function toProse(markdown: string): Prose {
   const keep = visible(markdown);
-  let text = "";
+  const blocks: string[] = [];
   const offsets: number[] = [];
   const lines: Line[] = [];
-  let blocks = 0;
-  let open: { kind: BlockKind; start: number } | null = null;
+  let open: { kind: BlockKind; start: number; body: string } | null = null;
 
   const close = () => {
     if (!open) return;
-    const { start } = open;
+    const { start, body } = open;
     open = null;
-    const body = text.slice(start);
-    const block = blocks++;
+    const block = blocks.push(body) - 1;
     for (const { from, to } of splitSentences(body)) {
       const sentence = body.slice(from, to);
       if (hanCount(sentence) + wordCount(sentence) === 0) continue;
@@ -183,7 +181,6 @@ export function toProse(markdown: string): Prose {
         block,
       });
     }
-    text += "\n";
     offsets.push(offsets[offsets.length - 1] ?? 0);
   };
 
@@ -233,12 +230,12 @@ export function toProse(markdown: string): Prose {
       continue;
     }
     if (item || !open || open.kind !== kind) close();
-    if (!open) open = { kind, start: text.length };
-    text += added + "\n";
+    if (!open) open = { kind, start: offsets.length, body: "" };
+    open.body += added + "\n";
     offsets.push(...at, line.index + raw.length);
   }
   close();
-  return { text, offsets, lines };
+  return { text: blocks.map((body) => `${body}\n`).join(""), offsets, lines };
 }
 
 export const toSource = ({ offsets }: Prose, { from, to }: Span): Span => ({

@@ -111,6 +111,13 @@ describe("prose", () => {
       expect(blocksOf("- first item\n- second item")).toEqual([["first item"], ["second item"]]);
     });
 
+    it(`reads a note of two million characters, which once ran out of memory (${ISSUE})`, () => {
+      const paragraph = "The shop opens at nine. Bring your card, and ask for Dana at the desk.";
+      const { text, offsets, lines } = toProse(`${paragraph}\n\n`.repeat(28_000));
+      expect(lines).toHaveLength(56_000);
+      expect(offsets).toHaveLength(text.length);
+    });
+
     it("drops emphasis marks but keeps stars and underscores that belong to the words", () => {
       expect(blocksOf("It is *really* **big**, 3 * 4, snake_case.")).toEqual([
         ["It is really big, 3 * 4, snake_case."],
