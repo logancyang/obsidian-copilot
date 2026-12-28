@@ -54,6 +54,13 @@ const CATALOG_ENTRIES: readonly Omit<ConnectorCatalogEntry, "logoUrl">[] = [
     serverUrl: "https://mcp.atlassian.com/v2/mcp",
   },
   {
+    id: "atomicmail",
+    name: "Atomic Mail",
+    description: "Email, inbox search and replies",
+    category: "Business",
+    serverUrl: "https://mcp.atomicmail.ai/mcp",
+  },
+  {
     id: "attio",
     name: "Attio",
     description: "CRM records and lists",
