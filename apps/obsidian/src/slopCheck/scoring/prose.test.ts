@@ -76,9 +76,18 @@ describe("prose", () => {
       ["an HTML code block", "Mine.\n\n<pre>\nkey = one\n</pre>\n\nDone."],
       ["HTML code in a sentence", "Mine<code> one</code>. Done."],
       ["code that holds a backtick", "Mine`` a ` one``. Done."],
+      ["code that wraps onto a second line", "Mine.\n`key =\none`\n\nDone."],
       ["properties with a space after the dashes", "--- \nkey: one\n--- \nMine. Done."],
     ])(`never takes %s for sentences (${ISSUE})`, (_what, markdown) => {
       expect(blocksOf(markdown).flat()).toEqual(["Mine.", "Done."]);
+    });
+
+    it("rates the paragraphs around a backtick that no other backtick closes", () => {
+      expect(blocksOf("Press ` first.\n\nMine. Press ` again.").flat()).toEqual([
+        "Press ` first.",
+        "Mine.",
+        "Press ` again.",
+      ]);
     });
 
     it("rates a sentence with a pipe in it, and one with a renamed link above a rule", () => {
@@ -116,6 +125,11 @@ describe("prose", () => {
       const { text, offsets, lines } = toProse(`${paragraph}\n\n`.repeat(28_000));
       expect(lines).toHaveLength(56_000);
       expect(offsets).toHaveLength(text.length);
+    });
+
+    it(`reads a transcript pasted as one paragraph of 400,000 characters (${ISSUE})`, () => {
+      const { lines } = toProse("The shop opens at nine. ".repeat(17_000));
+      expect(lines).toHaveLength(17_000);
     });
 
     it("drops emphasis marks but keeps stars and underscores that belong to the words", () => {

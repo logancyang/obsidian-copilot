@@ -58,7 +58,7 @@ const SKIPPED_LINES =
 const SKIPPED_INLINE = [
   /!\[\[[^\]]*\]\]/g,
   /!\[[^\]]*\]\([^)]*\)/g,
-  /(`+)(?!`)[^\n]*?[^`\n]\1(?!`)/g,
+  /(`+)(?!`)(?:(?!\n[ \t>]*\n)[\s\S])*?[^`]\1(?!`)/g,
   /\$(?=\S)[^$\n]*[^$\s]\$(?!\d)/g,
   /<\/?[A-Za-z][^>\n]*>/g,
   /\bhttps?:\/\/[^\s)\]）】，。]+/g,
@@ -232,7 +232,8 @@ export function toProse(markdown: string): Prose {
     if (item || !open || open.kind !== kind) close();
     if (!open) open = { kind, start: offsets.length, body: "" };
     open.body += added + "\n";
-    offsets.push(...at, line.index + raw.length);
+    at.forEach((place) => offsets.push(place));
+    offsets.push(line.index + raw.length);
   }
   close();
   return { text: blocks.map((body) => `${body}\n`).join(""), offsets, lines };
